@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "cargo",
+      "runtimeArgs": [
+        "app",
+        "run",
+        "web",
+        "--watch",
+        "--no-open",
+        "--port",
+        "9000"
+      ],
+      "port": 9000
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+[package]
+name = "kovar"
+version = "0.1.0"
+edition = "2024"
+description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
+license = "MIT OR Apache-2.0"
+readme = "../../README.md"
+categories = ["gui", "wasm"]
+keywords = ["mobile", "ios", "android", "ui", "framework"]
+
+[lib]
+# "dylib" is only used by hot reload (`cargo app run ios --hot`): there the
+# framework is loaded once as a shared library and only the app is replaced.
+crate-type = ["rlib", "dylib"]
+
+[dependencies]
+kovar-macros = { path = "../kovar-macros", version = "0.1.0" }
+serde = "1"
+serde_json = "1"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6.5"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-ui-kit = "0.3.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "Blob", "CssStyleDeclaration", "Document", "DomTokenList", "Element", "Event", "EventTarget",
+    "HtmlElement", "HtmlHeadElement", "HtmlInputElement", "HtmlTextAreaElement", "Node",
+    "Storage", "Url", "Window", "XmlHttpRequest", "XmlHttpRequestResponseType", "console",
+] }

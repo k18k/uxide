@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Waiting for kovar run…</title>
+<style>
+  body { margin: 0; height: 100vh; display: grid; place-items: center; background: #111; color: #888;
+    font: 15px system-ui, sans-serif; }
+</style>
+<body>
+  <div>Waiting for <code>kovar run</code>…</div>
+  <script>
+    // Goes to the app as soon as its server answers.
+    const address = location.hash.slice(1) || "http://localhost:9000/";
+    setInterval(() => fetch(address, { mode: "no-cors" }).then(() => location.replace(address), () => {}), 500);
+  </script>
+</body>

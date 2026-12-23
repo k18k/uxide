@@ -1,0 +1,17 @@
+[package]
+name = "kovar-macros"
+version = "0.1.0"
+edition = "2024"
+description = "The `view!`, `#[component]` and `#[kovar::main]` macros of the Kovar framework."
+license = "MIT OR Apache-2.0"
+readme = "../../README.md"
+categories = ["gui"]
+keywords = ["mobile", "ui", "macro"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "2", features = ["full"] }

@@ -1,0 +1,20 @@
+{
+  "name": "kovar-demo-typist",
+  "displayName": "Kovar Demo Typist",
+  "description": "Types the next step of the Kovar demo into src/lib.rs, as if by hand, then saves.",
+  "version": "0.1.0",
+  "publisher": "kovar",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "commands": [
+      { "command": "kovarDemo.next", "title": "Kovar Demo: Type the Next Step" }
+    ],
+    "keybindings": [
+      { "command": "kovarDemo.next", "key": "ctrl+alt+n" }
+    ]
+  }
+}

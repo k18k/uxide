@@ -1,0 +1,331 @@
+# Kovar
+
+Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
+
+Kovar is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](ROADMAP.md) lists what exists and what is still missing.
+
+```rust
+use kovar::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    let count = signal(0);
+
+    view! {
+        Stack {
+            title: "Counter",
+            View {
+                padding: 24,
+                gap: 16,
+                Text { font_size: 28, bold: true, "Count: {count}" }
+                Button { on_click: move || count.update(|n| *n += 1), "Add one" }
+            }
+        }
+    }
+}
+
+#[kovar::main]
+fn main() {
+    kovar::launch(App);
+}
+```
+
+## Start
+
+Install the command from a checkout of this repository:
+
+```bash
+cargo install --path crates/kovar-cli
+```
+
+Create an app and run it:
+
+```bash
+kovar new my-app
+```
+
+```bash
+kovar run web --watch
+```
+
+```bash
+kovar run ios --hot
+```
+
+```bash
+kovar run android --watch
+```
+
+```bash
+kovar run ios android web --watch
+```
+
+The last one runs every platform at once (`kovar run all` does the same); each output line says which platform it is about.
+
+Inside this repository, `cargo app` is the same command and runs the reference app in `app/`.
+
+What you need installed:
+
+| Platform | Needs |
+|---|---|
+| Web | Nothing but Rust. No Node, no bundler: Kovar builds the site and serves it itself. |
+| iOS | A Mac with Xcode and an iOS simulator. |
+| Android | Android Studio with the NDK (SDK Tools > NDK) and an emulator or a connected device. |
+
+Rust targets are added on first use.
+
+## Your project is only Rust
+
+An app is a Cargo package with a `kovar.toml` next to `Cargo.toml`:
+
+```
+my-app/
+  Cargo.toml
+  kovar.toml
+  assets/icon.png
+  src/lib.rs
+```
+
+There are no `ios/`, `android/` or `web/` folders to maintain. Kovar generates the Xcode project, the Gradle project and the web page from `kovar.toml` into `target/kovar/` on every run.
+
+```toml
+[app]
+name = "My App"                # under the icon and in the title bar
+id = "com.example.myapp"       # bundle id / application id
+version = "1.0.0"
+build = 1                      # grows with every store upload
+icon = "assets/icon.png"       # one square image; every size is made from it
+
+# Font files that ship with the app; use the family with Theme::font.
+[[font]]
+family = "Inter"
+weight = 400
+file = "assets/fonts/Inter-Regular.ttf"
+
+[ios]
+deployment_target = "18.0"
+team = "ABCDE12345"            # for signing
+[ios.info]                     # extra Info.plist entries
+NSCameraUsageDescription = "Scan receipts"
+[ios.build_settings]           # extra Xcode build settings
+
+[android]
+min_sdk = 26
+permissions = ["android.permission.CAMERA"]
+dependencies = ["androidx.camera:camera-core:1.4.0"]
+
+[web]
+title = "My App"
+theme_color = "#ffffff"
+lang = "en"
+head = "<meta name=\"description\" content=\"…\">"
+```
+
+Only `[app]` with `name` and `id` is required. A misspelled key is an error, not silently ignored.
+
+From the single icon Kovar makes the iOS app icon, every Android launcher density including the adaptive icon, and the web favicon, touch icon and manifest icons.
+
+To ship:
+
+```bash
+kovar build web
+```
+
+```bash
+kovar build ios
+```
+
+```bash
+kovar build android
+```
+
+`kovar open ios` and `kovar open android` open the generated project in Xcode or Android Studio for signing and uploading.
+
+## How it works
+
+A component is a function that runs **once**. It returns a tree of elements, and the backend creates one native view for each.
+
+State lives in signals. `"Count: {count}"` gets an effect that sets the text of that one label, so changing `count` updates that label and nothing else. There is no virtual DOM, no re-rendering and no diffing.
+
+A property written as a closure is reactive in the same way:
+
+```rust
+Button { disabled: move || name.get().is_empty(), on_click: save, "Save" }
+```
+
+Parts of the screen can come and go. Only that part changes:
+
+```rust
+if count.get() >= 5 { Text { "That is a lot!" } }
+
+for name in names.get() { Text { "Hello, {name}" } }
+
+match posts.get() {
+    Load::Loading => { Spinner {} }
+    Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
+    Load::Ready(posts) => { PostList { posts: posts } }
+}
+```
+
+Your own components are functions; their parameters become properties and nested elements arrive as `children`:
+
+```rust
+#[component]
+fn Card(title: String, children: Children) -> impl IntoView {
+    view! {
+        View {
+            padding: 12,
+            background: Color::Surface,
+            corner_radius: 10,
+            Text { bold: true, "{title}" }
+            {children}
+        }
+    }
+}
+```
+
+## What is included
+
+| | |
+|---|---|
+| Layout | `View` (column), `Row`, `ScrollView`; `padding`, `gap`, `align`, `justify`, `grow`, `width`, `height` |
+| Content | `Text`, `Button`, `TextInput`, `Image`, `Icon`, `Switch`, `Spinner`, `List` |
+| Navigation | `Tabs` and `Tab` (icon, badge), `Stack`, `push`, `pop`, `replace`, `sheet`, `dismiss` |
+| State | `signal`, `memo`, `effect`, `batch`, `provide_context` / `use_context` |
+| Data | `query`, `mutation`, `invalidate`, `Request`, `storage` |
+| Look | `Theme` with light and dark colors and a font; `background`, `corner_radius`, `border`, `opacity`; text size, weight, line height, alignment, line limit |
+| Dialogs | `alert`, `confirm`, bottom sheets |
+| Device | `open_url`, `share`, `copy_to_clipboard`, `haptic`, `locale`, `after`, `every` |
+| Text input | keyboards (email, number, phone, URL), autofill hints, secure entry, multiline, submit, autofocus |
+
+Any container takes `on_click`, so a card or a row can be tapped. `Icon` draws SVG path data (24×24, stroked), so icon sets like Lucide work by pasting the path; `kovar::icons` has a starter set.
+
+`List` reuses its rows on every platform: each row is built once around a signal holding the index it shows, and scrolling only sets that signal. Its cost does not grow with the number of items, so use it for anything long; `for` creates a view for every item.
+
+### Theme
+
+Set the app's look once. Every color has a light and a dark value, and views follow the device's appearance or the mode you choose, live.
+
+```rust
+set_theme(
+    Theme::new()
+        .color(Color::Accent, 0xC2410C, 0xFB923C)
+        .color(Color::Surface, 0xF5F5F4, 0x1C1917)
+        .custom("brand", 0x0F766E, 0x5EEAD4)
+        .font("Inter"),
+);
+set_theme_mode(Mode::Dark); // or Mode::Light, Mode::System
+
+view! { Text { color: Color::Custom("brand"), "Hello" } }
+```
+
+### Data from a server
+
+`Request` is the same on every platform. Set what all requests share once:
+
+```rust
+http::set_base_url("https://api.example.com/v1");
+http::set_header("Authorization", Some(&format!("Bearer {token}")));
+```
+
+Queries are cached by key, shared between the components that use the same key, and refetched when you invalidate them:
+
+```rust
+let todos = query::<Vec<Todo>>("todos", || Request::get("/todos"));
+
+let profile = query_options::<Profile>(
+    "profile",
+    QueryOptions::new().stale_time(60_000).refetch_every(300_000).retries(2),
+    || Request::get("/me"),
+);
+
+let add = mutation(|title: &String| Request::post("/todos").json(&NewTodo { title: title.clone() }));
+add.run_then(title, |_: Todo| invalidate("todos"));
+
+set_query_data("todos", updated); // update the cache directly
+```
+
+`todos.get()` is `Load::Loading`, `Load::Ready(value)` or `Load::Failed(message)`; `add.pending()` and `add.error()` are reactive too.
+
+### Context
+
+Hand a value to everything below a component without passing it through every level:
+
+```rust
+#[component]
+fn App() -> impl IntoView {
+    provide_context(Session { user: signal(None) });
+    view! { Screen {} }
+}
+
+#[component]
+fn Screen() -> impl IntoView {
+    let session = use_context::<Session>();
+    // …
+}
+```
+
+It also reaches pushed screens, sheets, list rows and event handlers.
+
+## Hot reload
+
+`kovar run ios --hot` loads a saved change into the running app in well under a second, without restarting it. Signals keep their values and you stay on the same tab.
+
+The framework is loaded once as a shared library and holds all state. Only the app's code is rebuilt and loaded again; its root component runs once more, and every signal created at the same place as before takes over the old value.
+
+Limits:
+
+- iOS simulator only. On Android and the web, `--watch` rebuilds and restarts the app or reloads the page.
+- A signal keeps its value only if its type comes from the standard library or the framework. A signal holding a type defined in the app starts fresh, because that type may have changed shape.
+- Signals are matched by source file and creation order, so adding a signal above others in the same file can hand those below the wrong value when the types are equal.
+- Screens pushed on a `Stack` close, and a focused text field loses focus.
+
+## Testing without a device
+
+The `headless` backend mounts a component the same way the native ones do, so a plain `cargo test` can click, type and answer network requests:
+
+```rust
+let app = Headless::mount(Posts);
+assert_eq!(app.texts(), ["Loading posts…"]);
+
+app.respond("https://example.com/posts", Ok((200, r#"[{"id": 1, "title": "First"}]"#)));
+assert!(app.tap("First"));
+assert_eq!(app.pushed_titles(), ["Post"]);
+```
+
+## Your own native elements
+
+When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [app/src/lib.rs](app/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
+
+```rust
+let native = Native::new("Slider");
+
+#[cfg(target_os = "ios")]
+let native = native.ios(move |mtm| { /* create and return a UIView */ });
+
+#[cfg(target_os = "android")]
+let native = native.android("com.example.myapp.Slider", move |view| { /* connect it to signals */ });
+
+#[cfg(target_arch = "wasm32")]
+let native = native.web(move |document| { /* create and return an Element */ });
+```
+
+On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](app/android/com/example/kovardemo/Slider.kt)); Kovar copies those sources into the generated project.
+
+## This repository
+
+| Path | What it is |
+|---|---|
+| `app/` | The reference app: posts from a server, a detail screen, a sign-in form, a counter. |
+| `crates/kovar/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
+| `crates/kovar-macros/` | `view!`, `#[component]`, `#[kovar::main]`. |
+| `crates/kovar-cli/` | The `kovar` command and the templates of the generated platform projects. |
+| `demo/` | A hands-free demo for a screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
+
+```bash
+cargo test --workspace
+```
+
+## License
+
+MIT or Apache-2.0, at your option.

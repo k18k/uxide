@@ -1,0 +1,109 @@
+# Roadmap
+
+What Kovar has, what is partly there and what is missing. State of December 2026, version 0.1.
+
+## Principles
+
+1. **No virtual DOM.** A component runs once. A signal is bound to one native view and updates only that view.
+2. **Markup, not calls.** The `view!` macro describes the UI.
+3. **The platform's own views**, not a custom renderer. Each platform also computes layout with its own tools (`UIStackView` on iOS, flexbox on the web).
+4. **Batteries included, few options.** One way to navigate, hold state, talk to a server and build.
+5. **Developer comfort decides** every API question.
+
+## Status
+
+`[x]` done, `[~]` partly, `[ ]` missing. It holds for iOS, Android and the web unless a line says otherwise.
+
+### Core
+
+- [x] Signals and effects that update single views
+- [x] `view!`, components with properties and children
+- [x] Reactive properties (`disabled: move || ...`)
+- [x] State is cleaned up together with its screen
+- [x] Conditions: `if`, `if let`, `match`
+- [~] `for` rebuilds all its rows on a change; there are no keys. `List` is for long content.
+- [x] Derived values (`memo`) and grouped changes (`batch`)
+- [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
+- [x] Context (`provide_context`, `use_context`)
+- [ ] Lifecycle events: a screen appears, the app goes to the background
+
+### Elements
+
+- [x] `View`, `Row`, `ScrollView`, `Text`, `Button`, `Switch`, `Spinner`
+- [x] `Icon`, drawn from SVG path data, with a starter set in `kovar::icons`
+- [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
+- [~] `Image` from the network and from assets. No placeholder and no error handling.
+- [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
+- [x] `alert`, `confirm` and bottom sheets
+- [~] Touch: taps on any container. No long press and no dragging.
+- [~] The keyboard does not cover content, and content avoids screen cutouts. No explicit control over safe areas.
+
+### Layout and style
+
+- [~] `padding`, `gap`, `align`, `justify`, `grow`, `width`, `height`. No wrapping, absolute positioning or layers.
+- [~] Background, corner radius, border, opacity. No shadows, one-sided borders or separate corners.
+- [x] Text size, weight, line height, alignment, line limit; custom fonts
+- [x] Theme: role colors and custom colors, light and dark, switched live
+- [ ] Animations
+
+### Navigation
+
+- [x] `Stack` with a title bar, `push`, `pop`, `replace`; the Android back button
+- [x] `Tabs` with icons and badges
+- [x] Sheets (`sheet`, `dismiss`)
+- [ ] Routes with addresses, deep links, the browser's back button
+
+### Platform APIs
+
+- [~] Network: one `Request` everywhere, a shared base URL and headers. No WebSockets and no file uploads.
+- [~] Local storage (`storage`). No secure storage for secrets.
+- [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
+- [ ] Permissions, camera and photos, location, notifications, files
+- [x] Your own native elements (`Native`)
+- [ ] Your own native modules without a view, written in Swift or Kotlin
+
+### Developer experience
+
+- [x] Tests without a screen (`headless`)
+- [x] `kovar new`, `run`, `build`, `open`; several platforms at once
+- [x] Projects generated from `kovar.toml`; every icon size made from one image
+- [x] `--watch` on every platform
+- [~] Hot reload that keeps state: a prototype in the iOS simulator. The README lists its limits.
+- [~] A panic in a handler shows an alert instead of closing the app (iOS and Android; not tried on Android). On the web it stops the app after showing the message.
+- [~] Readable macro errors for syntax. Type errors inside `view!` can be hard to read.
+- [ ] Inspector: the element tree, signals, what caused an update
+- [ ] Completion and formatting inside `view!` in the editor
+- [ ] Tutorial
+
+### Production
+
+- [~] Release builds (`kovar build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
+- [~] Tried in simulators, emulators and browsers, not yet on physical phones.
+- [~] Accessibility: native controls are visible to screen readers. No audit and no dynamic text size.
+- [ ] Translations and right-to-left layout
+- [ ] Crash reports with a readable trace
+- [ ] An example CI setup for apps
+
+### Later
+
+- [ ] Backend in Rust in the same project, sharing types with the app
+- [ ] Builds in the cloud, without a Mac
+- [ ] Updates without a store release, within the stores' rules
+- [ ] A preview app for running a project on a phone
+
+## Measurements
+
+The reference app in `app/`, December 2026:
+
+| | Result |
+|---|---|
+| iOS release build for a device | 1.1 MB for the whole app (before the theme and queries were added) |
+| Android release APK for three architectures, unsigned | 4.8 MB |
+| Web, WebAssembly module | 575 kB, 144 kB gzipped |
+| First run on Android, with compilation and Gradle | 20 s; later runs about 5 s |
+| Rebuild and restart after a change (iOS, `--watch`) | about 2 s |
+| Loading changed code without a restart (iOS, `--hot`) | 0.3–0.5 s |
+| A list with a million rows (iOS) | responds at once, 0% CPU when idle, 390 MB of memory |
+| A list with 90,000 rows (web) | 2 ms to change the row count, 15 rows in the DOM |
+
+Start time and scrolling smoothness have not been measured.

@@ -1,0 +1,15 @@
+{
+  "editor.formatOnSave": false,
+  "editor.inlayHints.enabled": "off",
+  "editor.codeLens": false,
+  "editor.minimap.enabled": false,
+  "editor.hover.enabled": false,
+  "editor.inlineSuggest.enabled": false,
+  "editor.parameterHints.enabled": false,
+  "editor.suggestOnTriggerCharacters": false,
+  "editor.quickSuggestions": { "other": "off", "comments": "off", "strings": "off" },
+  "editor.lightbulb.enabled": "off",
+  "files.autoSave": "off",
+  "rust-analyzer.checkOnSave": false,
+  "rust-analyzer.cargo.targetDir": true
+}

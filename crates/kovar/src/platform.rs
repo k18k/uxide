@@ -1,0 +1,416 @@
+//! What the framework needs from the platform it runs on, and the functions
+//! an app calls to use it: navigation, network, storage.
+//!
+//! Each backend (iOS, web, the headless one for tests) implements
+//! [`Platform`] and installs it when it mounts the app.
+
+use std::cell::RefCell;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
+use std::sync::Once;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
+use crate::reactive::{Signal, effect, reset_observer, signal};
+use crate::view::{IntoView, Node};
+
+/// The answer to an HTTP request.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Response {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+impl Response {
+    pub fn text(&self) -> String {
+        String::from_utf8_lossy(&self.body).into_owned()
+    }
+
+    pub fn json<T: DeserializeOwned>(&self) -> Result<T, String> {
+        serde_json::from_slice(&self.body).map_err(|error| format!("Unexpected answer: {error}"))
+    }
+}
+
+/// An HTTP request. Build one with [`Request::get`] or [`Request::post`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Request {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<(String, String)>,
+    pub body: Option<Vec<u8>>,
+}
+
+impl Request {
+    pub fn new(method: &str, url: impl Into<String>) -> Self {
+        Request {
+            method: method.to_string(),
+            url: url.into(),
+            headers: Vec::new(),
+            body: None,
+        }
+    }
+
+    pub fn get(url: impl Into<String>) -> Self {
+        Request::new("GET", url)
+    }
+
+    pub fn post(url: impl Into<String>) -> Self {
+        Request::new("POST", url)
+    }
+
+    /// Adds a header, such as `("Authorization", "Bearer ...")`.
+    pub fn header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.to_string(), value.to_string()));
+        self
+    }
+
+    /// Sends `value` as the JSON body.
+    pub fn json(mut self, value: &impl Serialize) -> Self {
+        self.body = serde_json::to_vec(value).ok();
+        self.header("Content-Type", "application/json")
+    }
+
+    /// Sends the request; `done` runs on the main thread with the answer.
+    /// The base address and headers set with [`http::set_base_url`] and
+    /// [`http::set_header`] are applied first.
+    pub fn send(mut self, done: impl FnOnce(Result<Response, String>) + 'static) {
+        DEFAULTS.with_borrow(|defaults| {
+            if !self.url.contains("://") {
+                self.url = format!("{}{}", defaults.base_url.trim_end_matches('/'), self.url);
+            }
+            for (name, value) in &defaults.headers {
+                // A header set on the request itself wins.
+                if !self.headers.iter().any(|(own, _)| own.eq_ignore_ascii_case(name)) {
+                    self.headers.push((name.clone(), value.clone()));
+                }
+            }
+        });
+        platform().http(self, Box::new(done));
+    }
+
+    /// Sends the request and decodes a successful JSON answer into `T`.
+    pub fn send_json<T: DeserializeOwned>(self, done: impl FnOnce(Result<T, String>) + 'static) {
+        self.send(move |result| done(result.and_then(decode)));
+    }
+}
+
+/// Turns an answer into `T`, treating statuses outside 200..300 as errors.
+fn decode<T: DeserializeOwned>(response: Response) -> Result<T, String> {
+    if (200..300).contains(&response.status) {
+        response.json()
+    } else {
+        Err(format!("The server answered {}", response.status))
+    }
+}
+
+/// Runs when the user confirms a dialog.
+pub type Confirmed = Box<dyn FnOnce()>;
+
+/// Called with the result of an HTTP request, on the main thread.
+pub type HttpDone = Box<dyn FnOnce(Result<Response, String>)>;
+
+/// Builds the screen to show; runs once.
+pub type BuildScreen = Box<dyn FnOnce() -> Node>;
+
+/// The services a backend provides.
+pub trait Platform {
+    /// Shows a new screen on top of the current stack.
+    fn push(&self, title: String, build: BuildScreen);
+    /// Goes back one screen.
+    fn pop(&self);
+    /// Replaces every screen of the current stack with one new screen.
+    fn replace(&self, title: String, build: BuildScreen);
+    /// Shows content in a sheet that slides up over the screen.
+    fn sheet(&self, build: BuildScreen);
+    /// Closes the topmost sheet.
+    fn dismiss_sheet(&self);
+    /// Calls `done` once, on the main thread, after `milliseconds`.
+    fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>);
+    /// Milliseconds on a clock that only moves forward, for measuring ages.
+    fn now(&self) -> f64;
+    /// The user's preferred language, like `en-US` or `pl`.
+    fn locale(&self) -> String;
+    /// Opens the system's share sheet with `text`.
+    fn share(&self, text: &str);
+    /// Sends a request and calls `done` on the main thread.
+    fn http(&self, request: Request, done: HttpDone);
+    /// Shows a dialog with one button, or, with `confirmed`, with a cancel
+    /// button and a confirm button that runs it.
+    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>);
+    fn storage_get(&self, key: &str) -> Option<String>;
+    /// Stores `value` under `key`, or removes the key when `None`.
+    fn storage_set(&self, key: &str, value: Option<&str>);
+    /// Opens `url` in the system's browser or the app that handles it.
+    fn open_url(&self, url: &str);
+    /// Puts `text` on the system clipboard.
+    fn clipboard_set(&self, text: &str);
+    /// A short tap of the device's vibration motor, where there is one.
+    fn haptic(&self);
+    /// Shows `message` over the app after a handler panicked.
+    fn show_error(&self, message: &str);
+}
+
+/// Applied to every request the app sends.
+#[derive(Default)]
+struct Defaults {
+    base_url: String,
+    headers: Vec<(String, String)>,
+}
+
+thread_local! {
+    static DEFAULTS: RefCell<Defaults> = RefCell::new(Defaults::default());
+    static PLATFORM: RefCell<Option<Rc<dyn Platform>>> = const { RefCell::new(None) };
+    static LAST_PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Installs the backend. Called by a backend before it mounts the app.
+pub fn set_platform(platform: Rc<dyn Platform>) {
+    PLATFORM.set(Some(platform));
+}
+
+fn platform() -> Rc<dyn Platform> {
+    PLATFORM
+        .with_borrow(Clone::clone)
+        .expect("no platform yet: this can only be called while the app is running")
+}
+
+/// Runs app code and, if it panics, shows the message on screen instead of
+/// closing the app. Backends wrap every event handler and callback in this.
+pub fn guard(run: impl FnOnce()) {
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            LAST_PANIC.set(Some(info.to_string()));
+            previous(info);
+        }));
+    });
+
+    if catch_unwind(AssertUnwindSafe(run)).is_err() {
+        reset_observer();
+        let message = LAST_PANIC
+            .take()
+            .unwrap_or_else(|| "The app hit an unexpected error.".to_string());
+        if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
+            platform.show_error(&message);
+        }
+    }
+}
+
+/// Shows a new screen on top of the current [`crate::Stack`], with a back
+/// button. `build` runs once, when the screen appears.
+pub fn push<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
+    let context = crate::context::Context::current();
+    platform().push(title.into(), Box::new(move || context.run(|| build().into_view())));
+}
+
+/// Goes back to the previous screen.
+pub fn pop() {
+    platform().pop();
+}
+
+/// Replaces every screen of the current [`crate::Stack`] with a new one, with
+/// no way back: for moving from sign-in to the app, or the other way.
+pub fn replace<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
+    let context = crate::context::Context::current();
+    platform().replace(title.into(), Box::new(move || context.run(|| build().into_view())));
+}
+
+/// Shows content in a sheet that slides up from the bottom, over the current
+/// screen. It is as tall as its content needs, scrolls when that is more
+/// than the screen, and closes when swiped down or with [`dismiss`].
+pub fn sheet<V: IntoView>(build: impl FnOnce() -> V + 'static) {
+    let context = crate::context::Context::current();
+    platform().sheet(Box::new(move || context.run(|| build().into_view())));
+}
+
+/// Closes the topmost sheet.
+pub fn dismiss() {
+    platform().dismiss_sheet();
+}
+
+/// Calls `run` once after `milliseconds`.
+pub fn after(milliseconds: u32, run: impl FnOnce() + 'static) {
+    let context = crate::context::Context::current();
+    platform().timeout(milliseconds, Box::new(move || context.run(run)));
+}
+
+/// Calls `run` every `milliseconds`, for as long as the screen (or `if`
+/// branch) that started it is shown.
+pub fn every(milliseconds: u32, run: impl Fn() + 'static) {
+    // Dies with the screen, which stops the repetition.
+    let on_screen = signal(());
+    fn tick(milliseconds: u32, on_screen: Signal<()>, run: std::rc::Rc<dyn Fn()>) {
+        after(milliseconds, move || {
+            if on_screen.is_alive() {
+                run();
+                tick(milliseconds, on_screen, run);
+            }
+        });
+    }
+    tick(milliseconds, on_screen, std::rc::Rc::new(run));
+}
+
+/// Milliseconds on a clock that only moves forward. The difference between
+/// two readings is how much time passed.
+pub fn now() -> f64 {
+    platform().now()
+}
+
+/// The user's preferred language, like `en-US` or `pl`.
+pub fn locale() -> String {
+    platform().locale()
+}
+
+/// Opens the system's share sheet with `text` (a message or a link).
+pub fn share(text: &str) {
+    platform().share(text);
+}
+
+/// Opens `url` in the system's browser or the app that handles it.
+pub fn open_url(url: &str) {
+    platform().open_url(url);
+}
+
+/// Shows a message the user has to dismiss.
+pub fn alert(title: &str, message: &str) {
+    platform().dialog(title, message, None);
+}
+
+/// Asks the user to confirm; `confirmed` runs only if they do.
+pub fn confirm(title: &str, message: &str, confirmed: impl FnOnce() + 'static) {
+    platform().dialog(title, message, Some(Box::new(confirmed)));
+}
+
+/// Copies `text` to the system clipboard.
+pub fn copy_to_clipboard(text: &str) {
+    platform().clipboard_set(text);
+}
+
+/// Gives a short physical tap, to confirm an action.
+pub fn haptic() {
+    platform().haptic();
+}
+
+/// Small values kept between launches, like settings or the last login.
+pub mod storage {
+    use super::platform;
+
+    pub fn get(key: &str) -> Option<String> {
+        platform().storage_get(key)
+    }
+
+    pub fn set(key: &str, value: &str) {
+        platform().storage_set(key, Some(value));
+    }
+
+    pub fn remove(key: &str) {
+        platform().storage_set(key, None);
+    }
+
+    /// Reads a value saved with [`set_json`]. `None` when nothing is saved
+    /// under `key`, or when what is saved has another shape.
+    pub fn get_json<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
+        serde_json::from_str(&get(key)?).ok()
+    }
+
+    /// Saves any value that can be written as JSON: a list, a struct of yours.
+    pub fn set_json(key: &str, value: &impl serde::Serialize) {
+        if let Ok(json) = serde_json::to_string(value) {
+            set(key, &json);
+        }
+    }
+}
+
+/// Plain HTTP requests. For data shown in the UI, [`fetch_json`] is easier.
+pub mod http {
+    use super::{DEFAULTS, Request, Response};
+
+    /// Sets the address that requests with a path like `/posts` are sent to.
+    pub fn set_base_url(url: &str) {
+        DEFAULTS.with_borrow_mut(|defaults| defaults.base_url = url.to_string());
+    }
+
+    /// Sets a header for every request, such as `Authorization` after
+    /// signing in; `None` removes it.
+    pub fn set_header(name: &str, value: Option<&str>) {
+        DEFAULTS.with_borrow_mut(|defaults| {
+            defaults.headers.retain(|(own, _)| !own.eq_ignore_ascii_case(name));
+            if let Some(value) = value {
+                defaults.headers.push((name.to_string(), value.to_string()));
+            }
+        });
+    }
+
+    /// Starts a GET request; `done` runs on the main thread with the answer.
+    /// For other methods, headers or a body, build a [`Request`].
+    pub fn get(url: &str, done: impl FnOnce(Result<Response, String>) + 'static) {
+        Request::get(url).send(done);
+    }
+}
+
+/// The state of data that is being fetched.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Load<T> {
+    Loading,
+    Ready(T),
+    Failed(String),
+}
+
+/// Data fetched from the network, as a signal: use `match data.get() { ... }`
+/// in `view!` to show the loading, ready and failed states.
+pub struct Resource<T> {
+    state: Signal<Load<T>>,
+    reloads: Signal<u32>,
+}
+
+impl<T> Clone for Resource<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Resource<T> {}
+
+impl<T: Clone + 'static> Resource<T> {
+    /// The current state. Inside `view!` this subscribes to changes.
+    pub fn get(&self) -> Load<T> {
+        self.state.get()
+    }
+
+    /// Fetches the data again.
+    pub fn reload(&self) {
+        self.reloads.update(|count| *count += 1);
+    }
+}
+
+/// Fetches `url` and decodes the JSON answer into `T`.
+#[track_caller]
+pub fn fetch_json<T: DeserializeOwned + 'static>(url: impl Into<String>) -> Resource<T> {
+    let url = url.into();
+    fetch_json_with(move || url.clone())
+}
+
+/// Like [`fetch_json`], with the address computed from signals: when they
+/// change, the data is fetched again.
+#[track_caller]
+pub fn fetch_json_with<T: DeserializeOwned + 'static>(
+    url: impl Fn() -> String + 'static,
+) -> Resource<T> {
+    let state = signal(Load::Loading);
+    let reloads = signal(0u32);
+    effect(move || {
+        let request = reloads.get();
+        let url = url();
+        state.set(Load::Loading);
+        http::get(&url, move |result| {
+            // A newer request has started, or the screen is gone.
+            if !reloads.is_alive() || reloads.get_untracked() != request {
+                return;
+            }
+            state.set(result.and_then(decode).map_or_else(Load::Failed, Load::Ready));
+        });
+    });
+    Resource { state, reloads }
+}

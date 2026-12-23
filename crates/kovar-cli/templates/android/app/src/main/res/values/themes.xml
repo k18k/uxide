@@ -1,0 +1,4 @@
+<resources>
+    <style name="Theme.Kovar" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="ic_launcher_background">{{android_icon_background}}</color>
+</resources>

@@ -1,0 +1,470 @@
+//! Fine-grained reactivity: [`signal`]s hold values, [`effect`]s are the code
+//! that uses them.
+//!
+//! An effect records which signals it reads. When one of them changes, that
+//! effect, and only that effect, runs again. A platform backend binds one
+//! effect to one native property (a label's text, say), so a state change
+//! updates exactly the views that show it. Nothing is re-rendered or diffed.
+
+use std::any::Any;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::fmt;
+use std::marker::PhantomData;
+use std::panic::Location;
+use std::rc::Rc;
+
+type EffectFn = Rc<RefCell<dyn FnMut()>>;
+
+struct SignalSlot {
+    value: Rc<dyn Any>,
+    /// Effects to run when the value changes.
+    subscribers: Vec<u64>,
+    /// Where the signal was created, to find it again after a hot reload.
+    origin: Origin,
+    type_name: &'static str,
+}
+
+/// Identifies a signal across hot reloads: the source file that created it
+/// and its position among the signals created from that file. Line numbers
+/// are left out on purpose, since editing the code above a signal moves it.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Origin {
+    file: String,
+    position: usize,
+}
+
+/// The state kept from before a hot reload, waiting to be picked up.
+struct Kept {
+    value: Rc<dyn Any>,
+    type_name: &'static str,
+}
+
+enum Owned {
+    Signal(u64),
+    Effect(u64),
+    Cleanup(Box<dyn FnOnce()>),
+}
+
+#[derive(Default)]
+struct Runtime {
+    next_id: u64,
+    signals: HashMap<u64, SignalSlot>,
+    effects: HashMap<u64, EffectFn>,
+    /// The effect that is running right now; signal reads subscribe it.
+    observer: Option<u64>,
+    /// Open [`Scope`]s, innermost last; new signals and effects join the last one.
+    scopes: Vec<Vec<Owned>>,
+    /// How many [`batch`] calls are open.
+    batching: usize,
+    /// Effects waiting for the outermost [`batch`] to finish.
+    waiting: Vec<u64>,
+    /// How many signals each source file has created since the last (re)load.
+    created: HashMap<String, usize>,
+    /// During a hot reload: the values of the previous version's signals.
+    kept: Option<HashMap<Origin, Kept>>,
+    /// How many signals the current hot reload has given their old value.
+    restored: usize,
+    /// How many old values it found in place but could not reuse.
+    rejected: usize,
+}
+
+impl Runtime {
+    fn fresh_id(&mut self) -> u64 {
+        self.next_id += 1;
+        self.next_id
+    }
+
+    fn own(&mut self, owned: Owned) {
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.push(owned);
+        }
+    }
+}
+
+thread_local! {
+    static RUNTIME: RefCell<Runtime> = RefCell::new(Runtime::default());
+}
+
+/// A reactive value. The handle is `Copy`, so closures can capture it without
+/// cloning; all copies refer to the same value.
+pub struct Signal<T> {
+    id: u64,
+    marker: PhantomData<fn() -> T>,
+}
+
+impl<T> Clone for Signal<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for Signal<T> {}
+
+/// Creates a signal holding `value`.
+///
+/// After a hot reload, a signal created at the same place as before starts
+/// with the value it had, instead of `value` (see [`hot`]).
+#[track_caller]
+pub fn signal<T: 'static>(value: T) -> Signal<T> {
+    let file = Location::caller().file();
+    let mut unused = None;
+    let signal = RUNTIME.with_borrow_mut(|runtime| {
+        let id = runtime.fresh_id();
+        let position = runtime.created.entry(file.to_string()).or_default();
+        let origin = Origin {
+            file: file.to_string(),
+            position: *position,
+        };
+        *position += 1;
+
+        let type_name = std::any::type_name::<T>();
+        let previous = runtime.kept.as_mut().and_then(|kept| kept.remove(&origin));
+        let found = previous.is_some();
+        let kept = previous
+            .filter(|kept| kept.type_name == type_name && survives_reload(type_name))
+            .and_then(|kept| kept.value.downcast::<RefCell<T>>().ok());
+        let stored: Rc<dyn Any> = match kept {
+            Some(kept) => {
+                runtime.restored += 1;
+                unused = Some(value);
+                kept
+            }
+            None => {
+                runtime.rejected += usize::from(found);
+                Rc::new(RefCell::new(value))
+            }
+        };
+
+        let slot = SignalSlot {
+            value: stored,
+            subscribers: Vec::new(),
+            origin,
+            type_name,
+        };
+        runtime.signals.insert(id, slot);
+        runtime.own(Owned::Signal(id));
+        Signal {
+            id,
+            marker: PhantomData,
+        }
+    });
+    // Dropped outside the runtime borrow, in case its `Drop` uses signals.
+    drop(unused);
+    signal
+}
+
+/// Creates a signal that no screen owns: it lives as long as the app. For
+/// app-wide state such as the theme or a cache.
+#[track_caller]
+pub fn global_signal<T: 'static>(value: T) -> Signal<T> {
+    let scopes = RUNTIME.with_borrow_mut(|runtime| std::mem::take(&mut runtime.scopes));
+    let signal = signal(value);
+    RUNTIME.with_borrow_mut(|runtime| runtime.scopes = scopes);
+    signal
+}
+
+/// Whether a value of this type can be carried over a hot reload.
+///
+/// Only types made entirely of the standard library's and the framework's
+/// types qualify: those are loaded once and cannot change shape. A type
+/// defined in the app may have gained or lost a field in the new version, and
+/// reading the old value as the new type would be memory-unsafe, so signals
+/// holding such types start fresh.
+fn survives_reload(type_name: &str) -> bool {
+    type_name
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
+        .filter(|path| path.contains("::"))
+        .all(|path| {
+            let root = path.trim_start_matches(':').split("::").next().unwrap_or("");
+            matches!(root, "core" | "alloc" | "std" | "kovar")
+        })
+}
+
+/// Hot reload: replacing the app's code while it runs, keeping its state.
+///
+/// A backend calls [`hot::begin`] before it mounts the new version of the app
+/// and [`hot::end`] after. In between, every signal created where a signal
+/// existed before takes over that signal's value.
+pub mod hot {
+    use super::{Kept, RUNTIME};
+
+    /// What a reload did.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub struct Outcome {
+        /// Signals that kept their value.
+        pub kept: usize,
+        /// Signals of the previous version that were not picked up: their
+        /// place or type changed, or their type is defined in the app.
+        pub dropped: usize,
+    }
+
+    /// Remembers the value of every live signal, for the mount that follows.
+    pub fn begin() {
+        // Cached query answers are values of the app's types: see there.
+        crate::query::forget_for_new_code();
+        RUNTIME.with_borrow_mut(|runtime| {
+            let kept = runtime
+                .signals
+                .values()
+                .map(|slot| {
+                    let kept = Kept {
+                        value: slot.value.clone(),
+                        type_name: slot.type_name,
+                    };
+                    (slot.origin.clone(), kept)
+                })
+                .collect();
+            runtime.kept = Some(kept);
+            runtime.created.clear();
+            runtime.restored = 0;
+            runtime.rejected = 0;
+        });
+    }
+
+    /// Ends the reload and forgets the values nobody picked up.
+    pub fn end() -> Outcome {
+        let (leftover, kept, rejected) = RUNTIME
+            .with_borrow_mut(|runtime| (runtime.kept.take(), runtime.restored, runtime.rejected));
+        let dropped = rejected + leftover.as_ref().map_or(0, |leftover| leftover.len());
+        // Dropped outside the runtime borrow, in case a `Drop` uses signals.
+        drop(leftover);
+        Outcome { kept, dropped }
+    }
+}
+
+impl<T: 'static> Signal<T> {
+    /// Returns the value's cell, subscribing the running effect if `track`.
+    /// `None` once the scope that owned the signal is gone.
+    fn cell(&self, track: bool) -> Option<Rc<RefCell<T>>> {
+        RUNTIME.with_borrow_mut(|runtime| {
+            let observer = runtime.observer;
+            let slot = runtime.signals.get_mut(&self.id)?;
+            if track
+                && let Some(observer) = observer
+                && !slot.subscribers.contains(&observer)
+            {
+                slot.subscribers.push(observer);
+            }
+            Some(
+                Rc::clone(&slot.value)
+                    .downcast::<RefCell<T>>()
+                    .expect("a signal's type never changes"),
+            )
+        })
+    }
+
+    fn live_cell(&self, track: bool) -> Rc<RefCell<T>> {
+        self.cell(track)
+            .expect("signal read after the screen that owned it was removed")
+    }
+
+    /// Reads the value by reference. Inside an effect, this subscribes the
+    /// effect to the signal.
+    pub fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
+        read(&self.live_cell(true).borrow())
+    }
+
+    /// Reads the value by reference without subscribing the running effect.
+    pub fn with_untracked<R>(&self, read: impl FnOnce(&T) -> R) -> R {
+        read(&self.live_cell(false).borrow())
+    }
+
+    /// Returns a copy of the value. Inside an effect, this subscribes the
+    /// effect to the signal.
+    pub fn get(&self) -> T
+    where
+        T: Clone,
+    {
+        self.with(T::clone)
+    }
+
+    /// Returns a copy of the value without subscribing the running effect.
+    pub fn get_untracked(&self) -> T
+    where
+        T: Clone,
+    {
+        self.with_untracked(T::clone)
+    }
+
+    /// Whether the screen that owns this signal is still shown.
+    pub fn is_alive(&self) -> bool {
+        self.cell(false).is_some()
+    }
+
+    /// Replaces the value and runs the effects that read this signal.
+    pub fn set(&self, value: T) {
+        self.update(|current| *current = value);
+    }
+
+    /// Changes the value in place and runs the effects that read this signal.
+    /// Does nothing if the screen that owned the signal is gone, so a late
+    /// network answer cannot crash the app.
+    pub fn update(&self, change: impl FnOnce(&mut T)) {
+        let Some(cell) = self.cell(false) else {
+            return;
+        };
+        change(&mut cell.borrow_mut());
+        let subscribers = RUNTIME.with_borrow_mut(|runtime| {
+            let subscribers = runtime
+                .signals
+                .get_mut(&self.id)
+                .map(|slot| std::mem::take(&mut slot.subscribers))
+                .unwrap_or_default();
+            if runtime.batching == 0 {
+                return subscribers;
+            }
+            // Inside `batch`: remember them, once each, for when it ends.
+            for effect in subscribers {
+                if !runtime.waiting.contains(&effect) {
+                    runtime.waiting.push(effect);
+                }
+            }
+            Vec::new()
+        });
+        // Each effect subscribes again as it re-reads the signal.
+        for effect in subscribers {
+            run_effect(effect);
+        }
+    }
+}
+
+/// Displaying a signal reads it, so `format!("{count}")` inside an effect
+/// subscribes that effect to `count`.
+impl<T: fmt::Display + 'static> fmt::Display for Signal<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.with(|value| value.fmt(f))
+    }
+}
+
+impl<T: fmt::Debug + 'static> fmt::Debug for Signal<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.with(|value| f.debug_tuple("Signal").field(value).finish())
+    }
+}
+
+/// Runs `run` now, and again whenever a signal it read changes.
+pub fn effect(run: impl FnMut() + 'static) {
+    let id = RUNTIME.with_borrow_mut(|runtime| {
+        let id = runtime.fresh_id();
+        runtime.effects.insert(id, Rc::new(RefCell::new(run)));
+        runtime.own(Owned::Effect(id));
+        id
+    });
+    run_effect(id);
+}
+
+fn run_effect(id: u64) {
+    let Some(run) = RUNTIME.with_borrow(|runtime| runtime.effects.get(&id).cloned()) else {
+        return; // The effect's scope was dropped.
+    };
+    // An effect that changes a signal it reads is already running; skip the
+    // nested run instead of recursing forever.
+    let Ok(mut run) = run.try_borrow_mut() else {
+        return;
+    };
+    let outer = RUNTIME.with_borrow_mut(|runtime| runtime.observer.replace(id));
+    run();
+    RUNTIME.with_borrow_mut(|runtime| runtime.observer = outer);
+}
+
+/// A value computed from other signals. It is recomputed when they change,
+/// and the things that read it only run again if the result is different.
+#[track_caller]
+pub fn memo<T: PartialEq + Clone + 'static>(compute: impl Fn() -> T + 'static) -> Signal<T> {
+    let result = signal(untrack(&compute));
+    effect(move || {
+        let value = compute();
+        if result.with_untracked(|current| *current != value) {
+            result.set(value);
+        }
+    });
+    result
+}
+
+/// Changes several signals as one step: the effects that read them run once,
+/// after `change` returns, instead of once per signal.
+pub fn batch<R>(change: impl FnOnce() -> R) -> R {
+    RUNTIME.with_borrow_mut(|runtime| runtime.batching += 1);
+    let result = change();
+    let waiting = RUNTIME.with_borrow_mut(|runtime| {
+        runtime.batching -= 1;
+        if runtime.batching == 0 {
+            std::mem::take(&mut runtime.waiting)
+        } else {
+            Vec::new()
+        }
+    });
+    for effect in waiting {
+        run_effect(effect);
+    }
+    result
+}
+
+/// Runs `cleanup` when the screen (or `if`/`for` branch) being built now is
+/// removed. Also the way to keep a value alive for exactly that long.
+pub fn on_cleanup(cleanup: impl FnOnce() + 'static) {
+    RUNTIME.with_borrow_mut(|runtime| runtime.own(Owned::Cleanup(Box::new(cleanup))));
+}
+
+/// Forgets which effect is running. Used after a panic unwound through one.
+pub(crate) fn reset_observer() {
+    let _ = RUNTIME.try_with(|runtime| {
+        if let Ok(mut runtime) = runtime.try_borrow_mut() {
+            runtime.observer = None;
+            runtime.batching = 0;
+            runtime.waiting.clear();
+        }
+    });
+}
+
+/// Runs `read` without subscribing the running effect to the signals it reads.
+pub fn untrack<R>(read: impl FnOnce() -> R) -> R {
+    let outer = RUNTIME.with_borrow_mut(|runtime| runtime.observer.take());
+    let result = read();
+    RUNTIME.with_borrow_mut(|runtime| runtime.observer = outer);
+    result
+}
+
+/// Owns the signals and effects created while it was open, and frees them
+/// when dropped. A mounted screen keeps its scope for as long as it is shown.
+pub struct Scope {
+    owned: Vec<Owned>,
+}
+
+impl Scope {
+    /// Runs `build`, collecting every signal and effect it creates.
+    pub fn run<R>(build: impl FnOnce() -> R) -> (R, Scope) {
+        RUNTIME.with_borrow_mut(|runtime| runtime.scopes.push(Vec::new()));
+        let result = build();
+        let owned = RUNTIME
+            .with_borrow_mut(|runtime| runtime.scopes.pop())
+            .expect("the scope pushed above is still open");
+        (result, Scope { owned })
+    }
+}
+
+impl Drop for Scope {
+    fn drop(&mut self) {
+        // Effects can hold native views; drop them after releasing the runtime.
+        let mut dropped = Vec::new();
+        let mut cleanups = Vec::new();
+        let owned = std::mem::take(&mut self.owned);
+        let _ = RUNTIME.try_with(|runtime| {
+            let mut runtime = runtime.borrow_mut();
+            for owned in owned {
+                match owned {
+                    Owned::Signal(id) => {
+                        runtime.signals.remove(&id);
+                    }
+                    Owned::Effect(id) => dropped.extend(runtime.effects.remove(&id)),
+                    Owned::Cleanup(cleanup) => cleanups.push(cleanup),
+                }
+            }
+        });
+        drop(dropped);
+        for cleanup in cleanups {
+            cleanup();
+        }
+    }
+}

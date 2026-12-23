@@ -1,0 +1,1132 @@
+//! The elements a screen is made of. A component runs once and returns a
+//! tree of [`Node`]s; a platform backend turns each node into one native view
+//! and binds its reactive parts to signals. The tree is never rebuilt or
+//! diffed.
+//!
+//! Elements are normally written with the `view!` macro, which calls the
+//! builder methods defined here: `name: value` becomes `.name(value)`, and
+//! `name: move || value` (a closure) becomes `.name_with(closure)`, which
+//! keeps that one property in sync with the signals the closure reads.
+
+use std::cell::RefCell;
+use std::fmt;
+use std::rc::Rc;
+
+use crate::context::Context;
+use crate::reactive::{Signal, effect, untrack};
+
+/// One element of the UI tree.
+pub enum Node {
+    View(View),
+    Row(Row),
+    ScrollView(ScrollView),
+    Text(Text),
+    Button(Button),
+    TextInput(TextInput),
+    Image(Image),
+    Switch(Switch),
+    Spinner(Spinner),
+    Icon(Icon),
+    List(List),
+    Tabs(Tabs),
+    Tab(Tab),
+    Stack(Stack),
+    Native(Native),
+    /// Several nodes in a row, such as a component's `children`.
+    Fragment(Vec<Node>),
+    /// Children that come and go: an `if`, `match` or `for` in `view!`.
+    Dynamic(Dynamic),
+}
+
+impl Node {
+    /// The element's name, for error messages and debugging.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Node::View(_) => "View",
+            Node::Row(_) => "Row",
+            Node::ScrollView(_) => "ScrollView",
+            Node::Text(_) => "Text",
+            Node::Button(_) => "Button",
+            Node::TextInput(_) => "TextInput",
+            Node::Image(_) => "Image",
+            Node::Switch(_) => "Switch",
+            Node::Spinner(_) => "Spinner",
+            Node::Icon(_) => "Icon",
+            Node::List(_) => "List",
+            Node::Tabs(_) => "Tabs",
+            Node::Tab(_) => "Tab",
+            Node::Stack(_) => "Stack",
+            Node::Native(_) => "Native",
+            Node::Fragment(_) => "Fragment",
+            Node::Dynamic(_) => "Dynamic",
+        }
+    }
+
+    /// The size and opacity settings every visible element has.
+    pub fn frame(&self) -> Option<&Frame> {
+        Some(match self {
+            Node::View(element) => &element.frame,
+            Node::Row(element) => &element.frame,
+            Node::ScrollView(element) => &element.frame,
+            Node::Text(element) => &element.frame,
+            Node::Button(element) => &element.frame,
+            Node::TextInput(element) => &element.frame,
+            Node::Image(element) => &element.frame,
+            Node::Switch(element) => &element.frame,
+            Node::Spinner(element) => &element.frame,
+            Node::Icon(element) => &element.frame,
+            Node::List(element) => &element.frame,
+            Node::Native(element) => &element.frame,
+            Node::Tabs(_) | Node::Tab(_) | Node::Stack(_) | Node::Fragment(_) | Node::Dynamic(_) => return None,
+        })
+    }
+
+    /// Shows `then()` while `condition()` is true and `otherwise()` while it
+    /// is false. The children are replaced only when the condition flips,
+    /// not every time a signal it reads changes.
+    pub fn when(
+        condition: impl Fn() -> bool + 'static,
+        then: impl Fn() -> Vec<Node> + 'static,
+        otherwise: impl Fn() -> Vec<Node> + 'static,
+    ) -> Node {
+        Node::switch(condition, move |now| if now { then() } else { otherwise() })
+    }
+
+    /// Shows `build(value)` for the current `value()`, and builds again only
+    /// when the value becomes different. Backs `match` and `if let`.
+    pub fn switch<K: PartialEq + Clone + 'static>(
+        value: impl Fn() -> K + 'static,
+        build: impl Fn(K) -> Vec<Node> + 'static,
+    ) -> Node {
+        let shown = RefCell::new(None);
+        let context = Context::current();
+        Node::Dynamic(Dynamic(Rc::new(move || {
+            let now = value();
+            if shown.borrow().as_ref() == Some(&now) {
+                return None;
+            }
+            *shown.borrow_mut() = Some(now.clone());
+            Some(context.run(|| untrack(|| build(now))))
+        })))
+    }
+
+    /// Shows `row(item)` for every item of `items()`. All rows are created
+    /// again whenever a signal read by `items` changes; for long lists use
+    /// [`List`], which reuses rows.
+    pub fn each<I: IntoIterator>(
+        items: impl Fn() -> I + 'static,
+        row: impl Fn(I::Item) -> Vec<Node> + 'static,
+    ) -> Node {
+        let context = Context::current();
+        Node::Dynamic(Dynamic(Rc::new(move || {
+            let items = items();
+            Some(context.run(|| untrack(|| items.into_iter().flat_map(&row).collect())))
+        })))
+    }
+}
+
+impl fmt::Debug for Node {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Anything that can be placed in the UI tree.
+pub trait IntoView {
+    fn into_view(self) -> Node;
+}
+
+impl IntoView for Node {
+    fn into_view(self) -> Node {
+        self
+    }
+}
+
+impl IntoView for Vec<Node> {
+    fn into_view(self) -> Node {
+        Node::Fragment(self)
+    }
+}
+
+impl IntoView for String {
+    fn into_view(self) -> Node {
+        Text::new().text(self).into_view()
+    }
+}
+
+impl IntoView for &str {
+    fn into_view(self) -> Node {
+        Text::new().text(self).into_view()
+    }
+}
+
+/// What a component receives when elements are nested inside it. Declare a
+/// `children: Children` parameter and place them with `{children}`.
+pub type Children = Vec<Node>;
+
+/// Adds `child` to `children`, unpacking fragments.
+fn push_child(children: &mut Vec<Node>, child: Node) {
+    match child {
+        Node::Fragment(nodes) => nodes.into_iter().for_each(|node| push_child(children, node)),
+        node => children.push(node),
+    }
+}
+
+/// A place in the tree whose children change over time. A backend calls
+/// [`Dynamic::render`] inside an effect and swaps the children it manages
+/// whenever that returns new ones. Only this place changes; the rest of the
+/// tree is untouched.
+#[derive(Clone)]
+pub struct Dynamic(Rc<dyn Fn() -> Option<Vec<Node>>>);
+
+impl Dynamic {
+    /// The children to show now, or `None` to keep the current ones. Reads
+    /// the signals the condition or the list depends on.
+    pub fn render(&self) -> Option<Vec<Node>> {
+        (self.0)()
+    }
+}
+
+/// A property that is either fixed or computed from signals.
+#[derive(Clone)]
+pub enum Prop<T> {
+    Static(T),
+    /// Re-evaluated whenever a signal it reads changes.
+    Dynamic(Rc<dyn Fn() -> T>),
+}
+
+impl<T: Clone> Prop<T> {
+    /// The value right now. Inside an effect, reading a dynamic property
+    /// subscribes the effect to the signals it uses.
+    pub fn current(&self) -> T {
+        match self {
+            Prop::Static(value) => value.clone(),
+            Prop::Dynamic(compute) => compute(),
+        }
+    }
+
+    pub fn is_dynamic(&self) -> bool {
+        matches!(self, Prop::Dynamic(_))
+    }
+}
+
+impl<T: Clone + 'static> Prop<T> {
+    /// Keeps `apply` in sync with the property: called once for a fixed
+    /// value, and again on every change of the signals a dynamic one reads.
+    /// This is how a backend ties one native property to its signals.
+    pub fn bind(&self, apply: impl Fn(T) + 'static) {
+        match self {
+            Prop::Static(value) => apply(value.clone()),
+            Prop::Dynamic(compute) => {
+                let compute = compute.clone();
+                effect(move || apply(compute()));
+            }
+        }
+    }
+}
+
+impl<T: Default> Default for Prop<T> {
+    fn default() -> Self {
+        Prop::Static(T::default())
+    }
+}
+
+/// Text that is either fixed or computed from signals.
+pub type TextSource = Prop<String>;
+
+/// A color. The named ones follow the system's light and dark appearance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Color {
+    /// The main text color.
+    Text,
+    /// Less prominent text.
+    SecondaryText,
+    /// The screen's background.
+    Background,
+    /// The background of cards and grouped content.
+    Surface,
+    /// The app's highlight color, used by buttons and links.
+    Accent,
+    /// Text and icons placed on the accent color.
+    OnAccent,
+    /// Things that need attention but are not errors.
+    Warning,
+    /// Errors and destructive actions.
+    Danger,
+    /// Confirmations.
+    Success,
+    /// Thin lines between items.
+    Separator,
+    /// A color of your own, defined in the [`crate::Theme`] by name.
+    Custom(&'static str),
+    /// A fixed color that does not change with the appearance.
+    Rgb(u8, u8, u8),
+}
+
+impl Color {
+    pub const WHITE: Color = Color::Rgb(255, 255, 255);
+    pub const BLACK: Color = Color::Rgb(0, 0, 0);
+
+    /// A fixed color from a hex number, like `Color::hex(0xFF8800)`.
+    pub const fn hex(rgb: u32) -> Color {
+        Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
+    }
+}
+
+/// Where children sit across a container's direction, or how a text is aligned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Align {
+    Start,
+    Center,
+    End,
+    /// Fill the available space (the default for containers).
+    #[default]
+    Stretch,
+}
+
+/// Where children sit along a container's direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Justify {
+    #[default]
+    Start,
+    Center,
+    End,
+    /// First and last child at the edges, equal space between the rest.
+    SpaceBetween,
+}
+
+/// How heavy text is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum Weight {
+    #[default]
+    Regular,
+    Medium,
+    Semibold,
+    Bold,
+}
+
+impl Weight {
+    /// The weight as the 100-900 number CSS and font files use.
+    pub fn number(self) -> u16 {
+        match self {
+            Weight::Regular => 400,
+            Weight::Medium => 500,
+            Weight::Semibold => 600,
+            Weight::Bold => 700,
+        }
+    }
+}
+
+/// Size and opacity, available on every visible element.
+#[derive(Clone, Default)]
+pub struct Frame {
+    /// The share of the parent's leftover space this element takes along the
+    /// parent's direction; 0 keeps its natural size.
+    pub grow: f64,
+    pub width: Option<f64>,
+    pub height: Option<f64>,
+    /// 0 is invisible, 1 is solid.
+    pub opacity: Option<Prop<f64>>,
+}
+
+/// Adds the [`Frame`] builder methods to an element.
+macro_rules! frame_methods {
+    () => {
+        /// Takes a share of the parent's leftover space along its direction.
+        /// Siblings split the space in proportion to their values.
+        pub fn grow(mut self, share: impl Into<f64>) -> Self {
+            self.frame.grow = share.into();
+            self
+        }
+
+        pub fn width(mut self, points: impl Into<f64>) -> Self {
+            self.frame.width = Some(points.into());
+            self
+        }
+
+        pub fn height(mut self, points: impl Into<f64>) -> Self {
+            self.frame.height = Some(points.into());
+            self
+        }
+
+        /// 0 is invisible, 1 is solid.
+        pub fn opacity(mut self, opacity: impl Into<f64>) -> Self {
+            self.frame.opacity = Some(Prop::Static(opacity.into()));
+            self
+        }
+
+        pub fn opacity_with(mut self, opacity: impl Fn() -> f64 + 'static) -> Self {
+            self.frame.opacity = Some(Prop::Dynamic(Rc::new(opacity)));
+            self
+        }
+    };
+}
+
+/// Defines a container element.
+macro_rules! container {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Default)]
+        pub struct $name {
+            /// Space between the edges and the children, in points.
+            pub padding: f64,
+            /// Space between neighbouring children, in points.
+            pub gap: f64,
+            pub background: Option<Prop<Color>>,
+            pub corner_radius: f64,
+            /// The width of the line around the container, in points.
+            pub border: f64,
+            pub border_color: Option<Prop<Color>>,
+            /// Where children sit across the container's direction.
+            pub align: Align,
+            /// Where children sit along the container's direction.
+            pub justify: Justify,
+            pub on_click: Option<Rc<dyn Fn()>>,
+            pub children: Vec<Node>,
+            pub frame: Frame,
+        }
+
+        impl $name {
+            pub fn new() -> Self {
+                Self::default()
+            }
+
+            pub fn padding(mut self, points: impl Into<f64>) -> Self {
+                self.padding = points.into();
+                self
+            }
+
+            pub fn gap(mut self, points: impl Into<f64>) -> Self {
+                self.gap = points.into();
+                self
+            }
+
+            pub fn background(mut self, color: Color) -> Self {
+                self.background = Some(Prop::Static(color));
+                self
+            }
+
+            pub fn background_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
+                self.background = Some(Prop::Dynamic(Rc::new(color)));
+                self
+            }
+
+            pub fn corner_radius(mut self, points: impl Into<f64>) -> Self {
+                self.corner_radius = points.into();
+                self
+            }
+
+            pub fn align(mut self, align: Align) -> Self {
+                self.align = align;
+                self
+            }
+
+            pub fn justify(mut self, justify: Justify) -> Self {
+                self.justify = justify;
+                self
+            }
+
+            /// Draws a line around the container, in the separator color
+            /// unless `border_color` says otherwise.
+            pub fn border(mut self, points: impl Into<f64>) -> Self {
+                self.border = points.into();
+                self
+            }
+
+            pub fn border_color(mut self, color: Color) -> Self {
+                self.border_color = Some(Prop::Static(color));
+                self
+            }
+
+            pub fn border_color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
+                self.border_color = Some(Prop::Dynamic(Rc::new(color)));
+                self
+            }
+
+            frame_methods!();
+
+            /// Makes the whole container tappable. It dims while pressed.
+            pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
+                self.on_click = Some(Rc::new(Context::bind(handler)));
+                self
+            }
+
+            pub fn child(mut self, child: impl IntoView) -> Self {
+                push_child(&mut self.children, child.into_view());
+                self
+            }
+
+            /// Adds a fixed text child.
+            pub fn text(self, content: impl Into<String>) -> Self {
+                self.child(Text::new().text(content))
+            }
+
+            /// Adds a text child computed from signals.
+            pub fn text_with(self, compute: impl Fn() -> String + 'static) -> Self {
+                self.child(Text::new().text_with(compute))
+            }
+        }
+
+        impl IntoView for $name {
+            fn into_view(self) -> Node {
+                Node::$name(self)
+            }
+        }
+    };
+}
+
+container!(
+    /// A container that stacks its children in a column.
+    View
+);
+container!(
+    /// A container that lays its children out side by side. Each child is
+    /// as wide as its content; give a child `grow: 1` to stretch it.
+    Row
+);
+container!(
+    /// Like [`View`], but scrolls vertically when its children do not fit.
+    /// It takes all the height its parent has left.
+    ScrollView
+);
+
+/// A run of text.
+#[derive(Default)]
+pub struct Text {
+    pub content: TextSource,
+    /// In points; the platform's default size when `None`.
+    pub font_size: Option<f64>,
+    pub weight: Weight,
+    /// The distance between lines, in points.
+    pub line_height: Option<f64>,
+    /// A font family for this text alone; the theme's font otherwise.
+    pub font: Option<String>,
+    pub color: Option<Prop<Color>>,
+    /// `Start` unless set; `Stretch` means the same as `Start`.
+    pub align: Align,
+    /// The most lines to show; 0 means no limit.
+    pub max_lines: u32,
+    pub frame: Frame,
+}
+
+impl Text {
+    pub fn new() -> Self {
+        Text {
+            align: Align::Start,
+            ..Self::default()
+        }
+    }
+
+    pub fn font_size(mut self, points: impl Into<f64>) -> Self {
+        self.font_size = Some(points.into());
+        self
+    }
+
+    /// Shorthand for `weight: Weight::Bold`.
+    pub fn bold(mut self, bold: bool) -> Self {
+        self.weight = if bold { Weight::Bold } else { Weight::Regular };
+        self
+    }
+
+    pub fn weight(mut self, weight: Weight) -> Self {
+        self.weight = weight;
+        self
+    }
+
+    pub fn line_height(mut self, points: impl Into<f64>) -> Self {
+        self.line_height = Some(points.into());
+        self
+    }
+
+    pub fn font(mut self, family: impl Into<String>) -> Self {
+        self.font = Some(family.into());
+        self
+    }
+
+    frame_methods!();
+
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(Prop::Static(color));
+        self
+    }
+
+    pub fn color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
+        self.color = Some(Prop::Dynamic(Rc::new(color)));
+        self
+    }
+
+    pub fn align(mut self, align: Align) -> Self {
+        self.align = align;
+        self
+    }
+
+    pub fn max_lines(mut self, lines: u32) -> Self {
+        self.max_lines = lines;
+        self
+    }
+
+    pub fn text(mut self, content: impl Into<String>) -> Self {
+        self.content = Prop::Static(content.into());
+        self
+    }
+
+    /// Sets text that is recomputed when the signals it reads change.
+    pub fn text_with(mut self, compute: impl Fn() -> String + 'static) -> Self {
+        self.content = Prop::Dynamic(Rc::new(compute));
+        self
+    }
+}
+
+impl IntoView for Text {
+    fn into_view(self) -> Node {
+        Node::Text(self)
+    }
+}
+
+/// A tappable button.
+#[derive(Default)]
+pub struct Button {
+    pub label: TextSource,
+    pub on_click: Option<Rc<dyn Fn()>>,
+    pub disabled: Prop<bool>,
+    pub frame: Frame,
+}
+
+impl Button {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_click = Some(Rc::new(Context::bind(handler)));
+        self
+    }
+
+    frame_methods!();
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = Prop::Static(disabled);
+        self
+    }
+
+    pub fn disabled_with(mut self, disabled: impl Fn() -> bool + 'static) -> Self {
+        self.disabled = Prop::Dynamic(Rc::new(disabled));
+        self
+    }
+
+    pub fn text(mut self, label: impl Into<String>) -> Self {
+        self.label = Prop::Static(label.into());
+        self
+    }
+
+    /// Sets a label that is recomputed when the signals it reads change.
+    pub fn text_with(mut self, compute: impl Fn() -> String + 'static) -> Self {
+        self.label = Prop::Dynamic(Rc::new(compute));
+        self
+    }
+}
+
+impl IntoView for Button {
+    fn into_view(self) -> Node {
+        Node::Button(self)
+    }
+}
+
+/// A single-line text field, bound both ways to a `Signal<String>`: typing
+/// changes the signal, and changing the signal changes the field.
+#[derive(Default)]
+pub struct TextInput {
+    pub value: Option<Signal<String>>,
+    pub placeholder: String,
+    /// Hides the typed characters, for passwords.
+    pub secure: bool,
+    /// Which keyboard to show.
+    pub keyboard: Keyboard,
+    /// What the field holds, so the system can offer to fill it in.
+    pub content: Option<ContentType>,
+    /// Several lines that grow with the text, instead of one.
+    pub multiline: bool,
+    /// Takes the keyboard as soon as it appears.
+    pub autofocus: bool,
+    /// Turns off automatic capital letters and corrections, for codes and names.
+    pub plain: bool,
+    /// Runs when the user presses return.
+    pub on_submit: Option<Rc<dyn Fn()>>,
+    pub frame: Frame,
+}
+
+/// The keyboard a text field shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Keyboard {
+    #[default]
+    Text,
+    /// Digits only.
+    Number,
+    /// Digits and a decimal separator.
+    Decimal,
+    Email,
+    Phone,
+    Url,
+}
+
+/// What a text field holds, for the system's autofill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentType {
+    Name,
+    Email,
+    Password,
+    NewPassword,
+    OneTimeCode,
+}
+
+impl TextInput {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn value(mut self, value: Signal<String>) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.placeholder = placeholder.into();
+        self
+    }
+
+    pub fn secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
+        self
+    }
+
+    pub fn keyboard(mut self, keyboard: Keyboard) -> Self {
+        self.keyboard = keyboard;
+        self
+    }
+
+    pub fn content(mut self, content: ContentType) -> Self {
+        self.content = Some(content);
+        self
+    }
+
+    pub fn multiline(mut self, multiline: bool) -> Self {
+        self.multiline = multiline;
+        self
+    }
+
+    pub fn autofocus(mut self, autofocus: bool) -> Self {
+        self.autofocus = autofocus;
+        self
+    }
+
+    pub fn plain(mut self, plain: bool) -> Self {
+        self.plain = plain;
+        self
+    }
+
+    frame_methods!();
+
+    pub fn on_submit(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_submit = Some(Rc::new(Context::bind(handler)));
+        self
+    }
+}
+
+impl IntoView for TextInput {
+    fn into_view(self) -> Node {
+        Node::TextInput(self)
+    }
+}
+
+/// A picture from the network (`https://...`) or from the app's assets (a name).
+#[derive(Default)]
+pub struct Image {
+    pub source: String,
+    pub corner_radius: f64,
+    /// Headers sent when fetching the image, such as `Authorization`.
+    pub headers: Vec<(String, String)>,
+    pub frame: Frame,
+}
+
+impl Image {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn source(mut self, source: impl Into<String>) -> Self {
+        self.source = source.into();
+        self
+    }
+
+    pub fn corner_radius(mut self, points: impl Into<f64>) -> Self {
+        self.corner_radius = points.into();
+        self
+    }
+
+    /// Adds a header to the request for the image.
+    pub fn header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.to_string(), value.to_string()));
+        self
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Image {
+    fn into_view(self) -> Node {
+        Node::Image(self)
+    }
+}
+
+/// An on/off toggle, bound both ways to a `Signal<bool>`.
+#[derive(Default)]
+pub struct Switch {
+    pub value: Option<Signal<bool>>,
+    pub frame: Frame,
+}
+
+impl Switch {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn value(mut self, value: Signal<bool>) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Switch {
+    fn into_view(self) -> Node {
+        Node::Switch(self)
+    }
+}
+
+/// An animated "busy" indicator.
+#[derive(Default)]
+pub struct Spinner {
+    pub frame: Frame,
+}
+
+impl Spinner {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    frame_methods!();
+}
+
+/// A small outline drawing: one of [`crate::icons`], or any SVG path made
+/// for a 24x24 grid.
+#[derive(Default)]
+pub struct Icon {
+    /// SVG path data (the `d` attribute).
+    pub path: String,
+    /// Width and height, in points; 24 by default.
+    pub size: f64,
+    /// The line's thickness on the 24x24 grid; 2 by default.
+    pub stroke: f64,
+    /// The text color by default.
+    pub color: Option<Prop<Color>>,
+    pub frame: Frame,
+}
+
+impl Icon {
+    pub fn new() -> Self {
+        Icon {
+            size: 24.0,
+            stroke: 2.0,
+            ..Self::default()
+        }
+    }
+
+    pub fn path(mut self, path: impl Into<String>) -> Self {
+        self.path = path.into();
+        self
+    }
+
+    pub fn size(mut self, points: impl Into<f64>) -> Self {
+        self.size = points.into();
+        self
+    }
+
+    pub fn stroke(mut self, width: impl Into<f64>) -> Self {
+        self.stroke = width.into();
+        self
+    }
+
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(Prop::Static(color));
+        self
+    }
+
+    pub fn color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
+        self.color = Some(Prop::Dynamic(Rc::new(color)));
+        self
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Icon {
+    fn into_view(self) -> Node {
+        Node::Icon(self)
+    }
+}
+
+impl IntoView for Spinner {
+    fn into_view(self) -> Node {
+        Node::Spinner(self)
+    }
+}
+
+/// A long, scrolling list that only creates the rows that fit on screen and
+/// reuses them while scrolling. Each row is built once around a signal; to
+/// show another item the list just sets that signal.
+///
+/// It takes all the height its parent has left.
+#[derive(Default)]
+pub struct List {
+    /// How many rows there are; the list reloads when this changes.
+    pub count: Prop<usize>,
+    /// Builds one reusable row. The signal holds the index it shows now.
+    pub row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
+    /// Runs when a row is tapped, with its index.
+    pub on_select: Option<Rc<dyn Fn(usize)>>,
+    pub frame: Frame,
+}
+
+impl List {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = Prop::Static(count);
+        self
+    }
+
+    pub fn count_with(mut self, count: impl Fn() -> usize + 'static) -> Self {
+        self.count = Prop::Dynamic(Rc::new(count));
+        self
+    }
+
+    frame_methods!();
+
+    /// Sets the row builder. It runs once per reusable row, not once per
+    /// item: read the index signal inside reactive texts and properties.
+    pub fn row<V: IntoView>(mut self, row: impl Fn(Signal<usize>) -> V + 'static) -> Self {
+        let context = Context::current();
+        self.row = Some(Rc::new(move |index| context.run(|| row(index).into_view())));
+        self
+    }
+
+    pub fn on_select(mut self, handler: impl Fn(usize) + 'static) -> Self {
+        self.on_select = Some(Rc::new(Context::bind_with(handler)));
+        self
+    }
+}
+
+impl IntoView for List {
+    fn into_view(self) -> Node {
+        Node::List(self)
+    }
+}
+
+/// A bar of tabs at the bottom of the screen. Its children are [`Tab`]s.
+/// Use it as the root of the app.
+#[derive(Default)]
+pub struct Tabs {
+    pub children: Vec<Node>,
+}
+
+impl Tabs {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn child(mut self, child: impl IntoView) -> Self {
+        push_child(&mut self.children, child.into_view());
+        self
+    }
+}
+
+impl IntoView for Tabs {
+    fn into_view(self) -> Node {
+        Node::Tabs(self)
+    }
+}
+
+/// One tab of [`Tabs`]: a title, an icon and the screen it shows.
+#[derive(Default)]
+pub struct Tab {
+    pub title: String,
+    /// The tab's icon: SVG path data, such as one of [`crate::icons`].
+    pub icon: String,
+    /// A short note on the icon, like a count; none when empty.
+    pub badge: Option<Prop<String>>,
+    pub children: Vec<Node>,
+}
+
+impl Tab {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = title.into();
+        self
+    }
+
+    pub fn icon(mut self, icon: impl Into<String>) -> Self {
+        self.icon = icon.into();
+        self
+    }
+
+    pub fn badge(mut self, badge: impl Into<String>) -> Self {
+        self.badge = Some(Prop::Static(badge.into()));
+        self
+    }
+
+    pub fn badge_with(mut self, badge: impl Fn() -> String + 'static) -> Self {
+        self.badge = Some(Prop::Dynamic(Rc::new(badge)));
+        self
+    }
+
+    pub fn child(mut self, child: impl IntoView) -> Self {
+        push_child(&mut self.children, child.into_view());
+        self
+    }
+}
+
+impl IntoView for Tab {
+    fn into_view(self) -> Node {
+        Node::Tab(self)
+    }
+}
+
+/// A stack of screens with a title bar and a back button. Its children are
+/// the first screen; [`crate::push`] adds a screen on top. Use it as the root
+/// of the app or directly inside a [`Tab`].
+#[derive(Default)]
+pub struct Stack {
+    pub title: String,
+    /// Hides the title bar, for screens that draw their own header.
+    pub hide_header: bool,
+    pub children: Vec<Node>,
+}
+
+impl Stack {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn title(mut self, title: impl Into<String>) -> Self {
+        self.title = title.into();
+        self
+    }
+
+    pub fn hide_header(mut self, hide: bool) -> Self {
+        self.hide_header = hide;
+        self
+    }
+
+    pub fn child(mut self, child: impl IntoView) -> Self {
+        push_child(&mut self.children, child.into_view());
+        self
+    }
+}
+
+impl IntoView for Stack {
+    fn into_view(self) -> Node {
+        Node::Stack(self)
+    }
+}
+
+/// An element implemented by you, separately for each platform. The app's
+/// code places it like any other element.
+///
+/// The simplest way is to write it in each platform's own language, in the
+/// app's `ios/`, `android/` and `web/` folders, and name the three here:
+///
+/// ```ignore
+/// Native::new("Rating")
+///     .swift("Rating")                         // ios/Rating.swift
+///     .kotlin("com.example.app.Rating")        // android/com/example/app/Rating.kt
+///     .js("app-rating")                        // web/rating.js
+///     .value(stars)                            // a Signal<f64>, both ways
+/// ```
+///
+/// For full control from Rust there are also `ios`, `android` and `web`,
+/// which take a function that builds the platform's view.
+#[derive(Default, Clone)]
+pub struct Native {
+    /// Shown in place of the element on platforms without an implementation.
+    pub name: String,
+    pub frame: Frame,
+    /// The Objective-C name of a `UIView` subclass written in Swift.
+    pub swift: Option<String>,
+    /// The full name of a `View` subclass written in Kotlin or Java.
+    pub kotlin: Option<String>,
+    /// The tag of a custom element defined in JavaScript.
+    pub js: Option<String>,
+    /// A number the element shows and changes.
+    pub value: Option<Signal<f64>>,
+    #[cfg(target_os = "ios")]
+    pub ios: Option<crate::ios::NativeView>,
+    #[cfg(target_os = "android")]
+    pub android: Option<crate::android::NativeView>,
+    #[cfg(target_arch = "wasm32")]
+    pub web: Option<crate::web::NativeView>,
+}
+
+impl Native {
+    pub fn new(name: impl Into<String>) -> Self {
+        Native {
+            name: name.into(),
+            ..Self::default()
+        }
+    }
+
+    /// The element on iOS: a `UIView` subclass in the app's `ios/` folder,
+    /// marked `@objc(Name)`. To exchange a number with [`Native::value`],
+    /// give it `@objc var value: Double` and `@objc var onValue: ((Double) -> Void)?`.
+    pub fn swift(mut self, class: impl Into<String>) -> Self {
+        self.swift = Some(class.into());
+        self
+    }
+
+    /// The element on Android: a `View` subclass with a `(Context)`
+    /// constructor in the app's `android/` folder, by its full name. To
+    /// exchange a number with [`Native::value`], give it `setValue(Double)`
+    /// and call `Bridge.emit(this, value)`.
+    pub fn kotlin(mut self, class: impl Into<String>) -> Self {
+        self.kotlin = Some(class.into());
+        self
+    }
+
+    /// The element on the web: a custom element defined by a script in the
+    /// app's `web/` folder, by its tag. To exchange a number with
+    /// [`Native::value`], give it a `value` property and dispatch `input`.
+    pub fn js(mut self, tag: impl Into<String>) -> Self {
+        self.js = Some(tag.into());
+        self
+    }
+
+    /// Binds a number both ways: the element shows it, and what the user
+    /// picks is written back.
+    pub fn value(mut self, value: Signal<f64>) -> Self {
+        self.value = Some(value);
+        self
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Native {
+    fn into_view(self) -> Node {
+        Node::Native(self)
+    }
+}

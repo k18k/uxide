@@ -1,0 +1,1070 @@
+//! `kovar`: write a mobile app in Rust and render it with the platform's
+//! native views.
+//!
+//! A component is a function that runs **once** and returns a tree of
+//! elements. State lives in [`signal`]s; a text that mentions a signal is
+//! bound to it, so changing the signal updates that one native view directly.
+//! There is no virtual DOM, no re-rendering and no diffing.
+//!
+//! ```
+//! use kovar::prelude::*;
+//!
+//! #[component]
+//! fn App() -> impl IntoView {
+//!     let count = signal(0);
+//!
+//!     view! {
+//!         View {
+//!             padding: 24,
+//!             gap: 16,
+//!
+//!             Text { font_size: 24, "Hello Rust!" }
+//!             Text { "Counter: {count}" }
+//!             Button {
+//!                 on_click: move || count.update(|n| *n += 1),
+//!                 "Increment"
+//!             }
+//!         }
+//!     }
+//! }
+//!
+//! // Mount it without a screen and click the button.
+//! let app = kovar::headless::Headless::mount(App);
+//! app.click("Increment");
+//! assert_eq!(app.texts(), ["Hello Rust!", "Counter: 1"]);
+//! ```
+
+// Lets the macros' `::kovar::...` paths resolve inside this crate too.
+extern crate self as kovar;
+
+#[cfg(target_os = "android")]
+pub mod android;
+pub mod context;
+pub mod headless;
+mod icon;
+#[cfg(target_os = "ios")]
+pub mod ios;
+mod platform;
+mod query;
+mod reactive;
+mod theme;
+mod view;
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+
+use std::cell::RefCell;
+
+pub use platform::{
+    BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
+    confirm, copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http,
+    locale, now, open_url, pop, push, replace, set_platform, share, sheet, storage,
+};
+pub use icon::{Segment, icons, parse_path};
+pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
+pub use context::{Context, provide_context, try_use_context, use_context};
+pub use query::{
+    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_data,
+    query_options, query_with, set_query_data,
+};
+pub use reactive::{
+    Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack,
+};
+pub use kovar_macros::{component, main, view};
+pub use view::{
+    Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify,
+    Keyboard, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text,
+    TextInput, TextSource, View, Weight,
+};
+
+/// Everything an app file needs: `use kovar::prelude::*;`
+pub mod prelude {
+    pub use crate::{
+        Align, Button, Children, Color, ContentType, Icon, Image, IntoView, Justify, Keyboard,
+        List, Load, Mode, Native, QueryOptions, Request, Resource, Row, ScrollView, Signal, Spinner, Stack,
+        Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after, alert, batch, component,
+        confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, haptic,
+        http, icons, invalidate, locale, memo, mutation, open_url, pop, provide_context, push,
+        query, query_data, query_options, query_with, replace, set_query_data, set_theme,
+        set_theme_mode, share, sheet, signal, storage,
+        theme_mode, try_use_context, use_context, view,
+    };
+}
+
+type Root = Box<dyn FnOnce() -> Node>;
+
+thread_local! {
+    /// The root component handed to [`launch`], until a backend mounts it.
+    static LAUNCHED: RefCell<Option<Root>> = const { RefCell::new(None) };
+}
+
+/// Starts the app with `root` as its only screen. Call it from the function
+/// marked `#[kovar::main]`.
+pub fn launch<V: IntoView>(root: impl FnOnce() -> V + 'static) {
+    LAUNCHED.set(Some(Box::new(move || root().into_view())));
+}
+
+/// Takes the root component passed to [`launch`], for a backend to mount.
+pub fn take_launched() -> Option<Root> {
+    LAUNCHED.take()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use crate::headless::Headless;
+    use crate::prelude::*;
+    use crate::{Node, Prop, Scope};
+
+    #[test]
+    fn effect_runs_again_only_when_a_signal_it_read_changes() {
+        let (a, b) = (signal(1), signal(10));
+        let runs = Rc::new(Cell::new(0));
+        let seen = Rc::new(Cell::new(0));
+        effect({
+            let (runs, seen) = (runs.clone(), seen.clone());
+            move || {
+                runs.set(runs.get() + 1);
+                seen.set(a.get());
+            }
+        });
+        assert_eq!((runs.get(), seen.get()), (1, 1));
+
+        b.set(20); // not read by the effect
+        assert_eq!(runs.get(), 1);
+
+        a.set(2);
+        assert_eq!((runs.get(), seen.get()), (2, 2));
+    }
+
+    #[test]
+    fn dropping_a_scope_stops_its_effects() {
+        let count = signal(0);
+        let runs = Rc::new(Cell::new(0));
+        let ((), scope) = Scope::run(|| {
+            let runs = runs.clone();
+            effect(move || {
+                count.get();
+                runs.set(runs.get() + 1);
+            });
+        });
+        count.set(1);
+        assert_eq!(runs.get(), 2);
+
+        drop(scope);
+        count.set(2);
+        assert_eq!(runs.get(), 2);
+    }
+
+    #[test]
+    fn view_macro_builds_the_described_tree() {
+        let node = view! {
+            View {
+                padding: 24,
+                gap: 16,
+                Text { font_size: 24, "Hello" }
+                ScrollView { "plain text child" }
+                Button { on_click: || {}, "Tap" }
+            }
+        }
+        .into_view();
+
+        let Node::View(root) = node else { panic!("root is a View") };
+        assert_eq!((root.padding, root.gap, root.children.len()), (24.0, 16.0, 3));
+        let Node::Text(title) = &root.children[0] else { panic!("first child is a Text") };
+        assert_eq!(title.font_size, Some(24.0));
+        assert!(matches!(&title.content, Prop::Static(text) if text == "Hello"));
+        let Node::ScrollView(scroll) = &root.children[1] else { panic!("second child scrolls") };
+        assert!(matches!(&scroll.children[0], Node::Text(_)));
+        let Node::Button(button) = &root.children[2] else { panic!("third child is a Button") };
+        assert!(button.on_click.is_some());
+    }
+
+    #[component]
+    fn Counter() -> impl IntoView {
+        let count = signal(0);
+        view! {
+            View {
+                Text { "Fixed" }
+                Text { "Count: {count}" }
+                Button { on_click: move || count.update(|n| *n += 1), "Add" }
+                Button { on_click: move || count.set(0), "Reset to {{0}}" }
+            }
+        }
+    }
+
+    #[test]
+    fn a_click_updates_only_the_text_bound_to_the_signal() {
+        let runs = Rc::new(Cell::new(0));
+        let app = Headless::mount({
+            let runs = runs.clone();
+            move || {
+                runs.set(runs.get() + 1);
+                Counter()
+            }
+        });
+        assert_eq!(app.texts(), ["Fixed", "Count: 0"]);
+        assert_eq!(app.buttons(), ["Add", "Reset to {0}"]);
+
+        assert!(app.click("Add"));
+        assert!(app.click("Add"));
+        assert_eq!(app.texts(), ["Fixed", "Count: 2"]);
+        // The fixed text was written once, at mount; the bound one once per change.
+        assert_eq!(app.text_writes(), [1, 3]);
+        // The component itself never ran again.
+        assert_eq!(runs.get(), 1);
+
+        assert!(app.click("Reset to {0}"));
+        assert_eq!(app.texts(), ["Fixed", "Count: 0"]);
+        assert!(!app.click("Missing"));
+    }
+
+    #[component]
+    fn Greeting(name: String, excited: bool) -> impl IntoView {
+        let mark = if excited { "!" } else { "." };
+        view! { Text { "Hello, {name}{mark}" } }
+    }
+
+    #[test]
+    fn components_take_properties_and_nest() {
+        let app = Headless::mount(|| {
+            view! {
+                View {
+                    Greeting { name: "Rust", excited: true }
+                    { Greeting(GreetingProps { name: "you".into(), excited: false }) }
+                    Counter {}
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Hello, Rust!", "Hello, you.", "Fixed", "Count: 0"]);
+    }
+
+    #[component]
+    fn Dynamic() -> impl IntoView {
+        let count = signal(0);
+        view! {
+            View {
+                Row {
+                    Button { on_click: move || count.update(|n| *n += 1), "Add" }
+                    Button { on_click: move || count.set(0), "Reset" }
+                }
+                if count.get() >= 3 {
+                    Text { "Big: {count}" }
+                } else if count.get() == 0 {
+                    "Empty"
+                } else {
+                    Text { "Small" }
+                }
+                for n in 1..=count.get() {
+                    Text { "Row {n}" }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn if_swaps_only_when_the_condition_flips() {
+        let app = Headless::mount(Dynamic);
+        assert_eq!(app.texts(), ["Empty"]);
+        // Regions, in order: the `if`, its nested `else if`, the `for`.
+        assert_eq!(app.region_swaps(), [1, 1, 1]);
+
+        app.click("Add");
+        assert_eq!(app.texts(), ["Small", "Row 1"]);
+        assert_eq!(app.region_swaps(), [1, 2, 2]);
+
+        // Still "small": neither `if` swaps, only the list grows.
+        app.click("Add");
+        assert_eq!(app.texts(), ["Small", "Row 1", "Row 2"]);
+        assert_eq!(app.region_swaps(), [1, 2, 3]);
+
+        // Crossing 3 flips the outer `if`; its text is bound to the count.
+        app.click("Add");
+        assert_eq!(app.texts(), ["Big: 3", "Row 1", "Row 2", "Row 3"]);
+        app.click("Add");
+        assert_eq!(app.texts()[0], "Big: 4");
+        assert_eq!(app.region_swaps(), [2, 5]);
+
+        app.click("Reset");
+        assert_eq!(app.texts(), ["Empty"]);
+    }
+
+    #[component]
+    fn Card(title: String, children: Children) -> impl IntoView {
+        view! {
+            View {
+                padding: 12,
+                background: Color::Surface,
+                Text { bold: true, "{title}" }
+                {children}
+            }
+        }
+    }
+
+    #[test]
+    fn components_receive_nested_elements_as_children() {
+        let on = signal(false);
+        let app = Headless::mount(move || {
+            view! {
+                Card {
+                    title: "Settings",
+                    Text { "First" }
+                    if on.get() { Text { "Shown when on" } }
+                    Switch { value: on }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Settings", "First"]);
+        assert!(app.toggle(0));
+        assert_eq!(app.texts(), ["Settings", "First", "Shown when on"]);
+    }
+
+    #[test]
+    fn a_form_validates_through_reactive_properties() {
+        let app = Headless::mount(|| {
+            let name = signal(String::new());
+            let greeting = signal(None::<String>);
+            let valid = memo(move || name.with(|name| name.trim().len() >= 2));
+            view! {
+                View {
+                    TextInput {
+                        value: name,
+                        placeholder: "Name",
+                        on_submit: move || greeting.set(Some(name.get())),
+                    }
+                    Text {
+                        color: move || if valid.get() { Color::Success } else { Color::Danger },
+                        text: move || if valid.get() { "Looks good".to_string() } else { "Too short".to_string() },
+                    }
+                    Button {
+                        disabled: move || !valid.get(),
+                        on_click: move || greeting.set(Some(name.get())),
+                        "Save"
+                    }
+                    if let Some(name) = greeting.get() {
+                        Text { "Hello, {name}!" }
+                    } else {
+                        Text { "Nobody yet" }
+                    }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Too short", "Nobody yet"]);
+        assert_eq!(app.is_disabled("Save"), Some(true));
+        assert!(!app.click("Save"));
+
+        assert!(app.type_text("Name", "Ada"));
+        assert_eq!(app.texts(), ["Looks good", "Nobody yet"]);
+        assert_eq!(app.is_disabled("Save"), Some(false));
+
+        // Still valid after more typing: the memo keeps the text from rewriting.
+        app.type_text("Name", "Ada L");
+        assert_eq!(app.text_writes()[0], 2);
+
+        assert!(app.click("Save"));
+        assert_eq!(app.texts(), ["Looks good", "Hello, Ada L!"]);
+        assert!(app.submit("Name"));
+    }
+
+    #[derive(Clone, PartialEq, serde::Deserialize)]
+    struct Post {
+        id: u32,
+        title: String,
+    }
+
+    #[component]
+    fn Posts() -> impl IntoView {
+        let posts = fetch_json::<Vec<Post>>("https://example.test/posts");
+        view! {
+            Stack {
+                title: "Posts",
+                Button { on_click: move || posts.reload(), "Reload" }
+                match posts.get() {
+                    Load::Loading => { Spinner {} "Loading" }
+                    Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
+                    Load::Ready(posts) => {
+                        for post in posts {
+                            View {
+                                on_click: move || {
+                                    let id = post.id;
+                                    push("Post", move || view! { Text { "Post number {id}" } })
+                                },
+                                Text { text: post.title.clone() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn network_data_moves_through_loading_ready_and_failed() {
+        let app = Headless::mount(Posts);
+        let url = "https://example.test/posts";
+        assert_eq!(app.texts(), ["Loading"]);
+        assert_eq!(app.pending_requests(), [url]);
+
+        assert!(app.respond(url, Ok((200, r#"[{"id":1,"title":"One"},{"id":2,"title":"Two"}]"#))));
+        assert_eq!(app.texts(), ["One", "Two"]);
+
+        app.click("Reload");
+        assert_eq!(app.texts(), ["Loading"]);
+        app.respond(url, Err("No connection"));
+        assert_eq!(app.texts(), ["No connection"]);
+
+        app.click("Reload");
+        app.respond(url, Ok((500, "")));
+        assert_eq!(app.texts(), ["The server answered 500"]);
+    }
+
+    #[test]
+    fn tapping_a_row_pushes_a_screen_and_back_returns() {
+        let app = Headless::mount(Posts);
+        app.respond("https://example.test/posts", Ok((200, r#"[{"id":7,"title":"Seven"}]"#)));
+        assert!(app.tap("Seven"));
+        assert_eq!(app.pushed_titles(), ["Post"]);
+        assert_eq!(app.texts(), ["Post number 7"]);
+
+        assert!(app.back());
+        assert_eq!(app.texts(), ["Seven"]);
+    }
+
+    #[test]
+    fn a_late_answer_for_a_removed_screen_is_ignored() {
+        let app = Headless::mount(|| view! { Stack { Button { on_click: || push("Posts", Posts), "Open" } } });
+        app.click("Open");
+        assert_eq!(app.pending_requests().len(), 1);
+        app.back();
+        assert!(app.respond("https://example.test/posts", Ok((200, "[]"))));
+        assert!(app.errors().is_empty());
+    }
+
+    #[test]
+    fn a_list_reuses_its_rows_while_scrolling() {
+        let built = Rc::new(Cell::new(0));
+        let app = Headless::mount({
+            let built = built.clone();
+            move || {
+                let items = signal((0..1000).map(|n| format!("Item {n}")).collect::<Vec<_>>());
+                let picked = signal(None::<usize>);
+                view! {
+                    View {
+                        if let Some(index) = picked.get() { Text { "Picked {index}" } }
+                        List {
+                            count: move || items.with(Vec::len),
+                            row: move |index: Signal<usize>| {
+                                built.set(built.get() + 1);
+                                view! {
+                                    Text { text: move || items.with(|items| items[index.get()].clone()) }
+                                }
+                            },
+                            on_select: move |index| picked.set(Some(index)),
+                        }
+                    }
+                }
+            }
+        });
+        assert_eq!(app.list_counts(), [1000]);
+        assert_eq!(app.texts(), ["Item 0", "Item 1", "Item 2", "Item 3", "Item 4"]);
+
+        app.scroll_list_to(500);
+        assert_eq!(app.texts()[0], "Item 500");
+        // A thousand items, but only as many rows as fit on screen were built.
+        assert_eq!(built.get(), 5);
+
+        assert!(app.select_row(502));
+        assert_eq!(app.texts()[0], "Picked 502");
+    }
+
+    #[test]
+    fn a_panic_in_a_handler_is_shown_instead_of_closing_the_app() {
+        let app = Headless::mount(|| {
+            let count = signal(0);
+            view! {
+                View {
+                    Text { "Count: {count}" }
+                    Button { on_click: || panic!("boom"), "Break" }
+                    Button { on_click: move || count.update(|n| *n += 1), "Add" }
+                }
+            }
+        });
+        app.click("Break");
+        assert_eq!(app.errors().len(), 1);
+        assert!(app.errors()[0].contains("boom"));
+
+        // The app keeps working afterwards.
+        app.click("Add");
+        assert_eq!(app.texts(), ["Count: 1"]);
+    }
+
+    #[test]
+    fn batch_runs_each_effect_once() {
+        let (first, last) = (signal("Ada".to_string()), signal("Lovelace".to_string()));
+        let app = Headless::mount(move || {
+            view! {
+                View {
+                    Text { "{first} {last}" }
+                    Button {
+                        on_click: move || batch(|| {
+                            first.set("Grace".to_string());
+                            last.set("Hopper".to_string());
+                        }),
+                        "Rename"
+                    }
+                }
+            }
+        });
+        app.click("Rename");
+        assert_eq!(app.texts(), ["Grace Hopper"]);
+        // Written at mount and once for both changes together.
+        assert_eq!(app.text_writes(), [2]);
+    }
+
+    #[derive(serde::Serialize)]
+    struct NewPost<'a> {
+        title: &'a str,
+    }
+
+    #[test]
+    fn a_post_request_sends_json_and_decodes_the_answer() {
+        let app = Headless::mount(|| {
+            let saved = signal(None::<Result<Post, String>>);
+            view! {
+                View {
+                    Button {
+                        on_click: move || {
+                            Request::post("https://example.test/posts")
+                                .header("Authorization", "Bearer token")
+                                .json(&NewPost { title: "Hello" })
+                                .send_json(move |result| saved.set(Some(result)));
+                        },
+                        "Save"
+                    }
+                    match saved.get() {
+                        None => { Text { "Not saved" } }
+                        Some(Ok(post)) => { Text { text: format!("Saved as {}", post.id) } }
+                        Some(Err(error)) => { Text { "{error}" } }
+                    }
+                }
+            }
+        });
+        app.click("Save");
+        let sent = app.sent_requests();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].method, "POST");
+        assert_eq!(sent[0].body.as_deref(), Some(br#"{"title":"Hello"}"#.as_slice()));
+        assert!(sent[0].headers.contains(&("Authorization".to_string(), "Bearer token".to_string())));
+        assert!(sent[0].headers.contains(&("Content-Type".to_string(), "application/json".to_string())));
+
+        app.respond("https://example.test/posts", Ok((201, r#"{"id": 101, "title": "Hello"}"#)));
+        assert_eq!(app.texts(), ["Saved as 101"]);
+    }
+
+    #[test]
+    fn confirm_runs_its_action_only_when_confirmed() {
+        let app = Headless::mount(|| {
+            let items = signal(3);
+            view! {
+                View {
+                    Text { "Items: {items}" }
+                    Button {
+                        on_click: move || confirm("Delete all?", "This cannot be undone.", move || items.set(0)),
+                        "Delete"
+                    }
+                    Button { on_click: || alert("Saved", "All good."), "Info" }
+                }
+            }
+        });
+        app.click("Delete");
+        assert_eq!(app.dialogs(), ["Delete all?: This cannot be undone."]);
+        assert!(app.answer_dialog(false));
+        assert_eq!(app.texts(), ["Items: 3"]);
+
+        app.click("Delete");
+        assert!(app.answer_dialog(true));
+        assert_eq!(app.texts(), ["Items: 0"]);
+
+        app.click("Info");
+        assert_eq!(app.dialogs(), ["Saved: All good."]);
+        assert!(app.answer_dialog(true));
+        assert!(app.dialogs().is_empty());
+    }
+
+    /// Stands for one version of an app's code: `label` is what changes.
+    fn versioned(label: &'static str) -> impl FnOnce() -> crate::View {
+        move || {
+            let count = signal(0);
+            let name = signal(String::new());
+            // A type from outside the standard library and the framework
+            // stands in for a type the app defines.
+            let draft = signal(serde_json::json!(0));
+            view! {
+                View {
+                    Text { "{label}: {count}" }
+                    Text { text: move || format!("words: {}", draft.get()) }
+                    TextInput { value: name, placeholder: "Name" }
+                    Text { "Hello, {name}" }
+                    Button {
+                        on_click: move || {
+                            count.update(|n| *n += 1);
+                            draft.update(|draft| *draft = serde_json::json!(draft.as_i64().unwrap_or(0) + 10));
+                        },
+                        "Add"
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_hot_reload_keeps_state_of_standard_types_and_resets_app_types() {
+        let mut app = Headless::mount(versioned("Count"));
+        app.click("Add");
+        app.click("Add");
+        app.type_text("Name", "Ada");
+        assert_eq!(app.texts(), ["Count: 2", "words: 20", "Hello, Ada"]);
+
+        // "Edit the code": a new version of the component replaces the old one.
+        let outcome = app.reload(versioned("Total"));
+        assert_eq!(app.texts(), ["Total: 2", "words: 0", "Hello, Ada"]);
+        // The count and the name survive. The draft is a type defined by the
+        // app, whose shape could have changed, so it starts fresh.
+        assert_eq!(outcome, crate::hot::Outcome { kept: 2, dropped: 1 });
+
+        // The kept state is live: the new version's handlers change it.
+        app.click("Add");
+        assert_eq!(app.texts()[0], "Total: 3");
+    }
+
+    #[test]
+    fn a_signal_whose_type_changed_starts_fresh_after_a_reload() {
+        let mut app = Headless::mount(|| {
+            let value = signal(7_i32);
+            view! { Text { "{value}" } }
+        });
+        let outcome = app.reload(|| {
+            let value = signal("seven".to_string());
+            view! { Text { "{value}" } }
+        });
+        assert_eq!(app.texts(), ["seven"]);
+        assert_eq!(outcome, crate::hot::Outcome { kept: 0, dropped: 1 });
+    }
+
+    #[derive(Clone)]
+    struct Session {
+        user: Signal<String>,
+    }
+
+    #[component]
+    fn Badge() -> impl IntoView {
+        // Reads what a component far above provided.
+        let user = use_context::<Session>().user;
+        view! {
+            View {
+                Text { "Signed in as {user}" }
+                Button { on_click: move || push("Profile", Profile), "Open profile" }
+            }
+        }
+    }
+
+    #[component]
+    fn Profile() -> impl IntoView {
+        let user = use_context::<Session>().user;
+        view! { Button { on_click: move || user.set("Grace".to_string()), "Rename" } }
+    }
+
+    #[component]
+    fn Shell() -> impl IntoView {
+        provide_context(Session { user: signal("Ada".to_string()) });
+        let show = signal(true);
+        view! {
+            Stack {
+                if show.get() { Badge {} }
+            }
+        }
+    }
+
+    #[test]
+    fn context_reaches_nested_components_conditions_and_pushed_screens() {
+        let app = Headless::mount(|| {
+            view! {
+                View {
+                    Shell {}
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Signed in as Ada"]);
+
+        // The pushed screen was built from a handler, long after `Shell` ran.
+        app.click("Open profile");
+        app.click("Rename");
+        app.back();
+        assert_eq!(app.texts(), ["Signed in as Grace"]);
+    }
+
+    #[test]
+    fn context_does_not_leak_out_of_the_component_that_provided_it() {
+        #[component]
+        fn Provider() -> impl IntoView {
+            provide_context(7_u32);
+            view! { Text { "inside" } }
+        }
+        let app = Headless::mount(|| {
+            let inside = Provider();
+            let outside = try_use_context::<u32>();
+            view! { View { {inside} Text { text: format!("outside sees {outside:?}") } } }
+        });
+        assert_eq!(app.texts(), ["inside", "outside sees None"]);
+    }
+
+    #[component]
+    fn PostTitles(label: String) -> impl IntoView {
+        let posts = query::<Vec<Post>>("posts", || Request::get("/posts"));
+        view! {
+            View {
+                match posts.get() {
+                    Load::Loading => { Text { "{label}: loading" } }
+                    Load::Failed(error) => { Text { "{label}: {error}" } }
+                    Load::Ready(posts) => { Text { text: format!("{label}: {} posts", posts.len()) } }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn queries_with_one_key_share_a_request_and_its_cached_answer() {
+        http::set_base_url("https://api.test");
+        http::set_header("Authorization", Some("Bearer t0ken"));
+        let app = Headless::mount(|| {
+            let add = mutation(|title: &String| Request::post("/posts").json(&NewPost { title }));
+            view! {
+                Stack {
+                    PostTitles { label: "A" }
+                    PostTitles { label: "B" }
+                    Button { on_click: || push("Later", || view! { PostTitles { label: "C" } }), "Open later" }
+                    Button {
+                        disabled: move || add.pending(),
+                        on_click: move || add.run_then("New".to_string(), |_: Post| invalidate("posts")),
+                        "Add"
+                    }
+                    if let Some(error) = add.error() { Text { "{error}" } }
+                }
+            }
+        });
+        // Two queries, one request, sent to the base address with the header.
+        assert_eq!(app.texts(), ["A: loading", "B: loading"]);
+        assert_eq!(app.pending_requests(), ["https://api.test/posts"]);
+        assert!(app.sent_requests()[0].headers.contains(&("Authorization".to_string(), "Bearer t0ken".to_string())));
+
+        app.respond("https://api.test/posts", Ok((200, r#"[{"id":1,"title":"One"}]"#)));
+        assert_eq!(app.texts(), ["A: 1 posts", "B: 1 posts"]);
+
+        // A screen opened later shows the cached answer at once, then refreshes.
+        app.click("Open later");
+        assert_eq!(app.texts(), ["C: 1 posts"]);
+        assert_eq!(app.pending_requests().len(), 1);
+        app.respond("https://api.test/posts", Ok((200, r#"[{"id":1,"title":"One"},{"id":2,"title":"Two"}]"#)));
+        assert_eq!(app.texts(), ["C: 2 posts"]);
+        app.back();
+        assert_eq!(app.texts(), ["A: 2 posts", "B: 2 posts"]);
+
+        // A mutation disables its button while it runs, then refreshes the list.
+        app.click("Add");
+        assert_eq!(app.is_disabled("Add"), Some(true));
+        app.respond("https://api.test/posts", Ok((201, r#"{"id":3,"title":"New"}"#)));
+        assert_eq!(app.is_disabled("Add"), Some(false));
+        assert_eq!(app.pending_requests(), ["https://api.test/posts"]);
+        app.respond("https://api.test/posts", Ok((200, "[]")));
+        assert_eq!(app.texts(), ["A: 0 posts", "B: 0 posts"]);
+
+        // A failed mutation reports why and frees the button.
+        app.click("Add");
+        app.respond("https://api.test/posts", Err("No connection"));
+        assert_eq!(app.texts(), ["A: 0 posts", "B: 0 posts", "No connection"]);
+        assert_eq!(app.is_disabled("Add"), Some(false));
+    }
+
+    #[test]
+    fn a_query_follows_its_key() {
+        let app = Headless::mount(|| {
+            let id = signal(1);
+            let post = query_with::<Post>(
+                move || format!("post/{}", id.get()),
+                QueryOptions::new(),
+                move || Request::get(format!("https://api.test/posts/{}", id.get())),
+            );
+            view! {
+                View {
+                    Button { on_click: move || id.set(2), "Next" }
+                    Button { on_click: move || id.set(1), "Previous" }
+                    match post.get() {
+                        Load::Ready(post) => { Text { text: post.title } }
+                        _ => { Text { "…" } }
+                    }
+                }
+            }
+        });
+        app.respond("https://api.test/posts/1", Ok((200, r#"{"id":1,"title":"One"}"#)));
+        assert_eq!(app.texts(), ["One"]);
+        app.click("Next");
+        assert_eq!(app.texts(), ["…"]);
+        app.respond("https://api.test/posts/2", Ok((200, r#"{"id":2,"title":"Two"}"#)));
+        assert_eq!(app.texts(), ["Two"]);
+        // Going back shows the cached post immediately.
+        app.click("Previous");
+        assert_eq!(app.texts(), ["One"]);
+    }
+
+    #[test]
+    fn a_sheet_covers_the_screen_until_it_is_dismissed() {
+        let app = Headless::mount(|| {
+            let picked = signal("none".to_string());
+            view! {
+                View {
+                    Text { "Picked: {picked}" }
+                    Button {
+                        on_click: move || sheet(move || view! {
+                            View {
+                                Text { "Choose one" }
+                                Button {
+                                    on_click: move || {
+                                        picked.set("tea".to_string());
+                                        dismiss();
+                                    },
+                                    "Tea"
+                                }
+                            }
+                        }),
+                        "Choose"
+                    }
+                }
+            }
+        });
+        app.click("Choose");
+        assert_eq!((app.sheets(), app.texts()), (1, vec!["Choose one".to_string()]));
+        app.click("Tea");
+        assert_eq!((app.sheets(), app.texts()), (0, vec!["Picked: tea".to_string()]));
+    }
+
+    #[test]
+    fn timers_fire_as_time_passes_and_stop_with_their_screen() {
+        let ticks = Rc::new(Cell::new(0));
+        let app = Headless::mount({
+            let ticks = ticks.clone();
+            move || {
+                let done = signal(false);
+                after(500, move || done.set(true));
+                view! {
+                    Stack {
+                        Text { text: move || format!("done: {}", done.get()) }
+                        Button {
+                            on_click: move || {
+                                let ticks = ticks.clone();
+                                push("Clock", move || {
+                                    every(1000, move || ticks.set(ticks.get() + 1));
+                                    view! { Text { "ticking" } }
+                                });
+                            },
+                            "Open clock"
+                        }
+                    }
+                }
+            }
+        });
+        app.advance(499);
+        assert_eq!(app.texts(), ["done: false"]);
+        app.advance(1);
+        assert_eq!(app.texts(), ["done: true"]);
+
+        app.click("Open clock");
+        app.advance(3500);
+        assert_eq!(ticks.get(), 3);
+        app.back();
+        app.advance(5000);
+        assert_eq!(ticks.get(), 3);
+    }
+
+    #[test]
+    fn the_theme_and_its_mode_are_reactive() {
+        let app = Headless::mount(|| {
+            view! {
+                View {
+                    Text { text: || format!("mode: {:?}", theme_mode()) }
+                    Text { text: || format!("themed accent: {}", crate::theme().colors_of(Color::Accent).is_some()) }
+                    Button { on_click: || set_theme_mode(Mode::Dark), "Dark" }
+                    Button {
+                        on_click: || set_theme(Theme::new().color(Color::Accent, 0x1F5FBF, 0x7FB0FF).custom("ink", 0x14213D, 0xE8ECF4).font("Inter")),
+                        "Brand"
+                    }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["mode: System", "themed accent: false"]);
+        app.click("Dark");
+        app.click("Brand");
+        assert_eq!(app.texts(), ["mode: Dark", "themed accent: true"]);
+        let theme = crate::theme();
+        assert_eq!(theme.colors_of(Color::Custom("ink")), Some(((0x14, 0x21, 0x3D), (0xE8, 0xEC, 0xF4))));
+        assert_eq!(theme.font_family(), Some("Inter"));
+    }
+
+    #[test]
+    fn replace_swaps_the_whole_stack_and_layout_properties_reach_the_tree() {
+        let app = Headless::mount(|| {
+            view! {
+                Stack {
+                    hide_header: true,
+                    Button { on_click: || replace("Home", || view! { Text { "signed in" } }), "Sign in" }
+                }
+            }
+        });
+        app.click("Sign in");
+        assert_eq!(app.texts(), ["signed in"]);
+        assert!(!app.back());
+
+        let node = view! {
+            Row {
+                gap: 8,
+                justify: Justify::SpaceBetween,
+                border: 1,
+                border_color: Color::Separator,
+                Icon { path: icons::CHECK, size: 16, color: Color::Success }
+                Text { grow: 1, weight: Weight::Semibold, line_height: 22, "Saved" }
+                TextInput { keyboard: Keyboard::Email, content: ContentType::Email, plain: true, width: 120 }
+                View { width: 40, height: 40, opacity: 0.5 }
+            }
+        }
+        .into_view();
+        let Node::Row(row) = node else { panic!("a row") };
+        assert_eq!((row.justify, row.border, row.children.len()), (Justify::SpaceBetween, 1.0, 4));
+        let Node::Text(text) = &row.children[1] else { panic!("a text") };
+        assert_eq!((text.frame.grow, text.weight, text.line_height), (1.0, Weight::Semibold, Some(22.0)));
+        let Node::TextInput(input) = &row.children[2] else { panic!("an input") };
+        assert_eq!((input.keyboard, input.content, input.plain, input.frame.width), (Keyboard::Email, Some(ContentType::Email), true, Some(120.0)));
+        assert_eq!(row.children[3].frame().map(|frame| (frame.width, frame.height)), Some((Some(40.0), Some(40.0))));
+    }
+
+    #[test]
+    fn tab_badges_follow_their_signals_and_sharing_and_locale_reach_the_platform() {
+        let app = Headless::mount(|| {
+            let waiting = signal(2);
+            view! {
+                Tabs {
+                    Tab {
+                        title: "Approvals",
+                        icon: icons::CHECK,
+                        badge: move || if waiting.get() > 0 { waiting.get().to_string() } else { String::new() },
+                        Button { on_click: move || waiting.set(0), "Approve all" }
+                        Button { on_click: || share(&format!("My language is {}", locale())), "Share" }
+                    }
+                    Tab { title: "Me", icon: icons::USER, Icon { path: icons::USER } }
+                }
+            }
+        });
+        assert_eq!(app.tab_badges(), ["2", ""]);
+        assert_eq!(app.icons(), [icons::USER]);
+        app.click("Approve all");
+        assert_eq!(app.tab_badges(), ["", ""]);
+        app.set_locale("pl-PL");
+        app.click("Share");
+        assert_eq!(app.shared(), ["My language is pl-PL"]);
+    }
+
+    #[component]
+    fn Fresh(label: String) -> impl IntoView {
+        let options = QueryOptions::new().stale_time(60_000).refetch_every(300_000).retries(2);
+        let posts = query_options::<Vec<Post>>("fresh", options, || Request::get("https://api.test/fresh"));
+        view! {
+            View {
+                match posts.get() {
+                    Load::Ready(posts) => { Text { text: format!("{label}: {}", posts.len()) } }
+                    Load::Failed(error) => { Text { "{label}: {error}" } }
+                    Load::Loading => { Text { "{label}: loading" } }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn query_options_control_freshness_refresh_and_retries() {
+        let url = "https://api.test/fresh";
+        let one = r#"[{"id":1,"title":"One"}]"#;
+        let app = Headless::mount(|| {
+            view! {
+                Stack {
+                    Fresh { label: "A" }
+                    Button { on_click: || push("Later", || view! { Fresh { label: "B" } }), "Open" }
+                    Button {
+                        on_click: || {
+                            let mut posts = query_data::<Vec<Post>>("fresh").unwrap_or_default();
+                            posts.push(Post { id: 9, title: "Mine".to_string() });
+                            set_query_data("fresh", posts);
+                        },
+                        "Add locally"
+                    }
+                }
+            }
+        });
+
+        // Two failures are retried, with a longer pause each time.
+        app.respond(url, Err("offline"));
+        assert_eq!((app.texts(), app.pending_requests().len()), (vec!["A: loading".to_string()], 0));
+        app.advance(1000);
+        app.respond(url, Err("offline"));
+        app.advance(1999);
+        assert!(app.pending_requests().is_empty());
+        app.advance(1);
+        app.respond(url, Ok((200, one)));
+        assert_eq!(app.texts(), ["A: 1"]);
+
+        // Within the stale time, a new screen uses the cache without fetching.
+        app.advance(30_000);
+        app.click("Open");
+        assert_eq!((app.texts(), app.pending_requests().len()), (vec!["B: 1".to_string()], 0));
+        app.back();
+
+        // Cached data can be changed directly, for optimistic updates.
+        app.click("Add locally");
+        assert_eq!(app.texts(), ["A: 2"]);
+
+        // Changing the data made it fresh again; a minute later it is stale,
+        // and opening a screen refreshes it in the background.
+        app.advance(60_000);
+        app.click("Open");
+        assert_eq!((app.texts(), app.pending_requests().len()), (vec!["B: 2".to_string()], 1));
+        app.respond(url, Ok((200, one)));
+        assert_eq!(app.texts(), ["B: 1"]);
+        app.back();
+
+        // The interval refreshes while the query is on screen.
+        app.advance(300_000);
+        assert!(!app.pending_requests().is_empty());
+    }
+
+    #[test]
+    fn storage_keeps_values_and_tabs_list_their_titles() {
+        let app = Headless::mount(|| {
+            view! {
+                Tabs {
+                    Tab { title: "Home", icon: icons::HOME, Button { on_click: || storage::set("seen", "yes"), "Mark" } }
+                    Tab { title: "More", icon: icons::MORE, Button { on_click: || open_url("https://example.test"), "Site" } }
+                }
+            }
+        });
+        assert_eq!(app.tabs(), ["Home", "More"]);
+        app.click("Mark");
+        app.click("Site");
+        assert_eq!(app.stored("seen").as_deref(), Some("yes"));
+        assert_eq!(app.opened_urls(), ["https://example.test"]);
+    }
+
+    #[test]
+    fn each_mount_has_its_own_state() {
+        let (first, second) = (Headless::mount(Counter), Headless::mount(Counter));
+        first.click("Add");
+        assert_eq!(first.texts()[1], "Count: 1");
+        assert_eq!(second.texts()[1], "Count: 0");
+    }
+}

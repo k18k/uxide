@@ -1,0 +1,3 @@
+[workspace]
+resolver = "3"
+members = ["crates/kovar", "crates/kovar-macros", "crates/kovar-cli", "app"]

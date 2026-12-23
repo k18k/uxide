@@ -1,0 +1,348 @@
+//! iOS: generate the Xcode project, build, run in the simulator, hot reload.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use crate::project::Project;
+use crate::template::{self, Values};
+use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
+use crate::icons;
+
+const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
+const DEVICE_TARGET: &str = "aarch64-apple-ios";
+
+pub struct Simulator {
+    pub name: String,
+    pub udid: String,
+}
+
+/// Picks the simulator to run on, booting it if needed.
+pub fn simulator(wanted: Option<&str>) -> Result<Simulator, String> {
+    let listing = output(Command::new("xcrun").args(["simctl", "list", "devices", "available", "--json"]))
+        .map_err(|error| format!("could not list simulators ({error}). Is Xcode installed?"))?;
+    let listing: serde_json::Value =
+        serde_json::from_str(&listing).map_err(|error| format!("could not read the simulator list: {error}"))?;
+
+    let mut devices = Vec::new();
+    for (runtime, list) in listing["devices"].as_object().into_iter().flatten() {
+        if !runtime.contains("iOS") {
+            continue;
+        }
+        for device in list.as_array().into_iter().flatten() {
+            let field = |name: &str| device[name].as_str().unwrap_or_default().to_string();
+            devices.push((field("name"), field("udid"), field("state") == "Booted"));
+        }
+    }
+
+    let chosen = match wanted {
+        Some(wanted) => devices
+            .iter()
+            .find(|(name, udid, _)| name == wanted || udid == wanted)
+            .ok_or_else(|| format!("no available iOS simulator is called `{wanted}`"))?,
+        None => devices
+            .iter()
+            .find(|(_, _, booted)| *booted)
+            .or_else(|| devices.iter().find(|(name, _, _)| name.starts_with("iPhone")))
+            .ok_or("no iOS simulator is available; install one in Xcode")?,
+    };
+    let (name, udid, booted) = chosen.clone();
+    if !booted {
+        println!("Booting {name}…");
+        output(Command::new("xcrun").args(["simctl", "boot", &udid]))?;
+        let _ = Command::new("open").args(["-a", "Simulator"]).status();
+    }
+    Ok(Simulator { name, udid })
+}
+
+/// One `Info.plist` value.
+fn plist_value(value: &toml::Value, indent: &str) -> String {
+    match value {
+        toml::Value::String(text) => format!("{indent}<string>{}</string>\n", xml(text)),
+        toml::Value::Boolean(true) => format!("{indent}<true/>\n"),
+        toml::Value::Boolean(false) => format!("{indent}<false/>\n"),
+        toml::Value::Integer(number) => format!("{indent}<integer>{number}</integer>\n"),
+        toml::Value::Float(number) => format!("{indent}<real>{number}</real>\n"),
+        toml::Value::Datetime(date) => format!("{indent}<string>{date}</string>\n"),
+        toml::Value::Array(items) => {
+            let inner: String = items.iter().map(|item| plist_value(item, &format!("{indent}\t"))).collect();
+            format!("{indent}<array>\n{inner}{indent}</array>\n")
+        }
+        toml::Value::Table(table) => {
+            let inner: String = table
+                .iter()
+                .map(|(key, item)| format!("{indent}\t<key>{}</key>\n{}", xml(key), plist_value(item, &format!("{indent}\t"))))
+                .collect();
+            format!("{indent}<dict>\n{inner}{indent}</dict>\n")
+        }
+    }
+}
+
+/// Writes the Xcode project for this app and returns its folder.
+pub fn generate(project: &Project) -> Result<PathBuf, String> {
+    let folder = project.generated("ios");
+    let config = &project.config;
+
+    let mut settings = String::new();
+    let mut setting = |key: &str, value: &str| {
+        settings.push_str(&format!("\t\t\t\t{key} = \"{}\";\n", value.replace('\\', "\\\\").replace('"', "\\\"")));
+    };
+    if let Some(team) = &config.ios.team {
+        setting("DEVELOPMENT_TEAM", team);
+    }
+    for (key, value) in &config.ios.build_settings {
+        setting(key, value);
+    }
+    let mut info: String = config
+        .ios
+        .info
+        .iter()
+        .map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t")))
+        .collect();
+    // Fonts: files in `App/` are copied into the app; iOS loads the listed ones.
+    let fonts = project.fonts()?;
+    if !fonts.is_empty() {
+        let names = fonts.iter().map(|font| toml::Value::String(font.name.clone())).collect();
+        info.push_str(&format!("\t<key>UIAppFonts</key>\n{}", plist_value(&toml::Value::Array(names), "\t")));
+    }
+    for font in &fonts {
+        write_if_changed(&folder.join("App/Fonts").join(&font.name), &font.contents)?;
+    }
+    // Swift written for the app's own native elements; Xcode compiles
+    // everything in `App/`.
+    crate::util::copy_sources(&project.dir.join("ios"), &folder.join("App/Native"), &["swift"])?;
+
+    let mut values = Values::new();
+    values.insert("name", config.app.name.replace('"', "\\\""));
+    values.insert("id", config.app.id.clone());
+    values.insert("version", config.app.version.clone());
+    values.insert("build", config.app.build.to_string());
+    values.insert("ios_deployment_target", config.ios.deployment_target.clone());
+    values.insert("ios_build_settings", settings);
+    values.insert("ios_info", info);
+    values.insert("lib", project.lib.clone());
+    values.insert("package", project.package.clone());
+    values.insert("project_dir", project.dir.display().to_string());
+    values.insert("target_dir", project.target_dir.display().to_string());
+    template::write(template::IOS, &folder, &values)?;
+
+    let icon = icons::load(project)?;
+    icons::write_opaque(&icon, 1024, &folder.join("App/Assets.xcassets/AppIcon.appiconset/icon.png"))?;
+    Ok(folder)
+}
+
+fn derived(project: &Project) -> PathBuf {
+    project.generated("ios-build")
+}
+
+/// Builds the app with Xcode. Returns whether it worked.
+fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination: &str, extra: &[&str]) -> bool {
+    succeeds(
+        Command::new("xcodebuild")
+            .current_dir(folder)
+            .args(["-project", "App.xcodeproj", "-scheme", "App", "-configuration", configuration])
+            .args(["-destination", destination])
+            .arg("-derivedDataPath")
+            .arg(derived(project))
+            .args(extra)
+            .args(["-quiet", "build"]),
+    )
+}
+
+fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
+    ensure_target(SIMULATOR_TARGET)?;
+    let folder = generate(project)?;
+    let built = xcodebuild(project, &folder, "Debug", &format!("platform=iOS Simulator,id={}", simulator.udid), &[]);
+    if !built {
+        println!("Build failed (see above).");
+    }
+    Ok(built)
+}
+
+/// Installs the built app and starts it, replacing a running copy. With
+/// `hot_file`, the app loads its code from the library that file names.
+fn launch(project: &Project, simulator: &Simulator, hot_file: Option<&Path>) -> Result<(), String> {
+    let app = derived(project).join("Build/Products/Debug-iphonesimulator/App.app");
+    output(Command::new("xcrun").args(["simctl", "install", &simulator.udid]).arg(&app))?;
+    let mut start = Command::new("xcrun");
+    start.args(["simctl", "launch", "--terminate-running-process", &simulator.udid, &project.config.app.id]);
+    if let Some(hot_file) = hot_file {
+        // simctl passes variables with this prefix on to the app.
+        start.env("SIMCTL_CHILD_KOVAR_HOT", hot_file);
+    }
+    output(&mut start).map(|_| ())
+}
+
+fn build_and_launch(project: &Project, simulator: &Simulator) {
+    let started = Instant::now();
+    println!("Building…");
+    let result = build_for_simulator(project, simulator).and_then(|built| {
+        if built {
+            launch(project, simulator, None)?;
+            println!("Running ({:.1} s).", started.elapsed().as_secs_f32());
+        }
+        Ok(())
+    });
+    if let Err(error) = result {
+        println!("error: {error}");
+    }
+}
+
+/// `kovar run ios`: build, install, launch; with `watch`, again after every change.
+pub fn run(device: Option<&str>, watch: bool) -> Result<(), String> {
+    let mut project = Project::find()?;
+    let simulator = simulator(device)?;
+    println!("Simulator: {} ({})", simulator.name, simulator.udid);
+    let mut seen = snapshot(&project.workspace_root);
+    build_and_launch(&project, &simulator);
+    if !watch {
+        return Ok(());
+    }
+    println!("Watching for changes. Press Ctrl-C to stop.");
+    loop {
+        let changed = wait_for_change(&project.workspace_root, &mut seen);
+        println!("\nChanged: {}", changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root)));
+        // kovar.toml may have changed: read it again.
+        match Project::find() {
+            Ok(fresh) => project = fresh,
+            Err(error) => {
+                println!("error: {error}");
+                continue;
+            }
+        }
+        build_and_launch(&project, &simulator);
+    }
+}
+
+/// `kovar run ios --hot`: a change in the app's `src/` is loaded into the
+/// running process. The framework stays loaded as a shared library and keeps
+/// the signals' values; only the app's own code is replaced.
+pub fn run_hot(device: Option<&str>) -> Result<(), String> {
+    let mut project = Project::find()?;
+    let simulator = simulator(device)?;
+    println!("Simulator: {} ({})", simulator.name, simulator.udid);
+
+    let reload = project.generated("hot");
+    let _ = std::fs::remove_dir_all(&reload);
+    std::fs::create_dir_all(&reload).map_err(|error| error.to_string())?;
+    let hot_file = reload.join("current");
+    let mut generation = 0;
+
+    let start = |project: &Project, generation: &mut usize| {
+        println!("Building…");
+        let started = Instant::now();
+        let result = build_for_simulator(project, &simulator).and_then(|built| {
+            if built && publish_hot(project, &reload, &hot_file, generation) {
+                launch(project, &simulator, Some(&hot_file))?;
+                println!("Running ({:.1} s).", started.elapsed().as_secs_f32());
+            }
+            Ok(())
+        });
+        if let Err(error) = result {
+            println!("error: {error}");
+        }
+    };
+    let mut seen = snapshot(&project.workspace_root);
+    start(&project, &mut generation);
+
+    println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
+    loop {
+        let changed = wait_for_change(&project.workspace_root, &mut seen);
+        let name = changed.as_ref().map_or("a file".to_string(), |path| relative(path, &project.workspace_root));
+        println!("\nChanged: {name}");
+
+        // Only the app's own code can be swapped; anything else needs a restart.
+        if changed.as_ref().is_some_and(|path| project.is_app_code(path)) {
+            let started = Instant::now();
+            if publish_hot(&project, &reload, &hot_file, &mut generation) {
+                println!("Reloaded ({:.1} s).", started.elapsed().as_secs_f32());
+            }
+        } else {
+            println!("This is not the app's own code: restarting the app.");
+            match Project::find() {
+                Ok(fresh) => project = fresh,
+                Err(error) => {
+                    println!("error: {error}");
+                    continue;
+                }
+            }
+            start(&project, &mut generation);
+        }
+    }
+}
+
+/// Builds the app's code as a dynamic library and makes it the current one.
+/// Returns whether it worked.
+fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &mut usize) -> bool {
+    let result = (|| -> Result<(), String> {
+        let hot = project.target_dir.join("kovar").join("hot-build");
+        let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
+        let std_libraries = Path::new(sysroot.trim()).join(format!("lib/rustlib/{SIMULATOR_TARGET}/lib"));
+        // Link the standard library and the framework dynamically, so that
+        // every version of the app shares the one copy that is already loaded.
+        let flags = format!("-C prefer-dynamic -C link-arg=-Wl,-rpath,{}", std_libraries.display());
+        let built = succeeds(
+            Command::new("cargo")
+                .current_dir(&project.dir)
+                .args(["rustc", "--quiet", "-p", &project.package, "--lib", "--crate-type", "dylib"])
+                .args(["--target", SIMULATOR_TARGET])
+                .env("CARGO_TARGET_DIR", &hot)
+                .env("RUSTFLAGS", flags)
+                .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target),
+        );
+        if !built {
+            return Err("the build failed (see above)".to_string());
+        }
+
+        // The loader recognises a library by its path and name, so every
+        // version gets its own.
+        *generation += 1;
+        let library = reload.join(format!("app-{generation}.dylib"));
+        let source = hot.join(SIMULATOR_TARGET).join("debug").join(format!("lib{}.dylib", project.lib));
+        std::fs::copy(&source, &library).map_err(|error| format!("could not copy {}: {error}", source.display()))?;
+        output(Command::new("install_name_tool").arg("-id").arg(&library).arg(&library))?;
+        output(Command::new("codesign").args(["--force", "--sign", "-"]).arg(&library))?;
+
+        // Written in one step, so the app never reads half a path.
+        let staging = reload.join("current.new");
+        write_if_changed(&staging, library.display().to_string().as_bytes())?;
+        std::fs::rename(&staging, hot_file).map_err(|error| error.to_string())
+    })();
+    match result {
+        Ok(()) => true,
+        Err(error) => {
+            println!("Could not reload: {error}. Waiting for the next change.");
+            false
+        }
+    }
+}
+
+/// `kovar build ios`: an optimized build for a device.
+pub fn build() -> Result<(), String> {
+    let project = Project::find()?;
+    ensure_target(DEVICE_TARGET)?;
+    let folder = generate(&project)?;
+    println!("Building for a device (release)…");
+    // Without a team the app cannot be signed; it still builds, for checking.
+    let extra: &[&str] = if project.config.ios.team.is_some() { &[] } else { &["CODE_SIGNING_ALLOWED=NO"] };
+    if !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", extra) {
+        return Err("the build failed".to_string());
+    }
+    let app = derived(&project).join("Build/Products/Release-iphoneos/App.app");
+    println!("Built {}", app.display());
+    if project.config.ios.team.is_none() {
+        println!("It is not signed: set `ios.team` in kovar.toml to sign it.");
+    }
+    println!("To archive and upload it, open the project with `kovar open ios`.");
+    Ok(())
+}
+
+/// `kovar open ios`: the generated project in Xcode, for signing, archiving
+/// and anything the configuration does not cover.
+pub fn open() -> Result<(), String> {
+    let project = Project::find()?;
+    let folder = generate(&project)?;
+    println!("Opening {}", folder.display());
+    println!("This project is regenerated from kovar.toml: keep lasting changes there.");
+    output(Command::new("open").arg(folder.join("App.xcodeproj"))).map(|_| ())
+}

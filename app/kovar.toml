@@ -1,0 +1,10 @@
+# What the app is called and how it is packaged, on every platform.
+# The iOS, Android and web projects are generated from this file.
+
+[app]
+name = "Kovar Demo"
+id = "com.example.kovardemo"
+version = "1.0.0"
+build = 1
+# One square image, 1024x1024 or larger. Every icon size is made from it.
+icon = "assets/icon.png"
