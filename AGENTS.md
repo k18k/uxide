@@ -1,5 +1,7 @@
 # Working on Uxide
 
+This file is about changing the framework itself. To build an app with it, use [skills/uxide/SKILL.md](skills/uxide/SKILL.md).
+
 Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/architecture.md](docs/architecture.md) explains how the parts fit together.
 
 Uxide is a Rust framework for iOS, Android and web apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
@@ -16,6 +18,7 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 | `crates/uxide-macros/src/lib.rs` | `ux!`, `#[component]`, `#[uxide::main]` |
 | `crates/uxide-cli/src/` | The `uxide` command |
 | `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
+| `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
 
@@ -42,7 +45,7 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - Links in `README.md` are absolute, because crates.io shows it too.
 - Ask before adding a dependency.
 - Do not publish crates, push tags or change the version unless asked to. See [docs/releasing.md](docs/releasing.md).
-- When users will notice a change, add a line to `CHANGELOG.md` and update `README.md` and `ROADMAP.md`.
+- When users will notice a change, add a line to `CHANGELOG.md` and update `README.md`, `ROADMAP.md` and `skills/uxide/SKILL.md`.
 - Say what you did not test. Simulators and emulators do not count as phones.
 
 Code, comments and docs are in plain English. Comments explain why, not what.

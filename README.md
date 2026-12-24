@@ -98,6 +98,7 @@ An app is a Cargo package with a `uxide.toml` next to `Cargo.toml`:
 my-app/
   Cargo.toml
   uxide.toml
+  AGENTS.md
   assets/icon.png
   src/lib.rs
 ```
@@ -159,7 +160,7 @@ uxide build android
 
 ## How it works
 
-A component is a function that runs **once**. It returns a tree of elements, and the backend creates one native view for each.
+A component is a function that runs **once**. `ux!` describes what the user will see and use, as a tree of elements, and the backend creates one native view for each. (If you know Leptos: it is the counterpart of `view!`.)
 
 State lives in signals. `"Count: {count}"` gets an effect that sets the text of that one label, so changing `count` updates that label and nothing else. There is no virtual DOM, no re-rendering and no diffing.
 
@@ -309,6 +310,23 @@ assert!(app.tap("First"));
 assert_eq!(app.pushed_titles(), ["Post"]);
 ```
 
+## Working with coding agents
+
+Uxide is newer than what most models have learned, so an agent needs its documentation. The [`uxide` skill](https://github.com/k18k/uxide/blob/main/skills/uxide/SKILL.md) has it in short form, and its examples are tested together with the framework. Install it in your app's folder:
+
+```bash
+npx skills add k18k/uxide
+```
+
+`uxide new` also writes an `AGENTS.md` that points to the skill and the documentation. In an app without one, add this to your `AGENTS.md`:
+
+```markdown
+This app uses Uxide. Before you change the UI, load the `uxide` skill or read
+https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md
+```
+
+Claude Code reads `CLAUDE.md` instead: create one with the line `@AGENTS.md`.
+
 ## Your own native elements
 
 When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
@@ -336,6 +354,7 @@ On Android the element is a `View` subclass written in Kotlin or Java in the app
 | `crates/uxide/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
 | `crates/uxide-macros/` | `ux!`, `#[component]`, `#[uxide::main]`. |
 | `crates/uxide-cli/` | The `uxide` command and the templates of the generated platform projects. |
+| `skills/uxide/` | What coding agents need to know to build an app. |
 | `docs/` | [How it works inside](https://github.com/k18k/uxide/blob/main/docs/architecture.md) and [how to release it](https://github.com/k18k/uxide/blob/main/docs/releasing.md). |
 | `demo/` | Scripts for a hands-free screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
 

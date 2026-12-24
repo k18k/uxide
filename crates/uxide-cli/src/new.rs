@@ -54,6 +54,30 @@ build = 1
 icon = "assets/icon.png"
 "#;
 
+/// What a coding agent should know. Uxide is too new for models to know it well.
+const AGENTS: &str = r#"# {{name}}
+
+An app for iOS, Android and the web, written in Rust with Uxide.
+
+## Read first
+
+Uxide is new, so do not write its API from memory. Before you change the UI, load the `uxide` skill. If it is not installed, read it here:
+https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md
+
+- Documentation: https://github.com/k18k/uxide#readme
+- What is missing so far: https://github.com/k18k/uxide/blob/main/ROADMAP.md
+- Complete apps: https://github.com/k18k/uxide/tree/main/examples
+- The API of the version used here: `cargo doc -p uxide --no-deps`
+
+## This project
+
+- `src/lib.rs` is the app. `uxide.toml` holds its name, id, version and icon.
+- The Xcode, Gradle and web projects are generated in `target/uxide/`. Do not edit them.
+- `cargo test` runs the tests without a device. Add one for each screen.
+- `uxide build web` checks that the app also compiles for a real platform.
+- `uxide run web --watch` starts a server that keeps running, so start it in the background.
+"#;
+
 /// The framework dependency: this checkout while Uxide is developed from
 /// source, the published version otherwise.
 fn dependency() -> String {
@@ -98,11 +122,12 @@ pub fn run(folder: &str) -> Result<(), String> {
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
         dependency()
     );
-    let files: [(&str, Vec<u8>); 5] = [
+    let files: [(&str, Vec<u8>); 6] = [
         ("Cargo.toml", manifest.into_bytes()),
         ("uxide.toml", fill(CONFIG).into_bytes()),
         ("src/lib.rs", fill(LIB).into_bytes()),
         ("assets/icon.png", DEFAULT_ICON.to_vec()),
+        ("AGENTS.md", fill(AGENTS).into_bytes()),
         (".gitignore", b"/target/\n".to_vec()),
     ];
     for (path, contents) in files {
@@ -119,5 +144,6 @@ pub fn run(folder: &str) -> Result<(), String> {
     println!("  uxide run android --watch    on an Android emulator or device");
     println!("  uxide run ios android web    everywhere at once\n");
     println!("The app is src/lib.rs; its name, id and icon are in uxide.toml.");
+    println!("AGENTS.md tells coding agents where to find the documentation.");
     Ok(())
 }

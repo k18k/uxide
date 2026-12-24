@@ -88,6 +88,11 @@ pub mod prelude {
     };
 }
 
+/// The examples in the skill for coding agents compile and pass as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../skills/uxide/SKILL.md")]
+struct Skill;
+
 type Root = Box<dyn FnOnce() -> Node>;
 
 thread_local! {

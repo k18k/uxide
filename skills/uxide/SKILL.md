@@ -1,0 +1,328 @@
+---
+name: uxide
+description: Build iOS, Android and web apps in Rust with the Uxide framework. Use when a project depends on the `uxide` crate or has a `uxide.toml`, or when asked to write, change, test or run a Uxide app, a `ux!` block or a `#[component]` of Uxide.
+---
+
+# Building apps with Uxide
+
+Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.1 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
+
+## The one thing to understand
+
+A component function runs **once**. It builds the views and never runs again. What changes later are single properties that read a signal.
+
+```rust
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[component]
+fn Counter() -> impl IntoView {
+    let count = signal(0);
+
+    ux! {
+        View {
+            padding: 24,
+            gap: 16,
+            Text { font_size: 28, bold: true, "Count: {count}" }
+            Button {
+                disabled: move || count.get() >= 3,
+                on_click: move || count.update(|n| *n += 1),
+                "Add one"
+            }
+        }
+    }
+}
+
+let app = Headless::mount(Counter);
+app.click("Add one");
+assert_eq!(app.texts(), ["Count: 1"]);
+```
+
+So:
+
+- `let double = count.get() * 2;` in the body is computed once and never updates. Use `memo(move || count.get() * 2)` or read the signal in a closure.
+- `"Count: {count}"` updates by itself: name the signal in the text.
+- `name: move || value` makes a property reactive. `name: value` sets it once.
+- These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `disabled`, a list's `count` and a tab's `badge`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
+
+## Project
+
+```text
+my-app/
+  Cargo.toml
+  uxide.toml        name, id, version, icon, fonts, platform settings
+  src/lib.rs        the app; #[uxide::main] starts it
+  assets/icon.png
+```
+
+The Xcode, Gradle and web projects are generated in `target/uxide/` on every run. Never edit them; change `uxide.toml`.
+
+| Command | What it does |
+|---|---|
+| `cargo test` | Runs the tests. No device needed. Do this first. |
+| `uxide build web` | Release build. Also `ios` and `android`. |
+| `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
+| `uxide run ios --hot` | Loads changes into the running app and keeps its state (iOS simulator only) |
+| `uxide run android --watch` | Runs on an emulator or a connected device |
+
+## Elements
+
+| Element | Properties |
+|---|---|
+| `View` (column), `Row`, `ScrollView` | `padding`, `gap`, `align`, `justify`, `background`, `corner_radius`, `border`, `border_color`, `on_click` |
+| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
+| `Button` | `on_click`, `disabled`, `text` |
+| `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `on_submit` |
+| `Switch` | `value` (a `Signal<bool>`) |
+| `Image` | `source` (a web address), `corner_radius`; set `width` and `height` |
+| `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
+| `List` | `count`, `row`, `on_select` |
+| `Tabs` with `Tab` | `title`, `icon`, `badge` on each `Tab` |
+| `Stack` | `title`, `hide_header` |
+| `Spinner` | |
+
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height` and `opacity`. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+
+Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
+
+There are no margins, shadows, animations, wrapping or absolute positioning yet. Do not invent properties: if one is not listed here, check `cargo doc -p uxide --no-deps`.
+
+## Components
+
+Parameters become properties, all of them required. Values are converted with `Into`, so `"text"` works for a `String`. Nested elements arrive as `children`.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Card(title: String, children: Children) -> impl IntoView {
+    ux! {
+        View {
+            padding: 16,
+            gap: 8,
+            background: Color::Surface,
+            corner_radius: 12,
+            Text { bold: true, "{title}" }
+            {children}
+        }
+    }
+}
+
+// A component gets plain values. To let it follow a change, pass the signal.
+#[component]
+fn Total(count: Signal<i32>) -> impl IntoView {
+    ux! { Text { "Total: {count}" } }
+}
+
+#[component]
+fn Screen() -> impl IntoView {
+    let count = signal(2);
+    ux! {
+        Card {
+            title: "Basket",
+            Total { count: count }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Screen);
+assert_eq!(app.texts(), ["Basket", "Total: 2"]);
+```
+
+## Conditions and lists
+
+`if`, `if let`, `match` and `for` work inside `ux!`. They read signals and replace only their own children.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Names() -> impl IntoView {
+    let names = signal(vec!["Ada".to_string(), "Grace".to_string()]);
+    let draft = signal(String::new());
+
+    ux! {
+        View {
+            TextInput { value: draft, placeholder: "Name" }
+            Button {
+                on_click: move || {
+                    names.update(|names| names.push(draft.get()));
+                    draft.set(String::new());
+                },
+                "Add"
+            }
+            if names.with(Vec::is_empty) {
+                Text { "Nobody yet" }
+            } else {
+                Text { "People" }
+            }
+            for name in names.get() {
+                Text { "{name}" }
+            }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Names);
+app.type_text("Name", "Linus");
+app.click("Add");
+assert_eq!(app.texts(), ["People", "Ada", "Grace", "Linus"]);
+```
+
+- These blocks can run many times, so `clone()` what a `for` or a nested component would otherwise move out.
+- A value matched with `match` or `if let` needs `Clone` and `PartialEq`.
+- `for` creates all its rows again on every change. For anything long use `List`, which reuses rows. A row is built once around a signal with the index it shows, so read that index in closures. `List` scrolls by itself: do not put it in a `ScrollView`.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Numbers() -> impl IntoView {
+    let numbers = signal((0..10_000).collect::<Vec<i32>>());
+    let label = move |index: usize| numbers.with(|all| all.get(index).map(|n| format!("Row {n}")).unwrap_or_default());
+
+    ux! {
+        List {
+            count: move || numbers.with(Vec::len),
+            row: move |index: Signal<usize>| ux! { Text { text: move || label(index.get()) } },
+            on_select: move |index: usize| alert("Selected", &label(index)),
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Numbers);
+assert_eq!(app.list_counts(), [10_000]);
+```
+
+## State
+
+| | |
+|---|---|
+| `signal(value)` | State. `Copy`, so closures capture it without cloning. `get`, `set`, `update`, `with`, `get_untracked` |
+| `memo(move \|\| …)` | A value computed from signals |
+| `effect(move \|\| …)` | Runs now and whenever a signal it read changes. For side effects such as saving, not for computing values |
+| `batch(\|\| …)` | Several changes, one update |
+| `provide_context(value)`, `use_context::<T>()` | Share a value with everything below a component. Put signals in it |
+
+State belongs to the screen that created it and goes away with it.
+
+## Screens
+
+`Tabs` or `Stack` is the root of the app. Then, from handlers:
+
+- `push("Title", move || ux! { Details { id: id } })`, `pop()`, `replace("Title", Home)`
+- `sheet(Settings)`, `dismiss()`
+- `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`
+
+There are no routes or deep links yet.
+
+## Data from a server
+
+Use `query` to read and `mutation` to write. There is no async runtime: do not add `tokio`, `reqwest` or `async` code. Add `serde` with the `derive` feature; it is not in the prelude.
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[derive(Clone, PartialEq, Deserialize)]
+struct Todo {
+    title: String,
+}
+
+#[derive(Serialize)]
+struct NewTodo {
+    title: String,
+}
+
+#[component]
+fn Todos() -> impl IntoView {
+    let todos = query::<Vec<Todo>>("todos", || Request::get("https://example.com/todos"));
+    let add = mutation(|title: &String| {
+        Request::post("https://example.com/todos").json(&NewTodo { title: title.clone() })
+    });
+
+    ux! {
+        View {
+            match todos.get() {
+                Load::Loading => { Spinner {} }
+                Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
+                Load::Ready(todos) => {
+                    for todo in todos.clone() {
+                        Text { text: todo.title }
+                    }
+                }
+            }
+            Button {
+                disabled: move || add.pending(),
+                on_click: move || add.run_then("Milk".to_string(), |_: Todo| invalidate("todos")),
+                "Add milk"
+            }
+        }
+    }
+}
+
+let app = Headless::mount(Todos);
+app.respond("https://example.com/todos", Ok((200, r#"[{"title": "Bread"}]"#)));
+assert_eq!(app.texts(), ["Bread"]);
+```
+
+- Queries with the same key share one request and one cached answer. Include what the request depends on in the key: `format!("todo/{id}")`.
+- `query_options` adds `stale_time`, `refetch_every` and `retries`.
+- `http::set_base_url` and `http::set_header` apply to every request.
+
+## Device and storage
+
+`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `after(ms, …)`, `every(ms, …)`.
+
+- `storage` is not encrypted: no passwords or tokens in it.
+- Do not use `std::thread`, `std::fs` or `std::time::Instant`: they do not work on the web. For time use `after` and `every`.
+
+## Looks
+
+Set colors once with `set_theme`, each with a light and a dark value, and name them by role. Avoid `Color::hex` in elements: it does not follow dark mode.
+
+```rust
+use uxide::prelude::*;
+
+set_theme(
+    Theme::new()
+        .color(Color::Accent, 0xC2410C, 0xFB923C)
+        .color(Color::Surface, 0xF5F5F4, 0x1C1917)
+        .custom("brand", 0x0F766E, 0x5EEAD4),
+);
+set_theme_mode(Mode::System);
+
+let title = ux! { Text { color: Color::Custom("brand"), "Hello" } };
+```
+
+Roles: `Text`, `SecondaryText`, `Background`, `Surface`, `Accent`, `OnAccent`, `Warning`, `Danger`, `Success`, `Separator`.
+
+A designed button is a container with `on_click`: `View { on_click: …, background: Color::Accent, … }`.
+
+## Tests
+
+Test every screen with `Headless`; it needs no device. Mount a component, act, compare.
+
+| Act | Look |
+|---|---|
+| `click("Label")` for a `Button` | `texts()`, `buttons()`, `is_disabled("Label")` |
+| `tap("Text inside")` for a container with `on_click` | `pushed_titles()`, `sheets()`, `tabs()` |
+| `type_text("Placeholder", "…")`, `submit("Placeholder")` | `dialogs()`, `stored("key")` |
+| `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
+| `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
+| `answer_dialog(true)`, `advance(1_000)` for timers | |
+
+`click`, `tap`, `type_text` and `respond` return `false` when they find nothing, so wrap them in `assert!`.
+
+## Your own native views
+
+When an element is missing, use `Native` with code for each platform. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
+
+## Before you say it works
+
+1. `cargo test` passes.
+2. `uxide build web` passes. Tests do not compile the platform backends, and this one needs only Rust.
+3. Say which platforms you ran the app on, and which you did not.
+
+More: [README](https://github.com/k18k/uxide#readme) for everything in `uxide.toml`, [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.

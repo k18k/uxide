@@ -21,6 +21,8 @@ A version on crates.io is permanent: it can be yanked, but not replaced or delet
    cargo publish --dry-run --locked -p uxide-macros -p uxide -p uxide-cli
    ```
 
+   Cargo can reuse an older package of the same version, and then it misses your latest changes ("unresolved import"). A fresh folder avoids that, here and when you publish: put `CARGO_TARGET_DIR="$(mktemp -d)"` in front of the command.
+
 6. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
 
 ## Publish
