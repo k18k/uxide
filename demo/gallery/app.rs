@@ -1,5 +1,5 @@
-use uxide::prelude::*;
 use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
 
 const API: &str = "https://openaccess-api.clevelandart.org/api/artworks/?cc0=1&has_image=1\
                    &fields=title,id,creators,creation_date,images,did_you_know,url";

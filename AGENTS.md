@@ -1,0 +1,48 @@
+# Working on Uxide
+
+Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/architecture.md](docs/architecture.md) explains how the parts fit together.
+
+Uxide is a Rust framework for iOS, Android and web apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `crates/uxide/src/view.rs` | The elements and their properties |
+| `crates/uxide/src/{ios,android,web,headless}.rs` | One backend per platform; `headless` is for tests |
+| `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |
+| `crates/uxide/src/{reactive,context,query,theme}.rs` | Signals and effects, context, server data, theme |
+| `crates/uxide/src/lib.rs` | Public exports, the prelude and the framework's tests |
+| `crates/uxide-macros/src/lib.rs` | `view!`, `#[component]`, `#[uxide::main]` |
+| `crates/uxide-cli/src/` | The `uxide` command |
+| `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
+| `examples/` | Complete apps |
+| `demo/` | Scripts for screen recordings; not needed for development |
+
+## Commands
+
+```bash
+cargo test -p uxide        # the framework, no device needed
+scripts/check.sh           # what CI checks: format, Clippy for every platform, tests, docs
+```
+
+Run `scripts/check.sh` before you call a change finished. A plain `cargo test` does not compile the iOS, Android and web backends.
+
+`cargo app run ios|android|web`, from an example's folder, starts a simulator, an emulator or a server that keeps running. Do that only when asked to.
+
+## Rules
+
+- A change to an element or a property covers all four backends, or says in `ROADMAP.md` where it is missing.
+- Never rebuild or diff views. A reactive property gets one effect that sets one native property.
+- Wrap every event handler and callback that runs app code in `platform::guard`, so that a panic shows a message instead of closing the app.
+- Test behavior with `Headless` in `crates/uxide/src/lib.rs`. Test names are sentences: `a_click_updates_only_the_text_bound_to_the_signal`.
+- Give each new `unsafe` block a `// SAFETY:` comment.
+- Do not edit `target/uxide/`: it is generated. Change `crates/uxide-cli/templates/`.
+- `examples/gallery/src/lib.rs` and `demo/gallery/app.rs` hold the same app; change both, then run `python3 demo/make-steps.py gallery`.
+- Links in `README.md` are absolute, because crates.io shows it too.
+- Ask before adding a dependency.
+- Do not publish crates, push tags or change the version unless asked to. See [docs/releasing.md](docs/releasing.md).
+- When users will notice a change, add a line to `CHANGELOG.md` and update `README.md` and `ROADMAP.md`.
+- Say what you did not test. Simulators and emulators do not count as phones.
+
+Code, comments and docs are in plain English. Comments explain why, not what.

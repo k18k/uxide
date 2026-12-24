@@ -1,14 +1,16 @@
 # Uxide
 
+[![CI](https://github.com/k18k/uxide/actions/workflows/ci.yml/badge.svg)](https://github.com/k18k/uxide/actions/workflows/ci.yml)
+
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
 
 | iOS | Android | Web |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-ios.jpg" alt="The gallery example on iOS" height="480"> | <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-android.jpg" alt="The gallery example on Android" height="480"> | <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-web.jpg" alt="The gallery example in a browser" height="480"> |
+| <img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/images/gallery-ios.jpg" alt="The gallery example on iOS" height="480"> | <img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/images/gallery-android.jpg" alt="The gallery example on Android" height="480"> | <img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/images/gallery-web.jpg" alt="The gallery example in a browser" height="480"> |
 
-One source for all three: [examples/gallery](https://github.com/k18k/kovar-rust-native/tree/main/examples/gallery).
+One source for all three: [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery).
 
-Uxide is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/kovar-rust-native/blob/main/ROADMAP.md) lists what exists and what is still missing.
+Uxide is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is still missing.
 
 ```rust
 use uxide::prelude::*;
@@ -41,7 +43,7 @@ fn main() {
 Install the command:
 
 ```bash
-cargo install --git https://github.com/k18k/kovar-rust-native uxide-cli
+cargo install --git https://github.com/k18k/uxide uxide-cli
 ```
 
 From a checkout of this repository, `cargo install --path crates/uxide-cli` does the same.
@@ -72,7 +74,7 @@ uxide run ios android web --watch
 
 The last one runs every platform at once (`uxide run all` does the same); each output line says which platform it is about.
 
-To try a finished app instead, run one of the [examples](https://github.com/k18k/kovar-rust-native/tree/main/examples) in a checkout of this repository. There, `cargo app` is the same command as `uxide`:
+To try a finished app instead, run one of the [examples](https://github.com/k18k/uxide/tree/main/examples) in a checkout of this repository. There, `cargo app` is the same command as `uxide`:
 
 ```bash
 cd examples/gallery && cargo app run web
@@ -309,7 +311,7 @@ assert_eq!(app.pushed_titles(), ["Post"]);
 
 ## Your own native elements
 
-When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [examples/tour](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
+When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
 
 ```rust
 let native = Native::new("Slider");
@@ -324,7 +326,7 @@ let native = native.android("com.example.myapp.Slider", move |view| { /* connect
 let native = native.web(move |document| { /* create and return an Element */ });
 ```
 
-On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/android/com/example/tour/Slider.kt)); Uxide copies those sources into the generated project.
+On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/uxide/blob/main/examples/tour/android/com/example/tour/Slider.kt)); Uxide copies those sources into the generated project.
 
 ## This repository
 
@@ -334,13 +336,14 @@ On Android the element is a `View` subclass written in Kotlin or Java in the app
 | `crates/uxide/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
 | `crates/uxide-macros/` | `view!`, `#[component]`, `#[uxide::main]`. |
 | `crates/uxide-cli/` | The `uxide` command and the templates of the generated platform projects. |
+| `docs/` | [How it works inside](https://github.com/k18k/uxide/blob/main/docs/architecture.md) and [how to release it](https://github.com/k18k/uxide/blob/main/docs/releasing.md). |
 | `demo/` | Scripts for a hands-free screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
 
 ```bash
 cargo test --workspace
 ```
 
-CI also runs `cargo fmt --all --check` and Clippy for every platform. Changes are listed in [CHANGELOG.md](https://github.com/k18k/kovar-rust-native/blob/main/CHANGELOG.md).
+`scripts/check.sh` runs everything CI checks on the code. To take part, read [CONTRIBUTING.md](https://github.com/k18k/uxide/blob/main/CONTRIBUTING.md); coding agents get their rules from [AGENTS.md](https://github.com/k18k/uxide/blob/main/AGENTS.md). Changes are listed in [CHANGELOG.md](https://github.com/k18k/uxide/blob/main/CHANGELOG.md).
 
 ## License
 

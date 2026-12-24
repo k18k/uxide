@@ -45,6 +45,9 @@ Usage: uxide <command>
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
 
+  --version
+        Print the version of this command.
+
 The app's name, id, version and icon come from uxide.toml. The platform
 projects are generated from it into `target/uxide/`; there is nothing to
 maintain by hand.";
@@ -88,6 +91,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
             }
             "--help" | "-h" => {
                 println!("{USAGE}");
+                return Ok(());
+            }
+            "--version" | "-V" => {
+                println!("uxide {}", env!("CARGO_PKG_VERSION"));
                 return Ok(());
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),

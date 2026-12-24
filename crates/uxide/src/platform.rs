@@ -1,7 +1,7 @@
 //! What the framework needs from the platform it runs on, and the functions
 //! an app calls to use it: navigation, network, storage.
 //!
-//! Each backend (iOS, web, the headless one for tests) implements
+//! Each backend (iOS, Android, web, the headless one for tests) implements
 //! [`Platform`] and installs it when it mounts the app.
 
 use std::cell::RefCell;

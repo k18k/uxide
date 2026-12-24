@@ -1,5 +1,5 @@
-use uxide::prelude::*;
 use serde::Deserialize;
+use uxide::prelude::*;
 
 const CITIES: [(&str, f64, f64); 6] = [
     ("Warsaw", 52.23, 21.01),

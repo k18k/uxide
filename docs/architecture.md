@@ -1,0 +1,86 @@
+# Architecture
+
+## The idea
+
+A component is a function that runs once. It returns a tree of `Node`s, and a backend creates one native view for each. After that the tree is not needed: each property that depends on a signal has its own effect, and the effect sets that property on that view.
+
+```
+view! { ... }  ->  tree of Nodes  ->  backend  ->  native views
+                                                      ^
+signal changes  ->  the effects that read it  --------+
+```
+
+There is nothing to re-render and nothing to compare.
+
+## The crates
+
+| Crate | Job |
+|---|---|
+| `uxide` | Signals, elements, navigation, queries, theme and the backends |
+| `uxide-macros` | Turns `view!` into calls of the builder methods in `uxide` |
+| `uxide-cli` | The `uxide` command: generates the platform projects, builds and runs them |
+
+An app depends on `uxide` only, which re-exports the macros.
+
+## From a click to a changed label
+
+```rust
+Text { "Count: {count}" }
+Button { on_click: move || count.update(|n| *n += 1), "Add one" }
+```
+
+1. `view!` (`crates/uxide-macros`) turns `name: value` into `.name(value)`. A closure without arguments, `name: move || value`, becomes `.name_with(closure)`. A text that mentions `{count}` becomes such a closure too.
+2. The builder (`crates/uxide/src/view.rs`) stores each property as a `Prop`: `Static` or `Dynamic`.
+3. The backend creates the view. A `Static` value is set once. A `Dynamic` one gets an effect (`reactive.rs`), which records the signals it reads.
+4. The native button calls its handler inside `platform::guard`, which turns a panic into a message on the screen.
+5. `count` changes, and only the effects that read it run. One of them sets the text of one label.
+
+An `if`, `match` or `for` is a `Dynamic` node: a region whose children are replaced when it changes. What belongs to the old children, such as effects, timers and requests, ends with them.
+
+## The backends
+
+| File | Platform | How it reaches the views |
+|---|---|---|
+| `ios.rs` | UIKit | directly, through `objc2` |
+| `android.rs` | Android views | through JNI, with a small Kotlin class, `dev.uxide.Bridge`, in the CLI's templates |
+| `web.rs` | the DOM | through `web-sys` |
+| `headless.rs` | none, for tests | keeps the tree in memory |
+
+Each file starts with a table of which element becomes which view. Each backend also implements the `Platform` trait (`platform.rs`) for everything that is not a view: navigation, sheets, timers, network, dialogs, storage and the clipboard.
+
+A backend is compiled only for its own target, so `cargo test` on a computer does not see mistakes in the other three. `scripts/check.sh` checks them all.
+
+## The command
+
+`uxide run` and `uxide build` read `uxide.toml` (`project.rs`), fill in the templates (`template.rs`, `templates/`), make the icons (`icons.rs`) and write a complete Xcode, Gradle or web project to `target/uxide/`. Then they call `cargo` and the platform's own tools (`ios.rs`, `android.rs`, `web.rs`).
+
+The generated projects are not meant to be edited. What an app may need to change belongs in `uxide.toml`.
+
+**Hot reload** (`uxide run ios --hot`) builds the framework as a shared library that stays loaded and holds the state. Only the app's code is built and loaded again. That is why `uxide` has the crate type `dylib` next to `rlib`.
+
+## Where to change what
+
+**A property on an existing element**
+
+1. `view.rs`: the field, and the methods `name` and, if it can be reactive, `name_with`.
+2. `ios.rs`, `android.rs`, `web.rs`, `headless.rs`: apply it. On Android it may also need a line in `templates/android/app/src/main/java/dev/uxide/Bridge.kt`.
+3. A test in `crates/uxide/src/lib.rs`.
+
+**A new element**
+
+1. `view.rs`: the type, its builder methods, `IntoView`, a `Node` variant, and its name and frame in `impl Node`.
+2. `crates/uxide-macros/src/lib.rs`: its name in the list of built-in elements. Without it, `view!` takes the element for a component.
+3. `lib.rs`: export it and add it to the prelude.
+4. The four backends, and the table at the top of each.
+
+**A new platform function**, such as the clipboard
+
+1. `platform.rs`: a method on `Platform` and the public function that calls it.
+2. The implementation in the four backends.
+3. `lib.rs`: export it.
+
+**A new key in `uxide.toml`**
+
+1. `crates/uxide-cli/src/project.rs`: read it. An unknown key is an error.
+2. The template that uses it, and the platform's file that fills the template in.
+3. The example of `uxide.toml` in the README.

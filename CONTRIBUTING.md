@@ -1,0 +1,50 @@
+# Contributing
+
+Thank you for looking at Uxide. It is at version 0.1, so the API still moves and early feedback counts.
+
+- **A bug or an idea:** open an [issue](https://github.com/k18k/uxide/issues).
+- **A small fix:** open a pull request directly.
+- **A new element, API or dependency:** open an issue first, so that we agree on the shape before you write the code. [ROADMAP.md](ROADMAP.md) lists what is missing.
+- **A security problem:** see [SECURITY.md](SECURITY.md).
+
+## Set up
+
+You need Rust 1.88 or newer, installed with [rustup](https://rustup.rs). That is enough for the framework, its tests and the web.
+
+```bash
+git clone https://github.com/k18k/uxide && cd uxide
+```
+
+```bash
+cargo test --workspace
+```
+
+To see your change in an app, run an example. `cargo app` is the `uxide` command, built from this checkout:
+
+```bash
+cd examples/weather && cargo app run web --watch
+```
+
+iOS needs a Mac with Xcode, and Android needs Android Studio with the NDK. You do not need all of them: say in the pull request which platforms you tried.
+
+## Find your way around
+
+[docs/architecture.md](docs/architecture.md) follows a click from the native button to the changed label, and lists the files to touch for a new property, element or platform function. [AGENTS.md](AGENTS.md) holds the same rules in short form for coding agents.
+
+## Before you open a pull request
+
+```bash
+scripts/check.sh
+```
+
+It checks what CI checks: formatting, Clippy for every platform, tests and docs. The iOS part runs only on a Mac. CI also builds with Rust 1.88, packages the crates and creates a new app.
+
+- Add a test. The `headless` backend can click, type and answer requests without a device.
+- When users will notice the change, add a line to `CHANGELOG.md` and update `README.md` and `ROADMAP.md`.
+- Keep a pull request to one topic.
+
+Pull requests written with the help of an AI tool are welcome. You are responsible for the change: read it, run it, and be able to explain it.
+
+## License
+
+Uxide is available under MIT or Apache-2.0, at the user's option. Unless you say otherwise, what you contribute is licensed the same way, without further conditions.
