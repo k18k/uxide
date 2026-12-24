@@ -19,7 +19,9 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -40,21 +42,27 @@ jobs:
           - { target: aarch64-apple-ios-sim, os: macos-latest }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
       - run: cargo clippy -p uxide -p tour -p gallery -p weather --target ${{ matrix.target }} --locked -- -D warnings
 
   oldest-rust:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install 1.88 --profile minimal
       - run: cargo +1.88 check --workspace --locked
 
   packages:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
       - run: cargo package -p uxide -p uxide-macros -p uxide-cli --locked
       # What a newcomer does first: create an app, test it, build it.

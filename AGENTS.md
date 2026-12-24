@@ -44,7 +44,8 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - Do not edit `target/uxide/`: it is generated. Change `crates/uxide-cli/templates/`.
 - `examples/gallery/src/lib.rs` and `demo/gallery/app.rs` hold the same app; change both, then run `python3 demo/make-steps.py gallery`.
 - Links in `README.md` are absolute, because crates.io shows it too.
-- Ask before adding a dependency.
+- Ask before adding a dependency. `deny.toml` lists the allowed licenses and sources.
+- In workflows, pin every action to a full commit hash, with its version in a comment; GitHub refuses others.
 - Do not publish crates, push tags or change the version unless asked to. See [the release steps](docs/src/contributing/releasing.md).
 - When users will notice a change, add a line to `CHANGELOG.md` and update `docs/src/`, `ROADMAP.md` and `skills/uxide/SKILL.md`. `README.md` stays short: details go into the documentation.
 - Say what you did not test. Simulators and emulators do not count as phones.
