@@ -41,6 +41,10 @@ Usage: uxide <command>
   build ios | android | web
         Make an optimized build to ship.
 
+  check
+        Compile the app for every platform in `app.platforms`, without
+        building it. The quickest way to see that all of them work.
+
   open ios | android
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
@@ -105,7 +109,13 @@ fn run(arguments: &[String]) -> Result<(), String> {
     if let ["run", platforms @ ..] = words.as_slice()
         && (platforms.len() > 1 || platforms == ["all"])
     {
-        let platforms = if platforms == ["all"] { &["ios", "android", "web"][..] } else { platforms };
+        let all: Vec<&str>;
+        let platforms = if platforms == ["all"] {
+            all = project::Project::find()?.config.app.platforms.iter().map(|platform| platform.name()).collect();
+            &all[..]
+        } else {
+            platforms
+        };
         return run_together(platforms, watch, hot, device.as_deref(), port, open);
     }
 
@@ -118,6 +128,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["build", "ios"] => ios::build(),
         ["build", "android"] => android::build(),
         ["build", "web"] => web::build(),
+        ["check"] => check(),
         ["open", "ios"] => ios::open(),
         ["open", "android"] => android::open(),
         [] => {
@@ -125,6 +136,37 @@ fn run(arguments: &[String]) -> Result<(), String> {
             Ok(())
         }
         _ => Err(format!("unknown command `{}`\n\n{USAGE}", words.join(" "))),
+    }
+}
+
+/// `uxide check`: compiles the app for every platform it is for, without
+/// building it. Finds, for example, a native module that needs a fallback.
+fn check() -> Result<(), String> {
+    let project = project::Project::find()?;
+    let mut failed = Vec::new();
+    for platform in &project.config.app.platforms {
+        let target = match platform {
+            project::Platform::Ios => ios::SIMULATOR_TARGET,
+            project::Platform::Android => android::CHECK_TARGET,
+            project::Platform::Web => web::TARGET,
+        };
+        util::ensure_target(target)?;
+        println!("Checking {}…", platform.name());
+        let mut check = Command::new("cargo");
+        check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib", "--target", target]);
+        let compiles = match platform {
+            project::Platform::Web => web::run_cargo(&mut check)?,
+            _ => util::succeeds(&mut check),
+        };
+        if !compiles {
+            failed.push(platform.name());
+        }
+    }
+    if failed.is_empty() {
+        println!("The app compiles for every platform it is for.");
+        Ok(())
+    } else {
+        Err(format!("does not compile for: {}", failed.join(", ")))
     }
 }
 

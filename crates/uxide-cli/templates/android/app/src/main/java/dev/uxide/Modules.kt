@@ -1,0 +1,114 @@
+package dev.uxide
+
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * One call from Rust to a function of a native module.
+ *
+ * Read the arguments by their names, then answer once with [reply] or [fail].
+ * A function that returns `Events` in Rust may reply many times, and gets
+ * [onCancel] when nobody listens any more. Any thread will do.
+ */
+class Call internal constructor(val activity: Activity, private val id: Long, val arguments: JSONObject) {
+    private var cancelled: (() -> Unit)? = null
+
+    fun string(name: String): String = arguments.optString(name)
+    fun int(name: String): Int = arguments.optInt(name)
+    fun long(name: String): Long = arguments.optLong(name)
+    fun double(name: String): Double = arguments.optDouble(name, 0.0)
+    fun bool(name: String): Boolean = arguments.optBoolean(name)
+
+    /** Answers with a text, a number, a boolean, a list, a map, a JSON value or nothing. */
+    fun reply(value: Any? = null) = send(JSONObject().put("Ok", plain(value)))
+
+    fun fail(message: String) = send(JSONObject().put("Err", message))
+
+    /** Runs when Rust stops listening: stop sensors, close connections. */
+    fun onCancel(stop: () -> Unit) {
+        cancelled = stop
+    }
+
+    internal fun cancel() {
+        cancelled?.invoke()
+        cancelled = null
+    }
+
+    /** Opens another activity and hands over what it returned. */
+    fun open(intent: Intent, result: (code: Int, data: Intent?) -> Unit) = Modules.open(activity, intent, result)
+
+    /** Asks the user for permissions, unless the app has them. They must be in the manifest too. */
+    fun permissions(vararg names: String, result: (granted: Boolean) -> Unit) = Modules.permissions(activity, names, result)
+
+    private fun plain(value: Any?): Any = when (value) {
+        null, Unit -> JSONObject.NULL
+        is Map<*, *> -> JSONObject().also { json -> value.forEach { (key, item) -> json.put(key.toString(), plain(item)) } }
+        is Iterable<*> -> JSONArray().also { json -> value.forEach { json.put(plain(it)) } }
+        is Boolean, is Number, is String, is JSONObject, is JSONArray -> value
+        else -> value.toString()
+    }
+
+    private fun send(answer: JSONObject) {
+        val text = answer.toString()
+        if (Looper.myLooper() == Looper.getMainLooper()) Bridge.nativeEvent(id, text, 0.0)
+        else Handler(Looper.getMainLooper()).post { Bridge.nativeEvent(id, text, 0.0) }
+    }
+}
+
+/** Finds the module a call from Rust is for: a class with functions like `fun unlock(call: Call)`. */
+internal object Modules {
+    private val modules = HashMap<String, Any>()
+    private val running = HashMap<Long, Call>()
+    private val results = HashMap<Int, (Int, Intent?) -> Unit>()
+    private val permissions = HashMap<Int, (Boolean) -> Unit>()
+    private var lastRequest = 0x4b00
+
+    fun call(activity: Activity, request: String, id: Long) {
+        val (name, function, arguments) = request.split("\n", limit = 3)
+        val call = Call(activity, id, JSONObject(arguments))
+        running[id] = call
+        try {
+            val module = modules.getOrPut(name) { Class.forName(name).getDeclaredConstructor().newInstance() }
+            module.javaClass.getMethod(function, Call::class.java).invoke(module, call)
+        } catch (_: ClassNotFoundException) {
+            call.fail("there is no Kotlin class `$name`. Its file belongs in the android folder.")
+        } catch (_: NoSuchMethodException) {
+            call.fail("the Kotlin class `$name` has no `fun $function(call: Call)`")
+        } catch (error: java.lang.reflect.InvocationTargetException) {
+            call.fail(error.targetException.toString())
+        } catch (error: Exception) {
+            call.fail(error.toString())
+        }
+    }
+
+    fun cancel(id: Long) {
+        running.remove(id)?.cancel()
+    }
+
+    @Suppress("DEPRECATION")
+    fun open(activity: Activity, intent: Intent, result: (Int, Intent?) -> Unit) {
+        val request = ++lastRequest
+        results[request] = result
+        activity.startActivityForResult(intent, request)
+    }
+
+    fun permissions(activity: Activity, names: Array<out String>, result: (Boolean) -> Unit) {
+        if (names.all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return result(true)
+        val request = ++lastRequest
+        permissions[request] = result
+        activity.requestPermissions(names, request)
+    }
+
+    fun onResult(request: Int, code: Int, data: Intent?) {
+        results.remove(request)?.invoke(code, data)
+    }
+
+    fun onPermissions(request: Int, granted: IntArray) {
+        permissions.remove(request)?.invoke(granted.isNotEmpty() && granted.all { it == PackageManager.PERMISSION_GRANTED })
+    }
+}

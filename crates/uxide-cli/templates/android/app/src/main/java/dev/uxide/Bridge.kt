@@ -121,6 +121,12 @@ object Bridge {
     }
 
     @JvmStatic
+    fun activityResult(request: Int, code: Int, data: Intent?) = Modules.onResult(request, code, data)
+
+    @JvmStatic
+    fun permissionResult(request: Int, granted: IntArray) = Modules.onPermissions(request, granted)
+
+    @JvmStatic
     fun configurationChanged(activity: Activity) {
         nativeDark(isDark(activity))
         reportSize(activity)
@@ -512,6 +518,8 @@ object Bridge {
             }
             "clipboard" -> (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("", text))
+            "module" -> Modules.call(activity, text ?: "", number.toLong())
+            "cancelModule" -> Modules.cancel(number.toLong())
             "haptic" -> root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             "share" -> activity.startActivity(
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null),

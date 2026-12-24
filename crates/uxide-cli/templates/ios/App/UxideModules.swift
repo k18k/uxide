@@ -1,0 +1,92 @@
+import UIKit
+
+/// One call from Rust to a function of a native module.
+///
+/// Read the arguments by their names, then answer once with `reply` or
+/// `fail`. A function that returns `Events` in Rust may reply many times, and
+/// gets `onCancel` when nobody listens any more. Any thread will do.
+@objc(UxideCall)
+final class UxideCall: NSObject {
+    private let arguments: [String: Any]
+    private let json: Data
+    private let answer: (String) -> Void
+    private var cancelled: (() -> Void)?
+
+    init(arguments: String, answer: @escaping (String) -> Void) {
+        json = Data(arguments.utf8)
+        self.arguments = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any] ?? [:]
+        self.answer = answer
+    }
+
+    func string(_ name: String) -> String { arguments[name] as? String ?? "" }
+    func int(_ name: String) -> Int { (arguments[name] as? NSNumber)?.intValue ?? 0 }
+    func double(_ name: String) -> Double { (arguments[name] as? NSNumber)?.doubleValue ?? 0 }
+    func bool(_ name: String) -> Bool { (arguments[name] as? NSNumber)?.boolValue ?? false }
+
+    /// All arguments as a type of yours.
+    func decode<T: Decodable>(_ type: T.Type) throws -> T {
+        try JSONDecoder().decode(type, from: json)
+    }
+
+    func reply<T: Encodable>(_ value: T) {
+        do {
+            send(String(decoding: try JSONEncoder().encode(["Ok": value]), as: UTF8.self))
+        } catch {
+            fail("could not write the answer: \(error.localizedDescription)")
+        }
+    }
+
+    /// For a function that returns nothing.
+    func reply() { send("{\"Ok\":null}") }
+
+    func fail(_ message: String) {
+        let text = (try? JSONEncoder().encode(["Err": message])) ?? Data("{\"Err\":\"\"}".utf8)
+        send(String(decoding: text, as: UTF8.self))
+    }
+
+    /// Runs when Rust stops listening: stop sensors, close connections.
+    func onCancel(_ stop: @escaping () -> Void) { cancelled = stop }
+
+    @objc func cancel() {
+        cancelled?()
+        cancelled = nil
+    }
+
+    /// The controller on top, for presenting something over the app.
+    var controller: UIViewController? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        var top = windows.first?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+
+    private func send(_ text: String) {
+        if Thread.isMainThread { answer(text) } else { DispatchQueue.main.async { self.answer(text) } }
+    }
+}
+
+/// Finds the module a call from Rust is for. A module is a class marked
+/// `@objc(Name)` with functions like `@objc func unlock(_ call: UxideCall)`.
+@objc(UxideModules)
+final class UxideModules: NSObject {
+    private static var modules: [String: NSObject] = [:]
+
+    @objc(call:function:arguments:reply:)
+    static func call(
+        _ name: String, function: String, arguments: String, reply: @escaping @convention(block) (NSString) -> Void
+    ) -> UxideCall {
+        let call = UxideCall(arguments: arguments) { reply($0 as NSString) }
+        guard let module = modules[name] ?? (NSClassFromString(name) as? NSObject.Type)?.init() else {
+            call.fail("no Swift class is marked `@objc(\(name))` and based on NSObject. Its file belongs in the ios folder.")
+            return call
+        }
+        modules[name] = module
+        let selector = NSSelectorFromString(function + ":")
+        guard module.responds(to: selector) else {
+            call.fail("the Swift class has no `@objc func \(function)(_ call: UxideCall)`")
+            return call
+        }
+        module.perform(selector, with: call)
+        return call
+    }
+}

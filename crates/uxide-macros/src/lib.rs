@@ -8,6 +8,7 @@ use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{Block, Expr, FnArg, Ident, ItemFn, LitStr, Pat, Token, braced, parse_macro_input};
 
+mod module;
 mod route;
 
 type Items = Vec<Item>;
@@ -473,6 +474,31 @@ pub fn ux(input: TokenStream) -> TokenStream {
 #[proc_macro_derive(Route, attributes(route))]
 pub fn route(input: TokenStream) -> TokenStream {
     route::derive(parse_macro_input!(input as syn::DeriveInput)).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// Describes a native module: functions written in Swift, Kotlin or JavaScript
+/// and called from Rust.
+///
+/// ```ignore
+/// #[native_module(ios, android)]
+/// trait Biometrics {
+///     fn unlock(reason: String) -> bool;
+/// }
+///
+/// Biometrics::unlock("Sign in").or(|| false).then(move |ok| signed_in.set(ok));
+/// ```
+///
+/// The list says which platforms have the code. Calling the module on another
+/// one does not compile without a fallback: `.or(|| value)` or
+/// `.otherwise(|| action())`. A function can return any type serde can read, a
+/// `Result<T, String>` when it may fail, or `Events<T>` for many values over
+/// time.
+#[proc_macro_attribute]
+pub fn native_module(platforms: TokenStream, item: TokenStream) -> TokenStream {
+    let platforms = parse_macro_input!(platforms as module::Platforms);
+    module::expand(platforms, parse_macro_input!(item as syn::ItemTrait))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
 }
 
 /// Marks a function as a component, so it can be used as an element in

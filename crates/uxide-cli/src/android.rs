@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::icons;
-use crate::project::Project;
+use crate::project::{Platform, Project};
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
@@ -18,6 +18,9 @@ struct Abi {
     /// The NDK's compiler prefix for it.
     clang: &'static str,
 }
+
+/// The target `uxide check` compiles for: that of nearly every phone.
+pub const CHECK_TARGET: &str = "aarch64-linux-android";
 
 const ARM64: Abi = Abi { triple: "aarch64-linux-android", name: "arm64-v8a", clang: "aarch64-linux-android" };
 const ARM32: Abi = Abi { triple: "armv7-linux-androideabi", name: "armeabi-v7a", clang: "armv7a-linux-androideabi" };
@@ -81,6 +84,7 @@ fn link_filter(attributes: &str, data: &str) -> String {
 
 /// Writes the Gradle project for this app and returns its folder.
 fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, String> {
+    project.require(Platform::Android)?;
     let folder = project.generated("android");
     let config = &project.config;
     let icon = icons::load(project)?;
@@ -149,7 +153,7 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
     write_if_changed(&folder.join("app/src/main/assets/fonts/index.tsv"), index.as_bytes())?;
 
     // Kotlin and Java written for the app's own native elements.
-    crate::util::copy_sources(&project.dir.join("android"), &folder.join("app/src/main/java"), &["kt", "java"])?;
+    project.copy_native(Platform::Android, &folder.join("app/src/main/java"), &["kt", "java"])?;
     Ok(folder)
 }
 

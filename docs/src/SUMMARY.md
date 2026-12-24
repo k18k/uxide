@@ -16,6 +16,7 @@
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
 - [Your own native elements](guide/native.md)
+- [Your own native code](guide/modules.md)
 - [Testing](guide/testing.md)
 - [Hot reload](guide/hot-reload.md)
 - [Shipping](guide/ship.md)

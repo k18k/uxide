@@ -36,6 +36,7 @@ pub const IOS: &[File] = &[
     file!("ios", "App/App.swift"),
     file!("ios", "App/ContentView.swift"),
     file!("ios", "App/RustView.swift"),
+    file!("ios", "App/UxideModules.swift"),
     file!("ios", "App/App-Bridging-Header.h"),
     file!("ios", "App/Assets.xcassets/Contents.json"),
     file!("ios", "App/Assets.xcassets/AccentColor.colorset/Contents.json"),
@@ -45,7 +46,12 @@ pub const IOS: &[File] = &[
     file!("ios", "build-rust.sh", executable),
 ];
 
-pub const WEB: &[File] = &[file!("web", "index.html"), file!("web", "app.js"), file!("web", "manifest.webmanifest")];
+pub const WEB: &[File] = &[
+    file!("web", "index.html"),
+    file!("web", "app.js"),
+    file!("web", "uxide.js"),
+    file!("web", "manifest.webmanifest"),
+];
 
 pub const ANDROID: &[File] = &[
     file!("android", "settings.gradle.kts"),
@@ -61,6 +67,7 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/main/res/values/themes.xml"),
     file!("android", "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"),
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
+    file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
     file!("android", "app/src/main/java/dev/uxide/host/MainActivity.kt"),
 ];
 

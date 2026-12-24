@@ -49,6 +49,7 @@ pub mod headless;
 mod icon;
 #[cfg(target_os = "ios")]
 pub mod ios;
+pub mod module;
 mod platform;
 mod query;
 mod reactive;
@@ -63,6 +64,7 @@ use std::cell::RefCell;
 
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use icon::{Segment, icons, parse_path};
+pub use module::Events;
 pub use platform::{
     BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
     copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http, locale, now, open_url, pop,
@@ -75,7 +77,7 @@ pub use query::{
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use router::{Route, RouteValue, address, go, routes};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
-pub use uxide_macros::{Route, component, main, ux};
+pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
     Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
     Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
@@ -85,13 +87,13 @@ pub use window::{WindowSize, set_window_size, wide, window_size};
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Button, Children, Color, ContentType, Icon, Image, IntoView, Justify, Keyboard, List, Load, Mode,
-        Native, QueryOptions, Request, Resource, Route, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab, Tabs,
-        Text, TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss,
-        effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo, mutation,
-        open_url, pop, provide_context, push, query, query_data, query_options, query_with, replace, routes,
-        set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context,
-        use_context, ux, wide, window_size,
+        Align, Button, Children, Color, ContentType, Events, Icon, Image, IntoView, Justify, Keyboard, List, Load,
+        Mode, Native, QueryOptions, Request, Resource, Route, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab,
+        Tabs, Text, TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard,
+        dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo,
+        mutation, native_module, open_url, pop, provide_context, push, query, query_data, query_options, query_with,
+        replace, routes, set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, theme_mode,
+        try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -118,6 +120,7 @@ mod documentation {
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Native: "docs/src/guide/native.md",
+        Modules: "docs/src/guide/modules.md",
         Testing: "docs/src/guide/testing.md",
     }
 }
@@ -1295,6 +1298,90 @@ mod tests {
         app.resize(1280, 800);
         app.click("Orders");
         assert_eq!((app.address().as_str(), app.texts()), ("/orders", vec!["Orders, wide".to_string()]));
+    }
+
+    #[native_module(ios, android)]
+    trait Printer {
+        fn print(text: String, copies: u32) -> Result<u32, String>;
+        fn paper_changes() -> Events<bool>;
+        fn beep();
+    }
+
+    #[test]
+    fn a_native_module_answers_fails_or_is_replaced_by_the_fallback() {
+        let app = Headless::mount(|| {
+            let status = signal("idle".to_string());
+            ux! {
+                View {
+                    Text { "{status}" }
+                    Button {
+                        on_click: move || Printer::print("Hi", 2).or(|| Err("no printer here".into())).then(move |pages| {
+                            status.set(match pages {
+                                Ok(pages) => format!("{pages} pages"),
+                                Err(error) => error,
+                            });
+                        }),
+                        "Print"
+                    }
+                    Button { on_click: || Printer::beep().run(), "Beep" }
+                    Button {
+                        on_click: move || Printer::beep().otherwise(move || status.set("silent".into())).run(),
+                        "Quiet beep"
+                    }
+                }
+            }
+        });
+        app.click("Print");
+        assert_eq!(app.native_calls(), [r#"Printer.print({"copies":2,"text":"Hi"})"#]);
+        assert!(app.reply_native("Printer.print", 3));
+        assert_eq!(app.texts(), ["3 pages"]);
+        app.click("Print");
+        app.fail_native("Printer.print", "out of paper");
+        assert_eq!(app.texts(), ["out of paper"]);
+
+        app.remove_module("Printer");
+        app.click("Print");
+        assert_eq!(app.texts(), ["no printer here"]);
+        app.click("Quiet beep");
+        assert_eq!(app.texts(), ["silent"]);
+        assert!(app.errors().is_empty());
+        // Without a fallback the message says what is missing.
+        app.click("Beep");
+        assert!(app.errors()[0].contains("`Printer` is not available here"));
+    }
+
+    #[test]
+    fn events_arrive_until_the_screen_that_listens_is_gone() {
+        #[component]
+        fn Paper() -> impl IntoView {
+            let paper = signal(true);
+            Printer::paper_changes().or_nothing().each(move |has| paper.set(has));
+            ux! { Text { text: move || if paper.get() { "paper" } else { "empty" }.to_string() } }
+        }
+        let app = Headless::mount(|| {
+            ux! { Stack { title: "Home", Button { on_click: || push("Paper", Paper), "Open" } } }
+        });
+        app.click("Open");
+        app.reply_native("Printer.paperChanges", false);
+        assert_eq!(app.texts(), ["empty"]);
+        app.reply_native("Printer.paperChanges", true);
+        assert_eq!(app.texts(), ["paper"]);
+        app.back();
+        assert!(!app.reply_native("Printer.paperChanges", false));
+    }
+
+    #[test]
+    fn events_stop_with_the_branch_that_listens() {
+        #[component]
+        fn Paper() -> impl IntoView {
+            Printer::paper_changes().or_nothing().each(|_| {});
+            ux! { Text { "listening" } }
+        }
+        let show = crate::global_signal(true);
+        let app = Headless::mount(move || ux! { View { if show.get() { Paper {} } } });
+        assert!(app.reply_native("Printer.paperChanges", true));
+        show.set(false);
+        assert!(!app.reply_native("Printer.paperChanges", true));
     }
 
     #[test]

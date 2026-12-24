@@ -42,6 +42,28 @@ fn default_weight() -> u32 {
     400
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Platform {
+    Ios,
+    Android,
+    Web,
+}
+
+impl Platform {
+    pub fn name(self) -> &'static str {
+        match self {
+            Platform::Ios => "ios",
+            Platform::Android => "android",
+            Platform::Web => "web",
+        }
+    }
+}
+
+fn all_platforms() -> Vec<Platform> {
+    vec![Platform::Ios, Platform::Android, Platform::Web]
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct App {
@@ -56,6 +78,9 @@ pub struct App {
     pub build: u32,
     /// One square image; every icon size is made from it.
     pub icon: Option<PathBuf>,
+    /// The platforms the app is for; all of them by default.
+    #[serde(default = "all_platforms")]
+    pub platforms: Vec<Platform>,
     /// The app's own link scheme: `notes` for `notes://...`.
     pub scheme: Option<String>,
     /// Domains whose links open in the app instead of the browser.
@@ -141,6 +166,29 @@ impl Default for Android {
     }
 }
 
+/// What a package with native modules asks for, in its Cargo.toml under
+/// `[package.metadata.uxide]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+pub struct ModuleNeeds {
+    /// Permissions for the Android manifest.
+    #[serde(default)]
+    pub android_permissions: Vec<String>,
+    /// Gradle dependencies.
+    #[serde(default)]
+    pub android_dependencies: Vec<String>,
+    /// `Info.plist` entries; the app's own win.
+    #[serde(default)]
+    pub ios_info: BTreeMap<String, toml::Value>,
+}
+
+/// A package the app depends on that brings native code, in the folders
+/// `ios`, `android` and `web` next to its Cargo.toml.
+pub struct ModulePackage {
+    pub name: String,
+    pub dir: PathBuf,
+}
+
 /// An app: its folder, its configuration and its place in the Cargo workspace.
 pub struct Project {
     /// The folder with `uxide.toml` and the app's `Cargo.toml`.
@@ -152,6 +200,8 @@ pub struct Project {
     pub lib: String,
     pub target_dir: PathBuf,
     pub workspace_root: PathBuf,
+    /// Dependencies with native code of their own.
+    pub modules: Vec<ModulePackage>,
 }
 
 impl Project {
@@ -219,8 +269,10 @@ impl Project {
         let config_path = dir.join("uxide.toml");
         let source = std::fs::read_to_string(&config_path)
             .map_err(|error| format!("could not read {}: {error}", config_path.display()))?;
-        let config: Config = toml::from_str(&source).map_err(|error| format!("{}:\n{error}", config_path.display()))?;
+        let mut config: Config =
+            toml::from_str(&source).map_err(|error| format!("{}:\n{error}", config_path.display()))?;
         config.check()?;
+        let modules = module_packages(&dir, &package, &mut config)?;
 
         Ok(Project {
             dir,
@@ -229,7 +281,31 @@ impl Project {
             lib,
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
             workspace_root: PathBuf::from(text(&metadata["workspace_root"])),
+            modules,
         })
+    }
+
+    /// Stops a command for a platform the app is not for.
+    pub fn require(&self, platform: Platform) -> Result<(), String> {
+        if self.config.app.platforms.contains(&platform) {
+            return Ok(());
+        }
+        let name = platform.name();
+        Err(format!("this app is not for {name}: add \"{name}\" to `app.platforms` in uxide.toml"))
+    }
+
+    /// Copies the native sources for a platform: the app's own, and those of
+    /// the packages it depends on. Returns the paths they got inside `to`.
+    pub fn copy_native(&self, platform: Platform, to: &Path, extensions: &[&str]) -> Result<Vec<String>, String> {
+        let mut copied = Vec::new();
+        for module in &self.modules {
+            // Kotlin finds files by their package's folders, the others may clash.
+            let folder = if platform == Platform::Android { PathBuf::new() } else { PathBuf::from(&module.name) };
+            let files = crate::util::copy_sources(&module.dir.join(platform.name()), &to.join(&folder), extensions)?;
+            copied.extend(files.into_iter().map(|file| folder.join(file).display().to_string()));
+        }
+        copied.extend(crate::util::copy_sources(&self.dir.join(platform.name()), to, extensions)?);
+        Ok(copied)
     }
 
     /// Where the generated project for a platform lives. It is rebuilt from
@@ -252,6 +328,58 @@ impl Project {
     pub fn is_app_code(&self, path: &Path) -> bool {
         path.starts_with(self.dir.join("src"))
     }
+}
+
+/// Finds the packages with native modules among the app's dependencies, and
+/// adds what they need to the app's configuration.
+fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<ModulePackage>, String> {
+    let metadata = output(Command::new("cargo").current_dir(dir).args(["metadata", "--format-version", "1"]))?;
+    let metadata: serde_json::Value =
+        serde_json::from_str(&metadata).map_err(|error| format!("could not read `cargo metadata`: {error}"))?;
+    let list = |value: &serde_json::Value| value.as_array().cloned().unwrap_or_default();
+    let packages = list(&metadata["packages"]);
+    let nodes = list(&metadata["resolve"]["nodes"]);
+
+    // Everything the app depends on, directly or not.
+    let mut waiting: Vec<serde_json::Value> =
+        packages.iter().filter(|package| package["name"] == app).map(|package| package["id"].clone()).collect();
+    let mut used = Vec::new();
+    while let Some(id) = waiting.pop() {
+        if used.contains(&id) {
+            continue;
+        }
+        if let Some(node) = nodes.iter().find(|node| node["id"] == id) {
+            waiting.extend(list(&node["dependencies"]));
+        }
+        used.push(id);
+    }
+
+    let mut modules = Vec::new();
+    for package in packages.iter().filter(|package| used.contains(&package["id"]) && package["name"] != app) {
+        let needs = &package["metadata"]["uxide"];
+        if needs.is_null() {
+            continue;
+        }
+        let name = package["name"].as_str().unwrap_or_default().to_string();
+        let needs: ModuleNeeds = serde_json::from_value(needs.clone())
+            .map_err(|error| format!("the package `{name}` has a wrong [package.metadata.uxide]: {error}"))?;
+        for permission in needs.android_permissions {
+            if !config.android.permissions.contains(&permission) {
+                config.android.permissions.push(permission);
+            }
+        }
+        for dependency in needs.android_dependencies {
+            if !config.android.dependencies.contains(&dependency) {
+                config.android.dependencies.push(dependency);
+            }
+        }
+        for (key, value) in needs.ios_info {
+            config.ios.info.entry(key).or_insert(value);
+        }
+        let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
+        modules.push(ModulePackage { name, dir: manifest.parent().map(Path::to_path_buf).unwrap_or_default() });
+    }
+    Ok(modules)
 }
 
 impl Config {
@@ -286,6 +414,9 @@ impl Config {
             && !(base.starts_with('/') && base.ends_with('/'))
         {
             return Err(format!("uxide.toml: `web.base = \"{base}\"` must start and end with `/`, like `/app/`"));
+        }
+        if self.app.platforms.is_empty() {
+            return Err("uxide.toml: `app.platforms` is empty; name at least one of ios, android, web".to_string());
         }
         if self.app.name.trim().is_empty() {
             return Err("uxide.toml: `app.name` is empty".to_string());

@@ -1,0 +1,139 @@
+# Your own native code
+
+When Uxide lacks something the device can do, write that part in Swift, Kotlin or JavaScript and call it from Rust. This page is about functions, like Face ID or a payment library. For something to look at, see [native elements](native.md).
+
+## Describe it
+
+```rust
+use uxide::prelude::*;
+
+#[native_module(ios, android)]
+trait Biometrics {
+    /// Shows Face ID or the fingerprint dialog.
+    fn unlock(reason: String) -> bool;
+}
+
+#[component]
+fn SignIn() -> impl IntoView {
+    let open = signal(false);
+    ux! {
+        View {
+            Button {
+                on_click: move || Biometrics::unlock("Sign in").or(|| false).then(move |ok| open.set(ok)),
+                "Unlock"
+            }
+            if open.get() { Text { "Welcome" } }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(SignIn);
+app.click("Unlock");
+app.reply_native("Biometrics.unlock", true);
+assert_eq!(app.texts(), ["Welcome"]);
+```
+
+The list in `#[native_module(...)]` says which platforms you wrote the code for: `ios`, `android`, `web`.
+
+Arguments can be anything serde writes, and the answer anything it reads:
+
+| The function returns | What you get |
+|---|---|
+| nothing | `Module::beep().run()` starts it |
+| `T` | `.then(\|value\| ...)` runs with the answer |
+| `Result<T, String>` | the same, when it may fail |
+| `Events<T>` | `.each(\|value\| ...)` runs for every value, until the screen is closed |
+
+## Platforms without the module
+
+Face ID does not exist in a browser. If the app is built for a platform that is not on the module's list, the call needs a fallback, and the compiler tells you so:
+
+```text
+error[E0277]: `Biometrics` does not work on the platform this is compiled for
+   |     Biometrics::unlock("Sign in").then(move |ok| open.set(ok));
+   |                                   ^^^^ needs a fallback here
+```
+
+| Fallback | On a platform without the module |
+|---|---|
+| `.or(\|\| false)` | `then` gets this value |
+| `.otherwise(\|\| push("Password", Password))` | this runs instead, and `then` does not |
+| `.or_nothing()` | for `Events`: no values come |
+
+A fallback is needed only for the platforms your app is for. List them in `uxide.toml`:
+
+```toml
+[app]
+platforms = ["ios", "android"]
+```
+
+An app for iOS alone uses `Biometrics` without any fallback. `uxide check` compiles the app for each platform on the list, so you find a missing fallback before you build.
+
+## Write it
+
+Each platform has its own folder next to `src/`. The names are those of the trait and its functions; `pick_photo` in Rust is `pickPhoto` in the other languages.
+
+```swift
+// ios/Biometrics.swift
+import LocalAuthentication
+
+@objc(Biometrics) final class Biometrics: NSObject {
+    @objc func unlock(_ call: UxideCall) {
+        LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: call.string("reason")) { ok, _ in
+            call.reply(ok)
+        }
+    }
+}
+```
+
+```kotlin
+// android/modules/Clock.kt
+package modules
+
+import dev.uxide.Call
+
+class Clock {
+    fun zone(call: Call) = call.reply(java.util.TimeZone.getDefault().id)
+}
+```
+
+```js
+// web/clock.js
+uxide.modules.Clock = {
+  zone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; },
+};
+```
+
+- **Arguments** come by name: `call.string("reason")`, `call.int`, `call.double`, `call.bool`. In JavaScript the function gets them as one object, `unlock({ reason })`.
+- **Answer** with `call.reply(value)` or `call.fail("message")`, from any thread. JavaScript returns the value or a promise.
+- **Events** call `reply` many times. `call.onCancel` runs when nobody listens any more: stop the sensor there. In JavaScript `call` is the second argument.
+- **A Kotlin class of another package:** `#[native_module(android = "com.example.Clock")]`.
+- **On Android** `call.permissions(...)` asks for permissions and `call.open(intent)` returns what another activity answers. **On iOS** `call.controller` is the screen to present something over.
+
+Permissions, texts for `Info.plist` and libraries go into [`uxide.toml`](../reference/config.md).
+
+## Share it as a crate
+
+A crate can bring its native code along. Put the `ios`, `android` and `web` folders next to its `Cargo.toml`, and list what the apps need:
+
+```toml
+[package.metadata.uxide]
+android-permissions = ["android.permission.USE_BIOMETRIC"]
+android-dependencies = ["androidx.biometric:biometric:1.1.0"]
+
+[package.metadata.uxide.ios-info]
+NSFaceIDUsageDescription = "Sign in without a password"
+```
+
+An app only adds the crate with `cargo add`. Its own `uxide.toml` wins over the crate's `Info.plist` texts. In a crate, always set the Kotlin class with `android = "..."`, so that two crates cannot clash.
+
+## Test it
+
+`Headless` has no native code; the test answers instead.
+
+| | |
+|---|---|
+| `native_calls()` | What was called: `Biometrics.unlock({"reason":"Sign in"})` |
+| `reply_native("Biometrics.unlock", true)` | Answers, or sends one more event |
+| `fail_native("Biometrics.unlock", "cancelled")` | Fails |
+| `remove_module("Biometrics")` | Behaves like a platform without it, to test the fallback |

@@ -9,6 +9,7 @@ id = "com.example.myapp"       # bundle id and application id
 version = "1.0.0"
 build = 1                      # grows with every upload to a store
 icon = "assets/icon.png"       # one square image; every size is made from it
+platforms = ["ios", "android", "web"]
 scheme = "myapp"               # links like myapp://orders/7
 domains = ["example.com"]      # links like https://example.com/orders/7
 
@@ -48,6 +49,7 @@ head = '<meta name="description" content="…">'
 | `version` | `"1.0.0"` | The version people see |
 | `build` | `1` | A number that must grow with every upload |
 | `icon` | a default icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
+| `platforms` | all three | What the app is for. [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
 

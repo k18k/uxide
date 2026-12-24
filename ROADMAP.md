@@ -62,7 +62,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [ ] Permissions, camera and photos, location, notifications, files
 - [x] Your own native elements (`Native`)
-- [ ] Your own native modules without a view, written in Swift or Kotlin
+- [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code
 
 ### Developer experience
 

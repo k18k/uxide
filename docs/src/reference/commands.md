@@ -7,6 +7,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `uxide new <folder>` | Creates an app |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
 | `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md) |
+| `uxide check` | Compiles for every platform in `app.platforms`, without building |
 | `uxide open ios`, `uxide open android` | Opens the generated project in Xcode or Android Studio |
 | `uxide --version` | Prints the version |
 | `uxide --help` | Prints the full help |

@@ -33,6 +33,7 @@ use jni::sys::{jboolean, jdouble, jint, jlong, jobject};
 use jni::{JNIEnv, JavaVM, NativeMethod};
 
 use crate::icon::{Segment, parse_path};
+use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
@@ -509,7 +510,7 @@ fn show_root(node: &Node) {
             let dynamic = dynamic.clone();
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 children_scope.replace(None);
@@ -523,7 +524,7 @@ fn show_root(node: &Node) {
                         act("root", Some(&column), None, 0.0);
                     }
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
             });
         }
         other => act("root", Some(&root_view(other)), None, 0.0),
@@ -715,6 +716,25 @@ impl Platform for Android {
         act("alert", None, Some(&format!("{title}\n{message}")), id as f64);
     }
 
+    fn native_call(&self, call: NativeCall) -> Cancel {
+        let id = fresh_id();
+        let (reply, events) = (call.reply, call.events);
+        let handler: Handler = Rc::new(move |answer, _| {
+            if !events {
+                HANDLERS.with_borrow_mut(|handlers| handlers.remove(&id));
+            }
+            reply(answer.as_deref().unwrap_or_default());
+        });
+        HANDLERS.with_borrow_mut(|handlers| handlers.insert(id, handler));
+        // The Kotlin side takes these three lines apart; JSON has no line breaks.
+        let request = format!("{}\n{}\n{}", call.kotlin, call.function, call.arguments);
+        act("module", None, Some(&request), id as f64);
+        Box::new(move || {
+            HANDLERS.with_borrow_mut(|handlers| handlers.remove(&id));
+            act("cancelModule", None, None, id as f64);
+        })
+    }
+
     fn show_error(&self, message: &str) {
         self.dialog("Something went wrong", message, None);
     }
@@ -866,7 +886,7 @@ fn build_element(node: &Node) -> View {
             // Owns the effects of the current children, so they stop with them.
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 children_scope.replace(None);
@@ -876,7 +896,7 @@ fn build_element(node: &Node) -> View {
                         add(&target, &build_view(node));
                     }
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
                 // The space the region takes may have changed.
                 act("relayout", Some(&target), None, 0.0);
             });

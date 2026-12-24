@@ -12,8 +12,9 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
+use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
@@ -30,6 +31,7 @@ type Timer = (u32, Box<dyn FnOnce()>);
 
 #[derive(Default)]
 struct State {
+    me: RefCell<Weak<State>>,
     root: RefCell<Option<Screen>>,
     /// Screens pushed on top of the root, innermost last.
     pushed: RefCell<Vec<Screen>>,
@@ -51,6 +53,10 @@ struct State {
     clipboard: RefCell<Option<String>>,
     haptics: Cell<usize>,
     errors: RefCell<Vec<String>>,
+    /// Calls of native modules without an answer yet, and all calls ever made.
+    native: RefCell<Vec<(u64, NativeCall)>>,
+    native_log: RefCell<Vec<String>>,
+    missing_modules: RefCell<Vec<String>>,
 }
 
 struct Screen {
@@ -100,8 +106,9 @@ enum Mounted {
 #[derive(Default)]
 struct Region {
     children: Vec<Mounted>,
-    /// Owns the effects of the current children, so they stop with them.
-    _scope: Option<Scope>,
+    /// Owns the effects of the current children and the state of the
+    /// components among them, so both end with them.
+    _scope: Option<(Scope, Scope)>,
     swaps: usize,
 }
 
@@ -212,6 +219,22 @@ impl Platform for State {
         self.haptics.set(self.haptics.get() + 1);
     }
 
+    fn has_module(&self, module: &str) -> bool {
+        !self.missing_modules.borrow().iter().any(|missing| missing == module)
+    }
+
+    fn native_call(&self, call: NativeCall) -> Cancel {
+        let id = self.native_log.borrow().len() as u64;
+        self.native_log.borrow_mut().push(format!("{}.{}({})", call.module, call.function, call.arguments));
+        self.native.borrow_mut().push((id, call));
+        let state = self.me.borrow().clone();
+        Box::new(move || {
+            if let Some(state) = state.upgrade() {
+                state.native.borrow_mut().retain(|(own, _)| *own != id);
+            }
+        })
+    }
+
     fn show_error(&self, message: &str) {
         self.errors.borrow_mut().push(message.to_string());
     }
@@ -228,6 +251,7 @@ impl Headless {
     /// Runs `component` once and mounts what it returns.
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
         let state = Rc::new(State::default());
+        *state.me.borrow_mut() = Rc::downgrade(&state);
         set_platform(state.clone());
         // The size of a phone, until the test says otherwise.
         set_window_size(390.0, 844.0);
@@ -276,6 +300,42 @@ impl Headless {
     /// The address of the screen shown now; empty without [`crate::routes`].
     pub fn address(&self) -> String {
         router::place().address
+    }
+
+    /// Every call of a native module so far, like `Biometrics.unlock({"reason":"Sign in"})`.
+    pub fn native_calls(&self) -> Vec<String> {
+        self.state.native_log.borrow().clone()
+    }
+
+    /// Answers the oldest open call of a function, given as `Module.function`.
+    /// For events, every reply is one more value. Returns whether there was one.
+    pub fn reply_native(&self, function: &str, value: impl serde::Serialize) -> bool {
+        self.finish_native(function, &serde_json::json!({ "Ok": value }))
+    }
+
+    /// Lets the oldest open call of a function fail with `message`.
+    pub fn fail_native(&self, function: &str, message: &str) -> bool {
+        self.finish_native(function, &serde_json::json!({ "Err": message }))
+    }
+
+    fn finish_native(&self, function: &str, answer: &serde_json::Value) -> bool {
+        let reply = {
+            let mut open = self.state.native.borrow_mut();
+            let Some(index) =
+                open.iter().position(|(_, call)| format!("{}.{}", call.module, call.function) == function)
+            else {
+                return false;
+            };
+            if open[index].1.events { open[index].1.reply.clone() } else { open.remove(index).1.reply }
+        };
+        self.fire(|| reply(&answer.to_string()));
+        true
+    }
+
+    /// Behaves like a platform that does not have this native module, to test
+    /// what the app does without it.
+    pub fn remove_module(&self, module: &str) {
+        self.state.missing_modules.borrow_mut().push(module.to_string());
     }
 
     /// Changes the size of the window, in points. An app starts with the size
@@ -766,7 +826,7 @@ fn mount(node: &Node) -> Mounted {
             let region = Rc::new(RefCell::new(Region::default()));
             let (target, dynamic) = (region.clone(), dynamic.clone());
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 // Stop the old children's effects before building new ones.
@@ -774,7 +834,7 @@ fn mount(node: &Node) -> Mounted {
                 let swaps = old.swaps + 1;
                 drop(old);
                 let (children, scope) = Scope::run(|| nodes.iter().map(mount).collect());
-                *target.borrow_mut() = Region { children, _scope: Some(scope), swaps };
+                *target.borrow_mut() = Region { children, _scope: Some((scope, state)), swaps };
             });
             Mounted::Region(region)
         }

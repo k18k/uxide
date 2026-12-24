@@ -33,6 +33,7 @@ use web_sys::{
     XmlHttpRequestResponseType,
 };
 
+use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::router::{self, Place};
@@ -412,7 +413,7 @@ fn root(node: &Node) -> HtmlElement {
             let (target, dynamic) = (region.clone(), dynamic.clone());
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 children_scope.replace(None);
@@ -425,7 +426,7 @@ fn root(node: &Node) -> HtmlElement {
                     };
                     let _ = target.append_child(&shown);
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
             });
             region
         }
@@ -883,6 +884,34 @@ impl Platform for Web {
         }
     }
 
+    fn native_call(&self, call: NativeCall) -> Cancel {
+        let NativeCall { module, function, arguments, events, reply, .. } = call;
+        // `uxide.js`, a part of every generated page, finds the module.
+        let host = web_sys::window().map(|window| property(&window, "uxide")).unwrap_or(JsValue::UNDEFINED);
+        let Ok(start) = property(&host, "call").dyn_into::<js_sys::Function>() else {
+            reply(r#"{"Err":"this page was made without uxide.js"}"#);
+            return Box::new(|| {});
+        };
+        let answered = {
+            let reply = move |answer: String| reply(&answer);
+            // One answer frees the closure; events keep it until cancelled.
+            if events { Closure::<dyn Fn(String)>::new(reply).into_js_value() } else { Closure::once_into_js(reply) }
+        };
+        let arguments = js_sys::Array::from_iter([
+            JsValue::from_str(module),
+            JsValue::from_str(function),
+            JsValue::from_str(&arguments),
+            JsValue::from_bool(events),
+            answered,
+        ]);
+        let cancel = start.apply(&host, &arguments).ok();
+        Box::new(move || {
+            if let Some(Ok(cancel)) = cancel.map(|cancel| cancel.dyn_into::<js_sys::Function>()) {
+                let _ = cancel.call0(&JsValue::UNDEFINED);
+            }
+        })
+    }
+
     fn show_error(&self, message: &str) {
         self.dialog("Something went wrong", message, None);
     }
@@ -1227,7 +1256,7 @@ fn build_element(node: &Node) -> HtmlElement {
             // Owns the effects of the current children, so they stop with them.
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 children_scope.replace(None);
@@ -1237,7 +1266,7 @@ fn build_element(node: &Node) -> HtmlElement {
                         let _ = target.append_child(&build(node));
                     }
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
             });
             region
         }

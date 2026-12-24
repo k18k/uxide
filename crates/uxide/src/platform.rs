@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::context::Context;
+use crate::module::{Cancel, NativeCall};
 use crate::reactive::{Signal, effect, reset_observer, signal};
 use crate::router::{self, Kind, Place};
 use crate::view::{IntoView, Node};
@@ -149,6 +150,12 @@ pub trait Platform {
     fn clipboard_set(&self, text: &str);
     /// A short tap of the device's vibration motor, where there is one.
     fn haptic(&self);
+    /// Whether the module has code here; only tests say no.
+    fn has_module(&self, _module: &str) -> bool {
+        true
+    }
+    /// Calls a function of a native module.
+    fn native_call(&self, call: NativeCall) -> Cancel;
     /// Shows `message` over the app after a handler panicked.
     fn show_error(&self, message: &str);
 }

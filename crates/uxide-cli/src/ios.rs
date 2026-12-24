@@ -5,11 +5,11 @@ use std::process::Command;
 use std::time::Instant;
 
 use crate::icons;
-use crate::project::Project;
+use crate::project::{Platform, Project};
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
-const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
+pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
 
 pub struct Simulator {
@@ -91,6 +91,7 @@ fn plist_value(value: &toml::Value, indent: &str) -> String {
 
 /// Writes the Xcode project for this app and returns its folder.
 pub fn generate(project: &Project) -> Result<PathBuf, String> {
+    project.require(Platform::Ios)?;
     let folder = project.generated("ios");
     let config = &project.config;
 
@@ -142,7 +143,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     // Swift written for the app's own native elements; Xcode compiles
     // everything in `App/`.
-    crate::util::copy_sources(&project.dir.join("ios"), &folder.join("App/Native"), &["swift"])?;
+    project.copy_native(Platform::Ios, &folder.join("App/Native"), &["swift"])?;
 
     let mut values = Values::new();
     values.insert("name", config.app.name.replace('"', "\\\""));

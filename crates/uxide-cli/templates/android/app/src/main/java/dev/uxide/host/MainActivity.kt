@@ -34,6 +34,13 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) =
+        Bridge.activityResult(requestCode, resultCode, data)
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) =
+        Bridge.permissionResult(requestCode, grantResults)
+
+    @Deprecated("Deprecated in Java")
     override fun onBackPressed() = goBack()
 
     /** Back closes a sheet or leaves a pushed screen; on the first screen it leaves the app. */

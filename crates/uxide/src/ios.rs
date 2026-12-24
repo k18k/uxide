@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use block2::RcBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
+use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
@@ -60,6 +60,7 @@ use objc2_ui_kit::{
 };
 
 use crate::icon::{Segment, parse_path};
+use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
@@ -440,7 +441,7 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
             let (target, dynamic) = (holder.clone(), dynamic.clone());
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 for old in &target.childViewControllers() {
@@ -455,7 +456,7 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
                     [single] => controller(single, mtm),
                     many => screen("", many, mtm).0,
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
                 target.addChildViewController(&shown);
                 if let (Some(space), Some(view)) = (target.view(), shown.view()) {
                     fill(&view, &space);
@@ -823,6 +824,35 @@ impl Platform for Ios {
         }
         // Present from whatever is on top, so a dialog can follow a dialog.
         self.top().unwrap_or(root).presentViewController_animated_completion(&alert, true, None);
+    }
+
+    fn native_call(&self, call: NativeCall) -> Cancel {
+        let NativeCall { module, function, arguments, reply, .. } = call;
+        let Some(modules) = AnyClass::get(c"UxideModules") else {
+            reply(r#"{"Err":"this app was built without support for native modules"}"#);
+            return Box::new(|| {});
+        };
+        let reply = RcBlock::new(move |answer: NonNull<NSString>| {
+            // SAFETY: Swift passes a string that is valid during the call.
+            reply(&unsafe { answer.as_ref() }.to_string());
+        });
+        // SAFETY: `UxideModules` in RustView.swift has this method. It calls
+        // the block only on the main thread, and keeps it as long as needed.
+        let running: Option<Retained<NSObject>> = unsafe {
+            msg_send![
+                modules,
+                call: &*text(module),
+                function: &*text(function),
+                arguments: &*text(&arguments),
+                reply: &*reply
+            ]
+        };
+        Box::new(move || {
+            if let Some(running) = running {
+                // SAFETY: the object is a `UxideCall`, which has this method.
+                let () = unsafe { msg_send![&running, cancel] };
+            }
+        })
     }
 
     fn show_error(&self, message: &str) {
@@ -1308,7 +1338,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             // Owns the effects of the current children, so they stop with them.
             let children_scope = RefCell::new(None);
             effect(move || {
-                let Some(nodes) = dynamic.render() else {
+                let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
                 children_scope.replace(None);
@@ -1325,7 +1355,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                         target.addArrangedSubview(&view);
                     }
                 });
-                children_scope.replace(Some(scope));
+                children_scope.replace(Some((scope, state)));
                 target.setHidden(nodes.is_empty());
             });
             Retained::into_super(region)

@@ -1,0 +1,266 @@
+//! Native code without a view, called from Rust: Face ID, Bluetooth, a payment
+//! library. The other half is written in Swift, Kotlin and JavaScript.
+//!
+//! ```
+//! use uxide::headless::Headless;
+//! use uxide::prelude::*;
+//!
+//! #[native_module(ios, android)]
+//! trait Biometrics {
+//!     fn unlock(reason: String) -> bool;
+//! }
+//!
+//! #[component]
+//! fn SignIn() -> impl IntoView {
+//!     let open = signal(false);
+//!     ux! {
+//!         View {
+//!             Button {
+//!                 // The web has no such module, so say what happens there.
+//!                 on_click: move || Biometrics::unlock("Sign in").or(|| false).then(move |ok| open.set(ok)),
+//!                 "Unlock"
+//!             }
+//!             Text { text: move || if open.get() { "Open" } else { "Locked" }.to_string() }
+//!         }
+//!     }
+//! }
+//!
+//! let app = Headless::mount(SignIn);
+//! app.click("Unlock");
+//! assert_eq!(app.native_calls(), [r#"Biometrics.unlock({"reason":"Sign in"})"#]);
+//! app.reply_native("Biometrics.unlock", true);
+//! assert_eq!(app.texts(), ["Open"]);
+//! ```
+//!
+//! Every platform answers with the same text: `{"Ok": value}` or
+//! `{"Err": "message"}`, as serde writes a `Result`.
+
+use std::cell::Cell;
+use std::marker::PhantomData;
+use std::rc::Rc;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Map, Value};
+
+use crate::context::Context;
+use crate::platform::{guard, platform};
+use crate::reactive::on_cleanup;
+
+/// A module that has code for the platform being compiled. Implemented by
+/// `#[native_module]` from its list of platforms.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not work on the platform this is compiled for",
+    label = "needs a fallback here",
+    note = "say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events",
+    note = "if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml"
+)]
+pub trait WorksHere {}
+
+/// Stands for a module whose call has a fallback, so it works everywhere.
+pub struct Anywhere;
+
+impl WorksHere for Anywhere {}
+
+/// Stops native code that is still running for a call.
+pub type Cancel = Box<dyn FnOnce()>;
+
+/// A call on its way to the platform.
+pub struct NativeCall {
+    /// The name of the Swift class and of the JavaScript object.
+    pub module: &'static str,
+    /// The full name of the Kotlin class.
+    pub kotlin: &'static str,
+    pub function: &'static str,
+    /// A JSON object with the arguments by name.
+    pub arguments: String,
+    /// Whether the function sends values until it is cancelled, instead of
+    /// one answer.
+    pub events: bool,
+    /// Takes the answer; many times for events. Call it on the main thread.
+    pub reply: Rc<dyn Fn(&str)>,
+}
+
+/// What a generated function knows about its module.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct Target {
+    pub module: &'static str,
+    pub kotlin: &'static str,
+    pub function: &'static str,
+    /// Whether the module has code for this platform.
+    pub here: bool,
+}
+
+/// The arguments of a call, by name.
+#[doc(hidden)]
+#[derive(Default)]
+pub struct Arguments(Map<String, Value>);
+
+impl Arguments {
+    pub fn with(mut self, name: &str, value: &impl Serialize) -> Self {
+        self.0.insert(name.to_string(), serde_json::to_value(value).unwrap_or(Value::Null));
+        self
+    }
+}
+
+type Decode<T> = fn(&str) -> Result<T, String>;
+
+/// Reads the answer of a function that cannot fail: a failure is an error of
+/// the module.
+#[doc(hidden)]
+pub fn decode_value<T: DeserializeOwned>(answer: &str) -> Result<T, String> {
+    decode_result(answer).and_then(|result| result)
+}
+
+/// Reads the answer of a function that returns a `Result`.
+#[doc(hidden)]
+pub fn decode_result<T: DeserializeOwned>(answer: &str) -> Result<Result<T, String>, String> {
+    serde_json::from_str(answer).map_err(|error| format!("unexpected answer ({error}): {answer}"))
+}
+
+struct Prepared<T> {
+    target: Target,
+    arguments: Arguments,
+    decode: Decode<T>,
+}
+
+impl<T: 'static> Prepared<T> {
+    fn available(&self) -> bool {
+        self.target.here && platform().has_module(self.target.module)
+    }
+
+    fn start(self, events: bool, receive: impl Fn(T) + 'static) -> Cancel {
+        let Prepared { target, arguments, decode } = self;
+        let reply = move |answer: &str| match decode(answer) {
+            Ok(value) => guard(|| receive(value)),
+            Err(error) => platform().show_error(&format!("{}.{}: {error}", target.module, target.function)),
+        };
+        platform().native_call(NativeCall {
+            module: target.module,
+            kotlin: target.kotlin,
+            function: target.function,
+            arguments: Value::Object(arguments.0).to_string(),
+            events,
+            reply: Rc::new(reply),
+        })
+    }
+}
+
+enum Fallback<T> {
+    None,
+    Value(Box<dyn FnOnce() -> T>),
+    Action(Box<dyn FnOnce()>),
+}
+
+/// A call of a native function that has not started yet: [`Call::then`] or
+/// [`Call::run`] starts it.
+#[must_use = "a native call starts with `.then(|answer| ...)` or `.run()`"]
+pub struct Call<M, T> {
+    prepared: Prepared<T>,
+    fallback: Fallback<T>,
+    module: PhantomData<M>,
+}
+
+impl<M, T: 'static> Call<M, T> {
+    #[doc(hidden)]
+    pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
+        Call { prepared: Prepared { target, arguments, decode }, fallback: Fallback::None, module: PhantomData }
+    }
+
+    fn with(self, fallback: Fallback<T>) -> Call<Anywhere, T> {
+        Call { prepared: self.prepared, fallback, module: PhantomData }
+    }
+
+    /// The answer on a platform without this module.
+    pub fn or(self, value: impl FnOnce() -> T + 'static) -> Call<Anywhere, T> {
+        self.with(Fallback::Value(Box::new(value)))
+    }
+
+    /// What to do instead on a platform without this module, such as asking
+    /// for a password. The closure given to [`Call::then`] does not run there.
+    pub fn otherwise(self, action: impl FnOnce() + 'static) -> Call<Anywhere, T> {
+        self.with(Fallback::Action(Box::new(action)))
+    }
+}
+
+impl<M, T: 'static> Call<M, T> {
+    /// Starts the call; `done` runs on the main thread with the answer.
+    pub fn then(self, done: impl FnOnce(T) + 'static)
+    where
+        M: WorksHere,
+    {
+        let context = Context::current();
+        if !self.prepared.available() {
+            match self.fallback {
+                Fallback::Value(value) => done(value()),
+                Fallback::Action(action) => action(),
+                Fallback::None => platform().show_error(&format!(
+                    "`{}` is not available here. Say what happens without it, with `.or` or `.otherwise`.",
+                    self.prepared.target.module
+                )),
+            }
+            return;
+        }
+        let done = Cell::new(Some(done));
+        let _ = self.prepared.start(false, move |value| {
+            // Only the first answer counts.
+            if let Some(done) = done.take() {
+                context.run(|| done(value));
+            }
+        });
+    }
+
+    /// Starts the call without waiting for its answer.
+    pub fn run(self)
+    where
+        M: WorksHere,
+    {
+        self.then(|_| {});
+    }
+}
+
+/// Values that native code sends over time: positions, messages, changes of
+/// the connection. [`Events::each`] starts listening.
+#[must_use = "listening starts with `.each(|value| ...)`"]
+pub struct Events<T, M = Anywhere> {
+    prepared: Prepared<T>,
+    module: PhantomData<M>,
+}
+
+impl<T: 'static, M> Events<T, M> {
+    #[doc(hidden)]
+    pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
+        Events { prepared: Prepared { target, arguments, decode }, module: PhantomData }
+    }
+
+    /// Accepts that no values come on a platform without this module.
+    pub fn or_nothing(self) -> Events<T, Anywhere> {
+        Events { prepared: self.prepared, module: PhantomData }
+    }
+}
+
+impl<T: 'static, M> Events<T, M> {
+    /// Runs `receive` for every value, on the main thread, for as long as
+    /// the screen (or `if` branch) that called this is shown.
+    pub fn each(self, receive: impl Fn(T) + 'static)
+    where
+        M: WorksHere,
+    {
+        if !self.prepared.available() {
+            return;
+        }
+        let context = Context::current();
+        let listening = Rc::new(Cell::new(true));
+        let still = listening.clone();
+        let cancel = self.prepared.start(true, move |value| {
+            if still.get() {
+                context.run(|| receive(value));
+            }
+        });
+        on_cleanup(move || {
+            listening.set(false);
+            cancel();
+        });
+    }
+}

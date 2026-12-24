@@ -13,7 +13,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use crate::context::Context;
-use crate::reactive::{Signal, effect, untrack};
+use crate::reactive::{Scope, Signal, effect, untrack};
 
 /// One element of the UI tree.
 pub enum Node {
@@ -106,7 +106,7 @@ impl Node {
                 return None;
             }
             *shown.borrow_mut() = Some(now.clone());
-            Some(context.run(|| untrack(|| build(now))))
+            Some(Scope::run(|| context.run(|| untrack(|| build(now)))))
         })))
     }
 
@@ -120,7 +120,7 @@ impl Node {
         let context = Context::current();
         Node::Dynamic(Dynamic(Rc::new(move || {
             let items = items();
-            Some(context.run(|| untrack(|| items.into_iter().flat_map(&row).collect())))
+            Some(Scope::run(|| context.run(|| untrack(|| items.into_iter().flat_map(&row).collect()))))
         })))
     }
 }
@@ -177,12 +177,15 @@ fn push_child(children: &mut Vec<Node>, child: Node) {
 /// whenever that returns new ones. Only this place changes; the rest of the
 /// tree is untouched.
 #[derive(Clone)]
-pub struct Dynamic(Rc<dyn Fn() -> Option<Vec<Node>>>);
+pub struct Dynamic(Rc<dyn Fn() -> Option<(Vec<Node>, Scope)>>);
 
 impl Dynamic {
     /// The children to show now, or `None` to keep the current ones. Reads
     /// the signals the condition or the list depends on.
-    pub fn render(&self) -> Option<Vec<Node>> {
+    ///
+    /// The [`Scope`] owns the state of the components among the children. The
+    /// backend drops it when it has removed them.
+    pub fn render(&self) -> Option<(Vec<Node>, Scope)> {
         (self.0)()
     }
 }

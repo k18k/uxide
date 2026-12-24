@@ -9,14 +9,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::icons;
-use crate::project::Project;
+use crate::project::{Platform, Project};
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
-const TARGET: &str = "wasm32-unknown-unknown";
+pub const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Writes the page for this app and returns its folder.
 pub fn generate(project: &Project) -> Result<PathBuf, String> {
+    project.require(Platform::Web)?;
     let folder = project.generated("web");
     let config = &project.config;
     let theme = config.web.theme_color.clone().unwrap_or_else(|| "#ffffff".to_string());
@@ -45,7 +46,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         head.push_str("    </style>\n");
     }
     // Scripts written for the app's own native elements.
-    let scripts = crate::util::copy_sources(&project.dir.join("web"), &folder.join("native"), &["js", "css"])?;
+    let scripts = project.copy_native(Platform::Web, &folder.join("native"), &["js", "css"])?;
     for script in scripts {
         if script.ends_with(".css") {
             head.push_str(&format!("    <link rel=\"stylesheet\" href=\"native/{script}\" />\n"));
@@ -96,6 +97,27 @@ fn bindgen(project: &Project) -> Result<PathBuf, String> {
     Ok(tool)
 }
 
+/// Runs a cargo command for WebAssembly. Returns whether it worked.
+///
+/// The framework also offers a "dylib" build, used by iOS hot reload.
+/// WebAssembly has no such thing and rustc says so on every build; that one
+/// note is left out, everything else is shown.
+pub fn run_cargo(command: &mut Command) -> Result<bool, String> {
+    let result = command
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| format!("could not run cargo: {error}"))?;
+    for line in String::from_utf8_lossy(&result.stderr).lines() {
+        let noise = line.contains("dropping unsupported crate type")
+            || (line.contains("generated 1 warning") && line.contains("uxide"));
+        if !noise && !line.trim().is_empty() {
+            eprintln!("{line}");
+        }
+    }
+    Ok(result.status.success())
+}
+
 /// Compiles the app to WebAssembly into the page's `pkg/`. Returns whether it worked.
 fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, String> {
     ensure_target(TARGET)?;
@@ -115,22 +137,7 @@ fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, Stri
     if release {
         build.arg("--release");
     }
-    // The framework also offers a "dylib" build, used by iOS hot reload.
-    // WebAssembly has no such thing and rustc says so on every build; that
-    // one note is left out, everything else is shown.
-    let result = build
-        .stdin(Stdio::null())
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(|error| format!("could not run cargo: {error}"))?;
-    for line in String::from_utf8_lossy(&result.stderr).lines() {
-        let noise = line.contains("dropping unsupported crate type")
-            || (line.contains("generated 1 warning") && line.contains("uxide"));
-        if !noise && !line.trim().is_empty() {
-            eprintln!("{line}");
-        }
-    }
-    if !result.status.success() {
+    if !run_cargo(&mut build)? {
         return Ok(false);
     }
 

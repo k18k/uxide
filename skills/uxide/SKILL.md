@@ -385,6 +385,26 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 
 ## Your own native views
 
+For something the device can do and Uxide lacks (Face ID, Bluetooth), declare a native module:
+
+```rust
+use uxide::prelude::*;
+
+#[native_module(ios, android)] // the platforms with code: ios/Biometrics.swift, android/modules/Biometrics.kt, web/*.js
+trait Biometrics {
+    fn unlock(reason: String) -> bool;      // or Result<T, String>, or Events<T>
+}
+
+fn sign_in(open: Signal<bool>) {
+    // The web is not on the list, so the call needs a fallback or it does not compile there.
+    Biometrics::unlock("Sign in").or(|| false).then(move |ok| open.set(ok));
+}
+# let app = uxide::headless::Headless::mount(|| { sign_in(signal(false)); "" });
+# assert_eq!(app.native_calls().len(), 1);
+```
+
+`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Biometrics.unlock", true)`.
+
 When an element is missing, use `Native` with code for each platform. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
 ## Before you say it works
