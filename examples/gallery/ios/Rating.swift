@@ -1,6 +1,6 @@
 import UIKit
 
-/// Five stars to tap. Kovar creates it by name and keeps `value` in sync
+/// Five stars to tap. Uxide creates it by name and keeps `value` in sync
 /// with a signal: it sets `value`, and hears about taps through `onValue`.
 @objc(Rating)
 final class Rating: UIStackView {

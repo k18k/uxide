@@ -1,0 +1,756 @@
+//! A backend with no screen, for tests. It mounts a component the same way a
+//! native backend does: every node is created once, and each reactive
+//! property gets its own effect that writes straight into that one node.
+//!
+//! ```
+//! use uxide::headless::Headless;
+//! use uxide::prelude::*;
+//!
+//! let app = Headless::mount(|| view! { Text { "Hello" } });
+//! assert_eq!(app.texts(), ["Hello"]);
+//! ```
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::reactive::{Scope, Signal, effect, hot, signal};
+use crate::view::{IntoView, Node, Prop};
+
+/// A mounted app.
+pub struct Headless {
+    state: Rc<State>,
+}
+
+/// A timer waiting to fire: the delay left, and what to run.
+type Timer = (u32, Box<dyn FnOnce()>);
+
+#[derive(Default)]
+struct State {
+    root: RefCell<Option<Screen>>,
+    /// Screens pushed on top of the root, innermost last.
+    pushed: RefCell<Vec<Screen>>,
+    /// Open sheets, topmost last.
+    sheets: RefCell<Vec<Screen>>,
+    timers: RefCell<Vec<Timer>>,
+    locale: RefCell<String>,
+    shared: RefCell<Vec<String>>,
+    /// The time, in milliseconds; moved by `advance`.
+    clock: Cell<f64>,
+    /// HTTP requests waiting for an answer.
+    requests: RefCell<Vec<(Request, HttpDone)>>,
+    /// Every HTTP request the app has made.
+    sent: RefCell<Vec<Request>>,
+    /// Dialogs on screen, oldest first: their text and the confirm action.
+    dialogs: RefCell<Vec<(String, Option<Confirmed>)>>,
+    storage: RefCell<HashMap<String, String>>,
+    opened: RefCell<Vec<String>>,
+    clipboard: RefCell<Option<String>>,
+    haptics: Cell<usize>,
+    errors: RefCell<Vec<String>>,
+}
+
+struct Screen {
+    title: String,
+    content: Mounted,
+    _scope: Scope,
+}
+
+enum Mounted {
+    Container {
+        children: Vec<Mounted>,
+        on_click: Option<Rc<dyn Fn()>>,
+    },
+    /// The children of an `if`, `match` or `for`, replaced when it changes.
+    Region(Rc<RefCell<Region>>),
+    Text(Bound<String>),
+    Button {
+        label: Bound<String>,
+        disabled: Bound<bool>,
+        on_click: Option<Rc<dyn Fn()>>,
+    },
+    Input {
+        placeholder: String,
+        value: Option<Signal<String>>,
+        on_submit: Option<Rc<dyn Fn()>>,
+    },
+    Switch(Option<Signal<bool>>),
+    Image(String),
+    /// A recycling list, mounted as a few reusable rows.
+    List {
+        count: Bound<usize>,
+        rows: Vec<(Signal<usize>, Mounted)>,
+        on_select: Option<Rc<dyn Fn(usize)>>,
+    },
+    Tab {
+        title: String,
+        badge: Option<Bound<String>>,
+        content: Box<Mounted>,
+    },
+    Icon(String),
+    /// A custom native element, by name.
+    Native(String),
+    /// An element with nothing to inspect.
+    Other,
+}
+
+#[derive(Default)]
+struct Region {
+    children: Vec<Mounted>,
+    /// Owns the effects of the current children, so they stop with them.
+    _scope: Option<Scope>,
+    swaps: usize,
+}
+
+/// A value kept up to date by an effect, as a native property would be.
+#[derive(Clone, Default)]
+struct Bound<T> {
+    value: Rc<RefCell<T>>,
+    writes: Rc<Cell<usize>>,
+}
+
+impl<T: Clone + Default + 'static> Bound<T> {
+    fn new(source: &Prop<T>) -> Self {
+        let bound = Bound::default();
+        let target = bound.clone();
+        source.bind(move |value| {
+            *target.value.borrow_mut() = value;
+            target.writes.set(target.writes.get() + 1);
+        });
+        bound
+    }
+
+    fn get(&self) -> T {
+        self.value.borrow().clone()
+    }
+}
+
+/// How many reusable rows the headless list keeps, like a screen that fits five.
+const VISIBLE_ROWS: usize = 5;
+
+impl Platform for State {
+    fn push(&self, title: String, build: BuildScreen) {
+        let screen = Screen::new(title, build);
+        self.pushed.borrow_mut().push(screen);
+    }
+
+    fn pop(&self) {
+        let popped = self.pushed.borrow_mut().pop();
+        drop(popped);
+    }
+
+    fn replace(&self, title: String, build: BuildScreen) {
+        let screen = Screen::new(title, build);
+        let old = (self.root.borrow_mut().replace(screen), std::mem::take(&mut *self.pushed.borrow_mut()));
+        drop(old);
+    }
+
+    fn sheet(&self, build: BuildScreen) {
+        let screen = Screen::new(String::new(), build);
+        self.sheets.borrow_mut().push(screen);
+    }
+
+    fn dismiss_sheet(&self) {
+        let closed = self.sheets.borrow_mut().pop();
+        drop(closed);
+    }
+
+    fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
+        self.timers.borrow_mut().push((milliseconds, done));
+    }
+
+    fn now(&self) -> f64 {
+        self.clock.get()
+    }
+
+    fn locale(&self) -> String {
+        let locale = self.locale.borrow();
+        if locale.is_empty() { "en-US".to_string() } else { locale.clone() }
+    }
+
+    fn share(&self, text: &str) {
+        self.shared.borrow_mut().push(text.to_string());
+    }
+
+    fn http(&self, request: Request, done: HttpDone) {
+        self.sent.borrow_mut().push(request.clone());
+        self.requests.borrow_mut().push((request, done));
+    }
+
+    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
+        self.dialogs.borrow_mut().push((format!("{title}: {message}"), confirmed));
+    }
+
+    fn storage_get(&self, key: &str) -> Option<String> {
+        self.storage.borrow().get(key).cloned()
+    }
+
+    fn storage_set(&self, key: &str, value: Option<&str>) {
+        match value {
+            Some(value) => self.storage.borrow_mut().insert(key.into(), value.into()),
+            None => self.storage.borrow_mut().remove(key),
+        };
+    }
+
+    fn open_url(&self, url: &str) {
+        self.opened.borrow_mut().push(url.to_string());
+    }
+
+    fn clipboard_set(&self, text: &str) {
+        *self.clipboard.borrow_mut() = Some(text.to_string());
+    }
+
+    fn haptic(&self) {
+        self.haptics.set(self.haptics.get() + 1);
+    }
+
+    fn show_error(&self, message: &str) {
+        self.errors.borrow_mut().push(message.to_string());
+    }
+}
+
+impl Screen {
+    fn new(title: String, build: BuildScreen) -> Screen {
+        let (content, scope) = Scope::run(|| mount(&build()));
+        Screen { title, content, _scope: scope }
+    }
+}
+
+impl Headless {
+    /// Runs `component` once and mounts what it returns.
+    pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
+        let state = Rc::new(State::default());
+        set_platform(state.clone());
+        let root = Screen::new(String::new(), Box::new(move || component().into_view()));
+        *state.root.borrow_mut() = Some(root);
+        Headless { state }
+    }
+
+    /// Replaces the app with a new version of its root component, the way a
+    /// hot reload does: signals created at the same places keep their values.
+    pub fn reload<V: IntoView>(&mut self, component: impl FnOnce() -> V + 'static) -> hot::Outcome {
+        self.activate();
+        hot::begin();
+        let root = Screen::new(String::new(), Box::new(move || component().into_view()));
+        // The new version is mounted; now the old one (and its effects) can go.
+        let old = self.state.root.borrow_mut().replace(root);
+        let pushed = std::mem::take(&mut *self.state.pushed.borrow_mut());
+        let sheets = std::mem::take(&mut *self.state.sheets.borrow_mut());
+        drop((old, pushed, sheets));
+        hot::end()
+    }
+
+    /// Makes this app the one that `push`, `fetch_json` and friends talk to.
+    /// Only needed when a test mounts several apps.
+    pub fn activate(&self) {
+        set_platform(self.state.clone());
+    }
+
+    /// Visits what the user sees: the top sheet, else the top pushed screen,
+    /// else the root.
+    fn visit(&self, visitor: &mut dyn FnMut(&Mounted)) {
+        let sheets = self.state.sheets.borrow();
+        let pushed = self.state.pushed.borrow();
+        let root = self.state.root.borrow();
+        if let Some(screen) = sheets.last().or(pushed.last()).or(root.as_ref()) {
+            screen.content.visit(visitor);
+        }
+    }
+
+    /// How many sheets are open.
+    pub fn sheets(&self) -> usize {
+        self.state.sheets.borrow().len()
+    }
+
+    /// Lets `milliseconds` pass: timers due by then fire, in order, including
+    /// ones they start themselves.
+    pub fn advance(&self, milliseconds: u32) {
+        let mut left = milliseconds;
+        loop {
+            let next = self.state.timers.borrow().iter().map(|(delay, _)| *delay).filter(|delay| *delay <= left).min();
+            let Some(next) = next else {
+                for (delay, _) in self.state.timers.borrow_mut().iter_mut() {
+                    *delay -= left;
+                }
+                self.state.clock.set(self.state.clock.get() + f64::from(left));
+                return;
+            };
+            self.state.clock.set(self.state.clock.get() + f64::from(next));
+            let mut due = Vec::new();
+            {
+                let mut timers = self.state.timers.borrow_mut();
+                let mut waiting = Vec::new();
+                for (delay, run) in timers.drain(..) {
+                    if delay == next { due.push(run) } else { waiting.push((delay - next, run)) }
+                }
+                *timers = waiting;
+            }
+            left -= next;
+            for run in due {
+                self.fire(run);
+            }
+        }
+    }
+
+    /// Sets what `locale()` returns for this app.
+    pub fn set_locale(&self, locale: &str) {
+        *self.state.locale.borrow_mut() = locale.to_string();
+    }
+
+    /// The texts the app has passed to `share`, oldest first.
+    pub fn shared(&self) -> Vec<String> {
+        self.state.shared.borrow().clone()
+    }
+
+    /// The badges of the tabs, in order; empty for a tab without one.
+    pub fn tab_badges(&self) -> Vec<String> {
+        let mut badges = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Tab { badge, .. } = node {
+                badges.push(badge.as_ref().map(Bound::get).unwrap_or_default());
+            }
+        });
+        badges
+    }
+
+    /// The path data of the icons on the visible screen, in order.
+    pub fn icons(&self) -> Vec<String> {
+        let mut paths = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Icon(path) = node {
+                paths.push(path.clone());
+            }
+        });
+        paths
+    }
+
+    /// Runs a handler the way a backend does: the app stays alive on a panic.
+    fn fire(&self, handler: impl FnOnce()) {
+        self.activate();
+        guard(handler);
+    }
+
+    /// The current content of every text on the visible screen, in order.
+    /// A list contributes the texts of the rows it shows.
+    pub fn texts(&self) -> Vec<String> {
+        let mut texts = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Text(bound) = node {
+                texts.push(bound.get());
+            }
+        });
+        texts
+    }
+
+    /// How many times each text has been written, in order. A text that was
+    /// only set at mount reports 1.
+    pub fn text_writes(&self) -> Vec<usize> {
+        let mut writes = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Text(bound) = node {
+                writes.push(bound.writes.get());
+            }
+        });
+        writes
+    }
+
+    /// How many times each `if`/`match`/`for` has replaced its children, in
+    /// order, counting the first fill. Nested ones follow their parent.
+    pub fn region_swaps(&self) -> Vec<usize> {
+        let mut swaps = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Region(region) = node {
+                swaps.push(region.borrow().swaps);
+            }
+        });
+        swaps
+    }
+
+    /// The current label of every button, in order.
+    pub fn buttons(&self) -> Vec<String> {
+        let mut labels = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Button { label, .. } = node {
+                labels.push(label.get());
+            }
+        });
+        labels
+    }
+
+    /// Clicks the first enabled button labelled `label`. Returns whether it
+    /// was found and enabled.
+    pub fn click(&self, label: &str) -> bool {
+        let mut handler = None;
+        let mut found = false;
+        self.visit(&mut |node| {
+            if let Mounted::Button { label: bound, disabled, on_click } = node
+                && !found
+                && bound.get() == label
+                && !disabled.get()
+            {
+                found = true;
+                handler = on_click.clone();
+            }
+        });
+        if let Some(handler) = handler {
+            self.fire(|| handler());
+        }
+        found
+    }
+
+    /// Whether the first button labelled `label` is disabled.
+    pub fn is_disabled(&self, label: &str) -> Option<bool> {
+        let mut result = None;
+        self.visit(&mut |node| {
+            if let Mounted::Button { label: bound, disabled, .. } = node
+                && result.is_none()
+                && bound.get() == label
+            {
+                result = Some(disabled.get());
+            }
+        });
+        result
+    }
+
+    /// Taps the first tappable container that shows `text`.
+    pub fn tap(&self, text: &str) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Mounted::Container { on_click: Some(on_click), .. } = node
+                && handler.is_none()
+                && node.shows(text)
+            {
+                handler = Some(on_click.clone());
+            }
+        });
+        match handler {
+            Some(handler) => {
+                self.fire(|| handler());
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Types `text` into the field with this placeholder, replacing its content.
+    pub fn type_text(&self, placeholder: &str, text: &str) -> bool {
+        let mut field = None;
+        self.visit(&mut |node| {
+            if let Mounted::Input { placeholder: own, value, .. } = node
+                && field.is_none()
+                && own == placeholder
+            {
+                field = Some(*value);
+            }
+        });
+        match field {
+            Some(value) => {
+                if let Some(value) = value {
+                    self.fire(|| value.set(text.to_string()));
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Presses return in the field with this placeholder.
+    pub fn submit(&self, placeholder: &str) -> bool {
+        let mut handler = None;
+        let mut found = false;
+        self.visit(&mut |node| {
+            if let Mounted::Input { placeholder: own, on_submit, .. } = node
+                && !found
+                && own == placeholder
+            {
+                found = true;
+                handler = on_submit.clone();
+            }
+        });
+        if let Some(handler) = handler {
+            self.fire(|| handler());
+        }
+        found
+    }
+
+    /// Flips the `index`-th switch on the visible screen.
+    pub fn toggle(&self, index: usize) -> bool {
+        let mut switches = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Switch(value) = node {
+                switches.push(*value);
+            }
+        });
+        match switches.get(index) {
+            Some(value) => {
+                if let Some(value) = value {
+                    self.fire(|| value.update(|on| *on = !*on));
+                }
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The sources of the images on the visible screen, in order.
+    pub fn images(&self) -> Vec<String> {
+        let mut sources = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Image(source) = node {
+                sources.push(source.clone());
+            }
+        });
+        sources
+    }
+
+    /// The row counts of the lists on the visible screen, in order.
+    pub fn list_counts(&self) -> Vec<usize> {
+        let mut counts = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::List { count, .. } = node {
+                counts.push(count.get());
+            }
+        });
+        counts
+    }
+
+    /// Scrolls the first list so that `first` is its top row. The same rows
+    /// are reused: only their index signals change.
+    pub fn scroll_list_to(&self, first: usize) {
+        let mut targets = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::List { rows, .. } = node
+                && targets.is_empty()
+            {
+                targets = rows.iter().map(|(index, _)| *index).collect();
+            }
+        });
+        self.fire(|| {
+            for (offset, index) in targets.into_iter().enumerate() {
+                index.set(first + offset);
+            }
+        });
+    }
+
+    /// Taps the row with this index in the first list.
+    pub fn select_row(&self, index: usize) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Mounted::List { on_select, .. } = node
+                && handler.is_none()
+            {
+                handler = on_select.clone();
+            }
+        });
+        match handler {
+            Some(handler) => {
+                self.fire(|| handler(index));
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The titles of the tabs, in order.
+    pub fn tabs(&self) -> Vec<String> {
+        let mut titles = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Tab { title, .. } = node {
+                titles.push(title.clone());
+            }
+        });
+        titles
+    }
+
+    /// The titles of the screens pushed on top of the root, oldest first.
+    pub fn pushed_titles(&self) -> Vec<String> {
+        self.state.pushed.borrow().iter().map(|screen| screen.title.clone()).collect()
+    }
+
+    /// Presses the back button. Returns whether there was a screen to leave.
+    pub fn back(&self) -> bool {
+        let had = !self.state.pushed.borrow().is_empty();
+        self.state.pop();
+        had
+    }
+
+    /// The addresses of the HTTP requests that are waiting for an answer.
+    pub fn pending_requests(&self) -> Vec<String> {
+        self.state.requests.borrow().iter().map(|(request, _)| request.url.clone()).collect()
+    }
+
+    /// Answers the oldest waiting request for `url`. Returns whether there was one.
+    pub fn respond(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
+        let position = self.state.requests.borrow().iter().position(|(own, _)| own.url == url);
+        let Some(position) = position else {
+            return false;
+        };
+        let (_, done) = self.state.requests.borrow_mut().remove(position);
+        let result =
+            result.map(|(status, body)| Response { status, body: body.as_bytes().to_vec() }).map_err(str::to_string);
+        self.fire(|| done(result));
+        true
+    }
+
+    /// Every HTTP request the app has made, oldest first.
+    pub fn sent_requests(&self) -> Vec<Request> {
+        self.state.sent.borrow().clone()
+    }
+
+    /// The dialogs on screen, oldest first, as `"title: message"`.
+    pub fn dialogs(&self) -> Vec<String> {
+        self.state.dialogs.borrow().iter().map(|(text, _)| text.clone()).collect()
+    }
+
+    /// Closes the oldest dialog, confirming it or not. Returns whether there was one.
+    pub fn answer_dialog(&self, confirm: bool) -> bool {
+        if self.state.dialogs.borrow().is_empty() {
+            return false;
+        }
+        let (_, confirmed) = self.state.dialogs.borrow_mut().remove(0);
+        if confirm && let Some(confirmed) = confirmed {
+            self.fire(confirmed);
+        }
+        true
+    }
+
+    /// What `storage::get(key)` returns for this app.
+    pub fn stored(&self, key: &str) -> Option<String> {
+        self.state.storage_get(key)
+    }
+
+    /// The addresses passed to `open_url`, oldest first.
+    pub fn opened_urls(&self) -> Vec<String> {
+        self.state.opened.borrow().clone()
+    }
+
+    /// What the app last copied to the clipboard.
+    pub fn clipboard(&self) -> Option<String> {
+        self.state.clipboard.borrow().clone()
+    }
+
+    /// How many haptic taps the app has asked for.
+    pub fn haptics(&self) -> usize {
+        self.state.haptics.get()
+    }
+
+    /// The names of the custom native elements on the visible screen, in order.
+    pub fn natives(&self) -> Vec<String> {
+        let mut names = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Native(name) = node {
+                names.push(name.clone());
+            }
+        });
+        names
+    }
+
+    /// The messages of the panics the app survived, oldest first.
+    pub fn errors(&self) -> Vec<String> {
+        self.state.errors.borrow().clone()
+    }
+}
+
+impl Mounted {
+    fn visit(&self, visitor: &mut dyn FnMut(&Mounted)) {
+        visitor(self);
+        match self {
+            Mounted::Container { children, .. } => {
+                children.iter().for_each(|child| child.visit(visitor));
+            }
+            Mounted::Region(region) => {
+                region.borrow().children.iter().for_each(|child| child.visit(visitor));
+            }
+            Mounted::List { count, rows, .. } => {
+                // Only rows that currently show an existing item are visible.
+                for (index, row) in rows {
+                    if index.get_untracked() < count.get() {
+                        row.visit(visitor);
+                    }
+                }
+            }
+            Mounted::Tab { content, .. } => content.visit(visitor),
+            Mounted::Text(_)
+            | Mounted::Button { .. }
+            | Mounted::Input { .. }
+            | Mounted::Switch(_)
+            | Mounted::Image(_)
+            | Mounted::Icon(_)
+            | Mounted::Native(_)
+            | Mounted::Other => {}
+        }
+    }
+
+    fn shows(&self, text: &str) -> bool {
+        let mut found = false;
+        self.visit(&mut |node| {
+            if let Mounted::Text(bound) = node {
+                found |= bound.get() == text;
+            }
+        });
+        found
+    }
+}
+
+fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>) -> Mounted {
+    Mounted::Container { children: children.iter().map(mount).collect(), on_click: on_click.clone() }
+}
+
+fn mount(node: &Node) -> Mounted {
+    match node {
+        Node::View(view) => container(&view.children, &view.on_click),
+        Node::Row(view) => container(&view.children, &view.on_click),
+        Node::ScrollView(view) => container(&view.children, &view.on_click),
+        Node::Fragment(children) => container(children, &None),
+        Node::Stack(stack) => container(&stack.children, &None),
+        Node::Tabs(tabs) => container(&tabs.children, &None),
+        Node::Tab(tab) => Mounted::Tab {
+            title: tab.title.clone(),
+            badge: tab.badge.as_ref().map(Bound::new),
+            content: Box::new(container(&tab.children, &None)),
+        },
+        Node::Icon(icon) => Mounted::Icon(icon.path.clone()),
+        Node::Text(text) => Mounted::Text(Bound::new(&text.content)),
+        Node::Button(button) => Mounted::Button {
+            label: Bound::new(&button.label),
+            disabled: Bound::new(&button.disabled),
+            on_click: button.on_click.clone(),
+        },
+        Node::TextInput(input) => Mounted::Input {
+            placeholder: input.placeholder.clone(),
+            value: input.value,
+            on_submit: input.on_submit.clone(),
+        },
+        Node::Switch(switch) => Mounted::Switch(switch.value),
+        Node::Image(image) => Mounted::Image(image.source.clone()),
+        Node::Spinner(_) => Mounted::Other,
+        Node::Native(native) => Mounted::Native(native.name.clone()),
+        Node::List(list) => {
+            let rows = (0..VISIBLE_ROWS)
+                .map(|position| {
+                    let index = signal(position);
+                    let row = list.row.as_ref().map_or(Mounted::Other, |row| mount(&row(index)));
+                    (index, row)
+                })
+                .collect();
+            Mounted::List { count: Bound::new(&list.count), rows, on_select: list.on_select.clone() }
+        }
+        Node::Dynamic(dynamic) => {
+            let region = Rc::new(RefCell::new(Region::default()));
+            let (target, dynamic) = (region.clone(), dynamic.clone());
+            effect(move || {
+                let Some(nodes) = dynamic.render() else {
+                    return;
+                };
+                // Stop the old children's effects before building new ones.
+                let old = std::mem::take(&mut *target.borrow_mut());
+                let swaps = old.swaps + 1;
+                drop(old);
+                let (children, scope) = Scope::run(|| nodes.iter().map(mount).collect());
+                *target.borrow_mut() = Region { children, _scope: Some(scope), swaps };
+            });
+            Mounted::Region(region)
+        }
+    }
+}

@@ -1,0 +1,1521 @@
+//! iOS backend: creates one UIKit view per element, once.
+//!
+//! | Element      | UIKit                                        |
+//! |--------------|----------------------------------------------|
+//! | `View`       | vertical `UIStackView`                       |
+//! | `Row`        | horizontal `UIStackView`, equal widths       |
+//! | `ScrollView` | `UIScrollView` holding a vertical stack      |
+//! | `Text`       | `UILabel`                                    |
+//! | `Button`     | system `UIButton`                            |
+//! | `TextInput`  | `UITextField`                                |
+//! | `Image`      | `UIImageView`                                |
+//! | `Switch`     | `UISwitch`                                   |
+//! | `Spinner`    | `UIActivityIndicatorView`                    |
+//! | `List`       | `UITableView` with reused cells              |
+//! | `Tabs`       | `UITabBarController`                         |
+//! | `Stack`      | `UINavigationController`                     |
+//!
+//! A property that depends on signals gets an effect that sets that one
+//! native property. When a signal changes, only those effects run: the views
+//! are never rebuilt and nothing is diffed.
+//!
+//! An `if`, `match` or `for` becomes a stack of its own that continues its
+//! parent's direction and spacing. When it changes, the views inside that
+//! stack are replaced; everything outside it stays as it is.
+
+use std::cell::{Cell, RefCell};
+use std::ffi::c_void;
+use std::ptr::{NonNull, null_mut};
+use std::rc::Rc;
+
+use block2::RcBlock;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2_core_foundation::{CGPoint, CGSize};
+use objc2_core_graphics::{CGLineCap, CGLineJoin};
+use objc2_foundation::{
+    NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath, NSInteger, NSLocale,
+    NSMutableURLRequest, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse,
+    NSURLSession, NSUserDefaults,
+};
+use objc2_ui_kit::{
+    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
+    NSTextAlignment, UIAction, UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle,
+    UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl,
+    UIControlEvents, UIControlState, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
+    UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
+    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
+    UINavigationController, UIPasteboard, UIResponder, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
+    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
+    UIViewContentMode, UIViewController,
+};
+
+use crate::icon::{Segment, parse_path};
+use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
+use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
+use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight};
+
+// For custom native elements: the bindings they are written with.
+pub use objc2;
+pub use objc2_foundation as foundation;
+pub use objc2_ui_kit as uikit;
+
+/// Creates the native view of a custom element on iOS.
+pub type NativeView = Rc<dyn Fn(MainThreadMarker) -> Retained<UIView>>;
+
+impl Native {
+    /// Sets what this element is on iOS: a function that creates its UIKit
+    /// view. It runs once, when the element is placed on screen.
+    pub fn ios(mut self, build: impl Fn(MainThreadMarker) -> Retained<UIView> + 'static) -> Self {
+        self.ios = Some(Rc::new(build));
+        self
+    }
+}
+
+/// Priority of "fill the screen": weaker than the wish of texts and buttons
+/// to stay their natural size (250), so only views without a natural height
+/// (scroll views, lists) grow to take the space that is left.
+const FILL_SCREEN: f32 = 200.0;
+/// The content-hugging priority of a view that takes leftover space.
+const TAKES_SPACE: f32 = 1.0;
+/// The content-hugging priority of a view that keeps its natural size beside
+/// one that takes the leftover space.
+const KEEPS_SIZE: f32 = 750.0;
+/// Wider than any screen: a label told it may be this wide reports the width
+/// of its text on one line.
+const UNBOUNDED_WIDTH: f64 = 100_000.0;
+/// Marks the stack that holds the body of an `if`, `for` or `match`.
+const REGION: NSInteger = 0x4B56;
+/// How see-through a tappable container is while a finger is on it.
+const PRESSED_ALPHA: f64 = 0.55;
+/// The size of text that does not say otherwise.
+const TEXT_SIZE: f64 = 17.0;
+
+thread_local! {
+    /// The controller handed to the iOS project.
+    static ROOT: RefCell<Option<Retained<UIViewController>>> = const { RefCell::new(None) };
+    /// The signals and effects of the screens created at launch.
+    static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
+    /// A panic message from before there was a screen to show it on.
+    static EARLY_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+fn text(value: &str) -> Retained<NSString> {
+    NSString::from_str(value)
+}
+
+// ---------------------------------------------------------------------------
+// Theme: colors, appearance, fonts
+// ---------------------------------------------------------------------------
+
+fn fixed_color((red, green, blue): Rgb) -> Retained<UIColor> {
+    UIColor::colorWithRed_green_blue_alpha(
+        f64::from(red) / 255.0,
+        f64::from(green) / 255.0,
+        f64::from(blue) / 255.0,
+        1.0,
+    )
+}
+
+/// The UIKit color for a role: the theme's pair if it sets one (switching
+/// with the appearance by itself), otherwise the system's own color.
+fn ui_color(color: Color, theme: &Theme) -> Retained<UIColor> {
+    if let Some((light, dark)) = theme.colors_of(color) {
+        let (light, dark) = (fixed_color(light), fixed_color(dark));
+        let provider = RcBlock::new(move |traits: NonNull<UITraitCollection>| -> NonNull<UIColor> {
+            // SAFETY: UIKit passes a valid trait collection for the call.
+            let dark_now = unsafe { traits.as_ref().userInterfaceStyle() } == UIUserInterfaceStyle::Dark;
+            // The block owns both colors, so the returned one stays valid.
+            NonNull::from(if dark_now { &*dark } else { &*light })
+        });
+        // SAFETY: the block returns a color it keeps alive.
+        return unsafe { UIColor::colorWithDynamicProvider(&provider) };
+    }
+    match color {
+        Color::Text | Color::Custom(_) => UIColor::labelColor(),
+        Color::SecondaryText => UIColor::secondaryLabelColor(),
+        Color::Background => UIColor::systemBackgroundColor(),
+        Color::Surface => UIColor::secondarySystemBackgroundColor(),
+        Color::Accent => UIColor::tintColor(),
+        Color::OnAccent => UIColor::whiteColor(),
+        Color::Danger => UIColor::systemRedColor(),
+        Color::Success => UIColor::systemGreenColor(),
+        Color::Warning => UIColor::systemOrangeColor(),
+        Color::Separator => UIColor::separatorColor(),
+        Color::Rgb(red, green, blue) => fixed_color((red, green, blue)),
+    }
+}
+
+/// Keeps `apply` in sync with a color: again when the signals it reads
+/// change, and again when the theme changes.
+fn bind_color(color: &Prop<Color>, apply: impl Fn(&UIColor) + 'static) {
+    let color = color.clone();
+    effect(move || apply(&ui_color(color.current(), &theme())));
+}
+
+/// A color for a layer. Layers do not follow the appearance by themselves,
+/// so the color is settled here for the theme's mode; an effect that calls
+/// this runs again when the mode changes.
+fn resolved(color: &UIColor) -> Retained<UIColor> {
+    let style = interface_style(theme_mode());
+    if style == UIUserInterfaceStyle::Unspecified {
+        return color.retain();
+    }
+    color.resolvedColorWithTraitCollection(&UITraitCollection::traitCollectionWithUserInterfaceStyle(style))
+}
+
+fn interface_style(mode: Mode) -> UIUserInterfaceStyle {
+    match mode {
+        Mode::System => UIUserInterfaceStyle::Unspecified,
+        Mode::Light => UIUserInterfaceStyle::Light,
+        Mode::Dark => UIUserInterfaceStyle::Dark,
+    }
+}
+
+/// Makes a controller follow the theme's appearance and accent color.
+fn follow_theme(controller: &UIViewController) {
+    let target = controller.retain();
+    effect(move || target.setOverrideUserInterfaceStyle(interface_style(theme_mode())));
+    if let Some(view) = controller.view() {
+        // Buttons, switches and links take their color from the tint.
+        // SAFETY: the color is a valid, non-null UIColor.
+        bind_color(&Prop::Static(Color::Accent), move |color| unsafe { view.setTintColor(Some(color)) });
+    }
+}
+
+/// The font for a size and weight: the given family, or the system font.
+fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
+    // SAFETY: these are constants exported by UIKit.
+    let weight = unsafe {
+        match weight {
+            Weight::Regular => UIFontWeightRegular,
+            Weight::Medium => UIFontWeightMedium,
+            Weight::Semibold => UIFontWeightSemibold,
+            Weight::Bold => UIFontWeightBold,
+        }
+    };
+    let Some(family) = family else {
+        return UIFont::systemFontOfSize_weight(size, weight);
+    };
+    // Ask for the family's face at this weight; UIKit picks the closest one.
+    // SAFETY: the keys are UIKit's constants and the values have the types
+    // those keys expect (a dictionary of traits, a string).
+    unsafe {
+        let traits =
+            NSDictionary::<NSString, AnyObject>::from_slices(&[UIFontWeightTrait], &[&**NSNumber::new_f64(weight)]);
+        let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
+            &[UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute],
+            &[&**text(family), &**traits],
+        );
+        UIFont::fontWithDescriptor_size(&UIFontDescriptor::fontDescriptorWithFontAttributes(&attributes), size)
+    }
+}
+
+/// Draws SVG path data as a tintable image of `size` points.
+fn icon_image(path: &str, size: f64, stroke: f64) -> Retained<UIImage> {
+    let scale = size / 24.0;
+    let point = |x: f64, y: f64| CGPoint::new(x * scale, y * scale);
+    let outline = UIBezierPath::bezierPath();
+    for segment in parse_path(path) {
+        match segment {
+            Segment::MoveTo(x, y) => outline.moveToPoint(point(x, y)),
+            Segment::LineTo(x, y) => outline.addLineToPoint(point(x, y)),
+            Segment::CurveTo(x1, y1, x2, y2, x, y) => {
+                outline.addCurveToPoint_controlPoint1_controlPoint2(point(x, y), point(x1, y1), point(x2, y2));
+            }
+            Segment::Close => outline.closePath(),
+        }
+    }
+    outline.setLineWidth(stroke * scale);
+    outline.setLineCapStyle(CGLineCap::Round);
+    outline.setLineJoinStyle(CGLineJoin::Round);
+
+    let renderer = UIGraphicsImageRenderer::initWithSize(UIGraphicsImageRenderer::alloc(), CGSize::new(size, size));
+    let draw = RcBlock::new(move |_context: NonNull<UIGraphicsImageRendererContext>| {
+        UIColor::blackColor().setStroke();
+        outline.stroke();
+    });
+    // SAFETY: `draw` is a valid block, called before this returns.
+    let image = unsafe { renderer.imageWithActions(RcBlock::as_ptr(&draw)) };
+    // A template image is drawn in its view's tint color.
+    image.imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate)
+}
+
+// ---------------------------------------------------------------------------
+// Screens and controllers
+// ---------------------------------------------------------------------------
+
+define_class!(
+    /// The root view of a screen. A pushed screen keeps its signals and
+    /// effects here, so they live exactly as long as the screen does.
+    // SAFETY: UIView may be subclassed without overriding anything, and
+    // `ScreenView` does not implement `Drop`.
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideScreenView"]
+    #[ivars = RefCell<Option<Scope>>]
+    struct ScreenView;
+);
+
+impl ScreenView {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(RefCell::new(None));
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+/// Builds a screen: a controller whose view shows `nodes` as a column inside
+/// the safe area and above the keyboard.
+fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIViewController>, Retained<ScreenView>) {
+    let host = ScreenView::new(mtm);
+    let background = host.clone();
+    bind_color(&Prop::Static(Color::Background), move |color| background.setBackgroundColor(Some(color)));
+
+    let content = match nodes {
+        [single] => build(single, mtm),
+        many => Retained::into_super(stack(many, 0.0, Flow::column(0.0), mtm)),
+    };
+    content.setTranslatesAutoresizingMaskIntoConstraints(false);
+    host.addSubview(&content);
+
+    let safe_area = host.safeAreaLayoutGuide();
+    // Follows the keyboard: its top is the screen's bottom when none is shown.
+    let keyboard = host.keyboardLayoutGuide();
+    content.topAnchor().constraintEqualToAnchor(&safe_area.topAnchor()).setActive(true);
+    content.leadingAnchor().constraintEqualToAnchor(&safe_area.leadingAnchor()).setActive(true);
+    content.trailingAnchor().constraintEqualToAnchor(&safe_area.trailingAnchor()).setActive(true);
+    // Content never passes the bottom, and stretches down to it only if it
+    // has a part that can grow (see `FILL_SCREEN`); otherwise it sits at the top.
+    content.bottomAnchor().constraintLessThanOrEqualToAnchor(&keyboard.topAnchor()).setActive(true);
+    let fill = content.bottomAnchor().constraintEqualToAnchor(&keyboard.topAnchor());
+    fill.setPriority(FILL_SCREEN);
+    fill.setActive(true);
+
+    let controller = UIViewController::new(mtm);
+    controller.setView(Some(&host));
+    if !title.is_empty() {
+        controller.setTitle(Some(&text(title)));
+    }
+    (controller, host)
+}
+
+/// Turns the app's root element into the controller that shows it.
+fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
+    match node {
+        Node::Tabs(tabs) => {
+            let mut controllers = Vec::new();
+            for (position, child) in tabs.children.iter().enumerate() {
+                let Node::Tab(tab) = child else {
+                    continue;
+                };
+                let content = match tab.children.as_slice() {
+                    [stack @ Node::Stack(_)] => controller(stack, mtm),
+                    children => screen(&tab.title, children, mtm).0,
+                };
+                let icon = (!tab.icon.is_empty()).then(|| icon_image(&tab.icon, 24.0, 2.0));
+                let item = UITabBarItem::initWithTitle_image_tag(
+                    UITabBarItem::alloc(mtm),
+                    Some(&text(&tab.title)),
+                    icon.as_deref(),
+                    position as NSInteger,
+                );
+                // SAFETY: `item` is a valid tab bar item.
+                unsafe { content.setTabBarItem(Some(&item)) };
+                if let Some(badge) = &tab.badge {
+                    badge.bind(move |badge| {
+                        item.setBadgeValue((!badge.is_empty()).then(|| text(&badge)).as_deref());
+                    });
+                }
+                controllers.push(content);
+            }
+            let bar = UITabBarController::new(mtm);
+            bar.setViewControllers(Some(&NSArray::from_retained_slice(&controllers)));
+            Retained::into_super(bar)
+        }
+        Node::Stack(stack) => {
+            let (first, _) = screen(&stack.title, &stack.children, mtm);
+            let navigation =
+                UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
+            if stack.hide_header {
+                navigation.setNavigationBarHidden_animated(true, false);
+            }
+            Retained::into_super(navigation)
+        }
+        Node::Fragment(children) if children.len() == 1 => controller(&children[0], mtm),
+        other => screen("", std::slice::from_ref(other), mtm).0,
+    }
+}
+
+/// Runs the root component once and returns the controller that shows it.
+pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
+    set_platform(Rc::new(Ios { mtm }));
+
+    // If a version of the app is already running, this is a hot reload: the
+    // new version's signals take over the values of the old one's.
+    let reloading = APP_SCOPE.with_borrow(Option::is_some);
+    if reloading {
+        hot::begin();
+    }
+    let mut mounted = None;
+    guard(|| {
+        let (controller, scope) = Scope::run(|| {
+            let controller = controller(&root(), mtm);
+            follow_theme(&controller);
+            controller
+        });
+        // Replacing the scope stops the previous version's effects.
+        APP_SCOPE.set(Some(scope));
+        mounted = Some(controller);
+    });
+    if reloading {
+        let outcome = hot::end();
+        println!("uxide: hot reload kept {} signals, reset {}", outcome.kept, outcome.dropped);
+    }
+    let controller = mounted.unwrap_or_else(|| {
+        // The root component panicked: show why instead of a blank screen.
+        let message = EARLY_ERROR.take().unwrap_or_default();
+        let node = Node::Text(crate::Text::new().text(message).color(Color::Danger));
+        screen("", &[Node::View(crate::View::new().padding(24).child(node))], mtm).0
+    });
+    ROOT.set(Some(controller.clone()));
+    controller
+}
+
+/// Mounts the component passed to [`crate::launch`] and returns its root
+/// `UIViewController *` with a +1 retain count, or null if nothing was
+/// launched or this is not the main thread. Called by the code
+/// `#[uxide::main]` generates.
+pub fn mount_launched() -> *mut c_void {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return null_mut();
+    };
+    let Some(root) = crate::take_launched() else {
+        return null_mut();
+    };
+    Retained::into_raw(mount(root, mtm)).cast()
+}
+
+// ---------------------------------------------------------------------------
+// Platform services
+// ---------------------------------------------------------------------------
+
+struct Ios {
+    mtm: MainThreadMarker,
+}
+
+impl Ios {
+    /// The navigation stack the user is looking at.
+    fn navigation(&self) -> Option<Retained<UINavigationController>> {
+        let root = ROOT.with_borrow(Clone::clone)?;
+        let visible = match root.downcast::<UITabBarController>() {
+            // SAFETY: called on the main thread; the controller is alive.
+            Ok(tabs) => unsafe { tabs.selectedViewController() }?,
+            Err(root) => root,
+        };
+        visible.downcast::<UINavigationController>().ok()
+    }
+
+    /// The controller on top: the root, or whatever is presented over it.
+    fn top(&self) -> Option<Retained<UIViewController>> {
+        let mut top = ROOT.with_borrow(Clone::clone)?;
+        while let Some(presented) = top.presentedViewController() {
+            top = presented;
+        }
+        Some(top)
+    }
+
+    /// Builds a screen that owns its signals and effects.
+    fn owned_screen(&self, title: &str, build: BuildScreen) -> Retained<UIViewController> {
+        let mtm = self.mtm;
+        let ((controller, host), scope) = Scope::run(|| {
+            let (controller, host) = screen(title, &[build()], mtm);
+            follow_theme(&controller);
+            (controller, host)
+        });
+        *host.ivars().borrow_mut() = Some(scope);
+        controller
+    }
+
+    fn needs_stack(&self, what: &str) {
+        self.show_error(&format!(
+            "`{what}` needs a `Stack`: wrap the screen (or the tab's content) in `Stack {{ ... }}`."
+        ));
+    }
+}
+
+impl Platform for Ios {
+    fn push(&self, title: String, build: BuildScreen) {
+        let Some(navigation) = self.navigation() else {
+            return self.needs_stack("push");
+        };
+        navigation.pushViewController_animated(&self.owned_screen(&title, build), true);
+    }
+
+    fn pop(&self) {
+        if let Some(navigation) = self.navigation() {
+            navigation.popViewControllerAnimated(true);
+        }
+    }
+
+    fn replace(&self, title: String, build: BuildScreen) {
+        let Some(navigation) = self.navigation() else {
+            return self.needs_stack("replace");
+        };
+        let screens = NSArray::from_retained_slice(&[self.owned_screen(&title, build)]);
+        navigation.setViewControllers_animated(&screens, false);
+    }
+
+    fn sheet(&self, build: BuildScreen) {
+        let Some(top) = self.top() else {
+            return;
+        };
+        let content = self.owned_screen("", build);
+        if let Some(sheet) = content.sheetPresentationController() {
+            // Half the screen first; dragging up gives the content the rest.
+            let sizes: [Retained<UISheetPresentationControllerDetent>; 2] = [
+                UISheetPresentationControllerDetent::mediumDetent(self.mtm),
+                UISheetPresentationControllerDetent::largeDetent(self.mtm),
+            ];
+            sheet.setDetents(&NSArray::from_retained_slice(&sizes));
+            sheet.setPrefersGrabberVisible(true);
+        }
+        top.presentViewController_animated_completion(&content, true, None);
+    }
+
+    fn dismiss_sheet(&self) {
+        let root = ROOT.with_borrow(Clone::clone);
+        if let (Some(top), Some(root)) = (self.top(), root)
+            && top != root
+        {
+            top.dismissViewControllerAnimated_completion(true, None);
+        }
+    }
+
+    fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
+        let done = Cell::new(Some(done));
+        let fire = RcBlock::new(move |_timer: NonNull<NSTimer>| {
+            if let Some(done) = done.take() {
+                guard(done);
+            }
+        });
+        // SAFETY: `fire` is a valid block; the run loop keeps the timer.
+        unsafe {
+            NSTimer::scheduledTimerWithTimeInterval_repeats_block(f64::from(milliseconds) / 1000.0, false, &fire);
+        }
+    }
+
+    fn now(&self) -> f64 {
+        // Seconds since the device started, which never jumps backwards.
+        NSProcessInfo::processInfo().systemUptime() * 1000.0
+    }
+
+    fn locale(&self) -> String {
+        NSLocale::preferredLanguages().firstObject().map_or_else(|| "en".to_string(), |language| language.to_string())
+    }
+
+    fn share(&self, value: &str) {
+        let Some(top) = self.top() else {
+            return;
+        };
+        let value = text(value);
+        let items = NSArray::<AnyObject>::from_slice(&[&**value]);
+        // SAFETY: the items are strings, which the share sheet accepts.
+        let share = unsafe {
+            UIActivityViewController::initWithActivityItems_applicationActivities(
+                UIActivityViewController::alloc(self.mtm),
+                &items,
+                None,
+            )
+        };
+        top.presentViewController_animated_completion(&share, true, None);
+    }
+
+    fn http(&self, request: Request, done: HttpDone) {
+        let Some(address) = NSURL::URLWithString(&text(&request.url)) else {
+            done(Err(format!("Not a valid address: {}", request.url)));
+            return;
+        };
+        let native = NSMutableURLRequest::requestWithURL(&address);
+        native.setHTTPMethod(&text(&request.method));
+        for (name, value) in &request.headers {
+            native.setValue_forHTTPHeaderField(Some(&text(value)), &text(name));
+        }
+        if let Some(body) = &request.body {
+            native.setHTTPBody(Some(&NSData::with_bytes(body)));
+        }
+        let done = Cell::new(Some(done));
+        let handler = RcBlock::new(move |data: *mut NSData, response: *mut NSURLResponse, error: *mut NSError| {
+            // Runs on a background thread: only copy plain data here.
+            // SAFETY: the pointers are valid or null for the duration of the call.
+            let result = unsafe {
+                match (error.as_ref(), data.as_ref()) {
+                    (Some(error), _) => Err(error.localizedDescription().to_string()),
+                    (None, data) => {
+                        let status = response
+                            .as_ref()
+                            .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
+                            .map_or(200, |response| response.statusCode() as u16);
+                        Ok(Response { status, body: data.map(NSData::to_vec).unwrap_or_default() })
+                    }
+                }
+            };
+            // Hand the answer to the app on the main thread.
+            let answer = Cell::new(Some((done.take(), result)));
+            let deliver = RcBlock::new(move || {
+                if let Some((Some(done), result)) = answer.take() {
+                    guard(|| done(result));
+                }
+            });
+            // SAFETY: `deliver` is a valid block; the queue copies it.
+            unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&deliver) };
+        });
+        // SAFETY: `handler` is a valid block with the signature the session expects.
+        let task = unsafe { NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler) };
+        task.resume();
+    }
+
+    fn storage_get(&self, key: &str) -> Option<String> {
+        NSUserDefaults::standardUserDefaults().stringForKey(&text(key)).map(|value| value.to_string())
+    }
+
+    fn storage_set(&self, key: &str, value: Option<&str>) {
+        let defaults = NSUserDefaults::standardUserDefaults();
+        match value {
+            // SAFETY: an NSString is a valid property-list value.
+            Some(value) => unsafe { defaults.setObject_forKey(Some(&text(value)), &text(key)) },
+            None => defaults.removeObjectForKey(&text(key)),
+        }
+    }
+
+    fn open_url(&self, url: &str) {
+        if let Some(address) = NSURL::URLWithString(&text(url)) {
+            // SAFETY: the options dictionary is empty and there is no completion block.
+            unsafe {
+                UIApplication::sharedApplication(self.mtm).openURL_options_completionHandler(
+                    &address,
+                    &NSDictionary::new(),
+                    None,
+                );
+            }
+        }
+    }
+
+    fn clipboard_set(&self, value: &str) {
+        // SAFETY: the string is a valid, non-null NSString.
+        unsafe { UIPasteboard::generalPasteboard().setString(Some(&text(value))) };
+    }
+
+    fn haptic(&self) {
+        // The replacement initializer needs a view; this one still works.
+        #[allow(deprecated)]
+        let generator = UIImpactFeedbackGenerator::initWithStyle(
+            UIImpactFeedbackGenerator::alloc(self.mtm),
+            UIImpactFeedbackStyle::Light,
+        );
+        generator.impactOccurred();
+    }
+
+    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
+        let Some(root) = ROOT.with_borrow(Clone::clone) else {
+            return;
+        };
+        let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(
+            Some(&text(title)),
+            Some(&text(message)),
+            UIAlertControllerStyle::Alert,
+            self.mtm,
+        );
+        if let Some(confirmed) = confirmed {
+            alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
+                Some(&text("Cancel")),
+                UIAlertActionStyle::Cancel,
+                None,
+                self.mtm,
+            ));
+            let confirmed = Cell::new(Some(confirmed));
+            let handler = RcBlock::new(move |_action: NonNull<UIAlertAction>| {
+                if let Some(confirmed) = confirmed.take() {
+                    guard(confirmed);
+                }
+            });
+            alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
+                Some(&text("OK")),
+                UIAlertActionStyle::Default,
+                Some(&handler),
+                self.mtm,
+            ));
+        } else {
+            alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
+                Some(&text("OK")),
+                UIAlertActionStyle::Default,
+                None,
+                self.mtm,
+            ));
+        }
+        // Present from whatever is on top, so a dialog can follow a dialog.
+        self.top().unwrap_or(root).presentViewController_animated_completion(&alert, true, None);
+    }
+
+    fn show_error(&self, message: &str) {
+        if ROOT.with_borrow(Option::is_none) {
+            EARLY_ERROR.set(Some(message.to_string()));
+            return;
+        }
+        self.dialog("Something went wrong", message, None);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Events
+// ---------------------------------------------------------------------------
+
+/// Calls `handler` when `control` sends `events`, such as a value change.
+/// For custom native elements built on a `UIControl`.
+pub fn on_event(control: &UIControl, events: UIControlEvents, mtm: MainThreadMarker, handler: impl Fn() + 'static) {
+    let block = RcBlock::new(move |_action: NonNull<UIAction>| guard(&handler));
+    // SAFETY: `block` is a valid block; UIAction copies it.
+    let action = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&block), mtm) };
+    control.addAction_forControlEvents(&action, events);
+}
+
+/// Makes a container tappable: it dims while a finger is on it and calls
+/// `handler` when the finger lifts inside it. Controls inside the container
+/// still get their own touches.
+fn on_tap(view: &UIView, mtm: MainThreadMarker, handler: Rc<dyn Fn()>) {
+    // An invisible button under the container's content catches the touches
+    // that texts and images let through.
+    let catcher = UIButton::buttonWithType(UIButtonType::Custom, mtm);
+    catcher.setTranslatesAutoresizingMaskIntoConstraints(false);
+    view.insertSubview_atIndex(&catcher, 0);
+    catcher.topAnchor().constraintEqualToAnchor(&view.topAnchor()).setActive(true);
+    catcher.bottomAnchor().constraintEqualToAnchor(&view.bottomAnchor()).setActive(true);
+    catcher.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()).setActive(true);
+    catcher.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()).setActive(true);
+
+    let pressed = view.retain();
+    on_event(&catcher, UIControlEvents::TouchDown, mtm, move || pressed.setAlpha(PRESSED_ALPHA));
+    let released = view.retain();
+    let lifted = UIControlEvents::TouchUpInside | UIControlEvents::TouchUpOutside | UIControlEvents::TouchCancel;
+    on_event(&catcher, lifted, mtm, move || released.setAlpha(1.0));
+    on_event(&catcher, UIControlEvents::TouchUpInside, mtm, move || handler());
+}
+
+define_class!(
+    /// Tells a signal what a multi-line text field holds.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideTextViewDelegate"]
+    #[ivars = Signal<String>]
+    struct TextViewDelegate;
+
+    unsafe impl NSObjectProtocol for TextViewDelegate {}
+
+    unsafe impl UIScrollViewDelegate for TextViewDelegate {}
+
+    unsafe impl UITextViewDelegate for TextViewDelegate {
+        #[unsafe(method(textViewDidChange:))]
+        fn changed(&self, field: &UITextView) {
+            let value = *self.ivars();
+            let typed = field.text().to_string();
+            guard(|| value.set(typed));
+        }
+    }
+);
+
+// ---------------------------------------------------------------------------
+// Lists
+// ---------------------------------------------------------------------------
+
+struct ListState {
+    count: Cell<usize>,
+    row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
+    on_select: Option<Rc<dyn Fn(usize)>>,
+}
+
+define_class!(
+    /// A table cell that hosts one reusable row. It owns the row's index
+    /// signal and effects; showing another item means setting the signal.
+    // SAFETY: UITableViewCell may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UITableViewCell, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideRowCell"]
+    #[ivars = RefCell<Option<(Signal<usize>, Scope)>>]
+    struct RowCell;
+);
+
+define_class!(
+    /// Feeds a `UITableView` from a `List` element.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideListSource"]
+    #[ivars = ListState]
+    struct ListSource;
+
+    unsafe impl NSObjectProtocol for ListSource {}
+
+    unsafe impl UITableViewDataSource for ListSource {
+        #[unsafe(method(tableView:numberOfRowsInSection:))]
+        fn row_count(&self, _table: &UITableView, _section: NSInteger) -> NSInteger {
+            self.ivars().count.get() as NSInteger
+        }
+
+        #[unsafe(method_id(tableView:cellForRowAtIndexPath:))]
+        fn cell(&self, table: &UITableView, path: &NSIndexPath) -> Retained<UITableViewCell> {
+            self.cell_for(table, path)
+        }
+    }
+
+    unsafe impl UIScrollViewDelegate for ListSource {}
+
+    unsafe impl UITableViewDelegate for ListSource {
+        #[unsafe(method(tableView:didSelectRowAtIndexPath:))]
+        fn selected(&self, table: &UITableView, path: &NSIndexPath) {
+            table.deselectRowAtIndexPath_animated(path, true);
+            if let Some(on_select) = self.ivars().on_select.clone() {
+                let position = path.row() as usize;
+                guard(|| on_select(position));
+            }
+        }
+    }
+);
+
+impl ListSource {
+    fn cell_for(&self, table: &UITableView, path: &NSIndexPath) -> Retained<UITableViewCell> {
+        let mtm = self.mtm();
+        let position = path.row() as usize;
+        let identifier = text("row");
+
+        // A cell that scrolled off screen: point it at the new item.
+        if let Some(cell) = table.dequeueReusableCellWithIdentifier(&identifier) {
+            if let Some(reused) = cell.downcast_ref::<RowCell>()
+                && let Some((index, _)) = &*reused.ivars().borrow()
+            {
+                let index = *index;
+                guard(|| index.set(position));
+            }
+            return cell;
+        }
+
+        let cell = RowCell::alloc(mtm).set_ivars(RefCell::new(None));
+        // SAFETY: the designated initializer of UITableViewCell.
+        let cell: Retained<RowCell> = unsafe {
+            msg_send![
+                super(cell),
+                initWithStyle: UITableViewCellStyle::Default,
+                reuseIdentifier: &*identifier,
+            ]
+        };
+        guard(|| {
+            let row = self.ivars().row.clone();
+            let (index, scope) = Scope::run(|| {
+                let index = signal(position);
+                if let Some(row) = row {
+                    let content = build(&row(index), mtm);
+                    content.setTranslatesAutoresizingMaskIntoConstraints(false);
+                    let holder = cell.contentView();
+                    holder.addSubview(&content);
+                    let margins = holder.layoutMarginsGuide();
+                    content.topAnchor().constraintEqualToAnchor(&margins.topAnchor()).setActive(true);
+                    content.bottomAnchor().constraintEqualToAnchor(&margins.bottomAnchor()).setActive(true);
+                    content.leadingAnchor().constraintEqualToAnchor(&margins.leadingAnchor()).setActive(true);
+                    content.trailingAnchor().constraintEqualToAnchor(&margins.trailingAnchor()).setActive(true);
+                }
+                index
+            });
+            *cell.ivars().borrow_mut() = Some((index, scope));
+        });
+        Retained::into_super(cell)
+    }
+}
+
+fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
+    let table = UITableView::new(mtm);
+    let state = ListState { count: Cell::new(0), row: list.row.clone(), on_select: list.on_select.clone() };
+    table.setAllowsSelection(state.on_select.is_some());
+    table.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
+
+    let source = ListSource::alloc(mtm).set_ivars(state);
+    // SAFETY: `init` is NSObject's initializer.
+    let source: Retained<ListSource> = unsafe { msg_send![super(source), init] };
+    table.setDataSource(Some(ProtocolObject::from_ref(&*source)));
+    // SAFETY: `source` implements UITableViewDelegate and outlives the table (see below).
+    unsafe { table.setDelegate(Some(ProtocolObject::from_ref(&*source))) };
+
+    let (target, feed) = (table.clone(), source.clone());
+    list.count.bind(move |count| {
+        feed.ivars().count.set(count);
+        target.reloadData();
+    });
+    // The table does not retain its data source: keep it as long as the screen.
+    on_cleanup(move || drop(source));
+
+    Retained::into_super(Retained::into_super(table))
+}
+
+// ---------------------------------------------------------------------------
+// Layout
+// ---------------------------------------------------------------------------
+
+/// How a container arranges its children.
+#[derive(Clone, Copy)]
+struct Flow {
+    axis: UILayoutConstraintAxis,
+    gap: f64,
+    align: Align,
+    justify: Justify,
+}
+
+impl Flow {
+    fn column(gap: f64) -> Flow {
+        Flow { axis: UILayoutConstraintAxis::Vertical, gap, align: Align::Stretch, justify: Justify::Start }
+    }
+
+    fn horizontal(self) -> bool {
+        self.axis == UILayoutConstraintAxis::Horizontal
+    }
+
+    /// An empty stack with this arrangement.
+    fn stack(self, mtm: MainThreadMarker) -> Retained<UIStackView> {
+        let stack = UIStackView::new(mtm);
+        stack.setAxis(self.axis);
+        stack.setSpacing(self.gap);
+        stack.setAlignment(match self.align {
+            Align::Stretch => UIStackViewAlignment::Fill,
+            Align::Start => UIStackViewAlignment::Leading,
+            Align::Center => UIStackViewAlignment::Center,
+            Align::End => UIStackViewAlignment::Trailing,
+        });
+        if self.justify == Justify::SpaceBetween {
+            stack.setDistribution(UIStackViewDistribution::EqualSpacing);
+        }
+        stack
+    }
+}
+
+/// An invisible view that takes whatever space is left in a stack.
+fn spacer(axis: UILayoutConstraintAxis, mtm: MainThreadMarker) -> Retained<UIView> {
+    let spacer = UIView::new(mtm);
+    spacer.setContentHuggingPriority_forAxis(TAKES_SPACE, axis);
+    spacer
+}
+
+/// Makes `view` as wide as its content, for a place in a row.
+///
+/// UIKit has no natural width for a label that may wrap until it is told how
+/// wide the label may get; without one, the label takes an arbitrary share
+/// of the row. The cost: such a label does not wrap, it is cut off if the
+/// row is too narrow for it.
+fn keep_natural_width(view: &UIView) {
+    view.setContentHuggingPriority_forAxis(KEEPS_SIZE, UILayoutConstraintAxis::Horizontal);
+    if let Some(label) = view.downcast_ref::<UILabel>() {
+        label.setPreferredMaxLayoutWidth(UNBOUNDED_WIDTH);
+    } else if let Some(inner) = view.downcast_ref::<UIStackView>() {
+        for child in inner.arrangedSubviews().iter() {
+            keep_natural_width(&child);
+        }
+    }
+}
+
+/// If `view` is the body of an `if`, `for` or `match`, makes it continue the
+/// arrangement of `parent`: the same direction, spacing and alignment, for
+/// it and for the regions nested in it.
+fn continue_arrangement(view: &UIView, parent: &UIStackView) {
+    if view.tag() != REGION {
+        return;
+    }
+    let Some(region) = view.downcast_ref::<UIStackView>() else {
+        return;
+    };
+    region.setAxis(parent.axis());
+    region.setSpacing(parent.spacing());
+    region.setAlignment(parent.alignment());
+    for inner in region.arrangedSubviews().iter() {
+        continue_arrangement(&inner, region);
+        // What a loop puts in a row is as wide as its content.
+        if region.axis() == UILayoutConstraintAxis::Horizontal && inner.tag() != REGION {
+            keep_natural_width(&inner);
+        }
+    }
+    if region.axis() == UILayoutConstraintAxis::Horizontal && region.arrangedSubviews().count() > 0 {
+        // The row's leftover space goes after the loop's items, not into them.
+        region.setContentHuggingPriority_forAxis(KEEPS_SIZE, UILayoutConstraintAxis::Horizontal);
+    }
+}
+
+/// Builds a container's stack: children in order, with the leftover space
+/// going to the children that `grow`, or to where `justify` puts it.
+fn stack(children: &[Node], padding: f64, flow: Flow, mtm: MainThreadMarker) -> Retained<UIStackView> {
+    let stack = flow.stack(mtm);
+    if padding > 0.0 {
+        stack.setLayoutMarginsRelativeArrangement(true);
+        stack.setDirectionalLayoutMargins(NSDirectionalEdgeInsets {
+            top: padding,
+            leading: padding,
+            bottom: padding,
+            trailing: padding,
+        });
+    }
+
+    let grows = children.iter().any(|child| child.frame().is_some_and(|frame| frame.grow > 0.0));
+    // A row's width is always decided from outside, so something has to take
+    // the leftover: without a growing child, an invisible spacer does. A
+    // column keeps its natural height unless told to push its children away
+    // from the top.
+    let (before, after) = match flow.justify {
+        _ if grows || flow.justify == Justify::SpaceBetween => (false, false),
+        Justify::Start => (false, flow.horizontal()),
+        Justify::Center => (true, true),
+        Justify::End => (true, false),
+        Justify::SpaceBetween => (false, false),
+    };
+    let leading = before.then(|| spacer(flow.axis, mtm));
+    if let Some(leading) = &leading {
+        stack.addArrangedSubview(leading);
+    }
+
+    // The first growing child and its share, to size the others against.
+    let mut reference: Option<(Retained<UIView>, f64)> = None;
+    for child in children {
+        let view = build(child, mtm);
+        // The body of an `if` or `for` continues this container's arrangement.
+        continue_arrangement(&view, &stack);
+        stack.addArrangedSubview(&view);
+        let grow = child.frame().map_or(0.0, |frame| frame.grow);
+        if grow <= 0.0 {
+            // In a row, a container (a chip, a badge) is as wide as what is
+            // in it, and so is text beside a growing sibling.
+            let boxed = view.downcast_ref::<UIStackView>().is_some();
+            if flow.horizontal() && (grows || boxed) {
+                keep_natural_width(&view);
+            }
+            continue;
+        }
+        view.setContentHuggingPriority_forAxis(TAKES_SPACE, flow.axis);
+        view.setContentCompressionResistancePriority_forAxis(TAKES_SPACE, flow.axis);
+        match &reference {
+            None => reference = Some((view, grow)),
+            Some((first, first_grow)) => {
+                // Siblings split the space in proportion to their shares.
+                let ratio = grow / first_grow;
+                let constraint = if flow.horizontal() {
+                    view.widthAnchor().constraintEqualToAnchor_multiplier(&first.widthAnchor(), ratio)
+                } else {
+                    view.heightAnchor().constraintEqualToAnchor_multiplier(&first.heightAnchor(), ratio)
+                };
+                constraint.setActive(true);
+            }
+        }
+    }
+
+    if after {
+        let trailing = spacer(flow.axis, mtm);
+        stack.addArrangedSubview(&trailing);
+        if let Some(leading) = &leading {
+            // Equal spacers on both sides center the children.
+            let equal = if flow.horizontal() {
+                leading.widthAnchor().constraintEqualToAnchor(&trailing.widthAnchor())
+            } else {
+                leading.heightAnchor().constraintEqualToAnchor(&trailing.heightAnchor())
+            };
+            equal.setActive(true);
+        }
+    }
+    stack
+}
+
+/// Applies what every visible element has: fixed size and opacity.
+fn apply_frame(view: &UIView, frame: &Frame) {
+    if let Some(width) = frame.width {
+        view.widthAnchor().constraintEqualToConstant(width).setActive(true);
+    }
+    if let Some(height) = frame.height {
+        view.heightAnchor().constraintEqualToConstant(height).setActive(true);
+    }
+    if let Some(opacity) = &frame.opacity {
+        let target = view.retain();
+        opacity.bind(move |opacity| target.setAlpha(opacity));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Elements
+// ---------------------------------------------------------------------------
+
+/// Applies what all containers share: background, corners, border, taps.
+#[allow(clippy::too_many_arguments)] // The fields of one container element, spread out.
+fn decorate(
+    view: &UIView,
+    background: &Option<Prop<Color>>,
+    corner_radius: f64,
+    border: f64,
+    border_color: &Option<Prop<Color>>,
+    on_click: &Option<Rc<dyn Fn()>>,
+    mtm: MainThreadMarker,
+) {
+    if let Some(background) = background {
+        let target = view.retain();
+        bind_color(background, move |color| target.setBackgroundColor(Some(color)));
+    }
+    if corner_radius > 0.0 {
+        view.layer().setCornerRadius(corner_radius);
+        view.setClipsToBounds(true);
+    }
+    if border > 0.0 {
+        let layer = view.layer();
+        layer.setBorderWidth(border);
+        let color = border_color.clone().unwrap_or(Prop::Static(Color::Separator));
+        // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
+        bind_color(&color, move |color| layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() })));
+    }
+    if let Some(on_click) = on_click {
+        on_tap(view, mtm, on_click.clone());
+    }
+}
+
+/// Shows `content` in a label, with a line height if one is set.
+fn set_label_text(label: &UILabel, content: &str, line_height: Option<f64>) {
+    let Some(line_height) = line_height else {
+        return label.setText(Some(&text(content)));
+    };
+    let paragraph = NSMutableParagraphStyle::new();
+    paragraph.setMinimumLineHeight(line_height);
+    paragraph.setMaximumLineHeight(line_height);
+    paragraph.setAlignment(label.textAlignment());
+    // SAFETY: the key is UIKit's constant and a paragraph style is its value type.
+    let styled = unsafe {
+        let attributes =
+            NSDictionary::<NSString, AnyObject>::from_slices(&[NSParagraphStyleAttributeName], &[&**paragraph]);
+        NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &text(content), Some(&attributes))
+    };
+    label.setAttributedText(Some(&styled));
+}
+
+/// Creates the native view for one element and, recursively, its children.
+fn build(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
+    let view = build_element(node, mtm);
+    if let Some(frame) = node.frame() {
+        apply_frame(&view, frame);
+    }
+    view
+}
+
+fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
+    match node {
+        Node::View(view) => {
+            let flow = Flow {
+                axis: UILayoutConstraintAxis::Vertical,
+                gap: view.gap,
+                align: view.align,
+                justify: view.justify,
+            };
+            let native = Retained::into_super(stack(&view.children, view.padding, flow, mtm));
+            decorate(
+                &native,
+                &view.background,
+                view.corner_radius,
+                view.border,
+                &view.border_color,
+                &view.on_click,
+                mtm,
+            );
+            native
+        }
+        Node::Row(row) => {
+            let flow =
+                Flow { axis: UILayoutConstraintAxis::Horizontal, gap: row.gap, align: row.align, justify: row.justify };
+            let native = Retained::into_super(stack(&row.children, row.padding, flow, mtm));
+            decorate(&native, &row.background, row.corner_radius, row.border, &row.border_color, &row.on_click, mtm);
+            native
+        }
+        Node::Fragment(children) => Retained::into_super(stack(children, 0.0, Flow::column(0.0), mtm)),
+        Node::Dynamic(dynamic) => {
+            // A column of its own; hidden while empty, so it takes no space
+            // and no gap in its parent.
+            let region = Flow::column(0.0).stack(mtm);
+            region.setTag(REGION);
+            let (target, dynamic) = (region.clone(), dynamic.clone());
+            // Owns the effects of the current children, so they stop with them.
+            let children_scope = RefCell::new(None);
+            effect(move || {
+                let Some(nodes) = dynamic.render() else {
+                    return;
+                };
+                children_scope.replace(None);
+                for old in target.arrangedSubviews().iter() {
+                    old.removeFromSuperview();
+                }
+                let ((), scope) = Scope::run(|| {
+                    for node in &nodes {
+                        let view = build(node, mtm);
+                        continue_arrangement(&view, &target);
+                        if target.axis() == UILayoutConstraintAxis::Horizontal && view.tag() != REGION {
+                            keep_natural_width(&view);
+                        }
+                        target.addArrangedSubview(&view);
+                    }
+                });
+                children_scope.replace(Some(scope));
+                target.setHidden(nodes.is_empty());
+            });
+            Retained::into_super(region)
+        }
+        Node::ScrollView(view) => {
+            let scroll = UIScrollView::new(mtm);
+            scroll.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
+            let flow = Flow {
+                axis: UILayoutConstraintAxis::Vertical,
+                gap: view.gap,
+                align: view.align,
+                justify: view.justify,
+            };
+            let content = stack(&view.children, view.padding, flow, mtm);
+            content.setTranslatesAutoresizingMaskIntoConstraints(false);
+            scroll.addSubview(&content);
+
+            // The content defines the scrollable area and is as wide as the
+            // scroll view, so it only scrolls vertically.
+            let scrollable = scroll.contentLayoutGuide();
+            let frame = scroll.frameLayoutGuide();
+            content.topAnchor().constraintEqualToAnchor(&scrollable.topAnchor()).setActive(true);
+            content.bottomAnchor().constraintEqualToAnchor(&scrollable.bottomAnchor()).setActive(true);
+            content.leadingAnchor().constraintEqualToAnchor(&scrollable.leadingAnchor()).setActive(true);
+            content.trailingAnchor().constraintEqualToAnchor(&scrollable.trailingAnchor()).setActive(true);
+            content.widthAnchor().constraintEqualToAnchor(&frame.widthAnchor()).setActive(true);
+
+            let native = Retained::into_super(scroll);
+            decorate(
+                &native,
+                &view.background,
+                view.corner_radius,
+                view.border,
+                &view.border_color,
+                &view.on_click,
+                mtm,
+            );
+            native
+        }
+        Node::Text(element) => {
+            let label = UILabel::new(mtm);
+            label.setNumberOfLines(element.max_lines as NSInteger);
+            label.setTextAlignment(match element.align {
+                Align::Start | Align::Stretch => NSTextAlignment::Natural,
+                Align::Center => NSTextAlignment::Center,
+                Align::End => NSTextAlignment::Right,
+            });
+            // The font follows the theme, so it is set in an effect.
+            let (target, size, weight, own_font) =
+                (label.clone(), element.font_size.unwrap_or(TEXT_SIZE), element.weight, element.font.clone());
+            effect(move || {
+                let theme = theme();
+                let family = own_font.as_deref().or(theme.font_family());
+                // SAFETY: the font is valid and non-null.
+                unsafe { target.setFont(Some(&font(size, weight, family))) };
+            });
+            let target = label.clone();
+            let color = element.color.clone().unwrap_or(Prop::Static(Color::Text));
+            // SAFETY: the color is a valid, non-null UIColor.
+            bind_color(&color, move |color| unsafe { target.setTextColor(Some(color)) });
+            let (target, line_height) = (label.clone(), element.line_height);
+            element.content.bind(move |content| set_label_text(&target, &content, line_height));
+            Retained::into_super(label)
+        }
+        Node::Button(button) => {
+            let native = UIButton::buttonWithType(UIButtonType::System, mtm);
+            // In the theme's font, like the rest of the text.
+            if let Some(label) = native.titleLabel() {
+                effect(move || {
+                    let font = font(TEXT_SIZE, Weight::Regular, theme().font_family());
+                    // SAFETY: the label is alive (the button owns it) and takes any font.
+                    unsafe { label.setFont(Some(&font)) };
+                });
+            }
+            let target = native.clone();
+            button.label.bind(move |label| {
+                target.setTitle_forState(Some(&text(&label)), UIControlState::Normal);
+            });
+            let target = native.clone();
+            button.disabled.bind(move |disabled| target.setEnabled(!disabled));
+            if let Some(on_click) = button.on_click.clone() {
+                on_event(&native, UIControlEvents::TouchUpInside, mtm, move || on_click());
+            }
+            Retained::into_super(Retained::into_super(native))
+        }
+        Node::TextInput(input) if input.multiline => {
+            let field = UITextView::new(mtm);
+            // Grows with its text instead of scrolling inside itself.
+            field.setScrollEnabled(false);
+            field.setFont(Some(&font(TEXT_SIZE, Weight::Regular, theme().font_family())));
+            let layer = field.layer();
+            layer.setCornerRadius(8.0);
+            layer.setBorderWidth(1.0);
+            // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
+            bind_color(&Prop::Static(Color::Separator), move |color| {
+                layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
+            });
+            input_traits(&field, input);
+            if let Some(value) = input.value {
+                let target = field.clone();
+                effect(move || {
+                    let wanted = value.get();
+                    if target.text().to_string() != wanted {
+                        target.setText(Some(&text(&wanted)));
+                    }
+                });
+                let delegate = TextViewDelegate::alloc(mtm).set_ivars(value);
+                // SAFETY: `init` is NSObject's initializer.
+                let delegate: Retained<TextViewDelegate> = unsafe { msg_send![super(delegate), init] };
+                // SAFETY: the delegate implements the protocol and is kept below.
+                unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
+                // The field does not retain its delegate: keep it as long as the screen.
+                on_cleanup(move || drop(delegate));
+            }
+            focus_soon(&field, input.autofocus, mtm);
+            Retained::into_super(Retained::into_super(field))
+        }
+        Node::TextInput(input) => {
+            let field = UITextField::new(mtm);
+            field.setBorderStyle(UITextBorderStyle::RoundedRect);
+            field.setPlaceholder(Some(&text(&input.placeholder)));
+            field.setSecureTextEntry(input.secure);
+            input_traits(&field, input);
+            if let Some(value) = input.value {
+                // Signal -> field, unless the field already shows that text.
+                let target = field.clone();
+                effect(move || {
+                    let wanted = value.get();
+                    let shown = target.text().map(|shown| shown.to_string()).unwrap_or_default();
+                    if shown != wanted {
+                        target.setText(Some(&text(&wanted)));
+                    }
+                });
+                // Field -> signal, on every keystroke.
+                let source = field.clone();
+                on_event(&field, UIControlEvents::EditingChanged, mtm, move || {
+                    value.set(source.text().map(|shown| shown.to_string()).unwrap_or_default());
+                });
+            }
+            // Fires on return, and UIKit then closes the keyboard.
+            let on_submit = input.on_submit.clone();
+            on_event(&field, UIControlEvents::EditingDidEndOnExit, mtm, move || {
+                if let Some(on_submit) = &on_submit {
+                    on_submit();
+                }
+            });
+            focus_soon(&field, input.autofocus, mtm);
+            Retained::into_super(Retained::into_super(field))
+        }
+        Node::Switch(switch) => {
+            let native = UISwitch::new(mtm);
+            if let Some(value) = switch.value {
+                let target = native.clone();
+                effect(move || target.setOn_animated(value.get(), true));
+                let source = native.clone();
+                on_event(&native, UIControlEvents::ValueChanged, mtm, move || {
+                    value.set(source.isOn());
+                });
+            }
+            Retained::into_super(Retained::into_super(native))
+        }
+        Node::Spinner(_) => {
+            let spinner = UIActivityIndicatorView::new(mtm);
+            spinner.startAnimating();
+            Retained::into_super(spinner)
+        }
+        Node::Icon(icon) => {
+            let native = UIImageView::new(mtm);
+            native.setImage(Some(&icon_image(&icon.path, icon.size, icon.stroke)));
+            native.setContentMode(UIViewContentMode::Center);
+            native.widthAnchor().constraintEqualToConstant(icon.size).setActive(true);
+            native.heightAnchor().constraintEqualToConstant(icon.size).setActive(true);
+            let target = native.clone();
+            let color = icon.color.clone().unwrap_or(Prop::Static(Color::Text));
+            // SAFETY: the color is a valid, non-null UIColor.
+            bind_color(&color, move |color| unsafe { target.setTintColor(Some(color)) });
+            Retained::into_super(native)
+        }
+        Node::Image(image) => {
+            let native = UIImageView::new(mtm);
+            native.setContentMode(UIViewContentMode::ScaleAspectFill);
+            native.setClipsToBounds(true);
+            let background = native.clone();
+            bind_color(&Prop::Static(Color::Surface), move |color| background.setBackgroundColor(Some(color)));
+            if image.corner_radius > 0.0 {
+                native.layer().setCornerRadius(image.corner_radius);
+            }
+            if image.source.starts_with("http://") || image.source.starts_with("https://") {
+                let target = native.clone();
+                let mut request = Request::get(image.source.clone());
+                request.headers = image.headers.clone();
+                Ios { mtm }.http(
+                    request,
+                    Box::new(move |result| {
+                        if let Ok(response) = result {
+                            let data = NSData::with_bytes(&response.body);
+                            target.setImage(UIImage::imageWithData(&data).as_deref());
+                        }
+                    }),
+                );
+            } else if !image.source.is_empty() {
+                native.setImage(UIImage::imageNamed(&text(&image.source)).as_deref());
+            }
+            Retained::into_super(native)
+        }
+        Node::List(element) => list(element, mtm),
+        Node::Native(native) => match (&native.ios, &native.swift) {
+            (Some(build), _) => build(mtm),
+            (None, Some(class)) => swift_view(class, native.value, mtm),
+            (None, None) => missing(&format!("`{}` has no iOS implementation", native.name), mtm),
+        },
+        Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
+        Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`", mtm),
+        Node::Stack(_) => missing("`Stack` must be the root element or the only child of a `Tab`", mtm),
+    }
+}
+
+/// Creates an element written in Swift, by the name given in `@objc(Name)`,
+/// and connects its `value` and `onValue` to a signal.
+fn swift_view(name: &str, value: Option<Signal<f64>>, mtm: MainThreadMarker) -> Retained<UIView> {
+    let class = std::ffi::CString::new(name).ok().and_then(|name| objc2::runtime::AnyClass::get(&name));
+    let Some(class) = class else {
+        return missing(&format!("iOS has no class `{name}`: put it in ios/ and mark it @objc({name})"), mtm);
+    };
+    // SAFETY: `new` creates an object of any class.
+    let object: Retained<AnyObject> = unsafe { msg_send![class, new] };
+    let Ok(view) = object.downcast::<UIView>() else {
+        return missing(&format!("`{name}` must be a UIView subclass"), mtm);
+    };
+    let Some(value) = value else {
+        return view;
+    };
+    if view.respondsToSelector(sel!(setValue:)) {
+        let target = view.clone();
+        effect(move || {
+            let current = value.get();
+            // SAFETY: the class declares `value` as a Double, so its setter takes one.
+            unsafe {
+                let _: () = msg_send![&*target, setValue: current];
+            }
+        });
+    }
+    if view.respondsToSelector(sel!(setOnValue:)) {
+        let report = RcBlock::new(move |picked: f64| {
+            guard(|| {
+                if value.get_untracked() != picked {
+                    value.set(picked);
+                }
+            });
+        });
+        // SAFETY: the class declares `onValue` as a closure taking a Double.
+        unsafe {
+            let _: () = msg_send![&*view, setOnValue: &*report];
+        }
+    }
+    view
+}
+
+/// Sends `[object selector:value]` for a whole-number property.
+///
+/// UIKit's text fields answer the text-input setters by forwarding them, so
+/// they are not in the class's method list and the bindings' checked calls
+/// (and key-value coding) refuse them. A plain message send reaches them.
+///
+/// # Safety
+///
+/// The object must respond to `selector`, taking one `NSInteger`.
+unsafe fn send_integer(object: &NSObject, selector: Sel, value: isize) {
+    type Send = unsafe extern "C-unwind" fn(*const NSObject, Sel, isize);
+    // SAFETY: `objc_msgSend` is called with the signature of the method.
+    unsafe {
+        let send: Send = std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn());
+        send(object, selector, value);
+    }
+}
+
+/// Sends `[object selector:value]` for an object property.
+///
+/// # Safety
+///
+/// The object must respond to `selector`, taking one object of `value`'s type.
+unsafe fn send_object(object: &NSObject, selector: Sel, value: &AnyObject) {
+    type Send = unsafe extern "C-unwind" fn(*const NSObject, Sel, *const AnyObject);
+    // SAFETY: `objc_msgSend` is called with the signature of the method.
+    unsafe {
+        let send: Send = std::mem::transmute(objc2::ffi::objc_msgSend as unsafe extern "C-unwind" fn());
+        send(object, selector, value);
+    }
+}
+
+/// Applies a text field's keyboard, autofill and capitalization settings.
+fn input_traits(field: &NSObject, input: &crate::TextInput) {
+    let keyboard = match input.keyboard {
+        Keyboard::Text => UIKeyboardType::Default,
+        Keyboard::Number => UIKeyboardType::NumberPad,
+        Keyboard::Decimal => UIKeyboardType::DecimalPad,
+        Keyboard::Email => UIKeyboardType::EmailAddress,
+        Keyboard::Phone => UIKeyboardType::PhonePad,
+        Keyboard::Url => UIKeyboardType::URL,
+    };
+    // SAFETY: these are constants exported by UIKit.
+    let content = input.content.map(|content| unsafe {
+        match content {
+            ContentType::Name => UITextContentTypeName,
+            ContentType::Email => UITextContentTypeEmailAddress,
+            ContentType::Password => UITextContentTypePassword,
+            ContentType::NewPassword => UITextContentTypeNewPassword,
+            ContentType::OneTimeCode => UITextContentTypeOneTimeCode,
+        }
+    });
+    // Emails, passwords and codes are never capitalized or "corrected".
+    let literal = input.plain
+        || matches!(input.keyboard, Keyboard::Email | Keyboard::Url)
+        || matches!(
+            input.content,
+            Some(ContentType::Email | ContentType::Password | ContentType::NewPassword | ContentType::OneTimeCode)
+        );
+    // SAFETY: UITextField and UITextView implement UITextInputTraits, whose
+    // setters take these types.
+    unsafe {
+        send_integer(field, sel!(setKeyboardType:), keyboard.0);
+        if let Some(content) = content {
+            send_object(field, sel!(setTextContentType:), content);
+        }
+        if literal {
+            send_integer(field, sel!(setAutocapitalizationType:), UITextAutocapitalizationType::None.0);
+            send_integer(field, sel!(setAutocorrectionType:), UITextAutocorrectionType::No.0);
+        }
+    }
+}
+
+/// Gives `field` the keyboard once it is on screen.
+fn focus_soon(field: &UIResponder, autofocus: bool, mtm: MainThreadMarker) {
+    if autofocus {
+        let field = field.retain();
+        Ios { mtm }.timeout(
+            350,
+            Box::new(move || {
+                field.becomeFirstResponder();
+            }),
+        );
+    }
+}
+
+/// A visible note in place of an element that cannot be shown here.
+fn missing(message: &str, mtm: MainThreadMarker) -> Retained<UIView> {
+    let label = UILabel::new(mtm);
+    label.setNumberOfLines(0);
+    label.setText(Some(&text(message)));
+    // SAFETY: the color is a valid, non-null UIColor.
+    unsafe { label.setTextColor(Some(&UIColor::systemRedColor())) };
+    Retained::into_super(label)
+}

@@ -1,0 +1,21 @@
+[package]
+name = "uxide-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The `uxide` command: create, run and build Uxide apps for iOS, Android and the web."
+readme = "README.md"
+categories = ["command-line-utilities", "development-tools"]
+keywords = ["mobile", "ios", "android", "wasm", "cli"]
+
+[[bin]]
+name = "uxide"
+path = "src/main.rs"
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"

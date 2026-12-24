@@ -1,3 +1,3 @@
 # The commands the demo types into the terminal, in order.
-kovar new weather
-cd weather && kovar run all --hot
+uxide new weather
+cd weather && uxide run all --hot

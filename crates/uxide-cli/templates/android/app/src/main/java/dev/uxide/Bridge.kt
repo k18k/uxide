@@ -1,0 +1,916 @@
+package dev.uxide
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.Editable
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.Window
+import android.view.WindowInsets
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.BaseAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.Space
+import android.widget.Switch
+import android.widget.TextView
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.WeakHashMap
+import kotlin.math.roundToInt
+
+/**
+ * The Android side of Uxide. The Rust app builds its screens by calling the
+ * few functions here: create a view, set a property, add a child, listen for
+ * an event. Events go back to Rust through the `native...` functions.
+ *
+ * Everything runs on the main thread, except network and image loading,
+ * which report back on it.
+ */
+object Bridge {
+    private var activity: Activity? = null
+    private var loaded = false
+    private lateinit var root: FrameLayout
+    private val main = Handler(Looper.getMainLooper())
+    private val notes = WeakHashMap<View, Note>()
+    private val sheets = ArrayList<Dialog>()
+    private var activeStack: StackView? = null
+    internal var palette = Palette()
+
+    // --- Calls into Rust ------------------------------------------------
+
+    @JvmStatic external fun nativeStart()
+    @JvmStatic external fun nativeEvent(id: Long, text: String?, number: Double)
+    @JvmStatic external fun nativeHttp(id: Long, status: Int, body: ByteArray?, error: String?)
+    @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?
+    @JvmStatic external fun nativeDark(dark: Boolean)
+
+    // --- Called by the activity ----------------------------------------
+
+    @JvmStatic
+    fun start(activity: Activity) {
+        this.activity = activity
+        if (!loaded) {
+            System.loadLibrary("uxideapp")
+            loaded = true
+        }
+        sheets.clear()
+        activeStack = null
+        root = FrameLayout(activity)
+        activity.setContentView(root)
+        // Keep content clear of the status bar, the navigation bar and the keyboard.
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                view.setPadding(
+                    insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
+                )
+            }
+            insets
+        }
+        nativeDark(isDark(activity))
+        nativeStart()
+    }
+
+    @JvmStatic
+    fun configurationChanged(activity: Activity) {
+        nativeDark(isDark(activity))
+    }
+
+    /** Handles the system back button. Returns false when there is nothing to go back from. */
+    @JvmStatic
+    fun back(): Boolean {
+        if (sheets.isNotEmpty()) {
+            sheets.last().dismiss()
+            return true
+        }
+        return activeStack?.pop() ?: false
+    }
+
+    private fun isDark(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    private fun context(): Context = activity!!
+
+    internal fun px(points: Double): Int = (points * context().resources.displayMetrics.density).roundToInt()
+
+    internal fun note(view: View): Note = notes.getOrPut(view) { Note() }
+
+    // --- Creating views -------------------------------------------------
+
+    @JvmStatic
+    fun create(kind: String, text: String?, number: Double): View {
+        val context = context()
+        return when (kind) {
+            "column" -> BoxView(context, false)
+            "region" -> BoxView(context, false).apply { region = true }
+            "row" -> BoxView(context, true)
+            "scroll" -> ScrollView(context).apply {
+                isFillViewport = false
+                addView(BoxView(context, false), ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+            "text" -> TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            }
+            "button" -> TextView(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                gravity = Gravity.CENTER
+                val pad = px(12.0)
+                setPadding(pad, pad, pad, pad)
+            }
+            "input", "textarea" -> EditText(context).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                if (kind == "input") {
+                    setSingleLine(true)
+                    imeOptions = EditorInfo.IME_ACTION_DONE
+                } else {
+                    minLines = 3
+                    gravity = Gravity.TOP or Gravity.START
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                        InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                }
+            }
+            "switch" -> Switch(context)
+            "spinner" -> ProgressBar(context).apply { isIndeterminate = true }
+            "image" -> ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+            }
+            "icon" -> IconView(context)
+            "list" -> ListView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
+            "tabs" -> TabsView(context)
+            "tab" -> TabPage(context, text ?: "")
+            "stack" -> StackView(context, text ?: "", number != 0.0)
+            "native" -> instantiate(text ?: "")
+            else -> TextView(context).apply { this.text = "Uxide: unknown element `$kind`" }
+        }
+    }
+
+    /** Creates a custom element: a View subclass of the app with a `(Context)` constructor. */
+    private fun instantiate(className: String): View = try {
+        Class.forName(className).getConstructor(Context::class.java).newInstance(context()) as View
+    } catch (error: Throwable) {
+        TextView(context()).apply { text = "Uxide: could not create `$className`: ${error.message}" }
+    }
+
+    /** The view that holds a container's children. */
+    private fun holder(parent: View): ViewGroup = when (parent) {
+        is ScrollView -> parent.getChildAt(0) as ViewGroup
+        is StackView -> parent.rootContent
+        is TabPage -> parent.content
+        else -> parent as ViewGroup
+    }
+
+    @JvmStatic
+    fun add(parent: View, child: View) {
+        when (parent) {
+            is TabsView -> parent.addTab(child as TabPage)
+            is TabPage -> {
+                if (child is StackView) parent.stack = child
+                parent.content.addChild(child)
+            }
+            else -> (holder(parent) as BoxView).addChild(child)
+        }
+    }
+
+    @JvmStatic
+    fun clear(parent: View) {
+        (holder(parent) as BoxView).removeAllViews()
+    }
+
+    // --- Properties -----------------------------------------------------
+
+    @JvmStatic
+    fun set(view: View, property: String, text: String?, number: Double) {
+        val note = note(view)
+        when (property) {
+            // Text
+            "text" -> (view as TextView).let { if (it.text.toString() != text) it.text = text ?: "" }
+            "textSize" -> (view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_SP, number.toFloat())
+            "weight" -> { note.weight = number.toInt(); (view as TextView).typeface = typeface(note.family, note.weight) }
+            "font" -> { note.family = text; (view as TextView).typeface = typeface(note.family, note.weight) }
+            "color" -> when (view) {
+                is IconView -> view.color = number.toInt()
+                is TextView -> view.setTextColor(number.toInt())
+            }
+            "hintColor" -> (view as TextView).setHintTextColor(number.toInt())
+            "maxLines" -> (view as TextView).apply {
+                maxLines = if (number > 0) number.toInt() else Int.MAX_VALUE
+                ellipsize = if (number > 0) TextUtils.TruncateAt.END else null
+            }
+            "lineHeight" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                (view as TextView).lineHeight = px(number)
+            }
+            "align" -> (view as TextView).gravity = when (number.toInt()) {
+                1 -> Gravity.CENTER_HORIZONTAL
+                2 -> Gravity.END
+                else -> Gravity.START
+            }
+            "hint" -> (view as EditText).hint = text
+            "inputType" -> (view as EditText).inputType = number.toInt()
+            "autofill" -> if (text != null) view.setAutofillHints(text)
+            "enabled" -> {
+                view.isEnabled = number != 0.0
+                view.alpha = if (number != 0.0) 1f else 0.4f
+            }
+            "tint" -> (view as Switch).let {
+                val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+                val accent = number.toInt()
+                it.thumbTintList = android.content.res.ColorStateList(states, intArrayOf(accent, Color.WHITE))
+                it.trackTintList = android.content.res.ColorStateList(
+                    states, intArrayOf(accent and 0x00FFFFFF or 0x66000000, palette.secondary and 0x00FFFFFF or 0x66000000),
+                )
+            }
+            "checked" -> (view as Switch).let { if (it.isChecked != (number != 0.0)) it.isChecked = number != 0.0 }
+
+            // Containers
+            "padding" -> px(number).let { holder(view).setPadding(it, it, it, it) }
+            "gap" -> (holder(view) as BoxView).gap = px(number)
+            "alignItems" -> (holder(view) as BoxView).align = number.toInt()
+            "justify" -> (holder(view) as BoxView).justify = number.toInt()
+            "background" -> { note.background = number.toInt(); restyle(view, note) }
+            "corner" -> { note.radius = px(number).toFloat(); restyle(view, note) }
+            "border" -> { note.border = px(number); restyle(view, note) }
+            "borderColor" -> { note.borderColor = number.toInt(); restyle(view, note) }
+
+            // Frame
+            "grow" -> note.grow = number.toFloat()
+            "width" -> note.width = px(number)
+            "height" -> note.height = px(number)
+            "opacity" -> view.alpha = number.toFloat()
+
+            // Images and icons
+            "headers" -> note.headers = text
+            "src" -> loadImage(view as ImageView, text ?: "", note.headers)
+            "icon" -> when (view) {
+                is IconView -> view.setOutline(text ?: "", number)
+                is TabPage -> view.setIcon(text ?: "")
+            }
+            "iconSize" -> (view as IconView).setSize(px(number))
+
+            // Lists, tabs, stacks
+            "count" -> (view as ListView).let { list ->
+                note.count = number.toInt()
+                (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
+            }
+            "selectable" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
+            "rowId" -> note.rowId = number.toLong()
+            "badge" -> (view as TabPage).setBadge(text ?: "")
+            "value" -> setValue(view, number)
+        }
+    }
+
+    /** `setValue(double)` on a custom element, if it has one. */
+    private fun setValue(view: View, value: Double) {
+        try {
+            view.javaClass.getMethod("setValue", Double::class.javaPrimitiveType).invoke(view, value)
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Lets a custom element report a number to the Rust side. */
+    @JvmStatic
+    fun emit(view: View, value: Double) {
+        val id = note(view).valueId
+        if (id != 0L) nativeEvent(id, null, value)
+    }
+
+    /** The app's font files: family -> (weight -> typeface), read from the list the build wrote. */
+    private val fonts: Map<String, Map<Int, Typeface>> by lazy {
+        val families = HashMap<String, HashMap<Int, Typeface>>()
+        try {
+            val assets = context().assets
+            assets.open("fonts/index.tsv").bufferedReader().forEachLine { line ->
+                val parts = line.split("\t")
+                if (parts.size == 3) {
+                    families.getOrPut(parts[0]) { HashMap() }[parts[1].toInt()] =
+                        Typeface.createFromAsset(assets, "fonts/${parts[2]}")
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        families
+    }
+
+    /** The typeface for a family (the system's when null or unknown) at a weight. */
+    private fun typeface(family: String?, weight: Int): Typeface {
+        val files = family?.let { fonts[it] }
+        if (files != null && files.isNotEmpty()) {
+            // The file with the closest weight.
+            return files.minByOrNull { kotlin.math.abs(it.key - weight) }!!.value
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(Typeface.DEFAULT, weight, false)
+        else if (weight >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+    }
+
+    /** Rebuilds a view's background from its color, corners and border. */
+    private fun restyle(view: View, note: Note) {
+        val shape = GradientDrawable()
+        shape.setColor(note.background ?: Color.TRANSPARENT)
+        shape.cornerRadius = note.radius
+        if (note.border > 0) shape.setStroke(note.border, note.borderColor ?: palette.separator)
+        view.background = shape
+        view.clipToOutline = note.radius > 0
+    }
+
+    private fun loadImage(view: ImageView, source: String, headers: String?) {
+        if (!source.startsWith("http://") && !source.startsWith("https://")) {
+            // A name: a drawable bundled with the app.
+            val id = view.resources.getIdentifier(source, "drawable", view.context.packageName)
+            if (id != 0) view.setImageResource(id)
+            return
+        }
+        Thread {
+            try {
+                val connection = URL(source).openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                headers?.lineSequence()?.forEach { line ->
+                    val split = line.indexOf(": ")
+                    if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
+                }
+                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                main.post { view.setImageBitmap(bitmap) }
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
+    // --- Events ---------------------------------------------------------
+
+    @JvmStatic
+    fun listen(view: View, event: String, id: Long) {
+        when (event) {
+            "click" -> {
+                view.isClickable = true
+                view.setOnClickListener { nativeEvent(id, null, 0.0) }
+                // Dim while a finger is on it.
+                view.setOnTouchListener { touched, motion ->
+                    if (touched.isEnabled) when (motion.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> touched.alpha = 0.55f
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.alpha = 1f
+                    }
+                    false
+                }
+            }
+            "text" -> (view as EditText).addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) = nativeEvent(id, s?.toString() ?: "", 0.0)
+            })
+            "submit" -> (view as EditText).setOnEditorActionListener { field, action, _ ->
+                if (action == EditorInfo.IME_ACTION_DONE) {
+                    hideKeyboard(field)
+                    nativeEvent(id, null, 0.0)
+                    true
+                } else false
+            }
+            "change" -> (view as Switch).setOnCheckedChangeListener { _, checked ->
+                nativeEvent(id, null, if (checked) 1.0 else 0.0)
+            }
+            "rows" -> (view as ListView).adapter = RowAdapter(view, id)
+            "select" -> (view as ListView).setOnItemClickListener { _, _, position, _ ->
+                nativeEvent(id, null, position.toDouble())
+            }
+            "value" -> note(view).valueId = id
+        }
+    }
+
+    private fun hideKeyboard(view: View) {
+        val keyboard = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        keyboard.hideSoftInputFromWindow(view.windowToken, 0)
+        view.clearFocus()
+    }
+
+    /** Feeds a ListView from Rust, reusing the row views Android hands back. */
+    private class RowAdapter(private val list: ListView, private val listId: Long) : BaseAdapter() {
+        override fun getCount(): Int = note(list).count
+        override fun getItem(position: Int): Any = position
+        override fun getItemId(position: Int): Long = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val rowId = convertView?.let { note(it).rowId } ?: 0L
+            // A new row is built by Rust; a reused one is only told its new position.
+            return nativeRow(listId, rowId, position) ?: convertView!!
+        }
+    }
+
+    // --- Actions ----------------------------------------------------------
+
+    @JvmStatic
+    fun act(name: String, view: View?, text: String?, number: Double) {
+        val activity = activity ?: return
+        when (name) {
+            "root" -> {
+                root.removeAllViews()
+                activeStack = (view as? StackView) ?: (view as? TabsView)?.selectedStack()
+                root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, if (fills(view!!)) MATCH_PARENT else WRAP_CONTENT))
+            }
+            "push" -> activeStack?.push(view!!, text ?: "", number.toLong())
+            "replace" -> activeStack?.replace(view!!, text ?: "", number.toLong())
+            "pop" -> activeStack?.pop()
+            "sheet" -> showSheet(activity, view!!, number.toLong())
+            "dismiss" -> sheets.lastOrNull()?.dismiss()
+            "alert" -> {
+                val (title, message) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                val dialog = AlertDialog.Builder(activity).setTitle(title).setMessage(message)
+                if (number != 0.0) {
+                    dialog.setNegativeButton(android.R.string.cancel, null)
+                    dialog.setPositiveButton(android.R.string.ok) { _, _ -> nativeEvent(number.toLong(), null, 0.0) }
+                } else {
+                    dialog.setPositiveButton(android.R.string.ok, null)
+                }
+                dialog.show()
+            }
+            "timeout" -> main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong())
+            "store" -> {
+                val (key, value) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                val editor = activity.getSharedPreferences("uxide", Context.MODE_PRIVATE).edit()
+                if (number != 0.0) editor.putString(key, value) else editor.remove(key)
+                editor.apply()
+            }
+            "open" -> try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(text)))
+            } catch (_: Throwable) {
+            }
+            "clipboard" -> (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                .setPrimaryClip(ClipData.newPlainText("", text))
+            "haptic" -> root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            "share" -> activity.startActivity(
+                Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null),
+            )
+            "focus" -> view?.postDelayed({
+                view.requestFocus()
+                (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
+            }, 250)
+            "relayout" -> (view as? BoxView)?.refit()
+            "activeStack" -> activeStack = (view as? TabsView)?.selectedStack()
+            "removed" -> note(view!!).removedId = number.toLong()
+            "palette" -> applyPalette(activity, text ?: "", number != 0.0)
+        }
+    }
+
+    @JvmStatic
+    fun ask(name: String, text: String?): String? = when (name) {
+        "storage" -> activity?.getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
+        "locale" -> Locale.getDefault().toLanguageTag()
+        "now" -> SystemClock.elapsedRealtime().toString()
+        else -> null
+    }
+
+    @JvmStatic
+    fun http(id: Long, method: String, url: String, headers: String, body: ByteArray?) {
+        Thread {
+            try {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                connection.requestMethod = method
+                connection.connectTimeout = 30_000
+                connection.readTimeout = 30_000
+                headers.lineSequence().forEach { line ->
+                    val split = line.indexOf(": ")
+                    if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
+                }
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.outputStream.use { it.write(body) }
+                }
+                val status = connection.responseCode
+                val bytes = (if (status >= 400) connection.errorStream else connection.inputStream)?.use { it.readBytes() }
+                main.post { nativeHttp(id, status, bytes ?: ByteArray(0), null) }
+            } catch (error: Throwable) {
+                main.post { nativeHttp(id, 0, null, error.message ?: "Could not reach the server") }
+            }
+        }.start()
+    }
+
+    private fun showSheet(activity: Activity, content: View, id: Long) {
+        val dialog = Dialog(activity)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val scroller = ScrollView(activity)
+        scroller.addView(content, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        dialog.setContentView(scroller)
+        dialog.window?.apply {
+            setGravity(Gravity.BOTTOM)
+            setLayout(MATCH_PARENT, WRAP_CONTENT)
+            val radius = px(16.0).toFloat()
+            setBackgroundDrawable(GradientDrawable().apply {
+                setColor(palette.background)
+                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+            })
+        }
+        dialog.setOnDismissListener {
+            sheets.remove(dialog)
+            if (id != 0L) nativeEvent(id, "removed", 0.0)
+        }
+        sheets.add(dialog)
+        dialog.show()
+    }
+
+    /** The colors of the parts Uxide draws itself: bars, tab bars, the window. */
+    private fun applyPalette(activity: Activity, colors: String, dark: Boolean) {
+        val values = colors.split(",").map { it.toLong().toInt() }
+        palette = Palette(values[0], values[1], values[2], values[3], values[4])
+        activity.window.decorView.setBackgroundColor(palette.background)
+        root.setBackgroundColor(palette.background)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            activity.window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        }
+        restyleChrome(root)
+    }
+
+    private fun restyleChrome(view: View) {
+        when (view) {
+            is StackView -> view.restyle()
+            is TabsView -> view.restyle()
+        }
+        if (view is ViewGroup) for (index in 0 until view.childCount) restyleChrome(view.getChildAt(index))
+    }
+
+    /** Whether a view wants all the height its parent has left. */
+    internal fun fills(view: View): Boolean = when (view) {
+        is ScrollView, is ListView, is StackView, is TabsView -> true
+        is BoxView -> view.fills
+        else -> false
+    }
+
+    internal fun screenRemoved(id: Long) {
+        if (id != 0L) nativeEvent(id, "removed", 0.0)
+    }
+}
+
+/** What Uxide remembers about a view. */
+internal class Note {
+    var background: Int? = null
+    var radius = 0f
+    var border = 0
+    var borderColor: Int? = null
+    var grow = 0f
+    var width: Int? = null
+    var height: Int? = null
+    var headers: String? = null
+    var family: String? = null
+    var weight = 400
+    var count = 0
+    var rowId = 0L
+    var valueId = 0L
+    var removedId = 0L
+}
+
+internal class Palette(
+    val background: Int = Color.WHITE,
+    val text: Int = Color.BLACK,
+    val secondary: Int = Color.GRAY,
+    val accent: Int = Color.BLUE,
+    val separator: Int = Color.LTGRAY,
+)
+
+/** A column or a row: Uxide's `View` and `Row`, and the body of `if`/`for`. */
+internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayout(context) {
+    private val horizontal get() = orientation == HORIZONTAL
+
+    /** 0 stretch, 1 start, 2 center, 3 end, across the direction. */
+    var align = 0
+        set(value) { field = value; refit() }
+
+    /** 0 start, 1 center, 2 end, 3 space between, along the direction. */
+    var justify = 0
+        set(value) { field = value; applyJustify() }
+
+    var gap = 0
+        set(value) {
+            field = value
+            dividerDrawable = GradientDrawable().apply { setSize(value, value) }
+            showDividers = if (value > 0) SHOW_DIVIDER_MIDDLE else SHOW_DIVIDER_NONE
+        }
+
+    /** Whether this box wants all the height its parent has left. */
+    var fills = false
+        private set
+
+    /** The body of an `if` or `for`: it continues its parent's arrangement. */
+    var region = false
+
+    init {
+        orientation = if (startsHorizontal) HORIZONTAL else VERTICAL
+    }
+
+    private fun applyJustify() {
+        val along = when (justify) {
+            1 -> if (horizontal) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+            2 -> if (horizontal) Gravity.END else Gravity.BOTTOM
+            else -> if (horizontal) Gravity.START else Gravity.TOP
+        }
+        gravity = along
+    }
+
+    fun addChild(child: View) {
+        // "Space between": a stretchy gap before every child but the first.
+        if (justify == 3 && childCount > 0) addView(Space(context), LayoutParams(0, 0, 1f))
+        if (child is BoxView && child.region) {
+            child.orientation = orientation
+            child.gap = gap
+            child.align = align
+        }
+        addView(child, paramsFor(child))
+        refit()
+    }
+
+    private fun paramsFor(child: View): LayoutParams {
+        val note = Bridge.note(child)
+        val grows = note.grow > 0f || (!horizontal && Bridge.fills(child))
+        val weight = if (note.grow > 0f) note.grow else if (grows) 1f else 0f
+        val across = when (align) {
+            1 -> if (horizontal) Gravity.TOP else Gravity.START
+            2 -> if (horizontal) Gravity.CENTER_VERTICAL else Gravity.CENTER_HORIZONTAL
+            3 -> if (horizontal) Gravity.BOTTOM else Gravity.END
+            else -> Gravity.NO_GRAVITY
+        }
+        val stretch = align == 0
+        val params = if (horizontal) {
+            LayoutParams(note.width ?: if (grows) 0 else WRAP_CONTENT, note.height ?: if (stretch) MATCH_PARENT else WRAP_CONTENT, weight)
+        } else {
+            LayoutParams(note.width ?: if (stretch) MATCH_PARENT else WRAP_CONTENT, note.height ?: if (grows) 0 else WRAP_CONTENT, weight)
+        }
+        // A fixed size never stretches.
+        if (horizontal && note.width != null || !horizontal && note.height != null) params.weight = 0f
+        if (across != Gravity.NO_GRAVITY) params.gravity = across
+        return params
+    }
+
+    /** Recomputes who takes the leftover space, here and in the boxes above. */
+    fun refit() {
+        var changed = false
+        var anyFills = false
+        for (index in 0 until childCount) {
+            val child = getChildAt(index)
+            if (child is Space) continue
+            if (!horizontal && Bridge.fills(child) || Bridge.note(child).grow > 0f) anyFills = anyFills || !horizontal
+            val wanted = paramsFor(child)
+            val current = child.layoutParams as LayoutParams
+            if (current.width != wanted.width || current.height != wanted.height || current.weight != wanted.weight || current.gravity != wanted.gravity) {
+                child.layoutParams = wanted
+                changed = true
+            }
+        }
+        // A column fills when something in it does; a row when a child of it does.
+        val nowFills = (0 until childCount).any { Bridge.fills(getChildAt(it)) }
+        if (nowFills != fills || changed) {
+            fills = nowFills
+            when (val above = parent) {
+                is BoxView -> above.refit()
+                is FrameLayout -> if (above.layoutParams != null && layoutParams is FrameLayout.LayoutParams) {
+                    layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, if (fills) MATCH_PARENT else WRAP_CONTENT)
+                }
+            }
+        }
+    }
+
+    override fun removeAllViews() {
+        super.removeAllViews()
+        refit()
+    }
+}
+
+/** An outline drawn from path data: `M x y L x y C x1 y1 x2 y2 x y Z`. */
+internal class IconView(context: Context) : View(context) {
+    private val outline = Path()
+    private var stroke = 2f
+    private var size = Bridge.px(24.0)
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    var color: Int = Color.BLACK
+        set(value) { field = value; invalidate() }
+
+    fun setSize(pixels: Int) {
+        size = pixels
+        requestLayout()
+    }
+
+    fun setOutline(data: String, strokeWidth: Double) {
+        stroke = strokeWidth.toFloat()
+        outline.reset()
+        val parts = data.split(" ").filter { it.isNotEmpty() }
+        var index = 0
+        fun next(): Float = parts[index++].toFloat()
+        while (index < parts.size) {
+            when (parts[index++]) {
+                "M" -> outline.moveTo(next(), next())
+                "L" -> outline.lineTo(next(), next())
+                "C" -> outline.cubicTo(next(), next(), next(), next(), next(), next())
+                "Z" -> outline.close()
+            }
+        }
+        invalidate()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(size, size)
+
+    override fun onDraw(canvas: Canvas) {
+        val scale = size / 24f
+        canvas.save()
+        canvas.scale(scale, scale)
+        paint.color = color
+        paint.strokeWidth = stroke
+        canvas.drawPath(outline, paint)
+        canvas.restore()
+    }
+}
+
+/** A stack of screens with a title bar and a back button: Uxide's `Stack`. */
+internal class StackView(context: Context, private val title: String, private val header: Boolean) : FrameLayout(context) {
+    private class Screen(val view: View, val bar: TextView?, val back: TextView?, val id: Long)
+
+    private val screens = ArrayList<Screen>()
+    val rootContent = BoxView(context, false)
+
+    init {
+        addScreen(rootContent, title, 0L, false)
+    }
+
+    private fun addScreen(content: View, title: String, id: Long, canGoBack: Boolean) {
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        var bar: TextView? = null
+        var back: TextView? = null
+        if (header) {
+            val row = FrameLayout(context)
+            bar = TextView(context).apply {
+                text = title
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            row.addView(bar, LayoutParams(MATCH_PARENT, Bridge.px(48.0)))
+            if (canGoBack) {
+                back = TextView(context).apply {
+                    text = "‹ Back"
+                    gravity = Gravity.CENTER_VERTICAL
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    setPadding(Bridge.px(12.0), 0, Bridge.px(12.0), 0)
+                    setOnClickListener { pop() }
+                }
+                row.addView(back, LayoutParams(WRAP_CONTENT, Bridge.px(48.0)))
+            }
+            column.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        val body = FrameLayout(context)
+        body.addView(content, LayoutParams(MATCH_PARENT, if (Bridge.fills(content)) MATCH_PARENT else WRAP_CONTENT))
+        column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        addView(column, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        screens.add(Screen(column, bar, back, id))
+        restyle()
+    }
+
+    fun push(content: View, title: String, id: Long) = addScreen(content, title, id, true)
+
+    fun replace(content: View, title: String, id: Long) {
+        val old = ArrayList(screens)
+        screens.clear()
+        removeAllViews()
+        addScreen(content, title, id, false)
+        old.forEach { Bridge.screenRemoved(it.id) }
+    }
+
+    /** Leaves the top screen. Returns false on the first screen. */
+    fun pop(): Boolean {
+        if (screens.size <= 1) return false
+        val top = screens.removeAt(screens.size - 1)
+        removeView(top.view)
+        Bridge.screenRemoved(top.id)
+        return true
+    }
+
+    fun restyle() {
+        val palette = Bridge.palette
+        screens.forEach { screen ->
+            screen.view.setBackgroundColor(palette.background)
+            screen.bar?.setTextColor(palette.text)
+            screen.back?.setTextColor(palette.accent)
+        }
+    }
+}
+
+/** One tab's page and what its button shows: Uxide's `Tab`. */
+internal class TabPage(context: Context, val title: String) : FrameLayout(context) {
+    val content = BoxView(context, false)
+    var stack: StackView? = null
+    val icon = IconView(context)
+    val badge = TextView(context)
+    val label = TextView(context)
+    val button = LinearLayout(context)
+
+    init {
+        addView(content, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        button.orientation = LinearLayout.VERTICAL
+        button.gravity = Gravity.CENTER
+        button.setPadding(0, Bridge.px(8.0), 0, Bridge.px(8.0))
+        val top = FrameLayout(context)
+        top.addView(icon, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        badge.setTextColor(Color.WHITE)
+        badge.gravity = Gravity.CENTER
+        badge.minWidth = Bridge.px(16.0)
+        badge.setPadding(Bridge.px(4.0), 0, Bridge.px(4.0), 0)
+        badge.background = GradientDrawable().apply { setColor(Color.rgb(255, 59, 48)); cornerRadius = Bridge.px(8.0).toFloat() }
+        badge.visibility = GONE
+        top.addView(badge, LayoutParams(WRAP_CONTENT, Bridge.px(16.0), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { leftMargin = Bridge.px(22.0) })
+        button.addView(top, LinearLayout.LayoutParams(Bridge.px(56.0), Bridge.px(26.0)))
+        label.text = title
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        button.addView(label, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+    }
+
+    fun setIcon(outline: String) = icon.setOutline(outline, 2.0)
+
+    fun setBadge(text: String) {
+        badge.text = text
+        badge.visibility = if (text.isEmpty()) GONE else VISIBLE
+    }
+}
+
+/** Pages with a bar of buttons under them: Uxide's `Tabs`. */
+internal class TabsView(context: Context) : LinearLayout(context) {
+    private val pages = FrameLayout(context)
+    private val line = View(context)
+    private val bar = LinearLayout(context)
+    private val tabs = ArrayList<TabPage>()
+    private var selected = 0
+
+    init {
+        orientation = VERTICAL
+        addView(pages, LayoutParams(MATCH_PARENT, 0, 1f))
+        addView(line, LayoutParams(MATCH_PARENT, 1))
+        bar.orientation = HORIZONTAL
+        addView(bar, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    fun addTab(tab: TabPage) {
+        val position = tabs.size
+        tabs.add(tab)
+        pages.addView(tab, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        bar.addView(tab.button, LayoutParams(0, WRAP_CONTENT, 1f))
+        tab.button.setOnClickListener { select(position) }
+        select(selected)
+    }
+
+    fun selectedStack(): StackView? = tabs.getOrNull(selected)?.stack
+
+    private fun select(position: Int) {
+        selected = position
+        tabs.forEachIndexed { index, tab -> tab.visibility = if (index == position) VISIBLE else GONE }
+        Bridge.act("activeStack", this, null, 0.0)
+        restyle()
+    }
+
+    fun restyle() {
+        val palette = Bridge.palette
+        setBackgroundColor(palette.background)
+        line.setBackgroundColor(palette.separator)
+        tabs.forEachIndexed { index, tab ->
+            val color = if (index == selected) palette.accent else palette.secondary
+            tab.label.setTextColor(color)
+            tab.icon.color = color
+        }
+    }
+}

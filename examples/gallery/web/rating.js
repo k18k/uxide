@@ -1,4 +1,4 @@
-// Five stars to tap, as a custom element. Kovar creates <gallery-rating>,
+// Five stars to tap, as a custom element. Uxide creates <gallery-rating>,
 // sets its `value` when the signal changes and listens for `input`.
 class Rating extends HTMLElement {
   #value = 0;

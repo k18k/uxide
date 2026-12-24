@@ -1,6 +1,6 @@
 # Examples
 
-Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `kovar.toml`, and native code only where the app brings its own.
+Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.toml`, and native code only where the app brings its own.
 
 | Example | What it shows |
 |---|---|

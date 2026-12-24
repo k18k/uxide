@@ -1,3 +1,3 @@
-# `cargo app run ios --watch` instead of the full `cargo run -p kovar-cli -- ...`.
+# `cargo app run ios --watch` instead of the full `cargo run -p uxide-cli -- ...`.
 [alias]
-app = "run --quiet --package kovar-cli --"
+app = "run --quiet --package uxide-cli --"

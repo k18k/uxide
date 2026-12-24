@@ -1,5 +1,5 @@
-use kovar::prelude::*;
 use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
 
 const API: &str = "https://openaccess-api.clevelandart.org/api/artworks/?cc0=1&has_image=1\
                    &fields=title,id,creators,creation_date,images,did_you_know,url";
@@ -407,21 +407,21 @@ fn Settings() -> impl IntoView {
             Text {
                 font_size: 13,
                 color: Color::SecondaryText,
-                "Open-access art from the Cleveland Museum of Art. Built with Kovar."
+                "Open-access art from the Cleveland Museum of Art. Built with Uxide."
             }
             Button { on_click: dismiss, "Done" }
         }
     }
 }
 
-#[kovar::main]
+#[uxide::main]
 fn main() {
-    kovar::launch(App);
+    uxide::launch(App);
 }
 
 #[cfg(test)]
 mod tests {
-    use kovar::headless::Headless;
+    use uxide::headless::Headless;
 
     use super::{API, App};
 

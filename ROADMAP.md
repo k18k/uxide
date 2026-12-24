@@ -1,6 +1,6 @@
 # Roadmap
 
-What Kovar has, what is partly there and what is missing. State of December 2026, version 0.1.
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.1.
 
 ## Principles
 
@@ -30,7 +30,7 @@ What Kovar has, what is partly there and what is missing. State of December 2026
 ### Elements
 
 - [x] `View`, `Row`, `ScrollView`, `Text`, `Button`, `Switch`, `Spinner`
-- [x] `Icon`, drawn from SVG path data, with a starter set in `kovar::icons`
+- [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
 - [~] `Image` from the network and from assets. No placeholder and no error handling.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
@@ -65,8 +65,8 @@ What Kovar has, what is partly there and what is missing. State of December 2026
 ### Developer experience
 
 - [x] Tests without a screen (`headless`)
-- [x] `kovar new`, `run`, `build`, `open`; several platforms at once
-- [x] Projects generated from `kovar.toml`; every icon size made from one image
+- [x] `uxide new`, `run`, `build`, `open`; several platforms at once
+- [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
 - [~] Hot reload that keeps state: a prototype in the iOS simulator. The README lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android; not tried on Android). On the web it stops the app after showing the message.
@@ -77,7 +77,7 @@ What Kovar has, what is partly there and what is missing. State of December 2026
 
 ### Production
 
-- [~] Release builds (`kovar build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
+- [~] Release builds (`uxide build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
 - [~] Accessibility: native controls are visible to screen readers. No audit and no dynamic text size.
 - [ ] Translations and right-to-left layout

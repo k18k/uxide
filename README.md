@@ -1,4 +1,4 @@
-# Kovar
+# Uxide
 
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
 
@@ -8,10 +8,10 @@ Write an app once, in Rust, and run it with each platform's own views: UIKit on 
 
 One source for all three: [examples/gallery](https://github.com/k18k/kovar-rust-native/tree/main/examples/gallery).
 
-Kovar is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/kovar-rust-native/blob/main/ROADMAP.md) lists what exists and what is still missing.
+Uxide is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/kovar-rust-native/blob/main/ROADMAP.md) lists what exists and what is still missing.
 
 ```rust
-use kovar::prelude::*;
+use uxide::prelude::*;
 
 #[component]
 fn App() -> impl IntoView {
@@ -30,9 +30,9 @@ fn App() -> impl IntoView {
     }
 }
 
-#[kovar::main]
+#[uxide::main]
 fn main() {
-    kovar::launch(App);
+    uxide::launch(App);
 }
 ```
 
@@ -41,38 +41,38 @@ fn main() {
 Install the command:
 
 ```bash
-cargo install --git https://github.com/k18k/kovar-rust-native kovar-cli
+cargo install --git https://github.com/k18k/kovar-rust-native uxide-cli
 ```
 
-From a checkout of this repository, `cargo install --path crates/kovar-cli` does the same.
+From a checkout of this repository, `cargo install --path crates/uxide-cli` does the same.
 
 Create an app:
 
 ```bash
-kovar new my-app
+uxide new my-app
 ```
 
 Inside `my-app`, run it on the platform you want:
 
 ```bash
-kovar run web --watch
+uxide run web --watch
 ```
 
 ```bash
-kovar run ios --hot
+uxide run ios --hot
 ```
 
 ```bash
-kovar run android --watch
+uxide run android --watch
 ```
 
 ```bash
-kovar run ios android web --watch
+uxide run ios android web --watch
 ```
 
-The last one runs every platform at once (`kovar run all` does the same); each output line says which platform it is about.
+The last one runs every platform at once (`uxide run all` does the same); each output line says which platform it is about.
 
-To try a finished app instead, run one of the [examples](https://github.com/k18k/kovar-rust-native/tree/main/examples) in a checkout of this repository. There, `cargo app` is the same command as `kovar`:
+To try a finished app instead, run one of the [examples](https://github.com/k18k/kovar-rust-native/tree/main/examples) in a checkout of this repository. There, `cargo app` is the same command as `uxide`:
 
 ```bash
 cd examples/gallery && cargo app run web
@@ -82,25 +82,25 @@ What you need installed:
 
 | Platform | Needs |
 |---|---|
-| Web | Nothing but Rust. No Node, no bundler: Kovar builds the site and serves it itself. |
+| Web | Nothing but Rust. No Node, no bundler: Uxide builds the site and serves it itself. |
 | iOS | A Mac with Xcode and an iOS simulator. |
 | Android | Android Studio with the NDK (SDK Tools > NDK) and an emulator or a connected device. |
 
-Kovar needs Rust 1.88 or newer, installed with [rustup](https://rustup.rs). Rust targets are added on first use. Development happens on a Mac; other systems are untested beyond the unit tests.
+Uxide needs Rust 1.88 or newer, installed with [rustup](https://rustup.rs). Rust targets are added on first use. Development happens on a Mac; other systems are untested beyond the unit tests.
 
 ## Your project is only Rust
 
-An app is a Cargo package with a `kovar.toml` next to `Cargo.toml`:
+An app is a Cargo package with a `uxide.toml` next to `Cargo.toml`:
 
 ```
 my-app/
   Cargo.toml
-  kovar.toml
+  uxide.toml
   assets/icon.png
   src/lib.rs
 ```
 
-There are no `ios/`, `android/` or `web/` folders to maintain. Kovar generates the Xcode project, the Gradle project and the web page from `kovar.toml` into `target/kovar/` on every run.
+There are no `ios/`, `android/` or `web/` folders to maintain. Uxide generates the Xcode project, the Gradle project and the web page from `uxide.toml` into `target/uxide/` on every run.
 
 ```toml
 [app]
@@ -137,23 +137,23 @@ head = "<meta name=\"description\" content=\"…\">"
 
 Only `[app]` with `name` and `id` is required. A misspelled key is an error, not silently ignored.
 
-From the single icon Kovar makes the iOS app icon, every Android launcher density including the adaptive icon, and the web favicon, touch icon and manifest icons.
+From the single icon Uxide makes the iOS app icon, every Android launcher density including the adaptive icon, and the web favicon, touch icon and manifest icons.
 
 To ship:
 
 ```bash
-kovar build web
+uxide build web
 ```
 
 ```bash
-kovar build ios
+uxide build ios
 ```
 
 ```bash
-kovar build android
+uxide build android
 ```
 
-`kovar open ios` and `kovar open android` open the generated project in Xcode or Android Studio for signing and uploading.
+`uxide open ios` and `uxide open android` open the generated project in Xcode or Android Studio for signing and uploading.
 
 ## How it works
 
@@ -212,7 +212,7 @@ fn Card(title: String, children: Children) -> impl IntoView {
 | Device | `open_url`, `share`, `copy_to_clipboard`, `haptic`, `locale`, `after`, `every` |
 | Text input | keyboards (email, number, phone, URL), autofill hints, secure entry, multiline, submit, autofocus |
 
-Any container takes `on_click`, so a card or a row can be tapped. `Icon` draws SVG path data (24×24, stroked), so icon sets like Lucide work by pasting the path; `kovar::icons` has a starter set.
+Any container takes `on_click`, so a card or a row can be tapped. `Icon` draws SVG path data (24×24, stroked), so icon sets like Lucide work by pasting the path; `uxide::icons` has a starter set.
 
 `List` reuses its rows on every platform: each row is built once around a signal holding the index it shows, and scrolling only sets that signal. Its cost does not grow with the number of items, so use it for anything long; `for` creates a view for every item.
 
@@ -283,7 +283,7 @@ It also reaches pushed screens, sheets, list rows and event handlers.
 
 ## Hot reload
 
-`kovar run ios --hot` loads a saved change into the running app in well under a second, without restarting it. Signals keep their values and you stay on the same tab.
+`uxide run ios --hot` loads a saved change into the running app in well under a second, without restarting it. Signals keep their values and you stay on the same tab.
 
 The framework is loaded once as a shared library and holds all state. Only the app's code is rebuilt and loaded again; its root component runs once more, and every signal created at the same place as before takes over the old value.
 
@@ -324,16 +324,16 @@ let native = native.android("com.example.myapp.Slider", move |view| { /* connect
 let native = native.web(move |document| { /* create and return an Element */ });
 ```
 
-On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/android/com/example/tour/Slider.kt)); Kovar copies those sources into the generated project.
+On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/android/com/example/tour/Slider.kt)); Uxide copies those sources into the generated project.
 
 ## This repository
 
 | Path | What it is |
 |---|---|
 | `examples/` | Complete apps: `gallery`, `weather` and `tour`, which shows most of the framework. |
-| `crates/kovar/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
-| `crates/kovar-macros/` | `view!`, `#[component]`, `#[kovar::main]`. |
-| `crates/kovar-cli/` | The `kovar` command and the templates of the generated platform projects. |
+| `crates/uxide/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
+| `crates/uxide-macros/` | `view!`, `#[component]`, `#[uxide::main]`. |
+| `crates/uxide-cli/` | The `uxide` command and the templates of the generated platform projects. |
 | `demo/` | Scripts for a hands-free screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
 
 ```bash

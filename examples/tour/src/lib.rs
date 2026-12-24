@@ -1,8 +1,8 @@
 //! A tour: most of the framework in one small app.
 //! Edit this file to change what it shows.
 
-use kovar::prelude::*;
 use serde::Deserialize;
+use uxide::prelude::*;
 
 const API: &str = "https://jsonplaceholder.typicode.com";
 
@@ -191,7 +191,7 @@ fn Account() -> impl IntoView {
                             padding: 24,
                             gap: 12,
                             Text { font_size: 20, weight: Weight::Semibold, "About this app" }
-                            Text { color: Color::SecondaryText, "A demo of Kovar: one Rust codebase, native views on every platform." }
+                            Text { color: Color::SecondaryText, "A demo of Uxide: one Rust codebase, native views on every platform." }
                             Button { on_click: dismiss, "Close" }
                         }
                     }),
@@ -311,8 +311,8 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
 
     #[cfg(target_os = "ios")]
     let native = native.ios(move |mtm| {
-        use kovar::ios::objc2::rc::Retained;
-        use kovar::ios::uikit::{UIControlEvents, UISlider};
+        use uxide::ios::objc2::rc::Retained;
+        use uxide::ios::uikit::{UIControlEvents, UISlider};
 
         let slider = UISlider::new(mtm);
         slider.setMinimumValue(min as f32);
@@ -322,7 +322,7 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
         effect(move || target.setValue_animated(value.get() as f32, false));
         // Slider -> signal.
         let source = slider.clone();
-        kovar::ios::on_event(&slider, UIControlEvents::ValueChanged, mtm, move || {
+        uxide::ios::on_event(&slider, UIControlEvents::ValueChanged, mtm, move || {
             value.set(f64::from(source.value()));
         });
         Retained::into_super(Retained::into_super(slider))
@@ -332,14 +332,14 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
     let native = native.android("com.example.tour.Slider", move |slider| {
         // The Kotlin class works with the position from 0 to 1.
         let target = slider.clone();
-        effect(move || kovar::android::set_value(&target, (value.get() - min) / (max - min)));
-        kovar::android::on_value(slider, move |position| value.set(min + position * (max - min)));
+        effect(move || uxide::android::set_value(&target, (value.get() - min) / (max - min)));
+        uxide::android::on_value(slider, move |position| value.set(min + position * (max - min)));
     });
 
     #[cfg(target_arch = "wasm32")]
     let native = native.web(move |document| {
-        use kovar::web::wasm_bindgen::JsCast;
-        use kovar::web::web_sys::HtmlInputElement;
+        use uxide::web::wasm_bindgen::JsCast;
+        use uxide::web::web_sys::HtmlInputElement;
 
         let slider: HtmlInputElement = document.create_element("input").unwrap().unchecked_into();
         slider.set_type("range");
@@ -351,7 +351,7 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
         effect(move || target.set_value(&value.get().to_string()));
         // Slider -> signal.
         let source = slider.clone();
-        kovar::web::listen(&slider, "input", move |_| {
+        uxide::web::listen(&slider, "input", move |_| {
             value.set(source.value().parse().unwrap_or(min));
         });
         slider.into()
@@ -362,15 +362,15 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
     native
 }
 
-#[kovar::main]
+#[uxide::main]
 fn main() {
-    kovar::launch(App);
+    uxide::launch(App);
 }
 
 #[cfg(test)]
 mod tests {
-    use kovar::headless::Headless;
-    use kovar::prelude::*;
+    use uxide::headless::Headless;
+    use uxide::prelude::*;
 
     use super::{API, Account, App, Counter, Posts};
 

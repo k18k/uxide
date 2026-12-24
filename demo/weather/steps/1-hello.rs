@@ -1,4 +1,4 @@
-use kovar::prelude::*;
+use uxide::prelude::*;
 
 #[component]
 fn App() -> impl IntoView {
@@ -19,14 +19,14 @@ fn App() -> impl IntoView {
     }
 }
 
-#[kovar::main]
+#[uxide::main]
 fn main() {
-    kovar::launch(App);
+    uxide::launch(App);
 }
 
 #[cfg(test)]
 mod tests {
-    use kovar::headless::Headless;
+    use uxide::headless::Headless;
 
     use super::App;
 

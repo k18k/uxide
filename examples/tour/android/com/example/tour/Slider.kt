@@ -2,10 +2,10 @@ package com.example.tour
 
 import android.content.Context
 import android.widget.SeekBar
-import dev.kovar.Bridge
+import dev.uxide.Bridge
 
 /**
- * The Android side of the app's `Slider` element. Kovar creates it by class
+ * The Android side of the app's `Slider` element. Uxide creates it by class
  * name, calls `setValue` when the signal changes, and receives what the user
  * picks through `Bridge.emit`. The value is the position from 0 to 1.
  */

@@ -1,4 +1,4 @@
-// Types the next step of a Kovar demo into the app's files, one character at
+// Types the next step of a Uxide demo into the app's files, one character at
 // a time, then saves them.
 //
 // A demo is a folder beside this one, named in ../.demo (JSON, for example
@@ -192,7 +192,7 @@ async function next() {
     const now = equal >= 0 ? equal : lastStep;
     const step = all[now + 1];
     if (!step) {
-      vscode.window.setStatusBarMessage("Kovar demo: that was the last step", 4000);
+      vscode.window.setStatusBarMessage("Uxide demo: that was the last step", 4000);
       return;
     }
     await vscode.commands.executeCommand("workbench.view.explorer");
@@ -204,7 +204,7 @@ async function next() {
     note(`saved ${step.name}`);
   } catch (error) {
     note(`failed: ${error.message}`);
-    vscode.window.showErrorMessage(`Kovar demo: ${error.message}`);
+    vscode.window.showErrorMessage(`Uxide demo: ${error.message}`);
   } finally {
     typing = false;
   }
@@ -220,7 +220,7 @@ async function runNextCommand() {
   commandsRun++;
   await vscode.commands.executeCommand("workbench.view.explorer");
   if (!terminal) {
-    terminal = vscode.window.createTerminal("kovar");
+    terminal = vscode.window.createTerminal("uxide");
     terminal.show(true);
     await pause(1500);
   }
@@ -236,7 +236,7 @@ async function runNextCommand() {
 async function reset() {
   // Also a terminal of an earlier take that the window brought back.
   for (const old of vscode.window.terminals) {
-    if (old.name === "kovar") old.dispose();
+    if (old.name === "uxide") old.dispose();
   }
   terminal = null;
   commandsRun = 0;
@@ -279,7 +279,7 @@ function activate(context) {
   // No welcome page either: it lists the projects opened lately.
   setTimeout(() => vscode.commands.executeCommand("workbench.action.closeAllEditors"), 1500);
   note(`ready in ${opened ? opened.uri.fsPath : "a window without a folder"}`);
-  context.subscriptions.push(vscode.commands.registerCommand("kovarDemo.next", next));
+  context.subscriptions.push(vscode.commands.registerCommand("uxideDemo.next", next));
 
   // A change of a trigger file starts its action.
   const stamp = (file) => {

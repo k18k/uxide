@@ -1,5 +1,5 @@
-use kovar::prelude::*;
 use serde::Deserialize;
+use uxide::prelude::*;
 
 const CITIES: [(&str, f64, f64); 6] = [
     ("Warsaw", 52.23, 21.01),
@@ -126,14 +126,14 @@ fn Details(temperature: f64, wind: f64) -> impl IntoView {
     }
 }
 
-#[kovar::main]
+#[uxide::main]
 fn main() {
-    kovar::launch(App);
+    uxide::launch(App);
 }
 
 #[cfg(test)]
 mod tests {
-    use kovar::headless::Headless;
+    use uxide::headless::Headless;
 
     use super::{App, forecast};
 

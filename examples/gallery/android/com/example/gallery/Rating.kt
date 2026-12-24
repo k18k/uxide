@@ -5,10 +5,10 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.widget.FrameLayout
 import android.widget.RatingBar
-import dev.kovar.Bridge
+import dev.uxide.Bridge
 
 /**
- * Five stars to tap: Android's own RatingBar. Kovar creates it by name,
+ * Five stars to tap: Android's own RatingBar. Uxide creates it by name,
  * calls `setValue` when the signal changes and hears about taps through
  * `Bridge.emit`.
  */

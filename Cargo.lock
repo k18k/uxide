@@ -148,8 +148,8 @@ dependencies = [
 name = "gallery"
 version = "0.1.0"
 dependencies = [
- "kovar",
  "serde",
+ "uxide",
 ]
 
 [[package]]
@@ -240,45 +240,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "kovar"
-version = "0.1.0"
-dependencies = [
- "block2",
- "jni",
- "js-sys",
- "kovar-macros",
- "objc2",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-foundation",
- "objc2-quartz-core",
- "objc2-ui-kit",
- "serde",
- "serde_json",
- "wasm-bindgen",
- "web-sys",
-]
-
-[[package]]
-name = "kovar-cli"
-version = "0.1.0"
-dependencies = [
- "image",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "kovar-macros"
-version = "0.1.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -740,8 +701,8 @@ checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 name = "tour"
 version = "0.1.0"
 dependencies = [
- "kovar",
  "serde",
+ "uxide",
 ]
 
 [[package]]
@@ -749,6 +710,45 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
+
+[[package]]
+name = "uxide"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "jni",
+ "js-sys",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+ "serde",
+ "serde_json",
+ "uxide-macros",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "uxide-cli"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "uxide-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
 
 [[package]]
 name = "walkdir"
@@ -808,8 +808,8 @@ dependencies = [
 name = "weather"
 version = "0.1.0"
 dependencies = [
- "kovar",
  "serde",
+ "uxide",
 ]
 
 [[package]]

@@ -5,16 +5,16 @@
 #   demo/record.sh <display number> [demo] [output.mp4]
 #
 # Put the four windows on that display first (VS Code from
-# `KOVAR_DEMO_PREPARE=1 demo/play.sh`, the iOS simulator, the Android
+# `UXIDE_DEMO_PREPARE=1 demo/play.sh`, the iOS simulator, the Android
 # emulator, a browser tab). The app that runs this needs macOS's Screen
-# Recording permission. KOVAR_DEMO_BROWSER names the browser to use, for
+# Recording permission. UXIDE_DEMO_BROWSER names the browser to use, for
 # example "Safari"; the default browser otherwise.
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
 display="${1:?which display to record: 1, 2, …}"
 name="${2:-gallery}"
-output="${3:-$here/kovar-$name.mp4}"
+output="${3:-$here/uxide-$name.mp4}"
 id="com.example.$(printf %s "$name" | tr -d -)"
 raw="${output%.*}-original.mov"
 adb="${ANDROID_HOME:-$HOME/Library/Android/sdk}/platform-tools/adb"
@@ -25,8 +25,8 @@ xcrun simctl terminate booted "$id" 2>/dev/null || true
 xcrun simctl uninstall booted "$id" 2>/dev/null || true
 "$adb" uninstall "$id" >/dev/null 2>&1 || true
 "$adb" shell input keyevent 3 || true
-if [ -n "${KOVAR_DEMO_BROWSER:-}" ]; then
-  open -a "$KOVAR_DEMO_BROWSER" "$here/waiting.html"
+if [ -n "${UXIDE_DEMO_BROWSER:-}" ]; then
+  open -a "$UXIDE_DEMO_BROWSER" "$here/waiting.html"
 else
   open "$here/waiting.html"
 fi
@@ -37,7 +37,7 @@ screencapture -v -x -D "$display" "$raw" &
 recorder=$!
 sleep 2
 
-BROWSER=none KOVAR_DEMO_TAPS=1 "$here/play.sh" "$name" || true
+BROWSER=none UXIDE_DEMO_TAPS=1 "$here/play.sh" "$name" || true
 
 sleep 2
 kill -INT "$recorder"
