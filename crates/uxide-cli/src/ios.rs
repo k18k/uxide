@@ -101,15 +101,36 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
     }
+    if !config.app.domains.is_empty() && config.ios.team.is_some() {
+        // Apple checks this right when signing, so it needs a team.
+        setting("CODE_SIGN_ENTITLEMENTS", "App.entitlements");
+        let domains: String = config
+            .app
+            .domains
+            .iter()
+            .map(|domain| format!("\t\t<string>applinks:{}</string>\n", xml(domain)))
+            .collect();
+        let entitlements = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n\
+             \t<key>com.apple.developer.associated-domains</key>\n\t<array>\n{domains}\t</array>\n</dict>\n</plist>\n"
+        );
+        write_if_changed(&folder.join("App.entitlements"), entitlements.as_bytes())?;
+    }
     for (key, value) in &config.ios.build_settings {
         setting(key, value);
     }
-    let mut info: String = config
-        .ios
-        .info
-        .iter()
-        .map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t")))
-        .collect();
+    let mut entries = config.ios.info.clone();
+    if let Some(scheme) = &config.app.scheme {
+        let mut kind = toml::Table::new();
+        kind.insert("CFBundleURLName".into(), config.app.id.clone().into());
+        kind.insert("CFBundleURLSchemes".into(), vec![scheme.clone()].into());
+        let kinds = entries.entry("CFBundleURLTypes".to_string()).or_insert_with(|| toml::Value::Array(Vec::new()));
+        if let toml::Value::Array(kinds) = kinds {
+            kinds.push(kind.into());
+        }
+    }
+    let mut info: String =
+        entries.iter().map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t"))).collect();
     // Fonts: files in `App/` are copied into the app; iOS loads the listed ones.
     let fonts = project.fonts()?;
     if !fonts.is_empty() {

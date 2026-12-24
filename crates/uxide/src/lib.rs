@@ -52,6 +52,7 @@ pub mod ios;
 mod platform;
 mod query;
 mod reactive;
+pub mod router;
 mod theme;
 mod view;
 #[cfg(target_arch = "wasm32")]
@@ -72,8 +73,9 @@ pub use query::{
     set_query_data,
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
+pub use router::{Route, RouteValue, address, go, routes};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
-pub use uxide_macros::{component, main, ux};
+pub use uxide_macros::{Route, component, main, ux};
 pub use view::{
     Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
     Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
@@ -84,11 +86,12 @@ pub use window::{WindowSize, set_window_size, wide, window_size};
 pub mod prelude {
     pub use crate::{
         Align, Button, Children, Color, ContentType, Icon, Image, IntoView, Justify, Keyboard, List, Load, Mode,
-        Native, QueryOptions, Request, Resource, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab, Tabs, Text,
-        TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss, effect,
-        every, fetch_json, fetch_json_with, haptic, http, icons, invalidate, locale, memo, mutation, open_url, pop,
-        provide_context, push, query, query_data, query_options, query_with, replace, set_query_data, set_theme,
-        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Native, QueryOptions, Request, Resource, Route, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab, Tabs,
+        Text, TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss,
+        effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo, mutation,
+        open_url, pop, provide_context, push, query, query_data, query_options, query_with, replace, routes,
+        set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context,
+        use_context, ux, wide, window_size,
     };
 }
 
@@ -1150,6 +1153,148 @@ mod tests {
         assert_eq!(app.texts(), ["932 narrow"]);
         app.resize(768, 1024);
         assert_eq!(app.texts(), ["768 wide"]);
+    }
+
+    #[derive(Route, Debug, Clone, PartialEq)]
+    enum Page {
+        #[route("/")]
+        Home,
+        #[route("/orders")]
+        Orders,
+        #[route("/orders/{id}")]
+        Order { id: u32 },
+        #[route("/orders/new")]
+        NewOrder,
+        #[route("/search/{text}?page={page}&exact={exact}")]
+        Search { text: String, page: Option<u32>, exact: bool },
+    }
+
+    #[test]
+    fn an_address_and_its_route_are_two_forms_of_the_same_thing() {
+        let search = Page::Search { text: "zażółć / 50%".into(), page: Some(2), exact: true };
+        for page in [Page::Home, Page::Orders, Page::Order { id: 7 }, Page::NewOrder, search] {
+            assert_eq!(Page::from_address(&page.address()), Some(page));
+        }
+        assert_eq!(Page::Order { id: 7 }.address(), "/orders/7");
+        assert_eq!(Page::from_address("/orders/"), Some(Page::Orders));
+        assert_eq!(
+            Page::from_address("/search/a%20b?exact=false#top"),
+            Some(Page::Search { text: "a b".into(), page: None, exact: false })
+        );
+        // Not a number, a missing value, an unknown address.
+        assert_eq!(Page::from_address("/orders/seven"), None);
+        assert_eq!(Page::from_address("/search/a"), None);
+        assert_eq!(Page::from_address("/nowhere"), None);
+    }
+
+    /// Two layouts that share the page and its addresses.
+    #[component]
+    fn Shop() -> impl IntoView {
+        let page = signal(0_usize);
+        routes(
+            move || if page.get() == 0 { Page::Home } else { Page::Orders },
+            move |target| match target {
+                Page::Home => page.set(0),
+                Page::Orders => page.set(1),
+                Page::Order { id } => {
+                    page.set(1);
+                    push("Order", move || ux! { Text { "Order {id}" } });
+                }
+                Page::NewOrder => sheet(|| ux! { Text { "New order" } }),
+                Page::Search { .. } => {}
+            },
+        );
+        ux! {
+            if wide() {
+                Row {
+                    Button { on_click: || go(Page::Orders), "Orders" }
+                    match page.get() {
+                        0 => { Stack { title: "Home", Text { "Home, wide" } } }
+                        _ => { Stack { title: "Orders", Text { "Orders, wide" } } }
+                    }
+                }
+            } else {
+                Tabs {
+                    selected: page,
+                    Tab { title: "Home", Stack { title: "Home", Text { "Home" } } }
+                    Tab { title: "Orders", Stack { title: "Orders", Text { "Orders" } } }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_link_opens_its_screen_and_going_back_restores_the_address() {
+        let app = Headless::mount(Shop);
+        assert_eq!(app.address(), "/");
+        assert!(app.open_link("https://example.com/orders/7"));
+        assert_eq!((app.address().as_str(), app.texts()), ("/orders/7", vec!["Order 7".to_string()]));
+        app.back();
+        assert_eq!(app.address(), "/orders");
+
+        assert!(app.open_link("shop://orders/8"));
+        assert_eq!(app.address(), "/orders/8");
+        assert!(!app.open_link("shop://nowhere"));
+        assert_eq!(app.address(), "/orders/8");
+    }
+
+    #[test]
+    fn going_to_the_address_under_the_open_screens_closes_them() {
+        let app = Headless::mount(Shop);
+        app.open_link("/orders/7");
+        app.open_link("/orders/8");
+        assert_eq!(app.pushed_titles().len(), 2);
+        go(Page::Orders);
+        assert!(app.pushed_titles().is_empty());
+        assert_eq!(app.address(), "/orders");
+    }
+
+    #[test]
+    fn a_sheet_can_have_an_address_and_a_link_closes_it() {
+        let app = Headless::mount(Shop);
+        go(Page::NewOrder);
+        assert_eq!((app.sheets(), app.address().as_str()), (1, "/orders/new"));
+        app.open_link("/orders");
+        assert_eq!((app.sheets(), app.address().as_str()), (0, "/orders"));
+    }
+
+    #[test]
+    fn moving_through_the_history_closes_and_opens_screens() {
+        let app = Headless::mount(Shop);
+        go(Page::Orders);
+        let list = crate::router::place();
+        go(Page::Order { id: 7 });
+        let order = crate::router::place();
+        go(Page::Home);
+
+        // The order is still open under the other tab.
+        crate::router::travel(&order);
+        assert_eq!(crate::router::place(), order);
+        crate::router::travel(&list);
+        assert_eq!((app.address().as_str(), app.pushed_titles().len()), ("/orders", 0));
+        // Forward: the screen is gone, so its address opens it again.
+        crate::router::travel(&order);
+        assert_eq!((app.address().as_str(), app.pushed_titles().len()), ("/orders/7", 1));
+    }
+
+    #[test]
+    fn a_property_named_like_its_value_is_written_once() {
+        #[component]
+        fn Sum(left: i32, right: i32) -> impl IntoView {
+            let text = (left + right).to_string();
+            ux! { Text { text } }
+        }
+        let (left, right) = (3, 4);
+        let app = Headless::mount(move || ux! { View { Sum { left, right } Sum { right, left: 1 } } });
+        assert_eq!(app.texts(), ["7", "5"]);
+    }
+
+    #[test]
+    fn a_button_can_go_to_an_address() {
+        let app = Headless::mount(Shop);
+        app.resize(1280, 800);
+        app.click("Orders");
+        assert_eq!((app.address().as_str(), app.texts()), ("/orders", vec!["Orders, wide".to_string()]));
     }
 
     #[test]

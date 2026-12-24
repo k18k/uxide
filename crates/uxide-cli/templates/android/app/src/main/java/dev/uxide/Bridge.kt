@@ -80,6 +80,7 @@ object Bridge {
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?
     @JvmStatic external fun nativeDark(dark: Boolean)
     @JvmStatic external fun nativeSize(width: Double, height: Double)
+    @JvmStatic external fun nativeLink(link: String)
 
     // --- Called by the activity ----------------------------------------
 
@@ -111,6 +112,12 @@ object Bridge {
         nativeDark(isDark(activity))
         reportSize(activity)
         nativeStart()
+    }
+
+    /** Opens a link that started the app or arrived while it runs. */
+    @JvmStatic
+    fun link(link: String?) {
+        if (!link.isNullOrEmpty()) nativeLink(link)
     }
 
     @JvmStatic
@@ -478,6 +485,7 @@ object Bridge {
             "push" -> activeStack?.push(view!!, text ?: "", number.toLong())
             "replace" -> activeStack?.replace(view!!, text ?: "", number.toLong())
             "pop" -> activeStack?.pop()
+            "popToRoot" -> while (activeStack?.pop() == true) Unit
             "sheet" -> showSheet(activity, view!!, number.toLong())
             "dismiss" -> sheets.lastOrNull()?.dismiss()
             "alert" -> {
@@ -688,7 +696,7 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
 
     private fun paramsFor(child: View): LayoutParams {
         val note = Bridge.note(child)
-        val grows = note.grow > 0f || (!horizontal && Bridge.fills(child))
+        val grows = note.grow > 0f || Bridge.fills(child)
         val weight = if (note.grow > 0f) note.grow else if (grows) 1f else 0f
         val across = when (align) {
             1 -> if (horizontal) Gravity.TOP else Gravity.START
@@ -884,6 +892,8 @@ internal class TabPage(context: Context, val title: String) : FrameLayout(contex
         button.orientation = LinearLayout.VERTICAL
         button.gravity = Gravity.CENTER
         button.setPadding(0, Bridge.px(8.0), 0, Bridge.px(8.0))
+        // A badge with two digits is wider than the icon's box.
+        button.clipChildren = false
         val top = FrameLayout(context)
         top.addView(icon, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
         badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
@@ -905,6 +915,8 @@ internal class TabPage(context: Context, val title: String) : FrameLayout(contex
         button.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         button.gravity = if (wide) Gravity.CENTER_VERTICAL else Gravity.CENTER
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (wide) 15f else 12f)
+        // Room for the badge between the icon and the label.
+        (label.layoutParams as LinearLayout.LayoutParams).marginStart = if (wide) Bridge.px(8.0) else 0
     }
 
     fun setIcon(outline: String) = icon.setOutline(outline, 2.0)

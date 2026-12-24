@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
+use crate::router;
 use crate::view::{IntoView, Node, Prop};
 use crate::window::set_window_size;
 
@@ -141,6 +142,11 @@ impl Platform for State {
         drop(popped);
     }
 
+    fn pop_to_root(&self) {
+        let popped = std::mem::take(&mut *self.pushed.borrow_mut());
+        drop(popped);
+    }
+
     fn replace(&self, title: String, build: BuildScreen) {
         let screen = Screen::new(title, build);
         let old = (self.root.borrow_mut().replace(screen), std::mem::take(&mut *self.pushed.borrow_mut()));
@@ -259,6 +265,17 @@ impl Headless {
         if let Some(screen) = sheets.last().or(pushed.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
+    }
+
+    /// Opens a link as another app would hand it over: `https://…/orders/7` or
+    /// `myapp://orders/7`. Returns whether the app has that address.
+    pub fn open_link(&self, link: &str) -> bool {
+        router::open_link(link)
+    }
+
+    /// The address of the screen shown now; empty without [`crate::routes`].
+    pub fn address(&self) -> String {
+        router::place().address
     }
 
     /// Changes the size of the window, in points. An app starts with the size

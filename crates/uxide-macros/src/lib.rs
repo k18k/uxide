@@ -8,6 +8,8 @@ use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{Block, Expr, FnArg, Ident, ItemFn, LitStr, Pat, Token, braced, parse_macro_input};
 
+mod route;
+
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
@@ -138,6 +140,10 @@ fn parse_items(content: ParseStream) -> syn::Result<Items> {
                 return Err(syn::Error::new(value.span(), format!("expected `,` after the value of `{prop}`")));
             }
             items.push(Item::Prop(prop, value));
+        } else if is_short_prop(content) {
+            // `Order { id }` is `Order { id: id }`.
+            let prop: Ident = content.parse()?;
+            items.push(Item::Prop(prop.clone(), syn::parse_quote!(#prop)));
         } else if content.peek(Ident) {
             items.push(Item::Element(content.parse()?));
         } else {
@@ -150,6 +156,14 @@ fn parse_items(content: ParseStream) -> syn::Result<Items> {
         let _ = content.parse::<Option<Token![,]>>()?;
     }
     Ok(items)
+}
+
+/// Whether a property follows that has the name of its value: a small letter
+/// first, and then a comma or the end.
+fn is_short_prop(content: ParseStream) -> bool {
+    let ahead = content.fork();
+    ahead.parse::<Ident>().is_ok_and(|name| name.to_string().starts_with(|first: char| first.is_lowercase()))
+        && (ahead.is_empty() || ahead.peek(Token![,]))
 }
 
 impl Parse for Element {
@@ -399,7 +413,8 @@ fn expand(element: &Element) -> TokenStream2 {
 /// }
 /// ```
 ///
-/// Inside an element: `name: value,` sets a property, a string is its text,
+/// Inside an element: `name: value,` sets a property (`name,` when the
+/// value has the same name), a string is its text,
 /// `Name { ... }` is a child, and `{ expression }` inserts any view. A text
 /// that mentions signals, like `"Counter: {count}"`, stays up to date by
 /// itself.
@@ -436,6 +451,28 @@ pub fn ux(input: TokenStream) -> TokenStream {
         Root::Element(element) => expand(&element).into(),
         Root::Changing(item) => node(&item).into(),
     }
+}
+
+/// Gives the variants of an enum an address each, for `uxide::routes`:
+///
+/// ```ignore
+/// #[derive(Route)]
+/// enum Page {
+///     #[route("/")]
+///     Home,
+///     #[route("/orders/{id}")]
+///     Order { id: u32 },
+///     #[route("/search?text={text}&page={page}")]
+///     Search { text: String, page: Option<u32> },
+/// }
+/// ```
+///
+/// Every `{name}` is a field of the variant: a number, a `bool`, a `char`, a
+/// `String` or a type of yours that implements `RouteValue`. After the `?` a
+/// field can be an `Option`, for a value that may be left out.
+#[proc_macro_derive(Route, attributes(route))]
+pub fn route(input: TokenStream) -> TokenStream {
+    route::derive(parse_macro_input!(input as syn::DeriveInput)).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 /// Marks a function as a component, so it can be used as an element in

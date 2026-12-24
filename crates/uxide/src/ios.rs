@@ -38,8 +38,8 @@ use objc2_core_foundation::{CGPoint, CGSize};
 use objc2_core_graphics::{CGLineCap, CGLineJoin};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath, NSInteger, NSLocale,
-    NSMutableURLRequest, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse,
-    NSURLSession, NSUserDefaults,
+    NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString,
+    NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
 };
 use objc2_ui_kit::{
     NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
@@ -483,6 +483,8 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     let reloading = APP_SCOPE.with_borrow(Option::is_some);
     if reloading {
         hot::begin();
+    } else {
+        receive_links();
     }
     let mut mounted = None;
     guard(|| {
@@ -513,6 +515,29 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     }
     ROOT.set(Some(controller.clone()));
     controller
+}
+
+/// Listens for the links that the Swift side passes on from the system.
+fn receive_links() {
+    let received = RcBlock::new(|notification: NonNull<NSNotification>| {
+        // SAFETY: the notification is valid for the duration of the call.
+        let link = unsafe { notification.as_ref() }.object().and_then(|link| link.downcast::<NSString>().ok());
+        if let Some(link) = link {
+            guard(|| {
+                crate::router::open_link(&link.to_string());
+            });
+        }
+    });
+    // SAFETY: the block is valid, and Swift posts on the main thread, where
+    // the block then runs. The center keeps it for as long as the app lives.
+    unsafe {
+        NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
+            Some(&text("UxideOpenLink")),
+            None,
+            None,
+            &received,
+        );
+    }
 }
 
 /// Mounts the component passed to [`crate::launch`] and returns its root
@@ -592,6 +617,12 @@ impl Platform for Ios {
     fn pop(&self) {
         if let Some(navigation) = self.navigation() {
             navigation.popViewControllerAnimated(true);
+        }
+    }
+
+    fn pop_to_root(&self) {
+        if let Some(navigation) = self.navigation() {
+            navigation.popToRootViewControllerAnimated(true);
         }
     }
 

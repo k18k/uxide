@@ -99,4 +99,85 @@ app.click("Delete");
 assert_eq!(app.dialogs(), ["Delete?: This cannot be undone."]);
 ```
 
-Addresses for screens, deep links and the browser's back button do not exist yet.
+## Addresses
+
+An address, such as `/orders/7`, opens a screen from a link, from the browser's address bar and from your own code. List them in an enum, and connect it with `routes` in the root component:
+
+```rust
+use uxide::prelude::*;
+
+#[derive(Route)]
+enum Page {
+    #[route("/")]
+    Home,
+    #[route("/orders")]
+    Orders,
+    #[route("/orders/{id}")]
+    Order { id: u32 },
+}
+
+#[component]
+fn App() -> impl IntoView {
+    let tab = signal(0_usize);
+    routes(
+        // Which address is shown while no screen is pushed.
+        move || if tab.get() == 0 { Page::Home } else { Page::Orders },
+        // How to open an address.
+        move |page| match page {
+            Page::Home => tab.set(0),
+            Page::Orders => tab.set(1),
+            Page::Order { id } => {
+                tab.set(1);
+                push("Order", move || ux! { Order { id } });
+            }
+        },
+    );
+
+    ux! {
+        Tabs {
+            selected: tab,
+            Tab { title: "Home", icon: icons::HOME, Stack { title: "Home", Home {} } }
+            Tab { title: "Orders", icon: icons::LIST, Stack { title: "Orders", Text { "All orders" } } }
+        }
+    }
+}
+
+#[component]
+fn Home() -> impl IntoView {
+    ux! { View { Button { on_click: || go(Page::Order { id: 7 }), "Newest order" } } }
+}
+
+#[component]
+fn Order(id: u32) -> impl IntoView {
+    ux! { Text { "Order {id}" } }
+}
+
+let app = uxide::headless::Headless::mount(App);
+app.click("Newest order");
+assert_eq!((app.address().as_str(), app.texts()), ("/orders/7", vec!["Order 7".to_string()]));
+app.back();
+assert_eq!(app.address(), "/orders");
+assert!(app.open_link("https://example.com/orders/8"));
+assert_eq!(app.texts(), ["Order 8"]);
+```
+
+- The compiler checks every link: `go(Page::Order { id: 7 })` cannot name a screen that does not exist, and `match` reminds you to open each one.
+- A `{field}` is a number, a `bool`, a `char`, a `String`, or a type of yours that implements `RouteValue`. After a `?` it may be left out: `#[route("/search?text={text}&page={page}")]` with `page: Option<u32>`.
+- `go` to the address under the open screens closes them. `uxide::address()` is the current address, and it is reactive.
+- It works the same with [two layouts](wide.md): both share the signal, and the open screen stays when the layout changes.
+
+### In the browser
+
+The address bar follows the app. "Back" closes the top screen or sheet, or returns to the previous tab; "forward" opens it again. This also works in an app without `routes`, only with no addresses.
+
+The host must answer every unknown address with `index.html`; most have a setting for single-page apps. `uxide build web` also writes a `404.html` for hosts that show that file instead. If the site is in a folder, set [`web.base`](../reference/config.md).
+
+### Links on phones
+
+```toml
+[app]
+scheme = "myapp"              # myapp://orders/7
+domains = ["example.com"]     # https://example.com/orders/7
+```
+
+A scheme of your own works at once. For a domain, the systems check that it is yours: Android looks for `/.well-known/assetlinks.json` on it and iOS for `/.well-known/apple-app-site-association`, which you upload yourself. On iOS a domain also needs `ios.team`.

@@ -56,6 +56,11 @@ pub struct App {
     pub build: u32,
     /// One square image; every icon size is made from it.
     pub icon: Option<PathBuf>,
+    /// The app's own link scheme: `notes` for `notes://...`.
+    pub scheme: Option<String>,
+    /// Domains whose links open in the app instead of the browser.
+    #[serde(default)]
+    pub domains: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,6 +100,8 @@ pub struct Web {
     pub theme_color: Option<String>,
     /// The page's language code.
     pub lang: Option<String>,
+    /// The folder the site is served from; `/` by default.
+    pub base: Option<String>,
     /// The widest the app gets, in pixels; it is centered in a wider window.
     pub max_width: Option<u32>,
     /// Extra HTML for `<head>`, such as analytics or meta tags.
@@ -259,6 +266,26 @@ impl Config {
                 "uxide.toml: `app.id = \"{id}\"` is not a valid id. Use at least two parts of letters, digits and \
                  underscores, each starting with a letter, like `com.example.notes`."
             ));
+        }
+        if let Some(scheme) = &self.app.scheme {
+            let valid = scheme.starts_with(|c: char| c.is_ascii_lowercase())
+                && scheme.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "+.-".contains(c));
+            if !valid || matches!(scheme.as_str(), "http" | "https") {
+                return Err(format!(
+                    "uxide.toml: `app.scheme = \"{scheme}\"` is not a scheme of your own. Use small letters and digits, \
+                     like `notes`, for links like `notes://...`."
+                ));
+            }
+        }
+        if let Some(domain) =
+            self.app.domains.iter().find(|domain| domain.contains(['/', ':']) || !domain.contains('.'))
+        {
+            return Err(format!("uxide.toml: `{domain}` in `app.domains` is not a plain domain, like `example.com`"));
+        }
+        if let Some(base) = &self.web.base
+            && !(base.starts_with('/') && base.ends_with('/'))
+        {
+            return Err(format!("uxide.toml: `web.base = \"{base}\"` must start and end with `/`, like `/app/`"));
         }
         if self.app.name.trim().is_empty() {
             return Err("uxide.toml: `app.name` is empty".to_string());

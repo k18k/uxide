@@ -9,6 +9,8 @@ id = "com.example.myapp"       # bundle id and application id
 version = "1.0.0"
 build = 1                      # grows with every upload to a store
 icon = "assets/icon.png"       # one square image; every size is made from it
+scheme = "myapp"               # links like myapp://orders/7
+domains = ["example.com"]      # links like https://example.com/orders/7
 
 [[font]]                       # one block for each file
 family = "Inter"
@@ -32,6 +34,7 @@ dependencies = ["androidx.camera:camera-core:1.4.0"]
 title = "My App"
 theme_color = "#ffffff"
 lang = "en"
+base = "/"
 max_width = 640
 head = '<meta name="description" content="…">'
 ```
@@ -45,6 +48,8 @@ head = '<meta name="description" content="…">'
 | `version` | `"1.0.0"` | The version people see |
 | `build` | `1` | A number that must grow with every upload |
 | `icon` | a default icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
+| `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
+| `domains` | none | Domains whose links open in the app |
 
 ## [[font]]
 
@@ -78,5 +83,6 @@ head = '<meta name="description" content="…">'
 | `title` | the app's name | The title of the page |
 | `theme_color` | `"#ffffff"` | The color of the browser's toolbar |
 | `lang` | `"en"` | The language code of the page |
+| `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
 | `head` | | Extra HTML for `<head>` |

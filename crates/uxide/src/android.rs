@@ -303,6 +303,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
                 native("nativeRow", "(JJI)Landroid/view/View;", native_row as *mut c_void),
                 native("nativeDark", "(Z)V", native_dark as *mut c_void),
                 native("nativeSize", "(DD)V", native_size as *mut c_void),
+                native("nativeLink", "(Ljava/lang/String;)V", native_link as *mut c_void),
             ],
         )?;
         let _ = BRIDGE.set(env.new_global_ref(class)?);
@@ -360,6 +361,13 @@ extern "system" fn native_http(
 
 extern "system" fn native_dark(_env: JNIEnv, _class: JClass, is_dark: jboolean) {
     guard(|| system_dark().set(is_dark != 0));
+}
+
+extern "system" fn native_link(mut env: JNIEnv, _class: JClass, link: JString) {
+    let link = env.get_string(&link).map(String::from).unwrap_or_default();
+    guard(|| {
+        crate::router::open_link(&link);
+    });
 }
 
 extern "system" fn native_size(_env: JNIEnv, _class: JClass, width: jdouble, height: jdouble) {
@@ -612,6 +620,10 @@ impl Platform for Android {
 
     fn pop(&self) {
         act("pop", None, None, 0.0);
+    }
+
+    fn pop_to_root(&self) {
+        act("popToRoot", None, None, 0.0);
     }
 
     fn replace(&self, title: String, build: BuildScreen) {

@@ -48,6 +48,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `back()` | Presses the back button |
 | `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
 | `answer_dialog(true)` | Confirms a dialog |
+| `open_link("/orders/7")`, `address()` | Opens a link; where the user is |
 | `resize(1280, 800)` | Changes the window; an app starts as a phone, 390 by 844 |
 | `advance(1_000)` | Lets time pass, so that timers fire |
 

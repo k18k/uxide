@@ -1,0 +1,441 @@
+//! Addresses for screens: `/orders/7` opens the same screen from a link, from
+//! the browser's address bar and from the app's own code.
+//!
+//! ```
+//! use uxide::headless::Headless;
+//! use uxide::prelude::*;
+//!
+//! #[derive(Route)]
+//! enum Page {
+//!     #[route("/")]
+//!     Home,
+//!     #[route("/orders/{id}")]
+//!     Order { id: u32 },
+//! }
+//!
+//! #[component]
+//! fn App() -> impl IntoView {
+//!     routes(
+//!         || Page::Home,
+//!         |page| match page {
+//!             Page::Home => {}
+//!             Page::Order { id } => push("Order", move || ux! { Text { "Order {id}" } }),
+//!         },
+//!     );
+//!     ux! { Stack { title: "Home", Text { "Home" } } }
+//! }
+//!
+//! let app = Headless::mount(App);
+//! app.open_link("https://example.com/orders/7");
+//! assert_eq!(app.texts(), ["Order 7"]);
+//! assert_eq!(app.address(), "/orders/7");
+//! app.back();
+//! assert_eq!(app.address(), "/");
+//! ```
+//!
+//! A backend tells the router about links ([`open_link`]) and, on the web,
+//! about moves through the browser's history ([`travel`]). The router tells
+//! the backend when the user is somewhere else ([`Place`]).
+
+use std::cell::{OnceCell, RefCell};
+use std::fmt;
+use std::rc::Rc;
+
+use crate::context::Context;
+use crate::platform::platform;
+use crate::reactive::{Signal, effect, on_cleanup, permanent_signal, untrack};
+
+/// The screens of an app that have an address. Derive it on an enum:
+/// `#[route("/orders/{id}")]` gives a variant its address.
+pub trait Route: Sized + 'static {
+    /// The route an address stands for, or `None` if there is none.
+    fn from_address(address: &str) -> Option<Self>;
+    /// The address of this route, starting with `/`.
+    fn address(&self) -> String;
+}
+
+/// A value that can be a part of an address.
+pub trait RouteValue: Sized {
+    fn read(text: &str) -> Option<Self>;
+    fn write(&self) -> String;
+}
+
+macro_rules! route_values {
+    ($($kind:ty),*) => {
+        $(impl RouteValue for $kind {
+            fn read(text: &str) -> Option<Self> {
+                text.parse().ok()
+            }
+
+            fn write(&self) -> String {
+                self.to_string()
+            }
+        })*
+    };
+}
+route_values!(u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64, bool, char, String);
+
+/// An address taken apart. Used by the code `#[derive(Route)]` generates.
+#[doc(hidden)]
+#[derive(Debug, Default, PartialEq)]
+pub struct Address {
+    parts: Vec<String>,
+    query: Vec<(String, String)>,
+}
+
+impl Address {
+    pub fn parse(address: &str) -> Address {
+        let address = address.split('#').next().unwrap_or_default();
+        let (path, query) = address.split_once('?').unwrap_or((address, ""));
+        Address {
+            parts: path.split('/').filter(|part| !part.is_empty()).map(|part| decode(part, false)).collect(),
+            query: query
+                .split('&')
+                .filter(|pair| !pair.is_empty())
+                .map(|pair| {
+                    let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
+                    (decode(name, true), decode(value, true))
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether the path has these parts; `None` stands for any part.
+    pub fn matches(&self, pattern: &[Option<&str>]) -> bool {
+        self.parts.len() == pattern.len()
+            && self.parts.iter().zip(pattern).all(|(part, wanted)| wanted.is_none_or(|wanted| wanted == part))
+    }
+
+    pub fn part<T: RouteValue>(&self, index: usize) -> Option<T> {
+        T::read(self.parts.get(index)?)
+    }
+
+    pub fn query<T: RouteValue>(&self, name: &str) -> Option<T> {
+        self.query.iter().find(|(own, _)| own == name).and_then(|(_, value)| T::read(value))
+    }
+
+    pub fn with(mut self, part: impl RouteValue) -> Self {
+        self.parts.push(part.write());
+        self
+    }
+
+    pub fn add_query<T: RouteValue>(mut self, name: &str, value: Option<&T>) -> Self {
+        if let Some(value) = value {
+            self.query.push((name.to_string(), value.write()));
+        }
+        self
+    }
+}
+
+impl fmt::Display for Address {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.parts.is_empty() {
+            f.write_str("/")?;
+        }
+        for part in &self.parts {
+            write!(f, "/{}", encode(part))?;
+        }
+        for (index, (name, value)) in self.query.iter().enumerate() {
+            write!(f, "{}{}={}", if index == 0 { '?' } else { '&' }, encode(name), encode(value))?;
+        }
+        Ok(())
+    }
+}
+
+/// Writes everything but plain letters, digits and `-._~` as `%41`.
+fn encode(text: &str) -> String {
+    let mut encoded = String::new();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+fn decode(text: &str, in_query: bool) -> String {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let hex = bytes
+            .get(index + 1..index + 3)
+            .filter(|_| bytes[index] == b'%')
+            .and_then(|hex| u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok());
+        match hex {
+            Some(byte) => {
+                decoded.push(byte);
+                index += 3;
+            }
+            None => {
+                decoded.push(if in_query && bytes[index] == b'+' { b' ' } else { bytes[index] });
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
+/// Where the user is: what the browser's history remembers.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Place {
+    /// The address of the top screen, or empty in an app without [`routes`].
+    pub address: String,
+    /// The address under the screens that were pushed: a tab, say.
+    pub base: String,
+    /// The screens and sheets on top of it.
+    pub screens: Vec<u64>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Kind {
+    /// Opened with `push`.
+    Pushed,
+    /// Opened with `replace`: there is no way back from it.
+    Replaced,
+    Sheet,
+}
+
+struct Open {
+    id: u64,
+    kind: Kind,
+    /// The address under it when it was opened.
+    base: String,
+    address: Option<String>,
+}
+
+/// Opens an address and returns it as the app writes it; `None` if the app
+/// has no such address.
+type OpenAddress = Rc<dyn Fn(&str) -> Option<String>>;
+
+#[derive(Default)]
+struct Router {
+    last_id: u64,
+    screens: Vec<Open>,
+    base: String,
+    /// The app's own function, and an id that tells whose it is.
+    open: Option<(u64, OpenAddress)>,
+    /// Above zero while several steps make up one move.
+    paused: usize,
+}
+
+thread_local! {
+    static ROUTER: RefCell<Router> = RefCell::new(Router::default());
+    static ADDRESS: OnceCell<Signal<String>> = const { OnceCell::new() };
+}
+
+fn address_signal() -> Signal<String> {
+    ADDRESS.with(|cell| *cell.get_or_init(|| permanent_signal(String::new())))
+}
+
+impl Router {
+    fn fresh_id(&mut self) -> u64 {
+        self.last_id += 1;
+        self.last_id
+    }
+
+    fn place(&self) -> Place {
+        let here = |screen: &&Open| screen.kind == Kind::Sheet || screen.base == self.base;
+        let address = self.screens.iter().rev().filter(here).find_map(|screen| screen.address.clone());
+        Place {
+            address: address.unwrap_or_else(|| self.base.clone()),
+            base: self.base.clone(),
+            screens: self
+                .screens
+                .iter()
+                .filter(here)
+                .filter(|screen| screen.kind != Kind::Replaced)
+                .map(|screen| screen.id)
+                .collect(),
+        }
+    }
+}
+
+/// Where the user is now.
+pub fn place() -> Place {
+    ROUTER.with_borrow(Router::place)
+}
+
+/// The address of the screen the user sees, like `/orders/7`. Reactive. It is
+/// empty in an app that does not call [`routes`].
+pub fn address() -> String {
+    address_signal().get()
+}
+
+/// Forgets the previous app. Called when a backend starts.
+pub(crate) fn reset() {
+    ROUTER.with_borrow_mut(|router| *router = Router { last_id: router.last_id, ..Router::default() });
+    address_signal().set(String::new());
+}
+
+/// Tells whoever shows the address that it may be another one.
+fn changed() {
+    let (place, paused) = ROUTER.with_borrow(|router| (router.place(), router.paused > 0));
+    if address_signal().get_untracked() != place.address {
+        address_signal().set(place.address.clone());
+    }
+    if !paused {
+        platform().place_changed(&place);
+    }
+}
+
+/// Runs a move made of several steps and reports it once.
+fn as_one_move<R>(run: impl FnOnce() -> R) -> R {
+    /// Ends the pause also when app code panics.
+    struct Pause;
+    impl Drop for Pause {
+        fn drop(&mut self) {
+            ROUTER.with_borrow_mut(|router| router.paused -= 1);
+        }
+    }
+    ROUTER.with_borrow_mut(|router| router.paused += 1);
+    let pause = Pause;
+    let result = run();
+    drop(pause);
+    changed();
+    result
+}
+
+/// Notes that the screen being built is open, until it is removed.
+pub(crate) fn opened(kind: Kind) {
+    let id = ROUTER.with_borrow_mut(|router| {
+        let id = router.fresh_id();
+        router.screens.push(Open { id, kind, base: router.base.clone(), address: None });
+        id
+    });
+    on_cleanup(move || {
+        ROUTER.with_borrow_mut(|router| router.screens.retain(|screen| screen.id != id));
+        changed();
+    });
+    changed();
+}
+
+/// Gives the app's screens addresses. Call it in the root component, once.
+///
+/// - `current` says which route is shown while no screen is pushed: the
+///   selected tab, or the page a sidebar chose. It is reactive.
+/// - `open` shows a route: it changes those same signals, and calls [`crate::push`]
+///   for a screen on top. It runs for [`go`], for links from other apps and
+///   for what is typed into the browser's address bar.
+pub fn routes<R: Route>(current: impl Fn() -> R + 'static, open: impl Fn(R) + 'static) {
+    let context = Context::current();
+    let open: OpenAddress = Rc::new(move |address| {
+        let route = R::from_address(address)?;
+        let address = route.address();
+        context.run(|| untrack(|| open(route)));
+        Some(address)
+    });
+    let owner = ROUTER.with_borrow_mut(|router| {
+        let owner = router.fresh_id();
+        router.open = Some((owner, open));
+        owner
+    });
+    on_cleanup(move || {
+        ROUTER.with_borrow_mut(|router| {
+            // After a hot reload the new version of the app is already here.
+            router.open.take_if(|(own, _)| *own == owner);
+        });
+    });
+    effect(move || {
+        let base = current().address();
+        let same = ROUTER.with_borrow_mut(|router| std::mem::replace(&mut router.base, base.clone()) == base);
+        if !same {
+            changed();
+        }
+    });
+}
+
+/// Runs the app's `open`; the last screen it opened gets the address.
+/// Returns how many it opened, or `None` for an address the app does not have.
+fn show(address: &str) -> Option<usize> {
+    let (open, last_id) =
+        ROUTER.with_borrow(|router| (router.open.as_ref().map(|(_, open)| open.clone()), router.last_id));
+    let address = open?(address)?;
+    Some(ROUTER.with_borrow_mut(|router| {
+        let mut new: Vec<_> = router.screens.iter_mut().filter(|screen| screen.id > last_id).collect();
+        if let Some(top) = new.last_mut() {
+            top.address = Some(address);
+        }
+        new.len()
+    }))
+}
+
+/// Opens a route, as a link to its address would.
+pub fn go(route: impl Route) {
+    open_address(&route.address());
+}
+
+/// Opens an address. Returns whether the app has it.
+pub fn open_address(address: &str) -> bool {
+    as_one_move(|| {
+        let opened = show(address);
+        if opened == Some(0) && !place().screens.is_empty() {
+            // The address is what lies under the pushed screens.
+            platform().pop_to_root();
+        }
+        opened.is_some()
+    })
+}
+
+/// Opens a link that another app or the system handed over: an address on the
+/// web, or one with the app's own scheme, like `myapp://orders/7`.
+pub fn open_link(link: &str) -> bool {
+    let address = match link.split_once("://") {
+        Some(("http" | "https", rest)) => match rest.find(['/', '?']) {
+            Some(start) => rest[start..].to_string(),
+            None => "/".to_string(),
+        },
+        Some((_, rest)) => format!("/{rest}"),
+        None => link.to_string(),
+    };
+    as_one_move(|| {
+        let sheets = ROUTER.with_borrow(|router| router.screens.iter().filter(|open| open.kind == Kind::Sheet).count());
+        for _ in 0..sheets {
+            platform().dismiss_sheet();
+        }
+        open_address(&address)
+    })
+}
+
+/// Goes to a place the user has been to: a move through the browser's history.
+pub fn travel(to: &Place) {
+    as_one_move(|| {
+        if place().base != to.base {
+            show(&to.base);
+        }
+        while let Some(top) = place().screens.last().copied()
+            && !to.screens.contains(&top)
+        {
+            let sheet = ROUTER
+                .with_borrow(|router| router.screens.iter().any(|open| open.id == top && open.kind == Kind::Sheet));
+            if sheet {
+                platform().dismiss_sheet();
+            } else {
+                platform().pop();
+            }
+            if place().screens.last() == Some(&top) {
+                break;
+            }
+        }
+        if place().address != to.address {
+            show(&to.address);
+        }
+    });
+}
+
+/// Runs a change that may replace the app's whole layout, and with it the
+/// screens that were open; the one the user was looking at opens again.
+pub(crate) fn keep_address(change: impl FnOnce()) {
+    if ROUTER.with_borrow(|router| router.open.is_none()) {
+        return change();
+    }
+    as_one_move(|| {
+        let before = place().address;
+        change();
+        if place().address != before {
+            show(&before);
+        }
+    });
+}

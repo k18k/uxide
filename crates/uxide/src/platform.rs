@@ -12,7 +12,9 @@ use std::sync::Once;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::context::Context;
 use crate::reactive::{Signal, effect, reset_observer, signal};
+use crate::router::{self, Kind, Place};
 use crate::view::{IntoView, Node};
 
 /// The answer to an HTTP request.
@@ -116,6 +118,11 @@ pub trait Platform {
     fn pop(&self);
     /// Replaces every screen of the current stack with one new screen.
     fn replace(&self, title: String, build: BuildScreen);
+    /// Leaves every pushed screen of the current stack.
+    fn pop_to_root(&self);
+    /// The user is at another address or has another number of screens to go
+    /// back from. The web writes it into the browser's history.
+    fn place_changed(&self, _place: &Place) {}
     /// Shows content in a sheet that slides up over the screen.
     fn sheet(&self, build: BuildScreen);
     /// Closes the topmost sheet.
@@ -161,10 +168,14 @@ thread_local! {
 
 /// Installs the backend. Called by a backend before it mounts the app.
 pub fn set_platform(platform: Rc<dyn Platform>) {
+    let same = PLATFORM.with_borrow(|current| current.as_ref().is_some_and(|current| Rc::ptr_eq(current, &platform)));
     PLATFORM.set(Some(platform));
+    if !same {
+        router::reset();
+    }
 }
 
-fn platform() -> Rc<dyn Platform> {
+pub(crate) fn platform() -> Rc<dyn Platform> {
     PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }
 
@@ -189,11 +200,18 @@ pub fn guard(run: impl FnOnce()) {
     }
 }
 
+fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOnce() -> V + 'static) -> BuildScreen {
+    Box::new(move || {
+        router::opened(kind);
+        context.run(|| build().into_view())
+    })
+}
+
 /// Shows a new screen on top of the current [`crate::Stack`], with a back
 /// button. `build` runs once, when the screen appears.
 pub fn push<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
-    let context = crate::context::Context::current();
-    platform().push(title.into(), Box::new(move || context.run(|| build().into_view())));
+    let context = Context::current();
+    platform().push(title.into(), screen(Kind::Pushed, context, build));
 }
 
 /// Goes back to the previous screen.
@@ -204,16 +222,16 @@ pub fn pop() {
 /// Replaces every screen of the current [`crate::Stack`] with a new one, with
 /// no way back: for moving from sign-in to the app, or the other way.
 pub fn replace<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
-    let context = crate::context::Context::current();
-    platform().replace(title.into(), Box::new(move || context.run(|| build().into_view())));
+    let context = Context::current();
+    platform().replace(title.into(), screen(Kind::Replaced, context, build));
 }
 
 /// Shows content in a sheet that slides up from the bottom, over the current
 /// screen. It is as tall as its content needs, scrolls when that is more
 /// than the screen, and closes when swiped down or with [`dismiss`].
 pub fn sheet<V: IntoView>(build: impl FnOnce() -> V + 'static) {
-    let context = crate::context::Context::current();
-    platform().sheet(Box::new(move || context.run(|| build().into_view())));
+    let context = Context::current();
+    platform().sheet(screen(Kind::Sheet, context, build));
 }
 
 /// Closes the topmost sheet.
@@ -223,7 +241,7 @@ pub fn dismiss() {
 
 /// Calls `run` once after `milliseconds`.
 pub fn after(milliseconds: u32, run: impl FnOnce() + 'static) {
-    let context = crate::context::Context::current();
+    let context = Context::current();
     platform().timeout(milliseconds, Box::new(move || context.run(run)));
 }
 

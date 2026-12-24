@@ -52,7 +52,8 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] `Stack` with a title bar, `push`, `pop`, `replace`; the Android back button
 - [x] `Tabs` with icons and badges
 - [x] Sheets (`sheet`, `dismiss`)
-- [ ] Routes with addresses, deep links, the browser's back button
+- [x] Addresses (`#[derive(Route)]`, `routes`, `go`), the browser's address bar, back and forward
+- [~] Links that open the app: a scheme of its own, and domains. Domains have not been tried with a real site.
 
 ### Platform APIs
 

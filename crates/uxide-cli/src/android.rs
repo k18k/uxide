@@ -66,6 +66,19 @@ fn adb(sdk: &Path) -> Command {
     Command::new(sdk.join("platform-tools/adb"))
 }
 
+/// A manifest entry for links that open the app.
+fn link_filter(attributes: &str, data: &str) -> String {
+    let indent = "            ";
+    format!(
+        "{indent}<intent-filter{attributes}>\n\
+         {indent}    <action android:name=\"android.intent.action.VIEW\" />\n\
+         {indent}    <category android:name=\"android.intent.category.DEFAULT\" />\n\
+         {indent}    <category android:name=\"android.intent.category.BROWSABLE\" />\n\
+         {indent}    {data}\n\
+         {indent}</intent-filter>\n"
+    )
+}
+
 /// Writes the Gradle project for this app and returns its folder.
 fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, String> {
     let folder = project.generated("android");
@@ -98,6 +111,18 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .map(|permission| format!("    <uses-permission android:name=\"{}\" />\n", xml(permission)))
             .collect(),
     );
+    // Links that open the app: its own scheme, and its addresses on the web.
+    let mut links = String::new();
+    if let Some(scheme) = &config.app.scheme {
+        links.push_str(&link_filter("", &format!("<data android:scheme=\"{}\" />", xml(scheme))));
+    }
+    for domain in &config.app.domains {
+        links.push_str(&link_filter(
+            " android:autoVerify=\"true\"",
+            &format!("<data android:scheme=\"https\" android:host=\"{}\" />", xml(domain)),
+        ));
+    }
+    values.insert("android_links", links);
     values.insert("android_icon_background", icons::corner_color(&icon));
     template::write(template::ANDROID, &folder, &values)?;
     write_if_changed(

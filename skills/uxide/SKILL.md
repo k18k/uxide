@@ -214,7 +214,38 @@ State belongs to the screen that created it and goes away with it.
 - `sheet(Settings)`, `dismiss()`
 - `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`
 
-There are no routes or deep links yet.
+Addresses, for links and for the browser's address bar and back button:
+
+```rust
+use uxide::prelude::*;
+
+#[derive(Route)]
+enum Page {
+    #[route("/")]
+    Home,
+    #[route("/orders/{id}?tab={tab}")]
+    Order { id: u32, tab: Option<String> },
+}
+
+#[component]
+fn App() -> impl IntoView {
+    routes(
+        || Page::Home, // reactive: the address while no screen is pushed
+        |page| match page {
+            Page::Home => {}
+            Page::Order { id, .. } => push("Order", move || ux! { Text { "Order {id}" } }),
+        },
+    );
+    ux! { Stack { title: "Home", Button { on_click: || go(Page::Order { id: 7, tab: None }), "Open" } } }
+}
+
+let app = uxide::headless::Headless::mount(App);
+app.click("Open");
+assert_eq!(app.address(), "/orders/7");
+assert!(app.open_link("myapp://orders/8"));
+```
+
+Call `routes` once, in the root component. With tabs, its first closure reads the `selected` signal and the second sets it. Links on phones need `scheme` or `domains` under `[app]` in `uxide.toml`.
 
 ## Phones and computers
 

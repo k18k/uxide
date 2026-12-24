@@ -25,6 +25,7 @@
 use std::cell::OnceCell;
 
 use crate::reactive::{Signal, batch, permanent_signal};
+use crate::router;
 
 /// From this width on, in points, there is room for a sidebar.
 const WIDE: f64 = 768.0;
@@ -72,10 +73,12 @@ pub fn set_window_size(width: f64, height: f64) {
         return;
     }
     let is_wide = width >= WIDE && height >= TALL_ENOUGH;
-    batch(|| {
-        size_signal().set(size);
-        if wide_signal().get_untracked() != is_wide {
-            wide_signal().set(is_wide);
-        }
+    router::keep_address(|| {
+        batch(|| {
+            size_signal().set(size);
+            if wide_signal().get_untracked() != is_wide {
+                wide_signal().set(is_wide);
+            }
+        });
     });
 }

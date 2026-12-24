@@ -35,6 +35,7 @@ use web_sys::{
 
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
+use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput};
 use crate::window::{set_window_size, wide};
@@ -197,6 +198,7 @@ fn theme_css() -> String {
 }
 
 thread_local! {
+    static HISTORY: RefCell<Option<History>> = const { RefCell::new(None) };
     /// The stack of screens the user is looking at.
     static ACTIVE_STACK: RefCell<Option<Rc<StackState>>> = const { RefCell::new(None) };
     /// The element the whole app lives in; sheets are added to it.
@@ -271,7 +273,12 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
 pub fn listen(target: &EventTarget, event: &str, mut handler: impl FnMut(Event) + 'static) {
     let closure = Closure::<dyn FnMut(Event)>::new(move |event: Event| handler(event));
     let _ = target.add_event_listener_with_callback(event, closure.as_ref().unchecked_ref());
-    on_cleanup(move || drop(closure));
+    let (target, event) = (target.clone(), event.to_string());
+    on_cleanup(move || {
+        // The event that removed this screen may still be on its way up to it.
+        let _ = target.remove_event_listener_with_callback(&event, closure.as_ref().unchecked_ref());
+        drop(closure);
+    });
 }
 
 /// Reads `object.name`.
@@ -287,6 +294,8 @@ struct StackState {
     container: HtmlElement,
     /// Whether screens of this stack show a title bar.
     header: bool,
+    /// Owns the signals of a first screen that came with `replace`.
+    replaced: RefCell<Option<Scope>>,
     /// Pushed screens with the scopes that own their signals; newest last.
     pushed: RefCell<Vec<(HtmlElement, Scope)>>,
 }
@@ -323,7 +332,7 @@ fn stack(inner: &crate::Stack) -> Rc<StackState> {
     let container = element("div", "uxide-col uxide-fill uxide-stack");
     let header = !inner.hide_header;
     let _ = container.append_child(&screen(&inner.title, &inner.children, header, false));
-    Rc::new(StackState { container, header, pushed: RefCell::new(Vec::new()) })
+    Rc::new(StackState { container, header, replaced: RefCell::new(None), pushed: RefCell::new(Vec::new()) })
 }
 
 /// Turns the app's root element into the DOM element that shows it.
@@ -477,6 +486,178 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     });
     APP_SCOPE.set(Some(scope));
     let _ = app.append_child(&shown);
+    start_history();
+}
+
+// ---------------------------------------------------------------------------
+// The browser's history and address bar
+// ---------------------------------------------------------------------------
+
+/// The part of the browser's history this page has written: a place for each
+/// entry, and which of them is current.
+struct History {
+    /// Tells this page's entries from those of an earlier load.
+    page: String,
+    places: Vec<Place>,
+    now: usize,
+    /// Whether a move started here is still on its way: the browser does it
+    /// later, and until then nothing new may be written.
+    moving: bool,
+}
+
+/// The folder the app is served from, like `/` or `/app/`: the page's `<base>`.
+fn base_folder() -> String {
+    let base = document().base_uri().ok().flatten().unwrap_or_default();
+    let path = base.split_once("://").and_then(|(_, rest)| rest.find('/').map(|start| rest[start..].to_string()));
+    let path = path.unwrap_or_else(|| "/".to_string());
+    path[..=path.rfind('/').unwrap_or(0)].to_string()
+}
+
+/// The address in the browser's address bar, without the app's folder.
+fn typed_address() -> String {
+    let Some(location) = web_sys::window().map(|window| window.location()) else {
+        return "/".to_string();
+    };
+    let (path, query) = (location.pathname().unwrap_or_default(), location.search().unwrap_or_default());
+    let inside = path.strip_prefix(base_folder().trim_end_matches('/')).unwrap_or(&path);
+    // Some hosts open the page itself.
+    let inside = inside.strip_suffix("index.html").unwrap_or(inside);
+    format!("{inside}{query}")
+}
+
+/// Writes the current entry, as a new one or over the old one.
+fn write_entry(history: &History, new: bool) {
+    let Some(browser) = web_sys::window().and_then(|window| window.history().ok()) else {
+        return;
+    };
+    let address = &history.places[history.now].address;
+    // An app without addresses still gets entries, for the back button.
+    let url = (!address.is_empty()).then(|| format!("{}{}", base_folder().trim_end_matches('/'), address));
+    let state = JsValue::from_str(&format!("{} {}", history.page, history.now));
+    let _ = if new {
+        browser.push_state_with_url(&state, "", url.as_deref())
+    } else {
+        browser.replace_state_with_url(&state, "", url.as_deref())
+    };
+}
+
+/// Opens the address the page was loaded with and listens for "back".
+fn start_history() {
+    let address = typed_address();
+    HISTORY.set(None);
+    if address != "/" && !address.is_empty() {
+        router::open_address(&address);
+    }
+    let page = format!("{:x}", (js_sys::Math::random() * 1e15) as u64);
+    let history = History { page, places: vec![router::place()], now: 0, moving: false };
+    write_entry(&history, false);
+    HISTORY.set(Some(history));
+
+    if let Some(window) = web_sys::window() {
+        let back = Closure::<dyn FnMut(Event)>::new(|event: Event| {
+            moved(&property(&event, "state").as_string().unwrap_or_default());
+        });
+        let _ = window.add_event_listener_with_callback("popstate", back.as_ref().unchecked_ref());
+        // Listens for as long as the page is open.
+        back.forget();
+    }
+}
+
+/// The user is somewhere else in the app: brings the browser's history along.
+fn follow(place: &Place) {
+    HISTORY.with_borrow_mut(|history| {
+        let Some(history) = history.as_mut().filter(|history| !history.moving) else {
+            return;
+        };
+        let current = &history.places[history.now];
+        if current == place {
+            return;
+        }
+        let same_base = current.base == place.base;
+        if same_base && current.address == place.address && current.screens.len() == place.screens.len() {
+            // The same screen, built again.
+            history.places[history.now] = place.clone();
+            return;
+        }
+        if same_base && place.screens.len() < current.screens.len() {
+            // A screen was closed: go back to the entry from before it opened.
+            if let Some(entry) = history.places[..history.now].iter().rposition(|earlier| earlier == place) {
+                let steps = entry as i32 - history.now as i32;
+                if let Some(browser) = web_sys::window().and_then(|window| window.history().ok()) {
+                    history.moving = browser.go_with_delta(steps).is_ok();
+                }
+            } else {
+                history.places[history.now] = place.clone();
+                write_entry(history, false);
+            }
+            return;
+        }
+        history.now += 1;
+        history.places.truncate(history.now);
+        history.places.push(place.clone());
+        write_entry(history, true);
+    });
+}
+
+/// The browser moved to another entry of its history.
+fn moved(state: &str) {
+    enum Move {
+        Ours,
+        To(usize, Place),
+        /// An entry of an earlier load, or an address the user typed.
+        Elsewhere,
+    }
+    let what = HISTORY.with_borrow_mut(|history| {
+        let history = history.as_mut()?;
+        let entry = state
+            .split_once(' ')
+            .filter(|(page, _)| *page == history.page)
+            .and_then(|(_, entry)| entry.parse().ok())
+            .filter(|entry| *entry < history.places.len());
+        let ours = std::mem::take(&mut history.moving);
+        Some(match entry {
+            Some(entry) => {
+                history.now = entry;
+                if ours { Move::Ours } else { Move::To(entry, history.places[entry].clone()) }
+            }
+            None => Move::Elsewhere,
+        })
+    });
+    // While the app moves, the history already is where it should be.
+    let settle = |entry: Option<usize>| {
+        HISTORY.with_borrow_mut(|history| {
+            let Some(history) = history.as_mut() else {
+                return;
+            };
+            history.moving = false;
+            match entry {
+                Some(entry) => history.places[entry] = router::place(),
+                None => (history.places, history.now) = (vec![router::place()], 0),
+            }
+            write_entry(history, false);
+        });
+    };
+    let hold = || {
+        HISTORY.with_borrow_mut(|history| {
+            if let Some(history) = history {
+                history.moving = true;
+            }
+        });
+    };
+    match what {
+        Some(Move::Ours) => follow(&router::place()),
+        Some(Move::To(entry, place)) => {
+            hold();
+            router::travel(&place);
+            settle(Some(entry));
+        }
+        Some(Move::Elsewhere) => {
+            hold();
+            router::open_link(&typed_address());
+            settle(None);
+        }
+        None => {}
+    }
 }
 
 /// Mounts the component passed to [`crate::launch`]. Called by the code
@@ -513,7 +694,7 @@ impl Platform for Web {
         stack.container.set_inner_html("");
         let _ = stack.container.append_child(&fresh);
         // The new screen is the only one; the old ones' effects stop here.
-        let old = std::mem::replace(&mut *stack.pushed.borrow_mut(), vec![(fresh, scope)]);
+        let old = (std::mem::take(&mut *stack.pushed.borrow_mut()), stack.replaced.replace(Some(scope)));
         drop(old);
     }
 
@@ -588,6 +769,21 @@ impl Platform for Web {
             screen.remove();
             drop(scope);
         }
+    }
+
+    fn pop_to_root(&self) {
+        let Some(stack) = ACTIVE_STACK.with_borrow(Clone::clone) else {
+            return;
+        };
+        let pushed = std::mem::take(&mut *stack.pushed.borrow_mut());
+        for (screen, scope) in pushed {
+            screen.remove();
+            drop(scope);
+        }
+    }
+
+    fn place_changed(&self, place: &Place) {
+        follow(place);
     }
 
     fn http(&self, wanted: Request, done: HttpDone) {

@@ -1,6 +1,7 @@
 package dev.uxide.host
 
 import android.app.Activity
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -18,6 +19,13 @@ class MainActivity : Activity() {
             }
         }
         Bridge.start(this)
+        // A recreated activity still has the link it was first opened with.
+        if (savedInstanceState == null) Bridge.link(intent?.dataString)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        Bridge.link(intent.dataString)
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {

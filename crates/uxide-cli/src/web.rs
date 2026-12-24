@@ -24,6 +24,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let mut values = Values::new();
     values.insert("web_title", xml(config.web.title.as_deref().unwrap_or(&config.app.name)));
     values.insert("web_lang", xml(config.web.lang.as_deref().unwrap_or("en")));
+    values.insert("web_base", xml(config.web.base.as_deref().unwrap_or("/")));
     values.insert("web_theme_color", xml(&theme));
     let mut head = config.web.head.as_ref().map(|head| format!("{}\n", head.trim_end())).unwrap_or_default();
     if let Some(width) = config.web.max_width {
@@ -178,16 +179,17 @@ pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
     let listener =
         TcpListener::bind(("127.0.0.1", port)).map_err(|error| format!("could not listen on port {port}: {error}"))?;
     let listeners = [Some(listener), TcpListener::bind(("::1", port)).ok()];
-    let address = format!("http://localhost:{port}/");
+    let base = project.config.web.base.clone().unwrap_or_else(|| "/".to_string());
+    let address = format!("http://localhost:{port}{base}");
     // Counts successful builds; the page polls it to know when to reload.
     let version = Arc::new(AtomicUsize::new(1));
     {
         for listener in listeners.into_iter().flatten() {
-            let (folder, version) = (project.generated("web"), version.clone());
+            let (folder, base, version) = (project.generated("web"), base.clone(), version.clone());
             std::thread::spawn(move || {
                 for connection in listener.incoming().flatten() {
-                    let (folder, version) = (folder.clone(), version.clone());
-                    std::thread::spawn(move || serve(connection, &folder, &version, watch));
+                    let (folder, base, version) = (folder.clone(), base.clone(), version.clone());
+                    std::thread::spawn(move || serve(connection, &folder, &base, &version, watch));
                 }
             });
         }
@@ -230,8 +232,12 @@ pub fn build() -> Result<(), String> {
     if !build_now(&project, true) {
         return Err("the build failed".to_string());
     }
-    println!("The site is in {}", project.generated("web").display());
-    println!("Upload that folder to any static host.");
+    // A host without a rule for unknown addresses shows this page for them.
+    let folder = project.generated("web");
+    std::fs::copy(folder.join("index.html"), folder.join("404.html"))
+        .map_err(|error| format!("could not write 404.html: {error}"))?;
+    println!("The site is in {}", folder.display());
+    println!("Upload that folder to any static host. It should answer every unknown address with index.html.");
     Ok(())
 }
 
@@ -250,7 +256,7 @@ const RELOAD_SCRIPT: &str = "<script>
 </script>";
 
 /// Answers one HTTP request with a file from `folder`.
-fn serve(mut connection: TcpStream, folder: &Path, version: &AtomicUsize, watch: bool) {
+fn serve(mut connection: TcpStream, folder: &Path, base: &str, version: &AtomicUsize, watch: bool) {
     let mut request = [0_u8; 4096];
     let Ok(length) = connection.read(&mut request) else {
         return;
@@ -258,11 +264,22 @@ fn serve(mut connection: TcpStream, folder: &Path, version: &AtomicUsize, watch:
     let request = String::from_utf8_lossy(&request[..length]);
     let path = request.split_whitespace().nth(1).unwrap_or("/");
     let path = path.split(['?', '#']).next().unwrap_or("/");
+    // A page the browser navigates to, as opposed to a file the page loads.
+    let page = request.lines().any(|line| {
+        line.split_once(':')
+            .is_some_and(|(name, value)| name.eq_ignore_ascii_case("accept") && value.contains("text/html"))
+    });
+    // The site may be set up for a folder of its host.
+    let path = path.strip_prefix(base.trim_end_matches('/')).filter(|rest| rest.starts_with('/')).unwrap_or(path);
 
     let (status, kind, body) = if path == "/__uxide_version" {
         ("200 OK", "text/plain", version.load(Ordering::SeqCst).to_string().into_bytes())
     } else {
-        let relative = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
+        let mut relative = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
+        if page && !folder.join(relative).is_file() {
+            // An address of the app, such as /orders/7.
+            relative = "index.html";
+        }
         // Only plain paths inside the folder: nothing that climbs out of it.
         let safe = !relative.split('/').any(|part| part == ".." || part.starts_with('.'));
         match std::fs::read(folder.join(relative)).ok().filter(|_| safe) {
