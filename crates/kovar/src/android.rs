@@ -55,10 +55,7 @@ impl Native {
     /// created view; use [`set_value`] and [`on_value`] in it to exchange a
     /// number with the element.
     pub fn android(mut self, class: &str, setup: impl Fn(&View) + 'static) -> Self {
-        self.android = Some(NativeView {
-            class: class.to_string(),
-            setup: Some(Rc::new(setup)),
-        });
+        self.android = Some(NativeView { class: class.to_string(), setup: Some(Rc::new(setup)) });
         self
     }
 }
@@ -337,7 +334,14 @@ extern "system" fn native_event(mut env: JNIEnv, _class: JClass, id: jlong, text
     }
 }
 
-extern "system" fn native_http(mut env: JNIEnv, _class: JClass, id: jlong, status: jint, body: JByteArray, error: JString) {
+extern "system" fn native_http(
+    mut env: JNIEnv,
+    _class: JClass,
+    id: jlong,
+    status: jint,
+    body: JByteArray,
+    error: JString,
+) {
     let Some(done) = REQUESTS.with_borrow_mut(|requests| requests.remove(&(id as u64))) else {
         return;
     };
@@ -361,7 +365,9 @@ extern "system" fn native_dark(_env: JNIEnv, _class: JClass, is_dark: jboolean) 
 extern "system" fn native_row(env: JNIEnv, _class: JClass, list: jlong, row: jlong, position: jint) -> jobject {
     let (list, position) = (list as u64, position.max(0) as usize);
     if row != 0 {
-        let index = LISTS.with_borrow(|lists| lists.get(&list).and_then(|rows| rows.rows.get(&(row as u64)).map(|(index, _)| *index)));
+        let index = LISTS.with_borrow(|lists| {
+            lists.get(&list).and_then(|rows| rows.rows.get(&(row as u64)).map(|(index, _)| *index))
+        });
         if let Some(index) = index {
             guard(|| index.set(position));
         }
@@ -605,7 +611,13 @@ impl Platform for Android {
             &mut env,
             "http",
             "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)V",
-            &[JValue::Long(id as jlong), JValue::Object(&method), JValue::Object(&url), JValue::Object(&headers), JValue::Object(&body)],
+            &[
+                JValue::Long(id as jlong),
+                JValue::Object(&method),
+                JValue::Object(&url),
+                JValue::Object(&headers),
+                JValue::Object(&body),
+            ],
         );
         for local in [method, url, headers, body] {
             let _ = env.delete_local_ref(local);
@@ -865,12 +877,16 @@ fn build_element(node: &Node) -> View {
                 let target = native.clone();
                 effect(move || set(&target, "text", Some(&value.get()), 0.0));
                 // Field -> signal, on every keystroke.
-                listen(&native, "text", on_event(move |typed, _| {
-                    let typed = typed.unwrap_or_default();
-                    if value.get_untracked() != typed {
-                        value.set(typed);
-                    }
-                }));
+                listen(
+                    &native,
+                    "text",
+                    on_event(move |typed, _| {
+                        let typed = typed.unwrap_or_default();
+                        if value.get_untracked() != typed {
+                            value.set(typed);
+                        }
+                    }),
+                );
             }
             if let Some(on_submit) = input.on_submit.clone() {
                 listen(&native, "submit", on_event(move |_, _| on_submit()));
@@ -886,11 +902,15 @@ fn build_element(node: &Node) -> View {
             if let Some(value) = switch.value {
                 let target = native.clone();
                 effect(move || set(&target, "checked", None, if value.get() { 1.0 } else { 0.0 }));
-                listen(&native, "change", on_event(move |_, checked| {
-                    if value.get_untracked() != (checked != 0.0) {
-                        value.set(checked != 0.0);
-                    }
-                }));
+                listen(
+                    &native,
+                    "change",
+                    on_event(move |_, checked| {
+                        if value.get_untracked() != (checked != 0.0) {
+                            value.set(checked != 0.0);
+                        }
+                    }),
+                );
             }
             native
         }
@@ -986,13 +1006,7 @@ fn list(list: &List) -> View {
     let native = create("list", None, 0.0);
     let id = fresh_id();
     LISTS.with_borrow_mut(|lists| {
-        lists.insert(
-            id,
-            Rows {
-                build: list.row.clone(),
-                rows: HashMap::new(),
-            },
-        );
+        lists.insert(id, Rows { build: list.row.clone(), rows: HashMap::new() });
     });
     // The rows' signals and effects go when the list's screen does.
     on_cleanup(move || {
@@ -1001,7 +1015,9 @@ fn list(list: &List) -> View {
     });
     listen(&native, "rows", id);
     match list.on_select.clone() {
-        Some(on_select) => listen(&native, "select", on_event(move |_, position| on_select(position.max(0.0) as usize))),
+        Some(on_select) => {
+            listen(&native, "select", on_event(move |_, position| on_select(position.max(0.0) as usize)))
+        }
         None => set(&native, "selectable", None, 0.0),
     }
     let target = native.clone();

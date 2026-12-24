@@ -43,12 +43,7 @@ pub struct Request {
 
 impl Request {
     pub fn new(method: &str, url: impl Into<String>) -> Self {
-        Request {
-            method: method.to_string(),
-            url: url.into(),
-            headers: Vec::new(),
-            body: None,
-        }
+        Request { method: method.to_string(), url: url.into(), headers: Vec::new(), body: None }
     }
 
     pub fn get(url: impl Into<String>) -> Self {
@@ -170,9 +165,7 @@ pub fn set_platform(platform: Rc<dyn Platform>) {
 }
 
 fn platform() -> Rc<dyn Platform> {
-    PLATFORM
-        .with_borrow(Clone::clone)
-        .expect("no platform yet: this can only be called while the app is running")
+    PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }
 
 /// Runs app code and, if it panics, shows the message on screen instead of
@@ -189,9 +182,7 @@ pub fn guard(run: impl FnOnce()) {
 
     if catch_unwind(AssertUnwindSafe(run)).is_err() {
         reset_observer();
-        let message = LAST_PANIC
-            .take()
-            .unwrap_or_else(|| "The app hit an unexpected error.".to_string());
+        let message = LAST_PANIC.take().unwrap_or_else(|| "The app hit an unexpected error.".to_string());
         if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
             platform.show_error(&message);
         }
@@ -395,9 +386,7 @@ pub fn fetch_json<T: DeserializeOwned + 'static>(url: impl Into<String>) -> Reso
 /// Like [`fetch_json`], with the address computed from signals: when they
 /// change, the data is fetched again.
 #[track_caller]
-pub fn fetch_json_with<T: DeserializeOwned + 'static>(
-    url: impl Fn() -> String + 'static,
-) -> Resource<T> {
+pub fn fetch_json_with<T: DeserializeOwned + 'static>(url: impl Fn() -> String + 'static) -> Resource<T> {
     let state = signal(Load::Loading);
     let reloads = signal(0u32);
     effect(move || {

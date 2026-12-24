@@ -511,10 +511,7 @@ pub struct Text {
 
 impl Text {
     pub fn new() -> Self {
-        Text {
-            align: Align::Start,
-            ..Self::default()
-        }
+        Text { align: Align::Start, ..Self::default() }
     }
 
     pub fn font_size(mut self, points: impl Into<f64>) -> Self {
@@ -835,11 +832,7 @@ pub struct Icon {
 
 impl Icon {
     pub fn new() -> Self {
-        Icon {
-            size: 24.0,
-            stroke: 2.0,
-            ..Self::default()
-        }
+        Icon { size: 24.0, stroke: 2.0, ..Self::default() }
     }
 
     pub fn path(mut self, path: impl Into<String>) -> Self {
@@ -1084,10 +1077,7 @@ pub struct Native {
 
 impl Native {
     pub fn new(name: impl Into<String>) -> Self {
-        Native {
-            name: name.into(),
-            ..Self::default()
-        }
+        Native { name: name.into(), ..Self::default() }
     }
 
     /// The element on iOS: a `UIView` subclass in the app's `ios/` folder,

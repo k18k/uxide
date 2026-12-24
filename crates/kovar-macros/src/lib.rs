@@ -12,8 +12,20 @@ type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
 const BUILT_IN: [&str; 14] = [
-    "View", "Row", "ScrollView", "Text", "Button", "TextInput", "Image", "Switch", "Spinner", "Icon",
-    "List", "Tabs", "Tab", "Stack",
+    "View",
+    "Row",
+    "ScrollView",
+    "Text",
+    "Button",
+    "TextInput",
+    "Image",
+    "Switch",
+    "Spinner",
+    "Icon",
+    "List",
+    "Tabs",
+    "Tab",
+    "Stack",
 ];
 
 /// One `Name { ... }` in a `view!`.
@@ -32,33 +44,13 @@ enum Item {
     /// `{ expression }` that evaluates to a view
     Block(Block),
     /// `if condition { ... } else { ... }`
-    If {
-        keyword: Token![if],
-        condition: Expr,
-        then: Items,
-        otherwise: Items,
-    },
+    If { keyword: Token![if], condition: Expr, then: Items, otherwise: Items },
     /// `if let pattern = value { ... } else { ... }`
-    IfLet {
-        keyword: Token![if],
-        pattern: Pat,
-        value: Expr,
-        then: Items,
-        otherwise: Items,
-    },
+    IfLet { keyword: Token![if], pattern: Pat, value: Expr, then: Items, otherwise: Items },
     /// `match value { pattern => { ... } ... }`
-    Match {
-        keyword: Token![match],
-        value: Expr,
-        arms: Vec<Arm>,
-    },
+    Match { keyword: Token![match], value: Expr, arms: Vec<Arm> },
     /// `for pattern in list { ... }`
-    For {
-        keyword: Token![for],
-        pattern: Pat,
-        list: Expr,
-        body: Items,
-    },
+    For { keyword: Token![for], pattern: Pat, list: Expr, body: Items },
 }
 
 /// One `pattern if guard => { ... }` of a `match`.
@@ -88,28 +80,13 @@ fn parse_if(input: ParseStream) -> syn::Result<Item> {
     let condition = Expr::parse_without_eager_brace(input)?;
     let then = braced_items(input)?;
     let otherwise = if input.parse::<Option<Token![else]>>()?.is_some() {
-        if input.peek(Token![if]) {
-            vec![parse_if(input)?]
-        } else {
-            braced_items(input)?
-        }
+        if input.peek(Token![if]) { vec![parse_if(input)?] } else { braced_items(input)? }
     } else {
         Vec::new()
     };
     Ok(match binding {
-        Some(pattern) => Item::IfLet {
-            keyword,
-            pattern,
-            value: condition,
-            then,
-            otherwise,
-        },
-        None => Item::If {
-            keyword,
-            condition,
-            then,
-            otherwise,
-        },
+        Some(pattern) => Item::IfLet { keyword, pattern, value: condition, then, otherwise },
+        None => Item::If { keyword, condition, then, otherwise },
     })
 }
 
@@ -122,28 +99,16 @@ fn parse_match(input: ParseStream) -> syn::Result<Item> {
     let mut arms = Vec::new();
     while !content.is_empty() {
         let pattern = Pat::parse_multi_with_leading_vert(&content)?;
-        let guard = if content.parse::<Option<Token![if]>>()?.is_some() {
-            Some(content.parse()?)
-        } else {
-            None
-        };
+        let guard = if content.parse::<Option<Token![if]>>()?.is_some() { Some(content.parse()?) } else { None };
         content.parse::<Token![=>]>()?;
         if !content.peek(syn::token::Brace) {
             return Err(content.error("expected `{ ... }` with the elements to show for this case"));
         }
         let body = braced_items(&content)?;
         let _ = content.parse::<Option<Token![,]>>()?;
-        arms.push(Arm {
-            pattern,
-            guard,
-            body,
-        });
+        arms.push(Arm { pattern, guard, body });
     }
-    Ok(Item::Match {
-        keyword,
-        value,
-        arms,
-    })
+    Ok(Item::Match { keyword, value, arms })
 }
 
 /// Parses everything between an element's braces.
@@ -164,21 +129,13 @@ fn parse_items(content: ParseStream) -> syn::Result<Items> {
             content.parse::<Token![in]>()?;
             let list = Expr::parse_without_eager_brace(content)?;
             let body = braced_items(content)?;
-            items.push(Item::For {
-                keyword,
-                pattern,
-                list,
-                body,
-            });
+            items.push(Item::For { keyword, pattern, list, body });
         } else if content.peek(Ident) && content.peek2(Token![:]) && !content.peek2(Token![::]) {
             let prop: Ident = content.parse()?;
             content.parse::<Token![:]>()?;
             let value: Expr = content.parse()?;
             if !content.is_empty() && !content.peek(Token![,]) {
-                return Err(syn::Error::new(
-                    value.span(),
-                    format!("expected `,` after the value of `{prop}`"),
-                ));
+                return Err(syn::Error::new(value.span(), format!("expected `,` after the value of `{prop}`")));
             }
             items.push(Item::Prop(prop, value));
         } else if content.peek(Ident) {
@@ -197,9 +154,8 @@ fn parse_items(content: ParseStream) -> syn::Result<Items> {
 
 impl Parse for Element {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let name: Ident = input.parse().map_err(|error| {
-            syn::Error::new(error.span(), "expected an element, like `View { ... }`")
-        })?;
+        let name: Ident =
+            input.parse().map_err(|error| syn::Error::new(error.span(), "expected an element, like `View { ... }`"))?;
         if !input.peek(syn::token::Brace) {
             return Err(syn::Error::new(
                 name.span(),
@@ -237,9 +193,7 @@ fn text_call(text: &LitStr) -> TokenStream2 {
         // written anywhere, including inside `if`, `match` and `for`. For a
         // signal the copy is just the handle; formatting it reads the signal,
         // which subscribes this text to it.
-        let names = interpolated_names(&text.value())
-            .into_iter()
-            .map(|name| Ident::new(&name, text.span()));
+        let names = interpolated_names(&text.value()).into_iter().map(|name| Ident::new(&name, text.span()));
         quote_spanned!(text.span()=> .text_with({
             #(
                 #[allow(clippy::clone_on_copy)]
@@ -289,25 +243,14 @@ fn node(item: &Item) -> TokenStream2 {
             let value = block_value(block);
             quote_spanned!(block.span()=> ::kovar::IntoView::into_view(#value))
         }
-        Item::If {
-            keyword,
-            condition,
-            then,
-            otherwise,
-        } => {
+        Item::If { keyword, condition, then, otherwise } => {
             let (then, otherwise) = (nodes(then), nodes(otherwise));
             // Signals are `Copy`, so each `move` closure gets its own handle.
             quote_spanned!(keyword.span=>
                 ::kovar::Node::when(move || #condition, move || #then, move || #otherwise)
             )
         }
-        Item::IfLet {
-            keyword,
-            pattern,
-            value,
-            then,
-            otherwise,
-        } => {
+        Item::IfLet { keyword, pattern, value, then, otherwise } => {
             let (then, otherwise) = (nodes(then), nodes(otherwise));
             quote_spanned!(keyword.span=>
                 ::kovar::Node::switch(move || #value, move |__value| {
@@ -319,11 +262,7 @@ fn node(item: &Item) -> TokenStream2 {
                 })
             )
         }
-        Item::Match {
-            keyword,
-            value,
-            arms,
-        } => {
+        Item::Match { keyword, value, arms } => {
             let arms = arms.iter().map(|arm| {
                 let Arm { pattern, guard, body } = arm;
                 let guard = guard.as_ref().map(|guard| quote!(if #guard));
@@ -334,12 +273,7 @@ fn node(item: &Item) -> TokenStream2 {
                 ::kovar::Node::switch(move || #value, move |__value| match __value { #(#arms)* })
             )
         }
-        Item::For {
-            keyword,
-            pattern,
-            list,
-            body,
-        } => {
+        Item::For { keyword, pattern, list, body } => {
             let body = nodes(body);
             // The list is cloned for each run, so a plain `Vec` works as well
             // as a signal's `.get()`.
@@ -401,9 +335,9 @@ fn expand(element: &Element) -> TokenStream2 {
     let mut children = Vec::new();
     for item in &element.items {
         match item {
-            Item::Prop(prop, value) => fields.push(
-                quote_spanned!(prop.span()=> #prop: ::core::convert::Into::into(#value)),
-            ),
+            Item::Prop(prop, value) => {
+                fields.push(quote_spanned!(prop.span()=> #prop: ::core::convert::Into::into(#value)))
+            }
             child => children.push(node(child)),
         }
     }
@@ -501,15 +435,16 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
                     types.push((*argument.ty).clone());
                 }
                 other => {
-                    return syn::Error::new(other.span(), "a component property must be a plain name, like `title: String`")
-                        .to_compile_error()
-                        .into();
+                    return syn::Error::new(
+                        other.span(),
+                        "a component property must be a plain name, like `title: String`",
+                    )
+                    .to_compile_error()
+                    .into();
                 }
             },
             FnArg::Receiver(receiver) => {
-                return syn::Error::new(receiver.span(), "a component cannot take `self`")
-                    .to_compile_error()
-                    .into();
+                return syn::Error::new(receiver.span(), "a component cannot take `self`").to_compile_error().into();
             }
         }
     }

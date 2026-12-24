@@ -34,6 +34,9 @@
 //! assert_eq!(app.texts(), ["Hello Rust!", "Counter: 1"]);
 //! ```
 
+// Clippy misreads what `thread_local!` expands to on Android.
+#![cfg_attr(target_os = "android", allow(clippy::missing_const_for_thread_local))]
+
 // Lets the macros' `::kovar::...` paths resolve inside this crate too.
 extern crate self as kovar;
 
@@ -54,39 +57,34 @@ pub mod web;
 
 use std::cell::RefCell;
 
-pub use platform::{
-    BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
-    confirm, copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http,
-    locale, now, open_url, pop, push, replace, set_platform, share, sheet, storage,
-};
-pub use icon::{Segment, icons, parse_path};
-pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use context::{Context, provide_context, try_use_context, use_context};
-pub use query::{
-    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_data,
-    query_options, query_with, set_query_data,
-};
-pub use reactive::{
-    Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack,
-};
+pub use icon::{Segment, icons, parse_path};
 pub use kovar_macros::{component, main, view};
+pub use platform::{
+    BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
+    copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http, locale, now, open_url, pop,
+    push, replace, set_platform, share, sheet, storage,
+};
+pub use query::{
+    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_data, query_options, query_with,
+    set_query_data,
+};
+pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
+pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use view::{
-    Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text,
-    TextInput, TextSource, View, Weight,
+    Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
+    Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
 };
 
 /// Everything an app file needs: `use kovar::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Button, Children, Color, ContentType, Icon, Image, IntoView, Justify, Keyboard,
-        List, Load, Mode, Native, QueryOptions, Request, Resource, Row, ScrollView, Signal, Spinner, Stack,
-        Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after, alert, batch, component,
-        confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, haptic,
-        http, icons, invalidate, locale, memo, mutation, open_url, pop, provide_context, push,
-        query, query_data, query_options, query_with, replace, set_query_data, set_theme,
-        set_theme_mode, share, sheet, signal, storage,
-        theme_mode, try_use_context, use_context, view,
+        Align, Button, Children, Color, ContentType, Icon, Image, IntoView, Justify, Keyboard, List, Load, Mode,
+        Native, QueryOptions, Request, Resource, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab, Tabs, Text,
+        TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss, effect,
+        every, fetch_json, fetch_json_with, haptic, http, icons, invalidate, locale, memo, mutation, open_url, pop,
+        provide_context, push, query, query_data, query_options, query_with, replace, set_query_data, set_theme,
+        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, view,
     };
 }
 
@@ -942,7 +940,10 @@ mod tests {
         let Node::Text(text) = &row.children[1] else { panic!("a text") };
         assert_eq!((text.frame.grow, text.weight, text.line_height), (1.0, Weight::Semibold, Some(22.0)));
         let Node::TextInput(input) = &row.children[2] else { panic!("an input") };
-        assert_eq!((input.keyboard, input.content, input.plain, input.frame.width), (Keyboard::Email, Some(ContentType::Email), true, Some(120.0)));
+        assert_eq!(
+            (input.keyboard, input.content, input.plain, input.frame.width),
+            (Keyboard::Email, Some(ContentType::Email), true, Some(120.0))
+        );
         assert_eq!(row.children[3].frame().map(|frame| (frame.width, frame.height)), Some((Some(40.0), Some(40.0))));
     }
 

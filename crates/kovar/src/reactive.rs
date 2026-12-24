@@ -112,10 +112,7 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
     let signal = RUNTIME.with_borrow_mut(|runtime| {
         let id = runtime.fresh_id();
         let position = runtime.created.entry(file.to_string()).or_default();
-        let origin = Origin {
-            file: file.to_string(),
-            position: *position,
-        };
+        let origin = Origin { file: file.to_string(), position: *position };
         *position += 1;
 
         let type_name = std::any::type_name::<T>();
@@ -136,18 +133,10 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
             }
         };
 
-        let slot = SignalSlot {
-            value: stored,
-            subscribers: Vec::new(),
-            origin,
-            type_name,
-        };
+        let slot = SignalSlot { value: stored, subscribers: Vec::new(), origin, type_name };
         runtime.signals.insert(id, slot);
         runtime.own(Owned::Signal(id));
-        Signal {
-            id,
-            marker: PhantomData,
-        }
+        Signal { id, marker: PhantomData }
     });
     // Dropped outside the runtime borrow, in case its `Drop` uses signals.
     drop(unused);
@@ -172,13 +161,12 @@ pub fn global_signal<T: 'static>(value: T) -> Signal<T> {
 /// reading the old value as the new type would be memory-unsafe, so signals
 /// holding such types start fresh.
 fn survives_reload(type_name: &str) -> bool {
-    type_name
-        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':'))
-        .filter(|path| path.contains("::"))
-        .all(|path| {
+    type_name.split(|c: char| !(c.is_alphanumeric() || c == '_' || c == ':')).filter(|path| path.contains("::")).all(
+        |path| {
             let root = path.trim_start_matches(':').split("::").next().unwrap_or("");
             matches!(root, "core" | "alloc" | "std" | "kovar")
-        })
+        },
+    )
 }
 
 /// Hot reload: replacing the app's code while it runs, keeping its state.
@@ -208,10 +196,7 @@ pub mod hot {
                 .signals
                 .values()
                 .map(|slot| {
-                    let kept = Kept {
-                        value: slot.value.clone(),
-                        type_name: slot.type_name,
-                    };
+                    let kept = Kept { value: slot.value.clone(), type_name: slot.type_name };
                     (slot.origin.clone(), kept)
                 })
                 .collect();
@@ -224,8 +209,8 @@ pub mod hot {
 
     /// Ends the reload and forgets the values nobody picked up.
     pub fn end() -> Outcome {
-        let (leftover, kept, rejected) = RUNTIME
-            .with_borrow_mut(|runtime| (runtime.kept.take(), runtime.restored, runtime.rejected));
+        let (leftover, kept, rejected) =
+            RUNTIME.with_borrow_mut(|runtime| (runtime.kept.take(), runtime.restored, runtime.rejected));
         let dropped = rejected + leftover.as_ref().map_or(0, |leftover| leftover.len());
         // Dropped outside the runtime borrow, in case a `Drop` uses signals.
         drop(leftover);
@@ -246,17 +231,12 @@ impl<T: 'static> Signal<T> {
             {
                 slot.subscribers.push(observer);
             }
-            Some(
-                Rc::clone(&slot.value)
-                    .downcast::<RefCell<T>>()
-                    .expect("a signal's type never changes"),
-            )
+            Some(Rc::clone(&slot.value).downcast::<RefCell<T>>().expect("a signal's type never changes"))
         })
     }
 
     fn live_cell(&self, track: bool) -> Rc<RefCell<T>> {
-        self.cell(track)
-            .expect("signal read after the screen that owned it was removed")
+        self.cell(track).expect("signal read after the screen that owned it was removed")
     }
 
     /// Reads the value by reference. Inside an effect, this subscribes the
@@ -306,11 +286,8 @@ impl<T: 'static> Signal<T> {
         };
         change(&mut cell.borrow_mut());
         let subscribers = RUNTIME.with_borrow_mut(|runtime| {
-            let subscribers = runtime
-                .signals
-                .get_mut(&self.id)
-                .map(|slot| std::mem::take(&mut slot.subscribers))
-                .unwrap_or_default();
+            let subscribers =
+                runtime.signals.get_mut(&self.id).map(|slot| std::mem::take(&mut slot.subscribers)).unwrap_or_default();
             if runtime.batching == 0 {
                 return subscribers;
             }
@@ -389,11 +366,7 @@ pub fn batch<R>(change: impl FnOnce() -> R) -> R {
     let result = change();
     let waiting = RUNTIME.with_borrow_mut(|runtime| {
         runtime.batching -= 1;
-        if runtime.batching == 0 {
-            std::mem::take(&mut runtime.waiting)
-        } else {
-            Vec::new()
-        }
+        if runtime.batching == 0 { std::mem::take(&mut runtime.waiting) } else { Vec::new() }
     });
     for effect in waiting {
         run_effect(effect);
@@ -437,9 +410,8 @@ impl Scope {
     pub fn run<R>(build: impl FnOnce() -> R) -> (R, Scope) {
         RUNTIME.with_borrow_mut(|runtime| runtime.scopes.push(Vec::new()));
         let result = build();
-        let owned = RUNTIME
-            .with_borrow_mut(|runtime| runtime.scopes.pop())
-            .expect("the scope pushed above is still open");
+        let owned =
+            RUNTIME.with_borrow_mut(|runtime| runtime.scopes.pop()).expect("the scope pushed above is still open");
         (result, Scope { owned })
     }
 }

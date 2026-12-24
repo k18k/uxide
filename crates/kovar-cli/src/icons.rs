@@ -15,7 +15,8 @@ pub fn load(project: &Project) -> Result<DynamicImage, String> {
         return image::load_from_memory(DEFAULT_ICON).map_err(|error| format!("internal error: default icon: {error}"));
     };
     let path = project.dir.join(relative);
-    let icon = image::open(&path).map_err(|error| format!("kovar.toml: could not read the icon {}: {error}", path.display()))?;
+    let icon = image::open(&path)
+        .map_err(|error| format!("kovar.toml: could not read the icon {}: {error}", path.display()))?;
     if icon.width() != icon.height() {
         return Err(format!(
             "kovar.toml: the icon {} is {}x{}; it must be square",
@@ -36,7 +37,9 @@ pub fn load(project: &Project) -> Result<DynamicImage, String> {
 
 fn encode(image: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut bytes = std::io::Cursor::new(Vec::new());
-    image.write_to(&mut bytes, image::ImageFormat::Png).map_err(|error| format!("could not encode an icon: {error}"))?;
+    image
+        .write_to(&mut bytes, image::ImageFormat::Png)
+        .map_err(|error| format!("could not encode an icon: {error}"))?;
     Ok(bytes.into_inner())
 }
 

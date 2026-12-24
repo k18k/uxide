@@ -118,9 +118,8 @@ fn PostList(posts: Vec<Post>) -> impl IntoView {
 #[component]
 fn PostDetail(post: Post) -> impl IntoView {
     let id = post.id;
-    let comments = query::<Vec<Comment>>(format!("comments/{id}"), move || {
-        Request::get(format!("{API}/posts/{id}/comments"))
-    });
+    let comments =
+        query::<Vec<Comment>>(format!("comments/{id}"), move || Request::get(format!("{API}/posts/{id}/comments")));
     let picture = format!("https://picsum.photos/seed/post{}/800/400", post.id);
     let link = format!("{API}/posts/{}", post.id);
 

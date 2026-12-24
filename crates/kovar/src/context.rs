@@ -98,11 +98,7 @@ pub fn enter() -> impl Drop {
 /// current component.
 pub fn provide_context<T: Clone + 'static>(value: T) {
     CURRENT.with_borrow_mut(|current| {
-        let entry = Entry {
-            kind: TypeId::of::<T>(),
-            value: Box::new(value),
-            parent: current.clone(),
-        };
+        let entry = Entry { kind: TypeId::of::<T>(), value: Box::new(value), parent: current.clone() };
         *current = Context(Some(Rc::new(entry)));
     });
 }

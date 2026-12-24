@@ -81,7 +81,12 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
     values.insert("android_abis", abis.iter().map(|abi| format!("\"{}\"", abi.name)).collect::<Vec<_>>().join(", "));
     values.insert(
         "android_dependencies",
-        config.android.dependencies.iter().map(|dependency| format!("    implementation(\"{dependency}\")\n")).collect(),
+        config
+            .android
+            .dependencies
+            .iter()
+            .map(|dependency| format!("    implementation(\"{dependency}\")\n"))
+            .collect(),
     );
     values.insert(
         "android_permissions",
@@ -130,7 +135,11 @@ fn compile(project: &Project, folder: &Path, tools: &Path, abis: &[Abi], release
         ensure_target(abi.triple)?;
         let linker = tools.join(format!("{}{}-clang", abi.clang, project.config.android.min_sdk));
         if !linker.is_file() {
-            return Err(format!("the NDK has no compiler for Android {} ({})", project.config.android.min_sdk, linker.display()));
+            return Err(format!(
+                "the NDK has no compiler for Android {} ({})",
+                project.config.android.min_sdk,
+                linker.display()
+            ));
         }
         let variable = format!("CARGO_TARGET_{}_LINKER", abi.triple.to_uppercase().replace('-', "_"));
         let mut build = Command::new("cargo");
@@ -146,7 +155,8 @@ fn compile(project: &Project, folder: &Path, tools: &Path, abis: &[Abi], release
         }
         let profile = if release { "release" } else { "debug" };
         let library = project.target_dir.join(abi.triple).join(profile).join(format!("lib{}.so", project.lib));
-        let contents = std::fs::read(&library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
+        let contents =
+            std::fs::read(&library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
         write_if_changed(&folder.join("app/src/main/jniLibs").join(abi.name).join("libkovarapp.so"), &contents)?;
     }
     Ok(true)
@@ -198,7 +208,8 @@ fn device(sdk: &Path) -> Result<String, String> {
     while started.elapsed() < Duration::from_secs(240) {
         std::thread::sleep(Duration::from_secs(2));
         if let Some(serial) = ready() {
-            let booted = output(adb(sdk).args(["-s", &serial, "shell", "getprop", "sys.boot_completed"])).unwrap_or_default();
+            let booted =
+                output(adb(sdk).args(["-s", &serial, "shell", "getprop", "sys.boot_completed"])).unwrap_or_default();
             if booted.trim() == "1" {
                 return Ok(serial);
             }
@@ -220,7 +231,15 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
         output(adb(sdk).args(["-s", serial, "install", "-r"]).arg(&package))?;
         let id = &project.config.app.id;
         let _ = output(adb(sdk).args(["-s", serial, "shell", "am", "force-stop", id]));
-        output(adb(sdk).args(["-s", serial, "shell", "am", "start", "-n", &format!("{id}/dev.kovar.host.MainActivity")]))?;
+        output(adb(sdk).args([
+            "-s",
+            serial,
+            "shell",
+            "am",
+            "start",
+            "-n",
+            &format!("{id}/dev.kovar.host.MainActivity"),
+        ]))?;
         Ok(true)
     })();
     match result {
@@ -245,7 +264,10 @@ pub fn run(watch: bool) -> Result<(), String> {
     println!("Watching for changes. Press Ctrl-C to stop.");
     loop {
         let changed = wait_for_change(&project.workspace_root, &mut seen);
-        println!("\nChanged: {}", changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root)));
+        println!(
+            "\nChanged: {}",
+            changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root))
+        );
         match Project::find() {
             Ok(fresh) => project = fresh,
             Err(error) => {

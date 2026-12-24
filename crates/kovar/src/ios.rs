@@ -31,49 +31,37 @@ use std::rc::Rc;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
-use objc2::{
-    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send,
-    sel,
-};
+use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
 use objc2_core_foundation::{CGPoint, CGSize};
 use objc2_core_graphics::{CGLineCap, CGLineJoin};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath,
-    NSInteger, NSLocale, NSMutableURLRequest, NSNumber, NSOperationQueue, NSProcessInfo, NSString,
-    NSTimer, NSURL,
-    NSURLResponse, NSURLSession, NSUserDefaults,
+    NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath, NSInteger, NSLocale,
+    NSMutableURLRequest, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse,
+    NSURLSession, NSUserDefaults,
 };
 use objc2_ui_kit::{
-    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle,
-    NSParagraphStyleAttributeName, NSTextAlignment, UIAction, UIActivityIndicatorView,
-    UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor,
-    UIControl, UIControlEvents, UIControlState, UIFont, UIFontDescriptor,
-    UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontWeightBold,
-    UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
-    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
-    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel,
-    UILayoutConstraintAxis, UINavigationController, UIPasteboard, UIResponder, UIScrollView,
-    UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
-    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarItem, UITableView,
-    UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
-    UITextAutocapitalizationType, UITextAutocorrectionType,
-    UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
-    UIUserInterfaceStyle, UIView, UIViewContentMode, UIViewController,
+    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
+    NSTextAlignment, UIAction, UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle,
+    UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl,
+    UIControlEvents, UIControlState, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
+    UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
+    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
+    UINavigationController, UIPasteboard, UIResponder, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
+    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
+    UIViewContentMode, UIViewController,
 };
 
 use crate::icon::{Segment, parse_path};
-use crate::platform::{
-    BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform,
-};
+use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
-use crate::view::{
-    Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight,
-};
+use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -221,10 +209,8 @@ fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
     // SAFETY: the keys are UIKit's constants and the values have the types
     // those keys expect (a dictionary of traits, a string).
     unsafe {
-        let traits = NSDictionary::<NSString, AnyObject>::from_slices(
-            &[UIFontWeightTrait],
-            &[&**NSNumber::new_f64(weight)],
-        );
+        let traits =
+            NSDictionary::<NSString, AnyObject>::from_slices(&[UIFontWeightTrait], &[&**NSNumber::new_f64(weight)]);
         let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
             &[UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute],
             &[&**text(family), &**traits],
@@ -304,24 +290,12 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
     let safe_area = host.safeAreaLayoutGuide();
     // Follows the keyboard: its top is the screen's bottom when none is shown.
     let keyboard = host.keyboardLayoutGuide();
-    content
-        .topAnchor()
-        .constraintEqualToAnchor(&safe_area.topAnchor())
-        .setActive(true);
-    content
-        .leadingAnchor()
-        .constraintEqualToAnchor(&safe_area.leadingAnchor())
-        .setActive(true);
-    content
-        .trailingAnchor()
-        .constraintEqualToAnchor(&safe_area.trailingAnchor())
-        .setActive(true);
+    content.topAnchor().constraintEqualToAnchor(&safe_area.topAnchor()).setActive(true);
+    content.leadingAnchor().constraintEqualToAnchor(&safe_area.leadingAnchor()).setActive(true);
+    content.trailingAnchor().constraintEqualToAnchor(&safe_area.trailingAnchor()).setActive(true);
     // Content never passes the bottom, and stretches down to it only if it
     // has a part that can grow (see `FILL_SCREEN`); otherwise it sits at the top.
-    content
-        .bottomAnchor()
-        .constraintLessThanOrEqualToAnchor(&keyboard.topAnchor())
-        .setActive(true);
+    content.bottomAnchor().constraintLessThanOrEqualToAnchor(&keyboard.topAnchor()).setActive(true);
     let fill = content.bottomAnchor().constraintEqualToAnchor(&keyboard.topAnchor());
     fill.setPriority(FILL_SCREEN);
     fill.setActive(true);
@@ -369,10 +343,8 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
         }
         Node::Stack(stack) => {
             let (first, _) = screen(&stack.title, &stack.children, mtm);
-            let navigation = UINavigationController::initWithRootViewController(
-                UINavigationController::alloc(mtm),
-                &first,
-            );
+            let navigation =
+                UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
             if stack.hide_header {
                 navigation.setNavigationBarHidden_animated(true, false);
             }
@@ -547,9 +519,7 @@ impl Platform for Ios {
     }
 
     fn locale(&self) -> String {
-        NSLocale::preferredLanguages()
-            .firstObject()
-            .map_or_else(|| "en".to_string(), |language| language.to_string())
+        NSLocale::preferredLanguages().firstObject().map_or_else(|| "en".to_string(), |language| language.to_string())
     }
 
     fn share(&self, value: &str) {
@@ -583,47 +553,38 @@ impl Platform for Ios {
             native.setHTTPBody(Some(&NSData::with_bytes(body)));
         }
         let done = Cell::new(Some(done));
-        let handler = RcBlock::new(
-            move |data: *mut NSData, response: *mut NSURLResponse, error: *mut NSError| {
-                // Runs on a background thread: only copy plain data here.
-                // SAFETY: the pointers are valid or null for the duration of the call.
-                let result = unsafe {
-                    match (error.as_ref(), data.as_ref()) {
-                        (Some(error), _) => Err(error.localizedDescription().to_string()),
-                        (None, data) => {
-                            let status = response
-                                .as_ref()
-                                .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
-                                .map_or(200, |response| response.statusCode() as u16);
-                            Ok(Response {
-                                status,
-                                body: data.map(NSData::to_vec).unwrap_or_default(),
-                            })
-                        }
+        let handler = RcBlock::new(move |data: *mut NSData, response: *mut NSURLResponse, error: *mut NSError| {
+            // Runs on a background thread: only copy plain data here.
+            // SAFETY: the pointers are valid or null for the duration of the call.
+            let result = unsafe {
+                match (error.as_ref(), data.as_ref()) {
+                    (Some(error), _) => Err(error.localizedDescription().to_string()),
+                    (None, data) => {
+                        let status = response
+                            .as_ref()
+                            .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
+                            .map_or(200, |response| response.statusCode() as u16);
+                        Ok(Response { status, body: data.map(NSData::to_vec).unwrap_or_default() })
                     }
-                };
-                // Hand the answer to the app on the main thread.
-                let answer = Cell::new(Some((done.take(), result)));
-                let deliver = RcBlock::new(move || {
-                    if let Some((Some(done), result)) = answer.take() {
-                        guard(|| done(result));
-                    }
-                });
-                // SAFETY: `deliver` is a valid block; the queue copies it.
-                unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&deliver) };
-            },
-        );
+                }
+            };
+            // Hand the answer to the app on the main thread.
+            let answer = Cell::new(Some((done.take(), result)));
+            let deliver = RcBlock::new(move || {
+                if let Some((Some(done), result)) = answer.take() {
+                    guard(|| done(result));
+                }
+            });
+            // SAFETY: `deliver` is a valid block; the queue copies it.
+            unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&deliver) };
+        });
         // SAFETY: `handler` is a valid block with the signature the session expects.
-        let task = unsafe {
-            NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler)
-        };
+        let task = unsafe { NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler) };
         task.resume();
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {
-        NSUserDefaults::standardUserDefaults()
-            .stringForKey(&text(key))
-            .map(|value| value.to_string())
+        NSUserDefaults::standardUserDefaults().stringForKey(&text(key)).map(|value| value.to_string())
     }
 
     fn storage_set(&self, key: &str, value: Option<&str>) {
@@ -865,22 +826,10 @@ impl ListSource {
                     let holder = cell.contentView();
                     holder.addSubview(&content);
                     let margins = holder.layoutMarginsGuide();
-                    content
-                        .topAnchor()
-                        .constraintEqualToAnchor(&margins.topAnchor())
-                        .setActive(true);
-                    content
-                        .bottomAnchor()
-                        .constraintEqualToAnchor(&margins.bottomAnchor())
-                        .setActive(true);
-                    content
-                        .leadingAnchor()
-                        .constraintEqualToAnchor(&margins.leadingAnchor())
-                        .setActive(true);
-                    content
-                        .trailingAnchor()
-                        .constraintEqualToAnchor(&margins.trailingAnchor())
-                        .setActive(true);
+                    content.topAnchor().constraintEqualToAnchor(&margins.topAnchor()).setActive(true);
+                    content.bottomAnchor().constraintEqualToAnchor(&margins.bottomAnchor()).setActive(true);
+                    content.leadingAnchor().constraintEqualToAnchor(&margins.leadingAnchor()).setActive(true);
+                    content.trailingAnchor().constraintEqualToAnchor(&margins.trailingAnchor()).setActive(true);
                 }
                 index
             });
@@ -892,11 +841,7 @@ impl ListSource {
 
 fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
     let table = UITableView::new(mtm);
-    let state = ListState {
-        count: Cell::new(0),
-        row: list.row.clone(),
-        on_select: list.on_select.clone(),
-    };
+    let state = ListState { count: Cell::new(0), row: list.row.clone(), on_select: list.on_select.clone() };
     table.setAllowsSelection(state.on_select.is_some());
     table.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
 
@@ -933,12 +878,7 @@ struct Flow {
 
 impl Flow {
     fn column(gap: f64) -> Flow {
-        Flow {
-            axis: UILayoutConstraintAxis::Vertical,
-            gap,
-            align: Align::Stretch,
-            justify: Justify::Start,
-        }
+        Flow { axis: UILayoutConstraintAxis::Vertical, gap, align: Align::Stretch, justify: Justify::Start }
     }
 
     fn horizontal(self) -> bool {
@@ -1154,7 +1094,8 @@ fn set_label_text(label: &UILabel, content: &str, line_height: Option<f64>) {
     paragraph.setAlignment(label.textAlignment());
     // SAFETY: the key is UIKit's constant and a paragraph style is its value type.
     let styled = unsafe {
-        let attributes = NSDictionary::<NSString, AnyObject>::from_slices(&[NSParagraphStyleAttributeName], &[&**paragraph]);
+        let attributes =
+            NSDictionary::<NSString, AnyObject>::from_slices(&[NSParagraphStyleAttributeName], &[&**paragraph]);
         NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &text(content), Some(&attributes))
     };
     label.setAttributedText(Some(&styled));
@@ -1179,16 +1120,20 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 justify: view.justify,
             };
             let native = Retained::into_super(stack(&view.children, view.padding, flow, mtm));
-            decorate(&native, &view.background, view.corner_radius, view.border, &view.border_color, &view.on_click, mtm);
+            decorate(
+                &native,
+                &view.background,
+                view.corner_radius,
+                view.border,
+                &view.border_color,
+                &view.on_click,
+                mtm,
+            );
             native
         }
         Node::Row(row) => {
-            let flow = Flow {
-                axis: UILayoutConstraintAxis::Horizontal,
-                gap: row.gap,
-                align: row.align,
-                justify: row.justify,
-            };
+            let flow =
+                Flow { axis: UILayoutConstraintAxis::Horizontal, gap: row.gap, align: row.align, justify: row.justify };
             let native = Retained::into_super(stack(&row.children, row.padding, flow, mtm));
             decorate(&native, &row.background, row.corner_radius, row.border, &row.border_color, &row.on_click, mtm);
             native
@@ -1242,29 +1187,22 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             // scroll view, so it only scrolls vertically.
             let scrollable = scroll.contentLayoutGuide();
             let frame = scroll.frameLayoutGuide();
-            content
-                .topAnchor()
-                .constraintEqualToAnchor(&scrollable.topAnchor())
-                .setActive(true);
-            content
-                .bottomAnchor()
-                .constraintEqualToAnchor(&scrollable.bottomAnchor())
-                .setActive(true);
-            content
-                .leadingAnchor()
-                .constraintEqualToAnchor(&scrollable.leadingAnchor())
-                .setActive(true);
-            content
-                .trailingAnchor()
-                .constraintEqualToAnchor(&scrollable.trailingAnchor())
-                .setActive(true);
-            content
-                .widthAnchor()
-                .constraintEqualToAnchor(&frame.widthAnchor())
-                .setActive(true);
+            content.topAnchor().constraintEqualToAnchor(&scrollable.topAnchor()).setActive(true);
+            content.bottomAnchor().constraintEqualToAnchor(&scrollable.bottomAnchor()).setActive(true);
+            content.leadingAnchor().constraintEqualToAnchor(&scrollable.leadingAnchor()).setActive(true);
+            content.trailingAnchor().constraintEqualToAnchor(&scrollable.trailingAnchor()).setActive(true);
+            content.widthAnchor().constraintEqualToAnchor(&frame.widthAnchor()).setActive(true);
 
             let native = Retained::into_super(scroll);
-            decorate(&native, &view.background, view.corner_radius, view.border, &view.border_color, &view.on_click, mtm);
+            decorate(
+                &native,
+                &view.background,
+                view.corner_radius,
+                view.border,
+                &view.border_color,
+                &view.on_click,
+                mtm,
+            );
             native
         }
         Node::Text(element) => {
@@ -1322,7 +1260,9 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             layer.setCornerRadius(8.0);
             layer.setBorderWidth(1.0);
             // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
-            bind_color(&Prop::Static(Color::Separator), move |color| layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() })));
+            bind_color(&Prop::Static(Color::Separator), move |color| {
+                layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
+            });
             input_traits(&field, input);
             if let Some(value) = input.value {
                 let target = field.clone();
@@ -1439,10 +1379,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`", mtm),
-        Node::Stack(_) => missing(
-            "`Stack` must be the root element or the only child of a `Tab`",
-            mtm,
-        ),
+        Node::Stack(_) => missing("`Stack` must be the root element or the only child of a `Tab`", mtm),
     }
 }
 
@@ -1542,7 +1479,10 @@ fn input_traits(field: &NSObject, input: &crate::TextInput) {
     // Emails, passwords and codes are never capitalized or "corrected".
     let literal = input.plain
         || matches!(input.keyboard, Keyboard::Email | Keyboard::Url)
-        || matches!(input.content, Some(ContentType::Email | ContentType::Password | ContentType::NewPassword | ContentType::OneTimeCode));
+        || matches!(
+            input.content,
+            Some(ContentType::Email | ContentType::Password | ContentType::NewPassword | ContentType::OneTimeCode)
+        );
     // SAFETY: UITextField and UITextView implement UITextInputTraits, whose
     // setters take these types.
     unsafe {

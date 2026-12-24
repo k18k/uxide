@@ -287,10 +287,7 @@ pub fn query_with<T: DeserializeOwned + 'static>(
             refetch();
         }
     });
-    let query = Query {
-        key: current,
-        marker: PhantomData,
-    };
+    let query = Query { key: current, marker: PhantomData };
     if let Some(interval) = options.refetch_every {
         every(interval, move || query.refetch_now());
     }
@@ -399,9 +396,5 @@ impl<I: 'static> Mutation<I> {
 #[track_caller]
 pub fn mutation<I: 'static>(request: impl Fn(&I) -> Request + 'static) -> Mutation<I> {
     let request: BuildRequest<I> = Rc::new(request);
-    Mutation {
-        pending: signal(false),
-        error: signal(None),
-        request: signal(Some(request)),
-    }
+    Mutation { pending: signal(false), error: signal(None), request: signal(Some(request)) }
 }

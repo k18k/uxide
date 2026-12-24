@@ -75,7 +75,9 @@ pub fn run(folder: &str) -> Result<(), String> {
     let valid = package.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '-')
         && package.starts_with(|letter: char| letter.is_ascii_lowercase());
     if !valid {
-        return Err(format!("`{package}` cannot be a package name: use letters, digits and `-`, starting with a letter"));
+        return Err(format!(
+            "`{package}` cannot be a package name: use letters, digits and `-`, starting with a letter"
+        ));
     }
     if dir.exists() {
         return Err(format!("`{folder}` already exists"));

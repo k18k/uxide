@@ -8,10 +8,8 @@ use std::time::SystemTime;
 /// Runs a command and returns what it printed, or its error output.
 pub fn output(command: &mut Command) -> Result<String, String> {
     let program = command.get_program().to_string_lossy().into_owned();
-    let result = command
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| format!("could not run `{program}`: {error}"))?;
+    let result =
+        command.stdin(Stdio::null()).output().map_err(|error| format!("could not run `{program}`: {error}"))?;
     if result.status.success() {
         Ok(String::from_utf8_lossy(&result.stdout).into_owned())
     } else {
@@ -73,7 +71,9 @@ fn collect(folder: &Path, files: &mut BTreeMap<PathBuf, SystemTime>) {
             collect(&path, files);
         } else if matches!(
             path.extension().and_then(|extension| extension.to_str()),
-            Some("rs" | "toml" | "png" | "jpg" | "jpeg" | "svg" | "ttf" | "otf" | "swift" | "kt" | "java" | "js" | "css")
+            Some(
+                "rs" | "toml" | "png" | "jpg" | "jpeg" | "svg" | "ttf" | "otf" | "swift" | "kt" | "java" | "js" | "css"
+            )
         ) && let Ok(modified) = entry.metadata().and_then(|metadata| metadata.modified())
         {
             files.insert(path, modified);
@@ -82,10 +82,7 @@ fn collect(folder: &Path, files: &mut BTreeMap<PathBuf, SystemTime>) {
 }
 
 /// A file that differs between two snapshots.
-pub fn changed_path(
-    before: &BTreeMap<PathBuf, SystemTime>,
-    after: &BTreeMap<PathBuf, SystemTime>,
-) -> Option<PathBuf> {
+pub fn changed_path(before: &BTreeMap<PathBuf, SystemTime>, after: &BTreeMap<PathBuf, SystemTime>) -> Option<PathBuf> {
     after
         .iter()
         .find(|(path, modified)| before.get(*path) != Some(*modified))
@@ -132,9 +129,16 @@ pub fn copy_sources(from: &Path, to: &Path, extensions: &[&str]) -> Result<Vec<S
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if path.is_dir() {
-            copied.extend(copy_sources(&path, &to.join(&name), extensions)?.into_iter().map(|inner| format!("{name}/{inner}")));
-        } else if path.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| extensions.contains(&extension)) {
-            let contents = std::fs::read(&path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+            copied.extend(
+                copy_sources(&path, &to.join(&name), extensions)?.into_iter().map(|inner| format!("{name}/{inner}")),
+            );
+        } else if path
+            .extension()
+            .and_then(|extension| extension.to_str())
+            .is_some_and(|extension| extensions.contains(&extension))
+        {
+            let contents =
+                std::fs::read(&path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
             write_if_changed(&to.join(&name), &contents)?;
             copied.push(name);
         }

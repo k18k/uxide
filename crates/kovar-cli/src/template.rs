@@ -45,11 +45,7 @@ pub const IOS: &[File] = &[
     file!("ios", "build-rust.sh", executable),
 ];
 
-pub const WEB: &[File] = &[
-    file!("web", "index.html"),
-    file!("web", "app.js"),
-    file!("web", "manifest.webmanifest"),
-];
+pub const WEB: &[File] = &[file!("web", "index.html"), file!("web", "app.js"), file!("web", "manifest.webmanifest")];
 
 pub const ANDROID: &[File] = &[
     file!("android", "settings.gradle.kts"),
@@ -84,7 +80,10 @@ pub fn write(files: &[File], folder: &Path, values: &Values) -> Result<(), Strin
             }
             if let Some(start) = text.find("{{") {
                 let placeholder: String = text[start..].chars().take(40).collect();
-                return Err(format!("internal error: `{}` has an unfilled placeholder near `{placeholder}`", file.path));
+                return Err(format!(
+                    "internal error: `{}` has an unfilled placeholder near `{placeholder}`",
+                    file.path
+                ));
             }
             write_if_changed(&path, text.as_bytes())?;
         } else {

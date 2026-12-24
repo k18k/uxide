@@ -5,8 +5,8 @@
 #
 #   demo/play.sh [demo] [folder]     defaults: gallery, ~/kovar-demo
 #
-# The demos are the folders beside this script that have `steps`. Needs
-# `kovar` on PATH (cargo install --path crates/kovar-cli), an iOS simulator
+# The demos are the folders beside this script with `steps` or an `app.rs` to
+# make them from. Needs Python 3, `kovar` on PATH (cargo install --path crates/kovar-cli), an iOS simulator
 # and an Android emulator. To record it, see record.sh.
 set -eu
 
@@ -26,6 +26,8 @@ bounds="${KOVAR_DEMO_BOUNDS:-}"
 # KOVAR_DEMO_TAPS=1 also taps through the app on the Android device.
 taps="${KOVAR_DEMO_TAPS:-}"
 
+# A demo kept as one annotated app: write its steps from it.
+[ -f "$here/$name/app.rs" ] && python3 "$here/make-steps.py" "$name"
 [ -d "$here/$name/steps" ] || { echo "no demo named $name" >&2; exit 1; }
 command -v kovar >/dev/null || { echo "kovar is not on PATH: cargo install --path crates/kovar-cli" >&2; exit 1; }
 printf '{"name": "%s", "pace": %s}\n' "$name" "$pace" > "$here/.demo"

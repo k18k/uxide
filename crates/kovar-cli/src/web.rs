@@ -68,8 +68,7 @@ fn bindgen(project: &Project) -> Result<PathBuf, String> {
     if !lock.is_file() {
         output(Command::new("cargo").current_dir(&project.dir).arg("generate-lockfile"))?;
     }
-    let lock = std::fs::read_to_string(lock)
-        .map_err(|error| format!("could not read Cargo.lock: {error}"))?;
+    let lock = std::fs::read_to_string(lock).map_err(|error| format!("could not read Cargo.lock: {error}"))?;
     let version = lock
         .split("[[package]]")
         .find(|package| package.contains("name = \"wasm-bindgen\"\n"))
@@ -99,18 +98,30 @@ fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, Stri
     let tool = bindgen(project)?;
 
     let mut build = Command::new("cargo");
-    build
-        .current_dir(&project.dir)
-        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", TARGET]);
+    build.current_dir(&project.dir).args([
+        "rustc",
+        "-p",
+        &project.package,
+        "--lib",
+        "--crate-type",
+        "cdylib",
+        "--target",
+        TARGET,
+    ]);
     if release {
         build.arg("--release");
     }
     // The framework also offers a "dylib" build, used by iOS hot reload.
     // WebAssembly has no such thing and rustc says so on every build; that
     // one note is left out, everything else is shown.
-    let result = build.stdin(Stdio::null()).stderr(Stdio::piped()).output().map_err(|error| format!("could not run cargo: {error}"))?;
+    let result = build
+        .stdin(Stdio::null())
+        .stderr(Stdio::piped())
+        .output()
+        .map_err(|error| format!("could not run cargo: {error}"))?;
     for line in String::from_utf8_lossy(&result.stderr).lines() {
-        let noise = line.contains("dropping unsupported crate type") || (line.contains("generated 1 warning") && line.contains("kovar"));
+        let noise = line.contains("dropping unsupported crate type")
+            || (line.contains("generated 1 warning") && line.contains("kovar"));
         if !noise && !line.trim().is_empty() {
             eprintln!("{line}");
         }
@@ -121,7 +132,12 @@ fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, Stri
 
     let profile = if release { "release" } else { "debug" };
     let module = project.target_dir.join(TARGET).join(profile).join(format!("{}.wasm", project.lib));
-    output(Command::new(&tool).args(["--target", "web", "--no-typescript", "--out-dir"]).arg(folder.join("pkg")).arg(&module))?;
+    output(
+        Command::new(&tool)
+            .args(["--target", "web", "--no-typescript", "--out-dir"])
+            .arg(folder.join("pkg"))
+            .arg(&module),
+    )?;
     Ok(true)
 }
 
@@ -156,7 +172,8 @@ pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
     // `localhost` is both 127.0.0.1 and ::1, and a browser may try either.
     // Listening on exactly these two also works where something else takes
     // the port on every address, as AirPlay does with 5000 on a Mac.
-    let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|error| format!("could not listen on port {port}: {error}"))?;
+    let listener =
+        TcpListener::bind(("127.0.0.1", port)).map_err(|error| format!("could not listen on port {port}: {error}"))?;
     let listeners = [Some(listener), TcpListener::bind(("::1", port)).ok()];
     let address = format!("http://localhost:{port}/");
     // Counts successful builds; the page polls it to know when to reload.
@@ -187,7 +204,10 @@ pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
     println!("Watching for changes. Press Ctrl-C to stop.");
     loop {
         let changed = wait_for_change(&project.workspace_root, &mut seen);
-        println!("\nChanged: {}", changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root)));
+        println!(
+            "\nChanged: {}",
+            changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root))
+        );
         match Project::find() {
             Ok(fresh) => project = fresh,
             Err(error) => {

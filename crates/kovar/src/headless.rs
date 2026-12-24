@@ -14,9 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::platform::{
-    BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform,
-};
+use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::view::{IntoView, Node, Prop};
 
@@ -215,11 +213,7 @@ impl Platform for State {
 impl Screen {
     fn new(title: String, build: BuildScreen) -> Screen {
         let (content, scope) = Scope::run(|| mount(&build()));
-        Screen {
-            title,
-            content,
-            _scope: scope,
-        }
+        Screen { title, content, _scope: scope }
     }
 }
 
@@ -593,12 +587,8 @@ impl Headless {
             return false;
         };
         let (_, done) = self.state.requests.borrow_mut().remove(position);
-        let result = result
-            .map(|(status, body)| Response {
-                status,
-                body: body.as_bytes().to_vec(),
-            })
-            .map_err(str::to_string);
+        let result =
+            result.map(|(status, body)| Response { status, body: body.as_bytes().to_vec() }).map_err(str::to_string);
         self.fire(|| done(result));
         true
     }
@@ -704,10 +694,7 @@ impl Mounted {
 }
 
 fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>) -> Mounted {
-    Mounted::Container {
-        children: children.iter().map(mount).collect(),
-        on_click: on_click.clone(),
-    }
+    Mounted::Container { children: children.iter().map(mount).collect(), on_click: on_click.clone() }
 }
 
 fn mount(node: &Node) -> Mounted {
@@ -747,11 +734,7 @@ fn mount(node: &Node) -> Mounted {
                     (index, row)
                 })
                 .collect();
-            Mounted::List {
-                count: Bound::new(&list.count),
-                rows,
-                on_select: list.on_select.clone(),
-            }
+            Mounted::List { count: Bound::new(&list.count), rows, on_select: list.on_select.clone() }
         }
         Node::Dynamic(dynamic) => {
             let region = Rc::new(RefCell::new(Region::default()));
@@ -765,11 +748,7 @@ fn mount(node: &Node) -> Mounted {
                 let swaps = old.swaps + 1;
                 drop(old);
                 let (children, scope) = Scope::run(|| nodes.iter().map(mount).collect());
-                *target.borrow_mut() = Region {
-                    children,
-                    _scope: Some(scope),
-                    swaps,
-                };
+                *target.borrow_mut() = Region { children, _scope: Some(scope), swaps };
             });
             Mounted::Region(region)
         }

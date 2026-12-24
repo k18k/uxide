@@ -128,11 +128,7 @@ impl Default for Ios {
 
 impl Default for Android {
     fn default() -> Self {
-        Android {
-            min_sdk: default_min_sdk(),
-            permissions: Vec::new(),
-            dependencies: Vec::new(),
-        }
+        Android { min_sdk: default_min_sdk(), permissions: Vec::new(), dependencies: Vec::new() }
     }
 }
 
@@ -153,8 +149,9 @@ impl Project {
     /// Finds the app from the current folder: here, above, or the one app in
     /// the workspace.
     pub fn find() -> Result<Project, String> {
-        let metadata = output(Command::new("cargo").args(["metadata", "--format-version", "1", "--no-deps"]))
-            .map_err(|error| format!("this is not inside a Cargo project ({error}). Create an app with `kovar new <name>`."))?;
+        let metadata = output(Command::new("cargo").args(["metadata", "--format-version", "1", "--no-deps"])).map_err(
+            |error| format!("this is not inside a Cargo project ({error}). Create an app with `kovar new <name>`."),
+        )?;
         let metadata: serde_json::Value =
             serde_json::from_str(&metadata).map_err(|error| format!("could not read `cargo metadata`: {error}"))?;
         let text = |value: &serde_json::Value| value.as_str().unwrap_or_default().to_string();
@@ -173,7 +170,9 @@ impl Project {
                 .flatten()
                 .find(|target| {
                     target["kind"].as_array().is_some_and(|kinds| {
-                        kinds.iter().any(|kind| matches!(kind.as_str(), Some("lib" | "rlib" | "staticlib" | "cdylib" | "dylib")))
+                        kinds.iter().any(|kind| {
+                            matches!(kind.as_str(), Some("lib" | "rlib" | "staticlib" | "cdylib" | "dylib"))
+                        })
                     })
                 })
                 .map(|target| text(&target["name"]).replace('-', "_"));
@@ -181,22 +180,36 @@ impl Project {
         }
 
         let here = std::env::current_dir().map_err(|error| error.to_string())?;
-        let chosen = match apps.iter().filter(|(dir, _, _)| here.starts_with(dir)).max_by_key(|(dir, _, _)| dir.as_os_str().len()) {
+        let chosen = match apps
+            .iter()
+            .filter(|(dir, _, _)| here.starts_with(dir))
+            .max_by_key(|(dir, _, _)| dir.as_os_str().len())
+        {
             Some(app) => app,
             None => match apps.as_slice() {
                 [only] => only,
-                [] => return Err("no `kovar.toml` found next to a Cargo.toml here. Create an app with `kovar new <name>`.".to_string()),
+                [] => {
+                    return Err(
+                        "no `kovar.toml` found next to a Cargo.toml here. Create an app with `kovar new <name>`."
+                            .to_string(),
+                    );
+                }
                 many => {
                     let names: Vec<_> = many.iter().map(|(_, name, _)| name.as_str()).collect();
-                    return Err(format!("several apps in this workspace ({}); run the command inside one of them", names.join(", ")));
+                    return Err(format!(
+                        "several apps in this workspace ({}); run the command inside one of them",
+                        names.join(", ")
+                    ));
                 }
             },
         };
         let (dir, package, lib) = chosen.clone();
-        let lib = lib.ok_or_else(|| format!("the package `{package}` has no library: its code must be in `src/lib.rs`"))?;
+        let lib =
+            lib.ok_or_else(|| format!("the package `{package}` has no library: its code must be in `src/lib.rs`"))?;
 
         let config_path = dir.join("kovar.toml");
-        let source = std::fs::read_to_string(&config_path).map_err(|error| format!("could not read {}: {error}", config_path.display()))?;
+        let source = std::fs::read_to_string(&config_path)
+            .map_err(|error| format!("could not read {}: {error}", config_path.display()))?;
         let config: Config = toml::from_str(&source).map_err(|error| format!("{}:\n{error}", config_path.display()))?;
         config.check()?;
 
@@ -268,7 +281,8 @@ impl Project {
             .iter()
             .map(|font| {
                 let path = self.dir.join(&font.file);
-                let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default().to_lowercase();
+                let extension =
+                    path.extension().and_then(|extension| extension.to_str()).unwrap_or_default().to_lowercase();
                 if !matches!(extension.as_str(), "ttf" | "otf") {
                     return Err(format!("kovar.toml: the font {} must be a .ttf or .otf file", font.file.display()));
                 }

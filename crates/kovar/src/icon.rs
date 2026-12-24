@@ -30,17 +30,22 @@ pub mod icons {
     pub const ARROW_RIGHT: &str = "M5 12h14 M13 6l6 6-6 6";
     pub const MENU: &str = "M4 6h16 M4 12h16 M4 18h16";
     pub const MORE: &str = "M5 12h.01 M12 12h.01 M19 12h.01";
-    pub const CALENDAR: &str = "M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M4 10h16 M8 3v4 M16 3v4";
+    pub const CALENDAR: &str =
+        "M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z M4 10h16 M8 3v4 M16 3v4";
     pub const CLOCK: &str = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 7v5l3 2";
     pub const LIST: &str = "M9 6h11 M9 12h11 M9 18h11 M4 6h.01 M4 12h.01 M4 18h.01";
     pub const EDIT: &str = "M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4";
     pub const TRASH: &str = "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v6 M14 11v6";
     pub const BELL: &str = "M6 17V11a6 6 0 0 1 12 0v6l2 2H4l2-2Z M10 21h4";
-    pub const MAIL: &str = "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z M3.5 7.5 12 13l8.5-5.5";
-    pub const PHONE: &str = "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z";
-    pub const LOCK: &str = "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z M8 11V8a4 4 0 0 1 8 0v3";
+    pub const MAIL: &str =
+        "M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z M3.5 7.5 12 13l8.5-5.5";
+    pub const PHONE: &str =
+        "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1Z";
+    pub const LOCK: &str =
+        "M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Z M8 11V8a4 4 0 0 1 8 0v3";
     pub const CAMERA: &str = "M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z";
-    pub const IMAGE: &str = "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M4 16l5-5 4 4 3-3 4 4 M15 9h.01";
+    pub const IMAGE: &str =
+        "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z M4 16l5-5 4 4 3-3 4 4 M15 9h.01";
     pub const SHARE: &str = "M12 15V3 M7 8l5-5 5 5 M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6";
     pub const STAR: &str = "M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2 6.4 20.3l1.2-6.3L3 9.6l6.3-.8L12 3Z";
     pub const HEART: &str = "M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20Z";
@@ -49,7 +54,8 @@ pub mod icons {
     pub const REFRESH: &str = "M20 12a8 8 0 1 1-2.5-5.8 M20 4v4h-4";
     pub const EYE: &str = "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z";
     pub const LOG_OUT: &str = "M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5 M15 8l4 4-4 4 M19 12H9";
-    pub const BUILDING: &str = "M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17 M15 9h3a1 1 0 0 1 1 1v11 M3 21h18 M9 7h2 M9 11h2 M9 15h2";
+    pub const BUILDING: &str =
+        "M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17 M15 9h3a1 1 0 0 1 1 1v11 M3 21h18 M9 7h2 M9 11h2 M9 15h2";
     pub const FILE: &str = "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z M14 3v5h5";
 }
 
@@ -357,13 +363,33 @@ mod tests {
     #[test]
     fn every_built_in_icon_parses_to_the_end() {
         for (name, path) in [
-            ("HOME", icons::HOME), ("USER", icons::USER), ("USERS", icons::USERS), ("SETTINGS", icons::SETTINGS),
-            ("SEARCH", icons::SEARCH), ("CALENDAR", icons::CALENDAR), ("CLOCK", icons::CLOCK), ("EDIT", icons::EDIT),
-            ("TRASH", icons::TRASH), ("BELL", icons::BELL), ("MAIL", icons::MAIL), ("PHONE", icons::PHONE),
-            ("LOCK", icons::LOCK), ("CAMERA", icons::CAMERA), ("IMAGE", icons::IMAGE), ("SHARE", icons::SHARE),
-            ("STAR", icons::STAR), ("HEART", icons::HEART), ("INFO", icons::INFO), ("ALERT", icons::ALERT),
-            ("REFRESH", icons::REFRESH), ("EYE", icons::EYE), ("LOG_OUT", icons::LOG_OUT), ("BUILDING", icons::BUILDING),
-            ("FILE", icons::FILE), ("LIST", icons::LIST), ("MORE", icons::MORE),
+            ("HOME", icons::HOME),
+            ("USER", icons::USER),
+            ("USERS", icons::USERS),
+            ("SETTINGS", icons::SETTINGS),
+            ("SEARCH", icons::SEARCH),
+            ("CALENDAR", icons::CALENDAR),
+            ("CLOCK", icons::CLOCK),
+            ("EDIT", icons::EDIT),
+            ("TRASH", icons::TRASH),
+            ("BELL", icons::BELL),
+            ("MAIL", icons::MAIL),
+            ("PHONE", icons::PHONE),
+            ("LOCK", icons::LOCK),
+            ("CAMERA", icons::CAMERA),
+            ("IMAGE", icons::IMAGE),
+            ("SHARE", icons::SHARE),
+            ("STAR", icons::STAR),
+            ("HEART", icons::HEART),
+            ("INFO", icons::INFO),
+            ("ALERT", icons::ALERT),
+            ("REFRESH", icons::REFRESH),
+            ("EYE", icons::EYE),
+            ("LOG_OUT", icons::LOG_OUT),
+            ("BUILDING", icons::BUILDING),
+            ("FILE", icons::FILE),
+            ("LIST", icons::LIST),
+            ("MORE", icons::MORE),
         ] {
             let moves = path.matches(['M', 'm']).count();
             let parsed = parse_path(path).iter().filter(|segment| matches!(segment, Segment::MoveTo(..))).count();
@@ -371,7 +397,9 @@ mod tests {
             for segment in parse_path(path) {
                 let inside = |v: f64| (-1.0..=25.0).contains(&v);
                 let ok = match segment {
-                    Segment::MoveTo(x, y) | Segment::LineTo(x, y) | Segment::CurveTo(.., x, y) => inside(x) && inside(y),
+                    Segment::MoveTo(x, y) | Segment::LineTo(x, y) | Segment::CurveTo(.., x, y) => {
+                        inside(x) && inside(y)
+                    }
                     Segment::Close => true,
                 };
                 assert!(ok, "icon {name} leaves the 24x24 grid: {segment:?}");

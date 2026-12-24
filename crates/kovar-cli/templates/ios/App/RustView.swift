@@ -13,7 +13,7 @@ struct RustView: UIViewControllerRepresentable {
 /// Shows the Rust app's root controller.
 ///
 /// Normally the app is linked into this binary and started once. With hot
-/// reload (`cargo app run ios --hot`), the environment variable
+/// reload (`kovar run ios --hot`), the environment variable
 /// `KOVAR_HOT` names a file that holds the path of the app's current
 /// dynamic library. This controller loads that library, and loads the next
 /// one whenever the file changes: the new code replaces the screens while the

@@ -144,7 +144,13 @@ fn run_together(
         match *platform {
             "ios" => {
                 // Hot reload exists on iOS only; the others restart instead.
-                command.args(if hot { &["--hot"][..] } else if watch { &["--watch"][..] } else { &[] });
+                command.args(if hot {
+                    &["--hot"][..]
+                } else if watch {
+                    &["--watch"][..]
+                } else {
+                    &[]
+                });
                 if let Some(device) = device {
                     command.args(["--device", device]);
                 }
@@ -180,8 +186,6 @@ fn run_together(
         running.push((*platform, child, readers));
     }
     let _inputs: Vec<_> = running.iter_mut().map(|(_, child, _)| child.stdin.take()).collect();
-    {
-    }
 
     // Ctrl-C reaches the children too, since they share this terminal.
     let mut failed = Vec::new();

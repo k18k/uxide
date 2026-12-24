@@ -7,7 +7,8 @@
 # Put the four windows on that display first (VS Code from
 # `KOVAR_DEMO_PREPARE=1 demo/play.sh`, the iOS simulator, the Android
 # emulator, a browser tab). The app that runs this needs macOS's Screen
-# Recording permission.
+# Recording permission. KOVAR_DEMO_BROWSER names the browser to use, for
+# example "Safari"; the default browser otherwise.
 set -eu
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -24,7 +25,11 @@ xcrun simctl terminate booted "$id" 2>/dev/null || true
 xcrun simctl uninstall booted "$id" 2>/dev/null || true
 "$adb" uninstall "$id" >/dev/null 2>&1 || true
 "$adb" shell input keyevent 3 || true
-open -a "Brave Browser" "$here/waiting.html"
+if [ -n "${KOVAR_DEMO_BROWSER:-}" ]; then
+  open -a "$KOVAR_DEMO_BROWSER" "$here/waiting.html"
+else
+  open "$here/waiting.html"
+fi
 sleep 2
 
 rm -f "$raw"

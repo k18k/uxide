@@ -29,16 +29,14 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::JsValue;
 use web_sys::{
-    Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement,
-    XmlHttpRequest, XmlHttpRequestResponseType,
+    Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement, XmlHttpRequest,
+    XmlHttpRequestResponseType,
 };
 
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
-use crate::view::{
-    Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput,
-};
+use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput};
 
 // For custom native elements and the code `#[kovar::main]` generates.
 pub use wasm_bindgen;
@@ -197,17 +195,12 @@ thread_local! {
 }
 
 fn document() -> Document {
-    web_sys::window()
-        .and_then(|window| window.document())
-        .expect("the app runs in a page")
+    web_sys::window().and_then(|window| window.document()).expect("the app runs in a page")
 }
 
 /// Creates `<tag class="class">`.
 fn element(tag: &str, class: &str) -> HtmlElement {
-    let element: HtmlElement = document()
-        .create_element(tag)
-        .expect("a valid tag name")
-        .unchecked_into();
+    let element: HtmlElement = document().create_element(tag).expect("a valid tag name").unchecked_into();
     element.set_class_name(class);
     element
 }
@@ -317,11 +310,7 @@ fn stack(inner: &crate::Stack) -> Rc<StackState> {
     let container = element("div", "kovar-col kovar-fill kovar-stack");
     let header = !inner.hide_header;
     let _ = container.append_child(&screen(&inner.title, &inner.children, header, false));
-    Rc::new(StackState {
-        container,
-        header,
-        pushed: RefCell::new(Vec::new()),
-    })
+    Rc::new(StackState { container, header, pushed: RefCell::new(Vec::new()) })
 }
 
 /// Turns the app's root element into the DOM element that shows it.
@@ -426,9 +415,7 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     let _ = app.append_child(&shown);
     APP.set(Some(app.clone()));
 
-    let host: Option<Element> = document
-        .get_element_by_id("app")
-        .or_else(|| document.body().map(Into::into));
+    let host: Option<Element> = document.get_element_by_id("app").or_else(|| document.body().map(Into::into));
     if let Some(host) = host {
         host.set_inner_html("");
         let _ = host.append_child(&app);
@@ -568,10 +555,7 @@ impl Platform for Web {
         let loaded = Closure::once_into_js(move || {
             if let Some(done) = finished.take() {
                 let body = answer.response_text().ok().flatten().unwrap_or_default();
-                done(Ok(Response {
-                    status: answer.status().unwrap_or(0),
-                    body: body.into_bytes(),
-                }));
+                done(Ok(Response { status: answer.status().unwrap_or(0), body: body.into_bytes() }));
             }
         });
         let failed = Closure::once_into_js(move || {
@@ -830,9 +814,8 @@ fn list(list: &List) -> HtmlElement {
             let shown = pool.rows.len().min(count);
             // How much scrolling one item takes; less than a row for huge lists.
             let step = row_height.min(TALLEST_LIST / count.max(1) as f64);
-            let first = ((f64::from(native.scroll_top()) / step) as usize)
-                .saturating_sub(SPARE_ROWS / 2)
-                .min(count - shown);
+            let first =
+                ((f64::from(native.scroll_top()) / step) as usize).saturating_sub(SPARE_ROWS / 2).min(count - shown);
             for (offset, (index, element)) in pool.rows.iter().enumerate() {
                 if offset < shown {
                     if index.get_untracked() != first + offset {
@@ -891,7 +874,9 @@ fn input_hints(field: &HtmlElement, input: &TextInput) {
         let _ = field.set_attribute("autocomplete", content);
     }
     // Emails, passwords and codes are never capitalized or "corrected".
-    let literal = input.plain || matches!(input.keyboard, Keyboard::Email | Keyboard::Url) || content.is_some_and(|content| content != "name");
+    let literal = input.plain
+        || matches!(input.keyboard, Keyboard::Email | Keyboard::Url)
+        || content.is_some_and(|content| content != "name");
     if literal {
         let _ = field.set_attribute("autocapitalize", "off");
         let _ = field.set_attribute("autocorrect", "off");
@@ -1040,11 +1025,8 @@ fn build_element(node: &Node) -> HtmlElement {
             button.label.bind(move |label| target.set_text_content(Some(&label)));
             let target = native.clone();
             button.disabled.bind(move |disabled| {
-                let _ = if disabled {
-                    target.set_attribute("disabled", "")
-                } else {
-                    target.remove_attribute("disabled")
-                };
+                let _ =
+                    if disabled { target.set_attribute("disabled", "") } else { target.remove_attribute("disabled") };
             });
             if let Some(on_click) = button.on_click.clone() {
                 listen(&native, "click", move |_| on_click());

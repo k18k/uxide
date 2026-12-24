@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+use crate::icons;
 use crate::project::Project;
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
-use crate::icons;
 
 const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
@@ -50,9 +50,18 @@ pub fn simulator(wanted: Option<&str>) -> Result<Simulator, String> {
     if !booted {
         println!("Booting {name}…");
         output(Command::new("xcrun").args(["simctl", "boot", &udid]))?;
-        let _ = Command::new("open").args(["-a", "Simulator"]).status();
+        show_simulator();
     }
     Ok(Simulator { name, udid })
+}
+
+/// Opens the app that shows running simulators: Simulator, or Device Hub,
+/// which replaces it in newer versions of Xcode.
+fn show_simulator() {
+    let opened = ["Simulator", "DeviceHub"].iter().any(|name| output(Command::new("open").args(["-a", name])).is_ok());
+    if !opened {
+        println!("Could not open the simulator's window; open it from Xcode.");
+    }
 }
 
 /// One `Info.plist` value.
@@ -71,7 +80,9 @@ fn plist_value(value: &toml::Value, indent: &str) -> String {
         toml::Value::Table(table) => {
             let inner: String = table
                 .iter()
-                .map(|(key, item)| format!("{indent}\t<key>{}</key>\n{}", xml(key), plist_value(item, &format!("{indent}\t"))))
+                .map(|(key, item)| {
+                    format!("{indent}\t<key>{}</key>\n{}", xml(key), plist_value(item, &format!("{indent}\t")))
+                })
                 .collect();
             format!("{indent}<dict>\n{inner}{indent}</dict>\n")
         }
@@ -201,7 +212,10 @@ pub fn run(device: Option<&str>, watch: bool) -> Result<(), String> {
     println!("Watching for changes. Press Ctrl-C to stop.");
     loop {
         let changed = wait_for_change(&project.workspace_root, &mut seen);
-        println!("\nChanged: {}", changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root)));
+        println!(
+            "\nChanged: {}",
+            changed.map_or("a file".to_string(), |path| relative(&path, &project.workspace_root))
+        );
         // kovar.toml may have changed: read it again.
         match Project::find() {
             Ok(fresh) => project = fresh,
