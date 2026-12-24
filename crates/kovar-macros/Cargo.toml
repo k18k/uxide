@@ -1,10 +1,12 @@
 [package]
 name = "kovar-macros"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "The `view!`, `#[component]` and `#[kovar::main]` macros of the Kovar framework."
-license = "MIT OR Apache-2.0"
-readme = "../../README.md"
+readme = "README.md"
 categories = ["gui"]
 keywords = ["mobile", "ui", "macro"]
 

@@ -2,7 +2,7 @@
 
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
 
-Kovar is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](ROADMAP.md) lists what exists and what is still missing.
+Kovar is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/kovar-rust-native/blob/main/ROADMAP.md) lists what exists and what is still missing.
 
 ```rust
 use kovar::prelude::*;
@@ -32,17 +32,21 @@ fn main() {
 
 ## Start
 
-Install the command from a checkout of this repository:
+Install the command:
 
 ```bash
-cargo install --path crates/kovar-cli
+cargo install --git https://github.com/k18k/kovar-rust-native kovar-cli
 ```
 
-Create an app and run it:
+From a checkout of this repository, `cargo install --path crates/kovar-cli` does the same.
+
+Create an app:
 
 ```bash
 kovar new my-app
 ```
+
+Inside `my-app`, run it on the platform you want:
 
 ```bash
 kovar run web --watch
@@ -72,7 +76,7 @@ What you need installed:
 | iOS | A Mac with Xcode and an iOS simulator. |
 | Android | Android Studio with the NDK (SDK Tools > NDK) and an emulator or a connected device. |
 
-Rust targets are added on first use.
+Kovar needs Rust 1.88 or newer, installed with [rustup](https://rustup.rs). Rust targets are added on first use. Development happens on a Mac; other systems are untested beyond the unit tests.
 
 ## Your project is only Rust
 
@@ -295,7 +299,7 @@ assert_eq!(app.pushed_titles(), ["Post"]);
 
 ## Your own native elements
 
-When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [app/src/lib.rs](app/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
+When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [app/src/lib.rs](https://github.com/k18k/kovar-rust-native/blob/main/app/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
 
 ```rust
 let native = Native::new("Slider");
@@ -310,7 +314,7 @@ let native = native.android("com.example.myapp.Slider", move |view| { /* connect
 let native = native.web(move |document| { /* create and return an Element */ });
 ```
 
-On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](app/android/com/example/kovardemo/Slider.kt)); Kovar copies those sources into the generated project.
+On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/app/android/com/example/kovardemo/Slider.kt)); Kovar copies those sources into the generated project.
 
 ## This repository
 
@@ -325,6 +329,8 @@ On Android the element is a `View` subclass written in Kotlin or Java in the app
 ```bash
 cargo test --workspace
 ```
+
+CI also runs `cargo fmt --all --check` and Clippy for every platform. Changes are listed in [CHANGELOG.md](https://github.com/k18k/kovar-rust-native/blob/main/CHANGELOG.md).
 
 ## License
 

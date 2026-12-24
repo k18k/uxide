@@ -1,20 +1,26 @@
 [package]
 name = "kovar"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
-license = "MIT OR Apache-2.0"
 readme = "../../README.md"
 categories = ["gui", "wasm"]
 keywords = ["mobile", "ios", "android", "ui", "framework"]
 
+[package.metadata.docs.rs]
+# The `ios`, `android` and `web` modules exist only on their platforms.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-ios", "aarch64-linux-android", "wasm32-unknown-unknown"]
+
 [lib]
-# "dylib" is only used by hot reload (`cargo app run ios --hot`): there the
+# "dylib" is only used by hot reload (`kovar run ios --hot`): there the
 # framework is loaded once as a shared library and only the app is replaced.
 crate-type = ["rlib", "dylib"]
 
 [dependencies]
-kovar-macros = { path = "../kovar-macros", version = "0.1.0" }
+kovar-macros = { path = "../kovar-macros", version = "=0.1.0" }
 serde = "1"
 serde_json = "1"
 

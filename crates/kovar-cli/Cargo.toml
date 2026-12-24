@@ -1,10 +1,12 @@
 [package]
 name = "kovar-cli"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "The `kovar` command: create, run and build Kovar apps for iOS, Android and the web."
-license = "MIT OR Apache-2.0"
-readme = "../../README.md"
+readme = "README.md"
 categories = ["command-line-utilities", "development-tools"]
 keywords = ["mobile", "ios", "android", "wasm", "cli"]
 
