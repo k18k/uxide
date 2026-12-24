@@ -88,7 +88,7 @@ textarea.kovar-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .kovar-switch:checked { background: var(--success); }
 .kovar-switch:checked::after { transform: translateX(20px); }
 .kovar-image { object-fit: cover; background: var(--surface); display: block; max-width: 100%; }
-.kovar-icon { display: block; flex: 0 0 auto; color: var(--text); }
+.kovar-icon { display: block; flex: 0 0 auto; }
 .kovar-spinner { width: 20px; height: 20px; border-radius: 50%; align-self: center; flex: 0 0 auto;
   border: 3px solid var(--separator); border-top-color: var(--accent);
   animation: kovar-spin 0.9s linear infinite; }
@@ -106,7 +106,6 @@ textarea.kovar-input { resize: none; field-sizing: content; min-height: 4.2em; }
   color: var(--secondary); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .kovar-tab[aria-selected='true'] { color: var(--accent); font-weight: 600; }
 .kovar-tab-icon { position: relative; height: 24px; }
-.kovar-tab-icon .kovar-icon { color: inherit; }
 .kovar-badge { position: absolute; top: -4px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px;
   box-sizing: border-box; border-radius: 8px; background: var(--danger); color: #fff;
   font-size: 11px; font-weight: 600; line-height: 16px; }
