@@ -93,7 +93,7 @@ What Kovar has, what is partly there and what is missing. State of December 2026
 
 ## Measurements
 
-The reference app in `app/`, December 2026:
+The app in `examples/tour`, December 2026:
 
 | | Result |
 |---|---|

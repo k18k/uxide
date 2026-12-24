@@ -2,6 +2,12 @@
 
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
 
+| iOS | Android | Web |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-ios.jpg" alt="The gallery example on iOS" height="480"> | <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-android.jpg" alt="The gallery example on Android" height="480"> | <img src="https://raw.githubusercontent.com/k18k/kovar-rust-native/main/docs/images/gallery-web.jpg" alt="The gallery example in a browser" height="480"> |
+
+One source for all three: [examples/gallery](https://github.com/k18k/kovar-rust-native/tree/main/examples/gallery).
+
 Kovar is new (version 0.1). The built-in set covers a typical app with lists, forms, tabs and a server behind it; [ROADMAP.md](https://github.com/k18k/kovar-rust-native/blob/main/ROADMAP.md) lists what exists and what is still missing.
 
 ```rust
@@ -66,7 +72,11 @@ kovar run ios android web --watch
 
 The last one runs every platform at once (`kovar run all` does the same); each output line says which platform it is about.
 
-Inside this repository, `cargo app` is the same command and runs the reference app in `app/`.
+To try a finished app instead, run one of the [examples](https://github.com/k18k/kovar-rust-native/tree/main/examples) in a checkout of this repository. There, `cargo app` is the same command as `kovar`:
+
+```bash
+cd examples/gallery && cargo app run web
+```
 
 What you need installed:
 
@@ -299,7 +309,7 @@ assert_eq!(app.pushed_titles(), ["Post"]);
 
 ## Your own native elements
 
-When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [app/src/lib.rs](https://github.com/k18k/kovar-rust-native/blob/main/app/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
+When the built-in elements are not enough, declare an element once and say what each platform shows. See `Slider` in [examples/tour](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/src/lib.rs): a `UISlider` on iOS, a `SeekBar` on Android and a range input on the web, all bound to the same signal.
 
 ```rust
 let native = Native::new("Slider");
@@ -314,17 +324,17 @@ let native = native.android("com.example.myapp.Slider", move |view| { /* connect
 let native = native.web(move |document| { /* create and return an Element */ });
 ```
 
-On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/app/android/com/example/kovardemo/Slider.kt)); Kovar copies those sources into the generated project.
+On Android the element is a `View` subclass written in Kotlin or Java in the app's `android/` folder (for example [Slider.kt](https://github.com/k18k/kovar-rust-native/blob/main/examples/tour/android/com/example/tour/Slider.kt)); Kovar copies those sources into the generated project.
 
 ## This repository
 
 | Path | What it is |
 |---|---|
-| `app/` | The reference app: posts from a server, a detail screen, a sign-in form, a counter. |
+| `examples/` | Complete apps: `gallery`, `weather` and `tour`, which shows most of the framework. |
 | `crates/kovar/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
 | `crates/kovar-macros/` | `view!`, `#[component]`, `#[kovar::main]`. |
 | `crates/kovar-cli/` | The `kovar` command and the templates of the generated platform projects. |
-| `demo/` | A hands-free demo for a screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
+| `demo/` | Scripts for a hands-free screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |
 
 ```bash
 cargo test --workspace

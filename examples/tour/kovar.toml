@@ -2,8 +2,8 @@
 # The iOS, Android and web projects are generated from this file.
 
 [app]
-name = "Kovar Demo"
-id = "com.example.kovardemo"
+name = "Tour"
+id = "com.example.tour"
 version = "1.0.0"
 build = 1
 # One square image, 1024x1024 or larger. Every icon size is made from it.

@@ -40,7 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
-      - run: cargo clippy -p kovar -p kovar-app --target ${{ matrix.target }} --locked -- -D warnings
+      - run: cargo clippy -p kovar -p tour -p gallery -p weather --target ${{ matrix.target }} --locked -- -D warnings
 
   oldest-rust:
     runs-on: ubuntu-latest
@@ -54,7 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
-      - run: cargo package --workspace --exclude kovar-app --locked
+      - run: cargo package -p kovar -p kovar-macros -p kovar-cli --locked
       # What a newcomer does first: create an app, test it, build it.
       - run: cargo run -p kovar-cli --locked -- new "$RUNNER_TEMP/my-app"
       - run: cargo test

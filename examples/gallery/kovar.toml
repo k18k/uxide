@@ -1,0 +1,5 @@
+[app]
+name = "Atelier"
+id = "com.example.gallery"
+version = "1.0.0"
+build = 1

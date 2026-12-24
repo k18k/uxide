@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/kovar", "crates/kovar-macros", "crates/kovar-cli", "app"]
+members = ["crates/kovar", "crates/kovar-macros", "crates/kovar-cli", "examples/*"]
 
 [workspace.package]
 version = "0.1.0"

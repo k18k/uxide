@@ -1,0 +1,21 @@
+# Examples
+
+Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `kovar.toml`, and native code only where the app brings its own.
+
+| Example | What it shows |
+|---|---|
+| [`weather`](weather) | Six cities from one request: a query, a theme with custom colors, a detail screen, dark mode. The shortest one, so start here. |
+| [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin and JavaScript. |
+| [`tour`](tour) | Most of the framework in one app: posts with comments, a sign-in form, a counter, a long list, and a native slider. |
+
+Run one from its folder:
+
+```bash
+cd examples/weather && cargo app run web
+```
+
+`cargo app run ios --hot` and `cargo app run android --watch` work the same way. The tests need no device:
+
+```bash
+cargo test -p weather
+```

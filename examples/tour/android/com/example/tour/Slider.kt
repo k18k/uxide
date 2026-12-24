@@ -1,4 +1,4 @@
-package com.example.kovardemo
+package com.example.tour
 
 import android.content.Context
 import android.widget.SeekBar

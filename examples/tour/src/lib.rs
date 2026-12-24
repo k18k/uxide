@@ -1,4 +1,4 @@
-//! The reference app: every feature of the framework in one small app.
+//! A tour: most of the framework in one small app.
 //! Edit this file to change what it shows.
 
 use kovar::prelude::*;
@@ -329,7 +329,7 @@ fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
     });
 
     #[cfg(target_os = "android")]
-    let native = native.android("com.example.kovardemo.Slider", move |slider| {
+    let native = native.android("com.example.tour.Slider", move |slider| {
         // The Kotlin class works with the position from 0 to 1.
         let target = slider.clone();
         effect(move || kovar::android::set_value(&target, (value.get() - min) / (max - min)));

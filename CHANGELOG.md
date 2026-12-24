@@ -8,4 +8,5 @@ The first release.
 
 - `kovar`: signals bound directly to native views, the built-in elements, navigation, queries and mutations, context, theme, and backends for iOS (UIKit), Android (Android views), the web (DOM) and tests without a screen (`headless`).
 - `kovar-macros`: `view!`, `#[component]` and `#[kovar::main]`.
+- `examples/`: `gallery`, `weather` and `tour`.
 - `kovar-cli`: `kovar new`, `run`, `build` and `open`; projects generated from `kovar.toml`; `--watch` on every platform and `--hot` in the iOS simulator.
