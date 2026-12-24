@@ -1,0 +1,120 @@
+# Elements
+
+"Reactive" means that the property also accepts a closure, `name: move || value`, and then follows the signals it reads.
+
+## Every visible element
+
+All elements except `Tabs`, `Tab` and `Stack` take these:
+
+| Property | Value | Reactive |
+|---|---|---|
+| `grow` | Share of the space left in the parent; 0 keeps the natural size | |
+| `width`, `height` | Points | |
+| `opacity` | 0 to 1 | yes |
+
+## View, Row, ScrollView
+
+A column, a row, and a column that scrolls.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `padding`, `gap` | Points | |
+| `align` | `Align::Start`, `Center`, `End`, `Stretch` (default): across the direction | |
+| `justify` | `Justify::Start`, `Center`, `End`, `SpaceBetween`: along the direction | |
+| `background` | `Color` | yes |
+| `corner_radius` | Points | |
+| `border` | Width of the line, in points | |
+| `border_color` | `Color`; the separator color by default | yes |
+| `on_click` | Handler; makes the whole container tappable | |
+
+## Text
+
+| Property | Value | Reactive |
+|---|---|---|
+| a string, or `text` | The content | yes |
+| `font_size`, `line_height` | Points | |
+| `bold` | `bool` | |
+| `weight` | `Weight::Regular`, `Medium`, `Semibold`, `Bold` | |
+| `font` | A font family; the theme's font by default | |
+| `color` | `Color` | yes |
+| `align` | `Align` | |
+| `max_lines` | The most lines to show; 0 means no limit | |
+
+## Button
+
+| Property | Value | Reactive |
+|---|---|---|
+| a string, or `text` | The label | yes |
+| `on_click` | Handler | |
+| `disabled` | `bool` | yes |
+
+## TextInput
+
+| Property | Value |
+|---|---|
+| `value` | `Signal<String>`, both ways |
+| `placeholder` | Shown while the field is empty |
+| `secure` | Hides what is typed |
+| `keyboard` | `Keyboard::Text`, `Number`, `Decimal`, `Email`, `Phone`, `Url` |
+| `content` | `ContentType::Name`, `Email`, `Password`, `NewPassword`, `OneTimeCode`; for autofill |
+| `multiline` | Several lines that grow with the text |
+| `autofocus` | Takes the keyboard when it appears |
+| `plain` | No automatic capitals and corrections |
+| `on_submit` | Handler for the return key |
+
+## Switch
+
+| Property | Value |
+|---|---|
+| `value` | `Signal<bool>`, both ways |
+
+## Image
+
+| Property | Value |
+|---|---|
+| `source` | The address of the picture |
+| `corner_radius` | Points |
+
+Give it a `width` and a `height`. When a picture needs a header, such as `Authorization`, build it with methods: `Image::new().source(url).header("Authorization", token)`.
+
+## Icon
+
+| Property | Value | Reactive |
+|---|---|---|
+| `path` | One of `icons::…`, or SVG path data for a 24×24 grid | |
+| `size` | Points; 24 by default | |
+| `stroke` | Thickness of the line on the grid; 2 by default | |
+| `color` | `Color`; the text color by default | yes |
+
+Built in: `HOME`, `USER`, `USERS`, `SETTINGS`, `SEARCH`, `PLUS`, `MINUS`, `CHECK`, `CLOSE`, `CHEVRON_LEFT`, `CHEVRON_RIGHT`, `CHEVRON_UP`, `CHEVRON_DOWN`, `ARROW_LEFT`, `ARROW_RIGHT`, `MENU`, `MORE`, `CALENDAR`, `CLOCK`, `LIST`, `EDIT`, `TRASH`, `BELL`, `MAIL`, `PHONE`, `LOCK`, `CAMERA`, `IMAGE`, `SHARE`, `STAR`, `HEART`, `INFO`, `ALERT`, `REFRESH`, `EYE`, `LOG_OUT`, `BUILDING`, `FILE`.
+
+## Spinner
+
+Shows that something is going on. It has no properties of its own.
+
+## List
+
+| Property | Value | Reactive |
+|---|---|---|
+| `count` | Number of rows | yes |
+| `row` | `move \|index: Signal<usize>\| ux! { … }`; runs once per reused row | |
+| `on_select` | `move \|index: usize\| …` | |
+
+See [Long lists](../guide/conditions.md#long-lists).
+
+## Tabs and Tab
+
+`Tabs` holds `Tab`s and has no properties.
+
+| Property of `Tab` | Value | Reactive |
+|---|---|---|
+| `title` | Text under the icon | |
+| `icon` | SVG path data, such as `icons::HOME` | |
+| `badge` | Short text on the icon; none when empty | yes |
+
+## Stack
+
+| Property | Value |
+|---|---|
+| `title` | The title of the first screen |
+| `hide_header` | Hides the title bar |

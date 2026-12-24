@@ -1,0 +1,14 @@
+/* Three phones side by side on the first page. */
+.screens {
+  display: flex;
+  gap: 16px;
+}
+.screens figure {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+.screens img {
+  max-width: 100%;
+  border-radius: 12px;
+}

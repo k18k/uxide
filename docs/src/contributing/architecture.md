@@ -83,4 +83,4 @@ The generated projects are not meant to be edited. What an app may need to chang
 
 1. `crates/uxide-cli/src/project.rs`: read it. An unknown key is an error.
 2. The template that uses it, and the platform's file that fills the template in.
-3. The example of `uxide.toml` in the README.
+3. The page about `uxide.toml` in `docs/src/reference/config.md`.

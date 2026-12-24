@@ -1,0 +1,14 @@
+[book]
+title = "Uxide"
+description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
+language = "en"
+
+[output.html]
+site-url = "/uxide/"
+git-repository-url = "https://github.com/k18k/uxide"
+edit-url-template = "https://github.com/k18k/uxide/edit/main/docs/{path}"
+no-section-label = true
+additional-css = ["theme/uxide.css"]
+
+[output.html.playground]
+runnable = false

@@ -6,6 +6,8 @@
 //! bound to it, so changing the signal updates that one native view directly.
 //! There is no virtual DOM, no re-rendering and no diffing.
 //!
+//! The [guide](https://k18k.github.io/uxide/) explains the framework step by step.
+//!
 //! ```
 //! use uxide::prelude::*;
 //!
@@ -88,10 +90,31 @@ pub mod prelude {
     };
 }
 
-/// The examples in the skill for coding agents compile and pass as doctests.
+/// The examples in the documentation and in the skill for coding agents run as
+/// doctests, so they cannot fall behind the code.
 #[cfg(doctest)]
-#[doc = include_str!("../../../skills/uxide/SKILL.md")]
-struct Skill;
+mod documentation {
+    macro_rules! pages {
+        ($($name:ident: $path:literal,)*) => {
+            $(#[doc = include_str!(concat!("../../../", $path))] struct $name;)*
+        };
+    }
+    pages! {
+        Skill: "skills/uxide/SKILL.md",
+        Introduction: "docs/src/index.md",
+        Start: "docs/src/start.md",
+        Components: "docs/src/guide/components.md",
+        State: "docs/src/guide/state.md",
+        Elements: "docs/src/guide/elements.md",
+        Conditions: "docs/src/guide/conditions.md",
+        Navigation: "docs/src/guide/navigation.md",
+        Data: "docs/src/guide/data.md",
+        Theme: "docs/src/guide/theme.md",
+        Device: "docs/src/guide/device.md",
+        Native: "docs/src/guide/native.md",
+        Testing: "docs/src/guide/testing.md",
+    }
+}
 
 type Root = Box<dyn FnOnce() -> Node>;
 

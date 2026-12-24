@@ -16,7 +16,7 @@ Then, inside `my-app`:
 uxide run web --watch
 ```
 
-`uxide --help` lists every command. The web needs nothing but Rust; iOS needs a Mac with Xcode; Android needs Android Studio with the NDK. The [project README](https://github.com/k18k/uxide#readme) explains the rest.
+`uxide --help` lists every command. The web needs nothing but Rust; iOS needs a Mac with Xcode; Android needs Android Studio with the NDK. The [documentation](https://k18k.github.io/uxide/) explains the rest.
 
 ## License
 

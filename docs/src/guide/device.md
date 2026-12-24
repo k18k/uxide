@@ -1,0 +1,52 @@
+# Device and storage
+
+These functions work the same on every platform. Call them from handlers and effects.
+
+| | |
+|---|---|
+| `open_url("https://…")` | Opens the browser, or the app that handles the address |
+| `share("text")` | Opens the system's share sheet |
+| `copy_to_clipboard("text")` | Copies a text |
+| `haptic()` | A short tap of the vibration motor, where there is one |
+| `locale()` | The user's language, like `en-US` |
+| `after(500, \|\| …)` | Runs once, after so many milliseconds |
+| `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |
+
+## Storage
+
+`storage` keeps small values between starts of the app:
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
+
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+struct Settings {
+    units: String,
+}
+
+#[component]
+fn Units() -> impl IntoView {
+    let saved = storage::get_json::<Settings>("settings");
+    let units = signal(saved.map_or("metric".to_string(), |settings| settings.units));
+    effect(move || storage::set_json("settings", &Settings { units: units.get() }));
+
+    ux! {
+        Button { on_click: move || units.set("imperial".to_string()), "Use miles" }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Units);
+app.click("Use miles");
+assert_eq!(app.stored("settings").as_deref(), Some(r#"{"units":"imperial"}"#));
+```
+
+`get_json` returns `None` when nothing is saved, and also when what is saved no longer fits the type.
+
+> `storage` is not encrypted. Do not keep passwords or tokens in it.
+
+## What to avoid
+
+`std::thread`, `std::fs` and `std::time::Instant` do not work in a browser. For timing use `after`, `every` and `uxide::now()`.
+
+Camera, location, notifications and files are not available yet. You can reach them from [your own native element](native.md).

@@ -89,7 +89,7 @@ There are no margins, shadows, animations, wrapping or absolute positioning yet.
 
 ## Components
 
-Parameters become properties, all of them required. Values are converted with `Into`, so `"text"` works for a `String`. Nested elements arrive as `children`.
+Parameters become properties, all of them required. Values are converted with `Into`, so `"text"` works for a `String`; for a `u32` or `usize` property write the number with its type, `7u32`. Nested elements arrive as `children`.
 
 ```rust
 use uxide::prelude::*;
@@ -325,4 +325,4 @@ When an element is missing, use `Native` with code for each platform. Start from
 2. `uxide build web` passes. Tests do not compile the platform backends, and this one needs only Rust.
 3. Say which platforms you ran the app on, and which you did not.
 
-More: [README](https://github.com/k18k/uxide#readme) for everything in `uxide.toml`, [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.
+More: the [documentation](https://k18k.github.io/uxide/), with [every key of `uxide.toml`](https://k18k.github.io/uxide/reference/config.html) and the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.

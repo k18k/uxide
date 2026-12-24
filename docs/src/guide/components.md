@@ -1,0 +1,116 @@
+# Components
+
+A component is a function marked `#[component]` that returns what to show:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Greeting(name: String) -> impl IntoView {
+    ux! {
+        Text { font_size: 20, "Hello, {name}!" }
+    }
+}
+
+#[component]
+fn Screen() -> impl IntoView {
+    ux! {
+        View {
+            padding: 24,
+            Greeting { name: "Ada" }
+            Greeting { name: "Grace" }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Screen);
+# assert_eq!(app.texts(), ["Hello, Ada!", "Hello, Grace!"]);
+```
+
+Its parameters become properties. All of them are required, and values are converted with `Into`, so `"Ada"` works for a `String`. A plain number is an `i32` to Rust: for a `u32` property write `7u32`.
+
+## It runs once
+
+This is the most important thing to know. The function builds the views and never runs again. What changes later are single properties, each tied to the signals it reads:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Price() -> impl IntoView {
+    let count = signal(1);
+    let fixed = count.get() * 10;               // computed once, stays 10
+    let total = memo(move || count.get() * 10); // follows count
+
+    ux! {
+        View {
+            Text { "Fixed: {fixed}" }
+            Text { "Total: {total}" }
+            Button { on_click: move || count.update(|n| *n += 1), "More" }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Price);
+app.click("More");
+assert_eq!(app.texts(), ["Fixed: 10", "Total: 20"]);
+```
+
+## Inside `ux!`
+
+| You write | It means |
+|---|---|
+| `padding: 24` | A property, set once |
+| `disabled: move \|\| busy.get()` | A property that follows signals |
+| `on_click: move \|\| …` | A handler |
+| `"Count: {count}"` | The text. It follows the signals it names. |
+| `Text { … }` | A nested element or component |
+| `{expression}` | Any view made elsewhere |
+| `if`, `if let`, `match`, `for` | [Parts that come and go](conditions.md) |
+
+Text works like `format!`: `"{price:.2}"` formats a number, and `{{` writes a brace.
+
+If you know Leptos, `ux!` is the counterpart of `view!`.
+
+## Nested elements
+
+What you nest inside a component arrives as `children`:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Card(title: String, children: Children) -> impl IntoView {
+    ux! {
+        View {
+            padding: 16,
+            gap: 8,
+            background: Color::Surface,
+            corner_radius: 12,
+            Text { bold: true, "{title}" }
+            {children}
+        }
+    }
+}
+
+let card = ux! {
+    Card {
+        title: "Weather",
+        Text { "Sunny, 24°" }
+    }
+};
+```
+
+## Passing something that changes
+
+A component receives plain values. To let it follow a change, pass the signal itself:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Total(count: Signal<i32>) -> impl IntoView {
+    ux! { Text { "Total: {count}" } }
+}
+```
+
+Signals are small and `Copy`, so you can hand one to as many components and closures as you like.

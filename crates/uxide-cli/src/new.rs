@@ -64,7 +64,7 @@ An app for iOS, Android and the web, written in Rust with Uxide.
 Uxide is new, so do not write its API from memory. Before you change the UI, load the `uxide` skill. If it is not installed, read it here:
 https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md
 
-- Documentation: https://github.com/k18k/uxide#readme
+- Documentation: https://k18k.github.io/uxide/
 - What is missing so far: https://github.com/k18k/uxide/blob/main/ROADMAP.md
 - Complete apps: https://github.com/k18k/uxide/tree/main/examples
 - The API of the version used here: `cargo doc -p uxide --no-deps`

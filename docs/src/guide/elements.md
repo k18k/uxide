@@ -1,0 +1,136 @@
+# Elements and layout
+
+This page shows the usual combinations. [The reference](../reference/elements.md) lists every property.
+
+## Columns and rows
+
+`View` puts its children in a column, `Row` side by side. `ScrollView` is a column that scrolls.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Contact() -> impl IntoView {
+    ux! {
+        Row {
+            padding: 16,
+            gap: 12,
+            align: Align::Center,
+            background: Color::Surface,
+            corner_radius: 12,
+            Icon { path: icons::USER, size: 32, color: Color::Accent }
+            View {
+                grow: 1,
+                gap: 2,
+                Text { bold: true, "Ada Lovelace" }
+                Text { font_size: 14, color: Color::SecondaryText, "London" }
+            }
+            Icon { path: icons::CHEVRON_RIGHT, color: Color::SecondaryText }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Contact);
+# assert_eq!(app.texts(), ["Ada Lovelace", "London"]);
+```
+
+- `padding` is the space inside, `gap` the space between children. There are no margins.
+- `align` places children across the direction of the container, `justify` along it.
+- In a row, a child is as wide as its content. `grow: 1` makes it take the space that is left.
+- Sizes are in points.
+
+## Buttons
+
+`Button` is the platform's plain button:
+
+```rust
+use uxide::prelude::*;
+
+let busy = signal(false);
+let button = ux! {
+    Button { disabled: move || busy.get(), on_click: move || busy.set(true), "Save" }
+};
+```
+
+For a button of your own design, give any container an `on_click`. It dims while pressed.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn PrimaryButton(label: String, action: fn()) -> impl IntoView {
+    ux! {
+        View {
+            padding: 14,
+            align: Align::Center,
+            background: Color::Accent,
+            corner_radius: 12,
+            on_click: action,
+            Text { bold: true, color: Color::OnAccent, "{label}" }
+        }
+    }
+}
+```
+
+## Text fields and switches
+
+Both are bound to a signal in two directions: typing changes the signal, and changing the signal changes the field.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn SignIn() -> impl IntoView {
+    let email = signal(String::new());
+    let password = signal(String::new());
+    let remember = signal(true);
+    let ready = move || email.get().contains('@') && password.get().len() >= 8;
+
+    ux! {
+        View {
+            gap: 12,
+            TextInput {
+                value: email,
+                placeholder: "Email",
+                keyboard: Keyboard::Email,
+                content: ContentType::Email,
+            }
+            TextInput {
+                value: password,
+                placeholder: "Password",
+                secure: true,
+                content: ContentType::Password,
+            }
+            Row {
+                align: Align::Center,
+                Text { grow: 1, "Remember me" }
+                Switch { value: remember }
+            }
+            Button { disabled: move || !ready(), on_click: || haptic(), "Sign in" }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(SignIn);
+assert_eq!(app.is_disabled("Sign in"), Some(true));
+app.type_text("Email", "ada@example.com");
+app.type_text("Password", "12345678");
+assert_eq!(app.is_disabled("Sign in"), Some(false));
+```
+
+`keyboard` picks the keyboard, and `content` lets the system offer to fill the field in.
+
+## Pictures and icons
+
+```rust
+use uxide::prelude::*;
+
+let picture = ux! {
+    Image { source: "https://example.com/cat.jpg", width: 120, height: 120, corner_radius: 12 }
+};
+
+// One of the built-in icons, or the path of any icon drawn on a 24×24 grid.
+let icon = ux! { Icon { path: icons::HEART, size: 24, color: Color::Danger } };
+let line = ux! { Icon { path: "M4 12h16", stroke: 1.5 } };
+```
+
+Icon sets like [Lucide](https://lucide.dev) work: copy the `d` attribute of the `<path>`.

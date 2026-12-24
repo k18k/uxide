@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 description = "The `ux!`, `#[component]` and `#[uxide::main]` macros of the Uxide framework."
 readme = "README.md"
 categories = ["gui"]

@@ -1,0 +1,69 @@
+# Testing
+
+The `headless` backend mounts a component without a screen, the same way the native ones do. A plain `cargo test` can click, type and answer requests.
+
+```rust
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[component]
+fn Search() -> impl IntoView {
+    let text = signal(String::new());
+    let results = query_with::<Vec<String>>(
+        move || format!("search/{}", text.get()),
+        QueryOptions::new(),
+        move || Request::get(format!("https://example.com/search?q={}", text.get())),
+    );
+
+    ux! {
+        View {
+            TextInput { value: text, placeholder: "Search" }
+            match results.get() {
+                Load::Loading => { Text { "Searching…" } }
+                Load::Failed(error) => { Text { "{error}" } }
+                Load::Ready(names) => {
+                    for name in names.clone() { Text { "{name}" } }
+                }
+            }
+        }
+    }
+}
+
+let app = Headless::mount(Search);
+assert!(app.type_text("Search", "ada"));
+assert_eq!(app.texts(), ["Searching…"]);
+
+assert!(app.respond("https://example.com/search?q=ada", Ok((200, r#"["Ada Lovelace"]"#))));
+assert_eq!(app.texts(), ["Ada Lovelace"]);
+```
+
+## Acting
+
+| | |
+|---|---|
+| `click("Label")` | Clicks an enabled `Button` |
+| `tap("Text")` | Taps the container with `on_click` that shows this text |
+| `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it |
+| `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
+| `back()` | Presses the back button |
+| `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
+| `answer_dialog(true)` | Confirms a dialog |
+| `advance(1_000)` | Lets time pass, so that timers fire |
+
+Most of them return `false` when they find nothing, so wrap them in `assert!`.
+
+## Looking
+
+| | |
+|---|---|
+| `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows |
+| `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button |
+| `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
+| `dialogs()` | Open dialogs, as `"title: message"` |
+| `pending_requests()`, `sent_requests()` | Network |
+| `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |
+| `errors()` | Panics in handlers. A handler that panics does not end the test, so check that this is empty. |
+
+## What tests do not cover
+
+They run your components, not UIKit, Android or the DOM. `uxide build web` is a quick check that the app also compiles for a real platform; how it looks you can only see by running it.

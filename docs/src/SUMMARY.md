@@ -1,0 +1,33 @@
+# Summary
+
+[Introduction](index.md)
+
+- [Get started](start.md)
+
+# Guide
+
+- [Components](guide/components.md)
+- [State](guide/state.md)
+- [Elements and layout](guide/elements.md)
+- [Conditions and lists](guide/conditions.md)
+- [Screens](guide/navigation.md)
+- [Data from a server](guide/data.md)
+- [Theme](guide/theme.md)
+- [Device and storage](guide/device.md)
+- [Your own native elements](guide/native.md)
+- [Testing](guide/testing.md)
+- [Hot reload](guide/hot-reload.md)
+- [Shipping](guide/ship.md)
+- [Working with coding agents](guide/agents.md)
+
+# Reference
+
+- [Elements](reference/elements.md)
+- [uxide.toml](reference/config.md)
+- [The uxide command](reference/commands.md)
+- [Rust API](reference/api.md)
+
+# Contributing
+
+- [Architecture](contributing/architecture.md)
+- [Releasing](contributing/releasing.md)

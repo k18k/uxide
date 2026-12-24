@@ -68,8 +68,9 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
+- [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
 - [x] A skill for coding agents, with tested examples, and an `AGENTS.md` in new apps
-- [~] Hot reload that keeps state: a prototype in the iOS simulator. The README lists its limits.
+- [~] Hot reload that keeps state: a prototype in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android; not tried on Android). On the web it stops the app after showing the message.
 - [~] Readable macro errors for syntax. Type errors inside `ux!` can be hard to read.
 - [ ] Inspector: the element tree, signals, what caused an update

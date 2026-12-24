@@ -1,0 +1,140 @@
+# Data from a server
+
+Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate.
+
+## Reading
+
+`query` fetches, decodes and caches an answer under a key:
+
+```rust
+use serde::Deserialize;
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[derive(Clone, PartialEq, Deserialize)]
+struct Post {
+    title: String,
+}
+
+#[component]
+fn Posts() -> impl IntoView {
+    let posts = query::<Vec<Post>>("posts", || Request::get("https://example.com/posts"));
+
+    ux! {
+        View {
+            match posts.get() {
+                Load::Loading => { Spinner {} }
+                Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
+                Load::Ready(posts) => {
+                    for post in posts.clone() {
+                        Text { text: post.title }
+                    }
+                }
+            }
+        }
+    }
+}
+
+let app = Headless::mount(Posts);
+app.respond("https://example.com/posts", Ok((200, r#"[{"title": "First"}]"#)));
+assert_eq!(app.texts(), ["First"]);
+```
+
+- Components that use the same key share one request and one answer.
+- A screen opened later shows the cached answer at once and refreshes it in the background.
+- Put everything the request depends on into the key: `format!("post/{id}")`.
+
+`posts.refetch()` fetches again, and `posts.fetching()` tells whether a request is on its way.
+
+## Options
+
+```rust
+use uxide::prelude::*;
+
+# #[component]
+# fn Rates() -> impl IntoView {
+let rates = query_options::<Vec<f64>>(
+    "rates",
+    QueryOptions::new()
+        .stale_time(60_000)      // do not ask again for a minute
+        .refetch_every(300_000)  // refresh every five minutes while shown
+        .retries(2),             // try twice more before giving up
+    || Request::get("https://example.com/rates"),
+);
+# let _ = rates;
+# ux! { Text { "Rates" } }
+# }
+# uxide::headless::Headless::mount(Rates);
+```
+
+When the key depends on a signal, such as a search text, use `query_with`: it takes closures and switches to the other key's data when the signal changes.
+
+## Changing
+
+`mutation` describes a request that changes something:
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
+
+#[derive(Serialize)]
+struct NewPost {
+    title: String,
+}
+
+#[derive(Deserialize)]
+struct Created {
+    id: u32,
+}
+
+#[component]
+fn AddPost() -> impl IntoView {
+    let title = signal(String::new());
+    let add = mutation(|title: &String| {
+        Request::post("https://example.com/posts").json(&NewPost { title: title.clone() })
+    });
+
+    ux! {
+        View {
+            TextInput { value: title, placeholder: "Title" }
+            Button {
+                disabled: move || add.pending(),
+                on_click: move || {
+                    add.run_then(title.get(), move |created: Created| {
+                        invalidate("posts");
+                        alert("Saved", &format!("Post {}", created.id));
+                    });
+                },
+                "Save"
+            }
+            if let Some(error) = add.error() {
+                Text { color: Color::Danger, "{error}" }
+            }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(AddPost);
+app.type_text("Title", "Hello");
+app.click("Save");
+app.respond("https://example.com/posts", Ok((201, r#"{"id": 7}"#)));
+assert_eq!(app.dialogs(), ["Saved: Post 7"]);
+```
+
+`invalidate("posts")` marks every key that starts with `posts` as out of date; what is on the screen is fetched again. To show a change before the server confirms it, write it into the cache with `set_query_data`.
+
+## Settings for every request
+
+```rust
+use uxide::prelude::*;
+
+let token = "secret";
+http::set_base_url("https://api.example.com/v1");
+http::set_header("Authorization", Some(&format!("Bearer {token}")));
+
+let request = Request::get("/todos"); // https://api.example.com/v1/todos
+```
+
+After signing out, remove the header with `http::set_header("Authorization", None)` and forget the answers with `uxide::clear_cache()`.
+
+On the web, the server must allow requests from your site (CORS), as with any web app. There are no WebSockets and no file uploads yet.

@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 description = "The `uxide` command: create, run and build Uxide apps for iOS, Android and the web."
 readme = "README.md"
 categories = ["command-line-utilities", "development-tools"]

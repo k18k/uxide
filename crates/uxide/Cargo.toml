@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
 readme = "../../README.md"
 categories = ["gui", "wasm"]

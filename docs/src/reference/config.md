@@ -1,0 +1,80 @@
+# uxide.toml
+
+It sits next to `Cargo.toml`. Only `[app]` with `name` and `id` is required. A misspelled key is an error, not silently ignored.
+
+```toml
+[app]
+name = "My App"                # under the icon and in the title bar
+id = "com.example.myapp"       # bundle id and application id
+version = "1.0.0"
+build = 1                      # grows with every upload to a store
+icon = "assets/icon.png"       # one square image; every size is made from it
+
+[[font]]                       # one block for each file
+family = "Inter"
+weight = 400
+file = "assets/fonts/Inter-Regular.ttf"
+
+[ios]
+deployment_target = "18.0"
+team = "ABCDE12345"
+[ios.info]
+NSCameraUsageDescription = "Scan receipts"
+[ios.build_settings]
+SWIFT_STRICT_CONCURRENCY = "minimal"
+
+[android]
+min_sdk = 26
+permissions = ["android.permission.CAMERA"]
+dependencies = ["androidx.camera:camera-core:1.4.0"]
+
+[web]
+title = "My App"
+theme_color = "#ffffff"
+lang = "en"
+head = '<meta name="description" content="…">'
+```
+
+## [app]
+
+| Key | Default | |
+|---|---|---|
+| `name` | required | The name people see |
+| `id` | required | At least two parts of letters, digits and underscores, each starting with a letter. It cannot change after publishing. |
+| `version` | `"1.0.0"` | The version people see |
+| `build` | `1` | A number that must grow with every upload |
+| `icon` | a default icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
+
+## [[font]]
+
+| Key | Default | |
+|---|---|---|
+| `family` | required | The name the font file itself states, used in `Theme::font` |
+| `file` | required | A `.ttf` or `.otf` file, relative to `uxide.toml` |
+| `weight` | `400` | 400 regular, 500 medium, 600 semibold, 700 bold |
+
+## [ios]
+
+| Key | Default | |
+|---|---|---|
+| `deployment_target` | `"18.0"` | The oldest iOS version the app runs on |
+| `team` | | Your Apple developer team id, needed for a device or a store |
+| `[ios.info]` | | Extra `Info.plist` entries, such as permission texts |
+| `[ios.build_settings]` | | Extra Xcode build settings |
+
+## [android]
+
+| Key | Default | |
+|---|---|---|
+| `min_sdk` | `26` | The oldest Android version, as an API level |
+| `permissions` | none | Permissions for the manifest |
+| `dependencies` | none | Extra Gradle dependencies |
+
+## [web]
+
+| Key | Default | |
+|---|---|---|
+| `title` | the app's name | The title of the page |
+| `theme_color` | `"#ffffff"` | The color of the browser's toolbar |
+| `lang` | `"en"` | The language code of the page |
+| `head` | | Extra HTML for `<head>` |

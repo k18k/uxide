@@ -8,3 +8,4 @@ build/
 /.claude/
 # Written from demo/gallery/app.rs by demo/make-steps.py.
 /demo/gallery/steps/
+/docs/book/

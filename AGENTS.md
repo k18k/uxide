@@ -2,7 +2,7 @@
 
 This file is about changing the framework itself. To build an app with it, use [skills/uxide/SKILL.md](skills/uxide/SKILL.md).
 
-Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/architecture.md](docs/architecture.md) explains how the parts fit together.
+Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [the architecture page](docs/src/contributing/architecture.md) explains how the parts fit together.
 
 Uxide is a Rust framework for iOS, Android and web apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
 
@@ -19,6 +19,7 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 | `crates/uxide-cli/src/` | The `uxide` command |
 | `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
 | `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
+| `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
 
@@ -44,8 +45,8 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - `examples/gallery/src/lib.rs` and `demo/gallery/app.rs` hold the same app; change both, then run `python3 demo/make-steps.py gallery`.
 - Links in `README.md` are absolute, because crates.io shows it too.
 - Ask before adding a dependency.
-- Do not publish crates, push tags or change the version unless asked to. See [docs/releasing.md](docs/releasing.md).
-- When users will notice a change, add a line to `CHANGELOG.md` and update `README.md`, `ROADMAP.md` and `skills/uxide/SKILL.md`.
+- Do not publish crates, push tags or change the version unless asked to. See [the release steps](docs/src/contributing/releasing.md).
+- When users will notice a change, add a line to `CHANGELOG.md` and update `docs/src/`, `ROADMAP.md` and `skills/uxide/SKILL.md`. `README.md` stays short: details go into the documentation.
 - Say what you did not test. Simulators and emulators do not count as phones.
 
 Code, comments and docs are in plain English. Comments explain why, not what.

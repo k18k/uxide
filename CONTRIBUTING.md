@@ -29,7 +29,7 @@ iOS needs a Mac with Xcode, and Android needs Android Studio with the NDK. You d
 
 ## Find your way around
 
-[docs/architecture.md](docs/architecture.md) follows a click from the native button to the changed label, and lists the files to touch for a new property, element or platform function. [AGENTS.md](AGENTS.md) holds the same rules in short form for coding agents.
+[Architecture](docs/src/contributing/architecture.md) follows a click from the native button to the changed label, and lists the files to touch for a new property, element or platform function. [AGENTS.md](AGENTS.md) holds the same rules in short form for coding agents.
 
 ## Before you open a pull request
 
@@ -40,10 +40,18 @@ scripts/check.sh
 It checks what CI checks: formatting, Clippy for every platform, tests and docs. The iOS part runs only on a Mac. CI also builds with Rust 1.88, packages the crates and creates a new app.
 
 - Add a test. The `headless` backend can click, type and answer requests without a device.
-- When users will notice the change, add a line to `CHANGELOG.md` and update `README.md`, `ROADMAP.md` and, for a change to the API, `skills/uxide/SKILL.md`.
+- When users will notice the change, add a line to `CHANGELOG.md` and update the documentation in `docs/src/`, `ROADMAP.md` and, for a change to the API, `skills/uxide/SKILL.md`.
 - Keep a pull request to one topic.
 
 Pull requests written with the help of an AI tool are welcome. You are responsible for the change: read it, run it, and be able to explain it.
+
+## Documentation
+
+The [documentation site](https://k18k.github.io/uxide/) is built from `docs/src/` with [mdBook](https://rust-lang.github.io/mdBook/) and goes online with every push to `main`. Its Rust examples run with `cargo test`; a new page needs a line in `docs/src/SUMMARY.md` and, for that, in `crates/uxide/src/lib.rs`. To see it while you write:
+
+```bash
+mdbook serve docs --open
+```
 
 ## License
 

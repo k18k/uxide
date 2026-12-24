@@ -8,7 +8,7 @@ A version on crates.io is permanent: it can be yanked, but not replaced or delet
 
 1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) in `crates/uxide/Cargo.toml`. Run `cargo check` to update `Cargo.lock`.
 2. In `CHANGELOG.md`, replace "unreleased" with the date.
-3. First release only: in `README.md`, replace the `cargo install --git …` command with `cargo install uxide-cli`.
+3. First release only: in `README.md` and `docs/src/start.md`, replace the `cargo install --git …` command with `cargo install uxide-cli`.
 4. Run the checks, commit, push, and wait for CI to pass:
 
    ```bash
