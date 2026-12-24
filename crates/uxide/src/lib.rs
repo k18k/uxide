@@ -56,6 +56,7 @@ mod theme;
 mod view;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+mod window;
 
 use std::cell::RefCell;
 
@@ -77,6 +78,7 @@ pub use view::{
     Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
     Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
 };
+pub use window::{WindowSize, set_window_size, wide, window_size};
 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
@@ -86,7 +88,7 @@ pub mod prelude {
         TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss, effect,
         every, fetch_json, fetch_json_with, haptic, http, icons, invalidate, locale, memo, mutation, open_url, pop,
         provide_context, push, query, query_data, query_options, query_with, replace, set_query_data, set_theme,
-        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, ux,
+        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -108,6 +110,7 @@ mod documentation {
         Elements: "docs/src/guide/elements.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
+        Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
@@ -1087,6 +1090,66 @@ mod tests {
         app.click("Site");
         assert_eq!(app.stored("seen").as_deref(), Some("yes"));
         assert_eq!(app.opened_urls(), ["https://example.test"]);
+    }
+
+    #[component]
+    fn Adaptive() -> impl IntoView {
+        // Above the choice of a layout, so both layouts share it.
+        let page = signal(0_usize);
+        ux! {
+            if wide() {
+                Row {
+                    View {
+                        Text { "Sidebar" }
+                        Button { on_click: move || page.set(1), "Second" }
+                    }
+                    match page.get() {
+                        0 => { Text { "First page" } }
+                        _ => { Text { "Second page" } }
+                    }
+                }
+            } else {
+                Tabs {
+                    selected: page,
+                    Tab { title: "First", Stack { title: "First", Text { "First page" } } }
+                    Tab { title: "Second", Stack { title: "Second", Text { "Second page" } } }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_wide_window_gets_another_layout_with_the_same_state() {
+        let app = Headless::mount(Adaptive);
+        assert_eq!(app.tabs(), ["First", "Second"]);
+
+        app.resize(1280, 800);
+        assert!(app.tabs().is_empty());
+        assert_eq!(app.texts(), ["Sidebar", "First page"]);
+        app.click("Second");
+        assert_eq!(app.texts(), ["Sidebar", "Second page"]);
+
+        // Another wide size replaces nothing.
+        let swaps = app.region_swaps();
+        app.resize(1600, 900);
+        assert_eq!(app.region_swaps(), swaps);
+
+        app.resize(390, 844);
+        assert_eq!(app.tabs(), ["First", "Second"]);
+        app.resize(1280, 800);
+        assert_eq!(app.texts(), ["Sidebar", "Second page"]);
+    }
+
+    #[test]
+    fn a_phone_held_sideways_is_not_wide() {
+        let app = Headless::mount(|| {
+            ux! { Text { text: move || format!("{} {}", window_size().width, if wide() { "wide" } else { "narrow" }) } }
+        });
+        assert_eq!(app.texts(), ["390 narrow"]);
+        app.resize(932, 430);
+        assert_eq!(app.texts(), ["932 narrow"]);
+        app.resize(768, 1024);
+        assert_eq!(app.texts(), ["768 wide"]);
     }
 
     #[test]

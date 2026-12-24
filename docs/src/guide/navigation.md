@@ -2,7 +2,7 @@
 
 ## Tabs and stacks
 
-`Stack` is a stack of screens with a title bar and a back button. `Tabs` is a bar of tabs. One of them is usually the root of the app, and a `Tab` often holds a `Stack`:
+`Stack` is a stack of screens with a title bar and a back button. `Tabs` is a bar of tabs, or a [sidebar where there is room](wide.md). One of them is usually the root of the app, and a `Tab` often holds a `Stack`:
 
 ```rust
 use uxide::prelude::*;

@@ -44,7 +44,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [~] Background, corner radius, border, opacity. No shadows, one-sided borders or separate corners.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, light and dark, switched live
-- [ ] Layouts for wide screens: `Tabs` as a sidebar on computers and tablets, and a reactive window size for arranging a screen differently
+- [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS. No `max_width` for a single element.
 - [ ] Animations
 
 ### Navigation

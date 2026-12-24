@@ -928,16 +928,26 @@ impl IntoView for List {
     }
 }
 
-/// A bar of tabs at the bottom of the screen. Its children are [`Tab`]s.
-/// Use it as the root of the app.
+/// A bar of tabs: at the bottom of a phone's screen, and at the side where
+/// there is room for it (see [`crate::wide`]). Its children are [`Tab`]s. Use
+/// it as the root of the app.
 #[derive(Default)]
 pub struct Tabs {
+    /// The position of the tab on screen, bound both ways.
+    pub selected: Option<Signal<usize>>,
     pub children: Vec<Node>,
 }
 
 impl Tabs {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Binds the position of the tab on screen: tapping a tab changes the
+    /// signal, and changing the signal shows another tab.
+    pub fn selected(mut self, selected: Signal<usize>) -> Self {
+        self.selected = Some(selected);
+        self
     }
 
     pub fn child(mut self, child: impl IntoView) -> Self {
@@ -1002,7 +1012,8 @@ impl IntoView for Tab {
 
 /// A stack of screens with a title bar and a back button. Its children are
 /// the first screen; [`crate::push`] adds a screen on top. Use it as the root
-/// of the app or directly inside a [`Tab`].
+/// of the app or directly inside a [`Tab`]. On Android and the web it can also
+/// be a part of a screen, such as the area beside a sidebar of your own.
 #[derive(Default)]
 pub struct Stack {
     pub title: String,

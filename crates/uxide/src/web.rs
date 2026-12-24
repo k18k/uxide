@@ -37,6 +37,7 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput};
+use crate::window::{set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -58,7 +59,8 @@ const STYLE: &str = "
 html, body { margin: 0; height: 100%; }
 body { background: var(--background); color: var(--text);
   font: 17px/1.3 var(--uxide-font, -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif); }
-.uxide-app { position: relative; height: 100vh; height: 100dvh; max-width: 640px; margin: 0 auto;
+.uxide-app { position: relative; height: 100vh; height: 100dvh;
+  max-width: var(--uxide-max-width, none); margin: 0 auto;
   display: flex; flex-direction: column; overflow: hidden; }
 .uxide-col { display: flex; flex-direction: column; min-height: 0; box-sizing: border-box; }
 .uxide-row { display: flex; flex-direction: row; box-sizing: border-box; }
@@ -70,7 +72,7 @@ body { background: var(--background); color: var(--text);
 .uxide-row > .uxide-region > .uxide-region > .uxide-region > * { min-width: 0; }
 /* Scrolling parts take the height that is left, and so does every column
    around them; columns of plain content keep their natural height. */
-.uxide-fill, .uxide-col:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
+.uxide-fill, .uxide-col:has(.uxide-fill), .uxide-row:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
 .uxide-scroll { overflow-y: auto; }
 .uxide-region { display: contents; }
 .uxide-text { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -114,6 +116,18 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   flex-direction: column; justify-content: flex-end; z-index: 10; }
 .uxide-sheet { background: var(--background); border-radius: 16px 16px 0 0; max-height: 85%;
   display: flex; flex-direction: column; overflow-y: auto; padding-top: 8px; }
+/* Where there is room (`uxide::wide`), tabs move to the side and a sheet
+   becomes a panel in the middle. */
+.uxide-wide .uxide-tabs { flex-direction: row; }
+.uxide-wide .uxide-tabs > * { min-width: 0; }
+.uxide-wide .uxide-tabbar { order: -1; flex-direction: column; gap: 2px; width: 220px; padding: 12px;
+  box-sizing: border-box; overflow-y: auto; border-top: 0; border-right: 1px solid var(--separator); }
+.uxide-wide .uxide-tab { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 15px;
+  text-align: start; border-radius: 8px; }
+.uxide-wide .uxide-tab[aria-selected='true'] { background: var(--surface); }
+.uxide-wide .uxide-scrim { justify-content: center; align-items: center; }
+.uxide-wide .uxide-sheet { width: 560px; max-width: 90%; border-radius: 16px;
+  border: 1px solid var(--separator); }
 .uxide-missing { color: var(--danger); }
 ";
 
@@ -316,7 +330,7 @@ fn stack(inner: &crate::Stack) -> Rc<StackState> {
 fn root(node: &Node) -> HtmlElement {
     match node {
         Node::Tabs(tabs) => {
-            let holder = element("div", "uxide-col uxide-fill");
+            let holder = element("div", "uxide-col uxide-fill uxide-tabs");
             let bar = element("div", "uxide-tabbar");
             let mut pages: Vec<(HtmlElement, HtmlElement, Option<Rc<StackState>>)> = Vec::new();
             for child in &tabs.children {
@@ -353,6 +367,7 @@ fn root(node: &Node) -> HtmlElement {
             let select = {
                 let pages = pages.clone();
                 move |chosen: usize| {
+                    let chosen = chosen.min(pages.len().saturating_sub(1));
                     for (position, (page, button, _)) in pages.iter().enumerate() {
                         let shown = position == chosen;
                         style(page, "display", if shown { "flex" } else { "none" });
@@ -362,10 +377,16 @@ fn root(node: &Node) -> HtmlElement {
                 }
             };
             for (position, (_, button, _)) in pages.iter().enumerate() {
-                let select = select.clone();
-                listen(button, "click", move |_| select(position));
+                let (select, selected) = (select.clone(), tabs.selected);
+                listen(button, "click", move |_| match selected {
+                    Some(selected) => selected.set(position),
+                    None => select(position),
+                });
             }
-            select(0);
+            match tabs.selected {
+                Some(selected) => effect(move || select(selected.get())),
+                None => select(0),
+            }
             let _ = holder.append_child(&bar);
             holder
         }
@@ -375,8 +396,37 @@ fn root(node: &Node) -> HtmlElement {
             state.container.clone()
         }
         Node::Fragment(children) if children.len() == 1 => root(&children[0]),
+        Node::Dynamic(dynamic) => {
+            // Whole layouts that replace each other, such as one for phones
+            // and one for computers.
+            let region = element("div", "uxide-region");
+            let (target, dynamic) = (region.clone(), dynamic.clone());
+            let children_scope = RefCell::new(None);
+            effect(move || {
+                let Some(nodes) = dynamic.render() else {
+                    return;
+                };
+                children_scope.replace(None);
+                ACTIVE_STACK.set(None);
+                target.set_inner_html("");
+                let ((), scope) = Scope::run(|| {
+                    let shown = match nodes.as_slice() {
+                        [single] => root(single),
+                        many => content(many),
+                    };
+                    let _ = target.append_child(&shown);
+                });
+                children_scope.replace(Some(scope));
+            });
+            region
+        }
         other => content(std::slice::from_ref(other)),
     }
+}
+
+/// Reports how much room the app has on the page.
+fn measure(app: &HtmlElement) {
+    set_window_size(f64::from(app.client_width()), f64::from(app.client_height()));
 }
 
 /// Runs the root component once and shows it in the page: inside the element
@@ -405,20 +455,28 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
         let _ = head.append_child(&themed);
     }
 
+    // On the page before anything is built, so that its size is known.
     let app = element("div", "uxide-app");
-    let (shown, scope) = Scope::run(|| {
-        effect(move || themed.set_text_content(Some(&theme_css())));
-        root(&build_root())
-    });
-    APP_SCOPE.set(Some(scope));
-    let _ = app.append_child(&shown);
-    APP.set(Some(app.clone()));
-
     let host: Option<Element> = document.get_element_by_id("app").or_else(|| document.body().map(Into::into));
     if let Some(host) = host {
         host.set_inner_html("");
         let _ = host.append_child(&app);
     }
+    APP.set(Some(app.clone()));
+    measure(&app);
+
+    let (shown, scope) = Scope::run(|| {
+        effect(move || themed.set_text_content(Some(&theme_css())));
+        let target = app.clone();
+        effect(move || target.set_class_name(if wide() { "uxide-app uxide-wide" } else { "uxide-app" }));
+        if let Some(window) = web_sys::window() {
+            let target = app.clone();
+            listen(&window, "resize", move |_| measure(&target));
+        }
+        root(&build_root())
+    });
+    APP_SCOPE.set(Some(scope));
+    let _ = app.append_child(&shown);
 }
 
 /// Mounts the component passed to [`crate::launch`]. Called by the code
@@ -1122,6 +1180,19 @@ fn build_element(node: &Node) -> HtmlElement {
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`"),
-        Node::Stack(_) => missing("`Stack` must be the root element or the only child of a `Tab`"),
+        Node::Stack(inner) => {
+            // A stack beside a sidebar, say: `push` goes to it.
+            let state = stack(inner);
+            let container = state.container.clone();
+            ACTIVE_STACK.set(Some(state.clone()));
+            on_cleanup(move || {
+                ACTIVE_STACK.with_borrow_mut(|active| {
+                    if active.as_ref().is_some_and(|active| Rc::ptr_eq(active, &state)) {
+                        *active = None;
+                    }
+                });
+            });
+            container
+        }
     }
 }

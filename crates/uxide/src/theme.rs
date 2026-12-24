@@ -22,7 +22,7 @@ use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use crate::reactive::{Signal, global_signal};
+use crate::reactive::{Signal, permanent_signal};
 use crate::view::Color;
 
 /// Which appearance the app uses.
@@ -96,11 +96,11 @@ thread_local! {
 }
 
 fn theme_signal() -> Signal<Rc<Theme>> {
-    THEME.with(|cell| *cell.get_or_init(|| global_signal(Rc::new(Theme::default()))))
+    THEME.with(|cell| *cell.get_or_init(|| permanent_signal(Rc::new(Theme::default()))))
 }
 
 fn mode_signal() -> Signal<Mode> {
-    MODE.with(|cell| *cell.get_or_init(|| global_signal(Mode::System)))
+    MODE.with(|cell| *cell.get_or_init(|| permanent_signal(Mode::System)))
 }
 
 /// Replaces the app's theme. Everything on screen restyles itself.

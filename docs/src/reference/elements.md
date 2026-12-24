@@ -104,7 +104,11 @@ See [Long lists](../guide/conditions.md#long-lists).
 
 ## Tabs and Tab
 
-`Tabs` holds `Tab`s and has no properties.
+`Tabs` holds `Tab`s. It is a bar at the bottom of a phone and a [sidebar where there is room](../guide/wide.md).
+
+| Property of `Tabs` | Value |
+|---|---|
+| `selected` | `Signal<usize>`, both ways: the position of the tab on screen |
 
 | Property of `Tab` | Value | Reactive |
 |---|---|---|

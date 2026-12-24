@@ -79,6 +79,7 @@ object Bridge {
     @JvmStatic external fun nativeHttp(id: Long, status: Int, body: ByteArray?, error: String?)
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?
     @JvmStatic external fun nativeDark(dark: Boolean)
+    @JvmStatic external fun nativeSize(width: Double, height: Double)
 
     // --- Called by the activity ----------------------------------------
 
@@ -108,12 +109,20 @@ object Bridge {
             insets
         }
         nativeDark(isDark(activity))
+        reportSize(activity)
         nativeStart()
     }
 
     @JvmStatic
     fun configurationChanged(activity: Activity) {
         nativeDark(isDark(activity))
+        reportSize(activity)
+    }
+
+    /** The window's size without the keyboard, which must not change the layout. */
+    private fun reportSize(activity: Activity) {
+        val configuration = activity.resources.configuration
+        nativeSize(configuration.screenWidthDp.toDouble(), configuration.screenHeightDp.toDouble())
     }
 
     /** Handles the system back button. Returns false when there is nothing to go back from. */
@@ -214,7 +223,26 @@ object Bridge {
 
     @JvmStatic
     fun clear(parent: View) {
-        (holder(parent) as BoxView).removeAllViews()
+        val holder = holder(parent) as BoxView
+        for (index in 0 until holder.childCount) release(holder.getChildAt(index))
+        holder.removeAllViews()
+    }
+
+    /** Tells Rust that the screens pushed on the stacks inside a removed view are gone. */
+    private fun release(view: View) {
+        if (view is StackView) {
+            if (activeStack === view) activeStack = null
+            view.release()
+        }
+        if (view is ViewGroup) for (index in 0 until view.childCount) release(view.getChildAt(index))
+    }
+
+    /** The stack that `push` goes to when this view is the app's root. */
+    private fun stackIn(view: View): StackView? = when (view) {
+        is StackView -> view
+        is TabsView -> view.selectedStack()
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { stackIn(view.getChildAt(it)) }
+        else -> null
     }
 
     // --- Properties -----------------------------------------------------
@@ -232,6 +260,8 @@ object Bridge {
                 is IconView -> view.color = number.toInt()
                 is TextView -> view.setTextColor(number.toInt())
             }
+            "wide" -> (view as TabsView).setWide(number != 0.0)
+            "selected" -> (view as TabsView).select(number.toInt())
             "hintColor" -> (view as TextView).setHintTextColor(number.toInt())
             "maxLines" -> (view as TextView).apply {
                 maxLines = if (number > 0) number.toInt() else Int.MAX_VALUE
@@ -411,6 +441,7 @@ object Bridge {
                 nativeEvent(id, null, position.toDouble())
             }
             "value" -> note(view).valueId = id
+            "tab" -> (view as TabsView).onSelect = { position -> nativeEvent(id, null, position.toDouble()) }
         }
     }
 
@@ -439,9 +470,10 @@ object Bridge {
         val activity = activity ?: return
         when (name) {
             "root" -> {
+                release(root)
                 root.removeAllViews()
-                activeStack = (view as? StackView) ?: (view as? TabsView)?.selectedStack()
-                root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, if (fills(view!!)) MATCH_PARENT else WRAP_CONTENT))
+                activeStack = stackIn(view!!)
+                root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, if (fills(view)) MATCH_PARENT else WRAP_CONTENT))
             }
             "push" -> activeStack?.push(view!!, text ?: "", number.toLong())
             "replace" -> activeStack?.replace(view!!, text ?: "", number.toLong())
@@ -481,7 +513,7 @@ object Bridge {
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
             }, 250)
             "relayout" -> (view as? BoxView)?.refit()
-            "activeStack" -> activeStack = (view as? TabsView)?.selectedStack()
+            "activeStack" -> activeStack = view?.let { stackIn(it) }
             "removed" -> note(view!!).removedId = number.toLong()
             "palette" -> applyPalette(activity, text ?: "", number != 0.0)
         }
@@ -821,6 +853,13 @@ internal class StackView(context: Context, private val title: String, private va
         return true
     }
 
+    /** Reports every pushed screen as removed; the stack itself is about to go. */
+    fun release() {
+        val old = ArrayList(screens)
+        screens.clear()
+        old.forEach { Bridge.screenRemoved(it.id) }
+    }
+
     fun restyle() {
         val palette = Bridge.palette
         screens.forEach { screen ->
@@ -861,6 +900,13 @@ internal class TabPage(context: Context, val title: String) : FrameLayout(contex
         button.addView(label, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
     }
 
+    /** Beside the icon in a sidebar, under it in a bar. */
+    fun setWide(wide: Boolean) {
+        button.orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        button.gravity = if (wide) Gravity.CENTER_VERTICAL else Gravity.CENTER
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (wide) 15f else 12f)
+    }
+
     fun setIcon(outline: String) = icon.setOutline(outline, 2.0)
 
     fun setBadge(text: String) {
@@ -869,36 +915,68 @@ internal class TabPage(context: Context, val title: String) : FrameLayout(contex
     }
 }
 
-/** Pages with a bar of buttons under them: Uxide's `Tabs`. */
+/** Pages with a bar of buttons, under them or, where there is room, beside them: Uxide's `Tabs`. */
 internal class TabsView(context: Context) : LinearLayout(context) {
     private val pages = FrameLayout(context)
     private val line = View(context)
     private val bar = LinearLayout(context)
     private val tabs = ArrayList<TabPage>()
     private var selected = 0
+    private var wide = false
+    var onSelect: ((Int) -> Unit)? = null
 
     init {
-        orientation = VERTICAL
-        addView(pages, LayoutParams(MATCH_PARENT, 0, 1f))
-        addView(line, LayoutParams(MATCH_PARENT, 1))
-        bar.orientation = HORIZONTAL
-        addView(bar, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        arrange()
+    }
+
+    /** Puts the bar under the pages, or on their left. */
+    private fun arrange() {
+        removeAllViews()
+        if (wide) {
+            orientation = HORIZONTAL
+            bar.orientation = VERTICAL
+            val space = Bridge.px(12.0)
+            bar.setPadding(space, space, space, space)
+            addView(bar, LayoutParams(Bridge.px(220.0), MATCH_PARENT))
+            addView(line, LayoutParams(1, MATCH_PARENT))
+            addView(pages, LayoutParams(0, MATCH_PARENT, 1f))
+        } else {
+            orientation = VERTICAL
+            bar.orientation = HORIZONTAL
+            bar.setPadding(0, 0, 0, 0)
+            addView(pages, LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(line, LayoutParams(MATCH_PARENT, 1))
+            addView(bar, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+        tabs.forEach { place(it) }
+    }
+
+    private fun place(tab: TabPage) {
+        tab.setWide(wide)
+        tab.button.layoutParams = if (wide) LayoutParams(MATCH_PARENT, WRAP_CONTENT) else LayoutParams(0, WRAP_CONTENT, 1f)
+    }
+
+    fun setWide(wide: Boolean) {
+        if (this.wide == wide) return
+        this.wide = wide
+        arrange()
     }
 
     fun addTab(tab: TabPage) {
         val position = tabs.size
         tabs.add(tab)
         pages.addView(tab, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        bar.addView(tab.button, LayoutParams(0, WRAP_CONTENT, 1f))
-        tab.button.setOnClickListener { select(position) }
+        bar.addView(tab.button)
+        place(tab)
+        tab.button.setOnClickListener { onSelect?.invoke(position) ?: select(position) }
         select(selected)
     }
 
     fun selectedStack(): StackView? = tabs.getOrNull(selected)?.stack
 
-    private fun select(position: Int) {
-        selected = position
-        tabs.forEachIndexed { index, tab -> tab.visibility = if (index == position) VISIBLE else GONE }
+    fun select(position: Int) {
+        selected = position.coerceIn(0, maxOf(0, tabs.size - 1))
+        tabs.forEachIndexed { index, tab -> tab.visibility = if (index == selected) VISIBLE else GONE }
         Bridge.act("activeStack", this, null, 0.0)
         restyle()
     }

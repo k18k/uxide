@@ -77,7 +77,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Image` | `source` (a web address), `corner_radius`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `List` | `count`, `row`, `on_select` |
-| `Tabs` with `Tab` | `title`, `icon`, `badge` on each `Tab` |
+| `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
 
@@ -215,6 +215,43 @@ State belongs to the screen that created it and goes away with it.
 - `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`
 
 There are no routes or deep links yet.
+
+## Phones and computers
+
+`Tabs` is a bar at the bottom of a phone and a sidebar on a wide window, by itself. For other differences use `wide()`, which is reactive: false on phones, true on tablets and computers.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    let page = signal(0_usize); // above the `if`: survives a change of layout
+    ux! {
+        if wide() {
+            Row {
+                View { width: 260, Button { on_click: move || page.set(1), "Saved" } }
+                match page.get() {
+                    0 => { Stack { title: "Inbox", Text { "Inbox" } } }
+                    _ => { Stack { title: "Saved", Text { "Saved" } } }
+                }
+            }
+        } else {
+            Tabs {
+                selected: page,
+                Tab { title: "Inbox", icon: icons::MAIL, Text { "Inbox" } }
+                Tab { title: "Saved", icon: icons::HEART, Text { "Saved" } }
+            }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(App); // the size of a phone
+app.resize(1280, 800);
+app.click("Saved");
+assert_eq!(app.texts(), ["Saved"]);
+```
+
+Changing the layout rebuilds what is inside the `if`, so create shared state above it. On iOS a `Stack` works only as the root or directly in a `Tab`. `window_size()` gives exact points.
 
 ## Data from a server
 

@@ -11,6 +11,7 @@
 - [Elements and layout](guide/elements.md)
 - [Conditions and lists](guide/conditions.md)
 - [Screens](guide/navigation.md)
+- [Phones and computers](guide/wide.md)
 - [Data from a server](guide/data.md)
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)

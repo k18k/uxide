@@ -9,6 +9,7 @@ The first release.
 - `uxide`: signals bound directly to native views, the built-in elements, navigation, queries and mutations, context, theme, and backends for iOS (UIKit), Android (Android views), the web (DOM) and tests without a screen (`headless`).
 - A [documentation site](https://k18k.github.io/uxide/) with tested examples.
 - `skills/uxide`: a skill for coding agents, and an `AGENTS.md` in every new app.
+- One app for phones and computers: `wide()`, `window_size()`, `Tabs` that become a sidebar, and `if` at the root of `ux!` for two different layouts.
 - `uxide-macros`: `ux!`, `#[component]` and `#[uxide::main]`.
 - `examples/`: `gallery`, `weather` and `tour`.
 - `uxide-cli`: `uxide new`, `run`, `build` and `open`; projects generated from `uxide.toml`; `--watch` on every platform and `--hot` in the iOS simulator.

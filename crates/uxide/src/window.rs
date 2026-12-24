@@ -1,0 +1,81 @@
+//! The size of the app's window, for arranging a screen differently on a phone
+//! and on a computer.
+//!
+//! ```
+//! use uxide::headless::Headless;
+//! use uxide::prelude::*;
+//!
+//! #[component]
+//! fn App() -> impl IntoView {
+//!     ux! {
+//!         if wide() {
+//!             Row { Text { "Sidebar" } Text { "Content" } }
+//!         } else {
+//!             View { Text { "Content" } }
+//!         }
+//!     }
+//! }
+//!
+//! let app = Headless::mount(App);
+//! assert_eq!(app.texts(), ["Content"]);
+//! app.resize(1280, 800);
+//! assert_eq!(app.texts(), ["Sidebar", "Content"]);
+//! ```
+
+use std::cell::OnceCell;
+
+use crate::reactive::{Signal, batch, permanent_signal};
+
+/// From this width on, in points, there is room for a sidebar.
+const WIDE: f64 = 768.0;
+/// A window lower than this is a phone held sideways, however wide it is.
+const TALL_ENOUGH: f64 = 480.0;
+
+/// The size of the app's window, in points.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WindowSize {
+    pub width: f64,
+    pub height: f64,
+}
+
+thread_local! {
+    static SIZE: OnceCell<Signal<WindowSize>> = const { OnceCell::new() };
+    static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
+}
+
+fn size_signal() -> Signal<WindowSize> {
+    SIZE.with(|cell| *cell.get_or_init(|| permanent_signal(WindowSize::default())))
+}
+
+fn wide_signal() -> Signal<bool> {
+    IS_WIDE.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
+}
+
+/// The size of the app's window. Inside an effect or a reactive property,
+/// this subscribes to every change, so prefer [`wide`] where it is enough.
+pub fn window_size() -> WindowSize {
+    size_signal().get()
+}
+
+/// Whether there is room for a layout with a sidebar: a computer or a tablet,
+/// but not a phone, not even sideways. The window is then at least 768 points
+/// wide and 480 high. Reading it subscribes to the moment the answer changes.
+pub fn wide() -> bool {
+    wide_signal().get()
+}
+
+/// Reports the window's size. Called by a backend before it mounts the app
+/// and whenever the size changes.
+pub fn set_window_size(width: f64, height: f64) {
+    let size = WindowSize { width, height };
+    if size_signal().get_untracked() == size {
+        return;
+    }
+    let is_wide = width >= WIDE && height >= TALL_ENOUGH;
+    batch(|| {
+        size_signal().set(size);
+        if wide_signal().get_untracked() != is_wide {
+            wide_signal().set(is_wide);
+        }
+    });
+}

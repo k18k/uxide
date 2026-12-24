@@ -17,6 +17,7 @@ use std::rc::Rc;
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::view::{IntoView, Node, Prop};
+use crate::window::set_window_size;
 
 /// A mounted app.
 pub struct Headless {
@@ -222,6 +223,8 @@ impl Headless {
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
         let state = Rc::new(State::default());
         set_platform(state.clone());
+        // The size of a phone, until the test says otherwise.
+        set_window_size(390.0, 844.0);
         let root = Screen::new(String::new(), Box::new(move || component().into_view()));
         *state.root.borrow_mut() = Some(root);
         Headless { state }
@@ -256,6 +259,12 @@ impl Headless {
         if let Some(screen) = sheets.last().or(pushed.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
+    }
+
+    /// Changes the size of the window, in points. An app starts with the size
+    /// of a phone, 390 by 844.
+    pub fn resize(&self, width: u32, height: u32) {
+        set_window_size(f64::from(width), f64::from(height));
     }
 
     /// How many sheets are open.

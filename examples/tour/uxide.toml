@@ -8,3 +8,7 @@ version = "1.0.0"
 build = 1
 # One square image, 1024x1024 or larger. Every icon size is made from it.
 icon = "assets/icon.png"
+
+[web]
+# Designed for a phone; centered in a wider window.
+max_width = 640

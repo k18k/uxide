@@ -8,6 +8,7 @@ These functions work the same on every platform. Call them from handlers and eff
 | `share("text")` | Opens the system's share sheet |
 | `copy_to_clipboard("text")` | Copies a text |
 | `haptic()` | A short tap of the vibration motor, where there is one |
+| `wide()`, `window_size()` | [How much room there is](wide.md) |
 | `locale()` | The user's language, like `en-US` |
 | `after(500, \|\| …)` | Runs once, after so many milliseconds |
 | `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |

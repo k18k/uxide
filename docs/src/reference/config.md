@@ -32,6 +32,7 @@ dependencies = ["androidx.camera:camera-core:1.4.0"]
 title = "My App"
 theme_color = "#ffffff"
 lang = "en"
+max_width = 640
 head = '<meta name="description" content="…">'
 ```
 
@@ -77,4 +78,5 @@ head = '<meta name="description" content="…">'
 | `title` | the app's name | The title of the page |
 | `theme_color` | `"#ffffff"` | The color of the browser's toolbar |
 | `lang` | `"en"` | The language code of the page |
+| `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
 | `head` | | Extra HTML for `<head>` |

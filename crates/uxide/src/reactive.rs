@@ -23,6 +23,8 @@ struct SignalSlot {
     /// Where the signal was created, to find it again after a hot reload.
     origin: Origin,
     type_name: &'static str,
+    /// See [`permanent_signal`].
+    permanent: bool,
 }
 
 /// Identifies a signal across hot reloads: the source file that created it
@@ -133,7 +135,7 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
             }
         };
 
-        let slot = SignalSlot { value: stored, subscribers: Vec::new(), origin, type_name };
+        let slot = SignalSlot { value: stored, subscribers: Vec::new(), origin, type_name, permanent: false };
         runtime.signals.insert(id, slot);
         runtime.own(Owned::Signal(id));
         Signal { id, marker: PhantomData }
@@ -150,6 +152,18 @@ pub fn global_signal<T: 'static>(value: T) -> Signal<T> {
     let scopes = RUNTIME.with_borrow_mut(|runtime| std::mem::take(&mut runtime.scopes));
     let signal = signal(value);
     RUNTIME.with_borrow_mut(|runtime| runtime.scopes = scopes);
+    signal
+}
+
+/// A global signal of the framework itself. The framework stays loaded during a
+/// hot reload, so such a signal simply lives on.
+pub(crate) fn permanent_signal<T: 'static>(value: T) -> Signal<T> {
+    let signal = global_signal(value);
+    RUNTIME.with_borrow_mut(|runtime| {
+        if let Some(slot) = runtime.signals.get_mut(&signal.id) {
+            slot.permanent = true;
+        }
+    });
     signal
 }
 
@@ -195,6 +209,7 @@ pub mod hot {
             let kept = runtime
                 .signals
                 .values()
+                .filter(|slot| !slot.permanent)
                 .map(|slot| {
                     let kept = Kept { value: slot.value.clone(), type_name: slot.type_name };
                     (slot.origin.clone(), kept)

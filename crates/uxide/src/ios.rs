@@ -31,7 +31,9 @@ use std::rc::Rc;
 use block2::RcBlock;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
-use objc2::{AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel};
+use objc2::{
+    AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
+};
 use objc2_core_foundation::{CGPoint, CGSize};
 use objc2_core_graphics::{CGLineCap, CGLineJoin};
 use objc2_foundation::{
@@ -47,14 +49,14 @@ use objc2_ui_kit::{
     UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
     UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
     UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
-    UINavigationController, UIPasteboard, UIResponder, UIScrollView, UIScrollViewDelegate,
+    UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
     UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
-    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarItem, UITableView, UITableViewCell,
-    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
-    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
-    UIViewContentMode, UIViewController,
+    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
+    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
+    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
+    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
+    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
+    UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
 use crate::icon::{Segment, parse_path};
@@ -62,6 +64,7 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight};
+use crate::window::set_window_size;
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -308,6 +311,73 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
     (controller, host)
 }
 
+/// Makes `view` as large as `space`, also after `space` changes.
+fn fill(view: &UIView, space: &UIView) {
+    view.setFrame(space.bounds());
+    view.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+}
+
+define_class!(
+    /// Tells a signal which tab the user chose.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideTabsDelegate"]
+    #[ivars = Signal<usize>]
+    struct TabsDelegate;
+
+    unsafe impl NSObjectProtocol for TabsDelegate {}
+
+    unsafe impl UITabBarControllerDelegate for TabsDelegate {
+        #[unsafe(method(tabBarController:didSelectViewController:))]
+        fn selected(&self, tabs: &UITabBarController, _chosen: &UIViewController) {
+            let (selected, position) = (*self.ivars(), tabs.selectedIndex());
+            guard(|| {
+                if selected.get_untracked() != position {
+                    selected.set(position);
+                }
+            });
+        }
+    }
+);
+
+impl TabsDelegate {
+    fn new(selected: Signal<usize>, mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(selected);
+        // SAFETY: `init` is NSObject's designated initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+define_class!(
+    /// An empty view behind the app that reports the window's size.
+    // SAFETY: UIView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideSizeView"]
+    #[ivars = ()]
+    struct SizeView;
+
+    impl SizeView {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            let size = self.bounds().size;
+            // Not now: a new layout must not be built while this one is measured.
+            Ios { mtm: self.mtm() }.timeout(0, Box::new(move || set_window_size(size.width, size.height)));
+        }
+    }
+);
+
+impl SizeView {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
 /// Turns the app's root element into the controller that shows it.
 fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
     match node {
@@ -339,6 +409,18 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
             }
             let bar = UITabBarController::new(mtm);
             bar.setViewControllers(Some(&NSArray::from_retained_slice(&controllers)));
+            // On an iPad the tabs can be a sidebar (iOS 18 and newer).
+            if bar.respondsToSelector(sel!(setMode:)) {
+                bar.setMode(UITabBarControllerMode::TabSidebar);
+            }
+            if let Some(selected) = tabs.selected {
+                let delegate = TabsDelegate::new(selected, mtm);
+                bar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+                // The controller does not keep its delegate alive.
+                on_cleanup(move || drop(delegate));
+                let (target, last) = (bar.clone(), controllers.len().saturating_sub(1));
+                effect(move || target.setSelectedIndex(selected.get().min(last)));
+            }
             Retained::into_super(bar)
         }
         Node::Stack(stack) => {
@@ -351,6 +433,38 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
             Retained::into_super(navigation)
         }
         Node::Fragment(children) if children.len() == 1 => controller(&children[0], mtm),
+        Node::Dynamic(dynamic) => {
+            // Whole layouts that replace each other, such as one for phones
+            // and one for tablets, inside a controller that stays.
+            let holder = UIViewController::new(mtm);
+            let (target, dynamic) = (holder.clone(), dynamic.clone());
+            let children_scope = RefCell::new(None);
+            effect(move || {
+                let Some(nodes) = dynamic.render() else {
+                    return;
+                };
+                for old in &target.childViewControllers() {
+                    old.willMoveToParentViewController(None);
+                    if let Some(view) = old.view() {
+                        view.removeFromSuperview();
+                    }
+                    old.removeFromParentViewController();
+                }
+                children_scope.replace(None);
+                let (shown, scope) = Scope::run(|| match nodes.as_slice() {
+                    [single] => controller(single, mtm),
+                    many => screen("", many, mtm).0,
+                });
+                children_scope.replace(Some(scope));
+                target.addChildViewController(&shown);
+                if let (Some(space), Some(view)) = (target.view(), shown.view()) {
+                    fill(&view, &space);
+                    space.addSubview(&view);
+                }
+                shown.didMoveToParentViewController(Some(&target));
+            });
+            holder
+        }
         other => screen("", std::slice::from_ref(other), mtm).0,
     }
 }
@@ -358,6 +472,11 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
 /// Runs the root component once and returns the controller that shows it.
 pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
     set_platform(Rc::new(Ios { mtm }));
+    // The first guess; `SizeView` corrects it when the app has only a part of
+    // the screen.
+    #[allow(deprecated)]
+    let screen_size = UIScreen::mainScreen(mtm).bounds().size;
+    set_window_size(screen_size.width, screen_size.height);
 
     // If a version of the app is already running, this is a hot reload: the
     // new version's signals take over the values of the old one's.
@@ -386,6 +505,12 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
         let node = Node::Text(crate::Text::new().text(message).color(Color::Danger));
         screen("", &[Node::View(crate::View::new().padding(24).child(node))], mtm).0
     });
+    if let Some(space) = controller.view() {
+        let size = SizeView::new(mtm);
+        size.setUserInteractionEnabled(false);
+        fill(&size, &space);
+        space.insertSubview_atIndex(&size, 0);
+    }
     ROOT.set(Some(controller.clone()));
     controller
 }
@@ -415,7 +540,11 @@ struct Ios {
 impl Ios {
     /// The navigation stack the user is looking at.
     fn navigation(&self) -> Option<Retained<UINavigationController>> {
-        let root = ROOT.with_borrow(Clone::clone)?;
+        let mut root = ROOT.with_borrow(Clone::clone)?;
+        // A root that chooses between layouts holds the one on screen.
+        while !root.isKindOfClass(UITabBarController::class()) && !root.isKindOfClass(UINavigationController::class()) {
+            root = root.childViewControllers().firstObject()?;
+        }
         let visible = match root.downcast::<UITabBarController>() {
             // SAFETY: called on the main thread; the controller is alive.
             Ok(tabs) => unsafe { tabs.selectedViewController() }?,
@@ -1379,7 +1508,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`", mtm),
-        Node::Stack(_) => missing("`Stack` must be the root element or the only child of a `Tab`", mtm),
+        Node::Stack(_) => missing("On iOS a `Stack` must be the root element or the only child of a `Tab`", mtm),
     }
 }
 

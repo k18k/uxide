@@ -40,6 +40,7 @@ fn main() {
 - **Native views.** A component runs once. A signal is tied to the one view that shows it, with no virtual DOM and no diffing.
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
+- **Phones and computers.** Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.
 

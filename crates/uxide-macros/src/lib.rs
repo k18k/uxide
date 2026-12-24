@@ -219,6 +219,29 @@ fn block_value(block: &Block) -> TokenStream2 {
     }
 }
 
+/// What a `ux!` describes: one element, or an `if`, `match` or `for` that
+/// decides what to show.
+enum Root {
+    Element(Element),
+    Changing(Box<Item>),
+}
+
+impl Parse for Root {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        if !(input.peek(Token![if]) || input.peek(Token![match]) || input.peek(Token![for])) {
+            return Ok(Root::Element(input.parse()?));
+        }
+        let start = input.span();
+        let mut items = parse_items(input)?;
+        match (items.pop(), items.is_empty()) {
+            (Some(item), true) => Ok(Root::Changing(Box::new(item))),
+            _ => {
+                Err(syn::Error::new(start, "`ux!` describes one thing: put this and the rest inside a `View { ... }`"))
+            }
+        }
+    }
+}
+
 /// The children of an `if` branch or a `for` body, as a `Vec<Node>` expression.
 fn nodes(items: &Items) -> TokenStream2 {
     let nodes = items.iter().map(node);
@@ -247,7 +270,13 @@ fn node(item: &Item) -> TokenStream2 {
             let (then, otherwise) = (nodes(then), nodes(otherwise));
             // Signals are `Copy`, so each `move` closure gets its own handle.
             quote_spanned!(keyword.span=>
-                ::uxide::Node::when(move || #condition, move || #then, move || #otherwise)
+                ::uxide::Node::when(
+                    // `identity` keeps Clippy from calling the closure redundant when
+                    // the condition is a plain function call.
+                    move || ::core::convert::identity::<bool>(#condition),
+                    move || #then,
+                    move || #otherwise,
+                )
             )
         }
         Item::IfLet { keyword, pattern, value, then, otherwise } => {
@@ -387,6 +416,8 @@ fn expand(element: &Element) -> TokenStream2 {
 /// }
 /// ```
 ///
+/// An `if` or a `match` can also stand alone, to show one of two whole screens.
+///
 /// An `if` swaps its children only when the condition flips, a `match` or
 /// `if let` when the value becomes different, and a `for` creates its rows
 /// again when the list changes. Nothing outside them is touched.
@@ -401,8 +432,10 @@ fn expand(element: &Element) -> TokenStream2 {
 /// nested inside it arrive as its `children`.
 #[proc_macro]
 pub fn ux(input: TokenStream) -> TokenStream {
-    let element = parse_macro_input!(input as Element);
-    expand(&element).into()
+    match parse_macro_input!(input as Root) {
+        Root::Element(element) => expand(&element).into(),
+        Root::Changing(item) => node(&item).into(),
+    }
 }
 
 /// Marks a function as a component, so it can be used as an element in

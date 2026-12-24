@@ -95,6 +95,8 @@ pub struct Web {
     pub theme_color: Option<String>,
     /// The page's language code.
     pub lang: Option<String>,
+    /// The widest the app gets, in pixels; it is centered in a wider window.
+    pub max_width: Option<u32>,
     /// Extra HTML for `<head>`, such as analytics or meta tags.
     pub head: Option<String>,
 }

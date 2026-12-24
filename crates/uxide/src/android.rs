@@ -34,9 +34,10 @@ use jni::{JNIEnv, JavaVM, NativeMethod};
 
 use crate::icon::{Segment, parse_path};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
-use crate::reactive::{Scope, Signal, effect, global_signal, hot, on_cleanup, signal};
+use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop};
+use crate::window::{set_window_size, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -108,7 +109,7 @@ fn fresh_id() -> u64 {
 }
 
 fn system_dark() -> Signal<bool> {
-    SYSTEM_DARK.with(|cell| *cell.get_or_init(|| global_signal(false)))
+    SYSTEM_DARK.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
 }
 
 /// Whether the app shows its dark colors right now. Reading it inside an
@@ -301,6 +302,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
                 native("nativeHttp", "(JI[BLjava/lang/String;)V", native_http as *mut c_void),
                 native("nativeRow", "(JJI)Landroid/view/View;", native_row as *mut c_void),
                 native("nativeDark", "(Z)V", native_dark as *mut c_void),
+                native("nativeSize", "(DD)V", native_size as *mut c_void),
             ],
         )?;
         let _ = BRIDGE.set(env.new_global_ref(class)?);
@@ -358,6 +360,10 @@ extern "system" fn native_http(
 
 extern "system" fn native_dark(_env: JNIEnv, _class: JClass, is_dark: jboolean) {
     guard(|| system_dark().set(is_dark != 0));
+}
+
+extern "system" fn native_size(_env: JNIEnv, _class: JClass, width: jdouble, height: jdouble) {
+    guard(|| set_window_size(width, height));
 }
 
 /// Gives the list a row for `position`: a new one when `row` is 0, otherwise
@@ -470,7 +476,7 @@ fn mount(root: impl FnOnce() -> Node) {
     if reloading {
         hot::begin();
     }
-    let (shown, scope) = Scope::run(|| {
+    let ((), scope) = Scope::run(|| {
         // The parts the Kotlin side draws itself follow the theme too.
         effect(|| {
             let colors = [Color::Background, Color::Text, Color::SecondaryText, Color::Accent, Color::Separator]
@@ -478,13 +484,42 @@ fn mount(root: impl FnOnce() -> Node) {
                 .join(",");
             act("palette", None, Some(&colors), if dark() { 1.0 } else { 0.0 });
         });
-        root_view(&root())
+        show_root(&root());
     });
     APP_SCOPE.set(Some(scope));
     if reloading {
         hot::end();
     }
-    act("root", Some(&shown), None, 0.0);
+}
+
+/// Shows the app's root element. An `if` or `match` there chooses between
+/// whole layouts, such as one for phones and one for tablets.
+fn show_root(node: &Node) {
+    match node {
+        Node::Fragment(children) if children.len() == 1 => show_root(&children[0]),
+        Node::Dynamic(dynamic) => {
+            let dynamic = dynamic.clone();
+            let children_scope = RefCell::new(None);
+            effect(move || {
+                let Some(nodes) = dynamic.render() else {
+                    return;
+                };
+                children_scope.replace(None);
+                let ((), scope) = Scope::run(|| match nodes.as_slice() {
+                    [single] => show_root(single),
+                    many => {
+                        let column = create("column", None, 0.0);
+                        for node in many {
+                            add(&column, &build_view(node));
+                        }
+                        act("root", Some(&column), None, 0.0);
+                    }
+                });
+                children_scope.replace(Some(scope));
+            });
+        }
+        other => act("root", Some(&root_view(other)), None, 0.0),
+    }
 }
 
 /// Turns the app's root element into the view that shows it.
@@ -509,6 +544,22 @@ fn root_view(node: &Node) -> View {
                     add(&page, &view);
                 }
                 add(&bar, &page);
+            }
+            let target = bar.clone();
+            effect(move || set(&target, "wide", None, if wide() { 1.0 } else { 0.0 }));
+            if let Some(selected) = tabs.selected {
+                let target = bar.clone();
+                effect(move || set(&target, "selected", None, selected.get() as f64));
+                listen(
+                    &bar,
+                    "tab",
+                    on_event(move |_, position| {
+                        let position = position.max(0.0) as usize;
+                        if selected.get_untracked() != position {
+                            selected.set(position);
+                        }
+                    }),
+                );
             }
             bar
         }
@@ -963,7 +1014,12 @@ fn build_element(node: &Node) -> View {
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`"),
-        Node::Stack(_) => missing("`Stack` must be the root element or the only child of a `Tab`"),
+        Node::Stack(_) => {
+            // A stack beside a sidebar, say: `push` goes to it.
+            let native = root_view(node);
+            act("activeStack", Some(&native), None, 0.0);
+            native
+        }
     }
 }
 

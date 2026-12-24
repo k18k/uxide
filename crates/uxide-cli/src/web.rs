@@ -26,6 +26,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("web_lang", xml(config.web.lang.as_deref().unwrap_or("en")));
     values.insert("web_theme_color", xml(&theme));
     let mut head = config.web.head.as_ref().map(|head| format!("{}\n", head.trim_end())).unwrap_or_default();
+    if let Some(width) = config.web.max_width {
+        head.push_str(&format!("    <style>:root {{ --uxide-max-width: {width}px; }}</style>\n"));
+    }
     let fonts = project.fonts()?;
     if !fonts.is_empty() {
         head.push_str("    <style>\n");
