@@ -5,7 +5,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 ## Principles
 
 1. **No virtual DOM.** A component runs once. A signal is bound to one native view and updates only that view.
-2. **Markup, not calls.** The `view!` macro describes the UI.
+2. **Markup, not calls.** The `ux!` macro describes the UI.
 3. **The platform's own views**, not a custom renderer. Each platform also computes layout with its own tools (`UIStackView` on iOS, flexbox on the web).
 4. **Batteries included, few options.** One way to navigate, hold state, talk to a server and build.
 5. **Developer comfort decides** every API question.
@@ -17,7 +17,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 ### Core
 
 - [x] Signals and effects that update single views
-- [x] `view!`, components with properties and children
+- [x] `ux!`, components with properties and children
 - [x] Reactive properties (`disabled: move || ...`)
 - [x] State is cleaned up together with its screen
 - [x] Conditions: `if`, `if let`, `match`
@@ -70,9 +70,9 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] `--watch` on every platform
 - [~] Hot reload that keeps state: a prototype in the iOS simulator. The README lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android; not tried on Android). On the web it stops the app after showing the message.
-- [~] Readable macro errors for syntax. Type errors inside `view!` can be hard to read.
+- [~] Readable macro errors for syntax. Type errors inside `ux!` can be hard to read.
 - [ ] Inspector: the element tree, signals, what caused an update
-- [ ] Completion and formatting inside `view!` in the editor
+- [ ] Completion and formatting inside `ux!` in the editor
 - [ ] Tutorial
 
 ### Production

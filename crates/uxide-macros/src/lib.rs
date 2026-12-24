@@ -28,7 +28,7 @@ const BUILT_IN: [&str; 14] = [
     "Stack",
 ];
 
-/// One `Name { ... }` in a `view!`.
+/// One `Name { ... }` in a `ux!`.
 struct Element {
     name: Ident,
     items: Vec<Item>,
@@ -355,7 +355,7 @@ fn expand(element: &Element) -> TokenStream2 {
 /// Describes a piece of UI as nested elements.
 ///
 /// ```ignore
-/// view! {
+/// ux! {
 ///     View {
 ///         padding: 24,
 ///         gap: 16,
@@ -400,21 +400,21 @@ fn expand(element: &Element) -> TokenStream2 {
 /// and `Stack`. Any other name is one of your `#[component]` functions; elements
 /// nested inside it arrive as its `children`.
 #[proc_macro]
-pub fn view(input: TokenStream) -> TokenStream {
+pub fn ux(input: TokenStream) -> TokenStream {
     let element = parse_macro_input!(input as Element);
     expand(&element).into()
 }
 
 /// Marks a function as a component, so it can be used as an element in
-/// `view!`. The function's parameters become the element's properties:
+/// `ux!`. The function's parameters become the element's properties:
 ///
 /// ```ignore
 /// #[component]
 /// fn Greeting(name: String) -> impl IntoView {
-///     view! { Text { "Hello, {name}!" } }
+///     ux! { Text { "Hello, {name}!" } }
 /// }
 ///
-/// view! { Greeting { name: "Rust" } }
+/// ux! { Greeting { name: "Rust" } }
 /// ```
 #[proc_macro_attribute]
 pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {

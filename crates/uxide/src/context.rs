@@ -10,14 +10,14 @@
 //! #[component]
 //! fn App() -> impl IntoView {
 //!     provide_context(Session { user: signal("Ada".to_string()) });
-//!     view! { View { Greeting {} } }
+//!     ux! { View { Greeting {} } }
 //! }
 //!
 //! #[component]
 //! fn Greeting() -> impl IntoView {
 //!     let session = use_context::<Session>();
 //!     let user = session.user;
-//!     view! { Text { "Hello, {user}" } }
+//!     ux! { Text { "Hello, {user}" } }
 //! }
 //!
 //! let app = uxide::headless::Headless::mount(App);

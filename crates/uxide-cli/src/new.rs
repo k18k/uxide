@@ -10,7 +10,7 @@ const LIB: &str = r#"use uxide::prelude::*;
 fn App() -> impl IntoView {
     let count = signal(0);
 
-    view! {
+    ux! {
         Stack {
             title: "{{name}}",
             View {

@@ -3,7 +3,7 @@
 //! | Element      | DOM                                         |
 //! |--------------|---------------------------------------------|
 //! | `View`       | `<div>` laid out as a flex column           |
-//! | `Row`        | `<div>` laid out as a flex row, equal widths|
+//! | `Row`        | `<div>` laid out as a flex row             |
 //! | `ScrollView` | scrolling `<div>`                           |
 //! | `Text`       | `<div>` with text                           |
 //! | `Button`     | `<button>`                                  |

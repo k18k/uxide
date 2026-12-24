@@ -3,7 +3,7 @@
 //! | Element      | UIKit                                        |
 //! |--------------|----------------------------------------------|
 //! | `View`       | vertical `UIStackView`                       |
-//! | `Row`        | horizontal `UIStackView`, equal widths       |
+//! | `Row`        | horizontal `UIStackView`                     |
 //! | `ScrollView` | `UIScrollView` holding a vertical stack      |
 //! | `Text`       | `UILabel`                                    |
 //! | `Button`     | system `UIButton`                            |

@@ -5,7 +5,7 @@
 A component is a function that runs once. It returns a tree of `Node`s, and a backend creates one native view for each. After that the tree is not needed: each property that depends on a signal has its own effect, and the effect sets that property on that view.
 
 ```
-view! { ... }  ->  tree of Nodes  ->  backend  ->  native views
+ux! { ... }  ->  tree of Nodes  ->  backend  ->  native views
                                                       ^
 signal changes  ->  the effects that read it  --------+
 ```
@@ -17,7 +17,7 @@ There is nothing to re-render and nothing to compare.
 | Crate | Job |
 |---|---|
 | `uxide` | Signals, elements, navigation, queries, theme and the backends |
-| `uxide-macros` | Turns `view!` into calls of the builder methods in `uxide` |
+| `uxide-macros` | Turns `ux!` into calls of the builder methods in `uxide` |
 | `uxide-cli` | The `uxide` command: generates the platform projects, builds and runs them |
 
 An app depends on `uxide` only, which re-exports the macros.
@@ -29,7 +29,7 @@ Text { "Count: {count}" }
 Button { on_click: move || count.update(|n| *n += 1), "Add one" }
 ```
 
-1. `view!` (`crates/uxide-macros`) turns `name: value` into `.name(value)`. A closure without arguments, `name: move || value`, becomes `.name_with(closure)`. A text that mentions `{count}` becomes such a closure too.
+1. `ux!` (`crates/uxide-macros`) turns `name: value` into `.name(value)`. A closure without arguments, `name: move || value`, becomes `.name_with(closure)`. A text that mentions `{count}` becomes such a closure too.
 2. The builder (`crates/uxide/src/view.rs`) stores each property as a `Prop`: `Static` or `Dynamic`.
 3. The backend creates the view. A `Static` value is set once. A `Dynamic` one gets an effect (`reactive.rs`), which records the signals it reads.
 4. The native button calls its handler inside `platform::guard`, which turns a panic into a message on the screen.
@@ -69,7 +69,7 @@ The generated projects are not meant to be edited. What an app may need to chang
 **A new element**
 
 1. `view.rs`: the type, its builder methods, `IntoView`, a `Node` variant, and its name and frame in `impl Node`.
-2. `crates/uxide-macros/src/lib.rs`: its name in the list of built-in elements. Without it, `view!` takes the element for a component.
+2. `crates/uxide-macros/src/lib.rs`: its name in the list of built-in elements. Without it, `ux!` takes the element for a component.
 3. `lib.rs`: export it and add it to the prelude.
 4. The four backends, and the table at the top of each.
 

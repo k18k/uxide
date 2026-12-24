@@ -3,7 +3,7 @@
 //! ```
 //! use uxide::prelude::*;
 //!
-//! let home = view! { Icon { path: icons::HOME, size: 20, color: Color::Accent } };
+//! let home = ux! { Icon { path: icons::HOME, size: 20, color: Color::Accent } };
 //! # let _ = home;
 //! ```
 //!

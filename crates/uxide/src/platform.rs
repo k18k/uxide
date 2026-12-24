@@ -350,7 +350,7 @@ pub enum Load<T> {
 }
 
 /// Data fetched from the network, as a signal: use `match data.get() { ... }`
-/// in `view!` to show the loading, ready and failed states.
+/// in `ux!` to show the loading, ready and failed states.
 pub struct Resource<T> {
     state: Signal<Load<T>>,
     reloads: Signal<u32>,
@@ -365,7 +365,7 @@ impl<T> Clone for Resource<T> {
 impl<T> Copy for Resource<T> {}
 
 impl<T: Clone + 'static> Resource<T> {
-    /// The current state. Inside `view!` this subscribes to changes.
+    /// The current state. Inside `ux!` this subscribes to changes.
     pub fn get(&self) -> Load<T> {
         self.state.get()
     }

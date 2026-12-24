@@ -44,7 +44,7 @@ fn App() -> impl IntoView {
     // Cached for ten minutes: reloading the app does not ask the server again.
     let weather = query_options::<Vec<Place>>("weather", QueryOptions::new().stale_time(600_000), forecast);
 
-    view! {
+    ux! {
         Stack {
             title: "Weather",
             ScrollView {
@@ -78,9 +78,9 @@ fn City(name: &'static str, place: Place) -> impl IntoView {
     let warm = temperature >= 10.0;
     let tint = if warm { Color::Custom("warm") } else { Color::Custom("cold") };
 
-    view! {
+    ux! {
         Row {
-            on_click: move || push(name, move || view! { Details { temperature: temperature, wind: wind } }),
+            on_click: move || push(name, move || ux! { Details { temperature: temperature, wind: wind } }),
             padding: 16,
             gap: 14,
             align: Align::Center,
@@ -103,7 +103,7 @@ fn Details(temperature: f64, wind: f64) -> impl IntoView {
     let warm = temperature >= 10.0;
     let tint = if warm { Color::Custom("warm") } else { Color::Custom("cold") };
 
-    view! {
+    ux! {
         View {
             padding: 32,
             gap: 12,

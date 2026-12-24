@@ -3,7 +3,7 @@
 //! and binds its reactive parts to signals. The tree is never rebuilt or
 //! diffed.
 //!
-//! Elements are normally written with the `view!` macro, which calls the
+//! Elements are normally written with the `ux!` macro, which calls the
 //! builder methods defined here: `name: value` becomes `.name(value)`, and
 //! `name: move || value` (a closure) becomes `.name_with(closure)`, which
 //! keeps that one property in sync with the signals the closure reads.
@@ -34,7 +34,7 @@ pub enum Node {
     Native(Native),
     /// Several nodes in a row, such as a component's `children`.
     Fragment(Vec<Node>),
-    /// Children that come and go: an `if`, `match` or `for` in `view!`.
+    /// Children that come and go: an `if`, `match` or `for` in `ux!`.
     Dynamic(Dynamic),
 }
 

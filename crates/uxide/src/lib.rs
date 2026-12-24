@@ -13,7 +13,7 @@
 //! fn App() -> impl IntoView {
 //!     let count = signal(0);
 //!
-//!     view! {
+//!     ux! {
 //!         View {
 //!             padding: 24,
 //!             gap: 16,
@@ -70,7 +70,7 @@ pub use query::{
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
-pub use uxide_macros::{component, main, view};
+pub use uxide_macros::{component, main, ux};
 pub use view::{
     Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
     Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
@@ -84,7 +84,7 @@ pub mod prelude {
         TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard, dismiss, effect,
         every, fetch_json, fetch_json_with, haptic, http, icons, invalidate, locale, memo, mutation, open_url, pop,
         provide_context, push, query, query_data, query_options, query_with, replace, set_query_data, set_theme,
-        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, view,
+        set_theme_mode, share, sheet, signal, storage, theme_mode, try_use_context, use_context, ux,
     };
 }
 
@@ -156,8 +156,8 @@ mod tests {
     }
 
     #[test]
-    fn view_macro_builds_the_described_tree() {
-        let node = view! {
+    fn the_ux_macro_builds_the_described_tree() {
+        let node = ux! {
             View {
                 padding: 24,
                 gap: 16,
@@ -182,7 +182,7 @@ mod tests {
     #[component]
     fn Counter() -> impl IntoView {
         let count = signal(0);
-        view! {
+        ux! {
             View {
                 Text { "Fixed" }
                 Text { "Count: {count}" }
@@ -221,13 +221,13 @@ mod tests {
     #[component]
     fn Greeting(name: String, excited: bool) -> impl IntoView {
         let mark = if excited { "!" } else { "." };
-        view! { Text { "Hello, {name}{mark}" } }
+        ux! { Text { "Hello, {name}{mark}" } }
     }
 
     #[test]
     fn components_take_properties_and_nest() {
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 View {
                     Greeting { name: "Rust", excited: true }
                     { Greeting(GreetingProps { name: "you".into(), excited: false }) }
@@ -241,7 +241,7 @@ mod tests {
     #[component]
     fn Dynamic() -> impl IntoView {
         let count = signal(0);
-        view! {
+        ux! {
             View {
                 Row {
                     Button { on_click: move || count.update(|n| *n += 1), "Add" }
@@ -290,7 +290,7 @@ mod tests {
 
     #[component]
     fn Card(title: String, children: Children) -> impl IntoView {
-        view! {
+        ux! {
             View {
                 padding: 12,
                 background: Color::Surface,
@@ -304,7 +304,7 @@ mod tests {
     fn components_receive_nested_elements_as_children() {
         let on = signal(false);
         let app = Headless::mount(move || {
-            view! {
+            ux! {
                 Card {
                     title: "Settings",
                     Text { "First" }
@@ -324,7 +324,7 @@ mod tests {
             let name = signal(String::new());
             let greeting = signal(None::<String>);
             let valid = memo(move || name.with(|name| name.trim().len() >= 2));
-            view! {
+            ux! {
                 View {
                     TextInput {
                         value: name,
@@ -374,7 +374,7 @@ mod tests {
     #[component]
     fn Posts() -> impl IntoView {
         let posts = fetch_json::<Vec<Post>>("https://example.test/posts");
-        view! {
+        ux! {
             Stack {
                 title: "Posts",
                 Button { on_click: move || posts.reload(), "Reload" }
@@ -386,7 +386,7 @@ mod tests {
                             View {
                                 on_click: move || {
                                     let id = post.id;
-                                    push("Post", move || view! { Text { "Post number {id}" } })
+                                    push("Post", move || ux! { Text { "Post number {id}" } })
                                 },
                                 Text { text: post.title.clone() }
                             }
@@ -431,7 +431,7 @@ mod tests {
 
     #[test]
     fn a_late_answer_for_a_removed_screen_is_ignored() {
-        let app = Headless::mount(|| view! { Stack { Button { on_click: || push("Posts", Posts), "Open" } } });
+        let app = Headless::mount(|| ux! { Stack { Button { on_click: || push("Posts", Posts), "Open" } } });
         app.click("Open");
         assert_eq!(app.pending_requests().len(), 1);
         app.back();
@@ -447,14 +447,14 @@ mod tests {
             move || {
                 let items = signal((0..1000).map(|n| format!("Item {n}")).collect::<Vec<_>>());
                 let picked = signal(None::<usize>);
-                view! {
+                ux! {
                     View {
                         if let Some(index) = picked.get() { Text { "Picked {index}" } }
                         List {
                             count: move || items.with(Vec::len),
                             row: move |index: Signal<usize>| {
                                 built.set(built.get() + 1);
-                                view! {
+                                ux! {
                                     Text { text: move || items.with(|items| items[index.get()].clone()) }
                                 }
                             },
@@ -480,7 +480,7 @@ mod tests {
     fn a_panic_in_a_handler_is_shown_instead_of_closing_the_app() {
         let app = Headless::mount(|| {
             let count = signal(0);
-            view! {
+            ux! {
                 View {
                     Text { "Count: {count}" }
                     Button { on_click: || panic!("boom"), "Break" }
@@ -501,7 +501,7 @@ mod tests {
     fn batch_runs_each_effect_once() {
         let (first, last) = (signal("Ada".to_string()), signal("Lovelace".to_string()));
         let app = Headless::mount(move || {
-            view! {
+            ux! {
                 View {
                     Text { "{first} {last}" }
                     Button {
@@ -529,7 +529,7 @@ mod tests {
     fn a_post_request_sends_json_and_decodes_the_answer() {
         let app = Headless::mount(|| {
             let saved = signal(None::<Result<Post, String>>);
-            view! {
+            ux! {
                 View {
                     Button {
                         on_click: move || {
@@ -564,7 +564,7 @@ mod tests {
     fn confirm_runs_its_action_only_when_confirmed() {
         let app = Headless::mount(|| {
             let items = signal(3);
-            view! {
+            ux! {
                 View {
                     Text { "Items: {items}" }
                     Button {
@@ -598,7 +598,7 @@ mod tests {
             // A type from outside the standard library and the framework
             // stands in for a type the app defines.
             let draft = signal(serde_json::json!(0));
-            view! {
+            ux! {
                 View {
                     Text { "{label}: {count}" }
                     Text { text: move || format!("words: {}", draft.get()) }
@@ -640,11 +640,11 @@ mod tests {
     fn a_signal_whose_type_changed_starts_fresh_after_a_reload() {
         let mut app = Headless::mount(|| {
             let value = signal(7_i32);
-            view! { Text { "{value}" } }
+            ux! { Text { "{value}" } }
         });
         let outcome = app.reload(|| {
             let value = signal("seven".to_string());
-            view! { Text { "{value}" } }
+            ux! { Text { "{value}" } }
         });
         assert_eq!(app.texts(), ["seven"]);
         assert_eq!(outcome, crate::hot::Outcome { kept: 0, dropped: 1 });
@@ -659,7 +659,7 @@ mod tests {
     fn Badge() -> impl IntoView {
         // Reads what a component far above provided.
         let user = use_context::<Session>().user;
-        view! {
+        ux! {
             View {
                 Text { "Signed in as {user}" }
                 Button { on_click: move || push("Profile", Profile), "Open profile" }
@@ -670,14 +670,14 @@ mod tests {
     #[component]
     fn Profile() -> impl IntoView {
         let user = use_context::<Session>().user;
-        view! { Button { on_click: move || user.set("Grace".to_string()), "Rename" } }
+        ux! { Button { on_click: move || user.set("Grace".to_string()), "Rename" } }
     }
 
     #[component]
     fn Shell() -> impl IntoView {
         provide_context(Session { user: signal("Ada".to_string()) });
         let show = signal(true);
-        view! {
+        ux! {
             Stack {
                 if show.get() { Badge {} }
             }
@@ -687,7 +687,7 @@ mod tests {
     #[test]
     fn context_reaches_nested_components_conditions_and_pushed_screens() {
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 View {
                     Shell {}
                 }
@@ -707,12 +707,12 @@ mod tests {
         #[component]
         fn Provider() -> impl IntoView {
             provide_context(7_u32);
-            view! { Text { "inside" } }
+            ux! { Text { "inside" } }
         }
         let app = Headless::mount(|| {
             let inside = Provider();
             let outside = try_use_context::<u32>();
-            view! { View { {inside} Text { text: format!("outside sees {outside:?}") } } }
+            ux! { View { {inside} Text { text: format!("outside sees {outside:?}") } } }
         });
         assert_eq!(app.texts(), ["inside", "outside sees None"]);
     }
@@ -720,7 +720,7 @@ mod tests {
     #[component]
     fn PostTitles(label: String) -> impl IntoView {
         let posts = query::<Vec<Post>>("posts", || Request::get("/posts"));
-        view! {
+        ux! {
             View {
                 match posts.get() {
                     Load::Loading => { Text { "{label}: loading" } }
@@ -737,11 +737,11 @@ mod tests {
         http::set_header("Authorization", Some("Bearer t0ken"));
         let app = Headless::mount(|| {
             let add = mutation(|title: &String| Request::post("/posts").json(&NewPost { title }));
-            view! {
+            ux! {
                 Stack {
                     PostTitles { label: "A" }
                     PostTitles { label: "B" }
-                    Button { on_click: || push("Later", || view! { PostTitles { label: "C" } }), "Open later" }
+                    Button { on_click: || push("Later", || ux! { PostTitles { label: "C" } }), "Open later" }
                     Button {
                         disabled: move || add.pending(),
                         on_click: move || add.run_then("New".to_string(), |_: Post| invalidate("posts")),
@@ -793,7 +793,7 @@ mod tests {
                 QueryOptions::new(),
                 move || Request::get(format!("https://api.test/posts/{}", id.get())),
             );
-            view! {
+            ux! {
                 View {
                     Button { on_click: move || id.set(2), "Next" }
                     Button { on_click: move || id.set(1), "Previous" }
@@ -819,11 +819,11 @@ mod tests {
     fn a_sheet_covers_the_screen_until_it_is_dismissed() {
         let app = Headless::mount(|| {
             let picked = signal("none".to_string());
-            view! {
+            ux! {
                 View {
                     Text { "Picked: {picked}" }
                     Button {
-                        on_click: move || sheet(move || view! {
+                        on_click: move || sheet(move || ux! {
                             View {
                                 Text { "Choose one" }
                                 Button {
@@ -854,7 +854,7 @@ mod tests {
             move || {
                 let done = signal(false);
                 after(500, move || done.set(true));
-                view! {
+                ux! {
                     Stack {
                         Text { text: move || format!("done: {}", done.get()) }
                         Button {
@@ -862,7 +862,7 @@ mod tests {
                                 let ticks = ticks.clone();
                                 push("Clock", move || {
                                     every(1000, move || ticks.set(ticks.get() + 1));
-                                    view! { Text { "ticking" } }
+                                    ux! { Text { "ticking" } }
                                 });
                             },
                             "Open clock"
@@ -887,7 +887,7 @@ mod tests {
     #[test]
     fn the_theme_and_its_mode_are_reactive() {
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 View {
                     Text { text: || format!("mode: {:?}", theme_mode()) }
                     Text { text: || format!("themed accent: {}", crate::theme().colors_of(Color::Accent).is_some()) }
@@ -911,10 +911,10 @@ mod tests {
     #[test]
     fn replace_swaps_the_whole_stack_and_layout_properties_reach_the_tree() {
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 Stack {
                     hide_header: true,
-                    Button { on_click: || replace("Home", || view! { Text { "signed in" } }), "Sign in" }
+                    Button { on_click: || replace("Home", || ux! { Text { "signed in" } }), "Sign in" }
                 }
             }
         });
@@ -922,7 +922,7 @@ mod tests {
         assert_eq!(app.texts(), ["signed in"]);
         assert!(!app.back());
 
-        let node = view! {
+        let node = ux! {
             Row {
                 gap: 8,
                 justify: Justify::SpaceBetween,
@@ -951,7 +951,7 @@ mod tests {
     fn tab_badges_follow_their_signals_and_sharing_and_locale_reach_the_platform() {
         let app = Headless::mount(|| {
             let waiting = signal(2);
-            view! {
+            ux! {
                 Tabs {
                     Tab {
                         title: "Approvals",
@@ -977,7 +977,7 @@ mod tests {
     fn Fresh(label: String) -> impl IntoView {
         let options = QueryOptions::new().stale_time(60_000).refetch_every(300_000).retries(2);
         let posts = query_options::<Vec<Post>>("fresh", options, || Request::get("https://api.test/fresh"));
-        view! {
+        ux! {
             View {
                 match posts.get() {
                     Load::Ready(posts) => { Text { text: format!("{label}: {}", posts.len()) } }
@@ -993,10 +993,10 @@ mod tests {
         let url = "https://api.test/fresh";
         let one = r#"[{"id":1,"title":"One"}]"#;
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 Stack {
                     Fresh { label: "A" }
-                    Button { on_click: || push("Later", || view! { Fresh { label: "B" } }), "Open" }
+                    Button { on_click: || push("Later", || ux! { Fresh { label: "B" } }), "Open" }
                     Button {
                         on_click: || {
                             let mut posts = query_data::<Vec<Post>>("fresh").unwrap_or_default();
@@ -1047,7 +1047,7 @@ mod tests {
     #[test]
     fn storage_keeps_values_and_tabs_list_their_titles() {
         let app = Headless::mount(|| {
-            view! {
+            ux! {
                 Tabs {
                     Tab { title: "Home", icon: icons::HOME, Button { on_click: || storage::set("seen", "yes"), "Mark" } }
                     Tab { title: "More", icon: icons::MORE, Button { on_click: || open_url("https://example.test"), "Site" } }

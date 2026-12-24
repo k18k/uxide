@@ -37,7 +37,7 @@ fn App() -> impl IntoView {
     // Cached for ten minutes: reloading the app does not ask the server again.
     let weather = query_options::<Vec<Place>>("weather", QueryOptions::new().stale_time(600_000), forecast);
 
-    view! {
+    ux! {
         Stack {
             title: "Weather",
             ScrollView {
@@ -61,7 +61,7 @@ fn App() -> impl IntoView {
 fn City(name: &'static str, place: Place) -> impl IntoView {
     let temperature = place.current.temperature_2m;
 
-    view! {
+    ux! {
         Text { "{name}: {temperature} °C" }
     }
 }

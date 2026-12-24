@@ -6,7 +6,7 @@
 //! use uxide::headless::Headless;
 //! use uxide::prelude::*;
 //!
-//! let app = Headless::mount(|| view! { Text { "Hello" } });
+//! let app = Headless::mount(|| ux! { Text { "Hello" } });
 //! assert_eq!(app.texts(), ["Hello"]);
 //! ```
 

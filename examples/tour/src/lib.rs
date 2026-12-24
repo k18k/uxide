@@ -24,7 +24,7 @@ fn App() -> impl IntoView {
     // The whole app's look: an accent color for light and for dark appearance.
     set_theme(Theme::new().color(Color::Accent, 0xC2410C, 0xFB923C));
 
-    view! {
+    ux! {
         Tabs {
             Tab {
                 title: "Posts",
@@ -53,7 +53,7 @@ fn Posts() -> impl IntoView {
     // request, and coming back shows the cached list at once.
     let posts = query::<Vec<Post>>("posts", || Request::get(format!("{API}/posts")));
 
-    view! {
+    ux! {
         View {
             match posts.get() {
                 Load::Loading => {
@@ -73,7 +73,7 @@ fn Posts() -> impl IntoView {
 
 #[component]
 fn Status(message: String, busy: bool) -> impl IntoView {
-    view! {
+    ux! {
         View {
             padding: 24,
             gap: 12,
@@ -92,10 +92,10 @@ fn PostList(posts: Vec<Post>) -> impl IntoView {
     let title = move |index: usize| posts.with(|posts| posts.get(index).map(|post| post.title.clone()));
     let body = move |index: usize| posts.with(|posts| posts.get(index).map(|post| post.body.clone()));
 
-    view! {
+    ux! {
         List {
             count: move || posts.with(Vec::len),
-            row: move |index: Signal<usize>| view! {
+            row: move |index: Signal<usize>| ux! {
                 View {
                     gap: 4,
                     Text { bold: true, text: move || title(index.get()).unwrap_or_default() }
@@ -108,7 +108,7 @@ fn PostList(posts: Vec<Post>) -> impl IntoView {
             },
             on_select: move |index: usize| {
                 if let Some(post) = posts.with(|posts| posts.get(index).cloned()) {
-                    push("Post", move || view! { PostDetail { post: post } });
+                    push("Post", move || ux! { PostDetail { post: post } });
                 }
             },
         }
@@ -123,7 +123,7 @@ fn PostDetail(post: Post) -> impl IntoView {
     let picture = format!("https://picsum.photos/seed/post{}/800/400", post.id);
     let link = format!("{API}/posts/{}", post.id);
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 16,
@@ -177,7 +177,7 @@ fn Account() -> impl IntoView {
         }
     };
 
-    view! {
+    ux! {
         View {
             padding: 24,
             gap: 12,
@@ -186,7 +186,7 @@ fn Account() -> impl IntoView {
                 Text { font_size: 22, bold: true, "Welcome back" }
                 Text { color: Color::SecondaryText, "Signed in as {name}" }
                 Button {
-                    on_click: || sheet(|| view! {
+                    on_click: || sheet(|| ux! {
                         View {
                             padding: 24,
                             gap: 12,
@@ -226,7 +226,7 @@ fn Account() -> impl IntoView {
 
 #[component]
 fn Hint(ok: Signal<bool>, message: String) -> impl IntoView {
-    view! {
+    ux! {
         Text {
             font_size: 13,
             color: move || if ok.get() { Color::Success } else { Color::SecondaryText },
@@ -246,7 +246,7 @@ fn Counter() -> impl IntoView {
     // The switch chooses between dark and whatever the device uses.
     effect(move || set_theme_mode(if dark.get() { Mode::Dark } else { Mode::System }));
 
-    view! {
+    ux! {
         View {
             padding: 24,
             gap: 16,
@@ -289,7 +289,7 @@ fn Counter() -> impl IntoView {
             if history.get() {
                 List {
                     count: move || count.get().max(0) as usize,
-                    row: move |index: Signal<usize>| view! {
+                    row: move |index: Signal<usize>| ux! {
                         Text {
                             color: Color::SecondaryText,
                             text: move || format!("Tap #{}", index.get() + 1),
@@ -477,7 +477,7 @@ mod tests {
 
     #[test]
     fn a_stored_user_is_signed_in_at_launch() {
-        let app = Headless::mount(|| view! { Text { "placeholder" } });
+        let app = Headless::mount(|| ux! { Text { "placeholder" } });
         storage::set("user", "grace@example.com");
         // The same app instance keeps the storage; mount the screen in it.
         push("Account", Account);

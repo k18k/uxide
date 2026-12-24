@@ -101,7 +101,7 @@ fn App() -> impl IntoView {
     provide_context(saved);
 //#
 
-    view! {
+    ux! {
 //# 1..3
         Stack { title: "Atelier", Explore {} }
 //#
@@ -137,7 +137,7 @@ fn App() -> impl IntoView {
 fn Explore() -> impl IntoView {
     let works = query::<Page>("works", || Request::get(format!("{API}&highlight=1&limit=12&type=Painting")));
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 12,
@@ -158,7 +158,7 @@ fn Explore() -> impl IntoView {
 fn Card(artwork: Artwork) -> impl IntoView {
     let (title, artist) = (artwork.title.clone(), artwork.artist());
 
-    view! {
+    ux! {
         Text { "{title}, {artist}" }
     }
 }
@@ -175,7 +175,7 @@ fn Explore() -> impl IntoView {
         move || Request::get(format!("{API}&highlight=1&limit=12&type={}", kind.get())),
     );
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 18,
@@ -220,7 +220,7 @@ fn Explore() -> impl IntoView {
 
 #[component]
 fn Chip(name: &'static str, kind: Signal<&'static str>) -> impl IntoView {
-    view! {
+    ux! {
         View {
             on_click: move || kind.set(name),
             padding: 10,
@@ -249,7 +249,7 @@ fn Card(artwork: Artwork) -> impl IntoView {
 //#
 //# 2..
 
-    view! {
+    ux! {
         View {
 //#
 //# 3..
@@ -292,7 +292,7 @@ fn Card(artwork: Artwork) -> impl IntoView {
 /// Opens a work on a screen of its own.
 fn open(artwork: &Artwork) {
     let artwork = artwork.clone();
-    push("", move || view! { Details { artwork: artwork } });
+    push("", move || ux! { Details { artwork: artwork } });
 }
 
 #[component]
@@ -314,7 +314,7 @@ fn Details(artwork: Artwork) -> impl IntoView {
 //#
 //# 3..
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 16,
@@ -392,7 +392,7 @@ fn Search() -> impl IntoView {
         move || Request::get(format!("{API}&limit=15&q={}", asked.get().replace(' ', "+"))),
     );
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 14,
@@ -425,7 +425,7 @@ fn Search() -> impl IntoView {
 fn Collection() -> impl IntoView {
     let saved = use_context::<Saved>();
 
-    view! {
+    ux! {
         ScrollView {
             padding: 20,
             gap: 14,
@@ -453,7 +453,7 @@ fn Line(artwork: Artwork) -> impl IntoView {
     let (title, artist) = (artwork.title.clone(), artwork.artist());
     let shown = artwork.clone();
 
-    view! {
+    ux! {
         Row {
             on_click: move || open(&shown),
             padding: 10,
@@ -475,7 +475,7 @@ fn Line(artwork: Artwork) -> impl IntoView {
 
 #[component]
 fn Hint(icon: &'static str, text: &'static str) -> impl IntoView {
-    view! {
+    ux! {
         View {
             padding: 48,
             gap: 12,
@@ -493,7 +493,7 @@ fn Settings() -> impl IntoView {
     let dark = signal(true);
     effect(move || set_theme_mode(if dark.get() { Mode::Dark } else { Mode::Light }));
 
-    view! {
+    ux! {
         View {
             padding: 24,
             gap: 18,

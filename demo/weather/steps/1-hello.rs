@@ -5,7 +5,7 @@ fn App() -> impl IntoView {
     let count = signal(0);
     set_theme(Theme::new().color(Color::Accent, 0x0F766E, 0x5EEAD4));
 
-    view! {
+    ux! {
         Stack {
             title: "Hello from Rust",
             View {

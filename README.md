@@ -19,7 +19,7 @@ use uxide::prelude::*;
 fn App() -> impl IntoView {
     let count = signal(0);
 
-    view! {
+    ux! {
         Stack {
             title: "Counter",
             View {
@@ -188,7 +188,7 @@ Your own components are functions; their parameters become properties and nested
 ```rust
 #[component]
 fn Card(title: String, children: Children) -> impl IntoView {
-    view! {
+    ux! {
         View {
             padding: 12,
             background: Color::Surface,
@@ -232,7 +232,7 @@ set_theme(
 );
 set_theme_mode(Mode::Dark); // or Mode::Light, Mode::System
 
-view! { Text { color: Color::Custom("brand"), "Hello" } }
+ux! { Text { color: Color::Custom("brand"), "Hello" } }
 ```
 
 ### Data from a server
@@ -271,7 +271,7 @@ Hand a value to everything below a component without passing it through every le
 #[component]
 fn App() -> impl IntoView {
     provide_context(Session { user: signal(None) });
-    view! { Screen {} }
+    ux! { Screen {} }
 }
 
 #[component]
@@ -334,7 +334,7 @@ On Android the element is a `View` subclass written in Kotlin or Java in the app
 |---|---|
 | `examples/` | Complete apps: `gallery`, `weather` and `tour`, which shows most of the framework. |
 | `crates/uxide/` | The framework: signals, elements, and the iOS, Android, web and headless backends. |
-| `crates/uxide-macros/` | `view!`, `#[component]`, `#[uxide::main]`. |
+| `crates/uxide-macros/` | `ux!`, `#[component]`, `#[uxide::main]`. |
 | `crates/uxide-cli/` | The `uxide` command and the templates of the generated platform projects. |
 | `docs/` | [How it works inside](https://github.com/k18k/uxide/blob/main/docs/architecture.md) and [how to release it](https://github.com/k18k/uxide/blob/main/docs/releasing.md). |
 | `demo/` | Scripts for a hands-free screen recording: `demo/play.sh` creates an app, runs it on the three platforms and types it step by step in VS Code. |

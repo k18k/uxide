@@ -9,7 +9,7 @@
 //! #[component]
 //! fn Posts() -> impl IntoView {
 //!     let posts = query::<Vec<Post>>("posts", || Request::get("/posts"));
-//!     view! {
+//!     ux! {
 //!         View {
 //!             match posts.get() {
 //!                 Load::Loading => { Spinner {} }
