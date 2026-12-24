@@ -63,12 +63,13 @@ function filesUnder(folder, prefix = "") {
 function steps() {
   const folder = path.join(demo().folder, "steps");
   return fs
-    .readdirSync(folder)
-    .filter((name) => !name.startsWith("."))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-    .map((name) => {
+    .readdirSync(folder, { withFileTypes: true })
+    .filter(({ name }) => !name.startsWith("."))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+    .map((found) => {
+      const name = found.name;
       const entry = path.join(folder, name);
-      if (!fs.statSync(entry).isDirectory()) {
+      if (!found.isDirectory()) {
         return { name, files: [{ file: "src/lib.rs", text: fs.readFileSync(entry, "utf8") }] };
       }
       const files = filesUnder(entry)
@@ -129,9 +130,12 @@ async function type(editor, position, text, pace) {
 
 /** Types what is missing between a file as it is and `text`, then saves it. */
 async function write(file, text, pace) {
-  if (!fs.existsSync(file.fsPath)) {
-    fs.mkdirSync(path.dirname(file.fsPath), { recursive: true });
-    fs.writeFileSync(file.fsPath, "");
+  fs.mkdirSync(path.dirname(file.fsPath), { recursive: true });
+  try {
+    fs.writeFileSync(file.fsPath, "", { flag: "wx" });
+  } catch (error) {
+    // The file is already there.
+    if (error.code !== "EEXIST") throw error;
   }
   const document = await vscode.workspace.openTextDocument(file);
   const editor = await vscode.window.showTextDocument(document, { preview: false });

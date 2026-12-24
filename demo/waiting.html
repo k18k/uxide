@@ -9,7 +9,7 @@
   <div>Waiting for <code>uxide run</code>…</div>
   <script>
     // Goes to the app as soon as its server answers.
-    const address = location.hash.slice(1) || "http://localhost:9000/";
+    const address = "http://localhost:9000/";
     setInterval(() => fetch(address, { mode: "no-cors" }).then(() => location.replace(address), () => {}), 500);
   </script>
 </body>
