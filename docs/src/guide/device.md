@@ -5,7 +5,7 @@ These functions work the same on every platform. Call them from handlers and eff
 | | |
 |---|---|
 | `open_url("https://…")` | Opens the browser, or the app that handles the address |
-| `share("text")` | Opens the system's share sheet |
+| `share("text")` | Opens the system's share sheet; for files see [`share_file`](files.md#handing-out-files) |
 | `copy_to_clipboard("text")` | Copies a text |
 | `haptic()` | A short tap of the vibration motor, where there is one |
 | `wide()`, `window_size()` | [How much room there is](wide.md) |
@@ -45,7 +45,7 @@ assert_eq!(app.stored("settings").as_deref(), Some(r#"{"units":"imperial"}"#));
 
 `get_json` returns `None` when nothing is saved, and also when what is saved no longer fits the type.
 
-> `storage` is not encrypted. Keep passwords and tokens in [`Secrets`](files.md#secrets).
+> `storage` is not encrypted. Keep passwords and tokens in [`Secrets`](files.md#secrets), and records you search through in a [database](database.md).
 
 ## What to avoid
 

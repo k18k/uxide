@@ -14,6 +14,8 @@ use std::fmt;
 use std::hash::Hash;
 use std::rc::Rc;
 
+use serde::Serialize;
+
 use crate::context::Context;
 use crate::reactive::{Scope, Signal, effect, untrack};
 
@@ -249,7 +251,10 @@ impl Dynamic {
     /// The [`Scope`] owns the state of the components among the children. The
     /// backend drops it when it has removed them.
     pub fn render(&self) -> Option<(Vec<Node>, Scope)> {
-        (self.0)()
+        let (nodes, scope) = (self.0)()?;
+        let mut children = Vec::with_capacity(nodes.len());
+        nodes.into_iter().for_each(|node| push_child(&mut children, node));
+        Some((children, scope))
     }
 }
 
@@ -509,6 +514,44 @@ pub struct Frame {
     /// How long a change of the look takes, in milliseconds.
     pub animate: Option<f64>,
     pub appear: Option<Appear>,
+    /// What a screen reader says.
+    pub label: Option<Prop<String>>,
+    /// Whether a screen reader says that it is the chosen one.
+    pub selected: Option<Prop<bool>>,
+}
+
+/// The space inside a container. The more exact setting wins, in whatever
+/// order they are written: a side over `x` and `y`, and those over `all`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Padding {
+    pub all: f64,
+    pub x: Option<f64>,
+    pub y: Option<f64>,
+    pub top: Option<f64>,
+    pub bottom: Option<f64>,
+    pub start: Option<f64>,
+    pub end: Option<f64>,
+}
+
+/// The space on each side, in points.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Edges {
+    pub top: f64,
+    pub bottom: f64,
+    pub start: f64,
+    pub end: f64,
+}
+
+impl Padding {
+    pub fn edges(&self) -> Edges {
+        let (x, y) = (self.x.unwrap_or(self.all), self.y.unwrap_or(self.all));
+        Edges {
+            top: self.top.unwrap_or(y),
+            bottom: self.bottom.unwrap_or(y),
+            start: self.start.unwrap_or(x),
+            end: self.end.unwrap_or(x),
+        }
+    }
 }
 
 /// How an element comes on screen.
@@ -597,6 +640,31 @@ macro_rules! frame_methods {
             self
         }
 
+        /// What a screen reader says for the element. A tappable container
+        /// says the texts inside it unless this is set; a text field and a
+        /// button that is only an icon need it.
+        pub fn label(mut self, label: impl Into<String>) -> Self {
+            self.frame.label = Some(Prop::Static(label.into()));
+            self
+        }
+
+        pub fn label_with<S: Into<String>>(mut self, label: impl Fn() -> S + 'static) -> Self {
+            self.frame.label = Some(Prop::Dynamic(Rc::new(move || label().into())));
+            self
+        }
+
+        /// Tells a screen reader that this is the chosen one of several, such
+        /// as a filter. It does not change how the element looks.
+        pub fn selected(mut self, selected: bool) -> Self {
+            self.frame.selected = Some(Prop::Static(selected));
+            self
+        }
+
+        pub fn selected_with(mut self, selected: impl Fn() -> bool + 'static) -> Self {
+            self.frame.selected = Some(Prop::Dynamic(Rc::new(selected)));
+            self
+        }
+
         /// Says how the element comes on screen.
         pub fn appear(mut self, appear: Appear) -> Self {
             self.frame.appear = Some(appear);
@@ -612,7 +680,7 @@ macro_rules! container {
         #[derive(Default)]
         pub struct $name {
             /// Space between the edges and the children, in points.
-            pub padding: f64,
+            pub padding: Padding,
             /// Space between neighbouring children, in points.
             pub gap: f64,
             pub background: Option<Prop<Color>>,
@@ -635,7 +703,40 @@ macro_rules! container {
             }
 
             pub fn padding(mut self, points: impl Into<f64>) -> Self {
-                self.padding = points.into();
+                self.padding.all = points.into();
+                self
+            }
+
+            /// The space at the start and the end; wins over `padding`.
+            pub fn padding_x(mut self, points: impl Into<f64>) -> Self {
+                self.padding.x = Some(points.into());
+                self
+            }
+
+            /// The space above and below; wins over `padding`.
+            pub fn padding_y(mut self, points: impl Into<f64>) -> Self {
+                self.padding.y = Some(points.into());
+                self
+            }
+
+            pub fn padding_top(mut self, points: impl Into<f64>) -> Self {
+                self.padding.top = Some(points.into());
+                self
+            }
+
+            pub fn padding_bottom(mut self, points: impl Into<f64>) -> Self {
+                self.padding.bottom = Some(points.into());
+                self
+            }
+
+            /// The space on the side where a line of text starts.
+            pub fn padding_start(mut self, points: impl Into<f64>) -> Self {
+                self.padding.start = Some(points.into());
+                self
+            }
+
+            pub fn padding_end(mut self, points: impl Into<f64>) -> Self {
+                self.padding.end = Some(points.into());
                 self
             }
 
@@ -897,6 +998,8 @@ pub struct TextInput {
     pub autofocus: bool,
     /// Turns off automatic capital letters and corrections, for codes and names.
     pub plain: bool,
+    /// In points; the size of ordinary text when `None`.
+    pub font_size: Option<f64>,
     /// Runs when the user presses return.
     pub on_submit: Option<Rc<dyn Fn()>>,
     pub frame: Frame,
@@ -968,6 +1071,11 @@ impl TextInput {
 
     pub fn plain(mut self, plain: bool) -> Self {
         self.plain = plain;
+        self
+    }
+
+    pub fn font_size(mut self, points: impl Into<f64>) -> Self {
+        self.font_size = Some(points.into());
         self
     }
 
@@ -1351,6 +1459,8 @@ pub struct Native {
     pub js: Option<String>,
     /// A number the element shows and changes.
     pub value: Option<Signal<f64>>,
+    /// What the element shows, as JSON.
+    pub data: Option<Prop<String>>,
     #[cfg(target_os = "ios")]
     pub ios: Option<crate::ios::NativeView>,
     #[cfg(target_os = "android")]
@@ -1396,7 +1506,26 @@ impl Native {
         self
     }
 
+    /// What the element shows, when a number is not enough: anything serde
+    /// writes. It arrives as JSON: in Swift give the view
+    /// `@objc var data: String`, in Kotlin `fun setData(json: String)`. In
+    /// JavaScript the property `data` gets the value itself.
+    pub fn data(mut self, data: impl Serialize) -> Self {
+        self.data = Some(Prop::Static(json(&data)));
+        self
+    }
+
+    /// Like `data`, sent again when the signals it reads change.
+    pub fn data_with<T: Serialize>(mut self, data: impl Fn() -> T + 'static) -> Self {
+        self.data = Some(Prop::Dynamic(Rc::new(move || json(&data()))));
+        self
+    }
+
     frame_methods!();
+}
+
+fn json(data: &impl Serialize) -> String {
+    serde_json::to_string(data).expect("the data of a native element can be written as JSON")
 }
 
 impl IntoView for Native {

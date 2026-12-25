@@ -33,7 +33,8 @@ globalThis.uxide = {
 };
 
 // The web half of crates/uxide/src/device.rs. A page has no safe place for
-// secrets and shows no notifications while it is closed, so only files.
+// secrets and shows no notifications while it is closed, so only
+// files and dates.
 uxide.modules.UxideFiles = {
   pick(accept, capture) {
     return new Promise((done) => {
@@ -52,4 +53,52 @@ uxide.modules.UxideFiles = {
   pickPhoto() { return this.pick("image/*", false); },
   takePhoto() { return this.pick("image/*", true); },
   pickFile() { return this.pick("", false); },
+};
+
+uxide.modules.UxideExports = {
+  file({ name, mime, data }) {
+    return new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], name, { type: mime });
+  },
+  download(file) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(file);
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  },
+  async share(wanted) {
+    const file = this.file(wanted);
+    if (!navigator.canShare?.({ files: [file] })) return this.download(file);
+    // Closing the share dialog is not a mistake.
+    await navigator.share({ files: [file] }).catch((error) => {
+      if (error.name !== "AbortError") throw error;
+    });
+  },
+  save(wanted) {
+    this.download(this.file(wanted));
+    return true;
+  },
+};
+
+uxide.modules.UxideDates = {
+  pick(type, start) {
+    return new Promise((done) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "uxide-dialog";
+      dialog.innerHTML =
+        '<form method="dialog" style="margin:0;flex-wrap:wrap"><input class="uxide-input" style="flex:1 0 100%" required>' +
+        '<button class="uxide-button" value="" formnovalidate>Cancel</button><button class="uxide-button" value="ok">OK</button></form>';
+      const input = dialog.querySelector("input");
+      input.type = type;
+      input.value = start;
+      dialog.onclose = () => {
+        dialog.remove();
+        done(dialog.returnValue === "ok" && input.value ? input.value : null);
+      };
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  },
+  pickDate({ start }) { return this.pick("date", start); },
+  pickTime({ start }) { return this.pick("time", start); },
 };

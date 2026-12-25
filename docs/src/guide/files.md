@@ -47,6 +47,40 @@ fn Receipt() -> impl IntoView {
 - On phones a photo arrives as an upright JPEG, at most 2560 pixels long, without the place where it was taken. In a browser you get the file as it is.
 - `send_form` sends fields and files the way a web form does (`multipart/form-data`). It reads the files into memory, so it is meant for photos and documents, not for films.
 
+## Handing out files
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Export(report: String) -> impl IntoView {
+    let status = signal("");
+    let copy = report.clone();
+    let save = move || {
+        save_file("report.csv", "text/csv", copy.clone(), move |saved| {
+            status.set(match saved {
+                Ok(true) => "Saved",
+                Ok(false) => "",
+                Err(_) => "Could not be saved",
+            });
+        });
+    };
+    ux! {
+        View {
+            Button { on_click: move || share_file("report.csv", "text/csv", report.clone()), "Share" }
+            Button { on_click: save, "Save" }
+            Text { text: move || status.get() }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Export { report: "a,b" } });
+# app.click("Save");
+# app.reply_native("Exports.save", true);
+# assert_eq!(app.texts(), ["Saved"]);
+```
+
+`share_file` opens the system's share dialog, `save_file` lets the user choose a place. The contents are a `String` or bytes, and go through memory. A browser downloads the file when it cannot share it, and always for `save_file`.
+
 ## Secrets
 
 `storage` is a plain file. Keep tokens and passwords in `Secrets`: the Keychain on iOS, and on Android a file encrypted with a key from the Keystore.

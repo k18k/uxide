@@ -15,7 +15,9 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::platform::{
+    BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
+};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
 use crate::view::{IntoView, KeyedRows, Node, Prop};
@@ -47,7 +49,7 @@ struct State {
     /// Every HTTP request the app has made.
     sent: RefCell<Vec<Request>>,
     /// Dialogs on screen, oldest first: their text and the confirm action.
-    dialogs: RefCell<Vec<(String, Option<Confirmed>)>>,
+    dialogs: RefCell<Vec<(Dialog, Option<Confirmed>)>>,
     storage: RefCell<HashMap<String, String>>,
     opened: RefCell<Vec<String>>,
     clipboard: RefCell<Option<String>>,
@@ -100,7 +102,16 @@ enum Mounted {
     },
     Icon(String),
     /// A custom native element, by name.
-    Native(String),
+    Native {
+        name: String,
+        data: Option<Bound<String>>,
+    },
+    /// An element with a name or a state for screen readers.
+    Named {
+        label: Option<Bound<String>>,
+        selected: Option<Bound<bool>>,
+        node: Box<Mounted>,
+    },
     /// An element with nothing to inspect.
     Other,
 }
@@ -194,8 +205,8 @@ impl Platform for State {
         self.requests.borrow_mut().push((request, done));
     }
 
-    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
-        self.dialogs.borrow_mut().push((format!("{title}: {message}"), confirmed));
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
+        self.dialogs.borrow_mut().push((dialog.clone(), confirmed));
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {
@@ -207,6 +218,11 @@ impl Platform for State {
             Some(value) => self.storage.borrow_mut().insert(key.into(), value.into()),
             None => self.storage.borrow_mut().remove(key),
         };
+    }
+
+    /// A test has no time zone, and its clock starts in 1970.
+    fn local_time(&self, at: Option<f64>) -> String {
+        crate::dates::utc(at.unwrap_or(self.clock.get()))
     }
 
     fn open_url(&self, url: &str) {
@@ -246,6 +262,21 @@ impl Screen {
     fn new(title: String, build: BuildScreen) -> Screen {
         let (content, scope) = Scope::run(|| mount(&build()));
         Screen { title, content, _scope: scope }
+    }
+}
+
+impl Drop for Headless {
+    /// Closes the app's screens while it is still the one their cleanup talks to.
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        let current = swap_platform(Some(self.state.clone()));
+        let sheets = self.state.sheets.take();
+        let pushed = self.state.pushed.take();
+        let root = self.state.root.take();
+        drop((sheets, pushed, root));
+        drop(swap_platform(current));
     }
 }
 
@@ -510,9 +541,10 @@ impl Headless {
     pub fn tap(&self, text: &str) -> bool {
         let mut handler = None;
         self.visit(&mut |node| {
-            if let Mounted::Container { on_click: Some(on_click), .. } = node
+            let named = node.named(text);
+            if let Mounted::Container { on_click: Some(on_click), .. } = named.unwrap_or(node)
                 && handler.is_none()
-                && node.shows(text)
+                && (named.is_some() || node.shows(text))
             {
                 handler = Some(on_click.clone());
             }
@@ -526,13 +558,40 @@ impl Headless {
         }
     }
 
-    /// Types `text` into the field with this placeholder, replacing its content.
+    /// What screen readers say for the elements that have a `label`.
+    pub fn labels(&self) -> Vec<String> {
+        let mut labels = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::Named { label: Some(label), .. } = node {
+                labels.push(label.get());
+            }
+        });
+        labels
+    }
+
+    /// Whether the element with this label or text is `selected`; `None` if
+    /// it does not say.
+    pub fn is_selected(&self, text: &str) -> Option<bool> {
+        let mut result = None;
+        self.visit(&mut |node| {
+            if let Mounted::Named { selected: Some(selected), node: inner, .. } = node
+                && result.is_none()
+                && (node.named(text).is_some() || inner.shows(text))
+            {
+                result = Some(selected.get());
+            }
+        });
+        result
+    }
+
+    /// Types `text` into the field with this placeholder or label, replacing its content.
     pub fn type_text(&self, placeholder: &str, text: &str) -> bool {
         let mut field = None;
         self.visit(&mut |node| {
-            if let Mounted::Input { placeholder: own, value, .. } = node
+            let named = node.named(placeholder);
+            if let Mounted::Input { placeholder: own, value, .. } = named.unwrap_or(node)
                 && field.is_none()
-                && own == placeholder
+                && (named.is_some() || own == placeholder)
             {
                 field = Some(*value);
             }
@@ -548,14 +607,15 @@ impl Headless {
         }
     }
 
-    /// Presses return in the field with this placeholder.
+    /// Presses return in the field with this placeholder or label.
     pub fn submit(&self, placeholder: &str) -> bool {
         let mut handler = None;
         let mut found = false;
         self.visit(&mut |node| {
-            if let Mounted::Input { placeholder: own, on_submit, .. } = node
+            let named = node.named(placeholder);
+            if let Mounted::Input { placeholder: own, on_submit, .. } = named.unwrap_or(node)
                 && !found
-                && own == placeholder
+                && (named.is_some() || own == placeholder)
             {
                 found = true;
                 handler = on_submit.clone();
@@ -693,7 +753,18 @@ impl Headless {
 
     /// The dialogs on screen, oldest first, as `"title: message"`.
     pub fn dialogs(&self) -> Vec<String> {
-        self.state.dialogs.borrow().iter().map(|(text, _)| text.clone()).collect()
+        self.state.dialogs.borrow().iter().map(|(dialog, _)| format!("{}: {}", dialog.title, dialog.message)).collect()
+    }
+
+    /// The buttons of the oldest dialog: the one that confirms comes last.
+    pub fn dialog_buttons(&self) -> Vec<String> {
+        let dialogs = self.state.dialogs.borrow();
+        let Some((dialog, confirmed)) = dialogs.first() else {
+            return Vec::new();
+        };
+        let action = dialog.action.clone().unwrap_or_else(|| "OK".to_string());
+        let cancel = dialog.cancel.clone().unwrap_or_else(|| "Cancel".to_string());
+        if confirmed.is_some() { vec![cancel, action] } else { vec![action] }
     }
 
     /// Closes the oldest dialog, confirming it or not. Returns whether there was one.
@@ -732,11 +803,25 @@ impl Headless {
     pub fn natives(&self) -> Vec<String> {
         let mut names = Vec::new();
         self.visit(&mut |node| {
-            if let Mounted::Native(name) = node {
+            if let Mounted::Native { name, .. } = node {
                 names.push(name.clone());
             }
         });
         names
+    }
+
+    /// The `data` of the first custom native element with this name.
+    pub fn native_data(&self, name: &str) -> Option<serde_json::Value> {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Mounted::Native { name: own, data: Some(data) } = node
+                && found.is_none()
+                && own == name
+            {
+                found = serde_json::from_str(&data.get()).ok();
+            }
+        });
+        found
     }
 
     /// The messages of the panics the app survived, oldest first.
@@ -765,14 +850,23 @@ impl Mounted {
                 }
             }
             Mounted::Tab { content, .. } => content.visit(visitor),
+            Mounted::Named { node, .. } => node.visit(visitor),
             Mounted::Text(_)
             | Mounted::Button { .. }
             | Mounted::Input { .. }
             | Mounted::Switch(_)
             | Mounted::Image(_)
             | Mounted::Icon(_)
-            | Mounted::Native(_)
+            | Mounted::Native { .. }
             | Mounted::Other => {}
+        }
+    }
+
+    /// The element, if this is one with this label.
+    fn named(&self, wanted: &str) -> Option<&Mounted> {
+        match self {
+            Mounted::Named { label: Some(label), node, .. } if label.get() == wanted => Some(node),
+            _ => None,
         }
     }
 
@@ -792,6 +886,18 @@ fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>) -> Mounted {
 }
 
 fn mount(node: &Node) -> Mounted {
+    let mounted = mount_element(node);
+    match node.frame() {
+        Some(frame) if frame.label.is_some() || frame.selected.is_some() => Mounted::Named {
+            label: frame.label.as_ref().map(Bound::new),
+            selected: frame.selected.as_ref().map(Bound::new),
+            node: Box::new(mounted),
+        },
+        _ => mounted,
+    }
+}
+
+fn mount_element(node: &Node) -> Mounted {
     match node {
         Node::View(view) => container(&view.children, &view.on_click),
         Node::Row(view) => container(&view.children, &view.on_click),
@@ -830,7 +936,9 @@ fn mount(node: &Node) -> Mounted {
         }
         Node::Image(image) => Mounted::Image(image.source.clone()),
         Node::Spinner(_) => Mounted::Other,
-        Node::Native(native) => Mounted::Native(native.name.clone()),
+        Node::Native(native) => {
+            Mounted::Native { name: native.name.clone(), data: native.data.as_ref().map(Bound::new) }
+        }
         Node::List(list) => {
             let rows = (0..VISIBLE_ROWS)
                 .map(|position| {

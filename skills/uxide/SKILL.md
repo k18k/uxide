@@ -63,16 +63,16 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `uxide build web` | Release build. Also `ios` and `android`. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
 | `uxide run ios --hot` | Loads changes into the running app and keeps its state (iOS simulator only) |
-| `uxide run android --watch` | Runs on an emulator or a connected device |
+| `uxide run android --watch` | Runs on an emulator or a connected device; `--device <serial>` chooses one |
 
 ## Elements
 
 | Element | Properties |
 |---|---|
-| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `gap`, `align`, `justify`, `background`, `corner_radius`, `border`, `border_color`, `on_click` |
+| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius`, `border`, `border_color`, `on_click` |
 | `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
 | `Button` | `on_click`, `disabled`, `text` |
-| `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `on_submit` |
+| `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `font_size`, `on_submit` |
 | `Switch` | `value` (a `Signal<bool>`) |
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`), `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
@@ -81,7 +81,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) and `appear` (`Appear::{Fade, Rise, Grow}`). In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
@@ -210,9 +210,9 @@ State belongs to the screen that created it and goes away with it.
 
 `Tabs` or `Stack` is the root of the app. Then, from handlers:
 
-- `push("Title", move || ux! { Details { id: id } })`, `pop()`, `replace("Title", Home)`
+- `push("Title", move || ux! { Details { id: id } })`, `pop()`, `pop_to_root()`, `replace("Title", Home)`
 - `sheet(Settings)`, `dismiss()`
-- `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`
+- `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`; with your own buttons `Dialog::new("Delete?").action("Delete").cancel("Keep").destructive().ask(move || …)`
 
 Addresses, for links and for the browser's address bar and back button:
 
@@ -346,6 +346,9 @@ assert_eq!(app.texts(), ["Bread"]);
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value)`, `Secrets::get(key)`; the web has none, so add a fallback: `Secrets::get("token").or(|| None).then(move |token| …)`.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. Android needs `android.permission.POST_NOTIFICATIONS`. No push messages from a server yet.
+- `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
+- `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
+- `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
 - `app_active()` is reactive: false in the background.
 - Do not use `std::thread`, `std::fs` or `std::time::Instant`: they do not work on the web. For time use `after` and `every`.
 
@@ -378,7 +381,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | Act | Look |
 |---|---|
 | `click("Label")` for a `Button` | `texts()`, `buttons()`, `is_disabled("Label")` |
-| `tap("Text inside")` for a container with `on_click` | `pushed_titles()`, `sheets()`, `tabs()` |
+| `tap("Text inside")` for a container with `on_click`, or its `label` | `pushed_titles()`, `sheets()`, `tabs()` |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | `dialogs()`, `stored("key")` |
 | `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
@@ -410,7 +413,7 @@ fn sign_in(open: Signal<bool>) {
 
 `.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Biometrics.unlock", true)`.
 
-When an element is missing, use `Native` with code for each platform. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
+When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
 ## Before you say it works
 

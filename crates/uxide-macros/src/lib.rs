@@ -673,6 +673,18 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
 pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let function = parse_macro_input!(item as ItemFn);
     let name = &function.sig.ident;
+    let is_component =
+        |attribute: &syn::Attribute| attribute.path().segments.last().is_some_and(|last| last.ident == "component");
+    if !matches!(function.sig.output, syn::ReturnType::Default)
+        || !function.sig.inputs.is_empty()
+        || function.attrs.iter().any(is_component)
+    {
+        let message = format!(
+            "`#[uxide::main]` goes on the function that starts the app, not on a component: \
+             `#[uxide::main] fn main() {{ uxide::launch({name}); }}`"
+        );
+        return syn::Error::new(name.span(), message).into_compile_error().into();
+    }
     quote! {
         #[allow(dead_code)]
         #function

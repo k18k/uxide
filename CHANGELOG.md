@@ -2,6 +2,35 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## 0.1.1 (2026-12-25)
+
+New:
+
+- `label` and `selected` for screen readers. A container with `on_click` is one button that says the texts in it.
+- `pick_date` and `pick_time` with the types `Date` and `Time`.
+- `share_file` and `save_file`.
+- `Database`: SQLite on iOS and Android.
+- `Dialog`, with your own buttons and a red one for what cannot be undone.
+- `Native` elements take `data`: anything serde writes.
+- `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start` and `padding_end`.
+- `pop_to_root`, and `font_size` for `TextInput`.
+- `uxide.toml`: `orientation` under `[app]`, `internet` and `manifest` under `[android]`.
+- `uxide run android --device`. With several devices connected it no longer chooses one by itself.
+
+Fixed:
+
+- `grow` works inside `if`, `match` and `for` in a `Row`.
+- Nodes from an `{expression}` in an `if` or `match` keep the `gap` of the container.
+- `#[uxide::main]` on a component is an error with an explanation instead of a crash at the start.
+- iOS: taps on a `View` or `Row` inside a tappable container count.
+- iOS: a `Row` inside a `Row` is as wide as its content, and shares of the space are exact beside a text.
+- iOS: the swipe back works with `hide_header`.
+- iOS: a `ScrollView` scrolls when the finger rests on a tappable row or a button first.
+- iOS: a multiline `TextInput` shows its `placeholder`, and a `View` with a `height` keeps its content at the top.
+- iOS: borders follow the change between light and dark, dialogs and sheets follow `set_theme_mode`, and text fields use the theme's font.
+- Android: `Keyboard::Decimal` accepts a comma, and dialogs follow the dark mode of the app.
+- Tests: the cleanup of a closed `Headless` app no longer panics when it calls native code.
+
 ## 0.1.0 (2026-12-25)
 
 The first release.

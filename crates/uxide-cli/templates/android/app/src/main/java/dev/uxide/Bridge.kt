@@ -25,6 +25,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.method.NumberKeyListener
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -35,6 +36,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.Window
 import android.view.WindowInsets
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
@@ -48,6 +50,7 @@ import android.widget.ScrollView
 import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -295,7 +298,9 @@ object Bridge {
                 else -> Gravity.START
             }
             "hint" -> (view as EditText).hint = text
-            "inputType" -> (view as EditText).inputType = number.toInt()
+            "inputType" -> (view as EditText).let {
+                if (number.toInt() == DecimalKeys.TYPE) it.keyListener = DecimalKeys() else it.inputType = number.toInt()
+            }
             "autofill" -> if (text != null) view.setAutofillHints(text)
             "enabled" -> {
                 view.isEnabled = number != 0.0
@@ -313,6 +318,9 @@ object Bridge {
 
             // Containers
             "padding" -> px(number).let { holder(view).setPadding(it, it, it, it) }
+            "sides" -> text!!.split(",").map { px(it.toDouble()) }.let { (start, top, end, bottom) ->
+                holder(view).setPaddingRelative(start, top, end, bottom)
+            }
             "gap" -> (holder(view) as? BoxView)?.gap = px(number)
             "alignItems" -> (holder(view) as? BoxView)?.align = number.toInt()
             "justify" -> (holder(view) as? BoxView)?.justify = number.toInt()
@@ -337,6 +345,13 @@ object Bridge {
             "headers" -> note.headers = text
             "src" -> loadImage(view as ImageView, text ?: "", note.headers)
             "alt" -> view.contentDescription = text
+            "label" -> {
+                note.label = text
+                // The description of a text field would hide what is typed in it.
+                if (view !is EditText) view.contentDescription = text
+                describe(view)
+            }
+            "chosen" -> view.isSelected = number != 0.0
             "icon" -> when (view) {
                 is IconView -> view.setOutline(text ?: "", number)
                 is TabPage -> view.setIcon(text ?: "")
@@ -352,7 +367,18 @@ object Bridge {
             "rowId" -> note.rowId = number.toLong()
             "badge" -> (view as TabPage).setBadge(text ?: "")
             "value" -> setValue(view, number)
+            "data" -> setData(view, text ?: "null")
         }
+    }
+
+    /** `setData(String)` on a custom element. A mistake in it is worth knowing about. */
+    private fun setData(view: View, json: String) {
+        val set = try {
+            view.javaClass.getMethod("setData", String::class.java)
+        } catch (_: NoSuchMethodException) {
+            return
+        }
+        set.invoke(view, json)
     }
 
     /** `setValue(double)` on a custom element, if it has one. */
@@ -486,6 +512,7 @@ object Bridge {
         when (event) {
             "click" -> {
                 view.isClickable = true
+                describe(view)
                 view.setOnClickListener { nativeEvent(id, null, 0.0) }
                 // Dim while a finger is on it.
                 view.setOnTouchListener { touched, motion ->
@@ -559,15 +586,23 @@ object Bridge {
             "sheet" -> showSheet(activity, view!!, number.toLong())
             "dismiss" -> sheets.lastOrNull()?.dismiss()
             "alert" -> {
-                val (title, message) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-                val dialog = AlertDialog.Builder(activity).setTitle(title).setMessage(message)
+                val details = JSONObject(text!!)
+                fun label(name: String, usual: Int): String =
+                    if (details.isNull(name)) activity.getString(usual) else details.getString(name)
+                val style = if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
+                val builder = AlertDialog.Builder(activity, style).setTitle(details.getString("title"))
+                details.getString("message").let { if (it.isNotEmpty()) builder.setMessage(it) }
+                val action = label("action", android.R.string.ok)
                 if (number != 0.0) {
-                    dialog.setNegativeButton(android.R.string.cancel, null)
-                    dialog.setPositiveButton(android.R.string.ok) { _, _ -> nativeEvent(number.toLong(), null, 0.0) }
+                    builder.setNegativeButton(label("cancel", android.R.string.cancel), null)
+                    builder.setPositiveButton(action) { _, _ -> nativeEvent(number.toLong(), null, 0.0) }
                 } else {
-                    dialog.setPositiveButton(android.R.string.ok, null)
+                    builder.setPositiveButton(action, null)
                 }
-                dialog.show()
+                val dialog = builder.show()
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(palette.accent)
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                    ?.setTextColor(if (details.getBoolean("destructive")) Color.rgb(0xFF, 0x3B, 0x30) else palette.accent)
             }
             "timeout" -> main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong())
             "store" -> {
@@ -608,6 +643,8 @@ object Bridge {
     fun ask(name: String, text: String?): String? = when (name) {
         "storage" -> activity?.getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
         "locale" -> Locale.getDefault().toLanguageTag()
+        "localTime" -> java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
+            .format(java.util.Date(text?.toDouble()?.toLong() ?: System.currentTimeMillis()))
         "now" -> SystemClock.elapsedRealtime().toString()
         else -> null
     }
@@ -660,9 +697,14 @@ object Bridge {
         dialog.show()
     }
 
+    /** Whether the app shows its dark colors. */
+    internal var dark = false
+        private set
+
     /** The colors of the parts Uxide draws itself: bars, tab bars, the window. */
     private fun applyPalette(activity: Activity, colors: String, dark: Boolean) {
         val values = colors.split(",").map { it.toLong().toInt() }
+        this.dark = dark
         palette = Palette(values[0], values[1], values[2], values[3], values[4])
         activity.window.decorView.setBackgroundColor(palette.background)
         root.setBackgroundColor(palette.background)
@@ -682,6 +724,27 @@ object Bridge {
         if (view is ViewGroup) for (index in 0 until view.childCount) restyleChrome(view.getChildAt(index))
     }
 
+    private fun applyDescription(view: View, info: AccessibilityNodeInfo) {
+        if (view !is EditText) {
+            if (view.isClickable) info.className = "android.widget.Button"
+            return
+        }
+        val label = note(view).label ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            info.hintText = listOfNotNull(label, view.hint?.takeIf { it.isNotEmpty() }).joinToString(", ")
+        }
+    }
+
+    /** Tells screen readers what a view is and what it is called. */
+    private fun describe(view: View) {
+        view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                applyDescription(host, info)
+            }
+        }
+    }
+
     /** Whether a view wants all the height its parent has left. */
     internal fun fills(view: View): Boolean = when (view) {
         is ScrollView, is ListView, is StackView, is TabsView -> true
@@ -697,6 +760,7 @@ object Bridge {
 
 /** What Uxide remembers about a view. */
 internal class Note {
+    var label: String? = null
     var background: Int? = null
     var radius = 0f
     var loadId = 0L
@@ -796,8 +860,9 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
 
     private fun paramsFor(child: View): LayoutParams {
         val note = Bridge.note(child)
-        val grows = note.grow > 0f || Bridge.fills(child)
-        val weight = if (note.grow > 0f) note.grow else if (grows) 1f else 0f
+        val share = shareOf(child)
+        val grows = share > 0f || Bridge.fills(child)
+        val weight = if (share > 0f) share else if (grows) 1f else 0f
         val across = when (align) {
             1 -> if (horizontal) Gravity.TOP else Gravity.START
             2 -> if (horizontal) Gravity.CENTER_VERTICAL else Gravity.CENTER_HORIZONTAL
@@ -816,6 +881,12 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
         return params
     }
 
+    /** What a child takes of the leftover space: its own `grow`, or that of everything in an `if` or `for`. */
+    private fun shareOf(child: View): Float = if (child is BoxView && child.region) child.share else Bridge.note(child).grow
+
+    /** The shares of the children of an `if` or `for` together. */
+    private var share = 0f
+
     /** Recomputes who takes the leftover space, here and in the boxes above. */
     fun refit() {
         var changed = false
@@ -833,6 +904,11 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
         }
         // An `if` that shows nothing takes no gap in its parent.
         if (region) {
+            val nowShare = (0 until childCount).map { shareOf(getChildAt(it)) }.sum()
+            if (share != nowShare) {
+                share = nowShare
+                changed = true
+            }
             val wanted = if ((0 until childCount).any { getChildAt(it).visibility != GONE }) VISIBLE else GONE
             if (visibility != wanted) {
                 visibility = wanted
@@ -856,6 +932,16 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     override fun removeAllViews() {
         super.removeAllViews()
         refit()
+    }
+}
+
+/** The number pad with both decimal separators: Android's own takes only the dot and drops a comma. */
+private class DecimalKeys : NumberKeyListener() {
+    override fun getInputType() = TYPE
+    override fun getAcceptedChars() = "0123456789,.".toCharArray()
+
+    companion object {
+        const val TYPE = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
     }
 }
 

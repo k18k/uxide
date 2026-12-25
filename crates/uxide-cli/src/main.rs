@@ -22,6 +22,8 @@ Usage: uxide <command>
   run <platform> <platform>…   (or: run all)
         Run on several platforms at once, for example `run ios android web
         --watch`. Each line of output says which platform it is about.
+        `--device` is for the iOS simulator here, or for Android when iOS
+        is not among the platforms.
 
   run ios [--watch | --hot] [--device <simulator>]
         Build the app, install it in an iOS simulator and launch it.
@@ -30,9 +32,11 @@ Usage: uxide <command>
                   keeping its state
         --device  the simulator to use (default: a booted one)
 
-  run android [--watch]
-        Build the app, install it on a connected device or an emulator
+  run android [--watch] [--device <serial>]
+        Build the app, install it on the connected device or an emulator
         (started if none is running) and launch it.
+        --device  which one, by its serial in `adb devices`; needed when
+                  several are connected
 
   run web [--watch] [--port <number>] [--no-open]
         Build the app for the browser and serve it on a local address.
@@ -88,7 +92,13 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--watch" | "-w" => watch = true,
             "--hot" => hot = true,
             "--no-open" => open = false,
-            "--device" => device = Some(rest.next().ok_or("`--device` needs a simulator name or id")?.clone()),
+            "--device" => {
+                device = Some(
+                    rest.next()
+                        .ok_or("`--device` needs the name or id of a simulator, or the serial of an Android device")?
+                        .clone(),
+                )
+            }
             "--port" => {
                 let value = rest.next().ok_or("`--port` needs a number")?;
                 port = value.parse().map_err(|_| format!("`{value}` is not a port number"))?;
@@ -123,7 +133,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["new", folder] => new::run(folder),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
         ["run", "ios"] => ios::run(device.as_deref(), watch),
-        ["run", "android"] => android::run(watch),
+        ["run", "android"] => android::run(device.as_deref(), watch),
         ["run", "web"] => web::run(watch, port, open),
         ["build", "ios"] => ios::build(),
         ["build", "android"] => android::build(),
@@ -216,6 +226,9 @@ fn run_together(
             _ => {
                 if watch || hot {
                     command.arg("--watch");
+                }
+                if let Some(device) = device.filter(|_| !platforms.contains(&"ios")) {
+                    command.args(["--device", device]);
                 }
             }
         }

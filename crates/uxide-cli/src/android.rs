@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::icons;
-use crate::project::{Platform, Project};
+use crate::project::{Orientation, Platform, Project};
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
@@ -105,16 +105,26 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .map(|dependency| format!("    implementation(\"{dependency}\")\n"))
             .collect(),
     );
+    let internet = "android.permission.INTERNET".to_string();
     values.insert(
         "android_permissions",
         config
             .android
-            .permissions
-            .iter()
-            .filter(|permission| permission.as_str() != "android.permission.INTERNET")
+            .internet
+            .then_some(&internet)
+            .into_iter()
+            .chain(config.android.permissions.iter().filter(|permission| **permission != internet))
             .map(|permission| format!("    <uses-permission android:name=\"{}\" />\n", xml(permission)))
             .collect(),
     );
+    let orientation = match config.app.orientation {
+        Orientation::Any => "",
+        Orientation::Portrait => "\n            android:screenOrientation=\"portrait\"",
+        Orientation::Landscape => "\n            android:screenOrientation=\"sensorLandscape\"",
+    };
+    values.insert("android_orientation", orientation.to_string());
+    let extra = config.android.manifest.trim_end();
+    values.insert("android_manifest", if extra.is_empty() { String::new() } else { format!("{extra}\n") });
     // Links that open the app: its own scheme, and its addresses on the web.
     let mut links = String::new();
     if let Some(scheme) = &config.app.scheme {
@@ -200,19 +210,36 @@ fn gradle(folder: &Path, sdk: &Path, task: &str) -> bool {
     )
 }
 
-/// The serial of a device that is ready, starting an emulator if none is.
-fn device(sdk: &Path) -> Result<String, String> {
-    let ready = || -> Option<String> {
-        let listing = output(adb(sdk).arg("devices")).ok()?;
-        listing.lines().skip(1).find_map(|line| {
-            let mut parts = line.split_whitespace();
-            match (parts.next(), parts.next()) {
-                (Some(serial), Some("device")) => Some(serial.to_string()),
-                _ => None,
-            }
-        })
+/// The serials in the output of `adb devices` that are ready to use.
+fn ready_devices(listing: &str) -> Vec<String> {
+    let ready = |line: &str| {
+        let mut parts = line.split_whitespace();
+        match (parts.next(), parts.next()) {
+            (Some(serial), Some("device")) => Some(serial.to_string()),
+            _ => None,
+        }
     };
-    if let Some(serial) = ready() {
+    listing.lines().skip(1).filter_map(ready).collect()
+}
+
+/// The device to use: the one asked for, else the only one. It does not
+/// choose between several, because one may be a phone with the released app.
+fn pick_device(ready: &[String], wanted: Option<&str>) -> Result<Option<String>, String> {
+    let list = || ready.iter().map(|serial| format!("\n  {serial}")).collect::<String>();
+    match (wanted, ready) {
+        (Some(wanted), _) if ready.iter().any(|serial| serial == wanted) => Ok(Some(wanted.to_string())),
+        (Some(wanted), []) => Err(format!("`{wanted}` is not connected, and nothing else is")),
+        (Some(wanted), _) => Err(format!("`{wanted}` is not connected. Connected:{}", list())),
+        (None, []) => Ok(None),
+        (None, [only]) => Ok(Some(only.clone())),
+        (None, _) => Err(format!("several devices are connected, choose one with `--device <serial>`:{}", list())),
+    }
+}
+
+/// The serial of a device that is ready, starting an emulator if none is.
+fn device(sdk: &Path, wanted: Option<&str>) -> Result<String, String> {
+    let ready = || ready_devices(&output(adb(sdk).arg("devices")).unwrap_or_default());
+    if let Some(serial) = pick_device(&ready(), wanted)? {
         return Ok(serial);
     }
 
@@ -236,7 +263,7 @@ fn device(sdk: &Path) -> Result<String, String> {
     let started = Instant::now();
     while started.elapsed() < Duration::from_secs(240) {
         std::thread::sleep(Duration::from_secs(2));
-        if let Some(serial) = ready() {
+        if let Some(serial) = ready().into_iter().next() {
             let booted =
                 output(adb(sdk).args(["-s", &serial, "shell", "getprop", "sys.boot_completed"])).unwrap_or_default();
             if booted.trim() == "1" {
@@ -279,11 +306,11 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
 }
 
 /// `uxide run android`: build, install, launch; with `watch`, again after every change.
-pub fn run(watch: bool) -> Result<(), String> {
+pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
     let mut project = Project::find()?;
     let sdk = sdk()?;
     let tools = ndk_tools(&sdk)?;
-    let serial = device(&sdk)?;
+    let serial = device(&sdk, wanted)?;
     println!("Device: {serial}");
     let mut seen = snapshot(&project.workspace_root);
     build_and_launch(&project, &sdk, &tools, &serial);
@@ -333,4 +360,22 @@ pub fn open() -> Result<(), String> {
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").args(["-a", "Android Studio"]).arg(&folder)).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{pick_device, ready_devices};
+
+    const LISTING: &str = "List of devices attached\nR5CT\tdevice\nemulator-5554\tdevice\nZX1\tunauthorized\n\n";
+
+    #[test]
+    fn a_device_is_never_chosen_from_several() {
+        let ready = ready_devices(LISTING);
+        assert_eq!(ready, ["R5CT", "emulator-5554"]);
+        assert!(pick_device(&ready, None).is_err_and(|error| error.contains("emulator-5554")));
+        assert_eq!(pick_device(&ready, Some("emulator-5554")), Ok(Some("emulator-5554".to_string())));
+        assert!(pick_device(&ready, Some("ZX1")).is_err());
+        assert_eq!(pick_device(&ready[..1], None), Ok(Some("R5CT".to_string())));
+        assert_eq!(pick_device(&[], None), Ok(None));
+    }
 }

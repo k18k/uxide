@@ -5,7 +5,7 @@ use std::process::Command;
 use std::time::Instant;
 
 use crate::icons;
-use crate::project::{Platform, Project};
+use crate::project::{Orientation, Platform, Project};
 use crate::template::{self, Values};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
@@ -158,6 +158,13 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("version", config.app.version.clone());
     values.insert("build", config.app.build.to_string());
     values.insert("ios_deployment_target", config.ios.deployment_target.clone());
+    let orientations: &[&str] = match config.app.orientation {
+        Orientation::Any => &["Portrait", "LandscapeLeft", "LandscapeRight"],
+        Orientation::Portrait => &["Portrait"],
+        Orientation::Landscape => &["LandscapeLeft", "LandscapeRight"],
+    };
+    let orientations: Vec<_> = orientations.iter().map(|name| format!("UIInterfaceOrientation{name}")).collect();
+    values.insert("ios_orientations", orientations.join(" "));
     values.insert("ios_build_settings", settings);
     values.insert("ios_info", info);
     values.insert("lib", project.lib.clone());

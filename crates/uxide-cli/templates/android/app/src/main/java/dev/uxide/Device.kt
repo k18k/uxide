@@ -3,18 +3,25 @@ package dev.uxide
 import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
+import android.app.DatePickerDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ClipData
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
+import android.database.MatrixCursor
+import android.database.sqlite.SQLiteCursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteProgram
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -27,15 +34,20 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.text.format.DateFormat
 import android.util.Base64
 import java.io.File
 import java.security.KeyStore
+import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import kotlin.math.max
+import org.json.JSONArray
+import org.json.JSONObject
 
 // The native half of crates/uxide/src/device.rs, written like the modules of an app.
 
@@ -286,5 +298,194 @@ class CameraFiles : ContentProvider() {
 
     companion object {
         fun file(context: Context) = File(context.cacheDir, "uxide-camera.jpg")
+    }
+}
+
+/** Files the app hands out. */
+class Exports {
+    private fun bytes(call: Call) = Base64.decode(call.string("data"), Base64.DEFAULT)
+
+    fun share(call: Call) {
+        val folder = File(SharedFiles.folder(call.activity), UUID.randomUUID().toString()).apply { mkdirs() }
+        val file = File(folder, call.string("name")).apply { writeBytes(bytes(call)) }
+        val address = SharedFiles.address(call.activity, file)
+        val send = Intent(Intent.ACTION_SEND)
+            .setType(call.string("mime").ifEmpty { "application/octet-stream" })
+            .putExtra(Intent.EXTRA_STREAM, address)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The preview in the share dialog may read the file only through this.
+        send.clipData = ClipData.newRawUri(file.name, address)
+        call.activity.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        call.reply()
+    }
+
+    fun save(call: Call) {
+        val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(call.string("mime").ifEmpty { "application/octet-stream" })
+            .putExtra(Intent.EXTRA_TITLE, call.string("name"))
+        call.open(create) { code, data ->
+            val target = data?.data
+            if (code != Activity.RESULT_OK || target == null) return@open call.reply(false)
+            Thread {
+                try {
+                    call.activity.contentResolver.openOutputStream(target, "wt")!!.use { it.write(bytes(call)) }
+                    call.reply(true)
+                } catch (error: Exception) {
+                    call.fail(error.message ?: error.toString())
+                }
+            }.start()
+        }
+    }
+}
+
+/** Lets the app the user shares a file with read that file, and nothing else. */
+class SharedFiles : ContentProvider() {
+    override fun onCreate(): Boolean {
+        // What was shared before this start is not needed any more.
+        folder(context!!).deleteRecursively()
+        return true
+    }
+
+    private fun file(uri: Uri): File {
+        val folder = folder(context!!).canonicalFile
+        val file = File(folder, uri.path ?: "").canonicalFile
+        if (!file.startsWith(folder) || !file.isFile) throw java.io.FileNotFoundException(uri.toString())
+        return file
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
+        ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
+
+    override fun getType(uri: Uri): String =
+        android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(file(uri).extension.lowercase(Locale.ROOT))
+            ?: "application/octet-stream"
+
+    /** The name and the size, which the other app shows. */
+    override fun query(uri: Uri, wanted: Array<String>?, b: String?, c: Array<String>?, d: String?): Cursor {
+        val file = file(uri)
+        val columns = wanted ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        return MatrixCursor(columns).apply {
+            addRow(columns.map {
+                when (it) {
+                    OpenableColumns.DISPLAY_NAME -> file.name
+                    OpenableColumns.SIZE -> file.length()
+                    else -> null
+                }
+            })
+        }
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun update(uri: Uri, values: ContentValues?, a: String?, b: Array<String>?): Int = 0
+    override fun delete(uri: Uri, a: String?, b: Array<String>?): Int = 0
+
+    companion object {
+        fun folder(context: Context) = File(context.cacheDir, "uxide-shared")
+
+        fun address(context: Context, file: File): Uri = Uri.Builder()
+            .scheme("content")
+            .authority("${context.packageName}.uxide.shared")
+            .appendPath(file.parentFile!!.name)
+            .appendPath(file.name)
+            .build()
+    }
+}
+
+/** The calendar and the clock of the system. */
+class Dates {
+    private val style
+        get() = if (Bridge.dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert
+
+    fun pickDate(call: Call) {
+        val (year, month, day) = call.string("start").split("-").map { it.toInt() }
+        var answer: String? = null
+        val picked = DatePickerDialog.OnDateSetListener { _, y, m, d ->
+            answer = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+        }
+        val dialog = DatePickerDialog(call.activity, style, picked, year, month - 1, day)
+        // However it is closed, there is an answer.
+        dialog.setOnDismissListener { call.reply(answer) }
+        dialog.show()
+    }
+
+    fun pickTime(call: Call) {
+        val (hour, minute) = call.string("start").split(":").map { it.toInt() }
+        var answer: String? = null
+        val picked = TimePickerDialog.OnTimeSetListener { _, h, m -> answer = String.format(Locale.US, "%02d:%02d", h, m) }
+        val dialog = TimePickerDialog(call.activity, style, picked, hour, minute, DateFormat.is24HourFormat(call.activity))
+        dialog.setOnDismissListener { call.reply(answer) }
+        dialog.show()
+    }
+}
+
+/** SQLite databases in the app's own folder. */
+class Database {
+    private val open = HashMap<String, SQLiteDatabase>()
+
+    /** One call after another, away from the main thread. */
+    private val worker = Executors.newSingleThreadExecutor()
+
+    fun run(call: Call) = worker.execute {
+        try {
+            val file = call.string("file")
+            require(file.isNotEmpty() && '/' !in file) { "`$file` is not a file name" }
+            val database = open.getOrPut(file) {
+                call.activity.applicationContext.openOrCreateDatabase(file, Context.MODE_PRIVATE, null)
+            }
+            val steps = call.arguments.getJSONArray("steps")
+            val answers = JSONArray()
+            database.beginTransaction()
+            try {
+                for (index in 0 until steps.length()) answers.put(run(steps.getJSONObject(index), database))
+                database.setTransactionSuccessful()
+            } finally {
+                database.endTransaction()
+            }
+            call.reply(answers)
+        } catch (error: Exception) {
+            call.fail(error.message ?: error.toString())
+        }
+    }
+
+    private fun run(step: JSONObject, database: SQLiteDatabase): JSONArray {
+        val sql = step.getString("sql")
+        val values = step.getJSONArray("values")
+        val rows = JSONArray()
+        val first = sql.trimStart().takeWhile { it.isLetter() }.uppercase(Locale.ROOT)
+        val returns = first in setOf("SELECT", "WITH", "PRAGMA", "VALUES", "EXPLAIN") ||
+            Regex("\\bRETURNING\\b", RegexOption.IGNORE_CASE).containsMatchIn(sql)
+        if (!returns) {
+            database.compileStatement(sql).use { bind(it, values); it.execute() }
+            return rows
+        }
+        // Android's own way takes only texts, and '5' is not 5 in a comparison.
+        val factory = SQLiteDatabase.CursorFactory { _, driver, table, query ->
+            bind(query, values)
+            SQLiteCursor(driver, table, query)
+        }
+        database.rawQueryWithFactory(factory, sql, null, "").use { cursor ->
+            while (cursor.moveToNext()) {
+                rows.put(JSONArray().also { row -> repeat(cursor.columnCount) { row.put(column(cursor, it)) } })
+            }
+        }
+        return rows
+    }
+
+    private fun bind(statement: SQLiteProgram, values: JSONArray) {
+        for (index in 0 until values.length()) when (val value = values.get(index)) {
+            JSONObject.NULL -> statement.bindNull(index + 1)
+            is Int, is Long -> statement.bindLong(index + 1, (value as Number).toLong())
+            is Number -> statement.bindDouble(index + 1, value.toDouble())
+            else -> statement.bindString(index + 1, value.toString())
+        }
+    }
+
+    private fun column(cursor: Cursor, index: Int): Any = when (cursor.getType(index)) {
+        Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
+        Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
+        Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
+        Cursor.FIELD_TYPE_BLOB -> String(cursor.getBlob(index))
+        else -> cursor.getString(index)
     }
 }

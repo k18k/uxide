@@ -42,8 +42,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | | |
 |---|---|
 | `click("Label")` | Clicks an enabled `Button` |
-| `tap("Text")` | Taps the container with `on_click` that shows this text |
-| `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it |
+| `tap("Text")` | Taps the container with `on_click` that shows this text or has this `label` |
+| `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it; the `label` works too |
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
 | `back()` | Presses the back button |
 | `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
@@ -61,7 +61,9 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows |
 | `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button |
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
-| `dialogs()` | Open dialogs, as `"title: message"` |
+| `labels()`, `is_selected("Text")` | What [screen readers](accessibility.md) get |
+| `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |
+| `native_calls()`, `native_data("Chart")` | What reached [native code](modules.md#test-it) and native elements |
 | `pending_requests()`, `sent_requests()` | Network |
 | `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |
 | `errors()` | Panics in handlers. A handler that panics does not end the test, so check that this is empty. |

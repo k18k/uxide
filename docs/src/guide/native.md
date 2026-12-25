@@ -36,6 +36,27 @@ The files go next to `src/` in your app, and Uxide copies them into the generate
 | Android | `fun setValue(value: Double)` | `Bridge.emit(this, value)` |
 | Web | a `value` property | dispatch an `input` event |
 
+### When a number is not enough
+
+`data` sends anything serde can write, such as the points of a chart. In `ux!` and with `data_with`, a closure sends it again when a signal changes:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Chart(points: Signal<Vec<f64>>) -> impl IntoView {
+    Native::new("Chart").swift("Chart").kotlin("com.example.myapp.Chart").js("app-chart").data_with(move || points.get())
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Chart { points: signal(vec![1.0]) } });
+# assert_eq!(app.native_data("Chart").unwrap().to_string(), "[1.0]");
+```
+
+| Platform | To receive it |
+|---|---|
+| iOS | `@objc var data: String`, as JSON |
+| Android | `fun setData(json: String)` |
+| Web | a `data` property, which gets the value itself |
+
 `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery) has all three files.
 
 ## From Rust
@@ -59,4 +80,4 @@ let native = native.web(move |document| { /* create and return an Element */ });
 
 ## Platform settings
 
-A native element often needs a permission or a library. Add them in [`uxide.toml`](../reference/config.md): `[ios.info]`, and `permissions` and `dependencies` under `[android]`.
+A native element often needs a permission or a library. Add them in [`uxide.toml`](../reference/config.md): `[ios.info]`, and `permissions`, `dependencies` and `manifest` under `[android]`.

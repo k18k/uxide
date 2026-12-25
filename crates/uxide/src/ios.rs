@@ -23,13 +23,13 @@
 //! parent's direction and spacing. When it changes, the views inside that
 //! stack are replaced; everything outside it stays as it is.
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
 use std::ptr::{NonNull, null_mut};
 use std::rc::Rc;
 
 use block2::RcBlock;
-use objc2::rc::Retained;
+use objc2::rc::{Retained, Weak};
 use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
@@ -37,36 +37,38 @@ use objc2::{
 use objc2_core_foundation::{CGAffineTransform, CGPoint, CGSize};
 use objc2_core_graphics::{CGLineCap, CGLineJoin};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath, NSInteger, NSLocale,
-    NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString,
-    NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
+    NSArray, NSAttributedString, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
+    NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber,
+    NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
 };
 use objc2_ui_kit::{
-    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
-    NSParagraphStyleAttributeName, NSTextAlignment, UIAccessibilityIsReduceMotionEnabled, UIAction,
+    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSLayoutConstraint, NSMutableParagraphStyle,
+    NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment,
+    UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction,
     UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController,
     UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents,
     UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
     UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
-    UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
-    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
-    UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
-    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
-    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
-    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
-    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
-    UIViewAutoresizing, UIViewContentMode, UIViewController,
+    UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate, UIGraphicsImageRenderer,
+    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
+    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UINavigationController, UIPasteboard,
+    UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch,
+    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment, UIUserInterfaceStyle,
+    UIView, UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
-use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
+use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal, untrack};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, Weight,
+    Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, Weight,
 };
 use crate::window::{set_app_active, set_window_size};
 
@@ -94,8 +96,15 @@ const FILL_SCREEN: f32 = 200.0;
 /// The content-hugging priority of a view that takes leftover space.
 const TAKES_SPACE: f32 = 1.0;
 /// The content-hugging priority of a view that keeps its natural size beside
-/// one that takes the leftover space.
-const KEEPS_SIZE: f32 = 750.0;
+/// one that takes the leftover space. Nearly required: UIKit first guesses the
+/// widths of texts that may wrap, and holds on to the guess with more than 750.
+const KEEPS_SIZE: f32 = 999.0;
+/// How much the invisible view at the end of a row or column insists on
+/// having no size: less than everything beside it that has one.
+const SPACER_GIVES: f32 = 2.0;
+/// The same in a row that should be as wide as its content: more than text
+/// elsewhere insists on its own width, less than the text in this row.
+const SPACER_STAYS_SMALL: f32 = 600.0;
 /// Wider than any screen: a label told it may be this wide reports the width
 /// of its text on one line.
 const UNBOUNDED_WIDTH: f64 = 100_000.0;
@@ -109,6 +118,8 @@ const TEXT_SIZE: f64 = 17.0;
 thread_local! {
     /// The controller handed to the iOS project.
     static ROOT: RefCell<Option<Retained<UIViewController>>> = const { RefCell::new(None) };
+    /// Whether the device is in dark appearance.
+    static SYSTEM_DARK: OnceCell<Signal<bool>> = const { OnceCell::new() };
     /// The signals and effects of the screens created at launch.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// A panic message from before there was a screen to show it on.
@@ -170,13 +181,24 @@ fn bind_color(color: &Prop<Color>, apply: impl Fn(&UIColor) + 'static) {
 
 /// A color for a layer. Layers do not follow the appearance by themselves,
 /// so the color is settled here for the theme's mode; an effect that calls
-/// this runs again when the mode changes.
+/// this runs again when the mode or the device's appearance changes.
 fn resolved(color: &UIColor) -> Retained<UIColor> {
-    let style = interface_style(theme_mode());
-    if style == UIUserInterfaceStyle::Unspecified {
-        return color.retain();
-    }
+    let style = match theme_mode() {
+        Mode::System if system_dark().get() => UIUserInterfaceStyle::Dark,
+        Mode::System => UIUserInterfaceStyle::Light,
+        mode => interface_style(mode),
+    };
     color.resolvedColorWithTraitCollection(&UITraitCollection::traitCollectionWithUserInterfaceStyle(style))
+}
+
+fn system_dark() -> Signal<bool> {
+    SYSTEM_DARK.with(|cell| {
+        *cell.get_or_init(|| {
+            // SAFETY: called on the main thread, which has a current collection.
+            let style = unsafe { UITraitCollection::currentTraitCollection().userInterfaceStyle() };
+            permanent_signal(style == UIUserInterfaceStyle::Dark)
+        })
+    })
 }
 
 fn interface_style(mode: Mode) -> UIUserInterfaceStyle {
@@ -289,7 +311,7 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
 
     let content = match nodes {
         [single] => build(single, mtm),
-        many => Retained::into_super(stack(many, 0.0, Flow::column(0.0), mtm)),
+        many => boxed(stack(many, Edges::default(), Flow::column(0.0), mtm)),
     };
     content.setTranslatesAutoresizingMaskIntoConstraints(false);
     host.addSubview(&content);
@@ -319,6 +341,23 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
 fn fill(view: &UIView, space: &UIView) {
     view.setFrame(space.bounds());
     view.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+}
+
+/// Makes the sheet around a controller follow the theme's appearance too: its
+/// glass does not take that from the screen in it.
+fn follow_theme_around(controller: &UIViewController) {
+    let Some(sheet) = controller.presentationController() else {
+        return;
+    };
+    effect(move || {
+        let style = match theme_mode() {
+            Mode::System => None,
+            mode => Some(UITraitCollection::traitCollectionWithUserInterfaceStyle(interface_style(mode))),
+        };
+        // `traitOverrides`, which replaces this, has no short way to remove one.
+        #[allow(deprecated)]
+        sheet.setOverrideTraitCollection(style.as_deref());
+    });
 }
 
 define_class!(
@@ -371,6 +410,19 @@ define_class!(
             // Not now: a new layout must not be built while this one is measured.
             Ios { mtm: self.mtm() }.timeout(0, Box::new(move || set_window_size(size.width, size.height)));
         }
+
+        #[unsafe(method(traitCollectionDidChange:))]
+        fn traits_changed(&self, previous: Option<&UITraitCollection>) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), traitCollectionDidChange: previous] };
+            // SAFETY: a view on the main thread; the value is a plain number.
+            let dark = unsafe { self.traitCollection().userInterfaceStyle() } == UIUserInterfaceStyle::Dark;
+            // In a mode of its own the app does not see the device's.
+            let follows = untrack(theme_mode) == Mode::System;
+            if follows && system_dark().get_untracked() != dark {
+                Ios { mtm: self.mtm() }.timeout(0, Box::new(move || system_dark().set(dark)));
+            }
+        }
     }
 );
 
@@ -380,6 +432,39 @@ impl SizeView {
         // SAFETY: `init` is UIView's designated no-argument initializer.
         unsafe { msg_send![super(this), init] }
     }
+}
+
+define_class!(
+    /// Allows the swipe back from the left edge, which UIKit turns off
+    /// together with the title bar.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideSwipeBack"]
+    #[ivars = Weak<UINavigationController>]
+    struct SwipeBack;
+
+    unsafe impl NSObjectProtocol for SwipeBack {}
+
+    unsafe impl UIGestureRecognizerDelegate for SwipeBack {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn should_begin(&self, _gesture: &UIGestureRecognizer) -> bool {
+            // On the first screen the swipe would freeze the app.
+            self.ivars().load().is_some_and(|navigation| navigation.viewControllers().count() > 1)
+        }
+    }
+);
+
+fn keep_swipe_back(navigation: &UINavigationController, mtm: MainThreadMarker) {
+    let Some(swipe) = navigation.interactivePopGestureRecognizer() else {
+        return;
+    };
+    let delegate = SwipeBack::alloc(mtm).set_ivars(Weak::new(navigation));
+    // SAFETY: `init` is NSObject's initializer.
+    let delegate: Retained<SwipeBack> = unsafe { msg_send![super(delegate), init] };
+    swipe.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    // The gesture does not retain its delegate: keep it as long as the stack.
+    on_cleanup(move || drop(delegate));
 }
 
 /// Turns the app's root element into the controller that shows it.
@@ -433,6 +518,7 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
                 UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
             if stack.hide_header {
                 navigation.setNavigationBarHidden_animated(true, false);
+                keep_swipe_back(&navigation, mtm);
             }
             Retained::into_super(navigation)
         }
@@ -575,6 +661,12 @@ struct Ios {
 }
 
 impl Ios {
+    /// Gives a dialog of the system the app's appearance, which it does not
+    /// take from the screen below it.
+    fn dress(&self, controller: &UIViewController) {
+        controller.setOverrideUserInterfaceStyle(interface_style(untrack(theme_mode)));
+    }
+
     /// The navigation stack the user is looking at.
     fn navigation(&self) -> Option<Retained<UINavigationController>> {
         let mut root = ROOT.with_borrow(Clone::clone)?;
@@ -600,11 +692,14 @@ impl Ios {
     }
 
     /// Builds a screen that owns its signals and effects.
-    fn owned_screen(&self, title: &str, build: BuildScreen) -> Retained<UIViewController> {
+    fn owned_screen(&self, title: &str, build: BuildScreen, as_sheet: bool) -> Retained<UIViewController> {
         let mtm = self.mtm;
         let ((controller, host), scope) = Scope::run(|| {
             let (controller, host) = screen(title, &[build()], mtm);
             follow_theme(&controller);
+            if as_sheet {
+                follow_theme_around(&controller);
+            }
             (controller, host)
         });
         *host.ivars().borrow_mut() = Some(scope);
@@ -623,7 +718,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("push");
         };
-        navigation.pushViewController_animated(&self.owned_screen(&title, build), true);
+        navigation.pushViewController_animated(&self.owned_screen(&title, build, false), true);
     }
 
     fn pop(&self) {
@@ -642,7 +737,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("replace");
         };
-        let screens = NSArray::from_retained_slice(&[self.owned_screen(&title, build)]);
+        let screens = NSArray::from_retained_slice(&[self.owned_screen(&title, build, false)]);
         navigation.setViewControllers_animated(&screens, false);
     }
 
@@ -650,7 +745,7 @@ impl Platform for Ios {
         let Some(top) = self.top() else {
             return;
         };
-        let content = self.owned_screen("", build);
+        let content = self.owned_screen("", build, true);
         if let Some(sheet) = content.sheetPresentationController() {
             // Half the screen first; dragging up gives the content the rest.
             let sizes: [Retained<UISheetPresentationControllerDetent>; 2] = [
@@ -690,6 +785,15 @@ impl Platform for Ios {
         NSProcessInfo::processInfo().systemUptime() * 1000.0
     }
 
+    fn local_time(&self, at: Option<f64>) -> String {
+        let format = NSDateFormatter::new();
+        // Without this the user's own calendar and digits would be used.
+        format.setLocale(Some(&NSLocale::localeWithLocaleIdentifier(&text("en_US_POSIX"))));
+        format.setDateFormat(Some(&text("yyyy-MM-dd'T'HH:mm")));
+        let moment = at.map_or_else(NSDate::now, |at| NSDate::dateWithTimeIntervalSince1970(at / 1000.0));
+        format.stringFromDate(&moment).to_string()
+    }
+
     fn locale(&self) -> String {
         NSLocale::preferredLanguages().firstObject().map_or_else(|| "en".to_string(), |language| language.to_string())
     }
@@ -708,6 +812,7 @@ impl Platform for Ios {
                 None,
             )
         };
+        self.dress(&share);
         top.presentViewController_animated_completion(&share, true, None);
     }
 
@@ -796,43 +901,39 @@ impl Platform for Ios {
         generator.impactOccurred();
     }
 
-    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
         let Some(root) = ROOT.with_borrow(Clone::clone) else {
             return;
         };
+        let message = (!dialog.message.is_empty()).then(|| text(&dialog.message));
         let alert = UIAlertController::alertControllerWithTitle_message_preferredStyle(
-            Some(&text(title)),
-            Some(&text(message)),
+            Some(&text(&dialog.title)),
+            message.as_deref(),
             UIAlertControllerStyle::Alert,
             self.mtm,
         );
-        if let Some(confirmed) = confirmed {
-            alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
-                Some(&text("Cancel")),
-                UIAlertActionStyle::Cancel,
-                None,
-                self.mtm,
-            ));
-            let confirmed = Cell::new(Some(confirmed));
-            let handler = RcBlock::new(move |_action: NonNull<UIAlertAction>| {
-                if let Some(confirmed) = confirmed.take() {
-                    guard(confirmed);
-                }
+        self.dress(&alert);
+        let add = |label: &str, style: UIAlertActionStyle, handler: Option<Confirmed>| {
+            let handler = handler.map(|handler| {
+                let handler = Cell::new(Some(handler));
+                RcBlock::new(move |_action: NonNull<UIAlertAction>| {
+                    if let Some(handler) = handler.take() {
+                        guard(handler);
+                    }
+                })
             });
             alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
-                Some(&text("OK")),
-                UIAlertActionStyle::Default,
-                Some(&handler),
+                Some(&text(label)),
+                style,
+                handler.as_deref(),
                 self.mtm,
             ));
-        } else {
-            alert.addAction(&UIAlertAction::actionWithTitle_style_handler(
-                Some(&text("OK")),
-                UIAlertActionStyle::Default,
-                None,
-                self.mtm,
-            ));
+        };
+        if confirmed.is_some() {
+            add(dialog.cancel.as_deref().unwrap_or("Cancel"), UIAlertActionStyle::Cancel, None);
         }
+        let style = if dialog.destructive { UIAlertActionStyle::Destructive } else { UIAlertActionStyle::Default };
+        add(dialog.action.as_deref().unwrap_or("OK"), style, confirmed);
         // Present from whatever is on top, so a dialog can follow a dialog.
         self.top().unwrap_or(root).presentViewController_animated_completion(&alert, true, None);
     }
@@ -871,7 +972,7 @@ impl Platform for Ios {
             EARLY_ERROR.set(Some(message.to_string()));
             return;
         }
-        self.dialog("Something went wrong", message, None);
+        self.dialog(&Dialog::new("Something went wrong").message(message), None);
     }
 }
 
@@ -888,13 +989,115 @@ pub fn on_event(control: &UIControl, events: UIControlEvents, mtm: MainThreadMar
     control.addAction_forControlEvents(&action, events);
 }
 
+define_class!(
+    /// A scroll view that may take a touch back from a button when it turns
+    /// into a drag. By default a UIScrollView never does that for controls.
+    // SAFETY: UIScrollView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIScrollView, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideScroller"]
+    struct Scroller;
+
+    impl Scroller {
+        #[unsafe(method(touchesShouldCancelInContentView:))]
+        fn touches_should_cancel(&self, view: &UIView) -> bool {
+            // SAFETY: calls the method this one overrides.
+            let usually: bool = unsafe { msg_send![super(self), touchesShouldCancelInContentView: view] };
+            usually || view.downcast_ref::<UIButton>().is_some()
+        }
+    }
+);
+
+impl Scroller {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+define_class!(
+    /// The invisible button that makes a container tappable. For screen
+    /// readers it is the container: it says the texts inside it, or the label.
+    // SAFETY: UIButton may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIButton, UIControl, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideTapCatcher"]
+    #[ivars = RefCell<Option<String>>]
+    struct TapCatcher;
+
+    impl TapCatcher {
+        #[unsafe(method_id(accessibilityLabel))]
+        fn accessibility_label(&self) -> Option<Retained<NSString>> {
+            self.name()
+        }
+    }
+);
+
+impl TapCatcher {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(RefCell::new(None));
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+
+    fn name(&self) -> Option<Retained<NSString>> {
+        if let Some(label) = &*self.ivars().borrow() {
+            return Some(text(label));
+        }
+        let mut texts = Vec::new();
+        spoken(&*self.superview()?, &mut texts);
+        Some(text(&texts.join(", ")))
+    }
+
+    /// The catcher of a tappable container.
+    fn of(container: &UIView) -> Option<Retained<TapCatcher>> {
+        container.subviews().firstObject()?.downcast::<TapCatcher>().ok()
+    }
+}
+
+/// Collects what a screen reader says for the views in `view`.
+fn spoken(view: &UIView, texts: &mut Vec<String>) {
+    let mtm = view.mtm();
+    for inner in view.subviews().iter() {
+        if inner.isHidden() || inner.downcast_ref::<UIControl>().is_some() || TapCatcher::of(&inner).is_some() {
+            continue;
+        }
+        if inner.isAccessibilityElement(mtm) {
+            texts
+                .extend(inner.accessibilityLabel(mtm).map(|label| label.to_string()).filter(|label| !label.is_empty()));
+        } else {
+            spoken(&inner, texts);
+        }
+    }
+}
+
+/// Whether there is something in `view` that takes touches of its own.
+fn has_controls(view: &UIView) -> bool {
+    // Only the container's own catcher does not count; one further in does.
+    view.subviews().iter().any(|inner| inner.downcast_ref::<TapCatcher>().is_none() && holds_control(&inner))
+}
+
+fn holds_control(view: &UIView) -> bool {
+    view.downcast_ref::<UIControl>().is_some()
+        || view.downcast_ref::<UIScrollView>().is_some()
+        || view.subviews().iter().any(|inner| holds_control(&inner))
+}
+
+/// A tappable container is one element for screen readers, unless there are
+/// other controls in it.
+fn elements_of(container: &UIView) -> Option<Retained<NSArray>> {
+    let catcher = TapCatcher::of(container)?;
+    (!has_controls(container)).then(|| NSArray::from_slice(&[&***catcher as &AnyObject]))
+}
+
 /// Makes a container tappable: it dims while a finger is on it and calls
 /// `handler` when the finger lifts inside it. Controls inside the container
 /// still get their own touches.
 fn on_tap(view: &UIView, mtm: MainThreadMarker, handler: Rc<dyn Fn()>) {
     // An invisible button under the container's content catches the touches
     // that texts and images let through.
-    let catcher = UIButton::buttonWithType(UIButtonType::Custom, mtm);
+    let catcher = TapCatcher::new(mtm);
     catcher.setTranslatesAutoresizingMaskIntoConstraints(false);
     view.insertSubview_atIndex(&catcher, 0);
     catcher.topAnchor().constraintEqualToAnchor(&view.topAnchor()).setActive(true);
@@ -1076,6 +1279,168 @@ fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
 // Layout
 // ---------------------------------------------------------------------------
 
+#[derive(Default)]
+struct BoxState {
+    /// The children that take a share of the leftover space, and the shares.
+    growers: RefCell<Vec<(Retained<UIView>, f64)>>,
+    /// Keep the sizes of the growing views in proportion.
+    proportions: RefCell<Vec<Retained<NSLayoutConstraint>>>,
+    /// Invisible views that take the leftover space when nothing grows, each
+    /// with the rule that they would rather have no size.
+    spacers: RefCell<Vec<(Retained<UIView>, Retained<NSLayoutConstraint>)>>,
+}
+
+define_class!(
+    /// The column or row behind every container.
+    // SAFETY: UIStackView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIStackView, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideBox"]
+    #[ivars = BoxState]
+    struct BoxStack;
+
+    impl BoxStack {
+        /// A box has no use for touches: they go to what is behind it, such
+        /// as the catcher of a tappable container around it.
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            // SAFETY: calls the method this one overrides.
+            let hit: Option<Retained<UIView>> = unsafe { msg_send![super(self), hitTest: point, withEvent: event] };
+            hit.filter(|hit| **hit != ***self)
+        }
+
+        #[unsafe(method_id(accessibilityElements))]
+        fn accessibility_elements(&self) -> Option<Retained<NSArray>> {
+            elements_of(self)
+        }
+    }
+);
+
+impl BoxStack {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(BoxState::default());
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+
+    fn horizontal(&self) -> bool {
+        self.axis() == UILayoutConstraintAxis::Horizontal
+    }
+
+    /// Adds an invisible view that takes the space that is left. Taps there
+    /// go to what is behind the box.
+    fn add_spacer(&self) -> Retained<UIView> {
+        let spacer = UIView::new(self.mtm());
+        spacer.setUserInteractionEnabled(false);
+        let size = if self.horizontal() { spacer.widthAnchor() } else { spacer.heightAnchor() };
+        let small = size.constraintEqualToConstant(0.0);
+        small.setPriority(SPACER_GIVES);
+        small.setActive(true);
+        self.addArrangedSubview(&spacer);
+        self.ivars().spacers.borrow_mut().push((spacer.clone(), small));
+        spacer
+    }
+
+    fn grows(&self, child: &UIView) -> bool {
+        self.ivars().growers.borrow().iter().any(|(view, _)| **view == *child)
+    }
+
+    /// Calls `visit` for the children, and for those of an `if` or `for`
+    /// instead of it, with their share.
+    fn each_child(&self, visit: &mut dyn FnMut(&UIView, f64)) {
+        for child in self.arrangedSubviews().iter() {
+            match child.downcast_ref::<BoxStack>() {
+                Some(region) if child.tag() == REGION => region.each_child(visit),
+                _ if self.ivars().spacers.borrow().iter().any(|(spacer, _)| **spacer == *child) => {}
+                _ => {
+                    let share = self
+                        .ivars()
+                        .growers
+                        .borrow()
+                        .iter()
+                        .find(|(view, _)| **view == *child)
+                        .map(|(_, share)| *share);
+                    visit(&child, share.unwrap_or(0.0));
+                }
+            }
+        }
+    }
+
+    /// Lets an `if` or `for` stretch when something in it grows. Returns
+    /// whether something in this box does.
+    fn settle_regions(&self, axis: UILayoutConstraintAxis) -> bool {
+        let mut grows = !self.ivars().growers.borrow().is_empty();
+        for child in self.arrangedSubviews().iter() {
+            if child.tag() == REGION
+                && let Some(region) = child.downcast_ref::<BoxStack>()
+            {
+                let stretches = region.settle_regions(axis);
+                let priority = if stretches { TAKES_SPACE } else { KEEPS_SIZE };
+                region.setContentHuggingPriority_forAxis(priority, axis);
+                grows |= stretches;
+            }
+        }
+        grows
+    }
+
+    /// Splits the leftover space between the children that grow, or gives it
+    /// to the spacers when none does. Called again when an `if` or a `for`
+    /// in this box changes.
+    fn share_space(&self) {
+        let (mut growers, mut others) = (Vec::new(), Vec::new());
+        self.each_child(&mut |child, share| {
+            if share > 0.0 { growers.push((child.retain(), share)) } else { others.push(child.retain()) }
+        });
+        for old in self.ivars().proportions.take() {
+            old.setActive(false);
+        }
+        for (spacer, _) in &*self.ivars().spacers.borrow() {
+            spacer.setHidden(!growers.is_empty());
+        }
+        for child in &others {
+            // In a row, a container (a chip, a badge) is as wide as what is
+            // in it, and so is text beside a growing sibling.
+            let boxed = child.downcast_ref::<UIStackView>().is_some();
+            if self.horizontal() && (boxed || !growers.is_empty()) {
+                keep_natural_width(child);
+            }
+        }
+        self.settle_regions(self.axis());
+        for (view, _) in &growers {
+            view.setContentHuggingPriority_forAxis(TAKES_SPACE, self.axis());
+            view.setContentCompressionResistancePriority_forAxis(TAKES_SPACE, self.axis());
+        }
+        let Some(((first, first_share), rest)) = growers.split_first() else {
+            return;
+        };
+        let proportions = rest.iter().map(|(view, share)| {
+            let ratio = share / first_share;
+            let constraint = if self.horizontal() {
+                view.widthAnchor().constraintEqualToAnchor_multiplier(&first.widthAnchor(), ratio)
+            } else {
+                view.heightAnchor().constraintEqualToAnchor_multiplier(&first.heightAnchor(), ratio)
+            };
+            constraint.setActive(true);
+            constraint
+        });
+        self.ivars().proportions.replace(proportions.collect());
+    }
+}
+
+/// Tells the box around an `if` or a `for` that its children are others now.
+fn share_space_around(region: &UIView) {
+    let mut around = region.superview();
+    while let Some(view) = around {
+        if view.tag() != REGION {
+            if let Some(parent) = view.downcast_ref::<BoxStack>() {
+                parent.share_space();
+            }
+            return;
+        }
+        around = view.superview();
+    }
+}
+
 /// How a container arranges its children.
 #[derive(Clone, Copy)]
 struct Flow {
@@ -1095,8 +1460,8 @@ impl Flow {
     }
 
     /// An empty stack with this arrangement.
-    fn stack(self, mtm: MainThreadMarker) -> Retained<UIStackView> {
-        let stack = UIStackView::new(mtm);
+    fn stack(self, mtm: MainThreadMarker) -> Retained<BoxStack> {
+        let stack = BoxStack::new(mtm);
         stack.setAxis(self.axis);
         stack.setSpacing(self.gap);
         stack.setAlignment(match self.align {
@@ -1112,13 +1477,6 @@ impl Flow {
     }
 }
 
-/// An invisible view that takes whatever space is left in a stack.
-fn spacer(axis: UILayoutConstraintAxis, mtm: MainThreadMarker) -> Retained<UIView> {
-    let spacer = UIView::new(mtm);
-    spacer.setContentHuggingPriority_forAxis(TAKES_SPACE, axis);
-    spacer
-}
-
 /// Makes `view` as wide as its content, for a place in a row.
 ///
 /// UIKit has no natural width for a label that may wrap until it is told how
@@ -1129,7 +1487,12 @@ fn keep_natural_width(view: &UIView) {
     view.setContentHuggingPriority_forAxis(KEEPS_SIZE, UILayoutConstraintAxis::Horizontal);
     if let Some(label) = view.downcast_ref::<UILabel>() {
         label.setPreferredMaxLayoutWidth(UNBOUNDED_WIDTH);
-    } else if let Some(inner) = view.downcast_ref::<UIStackView>() {
+    } else if let Some(inner) = view.downcast_ref::<BoxStack>() {
+        if inner.horizontal() {
+            for (_, small) in &*inner.ivars().spacers.borrow() {
+                small.setPriority(SPACER_STAYS_SMALL);
+            }
+        }
         for child in inner.arrangedSubviews().iter() {
             keep_natural_width(&child);
         }
@@ -1147,7 +1510,7 @@ fn continue_arrangement(view: &UIView, parent: &UIStackView) {
     if view.tag() != REGION {
         return;
     }
-    let Some(region) = view.downcast_ref::<UIStackView>() else {
+    let Some(region) = view.downcast_ref::<BoxStack>() else {
         return;
     };
     region.setAxis(parent.axis());
@@ -1156,7 +1519,7 @@ fn continue_arrangement(view: &UIView, parent: &UIStackView) {
     for inner in region.arrangedSubviews().iter() {
         continue_arrangement(&inner, region);
         // What a loop puts in a row is as wide as its content.
-        if region.axis() == UILayoutConstraintAxis::Horizontal && inner.tag() != REGION {
+        if region.horizontal() && inner.tag() != REGION && !region.grows(&inner) {
             keep_natural_width(&inner);
         }
     }
@@ -1166,74 +1529,53 @@ fn continue_arrangement(view: &UIView, parent: &UIStackView) {
     }
 }
 
+/// A box as the plain view it is.
+fn boxed(stack: Retained<BoxStack>) -> Retained<UIView> {
+    Retained::into_super(Retained::into_super(stack))
+}
+
 /// Builds a container's stack: children in order, with the leftover space
 /// going to the children that `grow`, or to where `justify` puts it.
-fn stack(children: &[Node], padding: f64, flow: Flow, mtm: MainThreadMarker) -> Retained<UIStackView> {
+fn stack(children: &[Node], padding: Edges, flow: Flow, mtm: MainThreadMarker) -> Retained<BoxStack> {
     let stack = flow.stack(mtm);
-    if padding > 0.0 {
+    if padding != Edges::default() {
+        let Edges { top, bottom, start, end } = padding;
         stack.setLayoutMarginsRelativeArrangement(true);
-        stack.setDirectionalLayoutMargins(NSDirectionalEdgeInsets {
-            top: padding,
-            leading: padding,
-            bottom: padding,
-            trailing: padding,
-        });
+        stack.setDirectionalLayoutMargins(NSDirectionalEdgeInsets { top, leading: start, bottom, trailing: end });
     }
 
-    let grows = children.iter().any(|child| child.frame().is_some_and(|frame| frame.grow > 0.0));
     // A row's width is always decided from outside, so something has to take
     // the leftover: without a growing child, an invisible spacer does. A
     // column keeps its natural height unless told to push its children away
     // from the top.
     let (before, after) = match flow.justify {
-        _ if grows || flow.justify == Justify::SpaceBetween => (false, false),
         Justify::Start => (false, flow.horizontal()),
         Justify::Center => (true, true),
         Justify::End => (true, false),
         Justify::SpaceBetween => (false, false),
     };
-    let leading = before.then(|| spacer(flow.axis, mtm));
+    let leading = before.then(|| stack.add_spacer());
     if let Some(leading) = &leading {
-        stack.addArrangedSubview(leading);
+        // The gap is between children; a spacer is not one of them.
+        stack.setCustomSpacing_afterView(0.0, leading);
     }
-
-    // The first growing child and its share, to size the others against.
-    let mut reference: Option<(Retained<UIView>, f64)> = None;
+    let mut last = None;
     for child in children {
         let view = build(child, mtm);
         // The body of an `if` or `for` continues this container's arrangement.
         continue_arrangement(&view, &stack);
         stack.addArrangedSubview(&view);
         let grow = child.frame().map_or(0.0, |frame| frame.grow);
-        if grow <= 0.0 {
-            // In a row, a container (a chip, a badge) is as wide as what is
-            // in it, and so is text beside a growing sibling.
-            let boxed = view.downcast_ref::<UIStackView>().is_some();
-            if flow.horizontal() && (grows || boxed) {
-                keep_natural_width(&view);
-            }
-            continue;
+        if grow > 0.0 {
+            stack.ivars().growers.borrow_mut().push((view.clone(), grow));
         }
-        view.setContentHuggingPriority_forAxis(TAKES_SPACE, flow.axis);
-        view.setContentCompressionResistancePriority_forAxis(TAKES_SPACE, flow.axis);
-        match &reference {
-            None => reference = Some((view, grow)),
-            Some((first, first_grow)) => {
-                // Siblings split the space in proportion to their shares.
-                let ratio = grow / first_grow;
-                let constraint = if flow.horizontal() {
-                    view.widthAnchor().constraintEqualToAnchor_multiplier(&first.widthAnchor(), ratio)
-                } else {
-                    view.heightAnchor().constraintEqualToAnchor_multiplier(&first.heightAnchor(), ratio)
-                };
-                constraint.setActive(true);
-            }
-        }
+        last = Some(view);
     }
-
     if after {
-        let trailing = spacer(flow.axis, mtm);
-        stack.addArrangedSubview(&trailing);
+        if let Some(last) = &last {
+            stack.setCustomSpacing_afterView(0.0, last);
+        }
+        let trailing = stack.add_spacer();
         if let Some(leading) = &leading {
             // Equal spacers on both sides center the children.
             let equal = if flow.horizontal() {
@@ -1244,6 +1586,7 @@ fn stack(children: &[Node], padding: f64, flow: Flow, mtm: MainThreadMarker) -> 
             equal.setActive(true);
         }
     }
+    stack.share_space();
     stack
 }
 
@@ -1256,6 +1599,23 @@ fn apply_frame(view: &UIView, frame: &Frame) {
         view.heightAnchor().constraintEqualToConstant(height).setActive(true);
     }
     let mtm = view.mtm();
+    if let Some(label) = &frame.label {
+        name_for_readers(view, label, mtm);
+    }
+    if let Some(selected) = &frame.selected {
+        let target = view.retain();
+        selected.bind(move |selected| {
+            // SAFETY: a constant exported by UIKit.
+            let trait_selected = unsafe { UIAccessibilityTraitSelected };
+            match TapCatcher::of(&target) {
+                Some(catcher) => catcher.setSelected(selected),
+                None if selected => {
+                    target.setAccessibilityTraits(target.accessibilityTraits(mtm) | trait_selected, mtm)
+                }
+                None => target.setAccessibilityTraits(target.accessibilityTraits(mtm) & !trait_selected, mtm),
+            }
+        });
+    }
     let look = Rc::new(Look::default());
     let shown = Rc::new(Cell::new(false));
     type Set = fn(&Look, f64);
@@ -1296,6 +1656,23 @@ fn apply_frame(view: &UIView, frame: &Frame) {
             }),
         );
     }
+}
+
+/// Sets what a screen reader says for a view.
+fn name_for_readers(view: &UIView, label: &Prop<String>, mtm: MainThreadMarker) {
+    let is_container = [BoxStack::class(), LayersView::class()].contains(&view.class())
+        || view.downcast_ref::<UIScrollView>().is_some_and(|_| view.downcast_ref::<UITextView>().is_none());
+    if let Some(catcher) = TapCatcher::of(view) {
+        return label.bind(move |label| *catcher.ivars().borrow_mut() = Some(label));
+    }
+    if is_container {
+        // A named group: what is in it is still read by itself.
+        view.setAccessibilityContainerType(UIAccessibilityContainerType::SemanticGroup, mtm);
+    } else {
+        view.setIsAccessibilityElement(true, mtm);
+    }
+    let target = view.retain();
+    label.bind(move |label| target.setAccessibilityLabel(Some(&text(&label)), mtm));
 }
 
 /// How long an element takes to appear, unless it says otherwise.
@@ -1364,6 +1741,11 @@ define_class!(
         fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
             self.touched(point, event)
         }
+
+        #[unsafe(method_id(accessibilityElements))]
+        fn accessibility_elements(&self) -> Option<Retained<NSArray>> {
+            elements_of(self)
+        }
     }
 );
 
@@ -1413,8 +1795,7 @@ fn may_fill(node: &Node) -> bool {
 /// nothing with touches.
 fn only_shows(view: &UIView) -> bool {
     let class = view.class();
-    [UIView::class(), UIStackView::class(), UILabel::class(), UIImageView::class(), LayersView::class()]
-        .contains(&class)
+    [UIView::class(), BoxStack::class(), UILabel::class(), UIImageView::class(), LayersView::class()].contains(&class)
 }
 
 // ---------------------------------------------------------------------------
@@ -1509,18 +1890,24 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 align: view.align,
                 justify: view.justify,
             };
-            let native = Retained::into_super(stack(&view.children, view.padding, flow, mtm));
+            let column = stack(&view.children, view.padding.edges(), flow, mtm);
+            if view.frame.height.is_some() && view.justify == Justify::Start && !view.children.iter().any(may_fill) {
+                // The height is given, so the content stays at the top instead
+                // of stretching.
+                column.add_spacer();
+            }
+            let native = boxed(column);
             decorate!(&native, view, mtm);
             native
         }
         Node::Row(row) => {
             let flow =
                 Flow { axis: UILayoutConstraintAxis::Horizontal, gap: row.gap, align: row.align, justify: row.justify };
-            let native = Retained::into_super(stack(&row.children, row.padding, flow, mtm));
+            let native = boxed(stack(&row.children, row.padding.edges(), flow, mtm));
             decorate!(&native, row, mtm);
             native
         }
-        Node::Fragment(children) => Retained::into_super(stack(children, 0.0, Flow::column(0.0), mtm)),
+        Node::Fragment(children) => boxed(stack(children, Edges::default(), Flow::column(0.0), mtm)),
         Node::Dynamic(dynamic) => {
             // A column of its own; hidden while empty, so it takes no space
             // and no gap in its parent.
@@ -1534,6 +1921,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                     return;
                 };
                 children_scope.replace(None);
+                target.ivars().growers.borrow_mut().clear();
                 for old in target.arrangedSubviews().iter() {
                     old.removeFromSuperview();
                 }
@@ -1541,7 +1929,10 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                     for node in &nodes {
                         let view = build(node, mtm);
                         continue_arrangement(&view, &target);
-                        if target.axis() == UILayoutConstraintAxis::Horizontal && view.tag() != REGION {
+                        let grow = node.frame().map_or(0.0, |frame| frame.grow);
+                        if grow > 0.0 {
+                            target.ivars().growers.borrow_mut().push((view.clone(), grow));
+                        } else if target.horizontal() && view.tag() != REGION {
                             keep_natural_width(&view);
                         }
                         target.addArrangedSubview(&view);
@@ -1549,11 +1940,12 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 });
                 children_scope.replace(Some((scope, state)));
                 target.setHidden(nodes.is_empty());
+                share_space_around(&target);
             });
-            Retained::into_super(region)
+            boxed(region)
         }
         Node::ScrollView(view) => {
-            let scroll = UIScrollView::new(mtm);
+            let scroll = Scroller::new(mtm);
             scroll.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
             let flow = Flow {
                 axis: UILayoutConstraintAxis::Vertical,
@@ -1561,7 +1953,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 align: view.align,
                 justify: view.justify,
             };
-            let content = stack(&view.children, view.padding, flow, mtm);
+            let content = stack(&view.children, view.padding.edges(), flow, mtm);
             content.setTranslatesAutoresizingMaskIntoConstraints(false);
             scroll.addSubview(&content);
 
@@ -1575,7 +1967,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             content.trailingAnchor().constraintEqualToAnchor(&scrollable.trailingAnchor()).setActive(true);
             content.widthAnchor().constraintEqualToAnchor(&frame.widthAnchor()).setActive(true);
 
-            let native = Retained::into_super(scroll);
+            let native = Retained::into_super(Retained::into_super(scroll));
             decorate!(&native, view, mtm);
             native
         }
@@ -1583,22 +1975,20 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let layers = LayersView::new(mtm);
             for child in &element.children {
                 let view = build(child, mtm);
-                if let (Node::View(layer), Some(stack)) = (child, view.downcast_ref::<UIStackView>())
+                if let (Node::View(layer), Some(stack)) = (child, view.downcast_ref::<BoxStack>())
                     && layer.justify == Justify::Start
                     && !layer.children.iter().any(may_fill)
                 {
                     // The layer is as tall as the others, its children are not.
-                    stack.addArrangedSubview(&spacer(UILayoutConstraintAxis::Vertical, mtm));
+                    stack.add_spacer();
                 }
                 view.setTranslatesAutoresizingMaskIntoConstraints(false);
                 layers.addSubview(&view);
-                let inset = element.padding;
-                view.topAnchor().constraintEqualToAnchor_constant(&layers.topAnchor(), inset).setActive(true);
-                view.bottomAnchor().constraintEqualToAnchor_constant(&layers.bottomAnchor(), -inset).setActive(true);
-                view.leadingAnchor().constraintEqualToAnchor_constant(&layers.leadingAnchor(), inset).setActive(true);
-                view.trailingAnchor()
-                    .constraintEqualToAnchor_constant(&layers.trailingAnchor(), -inset)
-                    .setActive(true);
+                let Edges { top, bottom, start, end } = element.padding.edges();
+                view.topAnchor().constraintEqualToAnchor_constant(&layers.topAnchor(), top).setActive(true);
+                view.bottomAnchor().constraintEqualToAnchor_constant(&layers.bottomAnchor(), -bottom).setActive(true);
+                view.leadingAnchor().constraintEqualToAnchor_constant(&layers.leadingAnchor(), start).setActive(true);
+                view.trailingAnchor().constraintEqualToAnchor_constant(&layers.trailingAnchor(), -end).setActive(true);
             }
             let native = Retained::into_super(layers);
             decorate!(&native, element, mtm);
@@ -1621,8 +2011,9 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                     },
                 );
                 target.setHidden(shown.is_empty());
+                share_space_around(&target);
             });
-            Retained::into_super(region)
+            boxed(region)
         }
         Node::Text(element) => {
             let label = UILabel::new(mtm);
@@ -1674,7 +2065,8 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let field = UITextView::new(mtm);
             // Grows with its text instead of scrolling inside itself.
             field.setScrollEnabled(false);
-            field.setFont(Some(&font(TEXT_SIZE, Weight::Regular, theme().font_family())));
+            let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+            effect(move || target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))));
             let layer = field.layer();
             layer.setCornerRadius(8.0);
             layer.setBorderWidth(1.0);
@@ -1698,6 +2090,22 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
                 // The field does not retain its delegate: keep it as long as the screen.
                 on_cleanup(move || drop(delegate));
+
+                // A UITextView has no placeholder of its own.
+                let hint = UILabel::new(mtm);
+                hint.setText(Some(&text(&input.placeholder)));
+                // SAFETY: the color is a valid, non-null UIColor.
+                unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
+                hint.setIsAccessibilityElement(false, mtm);
+                let (target, size) = (hint.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+                // SAFETY: the font is a valid, non-null UIFont.
+                effect(move || unsafe { target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))) });
+                hint.setTranslatesAutoresizingMaskIntoConstraints(false);
+                field.addSubview(&hint);
+                // Where the text begins: UITextView's own insets.
+                hint.topAnchor().constraintEqualToAnchor_constant(&field.topAnchor(), 8.0).setActive(true);
+                hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), 5.0).setActive(true);
+                effect(move || hint.setHidden(value.with(|value| !value.is_empty())));
             }
             focus_soon(&field, input.autofocus, mtm);
             Retained::into_super(Retained::into_super(field))
@@ -1707,6 +2115,8 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             field.setBorderStyle(UITextBorderStyle::RoundedRect);
             field.setPlaceholder(Some(&text(&input.placeholder)));
             field.setSecureTextEntry(input.secure);
+            let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+            effect(move || target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))));
             input_traits(&field, input);
             if let Some(value) = input.value {
                 // Signal -> field, unless the field already shows that text.
@@ -1801,7 +2211,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         Node::List(element) => list(element, mtm),
         Node::Native(native) => match (&native.ios, &native.swift) {
             (Some(build), _) => build(mtm),
-            (None, Some(class)) => swift_view(class, native.value, mtm),
+            (None, Some(class)) => swift_view(class, native, mtm),
             (None, None) => missing(&format!("`{}` has no iOS implementation", native.name), mtm),
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
@@ -1812,7 +2222,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
 
 /// Creates an element written in Swift, by the name given in `@objc(Name)`,
 /// and connects its `value` and `onValue` to a signal.
-fn swift_view(name: &str, value: Option<Signal<f64>>, mtm: MainThreadMarker) -> Retained<UIView> {
+fn swift_view(name: &str, native: &Native, mtm: MainThreadMarker) -> Retained<UIView> {
     let class = std::ffi::CString::new(name).ok().and_then(|name| objc2::runtime::AnyClass::get(&name));
     let Some(class) = class else {
         return missing(&format!("iOS has no class `{name}`: put it in ios/ and mark it @objc({name})"), mtm);
@@ -1822,7 +2232,18 @@ fn swift_view(name: &str, value: Option<Signal<f64>>, mtm: MainThreadMarker) -> 
     let Ok(view) = object.downcast::<UIView>() else {
         return missing(&format!("`{name}` must be a UIView subclass"), mtm);
     };
-    let Some(value) = value else {
+    if let Some(data) = &native.data
+        && view.respondsToSelector(sel!(setData:))
+    {
+        let target = view.clone();
+        data.bind(move |data| {
+            // SAFETY: the class declares `data` as a String, so its setter takes one.
+            unsafe {
+                let _: () = msg_send![&*target, setData: &*text(&data)];
+            }
+        });
+    }
+    let Some(value) = native.value else {
         return view;
     };
     if view.respondsToSelector(sel!(setValue:)) {

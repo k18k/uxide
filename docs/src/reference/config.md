@@ -12,6 +12,7 @@ icon = "assets/icon.png"       # one square image; every size is made from it
 platforms = ["ios", "android", "web"]
 scheme = "myapp"               # links like myapp://orders/7
 domains = ["example.com"]      # links like https://example.com/orders/7
+orientation = "portrait"       # how a phone may be held
 
 [[font]]                       # one block for each file
 family = "Inter"
@@ -30,6 +31,8 @@ SWIFT_STRICT_CONCURRENCY = "minimal"
 min_sdk = 26
 permissions = ["android.permission.CAMERA"]
 dependencies = ["androidx.camera:camera-core:1.4.0"]
+internet = true
+manifest = '<meta-data android:name="com.example.key" android:value="…" />'
 
 [web]
 title = "My App"
@@ -52,6 +55,7 @@ head = '<meta name="description" content="…">'
 | `platforms` | all three | What the app is for. [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
+| `orientation` | `"any"` | `"portrait"` or `"landscape"` for phones. Tablets turn freely. |
 
 ## [[font]]
 
@@ -77,6 +81,8 @@ head = '<meta name="description" content="…">'
 | `min_sdk` | `26` | The oldest Android version, as an API level |
 | `permissions` | none | Permissions for the manifest |
 | `dependencies` | none | Extra Gradle dependencies |
+| `internet` | `true` | `false` leaves out the permission for the network, so an app that works offline can prove it |
+| `manifest` | none | XML for `<application>` in the manifest, such as a `<provider>` or a `<service>` |
 
 ## [web]
 

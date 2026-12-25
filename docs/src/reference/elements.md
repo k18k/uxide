@@ -15,6 +15,8 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
 | `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
 | `appear` | `Appear::Fade`, `Rise`, `Grow` | |
+| `label` | What [a screen reader](../guide/accessibility.md) says for the element | yes |
+| `selected` | `bool`; tells a screen reader that this is the chosen one | yes |
 
 ## View, Row, ScrollView, Layers
 
@@ -23,6 +25,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | Property | Value | Reactive |
 |---|---|---|
 | `padding`, `gap` | Points | |
+| `padding_x`, `padding_y` | Points at the start and end, and above and below; win over `padding` | |
+| `padding_top`, `padding_bottom`, `padding_start`, `padding_end` | Points on one side; win over the others | |
 | `align` | `Align::Start`, `Center`, `End`, `Stretch` (default): across the direction | |
 | `justify` | `Justify::Start`, `Center`, `End`, `SpaceBetween`: along the direction | |
 | `background` | `Color` | yes |
@@ -59,11 +63,12 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `value` | `Signal<String>`, both ways |
 | `placeholder` | Shown while the field is empty |
 | `secure` | Hides what is typed |
-| `keyboard` | `Keyboard::Text`, `Number`, `Decimal`, `Email`, `Phone`, `Url` |
+| `keyboard` | `Keyboard::Text`, `Number`, `Decimal`, `Email`, `Phone`, `Url`. With `Decimal` the user may type a dot or a comma, so accept both: `text.replace(',', ".")`. |
 | `content` | `ContentType::Name`, `Email`, `Password`, `NewPassword`, `OneTimeCode`; for autofill |
 | `multiline` | Several lines that grow with the text |
 | `autofocus` | Takes the keyboard when it appears |
 | `plain` | No automatic capitals and corrections |
+| `font_size` | Points |
 | `on_submit` | Handler for the return key |
 
 ## Switch

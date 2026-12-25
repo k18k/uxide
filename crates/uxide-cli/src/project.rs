@@ -86,6 +86,18 @@ pub struct App {
     /// Domains whose links open in the app instead of the browser.
     #[serde(default)]
     pub domains: Vec<String>,
+    /// How a phone may be held.
+    #[serde(default)]
+    pub orientation: Orientation,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Orientation {
+    #[default]
+    Any,
+    Portrait,
+    Landscape,
 }
 
 #[derive(Debug, Deserialize)]
@@ -114,6 +126,16 @@ pub struct Android {
     /// Extra Gradle dependencies, like `androidx.camera:camera-core:1.4.0`.
     #[serde(default)]
     pub dependencies: Vec<String>,
+    /// Whether the app may use the network.
+    #[serde(default = "yes")]
+    pub internet: bool,
+    /// Extra XML for `<application>` in the manifest.
+    #[serde(default)]
+    pub manifest: String,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -162,7 +184,13 @@ impl Default for Ios {
 
 impl Default for Android {
     fn default() -> Self {
-        Android { min_sdk: default_min_sdk(), permissions: Vec::new(), dependencies: Vec::new() }
+        Android {
+            min_sdk: default_min_sdk(),
+            permissions: Vec::new(),
+            dependencies: Vec::new(),
+            internet: true,
+            manifest: String::new(),
+        }
     }
 }
 

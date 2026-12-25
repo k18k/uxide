@@ -59,6 +59,7 @@ assert_eq!(app.pushed_titles(), ["Details"]);
 |---|---|
 | `push("Title", \|\| ux! { … })` | Opens a screen on top, with a back button |
 | `pop()` | Goes back one screen |
+| `pop_to_root()` | Goes back to the first screen, for example after deleting what the others showed |
 | `replace("Title", \|\| ux! { … })` | Replaces the whole stack, with no way back; for moving from sign-in to the app |
 
 `hide_header: true` on a `Stack` removes the title bar, for screens that draw their own.
@@ -98,6 +99,25 @@ let app = uxide::headless::Headless::mount(Screen);
 app.click("Delete");
 assert_eq!(app.dialogs(), ["Delete?: This cannot be undone."]);
 ```
+
+For buttons of your own use `Dialog`. `destructive` marks an action that cannot be undone; its button is red:
+
+```rust
+use uxide::prelude::*;
+
+fn ask_to_delete(id: u32, gone: Signal<Option<u32>>) {
+    Dialog::new("Delete the entry?")
+        .message("It cannot be brought back.")
+        .action("Delete")
+        .cancel("Keep")
+        .destructive()
+        .ask(move || gone.set(Some(id)));
+}
+# let app = uxide::headless::Headless::mount(|| { ask_to_delete(7, signal(None)); "" });
+# assert_eq!(app.dialog_buttons(), ["Keep", "Delete"]);
+```
+
+`show()` instead of `ask(…)` shows one button, to say something. Without `action` and `cancel` the buttons are "OK" and "Cancel", in English on iOS; set them in an app in another language.
 
 ## Addresses
 

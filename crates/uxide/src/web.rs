@@ -29,17 +29,17 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::JsValue;
 use web_sys::{
-    Document, Element, Event, EventTarget, HtmlElement, HtmlInputElement, HtmlTextAreaElement, XmlHttpRequest,
-    XmlHttpRequestResponseType,
+    Document, Element, Event, EventTarget, HtmlDialogElement, HtmlElement, HtmlInputElement, HtmlTextAreaElement,
+    XmlHttpRequest, XmlHttpRequestResponseType,
 };
 
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, set_platform};
+use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, TextInput,
+    Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, TextInput,
 };
 use crate::window::{set_app_active, set_window_size, wide};
 
@@ -158,6 +158,13 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-wide .uxide-sheet { width: 560px; max-width: 90%; border-radius: 16px;
   border: 1px solid var(--separator); }
 .uxide-missing { color: var(--danger); }
+.uxide-dialog { background: var(--background); color: var(--text); border: 1px solid var(--separator);
+  border-radius: 14px; padding: 20px; width: 320px; max-width: 85%; box-sizing: border-box; }
+.uxide-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.uxide-dialog h2 { font-size: 17px; margin: 0; }
+.uxide-dialog p { font-size: 15px; margin: 8px 0 0; white-space: pre-wrap; }
+.uxide-dialog form { display: flex; justify-content: flex-end; gap: 8px; margin: 16px -8px -8px 0; }
+.uxide-destructive { color: var(--danger); font-weight: 600; }
 ";
 
 /// The platform's own colors, used for roles the theme does not set.
@@ -275,10 +282,10 @@ fn icon_svg(path: &str, size: f64, stroke: f64) -> String {
     )
 }
 
-/// Applies what every visible element has: growing, fixed size, opacity.
 /// How long an element takes to appear, unless it says otherwise.
 const APPEAR_TIME: f64 = 250.0;
 
+/// Applies what every visible element has: growing, fixed size, opacity.
 fn apply_frame(element: &HtmlElement, frame: &Frame) {
     if frame.grow > 0.0 {
         style(element, "flex", &format!("{} 1 0", frame.grow));
@@ -321,6 +328,27 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
         let changes =
             ["opacity", "transform", "background-color", "border-color"].map(|name| format!("{name} {time}ms"));
         style(element, "transition", &changes.join(", "));
+    }
+    // What has no role of its own is a group with a name, or a picture.
+    if (frame.label.is_some() || frame.selected.is_some())
+        && ["DIV", "SPAN"].contains(&element.tag_name().as_str())
+        && !element.has_attribute("role")
+    {
+        let _ = element.set_attribute("role", if element.tag_name() == "SPAN" { "img" } else { "group" });
+    }
+    if let Some(label) = &frame.label {
+        let target = element.clone();
+        label.bind(move |label| {
+            let _ = target.set_attribute("aria-label", &label);
+        });
+    }
+    if let Some(selected) = &frame.selected {
+        let pressable = element.tag_name() == "BUTTON" || element.get_attribute("role").as_deref() == Some("button");
+        let target = element.clone();
+        selected.bind(move |selected| {
+            let _ =
+                target.set_attribute(if pressable { "aria-pressed" } else { "aria-current" }, &selected.to_string());
+        });
     }
     if let Some(appear) = frame.appear {
         let motion = match appear {
@@ -806,6 +834,18 @@ impl Platform for Web {
         js_sys::Date::now()
     }
 
+    fn local_time(&self, at: Option<f64>) -> String {
+        let moment = js_sys::Date::new(&JsValue::from_f64(at.unwrap_or_else(js_sys::Date::now)));
+        format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}",
+            moment.get_full_year(),
+            moment.get_month() + 1,
+            moment.get_date(),
+            moment.get_hours(),
+            moment.get_minutes()
+        )
+    }
+
     fn locale(&self) -> String {
         web_sys::window()
             .and_then(|window| property(&property(&window, "navigator"), "language").as_string())
@@ -893,10 +933,14 @@ impl Platform for Web {
         };
     }
 
-    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
         let Some(window) = web_sys::window() else {
             return;
         };
+        if dialog.action.is_some() || dialog.cancel.is_some() || dialog.destructive {
+            return own_dialog(dialog, confirmed);
+        }
+        let Dialog { title, message, .. } = dialog;
         let text = format!("{title}\n\n{message}");
         match confirmed {
             Some(confirmed) => {
@@ -981,7 +1025,7 @@ impl Platform for Web {
     }
 
     fn show_error(&self, message: &str) {
-        self.dialog("Something went wrong", message, None);
+        self.dialog(&Dialog::new("Something went wrong").message(message), None);
     }
 }
 
@@ -989,11 +1033,56 @@ impl Platform for Web {
 // Elements
 // ---------------------------------------------------------------------------
 
+/// Shows a dialog with buttons of its own, which the browser's `confirm`
+/// does not have.
+fn own_dialog(dialog: &Dialog, confirmed: Option<Confirmed>) {
+    const CONFIRMED: &str = "confirmed";
+    let panel: HtmlDialogElement = element("dialog", "uxide-dialog").unchecked_into();
+    let title = element("h2", "");
+    title.set_text_content(Some(&dialog.title));
+    let _ = panel.append_child(&title);
+    if !dialog.message.is_empty() {
+        let message = element("p", "");
+        message.set_text_content(Some(&dialog.message));
+        let _ = panel.append_child(&message);
+    }
+    // The browser closes the dialog with the value of the button.
+    let form = element("form", "");
+    let _ = form.set_attribute("method", "dialog");
+    let button = |label: Option<&String>, usual: &str, value: &str| {
+        let button = element("button", "uxide-button");
+        button.set_text_content(Some(label.map_or(usual, String::as_str)));
+        let _ = button.set_attribute("value", value);
+        let _ = form.append_child(&button);
+        button
+    };
+    if confirmed.is_some() {
+        button(dialog.cancel.as_ref(), "Cancel", "");
+    }
+    let action = button(dialog.action.as_ref(), "OK", CONFIRMED);
+    if dialog.destructive {
+        let _ = action.class_list().add_1("uxide-destructive");
+    }
+    let _ = panel.append_child(&form);
+    let closed = panel.clone();
+    let done = Closure::once_into_js(move || {
+        closed.remove();
+        if let Some(confirmed) = confirmed.filter(|_| closed.return_value() == CONFIRMED) {
+            confirmed();
+        }
+    });
+    let _ = panel.add_event_listener_with_callback("close", done.unchecked_ref());
+    if let Some(body) = document().body() {
+        let _ = body.append_child(&panel);
+        let _ = panel.show_modal();
+    }
+}
+
 /// What a container element asks for, whichever kind it is.
 struct Surface<'a> {
     class: &'static str,
     children: &'a [Node],
-    padding: f64,
+    padding: Edges,
     gap: f64,
     align: Align,
     justify: Justify,
@@ -1010,7 +1099,7 @@ macro_rules! container_of {
         container(Surface {
             class: $class,
             children: &$element.children,
-            padding: $element.padding,
+            padding: $element.padding.edges(),
             gap: $element.gap,
             align: $element.align,
             justify: $element.justify,
@@ -1026,8 +1115,10 @@ macro_rules! container_of {
 /// Builds a container: a flex box with its children.
 fn container(settings: Surface) -> HtmlElement {
     let native = element("div", settings.class);
-    if settings.padding > 0.0 {
-        style(&native, "padding", &pixels(settings.padding));
+    let Edges { top, bottom, start, end } = settings.padding;
+    if settings.padding != Edges::default() {
+        style(&native, "padding-block", &format!("{top}px {bottom}px"));
+        style(&native, "padding-inline", &format!("{start}px {end}px"));
     }
     if settings.gap > 0.0 {
         style(&native, "gap", &pixels(settings.gap));
@@ -1070,13 +1161,31 @@ fn container(settings: Surface) -> HtmlElement {
     if let Some(on_click) = settings.on_click.clone() {
         let _ = native.class_list().add_1("uxide-tappable");
         // A tap belongs to the innermost tappable container, as on the phones.
-        listen(&native, "click", move |event| {
-            event.stop_propagation();
-            on_click();
+        listen(&native, "click", {
+            let on_click = on_click.clone();
+            move |event| {
+                event.stop_propagation();
+                on_click();
+            }
+        });
+        // The keys that press a button, when it is this one that has the focus.
+        let _ = native.set_attribute("tabindex", "0");
+        let own = native.clone();
+        listen(&native, "keydown", move |event| {
+            let key = property(&event, "key").as_string().unwrap_or_default();
+            if (key == "Enter" || key == " ") && event.target().as_ref() == Some(own.as_ref()) {
+                event.prevent_default();
+                on_click();
+            }
         });
     }
     for child in settings.children {
         let _ = native.append_child(&build(child));
+    }
+    // A button is read as one thing, so it must not hide another one inside it.
+    if settings.on_click.is_some() {
+        let has_controls = native.query_selector("button, input, textarea, [role=button]").ok().flatten().is_some();
+        let _ = native.set_attribute("role", if has_controls { "group" } else { "button" });
     }
     native
 }
@@ -1202,6 +1311,9 @@ fn list(list: &List) -> HtmlElement {
 
 /// Applies a text field's keyboard, autofill and capitalization settings.
 fn input_hints(field: &HtmlElement, input: &TextInput) {
+    if let Some(size) = input.font_size {
+        style(field, "font-size", &pixels(size));
+    }
     let keyboard = match input.keyboard {
         Keyboard::Text => "",
         Keyboard::Number => "numeric",
@@ -1509,7 +1621,17 @@ fn build_element(node: &Node) -> HtmlElement {
         Node::List(element) => list(element),
         Node::Native(native) => match (&native.web, &native.js) {
             (Some(build), _) => build(&document()).unchecked_into(),
-            (None, Some(tag)) => custom_element(tag, native.value),
+            (None, Some(tag)) => {
+                let created = custom_element(tag, native.value);
+                if let Some(data) = &native.data {
+                    let target = created.clone();
+                    data.bind(move |data| {
+                        let value = js_sys::JSON::parse(&data).unwrap_or(JsValue::NULL);
+                        let _ = js_sys::Reflect::set(&target, &JsValue::from_str("data"), &value);
+                    });
+                }
+                created
+            }
             (None, None) => missing(&format!("`{}` has no web implementation", native.name)),
         },
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),

@@ -45,6 +45,8 @@ extern crate self as uxide;
 #[cfg(target_os = "android")]
 pub mod android;
 pub mod context;
+mod database;
+mod dates;
 mod device;
 pub mod headless;
 mod icon;
@@ -65,14 +67,16 @@ mod window;
 use std::cell::RefCell;
 
 pub use context::{Context, provide_context, try_use_context, use_context};
-pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, take_photo};
+pub use database::{Database, Rows, Sql};
+pub use dates::{Date, NotADate, Time, pick_date, pick_time};
+pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
 pub use module::Events;
 pub use platform::{
-    BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
+    BuildScreen, Confirmed, Dialog, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
     copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http, locale, now, open_url, pop,
-    push, replace, set_platform, share, sheet, storage,
+    pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
 pub use query::{
     Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_data, query_options, query_with,
@@ -92,14 +96,15 @@ pub use window::{WindowSize, app_active, set_app_active, set_window_size, wide, 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Children, Color, ContentType, Events, Form, Icon, Image, IntoView, Justify, Keyboard,
-        Layers, List, Load, Mode, Native, Notifications, PickedFile, QueryOptions, Request, Resource, Route, Row,
-        ScrollView, Secrets, Signal, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after,
-        alert, app_active, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json,
-        fetch_json_with, go, haptic, http, icons, invalidate, locale, memo, mutation, native_module, open_inspector,
-        open_url, pick_file, pick_photo, pop, provide_context, push, query, query_data, query_options, query_with,
-        replace, routes, set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, take_photo,
-        theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Align, Appear, Button, Children, Color, ContentType, Database, Date, Dialog, Events, Form, Icon, Image,
+        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, QueryOptions,
+        Request, Resource, Route, Row, ScrollView, Secrets, Signal, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
+        TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component, confirm, copy_to_clipboard,
+        dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo,
+        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
+        pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes, save_file,
+        set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, storage, take_photo, theme_mode,
+        try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -128,6 +133,9 @@ mod documentation {
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
+        Dates: "docs/src/guide/dates.md",
+        Database: "docs/src/guide/database.md",
+        Accessibility: "docs/src/guide/accessibility.md",
         Native: "docs/src/guide/native.md",
         Modules: "docs/src/guide/modules.md",
         Testing: "docs/src/guide/testing.md",
@@ -215,7 +223,7 @@ mod tests {
         .into_view();
 
         let Node::View(root) = node else { panic!("root is a View") };
-        assert_eq!((root.padding, root.gap, root.children.len()), (24.0, 16.0, 3));
+        assert_eq!((root.padding.all, root.gap, root.children.len()), (24.0, 16.0, 3));
         let Node::Text(title) = &root.children[0] else { panic!("first child is a Text") };
         assert_eq!(title.font_size, Some(24.0));
         assert!(matches!(&title.content, Prop::Static(text) if text == "Hello"));
@@ -1548,6 +1556,116 @@ mod tests {
         app.click("Open");
         assert_eq!(app.texts(), ["opened"]);
         assert_eq!(app.images(), ["map"]);
+    }
+
+    #[test]
+    fn nodes_from_an_expression_in_a_branch_are_children_of_the_container() {
+        let boxes = || (1..=3).map(|n| ux! { View { Text { "Box {n}" } } }.into_view()).collect::<Vec<Node>>();
+        let node = Node::switch(|| 1, move |_| vec![boxes().into_view()]);
+        let Node::Dynamic(dynamic) = node else { panic!("a switch is dynamic") };
+        let (nodes, _scope) = dynamic.render().expect("the first run shows something");
+        assert_eq!(nodes.iter().map(Node::name).collect::<Vec<_>>(), ["View", "View", "View"]);
+    }
+
+    #[test]
+    fn the_more_exact_padding_wins_in_any_order() {
+        let row = Row::new().padding_bottom(96).padding_x(24).padding(16).padding_end(4);
+        assert_eq!(row.padding.edges(), crate::view::Edges { top: 16.0, bottom: 96.0, start: 24.0, end: 4.0 });
+    }
+
+    #[test]
+    fn labels_name_elements_for_screen_readers_and_tests() {
+        let app = Headless::mount(|| {
+            let (amount, all, gone) = (signal(String::new()), signal(true), signal(false));
+            ux! {
+                View {
+                    Row { on_click: move || gone.set(true), label: "Delete the entry", Icon { path: icons::TRASH } }
+                    TextInput { value: amount, label: "Amount" }
+                    View { on_click: move || all.set(false), selected: move || all.get(), Text { "All" } }
+                    if gone { Text { "gone {amount}" } }
+                }
+            }
+        });
+        assert_eq!(app.labels(), ["Delete the entry", "Amount"]);
+        assert!(app.type_text("Amount", "5") && app.tap("Delete the entry"));
+        assert_eq!(app.texts(), ["All", "gone 5"]);
+        assert_eq!(app.is_selected("All"), Some(true));
+        app.tap("All");
+        assert_eq!(app.is_selected("All"), Some(false));
+    }
+
+    #[test]
+    fn a_dialog_has_buttons_of_its_own() {
+        let app = Headless::mount(|| {
+            let deleted = signal(false);
+            let ask = move || {
+                Dialog::new("Delete?").action("Delete").cancel("Keep").destructive().ask(move || deleted.set(true));
+            };
+            ux! { View { Button { on_click: ask, "Ask" } if deleted { Text { "deleted" } } } }
+        });
+        app.click("Ask");
+        assert_eq!(app.dialog_buttons(), ["Keep", "Delete"]);
+        app.answer_dialog(true);
+        assert_eq!(app.texts(), ["deleted"]);
+    }
+
+    #[test]
+    fn pop_to_root_closes_every_screen_of_the_stack() {
+        #[component]
+        fn Deep(level: i32) -> impl IntoView {
+            ux! { View { Text { "level {level}" } Button { on_click: move || push("", move || ux! { Deep { level: level + 1 } }), "Deeper" } Button { on_click: pop_to_root, "Top" } } }
+        }
+        let app = Headless::mount(|| ux! { Stack { Deep { level: 0 } } });
+        app.click("Deeper");
+        app.click("Deeper");
+        assert_eq!(app.texts(), ["level 2"]);
+        app.click("Top");
+        assert_eq!(app.texts(), ["level 0"]);
+    }
+
+    #[test]
+    fn closing_an_app_runs_its_cleanup_before_the_next_one_starts() {
+        #[component]
+        fn Player() -> impl IntoView {
+            crate::on_cleanup(|| storage::set("stopped", "yes"));
+            ux! { Text { "Playing" } }
+        }
+        let first = Headless::mount(Player);
+        drop(first);
+        let second = Headless::mount(Player);
+        assert_eq!(second.stored("stopped"), None);
+        // Still open when the third one replaces it.
+        let _third = Headless::mount(Player);
+        drop(second);
+    }
+
+    #[test]
+    fn a_native_element_gets_data_that_follows_its_signals() {
+        let app = Headless::mount(|| {
+            let points = signal(vec![1, 2]);
+            ux! {
+                View {
+                    {crate::Native::new("Chart").data_with(move || points.get())}
+                    Button { on_click: move || points.update(|points| points.push(3)), "Add" }
+                }
+            }
+        });
+        assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2])));
+        app.click("Add");
+        assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2, 3])));
+    }
+
+    #[test]
+    fn a_file_is_saved_where_the_user_says() {
+        let app = Headless::mount(|| {
+            let saved = signal(None);
+            let save = move || save_file("a/b.csv", "text/csv", "x,y", move |answer| saved.set(Some(answer)));
+            ux! { View { Button { on_click: save, "Save" } Text { text: move || format!("{:?}", saved.get()) } } }
+        });
+        app.click("Save");
+        assert_eq!(app.native_calls(), [r#"Exports.save({"data":"eCx5","mime":"text/csv","name":"a-b.csv"})"#]);
+        app.reply_native("Exports.save", true);
+        assert_eq!(app.texts(), ["Some(Ok(true))"]);
     }
 
     #[test]

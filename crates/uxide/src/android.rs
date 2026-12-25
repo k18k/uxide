@@ -38,10 +38,12 @@ use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
-use crate::view::{Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop};
+use crate::view::{
+    Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
+};
 use crate::window::{set_app_active, set_window_size, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
@@ -662,6 +664,10 @@ impl Platform for Android {
         ask("now", None).and_then(|now| now.parse().ok()).unwrap_or(0.0)
     }
 
+    fn local_time(&self, at: Option<f64>) -> String {
+        ask("localTime", at.map(|at| at.to_string()).as_deref()).unwrap_or_default()
+    }
+
     fn locale(&self) -> String {
         ask("locale", None).unwrap_or_else(|| "en".to_string())
     }
@@ -711,9 +717,13 @@ impl Platform for Android {
         act("haptic", None, None, 0.0);
     }
 
-    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>) {
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
         let id = confirmed.map_or(0, once);
-        act("alert", None, Some(&format!("{title}\n{message}")), id as f64);
+        let Dialog { title, message, action, cancel, destructive } = dialog;
+        let details = serde_json::json!({
+            "title": title, "message": message, "action": action, "cancel": cancel, "destructive": destructive,
+        });
+        act("alert", None, Some(&details.to_string()), id as f64);
     }
 
     fn native_call(&self, call: NativeCall) -> Cancel {
@@ -736,7 +746,7 @@ impl Platform for Android {
     }
 
     fn show_error(&self, message: &str) {
-        self.dialog("Something went wrong", message, None);
+        self.dialog(&Dialog::new("Something went wrong").message(message), None);
     }
 }
 
@@ -785,6 +795,14 @@ fn apply_frame(view: &View, frame: &Frame) {
     if let Some(time) = frame.animate {
         set(view, "animate", None, time);
     }
+    if let Some(label) = &frame.label {
+        let target = view.clone();
+        label.bind(move |label| set(&target, "label", Some(&label), 0.0));
+    }
+    if let Some(selected) = &frame.selected {
+        let target = view.clone();
+        selected.bind(move |selected| set(&target, "chosen", None, if selected { 1.0 } else { 0.0 }));
+    }
     if let Some(appear) = frame.appear {
         let motion = match appear {
             Appear::Fade => "fade",
@@ -799,7 +817,7 @@ fn apply_frame(view: &View, frame: &Frame) {
 struct Surface<'a> {
     kind: &'static str,
     children: &'a [Node],
-    padding: f64,
+    padding: Edges,
     gap: f64,
     align: Align,
     justify: Justify,
@@ -816,7 +834,7 @@ macro_rules! container_of {
         container(Surface {
             kind: $kind,
             children: &$element.children,
-            padding: $element.padding,
+            padding: $element.padding.edges(),
             gap: $element.gap,
             align: $element.align,
             justify: $element.justify,
@@ -853,8 +871,9 @@ fn container(settings: Surface) -> View {
             Justify::SpaceBetween => 3.0,
         },
     );
-    if settings.padding > 0.0 {
-        set(&native, "padding", None, settings.padding);
+    if settings.padding != Edges::default() {
+        let Edges { top, bottom, start, end } = settings.padding;
+        set(&native, "sides", Some(&format!("{start},{top},{end},{bottom}")), 0.0);
     }
     if settings.gap > 0.0 {
         set(&native, "gap", None, settings.gap);
@@ -982,6 +1001,9 @@ fn build_element(node: &Node) -> View {
             let native = create(if input.multiline { "textarea" } else { "input" }, None, 0.0);
             set(&native, "hint", Some(&input.placeholder), 0.0);
             bind_font(&native, None);
+            if let Some(size) = input.font_size {
+                set(&native, "textSize", None, size);
+            }
             set(&native, "inputType", None, f64::from(input_type(input)));
             let hint = input.content.map(|content| match content {
                 ContentType::Name => "name",
@@ -1079,6 +1101,10 @@ fn build_element(node: &Node) -> View {
             }
             (None, Some(class)) => {
                 let view = create("native", Some(class), 0.0);
+                if let Some(data) = &native.data {
+                    let target = view.clone();
+                    data.bind(move |data| set(&target, "data", Some(&data), 0.0));
+                }
                 if let Some(value) = native.value {
                     let target = view.clone();
                     effect(move || set_value(&target, value.get()));

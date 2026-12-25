@@ -57,13 +57,14 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
 - [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`. No cache of its own.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
-- [x] `alert`, `confirm` and bottom sheets
+- [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
+- [x] The system's pickers for dates and times. No names of months and no calculations with dates.
 - [~] Touch: taps on any container. No long press and no dragging.
 - [~] The keyboard does not cover content, and content avoids screen cutouts. No explicit control over safe areas.
 
 ### Layout and style
 
-- [~] `padding`, `gap`, `align`, `justify`, `grow`, `width`, `height`. `Layers` for things on top of each other. No wrapping and no absolute positions.
+- [~] `padding` (also for single sides), `gap`, `align`, `justify`, `grow`, `width`, `height`. `Layers` for things on top of each other. No wrapping and no absolute positions.
 - [~] Background, corner radius, border, opacity. No shadows, one-sided borders or separate corners.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, light and dark, switched live
@@ -72,7 +73,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Navigation
 
-- [x] `Stack` with a title bar, `push`, `pop`, `replace`; the Android back button
+- [x] `Stack` with a title bar, `push`, `pop`, `pop_to_root`, `replace`; the Android back button
 - [x] `Tabs` with icons and badges
 - [x] Sheets (`sheet`, `dismiss`)
 - [x] Addresses (`#[derive(Route)]`, `routes`, `go`), the browser's address bar, back and forward
@@ -83,10 +84,11 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files. No WebSockets, no progress and no large files.
 - [x] Local storage (`storage`), and `Secrets` in the Keychain and the Keystore
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
-- [x] Photos, the camera and files
+- [x] Photos, the camera and files; sharing and saving a file
+- [~] A database: SQLite on iOS and Android, with transactions. None on the web, no blobs and no migrations.
 - [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
 - [ ] Location, contacts, biometrics: possible with your own native modules
-- [x] Your own native elements (`Native`)
+- [x] Your own native elements (`Native`), with a number both ways or any data one way
 - [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code
 
 ### Developer experience
@@ -108,7 +110,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 - [~] Release builds (`uxide build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
-- [~] Accessibility: native controls are visible to screen readers. No audit and no dynamic text size.
+- [~] Accessibility: tappable containers are buttons with a name, and `label` and `selected` say the rest. No audit, and no dynamic text size on iOS.
 - [ ] Translations and right-to-left layout
 - [ ] Crash reports with a readable trace
 - [ ] An example CI setup for apps

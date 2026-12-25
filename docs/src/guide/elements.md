@@ -33,7 +33,7 @@ fn Contact() -> impl IntoView {
 # assert_eq!(app.texts(), ["Ada Lovelace", "London"]);
 ```
 
-- `padding` is the space inside, `gap` the space between children. There are no margins.
+- `padding` is the space inside, `gap` the space between children. There are no margins. For single sides there are `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start` and `padding_end`.
 - `align` places children across the direction of the container, `justify` along it.
 - In a row, a child is as wide as its content. `grow: 1` makes it take the space that is left.
 - Sizes are in points.
@@ -117,7 +117,7 @@ app.type_text("Password", "12345678");
 assert_eq!(app.is_disabled("Sign in"), Some(false));
 ```
 
-`keyboard` picks the keyboard, and `content` lets the system offer to fill the field in.
+`keyboard` picks the keyboard, and `content` lets the system offer to fill the field in. A `label` names the field for [screen readers](accessibility.md).
 
 ## Pictures and icons
 

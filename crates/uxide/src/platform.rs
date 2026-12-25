@@ -140,10 +140,13 @@ pub trait Platform {
     fn http(&self, request: Request, done: HttpDone);
     /// Shows a dialog with one button, or, with `confirmed`, with a cancel
     /// button and a confirm button that runs it.
-    fn dialog(&self, title: &str, message: &str, confirmed: Option<Confirmed>);
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>);
     fn storage_get(&self, key: &str) -> Option<String>;
     /// Stores `value` under `key`, or removes the key when `None`.
     fn storage_set(&self, key: &str, value: Option<&str>);
+    /// The local date and time, `2026-12-25T10:05`, of a moment in
+    /// milliseconds since 1970, or of now.
+    fn local_time(&self, at: Option<f64>) -> String;
     /// Opens `url` in the system's browser or the app that handles it.
     fn open_url(&self, url: &str);
     /// Puts `text` on the system clipboard.
@@ -176,10 +179,18 @@ thread_local! {
 /// Installs the backend. Called by a backend before it mounts the app.
 pub fn set_platform(platform: Rc<dyn Platform>) {
     let same = PLATFORM.with_borrow(|current| current.as_ref().is_some_and(|current| Rc::ptr_eq(current, &platform)));
-    PLATFORM.set(Some(platform));
+    // Dropped at the end, when `platform()` works again: the cleanup of the
+    // screens it owns may call it.
+    let _old = PLATFORM.replace(Some(platform));
     if !same {
         router::reset();
     }
+}
+
+/// Makes another backend the current one without telling the router, and
+/// returns the one before. For taking a test's app down.
+pub(crate) fn swap_platform(platform: Option<Rc<dyn Platform>>) -> Option<Rc<dyn Platform>> {
+    PLATFORM.replace(platform)
 }
 
 pub(crate) fn platform() -> Rc<dyn Platform> {
@@ -224,6 +235,12 @@ pub fn push<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + '
 /// Goes back to the previous screen.
 pub fn pop() {
     platform().pop();
+}
+
+/// Closes every screen on top of the first one of the current
+/// [`crate::Stack`], for example after deleting what they showed.
+pub fn pop_to_root() {
+    platform().pop_to_root();
 }
 
 /// Replaces every screen of the current [`crate::Stack`] with a new one, with
@@ -291,12 +308,78 @@ pub fn open_url(url: &str) {
 
 /// Shows a message the user has to dismiss.
 pub fn alert(title: &str, message: &str) {
-    platform().dialog(title, message, None);
+    Dialog::new(title).message(message).show();
 }
 
 /// Asks the user to confirm; `confirmed` runs only if they do.
 pub fn confirm(title: &str, message: &str, confirmed: impl FnOnce() + 'static) {
-    platform().dialog(title, message, Some(Box::new(confirmed)));
+    Dialog::new(title).message(message).ask(confirmed);
+}
+
+/// A dialog with buttons of your own. [`alert`] and [`confirm`] are the short
+/// forms.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # fn delete() {}
+/// # uxide::headless::Headless::mount(|| {
+/// Dialog::new("Delete the entry?")
+///     .message("It cannot be brought back.")
+///     .action("Delete")
+///     .cancel("Keep")
+///     .destructive()
+///     .ask(delete);
+/// # ux! { View {} }
+/// # });
+/// ```
+#[derive(Debug, Clone, Default)]
+#[must_use = "a dialog appears with `show` or `ask`"]
+pub struct Dialog {
+    pub(crate) title: String,
+    pub(crate) message: String,
+    pub(crate) action: Option<String>,
+    pub(crate) cancel: Option<String>,
+    pub(crate) destructive: bool,
+}
+
+impl Dialog {
+    pub fn new(title: impl Into<String>) -> Self {
+        Dialog { title: title.into(), ..Self::default() }
+    }
+
+    pub fn message(mut self, message: impl Into<String>) -> Self {
+        self.message = message.into();
+        self
+    }
+
+    /// The button that confirms; "OK" unless set.
+    pub fn action(mut self, label: impl Into<String>) -> Self {
+        self.action = Some(label.into());
+        self
+    }
+
+    /// The button that closes the question; "Cancel" unless set.
+    pub fn cancel(mut self, label: impl Into<String>) -> Self {
+        self.cancel = Some(label.into());
+        self
+    }
+
+    /// Marks the action as one that destroys something: its button is red.
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// Shows the dialog with one button, to say something.
+    pub fn show(self) {
+        platform().dialog(&self, None);
+    }
+
+    /// Asks; `confirmed` runs only if the user picks the action.
+    pub fn ask(self, confirmed: impl FnOnce() + 'static) {
+        platform().dialog(&self, Some(Box::new(confirmed)));
+    }
 }
 
 /// Copies `text` to the system clipboard.
