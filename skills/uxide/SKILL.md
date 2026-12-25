@@ -62,7 +62,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | Command | What it does |
 |---|---|
 | `cargo test` | Runs the tests. No device needed. Do this first. |
-| `uxide build web` | Release build. Also `ios` and `android`. |
+| `uxide build web` | Release build. Also `ios` and `android`; signed for the stores with `ios --archive` and `android --bundle`. `uxide submit` uploads them: only when asked to. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
@@ -386,6 +386,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
 - `Permission::Microphone.ask(|granted| …)` and the reactive `.access()` (`Granted`, `Denied`, `NotAsked`…), also for `Camera`, `Location`, `Contacts`, `Photos`, `Notifications`; `open_app_settings()` after a no. iOS needs its text under `[ios.info]`. Tests: `app.deny(Permission::Camera)`. Do not ask before `pick_photo` and `take_photo`, they do it.
 - `Biometrics::unlock("Reason", "Use the PIN").then(|ok| …)` for Face ID and fingerprints; `GuardedSecrets::{set, get, has, remove}` for a value that needs them, with `.or(…)` on the web.
+- `load_flags(url)` in the root component, then `flag("name", true)`, `flag_value("size", 20)`, `update_required()` and `open_store()`; `app_info().version`; `on_crash_report(|report| …)` hands over the last crash as `report.json`.
 - `assets = "assets"` in `uxide.toml` ships a folder: `Image { source: asset("images/empty.png") }`, `read_asset("defaults.json", |file| …)`.
 - `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.

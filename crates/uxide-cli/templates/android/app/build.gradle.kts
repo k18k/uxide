@@ -18,10 +18,10 @@ android {
         }
     }
 
-    buildTypes {
+{{android_signing}}    buildTypes {
         release {
             isMinifyEnabled = false
-        }
+{{android_release}}        }
     }
 
     compileOptions {

@@ -274,6 +274,8 @@ pub trait Platform {
     /// The local date and time, `2026-12-25T10:05`, of a moment in
     /// milliseconds since 1970, or of now.
     fn local_time(&self, at: Option<f64>) -> String;
+    /// Starts a page in a browser again, with the newest version.
+    fn reload(&self) {}
     /// Opens the settings of this app, where the platform has them.
     fn open_app_settings(&self) {}
     /// Opens `url` in the system's browser or the app that handles it.
@@ -344,21 +346,28 @@ pub(crate) fn platform() -> Rc<dyn Platform> {
     PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }
 
-/// Runs app code and, if it panics, shows the message on screen instead of
-/// closing the app. Backends wrap every event handler and callback in this.
-pub fn guard(run: impl FnOnce()) {
+/// Remembers what a panic says, wherever it happens.
+pub(crate) fn watch_panics() {
     static HOOK: Once = Once::new();
     HOOK.call_once(|| {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
-            LAST_PANIC.set(Some(info.to_string()));
+            let message = info.to_string();
+            crate::release::panicked(&message);
+            let _ = LAST_PANIC.try_with(|last| last.replace(Some(message)));
             previous(info);
         }));
     });
+}
 
+/// Runs app code and, if it panics, shows the message on screen instead of
+/// closing the app. Backends wrap every event handler and callback in this.
+pub fn guard(run: impl FnOnce()) {
+    watch_panics();
     if catch_unwind(AssertUnwindSafe(run)).is_err() {
         reset_observer();
         let message = LAST_PANIC.take().unwrap_or_else(|| "The app hit an unexpected error.".to_string());
+        crate::release::survived();
         crate::testing::panicked(&message);
         if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
             platform.show_error(&message);

@@ -715,23 +715,40 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
-/// `languages` from the app's `uxide.toml`, and code that builds the app again
-/// when that file changes.
-fn app_languages() -> (Vec<String>, TokenStream2) {
+/// What the app should know of its `uxide.toml`: the `languages`, a call that
+/// hands over the rest, and code that builds the app again when that file
+/// changes.
+fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
     let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
     else {
-        return (Vec::new(), TokenStream2::new());
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new());
     };
     let Ok(source) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), TokenStream2::new());
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new());
     };
     let path = path.to_string_lossy();
+    let value = |key: &str, usual: &str| value_in(&source, key).unwrap_or_else(|| usual.to_string());
+    let (name, id, version) = (value("name", ""), value("id", ""), value("version", "1.0.0"));
+    let build = value("build", "1").parse::<u32>().unwrap_or(1);
     (
         languages_in(&source),
+        quote!(::uxide::set_app(#name, #id, #version, #build);),
         quote!(
             const _: &[u8] = ::core::include_bytes!(#path);
         ),
     )
+}
+
+/// A single value in the section `[app]`, without its quotes.
+fn value_in(source: &str, key: &str) -> Option<String> {
+    let app = source.split_once("[app]")?.1;
+    let mut lines = app.lines().take_while(|line| !line.trim_start().starts_with('['));
+    let value = lines.find_map(|line| line.split_once('=').filter(|(own, _)| own.trim() == key))?.1.trim();
+    match value.chars().next()? {
+        // Up to the same quote: a comment may follow.
+        quote @ ('"' | '\'') => value[1..].split(quote).next().map(str::to_string),
+        _ => value.split(['#', ' ']).next().map(str::to_string),
+    }
 }
 
 /// The strings of the list `languages` in the section `[app]`. The command
@@ -777,7 +794,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         );
         return syn::Error::new(name.span(), message).into_compile_error().into();
     }
-    let (languages, tracked) = app_languages();
+    let (languages, about, tracked) = app_config();
     let testing = testing();
     let tested = tested();
     let start_tests = testing.is_some().then(|| {
@@ -799,6 +816,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             #tracked
             #tested
             ::uxide::set_languages(&[#(#languages),*]);
+            #about
             #name();
             #start_tests
         }
@@ -925,7 +943,15 @@ fn is_test(function: &ItemFn) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::languages_in;
+    use super::{languages_in, value_in};
+
+    #[test]
+    fn a_value_is_found_without_its_quotes_and_comment() {
+        let source = "[app]\nname = \"It's # one\" # the name\nbuild = 12 # raised\n[run]\nid = \"no\"\n";
+        assert_eq!(value_in(source, "name").as_deref(), Some("It's # one"));
+        assert_eq!(value_in(source, "build").as_deref(), Some("12"));
+        assert_eq!(value_in(source, "id"), None);
+    }
 
     #[test]
     fn languages_are_found_in_the_section_of_the_app() {

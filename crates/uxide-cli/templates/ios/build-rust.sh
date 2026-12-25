@@ -17,7 +17,7 @@ if [ "${UXIDE_RUST_IS_BUILT:-}" = YES ]; then exit 0; fi
 
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
-  # The dynamic library is only for looking into it: in the static one the
+{{release_settings}}  # The dynamic library is only for looking into it: in the static one the
   # linker has not yet dropped what the app never calls. The app must not be
   # linked to it, so the Xcode project names the static one by its full path.
   cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release -- \

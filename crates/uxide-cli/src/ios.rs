@@ -194,6 +194,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("package", project.package.clone());
     values.insert("project_dir", project.dir.display().to_string());
     values.insert("target_dir", project.target_dir.display().to_string());
+    let settings = project.release_settings();
+    let settings = settings.iter().map(|(name, value)| format!("  export {name}={value}\n")).collect();
+    values.insert("release_settings", settings);
     values.extend(xcode::parts(&config.ios, config.app.assets.is_some()));
     project.copy_assets(&folder.join("assets"))?;
     if let Ok(lock) = std::fs::read(project.dir.join(PACKAGE_LOCK)) {
@@ -241,7 +244,14 @@ fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> b
 }
 
 /// Builds the app with Xcode. Returns whether it worked.
-fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination: &str, extra: &[&str]) -> bool {
+fn xcodebuild(
+    project: &Project,
+    folder: &Path,
+    configuration: &str,
+    destination: &str,
+    action: &str,
+    extra: &[&str],
+) -> bool {
     let mut build = Command::new("xcodebuild");
     build
         .current_dir(folder)
@@ -252,7 +262,7 @@ fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination
         .args(extra)
         .arg("UXIDE_RUST_IS_BUILT=YES")
         .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
-        .arg("build");
+        .arg(action);
     let built = without_noise(&mut build);
     if built
         && !project.config.ios.packages.is_empty()
@@ -264,7 +274,7 @@ fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination
     built
 }
 
-/// Runs Xcode without a complaint that it has about every project of this kind.
+/// Runs Xcode without the complaints that it has about every project of this kind.
 fn without_noise(command: &mut Command) -> bool {
     let Ok(mut xcode) = command.stderr(Stdio::piped()).spawn() else {
         println!("could not run xcodebuild");
@@ -272,7 +282,13 @@ fn without_noise(command: &mut Command) -> bool {
     };
     let messages = xcode.stderr.take().map(BufReader::new);
     for line in messages.into_iter().flat_map(|messages| messages.lines().map_while(Result::ok)) {
-        if !line.contains("IDERunDestination: Supported platforms") {
+        let noise = [
+            "IDERunDestination: Supported platforms",
+            "IDESchemeActionsInvocationRecord",
+            "/SDKExplicitPrecompiledModules/",
+            "Run script build phase 'Build Rust'",
+        ];
+        if !noise.iter().any(|noise| line.contains(noise)) {
             eprintln!("{line}");
         }
     }
@@ -283,7 +299,14 @@ pub fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<b
     ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(project)?;
     let built = compile(project, &folder, "iphonesimulator", "debug")
-        && xcodebuild(project, &folder, "Debug", &format!("platform=iOS Simulator,id={}", simulator.udid), &[]);
+        && xcodebuild(
+            project,
+            &folder,
+            "Debug",
+            &format!("platform=iOS Simulator,id={}", simulator.udid),
+            "build",
+            &[],
+        );
     if !built {
         println!("Build failed (see above).");
     }
@@ -456,21 +479,84 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
     }
 }
 
-/// `uxide build ios`: an optimized build for a device.
-pub fn build() -> Result<(), String> {
+/// Builds the archive, which holds the app and its symbols.
+fn archive(project: &Project) -> PathBuf {
+    project.generated("ios-build").join("App.xcarchive")
+}
+
+/// The app as one file, for the App Store.
+pub fn package(project: &Project) -> PathBuf {
+    project.generated("ios-build").join("export")
+}
+
+/// The options that let Xcode sign with a key of App Store Connect instead of
+/// an account that is signed in, as a CI needs it.
+fn api_key() -> Result<Vec<String>, String> {
+    let read = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
+    match (read("UXIDE_APPLE_KEY"), read("UXIDE_APPLE_KEY_ID"), read("UXIDE_APPLE_ISSUER")) {
+        (None, None, None) => Ok(Vec::new()),
+        (Some(key), Some(id), Some(issuer)) => {
+            let key = std::path::absolute(&key).map_err(|error| format!("could not find {key}: {error}"))?;
+            if !key.is_file() {
+                return Err(format!("UXIDE_APPLE_KEY names {}, which is not a file", key.display()));
+            }
+            let options = [
+                "-authenticationKeyPath",
+                &key.display().to_string(),
+                "-authenticationKeyID",
+                &id,
+                "-authenticationKeyIssuerID",
+                &issuer,
+            ];
+            Ok(options.map(str::to_string).to_vec())
+        }
+        _ => Err("a key of App Store Connect needs all of UXIDE_APPLE_KEY, UXIDE_APPLE_KEY_ID and UXIDE_APPLE_ISSUER"
+            .to_string()),
+    }
+}
+
+/// Keeps the names and lines of the code for `uxide symbolicate`.
+fn keep_symbols(project: &Project, from: &Path) -> Result<(), String> {
+    let app = &project.config.app;
+    let source = from.join("App.app.dSYM/Contents/Resources/DWARF/App");
+    if let Ok(contents) = std::fs::read(source) {
+        write_if_changed(&project.symbols(&app.version, app.build.into()).join("ios/App"), &contents)?;
+    }
+    Ok(())
+}
+
+/// `uxide build ios`: an optimized build for a device, or, as an archive, the
+/// signed file for the App Store.
+pub fn build(as_archive: bool) -> Result<(), String> {
     let project = Project::find()?;
+    let team = project.config.ios.team.as_deref();
+    let key = api_key()?;
+    if as_archive && team.is_none() {
+        return Err("the App Store takes only signed apps: set `team` under [ios] in uxide.toml, \
+                    see https://k18k.github.io/uxide/guide/ship.html#ios"
+            .to_string());
+    }
     ensure_target(DEVICE_TARGET)?;
     let folder = generate(&project)?;
     println!("Building for a device (release)…");
-    // Without a team the app cannot be signed; it still builds, for checking.
-    let extra: &[&str] = if project.config.ios.team.is_some() { &[] } else { &["CODE_SIGNING_ALLOWED=NO"] };
-    if !compile(&project, &folder, "iphoneos", "release")
-        || !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", extra)
-    {
+    if !compile(&project, &folder, "iphoneos", "release") {
         return Err("the build failed".to_string());
     }
-    let app = derived(&project).join("Build/Products/Release-iphoneos/App.app");
-    println!("Built {}", app.display());
+    // Without a team the app cannot be signed; it still builds, for checking.
+    let mut extra: Vec<&str> = Vec::new();
+    if team.is_none() {
+        extra.push("CODE_SIGNING_ALLOWED=NO");
+    }
+    let archive = archive(&project).display().to_string();
+    if as_archive {
+        extra.extend(["-archivePath", &archive, "-allowProvisioningUpdates"]);
+        extra.extend(key.iter().map(String::as_str));
+    }
+    let action = if as_archive { "archive" } else { "build" };
+    if !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", action, &extra) {
+        return Err("the build failed".to_string());
+    }
+    let products = derived(&project).join("Build/Products/Release-iphoneos");
     let is_used = |(name, contents): &&modules::Source| {
         std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
     };
@@ -485,10 +571,72 @@ pub fn build() -> Result<(), String> {
     for text in missing {
         println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
     }
-    if project.config.ios.team.is_none() {
+    if as_archive {
+        keep_symbols(&project, &Path::new(&archive).join("dSYMs"))?;
+        export(&project, "export")?;
+        println!("Built and signed for the App Store: {}", package(&project).display());
+        println!("`uxide submit ios` uploads it.");
+        return Ok(());
+    }
+    keep_symbols(&project, &products)?;
+    println!("Built {}", products.join("App.app").display());
+    if team.is_none() {
         println!("It is not signed: set `ios.team` in uxide.toml to sign it.");
     }
-    println!("To archive and upload it, open the project with `uxide open ios`.");
+    println!("For the App Store: `uxide build ios --archive`.");
+    Ok(())
+}
+
+/// Makes the file for the App Store out of the archive, or uploads it.
+fn export(project: &Project, destination: &str) -> Result<(), String> {
+    let team = project.config.ios.team.as_deref().unwrap_or_default();
+    let options = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n\
+         <key>method</key><string>app-store-connect</string>\n\
+         <key>destination</key><string>{destination}</string>\n\
+         <key>teamID</key><string>{}</string>\n\
+         <key>signingStyle</key><string>automatic</string>\n\
+         <key>manageAppVersionAndBuildNumber</key><false/>\n</dict></plist>\n",
+        xml(team)
+    );
+    let file = project.generated("ios-build").join("export.plist");
+    write_if_changed(&file, options.as_bytes())?;
+    let mut command = Command::new("xcodebuild");
+    command
+        .args(["-exportArchive", "-allowProvisioningUpdates", "-archivePath"])
+        .arg(archive(project))
+        .arg("-exportOptionsPlist")
+        .arg(&file)
+        .arg("-exportPath")
+        .arg(package(project))
+        .args(api_key()?);
+    if without_noise(&mut command) { Ok(()) } else { Err(format!("the {destination} failed (see above)")) }
+}
+
+/// `uxide submit ios`: uploads the archive to App Store Connect, where it
+/// appears in TestFlight.
+pub fn submit(project: &Project) -> Result<(), String> {
+    let info = archive(project).join("Info.plist");
+    let read = |key: &str| {
+        let place = format!("Print :ApplicationProperties:{key}");
+        output(Command::new("/usr/libexec/PlistBuddy").args(["-c", &place]).arg(&info))
+    };
+    let app = &project.config.app;
+    let (Ok(version), Ok(build)) = (read("CFBundleShortVersionString"), read("CFBundleVersion")) else {
+        return Err("there is no archive yet: run `uxide build ios --archive` first".to_string());
+    };
+    if (version.trim(), build.trim()) != (app.version.as_str(), app.build.to_string().as_str()) {
+        return Err(format!(
+            "the archive is version {} ({}), but uxide.toml says {} ({}): run `uxide build ios --archive` again",
+            version.trim(),
+            build.trim(),
+            app.version,
+            app.build
+        ));
+    }
+    println!("Uploading version {} ({}) to App Store Connect…", app.version, app.build);
+    export(project, "upload")?;
+    println!("Uploaded. Apple looks at it for some minutes, then it is in TestFlight.");
     Ok(())
 }
 

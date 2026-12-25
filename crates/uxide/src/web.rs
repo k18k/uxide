@@ -1271,6 +1271,7 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     std::panic::set_hook(Box::new(|info| {
         // A panic stops WebAssembly, so say why before it does.
         let message = info.to_string();
+        crate::release::panicked(&message);
         web_sys::console::error_1(&JsValue::from_str(&message));
         if let Some(window) = web_sys::window() {
             let _ = window.alert_with_message(&format!("Something went wrong\n\n{message}"));
@@ -1793,6 +1794,12 @@ impl Platform for Web {
         let clipboard = property(&property(&window, "navigator"), "clipboard");
         if let Ok(write) = property(&clipboard, "writeText").dyn_into::<js_sys::Function>() {
             let _ = write.call1(&clipboard, &JsValue::from_str(text));
+        }
+    }
+
+    fn reload(&self) {
+        if let Some(window) = web_sys::window() {
+            let _ = window.location().reload();
         }
     }
 

@@ -69,6 +69,7 @@ mod platform;
 mod prop;
 mod query;
 mod reactive;
+mod release;
 pub mod router;
 pub mod sheets;
 mod stored;
@@ -113,6 +114,11 @@ pub use query::{
     query_with, set_query_data,
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
+#[doc(hidden)]
+pub use release::set_app;
+pub use release::{
+    AppInfo, CrashReport, app_info, flag, flag_value, load_flags, on_crash_report, open_store, update_required,
+};
 pub use router::{Route, RouteValue, address, go, routes};
 pub use sheets::{Dismissed, Sheet, dismiss};
 pub use stored::{Stored, stored};
@@ -144,19 +150,20 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Access, Align, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType, Database, Date,
-        Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient, GuardedSecrets, Icon, Image, IntoProp,
-        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, Permission, PickedFile, Point,
-        Prop, QueryOptions, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape,
-        Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage,
-        WebView, Weight, after, alert, answer, app_active, app_state, asset, background, batch, cache_dir, component,
-        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, env, every, fetch_json,
-        fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
-        keyboard_visible, language, locale, main_thread, memo, mutation, native_module, open_app_settings,
-        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
-        query, query_async, query_data, query_options, query_with, read_asset, replace, routes, save_file,
-        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
-        socket, spawn, storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, use_context,
+        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType,
+        CrashReport, Database, Date, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient, GuardedSecrets,
+        Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications,
+        Permission, PickedFile, Point, Prop, QueryOptions, Request, Resource, Response, ReturnKey, Route, Row,
+        ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
+        TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer, app_active, app_info, app_state,
+        asset, background, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
+        element_ref, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, go, haptic,
+        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, language, load_flags, locale,
+        main_thread, memo, mutation, native_module, on_crash_report, open_app_settings, open_inspector, open_store,
+        open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query,
+        query_async, query_data, query_options, query_with, read_asset, replace, routes, save_file, scroll_handle,
+        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
+        storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context,
         ux, web_page, wide, window_size,
     };
 }
@@ -192,6 +199,7 @@ mod documentation {
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
         Permissions: "docs/src/guide/permissions.md",
+        AfterRelease: "docs/src/guide/after-release.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
         Database: "docs/src/guide/database.md",
@@ -2533,6 +2541,63 @@ mod tests {
         assert!(change.elements.iter().any(|element| element.starts_with("Text, ")));
         // What came with the change is a part of the tree.
         assert_eq!(find("many").parent, Some(view.id));
+    }
+
+    #[test]
+    fn a_file_on_a_server_turns_things_off_and_asks_for_an_update() {
+        let app = Headless::mount(|| {
+            crate::load_flags("https://example.com/app.json");
+            ux! {
+                View {
+                    if crate::flag("shop", true) { Text { "Shop" } }
+                    Text { text: || crate::flag_value("size", 10).to_string() }
+                    if crate::update_required() { Button { on_click: crate::open_store, "Update" } }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Shop", "10"]);
+        // Nonsense changes nothing.
+        app.respond("https://example.com/app.json", Ok((200, "<html>")));
+        assert_eq!(app.texts(), ["Shop", "10"]);
+        // Coming back soon does not ask again, later does.
+        app.set_active(false);
+        app.set_active(true);
+        assert!(app.pending_requests().is_empty());
+        app.set_active(false);
+        app.advance(11 * 60 * 1000);
+        app.set_active(true);
+        let file =
+            r#"{ "flags": { "shop": false, "size": 20 }, "minimum_build": 9, "store": { "headless": "https://x.y" } }"#;
+        app.respond("https://example.com/app.json", Ok((200, file)));
+        assert_eq!(app.texts(), ["20"]);
+        app.click("Update");
+        assert_eq!(app.opened_urls(), ["https://x.y"]);
+        assert!(app.stored("uxide.flags").is_some());
+    }
+
+    #[test]
+    fn the_next_start_hears_of_a_panic() {
+        let mount = |seen: Signal<Option<crate::CrashReport>>| {
+            Headless::mount(move || {
+                crate::on_crash_report(move |report| seen.set(Some(report)));
+                ux! { Button { on_click: || panic!("no such order"), "Break" } }
+            })
+        };
+        let first = mount(signal(None));
+        first.click("Break");
+        assert_eq!(first.errors().len(), 1);
+        let written = std::fs::read_to_string(crate::data_dir().unwrap().join("uxide-crash.json")).unwrap();
+
+        let _app = Headless::mount(|| "");
+        std::fs::write(crate::data_dir().unwrap().join("uxide-crash.json"), written).unwrap();
+        let seen = signal(None);
+        crate::on_crash_report(move |report| seen.set(Some(report)));
+        let report: crate::CrashReport = seen.get().expect("there was a panic");
+        assert!(report.message.contains("no such order") && report.message.contains("lib.rs"));
+        assert!(!report.ended, "the app went on");
+        assert_eq!((report.platform.as_str(), report.build), ("headless", 1));
+        // It is told once.
+        crate::on_crash_report(|_| panic!("again"));
     }
 
     #[test]

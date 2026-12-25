@@ -2,6 +2,7 @@
 //! opening Xcode, Android Studio or a web bundler.
 
 mod android;
+mod ci;
 mod doctor;
 mod icons;
 mod inspector;
@@ -9,6 +10,8 @@ mod ios;
 mod new;
 mod project;
 mod qr;
+mod submit;
+mod symbolicate;
 mod template;
 mod test;
 mod util;
@@ -26,6 +29,11 @@ Usage: uxide <command>
   new <folder>
         Create a new app. `new .` creates it in the current folder, for example
         in a fresh clone of an empty repository.
+        --ci github   with a workflow, as `ci` writes it
+
+  ci github
+        Write a workflow that tests every push, and signs and uploads the app
+        for every tag.
 
   run <platform> <platform>…   (or: run all)
         Run on several platforms at once, for example `run ios android web
@@ -67,6 +75,16 @@ Usage: uxide <command>
 
   build ios | android | web
         Make an optimized build to ship.
+        --archive   iOS: signed for the App Store
+        --bundle    Android: signed for Google Play
+
+  submit ios | android
+        Upload that build: to TestFlight, or to a track of Google Play.
+        --track <name>  Android: internal (the default), alpha, beta or
+                        production
+
+  symbolicate <file>
+        Name the functions and lines in the JSON of a `CrashReport`.
 
   doctor
         Check that everything the app's platforms need is installed, and say
@@ -114,6 +132,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut env = BTreeMap::new();
     let mut device = None;
     let mut only = None;
+    let (mut for_store, mut track, mut ci) = (None, None, None);
     let mut port = 9000;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -123,6 +142,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--no-open" => open = false,
             "--phone" => phone = true,
             "--inspect" => inspect = true,
+            "--archive" | "--bundle" => for_store = Some(argument.as_str()),
+            "--ci" => ci = Some(rest.next().ok_or("`--ci` needs the name of a host: `github`")?.as_str()),
+            "--track" => track = Some(rest.next().ok_or("`--track` needs a name, such as `internal`")?.as_str()),
             "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
             "--env" => {
                 let pair = rest.next().and_then(|pair| pair.split_once('='));
@@ -183,13 +205,19 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let _ = project::ENV.set(env);
 
     match words.as_slice() {
-        ["new", folder] => new::run(folder),
+        ["new", folder] => {
+            new::run(folder)?;
+            ci.map_or(Ok(()), |host| ci::write(host, std::path::Path::new(folder), None))
+        }
+        ["ci", host] => ci::run(host),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
         ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "web"] => web::run(watch, port, open, phone),
-        ["build", "ios"] => ios::build(),
-        ["build", "android"] => android::build(),
+        ["build", "ios"] => ios::build(for_store == Some("--archive")),
+        ["build", "android"] => android::build(for_store == Some("--bundle")),
+        ["submit", platform] => submit::run(platform, track),
+        ["symbolicate", report] => symbolicate::run(report),
         ["build", "web"] => web::build(),
         ["test"] => {
             Err("say where: `uxide test ios`, `android`, `web` or `all`. `cargo test` needs no device.".to_string())

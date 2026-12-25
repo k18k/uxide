@@ -69,6 +69,11 @@ pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
     Ok(newest.join("toolchains/llvm/prebuilt").join(host).join("bin"))
 }
 
+/// The NDK's tool that finds the line of an address.
+pub fn symbolizer() -> Result<PathBuf, String> {
+    Ok(ndk_tools(&sdk()?)?.join("llvm-symbolizer"))
+}
+
 fn adb(sdk: &Path) -> Command {
     Command::new(sdk.join("platform-tools/adb"))
 }
@@ -134,6 +139,21 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .map(|dependency| format!("    implementation(\"{dependency}\")\n"))
             .collect(),
     );
+    let signing = config.android.signing.as_ref();
+    // The passwords are read during the build and are written nowhere.
+    let key = signing.map(|signing| {
+        let text = |text: &str| text.replace('\\', "\\\\").replace('"', "\\\"").replace('$', "\\$");
+        let keystore = text(&project.dir.join(&signing.keystore).display().to_string());
+        format!(
+            "    signingConfigs {{\n        create(\"release\") {{\n            storeFile = file(\"{keystore}\")\n            \
+             storePassword = System.getenv(\"UXIDE_KEYSTORE_PASSWORD\")\n            keyAlias = \"{}\"\n            \
+             keyPassword = System.getenv(\"UXIDE_KEY_PASSWORD\") ?: storePassword\n        }}\n    }}\n\n",
+            text(&signing.alias)
+        )
+    });
+    values.insert("android_signing", key.unwrap_or_default());
+    let uses_key = signing.map(|_| "            signingConfig = signingConfigs.getByName(\"release\")\n".to_string());
+    values.insert("android_release", uses_key.unwrap_or_default());
     let internet = "android.permission.INTERNET".to_string();
     let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
     let asked = asked_for(&compiled).filter(|_| is_used("Access.kt"));
@@ -261,7 +281,7 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
             .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", abi.triple])
             .env(variable, &linker);
         if release {
-            build.arg("--release");
+            build.arg("--release").envs(project.release_settings());
         }
         build.envs(project.build_env());
         if !succeeds(&mut build) {
@@ -269,11 +289,25 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
         }
         let profile = if release { "release" } else { "debug" };
         let library = project.target_dir.join(abi.triple).join(profile).join(format!("lib{}.so", project.lib));
+        let packed = packed_library(folder, abi);
+        let library = if release { split_symbols(project, tools, abi, &library)? } else { library };
         let contents =
             std::fs::read(&library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
-        write_if_changed(&packed_library(folder, abi), &contents)?;
+        write_if_changed(&packed, &contents)?;
     }
     Ok(true)
+}
+
+/// Keeps the library with the names and lines of the code, and returns one
+/// without them for the app.
+fn split_symbols(project: &Project, tools: &Path, abi: &Abi, library: &Path) -> Result<PathBuf, String> {
+    let app = &project.config.app;
+    let kept = project.symbols(&app.version, app.build.into()).join("android").join(format!("{}.so", abi.name));
+    let contents = std::fs::read(library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
+    write_if_changed(&kept, &contents)?;
+    let small = library.with_extension("small.so");
+    output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&small).arg(library))?;
+    Ok(small)
 }
 
 fn gradle(folder: &Path, sdk: &Path, task: &str) -> bool {
@@ -458,26 +492,66 @@ pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
     }
 }
 
-/// `uxide build android`: an optimized build for every phone architecture.
-pub fn build() -> Result<(), String> {
+/// Every phone, and the emulators on Intel computers.
+const RELEASE_ABIS: [Abi; 3] = [ARM64, ARM32, X86_64];
+
+/// Where a signed bundle is after a build.
+pub fn bundle(project: &Project) -> PathBuf {
+    project.generated("android").join("app/build/outputs/bundle/release/app-release.aab")
+}
+
+/// Checks the key before anything is compiled.
+fn check_signing(project: &Project) -> Result<(), String> {
+    let Some(signing) = &project.config.android.signing else {
+        return Ok(());
+    };
+    let keystore = project.dir.join(&signing.keystore);
+    if !keystore.is_file() {
+        return Err(format!("the keystore {} is not there", keystore.display()));
+    }
+    if std::env::var_os("UXIDE_KEYSTORE_PASSWORD").is_none() {
+        return Err("the password of the keystore is not known: set UXIDE_KEYSTORE_PASSWORD".to_string());
+    }
+    Ok(())
+}
+
+/// `uxide build android`: an optimized build for every phone architecture, as an
+/// APK, or as the bundle that Google Play wants.
+pub fn build(as_bundle: bool) -> Result<(), String> {
     let project = Project::find()?;
+    let is_signed = project.config.android.signing.is_some();
+    check_signing(&project)?;
+    if as_bundle && !is_signed {
+        return Err("Google Play takes only signed bundles: name your key under [android.signing] in uxide.toml, \
+                    see https://k18k.github.io/uxide/guide/ship.html#android"
+            .to_string());
+    }
     let sdk = sdk()?;
     let tools = ndk_tools(&sdk)?;
-    let abis = [ARM64, ARM32, X86_64];
     println!("Building for Android (release)…");
-    if !compile(&project, &tools, &abis, true)? {
+    if !compile(&project, &tools, &RELEASE_ABIS, true)? {
         return Err("the build failed".to_string());
     }
-    let folder = generate(&project, &sdk, &abis)?;
-    if !gradle(&folder, &sdk, ":app:assembleRelease") {
+    let folder = generate(&project, &sdk, &RELEASE_ABIS)?;
+    if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
-    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&compiled(&folder, &abis))) {
+    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&compiled(&folder, &RELEASE_ABIS))) {
         println!("Not used by the app, so not in it: {names}");
     }
-    println!("Built {}", folder.join("app/build/outputs/apk/release/app-release-unsigned.apk").display());
-    println!("It is not signed yet: sign it with your upload key before publishing.");
-    println!("To do that in Android Studio, open the project with `uxide open android`.");
+    if as_bundle {
+        // For `uxide submit`, which must not send an old one.
+        write_if_changed(&bundle(&project).with_extension("build"), project.config.app.build.to_string().as_bytes())?;
+        println!("Built and signed {}", bundle(&project).display());
+        println!("`uxide submit android` uploads it to Google Play.");
+        return Ok(());
+    }
+    let name = if is_signed { "app-release.apk" } else { "app-release-unsigned.apk" };
+    println!("Built {}", folder.join("app/build/outputs/apk/release").join(name).display());
+    if !is_signed {
+        println!("It is not signed: name your key under [android.signing] in uxide.toml.");
+    }
+    println!("For Google Play make a bundle: `uxide build android --bundle`.");
     Ok(())
 }
 
@@ -485,7 +559,11 @@ pub fn build() -> Result<(), String> {
 pub fn open() -> Result<(), String> {
     let project = Project::find()?;
     let sdk = sdk()?;
-    let folder = generate(&project, &sdk, &[local_abi()])?;
+    // With the code for every phone, since a release may be made from there.
+    if !compile(&project, &ndk_tools(&sdk)?, &RELEASE_ABIS, true)? {
+        return Err("the build failed".to_string());
+    }
+    let folder = generate(&project, &sdk, &RELEASE_ABIS)?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").args(["-a", "Android Studio"]).arg(&folder)).map(|_| ())

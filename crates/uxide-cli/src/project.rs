@@ -197,6 +197,18 @@ pub struct Android {
     /// Extra XML for `<application>` in the manifest.
     #[serde(default)]
     pub manifest: String,
+    /// The key that signs a release.
+    pub signing: Option<Signing>,
+}
+
+/// `[android.signing]` in `uxide.toml`. The passwords stay out of the file.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Signing {
+    /// The file with the key, relative to `uxide.toml`.
+    pub keystore: PathBuf,
+    /// The name of the key in it.
+    pub alias: String,
 }
 
 fn yes() -> bool {
@@ -259,6 +271,7 @@ impl Default for Android {
             dependencies: Vec::new(),
             internet: true,
             manifest: String::new(),
+            signing: None,
         }
     }
 }
@@ -424,6 +437,25 @@ impl Project {
     /// What the compiler is told about this kind of build.
     pub fn build_env(&self) -> Option<(&'static str, &'static str)> {
         self.is_test.then_some(("UXIDE_TESTS", "1"))
+    }
+
+    /// Where the names and lines of a release are kept, for `uxide symbolicate`.
+    pub fn symbols(&self, version: &str, build: u64) -> PathBuf {
+        self.generated("symbols").join(format!("{version}-{build}"))
+    }
+
+    /// The settings of a release build that make crash reports readable, unless
+    /// the app has its own.
+    pub fn release_settings(&self) -> Vec<(&'static str, &'static str)> {
+        let manifest = std::fs::read_to_string(self.workspace_root.join("Cargo.toml")).unwrap_or_default();
+        let manifest: toml::Table = manifest.parse().unwrap_or_default();
+        let own = manifest.get("profile").and_then(|profile| profile.get("release"));
+        let settings = [
+            ("debug", "CARGO_PROFILE_RELEASE_DEBUG", "line-tables-only"),
+            ("strip", "CARGO_PROFILE_RELEASE_STRIP", "none"),
+        ];
+        let is_free = |name: &str| own.and_then(|own| own.get(name)).is_none();
+        settings.into_iter().filter(|(name, ..)| is_free(name)).map(|(_, variable, value)| (variable, value)).collect()
     }
 
     /// Stops a command for a platform the app is not for.

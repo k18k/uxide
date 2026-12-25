@@ -116,6 +116,7 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `permissions` | none | Permissions for the manifest |
 | `dependencies` | none | Extra Gradle dependencies |
 | `internet` | `true` | `false` leaves out the permission for the network, so an app that works offline can prove it |
+| `[android.signing]` | | `keystore`, a file, and `alias`: the key for [releases](../guide/ship.md#android). The passwords come from the environment. |
 | `manifest` | none | XML for `<application>` in the manifest, such as a `<provider>` or a `<service>` |
 
 ## [web]

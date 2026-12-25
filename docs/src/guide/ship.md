@@ -13,26 +13,43 @@ The command prints a folder with a static site, and how large the code is. It bu
 ## iOS
 
 ```bash
-uxide build ios
+uxide build ios --archive    # signed for the App Store
+uxide submit ios             # uploads it to TestFlight
 ```
 
-This makes a release build for a device. It is signed if `team` is set under `[ios]`. To archive and upload the app, open the project in Xcode:
+Set `team` under `[ios]` to the id of your team in the [Apple Developer Program](https://developer.apple.com/programs/), and create the app in App Store Connect once. Xcode signs with the account that is signed in there. Without one, as in a [CI](ci.md), it uses a key of the App Store Connect API:
 
-```bash
-uxide open ios
-```
+| Variable | |
+|---|---|
+| `UXIDE_APPLE_KEY` | The path of the `.p8` file |
+| `UXIDE_APPLE_KEY_ID`, `UXIDE_APPLE_ISSUER` | The id of the key and of its issuer |
+
+`uxide build ios` alone makes a release build for looking at it, also without a team. `uxide open ios` opens the project in Xcode for everything else.
 
 ## Android
 
-```bash
-uxide build android
+```toml
+[android.signing]
+keystore = "release.jks"     # out of the repository
+alias = "upload"
 ```
 
-This makes an unsigned APK for three processor types. Google Play wants a signed app bundle for new apps: open the project in Android Studio and use Build > Generate Signed App Bundle.
-
 ```bash
-uxide open android
+uxide build android --bundle    # a signed bundle for Google Play
+uxide submit android            # to the internal track; --track production
 ```
+
+[Make a key](ci.md#keys-for-google-play) once, and never lose it. The passwords come from the environment, and nothing writes them down:
+
+| Variable | |
+|---|---|
+| `UXIDE_KEYSTORE_PASSWORD` | The password of the file |
+| `UXIDE_KEY_PASSWORD` | That of the key, if it is another one |
+| `UXIDE_GOOGLE_ACCOUNT` | The path of the JSON file of a [service account](ci.md#keys-for-google-play), for `submit` |
+
+`uxide build android` alone makes an APK for three processor types, signed if there is a key. The first bundle of a new app has to be uploaded by hand in the Play Console.
+
+Every upload needs a higher `build`. `uxide submit` says so before it uploads anything.
 
 ## Only what the app uses
 
@@ -49,4 +66,5 @@ Your own files in `ios/`, `android/` and `web/`, and those of a crate you add, a
 ## Good to know
 
 - The generated projects are written again on every run. Keep lasting changes in `uxide.toml`, not in Xcode or Android Studio.
-- Uploading to the App Store and Google Play has not been tried with Uxide yet. If you do it, [tell us how it went](https://github.com/k18k/uxide/issues).
+- Uploading has not been tried with the real stores yet, for lack of accounts. If you do it, [tell us how it went](https://github.com/k18k/uxide/issues).
+- After the release: [a bug is live, what now?](after-release.md)

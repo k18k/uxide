@@ -517,6 +517,7 @@ impl Headless {
     /// Runs `component` once and mounts what it returns.
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
         crate::permissions::forget();
+        crate::release::forget();
         let state = Rc::new(State::default());
         *state.me.borrow_mut() = Rc::downgrade(&state);
         set_platform(state.clone());

@@ -1,0 +1,110 @@
+# Made by `uxide ci github`. It is yours: change what you like.
+#
+# Every push is tested. A tag such as v1.2.0 builds the app, signs it and uploads
+# it to the stores. What that needs is explained at
+# https://k18k.github.io/uxide/guide/ci.html
+name: App
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # The command in the version that the app uses.
+  UXIDE_VERSION: "{{version}}"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/uxide
+            ~/.cargo/registry
+            ~/.uxide
+            target
+          key: test-${{ env.UXIDE_VERSION }}-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: test-${{ env.UXIDE_VERSION }}-
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: command -v uxide || cargo install uxide-cli --locked --version "$UXIDE_VERSION"
+      - run: uxide check
+      # The tests in `#[uxide::tests]` once more, in a real browser.
+      - run: "! grep -rq 'uxide::tests' src || uxide test web"
+
+  android:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: ubuntu-latest
+    environment: stores
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo install uxide-cli --locked --version "$UXIDE_VERSION"
+      - name: Write the keys to files
+        run: |
+          printf '%s' "$KEYSTORE" | base64 --decode > "{{keystore}}"
+          printf '%s' "$ACCOUNT" > "$RUNNER_TEMP/google.json"
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ACCOUNT: ${{ secrets.GOOGLE_ACCOUNT }}
+      - run: uxide build android --bundle
+        env:
+          UXIDE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - run: uxide submit android --track internal
+        env:
+          UXIDE_GOOGLE_ACCOUNT: ${{ runner.temp }}/google.json
+      # Needed to read crash reports: `uxide symbolicate`.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-android
+          path: target/uxide/*/symbols
+          retention-days: 90
+
+  ios:
+    if: github.ref_type == 'tag'
+    needs: test
+    runs-on: macos-latest
+    environment: stores
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo install uxide-cli --locked --version "$UXIDE_VERSION"
+      - name: Write the key to a file
+        run: printf '%s' "$KEY" > "$RUNNER_TEMP/apple.p8"
+        env:
+          KEY: ${{ secrets.APPLE_KEY }}
+      - run: uxide build ios --archive && uxide submit ios
+        env:
+          UXIDE_APPLE_KEY: ${{ runner.temp }}/apple.p8
+          UXIDE_APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          UXIDE_APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: symbols-ios
+          path: target/uxide/*/symbols
+          retention-days: 90

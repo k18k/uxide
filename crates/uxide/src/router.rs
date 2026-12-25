@@ -40,6 +40,7 @@
 use std::cell::{OnceCell, RefCell};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Mutex;
 
 use crate::context::Context;
 use crate::platform::platform;
@@ -270,9 +271,19 @@ pub(crate) fn reset() {
     address_signal().set(String::new());
 }
 
+/// The address for a crash report, which must not borrow anything.
+static LAST_ADDRESS: Mutex<String> = Mutex::new(String::new());
+
+pub(crate) fn last_address() -> String {
+    LAST_ADDRESS.try_lock().map(|address| address.clone()).unwrap_or_default()
+}
+
 /// Tells whoever shows the address that it may be another one.
 fn changed() {
     let (place, paused) = ROUTER.with_borrow(|router| (router.place(), router.paused > 0));
+    if let Ok(mut last) = LAST_ADDRESS.lock() {
+        last.clone_from(&place.address);
+    }
     if address_signal().get_untracked() != place.address {
         address_signal().set(place.address.clone());
     }

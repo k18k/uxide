@@ -30,6 +30,9 @@ New:
 - `disabled` for containers with `on_click`, and `selectable` for a `Text`.
 - `stored` makes a value that is not `Copy` usable in several branches and handlers.
 - `Response::header`, and `timestamp()` for the time of day on every platform. Code that builds a `Response` itself uses `Response::new` now.
+- `uxide build ios --archive`, `uxide build android --bundle` and `uxide submit` sign the app and upload it, without Xcode or Android Studio. `uxide ci github` writes a workflow that does it for every tag.
+- `on_crash_report` hands over what went wrong the last time, and `uxide symbolicate` names the functions and lines. Release builds for phones are smaller, because the names are kept next to them.
+- `load_flags`, `flag`, `flag_value`, `update_required` and `open_store` turn things off, or ask for an update, with a file on any server. `app_info()` has the version and the build.
 - `uxide run --inspect` shows the elements and signals of the running app in your browser: point at an element to see where it comes from and what it follows, and read what has changed why.
 - `uxide test ios android web` runs the tests in a module with `#[uxide::tests]` on real views, with real touches; `cargo test` runs the same tests without a device.
 - `WebView` shows a page from the network, from a text or from the app, and talks with it.
