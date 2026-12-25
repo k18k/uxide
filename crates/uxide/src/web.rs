@@ -134,6 +134,10 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-badge:empty { display: none; }
 .uxide-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.4); display: flex;
   flex-direction: column; justify-content: flex-end; z-index: 10; }
+/* A sheet is as tall as its content, so what scrolls in it starts from its own
+   height and shrinks, instead of sharing out a height that is not there. */
+:is(.uxide-sheet, .uxide-sheet :not(.uxide-row)) > :is(.uxide-fill, .uxide-col:has(.uxide-fill),
+  .uxide-row:has(.uxide-fill), .uxide-layers:has(.uxide-fill)) { flex-basis: auto; }
 .uxide-sheet { background: var(--background); border-radius: 16px 16px 0 0; max-height: 85%;
   display: flex; flex-direction: column; overflow-y: auto; padding-top: 8px; }
 /* Where there is room (`uxide::wide`), tabs move to the side and a sheet
@@ -1317,6 +1321,7 @@ fn build_element(node: &Node) -> HtmlElement {
             let (target, keyed) = (region.clone(), keyed.clone());
             let mut shown = KeyedRows::default();
             effect(move || {
+                let focused = document().active_element().filter(|focused| target.contains(Some(focused)));
                 keyed.update(
                     &mut shown,
                     build,
@@ -1326,6 +1331,13 @@ fn build_element(node: &Node) -> HtmlElement {
                         let _ = target.insert_before(row, next.as_deref());
                     },
                 );
+                // A browser takes the focus from a field that moves with its row.
+                if let Some(field) = focused.and_then(|focused| focused.dyn_into::<HtmlElement>().ok())
+                    && target.contains(Some(&field))
+                    && document().active_element().as_ref() != Some(&field)
+                {
+                    let _ = field.focus();
+                }
             });
             region
         }

@@ -780,9 +780,17 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
             child.gap = gap
             child.align = align
         }
-        (child.parent as? ViewGroup)?.removeView(child)
-        addView(child, nextPosition, paramsFor(child))
+        val position = nextPosition
         nextPosition = -1
+        if (child.parent === this) {
+            // Moved without leaving the window, so a text field keeps its focus and keyboard.
+            detachViewFromParent(child)
+            attachViewToParent(child, position, paramsFor(child))
+            requestLayout()
+            invalidate()
+        } else {
+            addView(child, position, paramsFor(child))
+        }
         refit()
     }
 

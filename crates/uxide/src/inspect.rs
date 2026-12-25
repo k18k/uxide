@@ -50,6 +50,7 @@ fn panel() -> Node {
         |info| {
             let times = if info.changes == 1 { "once" } else { "times" };
             let count = if info.changes == 1 { String::new() } else { format!("{} ", info.changes) };
+            let readers = if info.readers == 1 { "reader" } else { "readers" };
             let mut value = info.value;
             if value.chars().count() > 200 {
                 value = value.chars().take(200).chain("…".chars()).collect();
@@ -57,7 +58,7 @@ fn panel() -> Node {
             let row = View::new().gap(2).child(Text::new().text(format!("{} = {value}", info.name)).bold(true)).child(
                 Text::new()
                     .text(format!(
-                        "{}, {} · changed {count}{times} · {} readers",
+                        "{}, {} · changed {count}{times} · {} {readers}",
                         info.component, info.place, info.readers
                     ))
                     .font_size(13)
