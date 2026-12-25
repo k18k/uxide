@@ -1,6 +1,6 @@
 # What the files of this module need, by their names.
 [ios.info]
-"UxideCamera.swift" = "NSCameraUsageDescription"
+"UxideCamera.swift" = ["NSCameraUsageDescription"]
 
 [android.manifest]
 "Camera.kt" = '''

@@ -1,0 +1,6 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideCalls.swift" = ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"]
+
+[android.permissions]
+"Calls.kt" = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]

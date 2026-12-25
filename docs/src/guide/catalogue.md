@@ -2,25 +2,9 @@
 
 These crates bring Swift, Kotlin and JavaScript along, with the permissions they need. An app only adds them with `cargo add`; there is no project file to change.
 
-## From this project
+Everything that Uxide itself offers is in `uxide`, with one version and nothing to add: [photos, files, secrets and notifications](files.md), [permissions and Face ID](permissions.md), [location, contacts and calls](location.md), [a database](database.md), [dates](dates.md), [web pages](web-view.md), [WebSockets and downloads](network.md), [drawings](canvas.md). An app contains the native code of these only if it calls them. Crates are for what other people write.
 
-| Crate | What it does | iOS | Android | Web |
-|---|---|---|---|---|
-| [`uxide-location`](https://github.com/k18k/uxide/tree/main/modules/uxide-location) | Where the user is, once or while they move | ✓ | ✓ | ✓ |
-| [`uxide-contacts`](https://github.com/k18k/uxide/tree/main/modules/uxide-contacts) | Lets the user choose a phone number or an e-mail address, without a permission | ✓ | ✓ | – |
-| [`uxide-calls`](https://github.com/k18k/uxide/tree/main/modules/uxide-calls) | Voice and video calls between two people (WebRTC) | ✓ | ✓ | ✓ |
-
-They are not on crates.io yet. Until then take them from the repository, together with Uxide itself, since both must be the same:
-
-```toml
-[dependencies]
-uxide = { git = "https://github.com/k18k/uxide" }
-uxide-location = { git = "https://github.com/k18k/uxide" }
-```
-
-Where a crate does nothing, as in the last column, the compiler asks for a [fallback](modules.md#platforms-without-the-module) before the app runs.
-
-Much of what needs a package elsewhere is in Uxide itself: [photos, files, secrets and notifications](files.md), [permissions and Face ID](permissions.md), [a database](database.md), [dates](dates.md), [web pages](web-view.md), [WebSockets and downloads](network.md), [drawings](canvas.md). It is built into an app only if the app uses it.
+None are listed here yet. [crates.io](https://crates.io/search?q=uxide) may know more. Where a crate does nothing on one of your platforms, the compiler asks for a [fallback](modules.md#platforms-without-the-module) before the app runs.
 
 ## Make one
 

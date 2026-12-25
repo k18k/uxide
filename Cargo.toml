@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/uxide-macros", "crates/uxide-cli", "examples/*", "modules/uxide-*"]
+members = ["crates/uxide-macros", "crates/uxide-cli", "examples/*"]
 
 [workspace.package]
 version = "0.1.2"
@@ -22,7 +22,7 @@ description = "Build iOS, Android and web apps from one Rust codebase, with nati
 readme = "README.md"
 # The native half of the modules goes into the package: the command takes it from
 # there, in the version that the app uses.
-include = ["/crates/uxide/src", "/modules/*/mod.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "!/modules/uxide-*", "/LICENSE-*"]
+include = ["/crates/uxide/src", "/modules/*/mod.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "/LICENSE-*"]
 categories = ["gui", "wasm"]
 keywords = ["mobile", "ios", "android", "ui", "framework"]
 

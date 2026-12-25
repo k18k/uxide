@@ -1,3 +1,4 @@
+// For: UxideLocation
 import CoreLocation
 import UIKit
 
@@ -10,6 +11,10 @@ final class UxideLocation: NSObject {
     @objc func follow(_ call: UxideCall) { watch(call, once: false) }
 
     private func watch(_ call: UxideCall, once: Bool) {
+        // Without the text iOS asks nothing and never answers.
+        guard Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription") != nil else {
+            return call.fail("say why the app wants the location, with NSLocationWhenInUseUsageDescription under [ios.info] in uxide.toml")
+        }
         let watcher = Watcher(call, once: once) { [weak self] in self?.watchers.remove($0) }
         watchers.insert(watcher)
         call.onCancel { watcher.stop() }

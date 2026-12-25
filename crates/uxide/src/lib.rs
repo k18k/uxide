@@ -83,8 +83,12 @@ mod window;
 // of those that it calls.
 #[path = "../../../modules/biometrics/mod.rs"]
 pub mod biometrics;
+#[path = "../../../modules/calls/mod.rs"]
+pub mod calls;
 #[path = "../../../modules/camera/mod.rs"]
 pub mod camera;
+#[path = "../../../modules/contacts/mod.rs"]
+pub mod contacts;
 #[path = "../../../modules/crashes/mod.rs"]
 pub mod crashes;
 #[path = "../../../modules/database/mod.rs"]
@@ -99,6 +103,8 @@ pub mod files;
 pub mod format;
 #[path = "../../../modules/inspect/mod.rs"]
 pub mod inspect;
+#[path = "../../../modules/location/mod.rs"]
+pub mod location;
 #[path = "../../../modules/notifications/mod.rs"]
 pub mod notifications;
 #[path = "../../../modules/permissions/mod.rs"]
@@ -243,6 +249,7 @@ mod documentation {
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
         Permissions: "docs/src/guide/permissions.md",
+        Location: "docs/src/guide/location.md",
         AfterRelease: "docs/src/guide/after-release.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",

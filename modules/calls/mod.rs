@@ -1,41 +1,86 @@
-#![doc = include_str!("../README.md")]
+//! Voice and video calls between two people, over WebRTC.
+//!
+//! ```
+//! use uxide::calls::{Call, CallPicture, IceServer, Media};
+//! use uxide::prelude::*;
+//!
+//! #[component]
+//! fn Talk(to: String) -> impl IntoView {
+//!     let chat = socket_text("wss://chat.example.com", |_| {});
+//!     let call = Call::new([IceServer::new("stun:stun.example.com")], move |signal| {
+//!         chat.send(&(to.clone(), signal)); // your own way to the other side
+//!     });
+//!     ux! {
+//!         View {
+//!             grow: 1,
+//!             CallPicture { call }
+//!             Text { text: move || format!("{:?}", call.state()) }
+//!             Button { on_click: move || call.start(Media::Video), "Call" }
+//!             Button { on_click: move || call.hang_up(), "Hang up" }
+//!         }
+//!     }
+//! }
+//! ```
+//!
+//! The app carries the signals; the pictures and voices go straight from one
+//! device to the other.
 
 use std::rc::Rc;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
-use uxide::WebPage;
-use uxide::prelude::*;
+use uxide_macros::{component, ux};
+
+use crate::reactive::{Signal, signal};
+use crate::view::IntoView;
+use crate::web_view::{WebPage, web_page};
 
 /// A server that helps two devices to find each other.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct IceServer {
-    urls: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    username: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    credential: Option<String>,
+    url: String,
+    /// The name and the password.
+    login: Option<(String, String)>,
 }
 
 impl IceServer {
     /// A STUN server, such as `stun:stun.example.com`: it tells a device its
     /// address in the internet.
     pub fn new(url: impl Into<String>) -> Self {
-        IceServer { urls: url.into(), username: None, credential: None }
+        IceServer { url: url.into(), login: None }
     }
 
     /// A TURN server, such as `turn:turn.example.com`: it carries the call where
     /// the two networks do not let them meet.
     pub fn with_login(url: impl Into<String>, name: impl Into<String>, password: impl Into<String>) -> Self {
-        IceServer { urls: url.into(), username: Some(name.into()), credential: Some(password.into()) }
+        IceServer { url: url.into(), login: Some((name.into(), password.into())) }
+    }
+
+    /// As a browser wants it.
+    fn value(&self) -> Value {
+        match &self.login {
+            Some((name, password)) => json!({ "urls": self.url, "username": name, "credential": password }),
+            None => json!({ "urls": self.url }),
+        }
     }
 }
 
 /// A message for the other side of the call. The app carries it there, by
 /// whatever way the two already talk; what is in it does not matter to the app.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(transparent)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CallSignal(Value);
+
+impl Serialize for CallSignal {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for CallSignal {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Value::deserialize(deserializer).map(CallSignal)
+    }
+}
 
 impl CallSignal {
     /// Whether somebody calls. Answer with [`Call::answer`], or refuse with
@@ -75,7 +120,7 @@ pub enum CallState {
     Ended(Ended),
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Ended {
     HungUp,
     ByOther,
@@ -84,9 +129,27 @@ pub enum Ended {
     Failed(String),
 }
 
+impl Ended {
+    fn value(&self) -> Value {
+        match self {
+            Ended::Failed(reason) => json!({ "Failed": reason }),
+            simple => json!(format!("{simple:?}")),
+        }
+    }
+
+    fn from_value(value: &Value) -> Option<Ended> {
+        Some(match value.as_str() {
+            Some("HungUp") => Ended::HungUp,
+            Some("ByOther") => Ended::ByOther,
+            Some("Lost") => Ended::Lost,
+            _ => Ended::Failed(value["Failed"].as_str()?.to_string()),
+        })
+    }
+}
+
 /// What the page that makes the call says. Tests play it, with
 /// `app.web_message(&PageEvent::Ready.text())`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PageEvent {
     Ready,
     Signal(CallSignal),
@@ -96,7 +159,32 @@ pub enum PageEvent {
 
 impl PageEvent {
     pub fn text(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
+        match self {
+            PageEvent::Ready => json!("Ready"),
+            PageEvent::Signal(signal) => json!({ "Signal": signal }),
+            PageEvent::Connected { microphone, camera } => {
+                json!({ "Connected": { "microphone": microphone, "camera": camera } })
+            }
+            PageEvent::Ended(reason) => json!({ "Ended": reason.value() }),
+        }
+        .to_string()
+    }
+
+    fn from_text(text: &str) -> Option<PageEvent> {
+        let value: Value = serde_json::from_str(text).ok()?;
+        if value == "Ready" {
+            return Some(PageEvent::Ready);
+        }
+        let (name, value) = value.as_object()?.iter().next()?;
+        match name.as_str() {
+            "Signal" => Some(PageEvent::Signal(CallSignal(value.clone()))),
+            "Connected" => {
+                let has = |device: &str| value[device] == true;
+                Some(PageEvent::Connected { microphone: has("microphone"), camera: has("camera") })
+            }
+            "Ended" => Ended::from_value(value).map(PageEvent::Ended),
+            _ => None,
+        }
     }
 }
 
@@ -135,17 +223,21 @@ impl Call {
         self.state.get()
     }
 
+    fn servers(&self) -> Vec<Value> {
+        self.servers.get_untracked().iter().map(IceServer::value).collect()
+    }
+
     /// Calls the other side.
     pub fn start(&self, media: Media) {
         self.state.set(CallState::Connecting);
-        self.tell(json!({ "start": { "servers": self.servers.get_untracked(), "video": media == Media::Video } }));
+        self.tell(json!({ "start": { "servers": self.servers(), "video": media == Media::Video } }));
     }
 
     /// Takes the call that a signal with [`is_offer`](CallSignal::is_offer) is about.
     pub fn answer(&self, offer: CallSignal, media: Media) {
         self.state.set(CallState::Connecting);
         let video = media == Media::Video;
-        self.tell(json!({ "answer": { "servers": self.servers.get_untracked(), "video": video, "offer": offer } }));
+        self.tell(json!({ "answer": { "servers": self.servers(), "video": video, "offer": offer } }));
     }
 
     /// Tells a caller that nobody answers.
@@ -184,19 +276,19 @@ impl Call {
     }
 
     fn hear(&self, text: &str) {
-        match serde_json::from_str(text) {
-            Ok(PageEvent::Ready) => {
+        match PageEvent::from_text(text) {
+            Some(PageEvent::Ready) => {
                 self.ready.set(true);
                 let waiting = self.waiting.get_untracked();
                 self.waiting.set(Vec::new());
                 waiting.iter().for_each(|message| self.page.post(message));
             }
-            Ok(PageEvent::Signal(signal)) => self.send(signal),
-            Ok(PageEvent::Connected { microphone, camera }) => {
+            Some(PageEvent::Signal(signal)) => self.send(signal),
+            Some(PageEvent::Connected { microphone, camera }) => {
                 self.state.set(CallState::Connected { microphone, camera });
             }
-            Ok(PageEvent::Ended(reason)) => self.state.set(CallState::Ended(reason)),
-            Err(_) => {}
+            Some(PageEvent::Ended(reason)) => self.state.set(CallState::Ended(reason)),
+            None => {}
         }
     }
 }
@@ -210,7 +302,7 @@ pub fn CallPicture(call: Call) -> impl IntoView {
         WebView {
             grow: 1,
             page: call.page,
-            html: include_str!("page.html"),
+            html: include_str!("web/page.html"),
             media: true,
             on_message: move |text: String| call.hear(&text),
         }
@@ -219,9 +311,8 @@ pub fn CallPicture(call: Call) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
-    use uxide::headless::Headless;
-
     use super::*;
+    use crate::headless::Headless;
 
     #[test]
     fn a_call_goes_from_the_offer_to_the_end() {
@@ -252,5 +343,20 @@ mod tests {
         app.click("Hang up");
         app.web_message(r#"{"Ended":"HungUp"}"#);
         assert_eq!(app.texts()[0], "Ended(HungUp)");
+    }
+
+    #[test]
+    fn every_message_of_the_page_is_read_as_it_was_written() {
+        let signal = CallSignal(json!({ "bye": true }));
+        for event in [
+            PageEvent::Ready,
+            PageEvent::Signal(signal),
+            PageEvent::Connected { microphone: true, camera: false },
+            PageEvent::Ended(Ended::Lost),
+            PageEvent::Ended(Ended::Failed("no network".into())),
+        ] {
+            assert_eq!(PageEvent::from_text(&event.text()), Some(event));
+        }
+        assert_eq!(PageEvent::from_text("{}"), None);
     }
 }

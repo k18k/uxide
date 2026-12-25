@@ -565,9 +565,8 @@ pub fn build(as_archive: bool) -> Result<(), String> {
         println!("Not used by the app, so not in it: {names}");
     }
     let has = |file: &str| used.iter().any(|(name, _)| *name == file);
-    let texts =
-        modules::all().ios_info.iter().filter(|(file, text)| has(file) && !project.config.ios.info.contains_key(text));
-    let missing: BTreeSet<_> = texts.map(|(_, text)| text).collect();
+    let texts = modules::all().ios_info.iter().filter(|(file, _)| has(file)).flat_map(|(_, texts)| texts);
+    let missing: BTreeSet<_> = texts.filter(|text| !project.config.ios.info.contains_key(*text)).collect();
     for text in missing {
         println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
     }

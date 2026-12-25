@@ -1,4 +1,5 @@
-package uxide.location
+// For: dev.uxide.Location
+package dev.uxide
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -10,7 +11,6 @@ import android.location.LocationRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import dev.uxide.Call
 
 class Location {
     fun current(call: Call) = watch(call, true)

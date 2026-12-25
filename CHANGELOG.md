@@ -6,6 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
+- `uxide::location`, `uxide::contacts` and `uxide::calls` are a part of `uxide`: where the user is, choosing somebody from the contacts, and voice and video calls. The crates `uxide-location`, `uxide-contacts` and `uxide-calls` are gone from the repository; they were never on crates.io.
 - `columns` and `gap` on a `List` show its items side by side.
 - `bare` on a `TextInput` leaves only the text, for a field with your own look, and `weight` makes it bold.
 - `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.

@@ -31,6 +31,8 @@ iOS needs a Mac with Xcode, and Android needs Android Studio with the NDK. You d
 
 [Architecture](docs/src/contributing/architecture.md) follows a click from the native button to the changed label, and lists the files to touch for a new property, element or platform function. [AGENTS.md](AGENTS.md) holds the same rules in short form for coding agents.
 
+A new module from Uxide, such as one for a sensor, is a folder in [`modules/`](modules/README.md), never a crate: an app that does not call it does not contain it. A module of your own can live in a crate of yours, see [Crates with native code](https://k18k.github.io/uxide/guide/catalogue.html).
+
 ## Before you open a pull request
 
 ```bash

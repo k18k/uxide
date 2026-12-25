@@ -1,10 +1,10 @@
 # What the files of this module need, by their names.
 [ios.info]
-"UxideAccessCamera.swift" = "NSCameraUsageDescription"
-"UxideAccessMicrophone.swift" = "NSMicrophoneUsageDescription"
-"UxideAccessLocation.swift" = "NSLocationWhenInUseUsageDescription"
-"UxideAccessContacts.swift" = "NSContactsUsageDescription"
-"UxideAccessPhotos.swift" = "NSPhotoLibraryUsageDescription"
+"UxideAccessCamera.swift" = ["NSCameraUsageDescription"]
+"UxideAccessMicrophone.swift" = ["NSMicrophoneUsageDescription"]
+"UxideAccessLocation.swift" = ["NSLocationWhenInUseUsageDescription"]
+"UxideAccessContacts.swift" = ["NSContactsUsageDescription"]
+"UxideAccessPhotos.swift" = ["NSPhotoLibraryUsageDescription"]
 
 [android]
 # In the manifest of an app that names them in its compiled code.

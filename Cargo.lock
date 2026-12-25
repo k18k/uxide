@@ -765,15 +765,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "uxide-calls"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "uxide",
-]
-
-[[package]]
 name = "uxide-cli"
 version = "0.1.2"
 dependencies = [
@@ -781,22 +772,6 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
-]
-
-[[package]]
-name = "uxide-contacts"
-version = "0.1.0"
-dependencies = [
- "serde",
- "uxide",
-]
-
-[[package]]
-name = "uxide-location"
-version = "0.1.0"
-dependencies = [
- "serde",
- "uxide",
 ]
 
 [[package]]

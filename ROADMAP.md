@@ -8,7 +8,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 2. **Markup, not calls.** The `ux!` macro describes the UI.
 3. **The platform's own views**, not a custom renderer. Children of a container go to the same places everywhere: by flexbox on the web, and by the same rules on iOS and Android.
 4. **Batteries included, nothing in the way.** What most apps need works out of the box, the same on every platform. Every default can be replaced, and native elements and modules are for what is rare.
-5. **An app ships what it uses.** Native code, permissions and frameworks for something the app never calls stay out of its build.
+5. **An app ships what it uses.** Native code, permissions and frameworks for something the app never calls stay out of its build. So every module that Uxide offers can be in the one crate `uxide`, and none is a crate of its own.
 6. **Developer comfort decides** every API question.
 
 ## What it is for
@@ -93,7 +93,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
 - [~] Notifications the app plans itself, with a link. No push messages from a server.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
-- [x] The location, choosing a contact, and calls between two people, as crates in `modules/`; not on crates.io yet
+- [x] The location, choosing a contact, and calls between two people
 - [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`
 - [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code, and `uxide new --module` creates one
 

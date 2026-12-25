@@ -1,10 +1,10 @@
-package uxide.contacts
+// For: dev.uxide.Contacts
+package dev.uxide
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.ContactsContract.CommonDataKinds.Email
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import dev.uxide.Call
 
 class Contacts {
     fun pickPhone(call: Call) = pick(call, Phone.CONTENT_TYPE, Phone.DISPLAY_NAME, Phone.NUMBER)

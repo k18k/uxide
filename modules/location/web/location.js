@@ -1,3 +1,4 @@
+// For: UxideLocation
 {
   const options = (accuracy) => ({ enableHighAccuracy: accuracy === "Exact", timeout: 20000, maximumAge: accuracy === "City" ? 600000 : 0 });
   const plain = ({ coords, timestamp }) => ({

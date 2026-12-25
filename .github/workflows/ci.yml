@@ -49,7 +49,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
-      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p uxide-location -p uxide-contacts -p uxide-calls --target ${{ matrix.target }} --locked -- -D warnings
+      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --target ${{ matrix.target }} --locked -- -D warnings
 
   size:
     runs-on: ubuntu-latest
@@ -82,3 +82,7 @@ jobs:
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
       - run: cargo add uxide --path "$GITHUB_WORKSPACE" && cargo test
         working-directory: ${{ runner.temp }}/my-app
+      # Modules of other people are crates; no example of one is in the repository.
+      - run: cargo run -p uxide-cli --locked -- new --module "$RUNNER_TEMP/uxide-step-counter"
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE" && cargo add uxide --package uxide-step-counter-example --path "$GITHUB_WORKSPACE" && cargo test --workspace
+        working-directory: ${{ runner.temp }}/uxide-step-counter

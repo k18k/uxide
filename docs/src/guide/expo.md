@@ -129,8 +129,8 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-document-picker`, `expo-sharing` | `pick_file`, `share_file`, `save_file` |
 | `expo-file-system` | `std::fs` under `data_dir()`, `Request::download` |
 | `expo-local-authentication` | `Biometrics` |
-| `expo-location` | [`uxide-location`](catalogue.md) |
-| `expo-contacts` | [`uxide-contacts`](catalogue.md), to choose one |
+| `expo-location` | [`uxide::location`](location.md) |
+| `expo-contacts` | [`uxide::contacts`](location.md#somebody-from-the-contacts), to choose one |
 | `expo-haptics`, `expo-clipboard`, `expo-linking` | `haptic`, `copy_to_clipboard`, `open_url` |
 | `expo-notifications` on the device | `Notifications` |
 | `react-native-webview` | `WebView` |

@@ -35,6 +35,7 @@
 - [Device and storage](guide/device.md)
 - [Photos, files, secrets, notifications](guide/files.md)
 - [Permissions, Face ID and fingerprints](guide/permissions.md)
+- [Location, contacts and calls](guide/location.md)
 - [Web pages and files in the app](guide/web-view.md)
 - [Dates and times](guide/dates.md)
 - [Languages, numbers and dates](guide/languages.md)

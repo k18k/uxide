@@ -1,6 +1,7 @@
 """Lists what an app built for the web contains; see size.sh."""
 
 import collections
+import pathlib
 import re
 import sys
 
@@ -83,6 +84,13 @@ if not any("5uxide3web" in name for name, _ in found):
     sys.exit("error: the functions have no names, so nothing can be checked")
 if unwanted:
     sys.exit(f"error: the smallest app contains code for {', '.join(sorted(unwanted))}")
+# The native half of a module comes with its name, so the name must not be there.
+# Tests and the inspector are left out by the command itself.
+folder = pathlib.Path(__file__).parent.parent / "modules"
+firsts = [file.read_text().splitlines()[0] for file in folder.glob("*/web/*.js") if file.parts[-3] not in ("inspect", "testing")]
+modules = {name for first in firsts for name in first.removeprefix("// For:").split()} | {"UxideCalls", "UxideContacts"}
+if called := sorted(name for name in modules if name.encode() in data):
+    sys.exit(f"error: the smallest app calls {', '.join(called)}")
 if code > LIMIT:
     largest = sorted(found, key=lambda function: -function[1])[:15]
     print("\n".join(f"{size:>8,} {name[:110]}" for name, size in largest))

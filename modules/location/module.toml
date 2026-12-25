@@ -1,0 +1,6 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideLocation.swift" = ["NSLocationWhenInUseUsageDescription"]
+
+[android.permissions]
+"Location.kt" = ["android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"]

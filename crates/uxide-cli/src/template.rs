@@ -106,7 +106,7 @@ pub mod modules {
         /// The files for the resources of an Android app.
         pub drawables: Vec<Source>,
         /// The names of the texts for `Info.plist` that iOS wants for a file.
-        pub ios_info: Vec<(String, String)>,
+        pub ios_info: Vec<(String, Vec<String>)>,
         /// The permissions a file needs by itself.
         pub android_permissions: Vec<(String, Vec<String>)>,
         /// What a file adds to the manifest, inside `<application>`.
@@ -126,7 +126,7 @@ pub mod modules {
     #[derive(Default, Deserialize)]
     #[serde(deny_unknown_fields, default)]
     struct Ios {
-        info: BTreeMap<String, String>,
+        info: BTreeMap<String, Vec<String>>,
     }
 
     #[derive(Default, Deserialize)]
@@ -161,7 +161,6 @@ pub mod modules {
                 ("web", "js", &mut all.web),
             ] {
                 let own = module.join(platform);
-                // Others are crates of their own.
                 if !module.join("mod.rs").is_file() || !own.is_dir() {
                     continue;
                 }
@@ -276,7 +275,7 @@ pub mod modules {
             assert!(own.ios_info.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_permissions.iter().all(|(file, _)| has(&own.android, file)));
             assert!(own.android_manifest.iter().all(|(file, _)| has(&own.android, file)));
-            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (8, 3, 7));
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (10, 3, 7));
         }
     }
 }
