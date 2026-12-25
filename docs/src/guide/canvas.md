@@ -55,7 +55,7 @@ assert_eq!(app.shapes("Sales in 2026, rising").len(), 4);
 | `Shape::path("M3 12…", color)` | Any outline as SVG path data |
 | `Shape::text("Jan", x, y)` | A text whose baseline starts there; `.align(Align::Center)` centers it, and `.font_size(11)` and `.weight(…)` change it |
 
-Every shape takes `.fill(color)` and `.opacity(0.5)`. Outlines also take `.stroke(width, color)`, `.dashed(4)` and `.hollow()`, which leaves the inside empty.
+Every shape takes `.fill(color)` and `.opacity(0.5)`. Instead of a color, `area`, `dot`, `path` and `fill` also take a [gradient](theme.md#gradients) over the area of the shape: `Gradient::vertical([Color::Accent, Color::Clear])` under a line is the usual look of a chart. Outlines also take `.stroke(width, color)`, `.dashed(4)` and `.hollow()`, which leaves the inside empty.
 
 ## A finger on the canvas
 

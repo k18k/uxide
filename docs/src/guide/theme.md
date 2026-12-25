@@ -51,6 +51,50 @@ fn Room(name: String, chosen: Signal<bool>) -> impl IntoView {
 
 `Color::rgba(0, 0, 0, 0.4)` is a fixed one. In a theme `.custom_alpha("scrim", 0x000000, 0.4, 0x000000, 0.6)` gives a color of your own a different strength in dark mode. `opacity` on an element is something else: its content fades too.
 
+## Gradients
+
+A `background` takes a gradient wherever it takes a color:
+
+```rust
+use uxide::prelude::*;
+
+const VIOLET: Color = Color::hex(0x7C3AED);
+
+let card = ux! {
+    View {
+        background: Gradient::diagonal([VIOLET, Color::Accent]), corner_radius: 16, padding: 24,
+        Text { color: Color::WHITE, "Premium" }
+    }
+};
+
+// Makes a text on a picture readable: nothing down to the middle, then darker.
+let shade = Gradient::vertical([(0.5, Color::Clear), (1.0, Color::BLACK.alpha(0.6))]);
+```
+
+There are `vertical`, `horizontal`, `diagonal`, `rising` and `radial`. The colors are spread evenly, or reached at the places you give, from 0 to 1. They follow the theme and dark mode. The platform draws them: `CAGradientLayer` on iOS, a `Shader` on Android, CSS in a browser.
+
+A background that switches between a color and a gradient needs one type for both:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Tile(chosen: Signal<bool>) -> impl IntoView {
+    ux! {
+        View {
+            background: move || match chosen.get() {
+                true => Fill::from(Gradient::vertical([Color::Accent, Color::Success])),
+                false => Fill::from(Color::Surface),
+            },
+            padding: 16,
+            Text { "Tile" }
+        }
+    }
+}
+```
+
+Shapes of a [`Canvas`](canvas.md) take gradients too, over the area of the shape.
+
 ## Light and dark
 
 The app follows the device. To let the user choose:

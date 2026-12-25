@@ -35,7 +35,7 @@ use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
 use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
-use objc2_core_graphics::{CGBlendMode, CGLineCap, CGLineJoin};
+use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions, CGLineCap, CGLineJoin};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
     NSHomeDirectory, NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter,
@@ -44,7 +44,8 @@ use objc2_foundation::{
     NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
-    CABasicAnimation, CACornerMask, CAMediaTiming, CAMediaTimingFunction, kCAMediaTimingFunctionEaseInEaseOut,
+    CABasicAnimation, CACornerMask, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction, CATransaction,
+    kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
 };
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSFontAttributeName, NSForegroundColorAttributeName, NSIndexPathUIKitAdditions,
@@ -56,12 +57,12 @@ use objc2_ui_kit::{
     UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
     UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
     UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
-    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel,
-    UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard, UIRefreshControl,
-    UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDetent, UISwipeActionsConfiguration, UISwitch, UITabBarController,
-    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
+    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
+    UILabel, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
+    UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UISwipeActionsConfiguration, UISwitch,
+    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
     UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
     UITableViewScrollPosition, UITableViewSeparatorInsetReference, UITextAutocapitalizationType,
     UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
@@ -72,6 +73,7 @@ use objc2_ui_kit::{
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::gradient::{Fill, Gradient};
 use crate::handles::{Focus, ScrollTo};
 use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
@@ -144,6 +146,11 @@ fn fixed_color((red, green, blue): Rgb, alpha: f64) -> Retained<UIColor> {
 /// with the appearance by itself), otherwise the system's own color.
 fn ui_color(color: Color, theme: &Theme) -> Retained<UIColor> {
     let (color, alpha) = color.parts();
+    faded_color(color, alpha, theme)
+}
+
+/// Some of a color that is not see-through itself.
+fn faded_color(color: Color, alpha: f64, theme: &Theme) -> Retained<UIColor> {
     if let Some((light, dark)) = theme.colors_of(color) {
         let (in_light, in_dark) = theme.alphas_of(color);
         let (light, dark) = (fixed_color(light, in_light * alpha), fixed_color(dark, in_dark * alpha));
@@ -560,6 +567,47 @@ fn bezier(segments: &[Segment], scale: f64) -> Retained<UIBezierPath> {
     path
 }
 
+/// Draws a gradient over the area of a path.
+fn fill_gradient(path: &UIBezierPath, gradient: &Gradient, opacity: f64, theme: &Theme) {
+    let area = path.bounds();
+    let context = UIGraphicsGetCurrentContext();
+    if context.is_none() || area.size.width <= 0.0 || area.size.height <= 0.0 {
+        return;
+    }
+    let (mut places, mut parts) = (Vec::new(), Vec::new());
+    for (at, color, alpha) in gradient.stops() {
+        let color = faded_color(color, alpha * opacity, theme);
+        let mut part: [CGFloat; 4] = [0.0; 4];
+        let [red, green, blue, alpha] = &mut part;
+        // SAFETY: four valid places for numbers.
+        unsafe { color.getRed_green_blue_alpha(red, green, blue, alpha) };
+        places.push(at);
+        parts.extend(part);
+    }
+    let space = CGColorSpace::new_device_rgb();
+    // SAFETY: there are four numbers for each of the places.
+    let colors =
+        unsafe { CGGradient::with_color_components(space.as_deref(), parts.as_ptr(), places.as_ptr(), places.len()) };
+    let (context, colors) = (context.as_deref(), colors.as_deref());
+    CGContext::save_g_state(context);
+    path.addClip();
+    // In parts of the area, as the gradient says.
+    CGContext::translate_ctm(context, area.origin.x, area.origin.y);
+    CGContext::scale_ctm(context, area.size.width, area.size.height);
+    let beyond = CGGradientDrawingOptions::DrawsBeforeStartLocation | CGGradientDrawingOptions::DrawsAfterEndLocation;
+    match gradient.ends() {
+        Some((from, to)) => {
+            let (from, to) = (CGPoint::new(from.0, from.1), CGPoint::new(to.0, to.1));
+            CGContext::draw_linear_gradient(context, colors, from, to, beyond);
+        }
+        None => {
+            let middle = CGPoint::new(0.5, 0.5);
+            CGContext::draw_radial_gradient(context, colors, middle, 0.0, middle, 0.5, beyond);
+        }
+    }
+    CGContext::restore_g_state(context);
+}
+
 /// Draws one shape into the view that is being drawn now. The colors settle
 /// for its appearance, and UIKit draws it again when that changes.
 fn draw(shape: &Shape) {
@@ -567,12 +615,16 @@ fn draw(shape: &Shape) {
     match &shape.mark {
         Mark::Outline { segments, fill, stroke, dash } => {
             let path = bezier(segments, 1.0);
-            if let Some(color) = fill {
-                ui_color(*color, &theme).setFill();
-                path.fillWithBlendMode_alpha(CGBlendMode::Normal, shape.opacity);
+            match fill {
+                Some(Fill::Color(color)) => {
+                    ui_color(color.alpha(shape.opacity), &theme).setFill();
+                    path.fill();
+                }
+                Some(Fill::Gradient(gradient)) => fill_gradient(&path, gradient, shape.opacity, &theme),
+                None => {}
             }
             if let Some((width, color)) = stroke {
-                ui_color(*color, &theme).setStroke();
+                ui_color(color.alpha(shape.opacity), &theme).setStroke();
                 path.setLineWidth(*width);
                 path.setLineJoinStyle(CGLineJoin::Round);
                 if *dash > 0.0 {
@@ -582,12 +634,12 @@ fn draw(shape: &Shape) {
                 } else {
                     path.setLineCapStyle(CGLineCap::Round);
                 }
-                path.strokeWithBlendMode_alpha(CGBlendMode::Normal, shape.opacity);
+                path.stroke();
             }
         }
         Mark::Label { text: content, at, size, weight, color, align } => {
             let font = font(*size, *weight, theme.font_family());
-            let color = ui_color(*color, &theme).colorWithAlphaComponent(shape.opacity);
+            let color = ui_color(color.alpha(shape.opacity), &theme);
             // SAFETY: the keys are UIKit's constants, each with its value type.
             let label = unsafe {
                 let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
@@ -1216,6 +1268,7 @@ define_class!(
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
             self.place_content();
+            fit_gradient(self);
             // SAFETY: calls the method this one overrides.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
         }
@@ -2008,6 +2061,7 @@ define_class!(
         #[unsafe(method(layoutSubviews))]
         fn layout_subviews(&self) {
             self.place_children();
+            fit_gradient(self);
             // SAFETY: calls the method this one overrides.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
         }
@@ -2513,7 +2567,7 @@ macro_rules! decorate {
 
 /// The fields of a container element that say how it looks.
 struct Looks<'a> {
-    background: &'a Option<Prop<Color>>,
+    background: &'a Option<Prop<Fill>>,
     /// The upper and the lower ones.
     corners: (f64, f64),
     borders: Edges,
@@ -2545,9 +2599,23 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     if let Some(background) = background {
         let target = view.retain();
         let shown = Cell::new(false);
-        bind_color(background, move |color| {
-            let (target, color) = (target.clone(), color.retain());
+        let background = background.clone();
+        effect(move || {
             let time = animate.filter(|_| shown.replace(true));
+            let theme = theme();
+            let color = match background.current() {
+                Fill::Color(color) => {
+                    if let Some(layer) = gradient_of(&target) {
+                        layer.removeFromSuperlayer();
+                    }
+                    ui_color(color, &theme)
+                }
+                Fill::Gradient(gradient) => {
+                    show_gradient(&target, &gradient, time, &theme);
+                    UIColor::clearColor()
+                }
+            };
+            let target = target.clone();
             animated(time, mtm, move || target.setBackgroundColor(Some(&color)));
         });
     }
@@ -2592,6 +2660,63 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     if let Some(dragged) = dragged {
         on_drag(view, dragged.clone(), mtm);
     }
+}
+
+/// The layer with the gradient behind the content of a container.
+fn gradient_of(view: &UIView) -> Option<Retained<CAGradientLayer>> {
+    // SAFETY: only read here, on the main thread.
+    let layers = unsafe { view.layer().sublayers() }?;
+    layers.iter().find_map(|layer| layer.downcast::<CAGradientLayer>().ok())
+}
+
+fn show_gradient(view: &UIView, gradient: &Gradient, time: Option<f64>, theme: &Theme) {
+    let layer = gradient_of(view).unwrap_or_else(|| {
+        let layer = CAGradientLayer::new();
+        // Behind everything in the container, also what is added later.
+        layer.setZPosition(-1.0);
+        view.layer().insertSublayer_atIndex(&layer, 0);
+        layer
+    });
+    let stops = gradient.stops();
+    let colors: Vec<_> = stops
+        .iter()
+        .map(|(_, color, alpha)| {
+            let color = resolved(&faded_color(*color, *alpha, theme));
+            // SAFETY: the color is valid, and its CGColor is retained.
+            unsafe { color.CGColor() }
+        })
+        .collect();
+    let colors: Vec<&AnyObject> = colors.iter().map(|color| (**color).as_ref()).collect();
+    let places: Vec<_> = stops.iter().map(|(at, ..)| NSNumber::new_f64(*at)).collect();
+    CATransaction::begin();
+    // A layer animates every change by itself unless it is told not to.
+    CATransaction::setDisableActions(time.is_none() || UIAccessibilityIsReduceMotionEnabled());
+    CATransaction::setAnimationDuration(time.unwrap_or_default() / 1000.0);
+    // SAFETY: the array holds what the property expects: `CGColor`s.
+    unsafe { layer.setColors(Some(&NSArray::from_slice(&colors))) };
+    layer.setLocations(Some(&NSArray::from_retained_slice(&places)));
+    let (from, to) = gradient.ends().unwrap_or(((0.5, 0.5), (1.0, 1.0)));
+    layer.setStartPoint(CGPoint::new(from.0, from.1));
+    layer.setEndPoint(CGPoint::new(to.0, to.1));
+    // SAFETY: constants exported by Core Animation.
+    layer.setType(unsafe { if gradient.ends().is_some() { kCAGradientLayerAxial } else { kCAGradientLayerRadial } });
+    CATransaction::commit();
+    fit_gradient(view);
+}
+
+/// Keeps the gradient of a container as large as the container. Call it
+/// whenever the container is laid out; a scroll view is when it scrolls too.
+fn fit_gradient(view: &UIView) {
+    let Some(gradient) = gradient_of(view) else {
+        return;
+    };
+    let around = view.layer();
+    CATransaction::begin();
+    CATransaction::setDisableActions(true);
+    gradient.setFrame(view.bounds());
+    gradient.setCornerRadius(around.cornerRadius());
+    gradient.setMaskedCorners(around.maskedCorners());
+    CATransaction::commit();
 }
 
 /// Draws lines on single sides, which a layer cannot do.

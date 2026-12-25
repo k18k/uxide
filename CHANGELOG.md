@@ -16,6 +16,7 @@ New:
 - `disappear` for elements that go away, and `animate_layout` for containers whose children glide to new places.
 - `min_width` and `max_width` on every element.
 - See-through colors: `Color::Accent.alpha(0.15)`, `Color::rgba`, `Color::Clear`, and `custom_alpha` in a `Theme`. A `match` on `Color` without `_` needs new arms.
+- Gradients: `background: Gradient::vertical([Color::Accent, Color::Clear])`, also for the shapes of a `Canvas`.
 - `row_padding` and `separators` on a `List`.
 - Buttons in the title bar, `action` on a `Stack` and `header_action` in a pushed screen, and titles that follow signals: `title: move || …` and `set_title`.
 - `element_ref()` lets a native module act on a built-in element: `call.view("view")`.
@@ -31,6 +32,7 @@ Fixed:
 - iOS: texts in a `Row` with the default `align` are at the top, as on the other platforms, and no longer in the middle. Rows of a `List` have the same space around them everywhere.
 - Web: `width` and `height` count for a container with a `ScrollView` or a `List` in it. Short texts in a `Row` are not broken within a word.
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.
+- Android: a border around round corners is as wide as you asked, not half of it.
 - Android: the buttons of dialogs keep the capitals you wrote.
 - Android 17: an app started with `uxide run` reaches a server on your computer. The system asks for a permission now.
 

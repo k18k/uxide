@@ -37,6 +37,7 @@ use jni::sys::{jboolean, jdouble, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::{Segment, parse_path};
@@ -478,8 +479,13 @@ const DEFAULT_COLORS: [(Color, u32, u32); 10] = [
 /// A color as the opaque ARGB number Android uses. Reads the theme and the
 /// appearance, so an effect that calls it follows both.
 fn argb(color: Color) -> f64 {
+    let (color, alpha) = color.parts();
+    faded(color, alpha)
+}
+
+/// Some of a color that is not see-through itself.
+fn faded(color: Color, mut alpha: f64) -> f64 {
     let is_dark = dark();
-    let (color, mut alpha) = color.parts();
     let theme = theme();
     let (in_light, in_dark) = theme.alphas_of(color);
     alpha *= if is_dark { in_dark } else { in_light };
@@ -498,6 +504,14 @@ fn argb(color: Color) -> f64 {
     };
     // Android colors are signed 32-bit numbers with the alpha on top.
     f64::from((((alpha * 255.0).round() as u32) << 24 | rgb) as i32)
+}
+
+/// A gradient as `Shades` in Kotlin reads it: from where to where it goes,
+/// then its places and colors.
+fn shades(gradient: &Gradient, opacity: f64) -> String {
+    let ends = gradient.ends().map_or(String::new(), |(from, to)| format!("{},{},{},{}", from.0, from.1, to.0, to.1));
+    let stop = |(at, color, alpha): (f64, Color, f64)| format!("|{at}:{}", faded(color, alpha * opacity));
+    ends + &gradient.stops().into_iter().map(stop).collect::<String>()
 }
 
 /// Keeps a text view in the theme's font, or in `own` when the element names one.
@@ -886,20 +900,25 @@ fn drawing(shapes: &[Shape]) -> String {
     let shape = |shape: &Shape| match &shape.mark {
         Mark::Outline { segments, fill, stroke, dash } => serde_json::json!({
             "path": path_data(segments),
-            "opacity": shape.opacity,
-            "fill": fill.map(argb),
-            "stroke": stroke.map(|(_, color)| argb(color)),
+            "fill": match fill {
+                Some(Fill::Color(color)) => Some(argb(color.alpha(shape.opacity))),
+                _ => None,
+            },
+            "shades": match fill {
+                Some(Fill::Gradient(gradient)) => Some(shades(gradient, shape.opacity)),
+                _ => None,
+            },
+            "stroke": stroke.map(|(_, color)| argb(color.alpha(shape.opacity))),
             "width": stroke.map_or(0.0, |(width, _)| width),
             "dash": dash,
         }),
         Mark::Label { text, at, size, weight, color, align } => serde_json::json!({
             "text": text,
-            "opacity": shape.opacity,
             "x": at.x,
             "y": at.y,
             "size": size,
             "weight": weight.number(),
-            "fill": argb(*color),
+            "fill": argb(color.alpha(shape.opacity)),
             "font": theme().font_family(),
             "align": match align {
                 Align::Start | Align::Stretch => 0,
@@ -976,7 +995,7 @@ struct Surface<'a> {
     gap: f64,
     align: Align,
     justify: Justify,
-    background: &'a Option<Prop<Color>>,
+    background: &'a Option<Prop<Fill>>,
     /// The radius of the upper and of the lower corners.
     corners: (f64, f64),
     borders: Edges,
@@ -1076,7 +1095,11 @@ fn container(settings: Surface) -> View {
         set(&native, "gap", None, settings.gap);
     }
     if let Some(background) = settings.background {
-        bind_color(&native, "background", background);
+        let (target, background) = (native.clone(), background.clone());
+        effect(move || match background.current() {
+            Fill::Color(color) => set(&target, "background", None, argb(color)),
+            Fill::Gradient(gradient) => set(&target, "gradient", Some(&shades(&gradient, 1.0)), 0.0),
+        });
     }
     let (above, below) = settings.corners;
     if above > 0.0 || below > 0.0 {

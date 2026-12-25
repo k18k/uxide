@@ -55,7 +55,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 - [x] `View`, `Row`, `ScrollView`, `Layers`, `Text`, `Button`, `Switch`, `Spinner`
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
-- [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts. No gradients and no pictures in it.
+- [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts, filled with colors or gradients. No pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, focus from code, names for the return key
 - [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. No animated pictures.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
@@ -68,7 +68,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 ### Layout and style
 
 - [~] `padding` (also for single sides), `gap`, `align`, `justify`, `grow`, `width`, `height`, `min_width`, `max_width`. `Layers` for things on top of each other. `wrap` for rows that break into lines. No absolute positions.
-- [~] Background, corner radius (also for the top or the bottom alone), border (also on single sides), shadow, opacity. No gradients.
+- [~] Background, corner radius (also for the top or the bottom alone), border (also on single sides), shadow, opacity, gradients.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
 - [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS.

@@ -387,7 +387,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Looks
 
-Set colors once with `set_theme`, each with a light and a dark value, and name them by role. Avoid `Color::hex` in elements: it does not follow dark mode. `Color::Accent.alpha(0.15)` is see-through, `Color::Clear` is nothing.
+Set colors once with `set_theme`, each with a light and a dark value, and name them by role. Avoid `Color::hex` in elements: it does not follow dark mode. `Color::Accent.alpha(0.15)` is see-through, `Color::Clear` is nothing. `background: Gradient::vertical([Color::Accent, Color::Clear])` works too, with `horizontal`, `diagonal`, `rising` and `radial`, also as the fill of a `Shape`.
 
 ```rust
 use uxide::prelude::*;

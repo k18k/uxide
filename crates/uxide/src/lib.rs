@@ -49,6 +49,7 @@ pub mod context;
 mod database;
 mod dates;
 mod device;
+mod gradient;
 mod handles;
 mod header;
 pub mod headless;
@@ -78,6 +79,7 @@ pub use context::{Context, provide_context, try_use_context, use_context};
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
+pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
@@ -123,16 +125,16 @@ pub mod advice {
 pub mod prelude {
     pub use crate::{
         Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, ElementRef, Events,
-        Form, Icon, Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile,
-        Point, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Signal,
-        Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer,
-        app_active, background, batch, component, confirm, copy_to_clipboard, dismiss, effect, element_ref, every,
-        fetch_json, fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
-        keyboard_visible, locale, main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date,
-        pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data,
-        query_options, query_with, replace, routes, save_file, scroll_handle, set_query_data, set_theme,
-        set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo,
-        text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Fill, Form, Gradient, Icon, Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
+        Notifications, PickedFile, Point, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets,
+        Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View,
+        Weight, after, alert, answer, app_active, background, batch, component, confirm, copy_to_clipboard, dismiss,
+        effect, element_ref, every, fetch_json, fetch_json_with, focus_handle, go, haptic, header_action,
+        hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo, mutation, native_module,
+        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
+        query, query_async, query_data, query_options, query_with, replace, routes, save_file, scroll_handle,
+        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
+        storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 

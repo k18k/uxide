@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::canvas::{Point, Shape, Size};
 use crate::context::{Context, Restore};
+use crate::gradient::Fill;
 use crate::handles::{Focus, Scroll, bound};
 use crate::header::Header;
 use crate::module::ElementRef;
@@ -898,7 +899,7 @@ macro_rules! container {
             pub padding: Padding,
             /// Space between neighbouring children, in points.
             pub gap: f64,
-            pub background: Option<Prop<Color>>,
+            pub background: Option<Prop<Fill>>,
             pub corner_radius: f64,
             /// The width of the line around the container, in points.
             pub border: f64,
@@ -977,13 +978,14 @@ macro_rules! container {
                 self
             }
 
-            pub fn background(mut self, color: Color) -> Self {
-                self.background = Some(Prop::Static(color));
+            /// A color, or a [`Gradient`](crate::Gradient).
+            pub fn background(mut self, fill: impl Into<Fill>) -> Self {
+                self.background = Some(Prop::Static(fill.into()));
                 self
             }
 
-            pub fn background_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
-                self.background = Some(Prop::Dynamic(Rc::new(color)));
+            pub fn background_with<F: Into<Fill>>(mut self, fill: impl Fn() -> F + 'static) -> Self {
+                self.background = Some(Prop::Dynamic(Rc::new(move || fill().into())));
                 self
             }
 

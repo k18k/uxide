@@ -4,6 +4,7 @@
 //! Core Graphics on iOS, `android.graphics.Canvas` on Android and SVG in a
 //! browser.
 
+use crate::gradient::Fill;
 use crate::icon::{Segment, parse_path};
 use crate::view::{Align, Color, Weight};
 
@@ -33,7 +34,8 @@ impl<X: Into<f64>, Y: Into<f64>> From<(X, Y)> for Point {
 pub enum Mark {
     Outline {
         segments: Vec<Segment>,
-        fill: Option<Color>,
+        /// A gradient runs over the area of the shape.
+        fill: Option<Fill>,
         /// The width and the color of the line.
         stroke: Option<(f64, Color)>,
         /// The length of the dashes and of the gaps between them; 0 is a full line.
@@ -108,7 +110,7 @@ fn through<P: Into<Point>>(points: impl IntoIterator<Item = P>) -> Vec<Segment> 
 }
 
 impl Shape {
-    fn outline(segments: Vec<Segment>, fill: Option<Color>, stroke: Option<(f64, Color)>) -> Shape {
+    fn outline(segments: Vec<Segment>, fill: Option<Fill>, stroke: Option<(f64, Color)>) -> Shape {
         Shape { mark: Mark::Outline { segments, fill, stroke, dash: 0.0 }, opacity: 1.0 }
     }
 
@@ -118,28 +120,28 @@ impl Shape {
     }
 
     /// The filled area between the points. The last one is joined to the first.
-    pub fn area<P: Into<Point>>(points: impl IntoIterator<Item = P>, color: Color) -> Shape {
+    pub fn area<P: Into<Point>>(points: impl IntoIterator<Item = P>, fill: impl Into<Fill>) -> Shape {
         let mut segments = through(points);
         segments.push(Segment::Close);
-        Shape::outline(segments, Some(color), None)
+        Shape::outline(segments, Some(fill.into()), None)
     }
 
     /// A filled circle around a point.
-    pub fn dot(x: impl Into<f64>, y: impl Into<f64>, radius: impl Into<f64>, color: Color) -> Shape {
+    pub fn dot(x: impl Into<f64>, y: impl Into<f64>, radius: impl Into<f64>, fill: impl Into<Fill>) -> Shape {
         let (x, y, radius) = (x.into(), y.into(), radius.into());
         let circle = rounded(x - radius, y - radius, radius * 2.0, radius * 2.0, radius);
-        Shape::outline(circle, Some(color), None)
+        Shape::outline(circle, Some(fill.into()), None)
     }
 
     /// A rectangle from its top left corner, in the accent color.
     pub fn bar(x: impl Into<f64>, y: impl Into<f64>, width: impl Into<f64>, height: impl Into<f64>) -> Shape {
         let bar = rounded(x.into(), y.into(), width.into(), height.into(), 0.0);
-        Shape::outline(bar, Some(Color::Accent), None)
+        Shape::outline(bar, Some(Color::Accent.into()), None)
     }
 
     /// Any outline as SVG path data (the `d` attribute), filled.
-    pub fn path(data: &str, color: Color) -> Shape {
-        Shape::outline(parse_path(data), Some(color), None)
+    pub fn path(data: &str, fill: impl Into<Fill>) -> Shape {
+        Shape::outline(parse_path(data), Some(fill.into()), None)
     }
 
     /// A text whose baseline starts at this place; with [`align`](Shape::align)
@@ -156,11 +158,18 @@ impl Shape {
         Shape { mark: label, opacity: 1.0 }
     }
 
-    /// The color of the inside, or of a text.
-    pub fn fill(mut self, new: Color) -> Shape {
+    /// The color or the gradient of the inside, or the color of a text. A
+    /// text takes the first color of a gradient.
+    pub fn fill(mut self, new: impl Into<Fill>) -> Shape {
+        let new = new.into();
         match &mut self.mark {
             Mark::Outline { fill, .. } => *fill = Some(new),
-            Mark::Label { color, .. } => *color = new,
+            Mark::Label { color, .. } => {
+                *color = match new {
+                    Fill::Color(color) => color,
+                    Fill::Gradient(gradient) => gradient.stops()[0].1,
+                }
+            }
         }
         self
     }

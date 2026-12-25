@@ -11,8 +11,15 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -364,7 +371,8 @@ object Bridge {
             "gap" -> (holder(view) as? BoxView)?.gap = px(number)
             "alignItems" -> (holder(view) as? BoxView)?.align = number.toInt()
             "justify" -> (holder(view) as? BoxView)?.justify = number.toInt()
-            "background" -> setBackground(view, note, number.toInt())
+            "background" -> { note.shades = null; setBackground(view, note, number.toInt()) }
+            "gradient" -> { note.shades = Shades(text!!); setBackground(view, note, Color.TRANSPARENT) }
             "corner" -> { note.setCorners(px(number), px(number)); restyle(view, note) }
             "corners" -> text!!.split(",").map { px(it.toDouble()) }.let { (above, below) ->
                 note.setCorners(above, below)
@@ -529,11 +537,11 @@ object Bridge {
     }
 
     private fun restyle(view: View, note: Note) {
-        val shape = GradientDrawable()
+        val isFrame = note.borders.distinct().size == 1
+        val shape = Backdrop(note.shades, note.corners, if (isFrame) note.borders[0] / 2f else 0f)
         shape.setColor(note.background ?: Color.TRANSPARENT)
         shape.cornerRadii = note.corners
         val lineColor = note.borderColor ?: palette.separator
-        val isFrame = note.borders.distinct().size == 1
         if (isFrame && note.borders[0] > 0) shape.setStroke(note.borders[0], lineColor)
         view.background = if (isFrame) shape else SingleLines(shape, note.borders, lineColor, view)
         view.clipToOutline = note.corners.any { it > 0 }
@@ -832,6 +840,8 @@ object Bridge {
 internal class Note {
     var label: String? = null
     var background: Int? = null
+    /** The gradient of the background, if it is one. */
+    var shades: Shades? = null
     /** The radii of the corners, twice each, clockwise from the start of the top. */
     val corners = FloatArray(8)
 
@@ -880,6 +890,69 @@ internal class Palette(
     val accent: Int = Color.BLUE,
     val separator: Int = Color.LTGRAY,
 )
+
+/** The colors of a gradient, from the text that Rust sends. */
+internal class Shades(text: String) {
+    /** From where to where, in parts of the area; null from the middle to the sides. */
+    private val ends: List<Float>?
+    private val places: FloatArray
+    private val colors: IntArray
+
+    init {
+        val parts = text.split("|")
+        ends = parts[0].takeIf { it.isNotEmpty() }?.split(",")?.map { it.toFloat() }
+        val stops = parts.drop(1).map { it.split(":") }
+        places = FloatArray(stops.size) { stops[it][0].toFloat() }
+        colors = IntArray(stops.size) { stops[it][1].toDouble().toInt() }
+    }
+
+    fun over(area: RectF): Shader {
+        val shader = if (ends != null) LinearGradient(ends[0], ends[1], ends[2], ends[3], colors, places, Shader.TileMode.CLAMP)
+        else RadialGradient(0.5f, 0.5f, 0.5f, colors, places, Shader.TileMode.CLAMP)
+        shader.setLocalMatrix(Matrix().apply {
+            setScale(maxOf(area.width(), 0.01f), maxOf(area.height(), 0.01f))
+            postTranslate(area.left, area.top)
+        })
+        return shader
+    }
+}
+
+/** A background, perhaps with a gradient. Android's own gradients have only eight directions, and evenly spread colors before API 29. */
+private class Backdrop(private val shades: Shades?, private val corners: FloatArray, private val inset: Float) : GradientDrawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val area = Path()
+    private val inside = Path()
+
+    override fun onBoundsChange(bounds: Rect) {
+        super.onBoundsChange(bounds)
+        val all = RectF(bounds)
+        area.reset()
+        area.addRoundRect(all, corners, Path.Direction.CW)
+        // To the middle of the border, where Android ends a color too.
+        inside.reset()
+        inside.addRoundRect(RectF(all).apply { inset(this@Backdrop.inset, this@Backdrop.inset) }, corners, Path.Direction.CW)
+        paint.shader = shades?.over(all)
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (shades != null) canvas.drawPath(inside, paint)
+        super.draw(canvas)
+    }
+
+    override fun getOutline(outline: Outline) {
+        super.getOutline(outline)
+        // It has no color of its own, but still a shadow.
+        if (shades != null) outline.alpha = 1f
+        // The one of Android goes through the middle of the border, so clipping to it would cut that in half.
+        val shadow = outline.alpha
+        when {
+            corners.all { it == corners[0] } -> outline.setRoundRect(bounds, corners[0])
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> outline.setPath(area)
+            else -> @Suppress("DEPRECATION") outline.setConvexPath(area)
+        }
+        outline.alpha = shadow
+    }
+}
 
 /** A background with lines on single sides, which a GradientDrawable cannot draw. */
 private class SingleLines(shape: GradientDrawable, private val widths: List<Int>, color: Int, private val view: View) :
@@ -982,7 +1055,6 @@ internal class CanvasView(context: Context) : View(context) {
     private fun steps(shape: JSONObject): List<(Canvas) -> Unit> {
         fun paint(color: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = shape.getInt(color)
-            alpha = (shape.getDouble("opacity").coerceIn(0.0, 1.0) * 255).roundToInt()
         }
         if (shape.has("text")) {
             val text = shape.getString("text")
@@ -998,6 +1070,10 @@ internal class CanvasView(context: Context) : View(context) {
         val path = Path().apply { read(shape.getString("path")) }
         val paints = ArrayList<Paint>()
         if (!shape.isNull("fill")) paints += paint("fill")
+        if (!shape.isNull("shades")) {
+            val area = RectF().also { path.computeBounds(it, true) }
+            paints += Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = Shades(shape.getString("shades")).over(area) }
+        }
         if (!shape.isNull("stroke")) paints += paint("stroke").apply {
             style = Paint.Style.STROKE
             strokeWidth = shape.getDouble("width").toFloat()

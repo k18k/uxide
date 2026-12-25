@@ -34,6 +34,7 @@ use web_sys::{
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::Segment;
@@ -335,6 +336,49 @@ fn icon_svg(path: &str, size: f64, stroke: f64) -> String {
     )
 }
 
+/// Some of a color that is not see-through itself.
+fn faded(color: Color, alpha: f64) -> String {
+    // Not `alpha(0.0)`: that forgets which color it was.
+    if alpha <= 0.0 { "transparent".into() } else { css_color(color.alpha(alpha)) }
+}
+
+fn css_gradient(gradient: &Gradient) -> String {
+    let direction = match gradient.ends() {
+        None => "radial-gradient(farthest-side",
+        Some(((_, _), (0.0, _))) => "linear-gradient(to bottom",
+        Some(((_, y), (_, end))) if y == end => "linear-gradient(to right",
+        Some(((_, 0.0), _)) => "linear-gradient(to bottom right",
+        Some(_) => "linear-gradient(to top right",
+    };
+    let stops =
+        gradient.stops().into_iter().map(|(at, color, alpha)| format!(", {} {}%", faded(color, alpha), at * 100.0));
+    format!("{direction}{})", stops.collect::<String>())
+}
+
+/// A gradient over the area of the shape that uses it.
+fn svg_gradient(gradient: &Gradient, id: &str) -> Element {
+    let created = match gradient.ends() {
+        Some((from, to)) => {
+            let created = svg_element("linearGradient");
+            for (name, value) in [("x1", from.0), ("y1", from.1), ("x2", to.0), ("y2", to.1)] {
+                let _ = created.set_attribute(name, &value.to_string());
+            }
+            created
+        }
+        // From the middle to the sides, unless told otherwise.
+        None => svg_element("radialGradient"),
+    };
+    let _ = created.set_attribute("id", id);
+    for (at, color, alpha) in gradient.stops() {
+        let stop = svg_element("stop");
+        let _ = stop.set_attribute("offset", &at.to_string());
+        // SVG goes by way of the color, so it has to know it at 0 too.
+        let _ = stop.set_attribute("style", &format!("stop-color:{};stop-opacity:{alpha}", css_color(color)));
+        let _ = created.append_child(&stop);
+    }
+    created
+}
+
 /// Creates an element of a drawing.
 fn svg_element(tag: &str) -> Element {
     document().create_element_ns(Some("http://www.w3.org/2000/svg"), tag).expect("a valid tag name")
@@ -356,7 +400,21 @@ fn svg_shape(shape: &Shape) -> Element {
                     Segment::Close => data.push('Z'),
                 }
             }
-            let mut look = format!("fill:{};", fill.map_or("none".into(), css_color));
+            let mut own_gradient = None;
+            let inside = match fill {
+                None => "none".to_string(),
+                Some(Fill::Color(color)) => css_color(*color),
+                Some(Fill::Gradient(gradient)) => {
+                    thread_local! {
+                        static LAST: Cell<u64> = const { Cell::new(0) };
+                    }
+                    LAST.set(LAST.get() + 1);
+                    let id = format!("uxide-gradient-{}", LAST.get());
+                    own_gradient = Some(svg_gradient(gradient, &id));
+                    format!("url(#{id})")
+                }
+            };
+            let mut look = format!("fill:{inside};");
             if let Some((width, color)) = stroke {
                 look.push_str(&format!("stroke:{};stroke-width:{width};stroke-linejoin:round;", css_color(*color)));
                 look.push_str(&if *dash > 0.0 {
@@ -368,7 +426,15 @@ fn svg_shape(shape: &Shape) -> Element {
             let path = svg_element("path");
             let _ = path.set_attribute("d", &data);
             let _ = path.set_attribute("style", &look);
-            path
+            match own_gradient {
+                None => path,
+                Some(gradient) => {
+                    let group = svg_element("g");
+                    let _ = group.append_child(&gradient);
+                    let _ = group.append_child(&path);
+                    group
+                }
+            }
         }
         Mark::Label { text, at, size, weight, color, align } => {
             let label = svg_element("text");
@@ -1762,7 +1828,7 @@ struct Surface<'a> {
     gap: f64,
     align: Align,
     justify: Justify,
-    background: &'a Option<Prop<Color>>,
+    background: &'a Option<Prop<Fill>>,
     /// The radius of the upper and of the lower corners.
     corners: (f64, f64),
     borders: Edges,
@@ -1838,7 +1904,16 @@ fn container(settings: Surface) -> HtmlElement {
     );
     if let Some(background) = settings.background {
         let target = native.clone();
-        background.bind(move |color| style(&target, "background-color", &css_color(color)));
+        background.bind(move |fill| {
+            let (color, picture) = match fill {
+                Fill::Color(color) => (css_color(color), "none".to_string()),
+                Fill::Gradient(gradient) => ("transparent".to_string(), css_gradient(&gradient)),
+            };
+            style(&target, "background-color", &color);
+            style(&target, "background-image", &picture);
+            // Over the border too, or it would start again there.
+            style(&target, "background-origin", "border-box");
+        });
     }
     let (above, below) = settings.corners;
     if above > 0.0 || below > 0.0 {

@@ -33,7 +33,7 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `wrap` | `true`: children of a `Row` that do not fit go on in another line. They keep their size, so `grow` means nothing there | |
 | `align` | `Align::Start`, `Center`, `End`, `Stretch` (default): across the direction | |
 | `justify` | `Justify::Start`, `Center`, `End`, `SpaceBetween`: along the direction | |
-| `background` | `Color` | yes |
+| `background` | `Color` or [`Gradient`](../guide/theme.md#gradients) | yes |
 | `corner_radius` | Points | |
 | `corner_radius_top`, `corner_radius_bottom` | Points; win over `corner_radius`. If both are set and differ, iOS uses the larger one | |
 | `shadow` | How high the container floats, in points; it needs a `background`. On iOS its children are not cut off at round corners then | |
