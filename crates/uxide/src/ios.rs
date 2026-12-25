@@ -39,9 +39,9 @@ use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize}
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions, CGLineCap, CGLineJoin};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
-    NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification,
-    NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLCache,
-    NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration,
+    NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableURLRequest,
+    NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL,
+    NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration,
     NSURLSessionDataTask, NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
@@ -56,23 +56,23 @@ use objc2_ui_kit::{
     UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
     UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
     UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState,
-    UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
-    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
-    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
-    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
-    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer,
-    UINavigationController, UIPanGestureRecognizer, UIPasteboard, UIPresentationController, UIRefreshControl,
-    UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
-    UISheetPresentationControllerDetentResolutionContext, UISwipeActionsConfiguration, UISwitch, UITabBarController,
-    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
-    UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
-    UITableViewScrollPosition, UITableViewSeparatorInsetReference, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
-    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
-    UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions, UIViewAutoresizing,
-    UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert, UIWindowScene,
+    UIDragItem, UIDragSession, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
+    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
+    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
+    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
+    UILabel, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
+    UIPinchGestureRecognizer, UIPresentationController, UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen,
+    UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDelegate,
+    UISheetPresentationControllerDetent, UISheetPresentationControllerDetentResolutionContext,
+    UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
+    UITabBarItem, UITableView, UITableViewCell, UITableViewCellSeparatorStyle, UITableViewCellStyle,
+    UITableViewDataSource, UITableViewDelegate, UITableViewDragDelegate, UITableViewScrollPosition,
+    UITableViewSeparatorInsetReference, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
+    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
+    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
+    UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
+    UIViewAutoresizing, UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert, UIWindowScene,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
@@ -95,8 +95,8 @@ use crate::platform::{
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal, untrack};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Prop, Refresh,
-    ReturnKey, Scrolling, Separators, SwipeAction, Weight,
+    Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Pinch, Prop,
+    Refresh, ReturnKey, Scrolling, Separators, SwipeAction, Weight, moved_index,
 };
 use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
 
@@ -2073,6 +2073,13 @@ define_class!(
         fn should_begin(&self, gesture: &UIGestureRecognizer) -> bool {
             !self.ivars().is_drag || may_drag(gesture)
         }
+
+        /// A pinch may begin while a finger drags the same container.
+        #[unsafe(method(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:))]
+        fn together(&self, gesture: &UIGestureRecognizer, other: &UIGestureRecognizer) -> bool {
+            let is_pinch = |gesture: &UIGestureRecognizer| gesture.downcast_ref::<UIPinchGestureRecognizer>().is_some();
+            gesture.view() == other.view() && (is_pinch(gesture) || is_pinch(other))
+        }
     }
 );
 
@@ -2081,6 +2088,9 @@ fn may_drag(gesture: &UIGestureRecognizer) -> bool {
     let Some(pan) = gesture.downcast_ref::<UIPanGestureRecognizer>() else {
         return true;
     };
+    if pan.numberOfTouches() > 1 {
+        return false;
+    }
     let mut around = gesture.view().and_then(|view| view.superview());
     while let Some(view) = around {
         if view.downcast_ref::<UIScrollView>().is_some() {
@@ -2140,6 +2150,27 @@ fn on_drag(view: &UIView, handler: Rc<dyn Fn(Drag)>, mtm: MainThreadMarker) {
     });
 }
 
+fn on_pinch(view: &UIView, handler: Rc<dyn Fn(Pinch)>, mtm: MainThreadMarker) {
+    let pinch = UIPinchGestureRecognizer::new(mtm);
+    add_gesture(view, &pinch, false, mtm, move |gesture| {
+        let Some(pinch) = gesture.downcast_ref::<UIPinchGestureRecognizer>() else {
+            return;
+        };
+        let state = pinch.state();
+        if state == UIGestureRecognizerState::Began {
+            // The second finger ends a drag: this cancels it.
+            for other in pinch.view().and_then(|view| view.gestureRecognizers()).iter().flatten() {
+                if other.downcast_ref::<UIPanGestureRecognizer>().is_some() {
+                    other.setEnabled(false);
+                    other.setEnabled(true);
+                }
+            }
+        }
+        let done = ![UIGestureRecognizerState::Began, UIGestureRecognizerState::Changed].contains(&state);
+        handler(Pinch { scale: pinch.scale(), done });
+    });
+}
+
 /// Adds the system's wheel for pulling down to something that scrolls.
 fn on_refresh(scroll: &UIScrollView, refresh: &Refresh, mtm: MainThreadMarker) {
     let wheel = UIRefreshControl::new(mtm);
@@ -2194,6 +2225,7 @@ struct ListState {
     row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
     on_select: Option<Rc<dyn Fn(usize)>>,
     on_swipe: Option<SwipeAction>,
+    on_move: Option<Rc<dyn Fn(usize, usize)>>,
     /// The space above and below the content of a row, and at its sides.
     row_space: (f64, f64),
 }
@@ -2324,6 +2356,31 @@ define_class!(
         fn cell(&self, table: &UITableView, path: &NSIndexPath) -> Retained<UITableViewCell> {
             self.cell_for(table, path)
         }
+
+        #[unsafe(method(tableView:moveRowAtIndexPath:toIndexPath:))]
+        fn moved(&self, table: &UITableView, from: &NSIndexPath, to: &NSIndexPath) {
+            self.move_row(table, from.row() as usize, to.row() as usize);
+        }
+    }
+
+    // Only a list with `on_move` gets it, see `build_list`.
+    unsafe impl UITableViewDragDelegate for ListSource {
+        #[unsafe(method_id(tableView:itemsForBeginningDragSession:atIndexPath:))]
+        fn drag_items(
+            &self,
+            _table: &UITableView,
+            _session: &ProtocolObject<dyn UIDragSession>,
+            _path: &NSIndexPath,
+        ) -> Retained<NSArray<UIDragItem>> {
+            // Empty, so that no other element or app takes it.
+            let item = UIDragItem::initWithItemProvider(UIDragItem::alloc(self.mtm()), &NSItemProvider::new());
+            NSArray::from_retained_slice(&[item])
+        }
+
+        #[unsafe(method(tableView:dragSessionIsRestrictedToDraggingApplication:))]
+        fn stays_in_app(&self, _table: &UITableView, _session: &ProtocolObject<dyn UIDragSession>) -> bool {
+            true
+        }
     }
 
     unsafe impl UIScrollViewDelegate for ListSource {}
@@ -2350,6 +2407,28 @@ define_class!(
 );
 
 impl ListSource {
+    /// The table has moved the cell already. All cells learn their new place
+    /// in the same step in which the app changes its data.
+    fn move_row(&self, table: &UITableView, from: usize, to: usize) {
+        let Some(on_move) = self.ivars().on_move.clone().filter(|_| from != to) else {
+            return;
+        };
+        let subviews = table.subviews();
+        let indexes = subviews.iter().filter_map(|view| {
+            let cell = view.downcast_ref::<RowCell>()?;
+            cell.ivars().borrow().as_ref().map(|row| row.index)
+        });
+        let indexes: Vec<Signal<usize>> = indexes.collect();
+        guard(|| {
+            crate::batch(|| {
+                for index in indexes {
+                    index.set(moved_index(index.get_untracked(), from, to));
+                }
+                on_move(from, to);
+            });
+        });
+    }
+
     fn swipe_action_for(&self, position: usize) -> Option<Retained<UISwipeActionsConfiguration>> {
         let (name, handler) = self.ivars().on_swipe.clone()?;
         let mtm = self.mtm();
@@ -2424,6 +2503,7 @@ pub(crate) fn build_list(list: &List) -> Retained<UIView> {
         row: list.row.clone(),
         on_select: list.on_select.clone(),
         on_swipe: list.on_swipe.clone(),
+        on_move: list.on_move.clone(),
         row_space: list.row_space(),
     };
     match list.separators {
@@ -2447,6 +2527,13 @@ pub(crate) fn build_list(list: &List) -> Retained<UIView> {
     table.setDataSource(Some(ProtocolObject::from_ref(&*source)));
     // SAFETY: `source` implements UITableViewDelegate and outlives the table (see below).
     unsafe { table.setDelegate(Some(ProtocolObject::from_ref(&*source))) };
+
+    if list.on_move.is_some() {
+        // A weak property; `source` outlives the table (see below).
+        table.setDragDelegate(Some(ProtocolObject::from_ref(&*source)));
+        // Off by default on a phone.
+        table.setDragInteractionEnabled(true);
+    }
 
     let (target, feed) = (table.clone(), source.clone());
     list.count.bind(move |count| {
@@ -3127,6 +3214,7 @@ macro_rules! decorate {
                 on_click: &$element.on_click,
                 on_long_press: &$element.on_long_press,
                 on_drag: &$element.on_drag,
+                on_pinch: &$element.on_pinch,
                 disabled: &$element.disabled,
                 animate: $element.frame.animate,
                 animate_layout: $element.animate_layout,
@@ -3147,6 +3235,7 @@ struct Looks<'a> {
     on_click: &'a Option<Rc<dyn Fn()>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
+    on_pinch: &'a Option<Rc<dyn Fn(Pinch)>>,
     disabled: &'a Option<Prop<bool>>,
     animate: Option<f64>,
     animate_layout: Option<f64>,
@@ -3162,6 +3251,7 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
         on_click,
         on_long_press: held,
         on_drag: dragged,
+        on_pinch: pinched,
         disabled,
         animate,
         animate_layout,
@@ -3236,6 +3326,9 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     }
     if let Some(dragged) = dragged {
         on_drag(view, dragged.clone(), mtm);
+    }
+    if let Some(pinched) = pinched {
+        on_pinch(view, pinched.clone(), mtm);
     }
 }
 

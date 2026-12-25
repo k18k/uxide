@@ -27,7 +27,7 @@ use crate::platform::{
 };
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
-use crate::view::{Drag, IntoView, KeyedRows, Node, Prop, Refresh, Scrolling};
+use crate::view::{Drag, IntoView, KeyedRows, Node, Pinch, Prop, Refresh, Scrolling};
 use crate::window::{AppState, set_app_state, set_keyboard_visible, set_window_size};
 
 /// A mounted app.
@@ -228,7 +228,9 @@ type Wheel = (Rc<dyn Fn()>, Rc<Cell<bool>>);
 struct Gestures {
     on_long_press: Option<Rc<dyn Fn()>>,
     on_drag: Option<Rc<dyn Fn(Drag)>>,
+    on_pinch: Option<Rc<dyn Fn(Pinch)>>,
     on_swipe: Option<Rc<dyn Fn(usize)>>,
+    on_move: Option<Rc<dyn Fn(usize, usize)>>,
     refresh: Option<Wheel>,
     /// Where a handle has asked it to scroll to.
     scrolled: Rc<Cell<Option<ScrollTo>>>,
@@ -971,6 +973,37 @@ impl Headless {
         found
     }
 
+    /// Moves two fingers on the container with `on_pinch` that shows `text`,
+    /// until they are `scale` times as far apart, and lets go.
+    pub fn pinch(&self, text: &str, scale: f64) -> bool {
+        let handler = self.gesture(text, |gestures| gestures.on_pinch.clone());
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            for done in [false, true] {
+                self.fire(|| handler(Pinch { scale, done }));
+            }
+        }
+        found
+    }
+
+    /// Drags a row of the first `List` with `on_move` to another place.
+    pub fn move_row(&self, from: usize, to: usize) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Mounted::List { count, gestures, .. } = node
+                && handler.is_none()
+                && from.max(to) < count.get()
+            {
+                handler.clone_from(&gestures.on_move);
+            }
+        });
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            self.fire(|| handler(from, to));
+        }
+        found
+    }
+
     /// Swipes a row of the first `List` with `on_swipe` away.
     pub fn swipe_row(&self, index: usize) -> bool {
         let mut handler = None;
@@ -1664,7 +1697,9 @@ macro_rules! container_of {
             Gestures {
                 on_long_press: $element.on_long_press.clone(),
                 on_drag: $element.on_drag.clone(),
+                on_pinch: $element.on_pinch.clone(),
                 on_swipe: None,
+                on_move: None,
                 refresh: Gestures::refresh(&$element.refresh),
                 scrolled: Gestures::scrolled(&$element.scrolling),
             },
@@ -1781,6 +1816,7 @@ fn mount_element(node: &Node) -> Mounted {
                 .collect();
             let gestures = Gestures {
                 on_swipe: list.on_swipe.as_ref().map(|(_, handler)| handler.clone()),
+                on_move: list.on_move.clone(),
                 refresh: Gestures::refresh(&list.refresh),
                 scrolled: Gestures::scrolled(&list.scrolling),
                 ..Gestures::default()

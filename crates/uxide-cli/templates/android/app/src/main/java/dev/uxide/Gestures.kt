@@ -1,13 +1,18 @@
 package dev.uxide
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -15,14 +20,16 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.AbsListView
+import android.widget.BaseAdapter
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-// Gestures that Android leaves to libraries: dragging a container, pulling
-// down to load again, and swiping a row away.
+// Gestures that Android leaves to libraries: dragging and pinching a container,
+// pulling down to load again, swiping a row away and moving one.
 
 /** Follows a finger that drags a container. Its box asks it about every touch. */
 internal class Dragging(private val view: View, private val id: Long) {
@@ -30,6 +37,7 @@ internal class Dragging(private val view: View, private val id: Long) {
     private var startX = 0f
     private var startY = 0f
     private var isDragging = false
+    private var place = "0,0"
 
     /** In something that scrolls, only sideways movements are a drag. */
     private fun scrolls(): Boolean = generateSequence(view.parent) { it.parent }.any { it is ScrollView || it is AbsListView }
@@ -60,10 +68,240 @@ internal class Dragging(private val view: View, private val id: Long) {
         if (!wasDragging) view.cancelPendingInputEvents()
         val isOver = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
         val density = view.resources.displayMetrics.density
-        val place = "${(event.rawX - startX) / density},${(event.rawY - startY) / density}"
-        Bridge.nativeEvent(id, place, if (isOver) 1.0 else 0.0)
-        if (isOver) isDragging = false
+        place = "${(event.rawX - startX) / density},${(event.rawY - startY) / density}"
+        if (isOver) stop() else Bridge.nativeEvent(id, place, 0.0)
         return true
+    }
+
+    fun stop() {
+        if (!isDragging) return
+        isDragging = false
+        Bridge.nativeEvent(id, place, 1.0)
+    }
+}
+
+/** Follows two fingers on a container. Its box asks it about every touch. */
+internal class Pinching(private val view: View, private val id: Long) {
+    private var start = 0f
+    private var scale = 1f
+    private var isPinching = false
+
+    /** From the second finger until all are gone, so that the last one does not tap or drag. */
+    var isOn = false
+        private set
+
+    /** On the screen, also while the container itself gets larger. */
+    private fun distance(event: MotionEvent) =
+        hypot(event.getX(0) - event.getX(1), event.getY(0) - event.getY(1)) * view.scaleX
+
+    /** Whether the box takes the touch from its children. */
+    fun intercepts(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isOn = false
+        return isOn || event.pointerCount > 1
+    }
+
+    fun touched(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isOn = false
+        if (!isOn) {
+            if (event.pointerCount < 2) return false
+            isOn = true
+            isPinching = true
+            scale = 1f
+            start = maxOf(distance(event), 1f)
+            view.cancelPendingInputEvents()
+            view.parent?.requestDisallowInterceptTouchEvent(true)
+        } else if (isPinching) {
+            val isMoving = event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount > 1
+            if (isMoving) scale = distance(event) / start
+            // Another finger that comes or goes ends it.
+            isPinching = isMoving
+            Bridge.nativeEvent(id, scale.toString(), if (isMoving) 0.0 else 1.0)
+        }
+        return true
+    }
+}
+
+/**
+ * Lets a finger that has rested on a row take it to another place. The list
+ * shows the rows in their new order meanwhile; Rust learns of it at the end.
+ */
+internal class RowMoving(private val list: RowsView, private val id: Long) {
+    private val slop = ViewConfiguration.get(list.context).scaledTouchSlop
+    private var startX = 0f
+    private var startY = 0f
+
+    /** Where the row was and where it would go now; -1 without one. */
+    private var from = -1
+    private var to = -1
+    private var picture: Bitmap? = null
+    private var top = 0f
+    private var grab = 0f
+    private var isLanding = false
+
+    /** Where the rows were on the screen before the order changed, by item. */
+    private var before: Map<Int, Float>? = null
+    private val shadow = Paint().apply { setShadowLayer(Bridge.px(8.0).toFloat(), 0f, Bridge.px(2.0).toFloat(), 0x55000000) }
+
+    private val hold = Runnable { lift() }
+    private val scroll = object : Runnable {
+        override fun run() {
+            if (from < 0 || isLanding) return
+            val edge = Bridge.px(24.0)
+            val step = when {
+                top < edge -> -Bridge.px(8.0)
+                top + height > list.height - edge -> Bridge.px(8.0)
+                else -> 0
+            }
+            // A list that waits for its layout would jump back.
+            if (step != 0 && before == null && list.canScrollVertically(step)) {
+                list.scrollListBy(step)
+                settle()
+            }
+            list.postOnAnimation(this)
+        }
+    }
+
+    private val height get() = picture?.height ?: 0
+    private fun row(position: Int): View? = list.getChildAt(position - list.firstVisiblePosition)
+    private fun reload() = (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
+
+    /** The item that is shown at a position. */
+    fun shown(position: Int): Int = when {
+        from < 0 -> position
+        position == to -> from
+        position in from until to -> position + 1
+        position in to + 1..from -> position - 1
+        else -> position
+    }
+
+    fun prepare(row: View, position: Int) {
+        row.animate().cancel()
+        row.translationY = 0f
+        row.alpha = if (from >= 0 && position == to) 0f else 1f
+    }
+
+    /** Whether the touch belongs to a row that is moved, and nobody else gets it. */
+    fun takes(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (from < 0) {
+                startX = event.x
+                startY = event.y
+                list.postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+            MotionEvent.ACTION_MOVE -> if (from < 0) {
+                if (hypot(event.x - startX, event.y - startY) > slop) list.removeCallbacks(hold)
+            } else if (!isLanding) {
+                // A part of it stays in view.
+                top = (event.y - grab).coerceIn(-height / 3f, maxOf(0f, list.height - height * 2 / 3f))
+                settle()
+                list.invalidate()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> list.removeCallbacks(hold)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                list.removeCallbacks(hold)
+                if (from >= 0 && !isLanding) land(event.actionMasked == MotionEvent.ACTION_UP)
+                return isLanding
+            }
+        }
+        return from >= 0
+    }
+
+    private fun lift() {
+        val position = list.pointToPosition(startX.roundToInt(), startY.roundToInt())
+        val row = row(position)?.takeIf { position >= 0 && it.width > 0 && it.height > 0 } ?: return
+        list.letGo()
+        list.parent?.requestDisallowInterceptTouchEvent(true)
+        list.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        picture = Bitmap.createBitmap(row.width, row.height, Bitmap.Config.ARGB_8888).also {
+            val canvas = Canvas(it)
+            canvas.drawColor(Bridge.palette.background)
+            row.draw(canvas)
+        }
+        from = position
+        to = position
+        top = row.top.toFloat()
+        grab = startY - top
+        row.alpha = 0f
+        list.invalidate()
+        list.postOnAnimation(scroll)
+    }
+
+    /** Makes room for the row where it is now. */
+    private fun settle() {
+        if (from < 0 || isLanding || before != null || list.childCount == 0) return
+        fun middle(position: Int) = row(position)?.let { (it.top + it.bottom) / 2f }
+        val first = list.firstVisiblePosition
+        // It may have been left behind while the list scrolled. Its place can
+        // also be just outside, next to a row that is taller.
+        var place = to.coerceIn(first - 1, first + list.childCount)
+        while (top + height > middle(place + 1) ?: Float.POSITIVE_INFINITY) place++
+        while (top < middle(place - 1) ?: Float.NEGATIVE_INFINITY) place--
+        if (place == to) return
+        before = (0 until list.childCount).associate {
+            val row = list.getChildAt(it)
+            shown(first + it) to row.top + row.translationY
+        }
+        to = place
+        reload()
+    }
+
+    /** The rows glide from where they were. */
+    fun laidOut() {
+        val old = before ?: return
+        before = null
+        for (offset in 0 until list.childCount) {
+            val row = list.getChildAt(offset)
+            val way = (old[shown(list.firstVisiblePosition + offset)] ?: continue) - row.top
+            if (way != 0f && list.firstVisiblePosition + offset != to) {
+                row.translationY = way
+                row.animate().translationY(0f).setDuration(150)
+            }
+        }
+        list.post { settle() }
+    }
+
+    private fun land(isKept: Boolean) {
+        isLanding = true
+        if (!isKept) {
+            to = from
+            reload()
+        }
+        val goal = row(to)?.top?.toFloat() ?: top
+        ValueAnimator.ofFloat(top, goal).apply {
+            duration = 150
+            addUpdateListener {
+                top = it.animatedValue as Float
+                list.invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) = finish()
+            })
+        }.start()
+    }
+
+    private fun finish() {
+        val (old, new) = from to to
+        from = -1
+        to = -1
+        isLanding = false
+        before = null
+        picture = null
+        reload()
+        list.invalidate()
+        // The data changes before the rows are drawn again.
+        if (old != new) Bridge.nativeEvent(id, old.toString(), new.toDouble())
+    }
+
+    /** For people who use a screen reader. */
+    fun move(position: Int, by: Int) {
+        val place = position + by
+        if (from < 0 && position >= 0 && place in 0 until list.count) Bridge.nativeEvent(id, position.toString(), place.toDouble())
+    }
+
+    fun draw(canvas: Canvas) {
+        val picture = picture ?: return
+        canvas.drawRect(0f, top, picture.width.toFloat(), top + picture.height, shadow)
+        canvas.drawBitmap(picture, 0f, top, null)
     }
 }
 
@@ -208,6 +446,7 @@ internal class RowsView(context: Context) : ListView(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         position.laidOut(bottom - top to count)
+        moving?.laidOut()
     }
 
     /** Where the lines between rows start; there are none without it. */
@@ -237,9 +476,23 @@ internal class RowsView(context: Context) : ListView(context) {
     private val background = Paint().apply { color = Color.rgb(0xFF, 0x3B, 0x30) }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
+    /** For a list whose rows can be put in another order. */
+    var moving: RowMoving? = null
+    var moveNames: List<String>? = null
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (moving?.takes(event) == true) return true
         refresh?.watch(event)
         return super.dispatchTouchEvent(event)
+    }
+
+    /** Ends the touch for the rows and the list. */
+    fun letGo() {
+        val now = SystemClock.uptimeMillis()
+        val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+        refresh?.watch(cancel)
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
     }
 
     /** 1 where text starts on the right, since a row is swiped to its start. */
@@ -316,21 +569,35 @@ internal class RowsView(context: Context) : ListView(context) {
             canvas.restore()
         }
         super.dispatchDraw(canvas)
+        moving?.draw(canvas)
     }
 
-    /** Offers the swipe to people who use a screen reader or a keyboard. */
+    /** Offers the gestures to people who use a screen reader or a keyboard. */
     fun describe(row: View) {
-        val name = swipeName ?: return
+        if (swipeName == null && moveNames == null) return
         row.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
-                info.addAction(AccessibilityNodeInfo.AccessibilityAction(SWIPE, name))
+                val position = getPositionForView(host)
+                val offers = listOf(
+                    Triple(SWIPE, swipeName, true),
+                    Triple(MOVE_UP, moveNames?.first(), position > 0),
+                    Triple(MOVE_DOWN, moveNames?.last(), position < count - 1),
+                )
+                for ((action, name, isPossible) in offers) {
+                    if (name != null && isPossible) info.addAction(AccessibilityNodeInfo.AccessibilityAction(action, name))
+                }
             }
 
             override fun performAccessibilityAction(host: View, action: Int, arguments: Bundle?): Boolean {
-                if (action != SWIPE) return super.performAccessibilityAction(host, action, arguments)
                 val position = getPositionForView(host)
-                if (position >= 0) Bridge.nativeEvent(swipeId, null, position.toDouble())
+                when (action) {
+                    MOVE_UP -> moving?.move(position, -1)
+                    MOVE_DOWN -> moving?.move(position, 1)
+                    SWIPE -> {}
+                    else -> return super.performAccessibilityAction(host, action, arguments)
+                }
+                if (action == SWIPE && position >= 0) Bridge.nativeEvent(swipeId, null, position.toDouble())
                 return true
             }
         }
@@ -339,5 +606,7 @@ internal class RowsView(context: Context) : ListView(context) {
     private companion object {
         /** Actions of an app have a number that starts like that of a resource. */
         const val SWIPE = 0x7F0F4B01
+        const val MOVE_UP = 0x7F0F4B02
+        const val MOVE_DOWN = 0x7F0F4B03
     }
 }

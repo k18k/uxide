@@ -13,7 +13,7 @@ These functions work the same on every platform. Call them from handlers and eff
 | `timestamp()` | This moment in milliseconds since 1970, for `Date::at` and to compare with a server. `now()` measures how long something takes. |
 | `language()` | The language for the app's texts: the user's, if it is under `languages` in `uxide.toml` |
 | `right_to_left()` | Whether that language is written from right to left |
-| `set_words(…)` | Replaces "Back", "Cancel" and "OK" where they come from Uxide. It knows them in 27 languages. |
+| `set_words(…)` | Replaces "Back", "Cancel", "OK" and others that come from Uxide. It knows them in 27 languages. |
 | `app_active()` | [Whether the app is in front](files.md#in-front-or-in-the-background) |
 | `after(500, \|\| …)` | Runs once, after so many milliseconds |
 | `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |

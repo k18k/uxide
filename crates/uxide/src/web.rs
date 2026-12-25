@@ -51,8 +51,8 @@ use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh, ReturnKey, Scrolling, Separators, TextInput,
+    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Pinch,
+    Prop, Refresh, ReturnKey, Scrolling, Separators, TextInput, moved_index,
 };
 use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, wide};
 
@@ -148,6 +148,8 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-swiping > :first-child { position: relative; z-index: 1; background: var(--background);
   box-shadow: 0 0 0 16px var(--background); }
 .uxide-swiping > .uxide-swipe { opacity: 1; }
+.uxide-lifted { position: fixed; top: 0; left: 0; margin: 0; box-sizing: border-box; z-index: 10; pointer-events: none;
+  background: var(--background); box-shadow: 0 4px 16px rgb(0 0 0 / 0.25); }
 .uxide-ghost { position: absolute; margin: 0; pointer-events: none; }
 .uxide-swipe { position: absolute; inset-block: 0; inset-inline-end: 0; padding: 0 16px; border: 0; font: inherit;
   color: #fff; background: var(--danger); opacity: 0; }
@@ -524,6 +526,22 @@ fn pointer(event: &Event) -> Point {
     Point { x: read("clientX"), y: read("clientY") }
 }
 
+fn is_touch(event: &Event) -> bool {
+    property(event, "pointerType").as_string().as_deref() == Some("touch")
+}
+
+/// Whether no other finger was down before this one. It is so for a mouse.
+fn is_first_finger(event: &Event) -> bool {
+    property(event, "isPrimary").as_bool().unwrap_or(true)
+}
+
+/// The pointer of the event stays with the element also outside of it.
+fn keep_pointer(native: &HtmlElement, event: &Event) {
+    if let Some(id) = property(event, "pointerId").as_f64() {
+        let _ = native.set_pointer_capture(id as i32);
+    }
+}
+
 /// Swallows the click that a browser makes when a gesture ends.
 fn skip_next_click(native: &HtmlElement) {
     let swallow = Closure::<dyn FnMut(Event)>::new(|event: Event| {
@@ -563,7 +581,7 @@ fn listen_to_long_press(native: &HtmlElement, held: Rc<dyn Fn()>) {
         listen(native, "pointerdown", move |event| {
             touch.set(touch.get() + 1);
             start.set(pointer(&event));
-            if property(&event, "pointerType").as_string().as_deref() != Some("touch") {
+            if !is_touch(&event) || !is_first_finger(&event) {
                 return;
             }
             let (mine, touch, held, target) = (touch.get(), touch.clone(), held.clone(), target.clone());
@@ -596,6 +614,7 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
     const SLOP: f64 = 8.0;
     // Where it began, and whether it is a drag yet.
     let drag = Rc::new(Cell::new(None::<(Point, bool)>));
+    let last = Rc::new(Cell::new(Point::default()));
     style(native, "user-select", "none");
     style(native, "-webkit-user-select", "none");
     let scrolls = |native: &HtmlElement| native.closest(".uxide-scroll").ok().flatten().is_some();
@@ -605,16 +624,25 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
         crate::after(0, move || style(&target, "touch-action", if scrolls(&target) { "pan-y" } else { "none" }));
     }
     {
-        let drag = drag.clone();
-        listen(native, "pointerdown", move |event| drag.set(Some((pointer(&event), false))));
+        let (drag, last, dragged) = (drag.clone(), last.clone(), dragged.clone());
+        listen(native, "pointerdown", move |event| {
+            if is_first_finger(&event) {
+                drag.set(Some((pointer(&event), false)));
+            } else if let Some((from, true)) = drag.take() {
+                // The second finger ends it.
+                let Point { x, y } = last.get();
+                dragged(Drag { x: x - from.x, y: y - from.y, done: true });
+            }
+        });
     }
     {
         let (drag, dragged, target) = (drag.clone(), dragged.clone(), native.clone());
         listen(native, "pointermove", move |event| {
-            let Some((from, moving)) = drag.get() else {
+            let Some((from, moving)) = drag.get().filter(|_| is_first_finger(&event)) else {
                 return;
             };
             let now = pointer(&event);
+            last.set(now);
             let (x, y) = (now.x - from.x, now.y - from.y);
             if !moving {
                 if x.abs().max(y.abs()) < SLOP {
@@ -624,10 +652,7 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
                     return drag.set(None);
                 }
                 drag.set(Some((from, true)));
-                // The pointer may leave the element.
-                if let Some(id) = property(&event, "pointerId").as_f64() {
-                    let _ = target.set_pointer_capture(id as i32);
-                }
+                keep_pointer(&target, &event);
             }
             dragged(Drag { x, y, done: false });
         });
@@ -635,6 +660,9 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
     for end in ["pointerup", "pointercancel"] {
         let (drag, dragged, target) = (drag.clone(), dragged.clone(), native.clone());
         listen(native, end, move |event| {
+            if !is_first_finger(&event) {
+                return;
+            }
             if let Some((from, true)) = drag.take() {
                 let now = pointer(&event);
                 skip_next_click(&target);
@@ -642,6 +670,116 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
             }
         });
     }
+}
+
+/// Two fingers on an element, on a trackpad, or the wheel of a mouse with Ctrl.
+fn listen_to_pinch(native: &HtmlElement, pinched: Rc<dyn Fn(Pinch)>) {
+    /// How long a trackpad rests before its pinch is over, in milliseconds.
+    const REST: u32 = 200;
+    // The fingers by their number, and the distance and scale of a pinch.
+    let fingers = Rc::new(RefCell::new(Vec::<(f64, Point)>::new()));
+    let pinch = Rc::new(Cell::new(None::<(f64, f64)>));
+    let number = |event: &Event| property(event, "pointerId").as_f64().unwrap_or_default();
+    let distance = |fingers: &[(f64, Point)]| match fingers {
+        [(_, one), (_, two), ..] => (one.x - two.x).hypot(one.y - two.y).max(1.0),
+        _ => 1.0,
+    };
+    {
+        let target = native.clone();
+        // Once the element is on the page.
+        crate::after(0, move || {
+            let scrolls = target.closest(".uxide-scroll").ok().flatten().is_some();
+            style(&target, "touch-action", if scrolls { "pan-y" } else { "none" });
+        });
+    }
+    {
+        let (fingers, pinch, target) = (fingers.clone(), pinch.clone(), native.clone());
+        listen(native, "pointerdown", move |event| {
+            let mut fingers = fingers.borrow_mut();
+            if is_first_finger(&event) {
+                fingers.clear();
+            }
+            fingers.push((number(&event), pointer(&event)));
+            if fingers.len() == 2 {
+                pinch.set(Some((distance(&fingers), 1.0)));
+                keep_pointer(&target, &event);
+            }
+        });
+    }
+    {
+        let (fingers, pinch, pinched) = (fingers.clone(), pinch.clone(), pinched.clone());
+        listen(native, "pointermove", move |event| {
+            let mut fingers = fingers.borrow_mut();
+            if let Some(finger) = fingers.iter_mut().find(|finger| finger.0 == number(&event)) {
+                finger.1 = pointer(&event);
+            }
+            if let Some((from, _)) = pinch.get() {
+                let scale = distance(&fingers) / from;
+                drop(fingers);
+                pinch.set(Some((from, scale)));
+                pinched(Pinch { scale, done: false });
+            }
+        });
+    }
+    {
+        let pinch = pinch.clone();
+        // Keeps the page still while the fingers move.
+        listen(native, "touchmove", move |event| {
+            if pinch.get().is_some() {
+                event.prevent_default();
+            }
+        });
+    }
+    for end in ["pointerup", "pointercancel"] {
+        let (fingers, pinch, pinched, target) = (fingers.clone(), pinch.clone(), pinched.clone(), native.clone());
+        listen(native, end, move |event| {
+            fingers.borrow_mut().retain(|finger| finger.0 != number(&event));
+            if let Some((_, scale)) = pinch.take() {
+                skip_next_click(&target);
+                pinched(Pinch { scale, done: true });
+            }
+        });
+    }
+    // Browsers report a trackpad as a wheel with Ctrl, except for Safari.
+    let turned = Rc::new(Cell::new((1.0, 0_u32)));
+    let report = move |scale: f64| {
+        let (_, turn) = turned.get();
+        turned.set((scale, turn + 1));
+        pinched(Pinch { scale, done: false });
+        let (turned, pinched) = (turned.clone(), pinched.clone());
+        crate::after(REST, move || {
+            if turned.get().1 == turn + 1 {
+                turned.set((1.0, 0));
+                pinched(Pinch { scale, done: true });
+            }
+        });
+    };
+    {
+        let (report, scale) = (report.clone(), Rc::new(Cell::new((0.0, 1.0))));
+        listen(native, "wheel", move |event| {
+            if property(&event, "ctrlKey").as_bool() != Some(true) {
+                return;
+            }
+            // Otherwise the page would get larger.
+            event.prevent_default();
+            let (last, before) = scale.get();
+            let begins = event.time_stamp() - last > f64::from(REST);
+            let turn = property(&event, "deltaY").as_f64().unwrap_or_default().clamp(-50.0, 50.0);
+            let now = if begins { 1.0 } else { before } * (-turn / 100.0).exp();
+            scale.set((event.time_stamp(), now));
+            report(now);
+        });
+    }
+    listen(native, "gesturestart", |event| event.prevent_default());
+    listen(native, "gesturechange", move |event| {
+        event.prevent_default();
+        // On a touch screen the fingers have been counted above.
+        if fingers.borrow().is_empty()
+            && let Some(scale) = property(&event, "scale").as_f64()
+        {
+            report(scale);
+        }
+    });
 }
 
 /// Calls a function of `uxide.js` with an element.
@@ -755,8 +893,7 @@ fn listen_to_swipe(row: &HtmlElement, content: &HtmlElement, name: &str, swiped:
     {
         let start = start.clone();
         listen(row, "pointerdown", move |event| {
-            let is_finger = property(&event, "pointerType").as_string().as_deref() == Some("touch");
-            start.set(is_finger.then(|| (pointer(&event), false)));
+            start.set(is_touch(&event).then(|| (pointer(&event), false)));
         });
     }
     {
@@ -2157,6 +2294,7 @@ struct Surface<'a> {
     disabled: &'a Option<Prop<bool>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
+    on_pinch: &'a Option<Rc<dyn Fn(Pinch)>>,
     refresh: &'a Refresh,
     scrolling: &'a Scrolling,
 }
@@ -2182,6 +2320,7 @@ macro_rules! container_of {
             disabled: &$element.disabled,
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
+            on_pinch: &$element.on_pinch,
             refresh: &$element.refresh,
             scrolling: &$element.scrolling,
         })
@@ -2291,6 +2430,9 @@ fn container(settings: Surface) -> HtmlElement {
     if let Some(dragged) = settings.on_drag.clone() {
         listen_to_drag(&native, dragged);
     }
+    if let Some(pinched) = settings.on_pinch.clone() {
+        listen_to_pinch(&native, pinched);
+    }
     for child in settings.children {
         let _ = native.append_child(&build(child));
     }
@@ -2325,6 +2467,31 @@ struct RowPool {
     rows: Vec<(Signal<usize>, HtmlElement)>,
     /// Own the rows' effects and listeners.
     scopes: Vec<Scope>,
+    /// The position of the first row, and how many rows are in use.
+    first: usize,
+    shown: usize,
+    /// The row that is being moved, and where it would go.
+    moving: Option<(usize, usize)>,
+}
+
+impl RowPool {
+    /// The item that is shown at a position.
+    fn item_at(&self, position: usize) -> usize {
+        self.moving.map_or(position, |(from, to)| moved_index(position, to, from))
+    }
+
+    /// The row at a position, if there is one now.
+    fn row(&self, position: usize) -> Option<&HtmlElement> {
+        let offset = position.checked_sub(self.first).filter(|offset| *offset < self.shown)?;
+        self.rows.get(offset).map(|(_, element)| element)
+    }
+
+    /// The position of the row in which something happened.
+    fn position_of(&self, event: &Event) -> Option<usize> {
+        let target = event.target()?.dyn_into::<web_sys::Node>().ok()?;
+        let inside = |(_, element): &(Signal<usize>, HtmlElement)| element.contains(Some(&target));
+        self.rows.iter().take(self.shown).position(inside).map(|offset| self.first + offset)
+    }
 }
 
 pub(crate) fn build_list(list: &List) -> HtmlElement {
@@ -2342,6 +2509,9 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
         row_height: ASSUMED_ROW_HEIGHT,
         rows: Vec::new(),
         scopes: Vec::new(),
+        first: 0,
+        shown: 0,
+        moving: None,
     }));
     if let Some(points) = list.row_padding {
         style(&holder, "--uxide-row-space", &pixels(points));
@@ -2355,8 +2525,9 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
     add_refresh(&native, &list.refresh);
 
     // Points the pooled rows at the items that are in view right now.
+    let is_movable = list.on_move.is_some();
     let update: Rc<dyn Fn()> = {
-        let (native, pool) = (native.clone(), pool.clone());
+        let (native, pool, above) = (native.clone(), pool.clone(), above.clone());
         Rc::new(move || {
             let mut pool = pool.borrow_mut();
             let count = pool.count;
@@ -2379,6 +2550,10 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
                 let ((index, element), scope) = Scope::run(|| {
                     let index = signal(position);
                     let element = element("div", "uxide-list-row");
+                    if is_movable {
+                        let _ = element.set_attribute("tabindex", "0");
+                        let _ = element.set_attribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+                    }
                     if let Some(row) = &row {
                         let content = build(&row(index));
                         let _ = element.append_child(&content);
@@ -2404,12 +2579,19 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
             let step = row_height.min(TALLEST_LIST / count.max(1) as f64);
             let first =
                 ((f64::from(native.scroll_top()) / step) as usize).saturating_sub(SPARE_ROWS / 2).min(count - shown);
+            (pool.first, pool.shown) = (first, shown);
             for (offset, (index, element)) in pool.rows.iter().enumerate() {
                 if offset < shown {
-                    if index.get_untracked() != first + offset {
-                        index.set(first + offset);
+                    let item = pool.item_at(first + offset);
+                    if index.get_untracked() != item {
+                        index.set(item);
                     }
                     style(element, "display", "");
+                    if is_movable {
+                        // Its place stays free for the row that is moved.
+                        let is_free = pool.moving.is_some_and(|(_, to)| to == first + offset);
+                        style(element, "visibility", if is_free { "hidden" } else { "" });
+                    }
                 } else {
                     style(element, "display", "none");
                 }
@@ -2435,12 +2617,278 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
         let update = update.clone();
         listen(&native, "scroll", move |_| update());
     }
+    if let Some(on_move) = list.on_move.clone() {
+        let _ = native.class_list().add_1("uxide-held");
+        RowMoving { native: native.clone(), above, pool, update: update.clone(), on_move, lift: Rc::default() }
+            .listen();
+    }
     // Once more when the list is on the page and has a real size.
     if let Some(window) = web_sys::window() {
         let later = Closure::once_into_js(move || update());
         let _ = window.set_timeout_with_callback(later.unchecked_ref());
     }
     native
+}
+
+/// A row of a list that follows a finger or the mouse. The list shows the others
+/// in their new order meanwhile; the app learns of it at the end.
+#[derive(Clone)]
+struct RowMoving {
+    native: HtmlElement,
+    /// The block above the rows. Places in the list are counted from its start.
+    above: HtmlElement,
+    pool: Rc<RefCell<RowPool>>,
+    update: Rc<dyn Fn()>,
+    on_move: Rc<dyn Fn(usize, usize)>,
+    lift: Rc<RefCell<Option<Lift>>>,
+}
+
+/// The picture of the row that is moved.
+struct Lift {
+    ghost: HtmlElement,
+    height: f64,
+    /// Where the pointer took it, from its upper edge.
+    grab: f64,
+    /// Where the pointer was at first and is now, on the screen.
+    start: f64,
+    now: f64,
+}
+
+/// How long a moved row and those around it glide, in milliseconds.
+const ROW_GLIDE: u32 = 150;
+
+impl RowMoving {
+    fn listen(self) {
+        const SLOP: f64 = 8.0;
+        const HOLD_TIME: u32 = 400;
+        /// What has an own use for a mouse that moves.
+        const OWN_USE: &str = "input, textarea, select, .uxide-swipe";
+        let native = self.native.clone();
+        // Where it began, at which row, and whether with a finger.
+        let press = Rc::new(Cell::new(None::<(Point, usize, bool)>));
+        let touch = Rc::new(Cell::new(0_u32));
+        {
+            let (this, press, touch) = (self.clone(), press.clone(), touch.clone());
+            listen(&native, "pointerdown", move |event| {
+                touch.set(touch.get() + 1);
+                press.set(None);
+                let target = event.target().and_then(|target| target.dyn_into::<web_sys::Element>().ok());
+                let has_own_use = target.is_some_and(|target| target.closest(OWN_USE).ok().flatten().is_some());
+                let is_main = property(&event, "button").as_f64() == Some(0.0) && is_first_finger(&event);
+                let position = this.pool.borrow().position_of(&event);
+                let Some(position) = position.filter(|_| is_main && !has_own_use) else {
+                    return;
+                };
+                let place = pointer(&event);
+                press.set(Some((place, position, is_touch(&event))));
+                if is_touch(&event) {
+                    let (this, press, touch, mine) = (this.clone(), press.clone(), touch.clone(), touch.get());
+                    crate::after(HOLD_TIME, move || {
+                        if touch.get() == mine {
+                            press.set(None);
+                            this.lift(position, place.y);
+                            keep_pointer(&this.native, &event);
+                        }
+                    });
+                }
+            });
+        }
+        {
+            let (this, press, touch) = (self.clone(), press.clone(), touch.clone());
+            listen(&native, "pointermove", move |event| {
+                let now = pointer(&event);
+                if let Some((from, position, is_finger)) = press.get()
+                    && (now.x - from.x).hypot(now.y - from.y) > SLOP
+                {
+                    press.set(None);
+                    touch.set(touch.get() + 1);
+                    // A finger that has not rested scrolls.
+                    if !is_finger {
+                        this.lift(position, from.y);
+                        keep_pointer(&this.native, &event);
+                    }
+                }
+                this.follow(Some(now.y));
+            });
+        }
+        for unwanted in ["touchmove", "contextmenu", "dragstart"] {
+            let lift = self.lift.clone();
+            listen(&native, unwanted, move |event| {
+                if lift.borrow().is_some() || unwanted == "dragstart" {
+                    event.prevent_default();
+                }
+            });
+        }
+        for end in ["pointerup", "pointercancel"] {
+            let (this, press, touch) = (self.clone(), press.clone(), touch.clone());
+            listen(&native, end, move |event| {
+                touch.set(touch.get() + 1);
+                press.set(None);
+                this.land(event.type_() == "pointerup");
+            });
+        }
+        listen(&native, "keydown", move |event| {
+            let is_up = match property(&event, "key").as_string().as_deref() {
+                Some("ArrowUp") => true,
+                Some("ArrowDown") => false,
+                _ => return,
+            };
+            let Some(from) = self.pool.borrow().position_of(&event) else {
+                return;
+            };
+            if property(&event, "altKey").as_bool() != Some(true) || self.pool.borrow().moving.is_some() {
+                return;
+            }
+            event.prevent_default();
+            let to = if is_up { from.checked_sub(1) } else { Some(from + 1) };
+            let Some(to) = to.filter(|to| *to < self.pool.borrow().count) else {
+                return;
+            };
+            (self.on_move)(from, to);
+            // The row at the new place shows the item now.
+            let row = self.pool.borrow().row(to).cloned();
+            if let Some(row) = row {
+                let _ = row.focus();
+            }
+        });
+    }
+
+    fn lift(&self, position: usize, start: f64) {
+        let row = {
+            let pool = self.pool.borrow();
+            pool.row(position).filter(|_| pool.moving.is_none()).cloned()
+        };
+        let Some((row, Ok(ghost))) = row.map(|row| {
+            let ghost = row.clone_node_with_deep(true).map(|ghost| ghost.unchecked_into::<HtmlElement>());
+            (row, ghost)
+        }) else {
+            return;
+        };
+        let area = row.get_bounding_client_rect();
+        let _ = ghost.class_list().add_1("uxide-lifted");
+        let _ = ghost.set_attribute("aria-hidden", "true");
+        style(&ghost, "width", &pixels(area.width()));
+        style(&ghost, "height", &pixels(area.height()));
+        let _ = self.native.append_child(&ghost);
+        // An element around the list may have moved the origin.
+        let origin = ghost.get_bounding_client_rect();
+        style(&ghost, "left", &pixels(area.left() - origin.left()));
+        style(&ghost, "top", &pixels(area.top() - origin.top()));
+        let lift = Lift { ghost, height: area.height(), grab: start - area.top(), start, now: start };
+        self.lift.replace(Some(lift));
+        self.pool.borrow_mut().moving = Some((position, position));
+        (self.update)();
+        self.clone().scroll_along();
+    }
+
+    /// Scrolls while the row is held at an edge of the list.
+    fn scroll_along(self) {
+        const EDGE: f64 = 40.0;
+        const STEP: i32 = 8;
+        let Some(now) = self.lift.borrow().as_ref().map(|lift| lift.now) else {
+            return;
+        };
+        let area = self.native.get_bounding_client_rect();
+        let step = match now {
+            now if now < area.top() + EDGE => -STEP,
+            now if now > area.bottom() - EDGE => STEP,
+            _ => 0,
+        };
+        if step != 0 {
+            self.native.set_scroll_top(self.native.scroll_top() + step);
+            (self.update)();
+            self.follow(None);
+        }
+        crate::after(16, move || self.scroll_along());
+    }
+
+    /// Moves the picture to the pointer and makes room for it in the list.
+    fn follow(&self, now: Option<f64>) {
+        let (height, top) = match &mut *self.lift.borrow_mut() {
+            Some(lift) => {
+                lift.now = now.unwrap_or(lift.now);
+                style(&lift.ghost, "transform", &format!("translateY({}px)", lift.now - lift.start));
+                (lift.height, lift.now - lift.grab)
+            }
+            None => return,
+        };
+        let origin = f64::from(self.above.offset_top());
+        let top = top - self.native.get_bounding_client_rect().top() + f64::from(self.native.scroll_top());
+        let limit = self.pool.borrow().shown;
+        for _ in 0..limit {
+            let pool = self.pool.borrow();
+            let Some((from, to)) = pool.moving else {
+                return;
+            };
+            let middle = |position| {
+                let row = pool.row(position)?;
+                Some(f64::from(row.offset_top()) - origin + f64::from(row.offset_height()) / 2.0)
+            };
+            let place = if pool.row(to).is_none() {
+                // It was left behind while the list scrolled.
+                to.clamp(pool.first, pool.first + pool.shown - 1)
+            } else if middle(to + 1).is_some_and(|middle| top + height > middle) {
+                to + 1
+            } else if to > 0 && middle(to - 1).is_some_and(|middle| top < middle) {
+                to - 1
+            } else {
+                return;
+            };
+            drop(pool);
+            self.make_room(from, place);
+        }
+    }
+
+    /// The other rows glide from where they were.
+    fn make_room(&self, from: usize, to: usize) {
+        let places = || -> Vec<(usize, HtmlElement, i32)> {
+            let pool = self.pool.borrow();
+            let positions = pool.first..pool.first + pool.shown;
+            let rows = positions.filter_map(|position| Some((pool.item_at(position), pool.row(position)?.clone())));
+            rows.map(|(item, row)| (item, row.clone(), row.offset_top())).collect()
+        };
+        let before = places();
+        self.pool.borrow_mut().moving = Some((from, to));
+        (self.update)();
+        for (item, row, top) in places() {
+            let old = before.iter().find(|(old, ..)| *old == item).map_or(top, |(.., top)| *top);
+            if old != top && item != from {
+                style(&row, "transition", "none");
+                style(&row, "transform", &format!("translateY({}px)", old - top));
+                // Asking for a size makes the browser apply it.
+                let _ = row.offset_height();
+                style(&row, "transition", &format!("transform {ROW_GLIDE}ms"));
+                style(&row, "transform", "");
+            }
+        }
+    }
+
+    fn land(&self, is_kept: bool) {
+        let (Some(lift), Some((from, to))) = (self.lift.take(), self.pool.borrow().moving) else {
+            return;
+        };
+        skip_next_click(&self.native);
+        let to = if is_kept { to } else { from };
+        if !is_kept {
+            self.make_room(from, from);
+        }
+        if let Some(place) = self.pool.borrow().row(to) {
+            let way = place.get_bounding_client_rect().top() - (lift.start - lift.grab);
+            style(&lift.ghost, "transition", &format!("transform {ROW_GLIDE}ms"));
+            style(&lift.ghost, "transform", &format!("translateY({way}px)"));
+        }
+        let this = self.clone();
+        crate::after(ROW_GLIDE, move || {
+            lift.ghost.remove();
+            crate::batch(|| {
+                this.pool.borrow_mut().moving = None;
+                (this.update)();
+                if from != to {
+                    (this.on_move)(from, to);
+                }
+            });
+        });
+    }
 }
 
 /// Applies a text field's keyboard, autofill and capitalization settings.

@@ -462,6 +462,7 @@ object Bridge {
                 (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
             }
             "swipeName" -> (view as RowsView).swipeName = text
+            "moveNames" -> (view as RowsView).moveNames = text?.split('\n')
             "separators" -> (view as RowsView).let { it.lineInset = if (number < 0) null else px(number); it.drawLines() }
             "selectableRows" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
             "rowId" -> note.rowId = number.toLong()
@@ -636,6 +637,8 @@ object Bridge {
                 describe(view)
             }
             "drag" -> (view as? BoxView)?.drag = Dragging(view, id)
+            "pinch" -> (view as? BoxView)?.pinch = Pinching(view, id)
+            "move" -> (view as RowsView).let { it.moving = RowMoving(it, id) }
             "refresh" -> when (view) {
                 is Scroller -> view.refresh = PullToRefresh(view, id)
                 is RowsView -> view.refresh = PullToRefresh(view, id)
@@ -667,7 +670,9 @@ object Bridge {
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val rowId = convertView?.let { note(it).rowId } ?: 0L
             // A new row is built by Rust; a reused one is only told its new position.
-            return nativeRow(listId, rowId, position)?.also { list.describe(it) } ?: convertView!!
+            val row = nativeRow(listId, rowId, list.moving?.shown(position) ?: position)?.also { list.describe(it) } ?: convertView!!
+            list.moving?.prepare(row, position)
+            return row
         }
     }
 

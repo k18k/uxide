@@ -135,8 +135,8 @@ pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, endpoint, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch, Tab,
-    Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
+    Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch,
+    Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
 pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
@@ -161,18 +161,18 @@ pub mod prelude {
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType,
         CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
         GuardedSecrets, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
-        Notifications, Permission, PickedFile, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource, Response,
-        ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner, Sql,
-        Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer,
-        app_active, app_info, app_state, asset, background, batch, cache_dir, component, confirm, copy_to_clipboard,
-        cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag,
-        flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
-        keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module, on_crash_report,
-        open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
-        pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with,
-        query_options, query_with, read_asset, replace, right_to_left, routes, save_file, scroll_handle,
-        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket,
-        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
+        Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
+        Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner,
+        Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, Words, after,
+        alert, answer, app_active, app_info, app_state, asset, background, batch, cache_dir, component, confirm,
+        copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
+        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
+        invalidate, keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module,
+        on_crash_report, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo,
+        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
+        query_endpoint_with, query_options, query_with, read_asset, replace, right_to_left, routes, save_file,
+        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
+        socket, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
         update_required, use_context, ux, web_page, wide, window_size,
     };
 }
@@ -2761,6 +2761,66 @@ mod tests {
         assert_eq!((report.platform.as_str(), report.build), ("headless", 1));
         // It is told once.
         crate::on_crash_report(|_| panic!("again"));
+    }
+
+    #[test]
+    fn two_fingers_pinch_a_container_unless_it_is_disabled() {
+        let (zoom, disabled) = (signal(1.0), signal(false));
+        let app = Headless::mount(move || {
+            ux! {
+                View {
+                    on_pinch: move |pinch: Pinch| {
+                        if pinch.done {
+                            zoom.set(pinch.scale)
+                        }
+                    },
+                    disabled: move || disabled.get(),
+                    Text { "Photo" }
+                }
+            }
+        });
+        assert!(app.pinch("Photo", 2.5));
+        assert_eq!(zoom.get(), 2.5);
+        disabled.set(true);
+        app.pinch("Photo", 1.0);
+        assert_eq!(zoom.get(), 2.5);
+        assert!(!app.pinch("Elsewhere", 2.0));
+    }
+
+    #[test]
+    fn a_row_of_a_list_goes_to_another_place() {
+        let songs = signal(vec!["One", "Two", "Three"]);
+        let app = Headless::mount(move || {
+            ux! {
+                List {
+                    count: move || songs.with(Vec::len),
+                    row: move |index| ux! {
+                        Text { text: move || songs.with(|songs| songs.get(index.get()).copied().unwrap_or_default()) }
+                    },
+                    on_move: move |from, to| {
+                        songs.update(|songs| {
+                            let song = songs.remove(from);
+                            songs.insert(to, song);
+                        })
+                    },
+                }
+            }
+        });
+        assert!(app.move_row(0, 2));
+        assert_eq!(app.texts(), ["Two", "Three", "One"]);
+        assert!(!app.move_row(0, 3), "there is no fourth place");
+    }
+
+    #[test]
+    fn the_rows_around_a_moved_one_make_room() {
+        let order = |from, to| {
+            let mut shown = [0; 5];
+            (0..5).for_each(|item| shown[crate::view::moved_index(item, from, to)] = item);
+            shown
+        };
+        assert_eq!(order(1, 3), [0, 2, 3, 1, 4]);
+        assert_eq!(order(3, 1), [0, 3, 1, 2, 4]);
+        assert_eq!(order(2, 2), [0, 1, 2, 3, 4]);
     }
 
     #[test]

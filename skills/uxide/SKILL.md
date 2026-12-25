@@ -73,7 +73,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 
 | Element | Properties |
 |---|---|
-| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …` |
+| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …`, `on_pinch: move \|pinch: Pinch\| …` |
 | `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
 | `Button` | `on_click`, `disabled`, `text` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `font_size`, `on_submit`, `on_focus`, `on_blur`, `return_key: ReturnKey::Next`, `focus: handle` (from `focus_handle()`, with `take()` and `release()`) |
@@ -81,7 +81,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`; a closure in the rows of a `List`), `placeholder`, `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
-| `List` | `count`, `row`, `on_select`, `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
+| `List` | `count`, `row`, `on_select`, `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`, `on_move: move \|from, to\| …` (dragged to another place: move the item in the data); `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
 | `Stack` | `title` (can follow signals), `action: (icons::PLUS, "New", move \|\| …)`, `hide_header`. In a pushed screen call `set_title(move \|\| …)` and `header_action(icon, "Label", handler)` |
 | `Spinner` | |
@@ -432,7 +432,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `toggle(0)`, `select_row(3)`, `select_tab("Title")`, `back()`, `swipe_away_sheet()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
-| `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()`, `title()`, `header_actions()` |
+| `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `pinch("Text", 2.0)`, `swipe_row(1)`, `move_row(0, 2)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()`, `title()`, `header_actions()` |
 
 `uxide::inspect::signals()` lists the named signals with their values, `elements()` what is shown with its file, line and signals, and `changes()` what has changed why. `uxide run web --inspect` shows them for the running app; its page gets them as JSON from `http://localhost:9100/state`.
 

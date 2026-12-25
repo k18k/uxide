@@ -110,7 +110,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `margin` | `gap` of the container, or `padding` |
 | `FlatList` | `List` |
 | `useColorScheme`, two palettes | `set_theme`, with a light and a dark value for each role |
-| Reanimated, Gesture Handler | `animate`, `appear`, `animate_layout`, `on_drag`; see [Layers and motion](motion.md) |
+| Reanimated, Gesture Handler | `animate`, `appear`, `animate_layout`, `on_drag`, `on_pinch`, and `on_move` for sorting a `List`; see [Layers and motion](motion.md) |
 | TanStack Query | `query`, `mutation`, `invalidate`; see [Data from a server](data.md) |
 | Zustand, a context | a `struct` of signals with `provide_context` |
 | i18next | [`t!`](languages.md) |

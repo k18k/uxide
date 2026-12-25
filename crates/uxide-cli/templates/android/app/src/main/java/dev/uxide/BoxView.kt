@@ -52,13 +52,27 @@ internal class BoxView(context: Context, private val kind: Kind) : ViewGroup(con
     /** For a container that can be dragged. */
     var drag: Dragging? = null
 
+    /** For a container that two fingers can pinch. */
+    var pinch: Pinching? = null
+
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-        drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
+        pinch?.intercepts(event) == true || drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val wasPinched = pinch?.isOn == true
+        if (pinch?.touched(event) == true) {
+            if (!wasPinched) {
+                // The second finger ends what the first one began.
+                drag?.stop()
+                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                super.onTouchEvent(cancel)
+                cancel.recycle()
+            }
+            return true
+        }
         val isDragged = drag?.touched(event) == true
         // A tap still belongs to a container that can be tapped too.
-        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged
+        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged || pinch != null
     }
 
     init {

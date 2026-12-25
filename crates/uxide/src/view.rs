@@ -856,6 +856,15 @@ pub struct Drag {
     pub done: bool,
 }
 
+/// How far two fingers have moved apart or together.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pinch {
+    /// 1 at the start, 2 when the fingers are twice as far apart.
+    pub scale: f64,
+    /// Whether a finger has let go. This is the last call of a pinch.
+    pub done: bool,
+}
+
 /// Pulling something that scrolls down at its top to load it again.
 #[derive(Default, Clone)]
 pub struct Refresh {
@@ -976,6 +985,7 @@ macro_rules! container {
             pub on_click: Option<Rc<dyn Fn()>>,
             pub on_long_press: Option<Rc<dyn Fn()>>,
             pub on_drag: Option<Rc<dyn Fn(Drag)>>,
+            pub on_pinch: Option<Rc<dyn Fn(Pinch)>>,
             pub disabled: Option<Prop<bool>>,
             /// Only a [`ScrollView`] can be pulled.
             pub refresh: Refresh,
@@ -1195,6 +1205,15 @@ macro_rules! container {
                 self
             }
 
+            /// Runs while two fingers move apart or together on the container.
+            /// In a browser also for the same gesture on a trackpad, and for
+            /// the wheel of a mouse with Ctrl. It ends a drag.
+            #[track_caller]
+            pub fn on_pinch(mut self, handler: impl Fn(Pinch) + 'static) -> Self {
+                self.on_pinch = Some(Rc::new(crate::context::handler_with("on_pinch", handler)));
+                self
+            }
+
             /// Adds a child after the others. In `ux!`, write it inside the braces.
             pub fn child(mut self, child: impl IntoView) -> Self {
                 push_child(&mut self.children, child.into_view());
@@ -1224,6 +1243,10 @@ macro_rules! container {
                     if let Some(run) = self.on_long_press.take() {
                         let works = works.clone();
                         self.on_long_press = Some(Rc::new(move || if works() { run() }));
+                    }
+                    if let Some(run) = self.on_pinch.take() {
+                        let works = works.clone();
+                        self.on_pinch = Some(Rc::new(move |pinch| if works() { run(pinch) }));
                     }
                     if let Some(run) = self.on_drag.take() {
                         self.on_drag = Some(Rc::new(move |drag| if works() { run(drag) }));
@@ -1981,6 +2004,8 @@ pub struct List {
     pub on_select: Option<Rc<dyn Fn(usize)>>,
     /// What swiping a row to its start does: a name and a handler.
     pub on_swipe: Option<SwipeAction>,
+    /// What dragging a row to another place does, with both indexes.
+    pub on_move: Option<Rc<dyn Fn(usize, usize)>>,
     pub separators: Option<Separators>,
     /// The space around the content of each row, in points: 12 above and
     /// below and 16 at the sides when `None`.
@@ -1988,6 +2013,20 @@ pub struct List {
     pub refresh: Refresh,
     pub scrolling: Scrolling,
     pub frame: Frame,
+}
+
+/// Where the row at `index` is after another one went from `from` to `to`.
+#[cfg_attr(not(any(target_os = "ios", target_arch = "wasm32")), allow(dead_code))]
+pub(crate) fn moved_index(index: usize, from: usize, to: usize) -> usize {
+    if index == from {
+        to
+    } else if (from..=to).contains(&index) {
+        index - 1
+    } else if (to..from).contains(&index) {
+        index + 1
+    } else {
+        index
+    }
 }
 
 impl List {
@@ -2033,6 +2072,18 @@ impl List {
     #[track_caller]
     pub fn on_swipe<F: Fn(usize) + 'static>(mut self, (name, handler): (impl Into<String>, F)) -> Self {
         self.on_swipe = Some((name.into(), Rc::new(crate::context::handler_with("on_swipe", handler))));
+        self
+    }
+
+    /// Lets the user drag a row to another place, after resting a finger on
+    /// it. The handler gets the old and the new index and moves the item in
+    /// the data: `on_move: move |from, to| songs.update(|songs| { let song =
+    /// songs.remove(from); songs.insert(to, song); })`. Without that the row
+    /// goes back. Screen readers and keyboards can move rows as well.
+    #[track_caller]
+    pub fn on_move(mut self, handler: impl Fn(usize, usize) + 'static) -> Self {
+        let handler = crate::context::handler_with("on_move", move |(from, to)| handler(from, to));
+        self.on_move = Some(Rc::new(move |from, to| handler((from, to))));
         self
     }
 

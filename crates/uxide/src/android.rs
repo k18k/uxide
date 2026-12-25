@@ -56,8 +56,8 @@ use crate::platform::{
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh, ReturnKey, Scrolling, Separators,
+    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Pinch,
+    Prop, Refresh, ReturnKey, Scrolling, Separators,
 };
 use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
 
@@ -1300,6 +1300,7 @@ struct Surface<'a> {
     disabled: &'a Option<Prop<bool>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
+    on_pinch: &'a Option<Rc<dyn Fn(Pinch)>>,
     refresh: &'a Refresh,
     scrolling: &'a Scrolling,
 }
@@ -1325,6 +1326,7 @@ macro_rules! container_of {
             disabled: &$element.disabled,
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
+            on_pinch: &$element.on_pinch,
             refresh: &$element.refresh,
             scrolling: &$element.scrolling,
         })
@@ -1431,6 +1433,13 @@ fn container(settings: Surface) -> View {
             dragged(Drag { x, y, done: done != 0.0 });
         };
         listen(&native, "drag", on_event(happened));
+    }
+    if let Some(pinched) = settings.on_pinch.clone() {
+        let happened = move |scale: Option<String>, done: f64| {
+            let scale = scale.and_then(|scale| scale.parse().ok()).unwrap_or(1.0);
+            pinched(Pinch { scale, done: done != 0.0 });
+        };
+        listen(&native, "pinch", on_event(happened));
     }
     on_refresh(&native, settings.refresh);
     follow_scrolling(&native, settings.scrolling);
@@ -1594,6 +1603,16 @@ pub(crate) fn build_list(list: &List) -> View {
     if let Some((name, handler)) = list.on_swipe.clone() {
         set(&native, "swipeName", Some(&name), 0.0);
         listen(&native, "swipe", on_event(move |_, position| handler(position.max(0.0) as usize)));
+    }
+    if let Some(on_move) = list.on_move.clone() {
+        let words = words();
+        set(&native, "moveNames", Some(&format!("{}\n{}", words.move_up, words.move_down)), 0.0);
+        let moved = move |from: Option<String>, to: f64| {
+            if let Some(from) = from.and_then(|from| from.parse().ok()) {
+                on_move(from, to.max(0.0) as usize);
+            }
+        };
+        listen(&native, "move", on_event(moved));
     }
     on_refresh(&native, &list.refresh);
     follow_scrolling(&native, &list.scrolling);

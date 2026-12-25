@@ -153,49 +153,59 @@ pub struct Words {
     /// In dialogs without a label for it.
     pub cancel: String,
     pub ok: String,
+    /// What a screen reader on Android offers for a row that can be moved.
+    pub move_up: String,
+    pub move_down: String,
 }
 
-const KNOWN: [(&str, &str, &str); 26] = [
-    ("ar", "رجوع", "إلغاء"),
-    ("bg", "Назад", "Отказ"),
-    ("cs", "Zpět", "Zrušit"),
-    ("da", "Tilbage", "Annuller"),
-    ("de", "Zurück", "Abbrechen"),
-    ("el", "Πίσω", "Άκυρο"),
-    ("es", "Atrás", "Cancelar"),
-    ("fi", "Takaisin", "Kumoa"),
-    ("fr", "Retour", "Annuler"),
-    ("he", "חזרה", "ביטול"),
-    ("hr", "Natrag", "Odustani"),
-    ("hu", "Vissza", "Mégse"),
-    ("it", "Indietro", "Annulla"),
-    ("ja", "戻る", "キャンセル"),
-    ("ko", "뒤로", "취소"),
-    ("nb", "Tilbake", "Avbryt"),
-    ("nl", "Terug", "Annuleer"),
-    ("pl", "Wróć", "Anuluj"),
-    ("pt", "Voltar", "Cancelar"),
-    ("ro", "Înapoi", "Anulează"),
-    ("ru", "Назад", "Отмена"),
-    ("sk", "Späť", "Zrušiť"),
-    ("sv", "Tillbaka", "Avbryt"),
-    ("tr", "Geri", "Vazgeç"),
-    ("uk", "Назад", "Скасувати"),
-    ("zh", "返回", "取消"),
+/// The words for the language of the app.
+impl Default for Words {
+    fn default() -> Self {
+        let language = language();
+        let known = KNOWN.iter().find(|(code, _)| *code == main_part(&language));
+        let [back, cancel, move_up, move_down] =
+            known.map_or(["Back", "Cancel", "Move up", "Move down"], |(_, words)| *words).map(str::to_string);
+        Words { back, cancel, ok: "OK".to_string(), move_up, move_down }
+    }
+}
+
+/// Each language with "Back", "Cancel", "Move up" and "Move down".
+const KNOWN: [(&str, [&str; 4]); 26] = [
+    ("ar", ["رجوع", "إلغاء", "نقل لأعلى", "نقل لأسفل"]),
+    ("bg", ["Назад", "Отказ", "Преместване нагоре", "Преместване надолу"]),
+    ("cs", ["Zpět", "Zrušit", "Posunout nahoru", "Posunout dolů"]),
+    ("da", ["Tilbage", "Annuller", "Flyt op", "Flyt ned"]),
+    ("de", ["Zurück", "Abbrechen", "Nach oben", "Nach unten"]),
+    ("el", ["Πίσω", "Άκυρο", "Μετακίνηση πάνω", "Μετακίνηση κάτω"]),
+    ("es", ["Atrás", "Cancelar", "Subir", "Bajar"]),
+    ("fi", ["Takaisin", "Kumoa", "Siirrä ylös", "Siirrä alas"]),
+    ("fr", ["Retour", "Annuler", "Monter", "Descendre"]),
+    ("he", ["חזרה", "ביטול", "העבר למעלה", "העבר למטה"]),
+    ("hr", ["Natrag", "Odustani", "Pomakni gore", "Pomakni dolje"]),
+    ("hu", ["Vissza", "Mégse", "Mozgatás felfelé", "Mozgatás lefelé"]),
+    ("it", ["Indietro", "Annulla", "Sposta su", "Sposta giù"]),
+    ("ja", ["戻る", "キャンセル", "上へ移動", "下へ移動"]),
+    ("ko", ["뒤로", "취소", "위로 이동", "아래로 이동"]),
+    ("nb", ["Tilbake", "Avbryt", "Flytt opp", "Flytt ned"]),
+    ("nl", ["Terug", "Annuleer", "Omhoog", "Omlaag"]),
+    ("pl", ["Wróć", "Anuluj", "Przenieś wyżej", "Przenieś niżej"]),
+    ("pt", ["Voltar", "Cancelar", "Mover para cima", "Mover para baixo"]),
+    ("ro", ["Înapoi", "Anulează", "Mută în sus", "Mută în jos"]),
+    ("ru", ["Назад", "Отмена", "Переместить вверх", "Переместить вниз"]),
+    ("sk", ["Späť", "Zrušiť", "Posunúť nahor", "Posunúť nadol"]),
+    ("sv", ["Tillbaka", "Avbryt", "Flytta upp", "Flytta ned"]),
+    ("tr", ["Geri", "Vazgeç", "Yukarı taşı", "Aşağı taşı"]),
+    ("uk", ["Назад", "Скасувати", "Перемістити вгору", "Перемістити вниз"]),
+    ("zh", ["返回", "取消", "上移", "下移"]),
 ];
 
 /// Replaces the words that come from Uxide, for a language it does not know or
-/// for others that fit the app better.
+/// for others that fit the app better:
+/// `set_words(Words { cancel: "Never mind".into(), ..Words::default() })`.
 pub fn set_words(words: Words) {
     WORDS.set(Some(words));
 }
 
 pub(crate) fn words() -> Words {
-    if let Some(own) = WORDS.with_borrow(Clone::clone) {
-        return own;
-    }
-    let language = language();
-    let known = KNOWN.iter().find(|(code, ..)| *code == main_part(&language));
-    let (back, cancel) = known.map_or(("Back", "Cancel"), |(_, back, cancel)| (back, cancel));
-    Words { back: back.to_string(), cancel: cancel.to_string(), ok: "OK".to_string() }
+    WORDS.with_borrow(Clone::clone).unwrap_or_default()
 }
