@@ -138,4 +138,5 @@ assert_eq!(app.texts(), ["Hello, Ada!"]);
 ## Where to go next
 
 - [Components](guide/components.md) and [State](guide/state.md) explain the two ideas everything builds on.
+- [Your editor](guide/editor.md): completion, and formatting when you save.
 - The [examples](https://github.com/k18k/uxide/tree/main/examples) are complete apps. `weather` is the shortest.

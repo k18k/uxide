@@ -110,7 +110,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android). On the web it stops the app after showing the message.
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
 - [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why
-- [ ] Completion and formatting inside `ux!` in the editor
+- [x] Completion and documentation inside `ux!` in the editor, also in half-written code, and `uxide fmt`
 - [ ] Tutorial
 
 ### Production

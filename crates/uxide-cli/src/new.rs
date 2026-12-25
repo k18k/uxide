@@ -75,6 +75,7 @@ https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md
 - `src/lib.rs` is the app. `uxide.toml` holds its name, id, version and icon.
 - The Xcode, Gradle and web projects are generated in `target/uxide/`. Do not edit them.
 - `cargo test` runs the tests without a device. Add one for each screen. `uxide test web` runs them in a browser without a window.
+- `uxide fmt` formats the code, also inside `ux!`.
 - `uxide build web` checks that the app also compiles for a real platform.
 - `uxide run web --watch` starts a server that keeps running, so start it in the background.
 "#;

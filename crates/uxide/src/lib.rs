@@ -428,7 +428,7 @@ mod tests {
                 padding: 12,
                 background: Color::Surface,
                 Text { bold: true, "{title}" }
-                {children}
+                { children }
             }
         }
     }
@@ -638,10 +638,12 @@ mod tests {
                 View {
                     Text { "{first} {last}" }
                     Button {
-                        on_click: move || batch(|| {
-                            first.set("Grace".to_string());
-                            last.set("Hopper".to_string());
-                        }),
+                        on_click: move || {
+                            batch(|| {
+                                first.set("Grace".to_string());
+                                last.set("Hopper".to_string());
+                            })
+                        },
                         "Rename"
                     }
                 }
@@ -845,7 +847,7 @@ mod tests {
         let app = Headless::mount(|| {
             let inside = Provider();
             let outside = try_use_context::<u32>();
-            ux! { View { {inside} Text { text: format!("outside sees {outside:?}") } } }
+            ux! { View { { inside } Text { text: format!("outside sees {outside:?}") } } }
         });
         assert_eq!(app.texts(), ["inside", "outside sees None"]);
     }
@@ -1026,7 +1028,14 @@ mod tests {
                     Text { text: || format!("themed accent: {}", crate::theme().colors_of(Color::Accent).is_some()) }
                     Button { on_click: || set_theme_mode(Mode::Dark), "Dark" }
                     Button {
-                        on_click: || set_theme(Theme::new().color(Color::Accent, 0x1F5FBF, 0x7FB0FF).custom("ink", 0x14213D, 0xE8ECF4).font("Inter")),
+                        on_click: || {
+                            set_theme(
+                                Theme::new()
+                                    .color(Color::Accent, 0x1F5FBF, 0x7FB0FF)
+                                    .custom("ink", 0x14213D, 0xE8ECF4)
+                                    .font("Inter"),
+                            )
+                        },
                         "Brand"
                     }
                 }
@@ -1063,7 +1072,13 @@ mod tests {
                 border_color: Color::Separator,
                 Icon { path: icons::CHECK, size: 16, color: Color::Success }
                 Text { grow: 1, weight: Weight::Semibold, line_height: 22, "Saved" }
-                TextInput { keyboard: Keyboard::Email, content: ContentType::Email, plain: true, width: 120, label: "Email" }
+                TextInput {
+                    keyboard: Keyboard::Email,
+                    content: ContentType::Email,
+                    plain: true,
+                    width: 120,
+                    label: "Email",
+                }
                 View { width: 40, height: 40, opacity: 0.5 }
             }
         }
@@ -1184,8 +1199,16 @@ mod tests {
         let app = Headless::mount(|| {
             ux! {
                 Tabs {
-                    Tab { title: "Home", icon: icons::HOME, Button { on_click: || storage::set("seen", "yes"), "Mark" } }
-                    Tab { title: "More", icon: icons::MORE, Button { on_click: || open_url("https://example.test"), "Site" } }
+                    Tab {
+                        title: "Home",
+                        icon: icons::HOME,
+                        Button { on_click: || storage::set("seen", "yes"), "Mark" }
+                    }
+                    Tab {
+                        title: "More",
+                        icon: icons::MORE,
+                        Button { on_click: || open_url("https://example.test"), "Site" }
+                    }
                 }
             }
         });
@@ -1414,12 +1437,14 @@ mod tests {
                 View {
                     Text { "{status}" }
                     Button {
-                        on_click: move || Printer::print("Hi", 2).or(|| Err("no printer here".into())).then(move |pages| {
-                            status.set(match pages {
-                                Ok(pages) => format!("{pages} pages"),
-                                Err(error) => error,
-                            });
-                        }),
+                        on_click: move || {
+                            Printer::print("Hi", 2).or(|| Err("no printer here".into())).then(move |pages| {
+                                status.set(match pages {
+                                    Ok(pages) => format!("{pages} pages"),
+                                    Err(error) => error,
+                                });
+                            })
+                        },
                         "Print"
                     }
                     Button { on_click: || Printer::beep().run(), "Beep" }
@@ -1550,7 +1575,13 @@ mod tests {
                         2 => "two",
                         _ => {}
                     }
-                    Button { on_click: move || { on.set(false); number.set(2) }, "Change" }
+                    Button {
+                        on_click: move || {
+                            on.set(false);
+                            number.set(2)
+                        },
+                        "Change"
+                    }
                 }
             }
         });
@@ -1595,7 +1626,12 @@ mod tests {
             built.update(|built| built.push(name.clone()));
             let taps = signal(0);
             let label = format!("tap {name}");
-            ux! { View { Button { on_click: move || taps.update(|taps| *taps += 1), text: label.clone() } Text { "{name} {taps}" } } }
+            ux! {
+                View {
+                    Button { on_click: move || taps.update(|taps| *taps += 1), text: label.clone() }
+                    Text { "{name} {taps}" }
+                }
+            }
         }
         let items = crate::global_signal(vec![(1, "Ada"), (2, "Bob"), (3, "Cy")]);
         let built = crate::global_signal(Vec::new());
@@ -1695,7 +1731,13 @@ mod tests {
     fn pop_to_root_closes_every_screen_of_the_stack() {
         #[component]
         fn Deep(level: i32) -> impl IntoView {
-            ux! { View { Text { "level {level}" } Button { on_click: move || push("", move || ux! { Deep { level: level + 1 } }), "Deeper" } Button { on_click: pop_to_root, "Top" } } }
+            ux! {
+                View {
+                    Text { "level {level}" }
+                    Button { on_click: move || push("", move || ux! { Deep { level: level + 1 } }), "Deeper" }
+                    Button { on_click: pop_to_root, "Top" }
+                }
+            }
         }
         let app = Headless::mount(|| ux! { Stack { Deep { level: 0 } } });
         app.click("Deeper");
@@ -1727,7 +1769,7 @@ mod tests {
             let points = signal(vec![1, 2]);
             ux! {
                 View {
-                    {crate::Native::new("Chart").data_with(move || points.get())}
+                    { crate::Native::new("Chart").data_with(move || points.get()) }
                     Button { on_click: move || points.update(|points| points.push(3)), "Add" }
                 }
             }
@@ -1792,7 +1834,11 @@ mod tests {
                     if shown {
                         {
                             let chat = crate::socket("/chat", move |number: i32| last.set(number));
-                            effect(move || if chat.is_open() { chat.send(&"hello"); });
+                            effect(move || {
+                                if chat.is_open() {
+                                    chat.send(&"hello");
+                                }
+                            });
                             ux! { Text { "{last}" } }
                         }
                     }
@@ -1863,13 +1909,27 @@ mod tests {
             let menu = signal(String::new());
             ux! {
                 View {
-                    Row { on_click: move || menu.set("tap".into()), on_long_press: move || menu.set("menu".into()), Text { "Hold me" } }
+                    Row {
+                        on_click: move || menu.set("tap".into()),
+                        on_long_press: move || menu.set("menu".into()),
+                        Text { "Hold me" }
+                    }
                     View { on_drag: move |drag: Drag| menu.set(format!("{} {}", drag.x, drag.done)), Text { "Card" } }
                     Text { "{menu}" }
                     List {
                         count: move || names.with(Vec::len),
-                        row: move |index| ux! { Text { text: move || names.with(|names| names.get(index.get()).copied().unwrap_or_default().to_string()) } },
-                        on_swipe: ("Delete", move |index| names.update(|names| { names.remove(index); })),
+                        row: move |index| ux! {
+                            Text {
+                                text: move || {
+                                    names.with(|names| names.get(index.get()).copied().unwrap_or_default().to_string())
+                                },
+                            }
+                        },
+                        on_swipe: ("Delete", move |index| {
+                            names.update(|names| {
+                                names.remove(index);
+                            })
+                        }),
                         on_refresh: move || loading.set(true),
                         refreshing: move || loading.get(),
                     }
@@ -1904,7 +1964,9 @@ mod tests {
                                 return log.update(|log| log.push("kept".into()));
                             }
                             let answer = Request::delete(&address).await;
-                            log.update(|log| log.push(answer.map_or_else(|error| error, |answer| answer.status.to_string())));
+                            log.update(|log| {
+                                log.push(answer.map_or_else(|error| error, |answer| answer.status.to_string()))
+                            });
                             sleep(500).await;
                             log.update(|log| log.push("rested".into()));
                         },
@@ -1965,8 +2027,20 @@ mod tests {
             let clicks = signal(0);
             ux! {
                 View {
-                    Button { on_click: async move || { sleep(10).await; panic!("no such thing") }, "Fail" }
-                    Button { on_click: async move || { sleep(10).await; clicks.update(|clicks| *clicks += 1) }, "Work" }
+                    Button {
+                        on_click: async move || {
+                            sleep(10).await;
+                            panic!("no such thing")
+                        },
+                        "Fail"
+                    }
+                    Button {
+                        on_click: async move || {
+                            sleep(10).await;
+                            clicks.update(|clicks| *clicks += 1)
+                        },
+                        "Work"
+                    }
                     Text { "{clicks}" }
                 }
             }
@@ -2078,7 +2152,10 @@ mod tests {
             let number = signal(1);
             ux! {
                 View {
-                    Image { source: move || format!("https://example.com/{}.jpg", number.get()), placeholder: Color::Surface }
+                    Image {
+                        source: move || format!("https://example.com/{}.jpg", number.get()),
+                        placeholder: Color::Surface,
+                    }
                     Button { on_click: move || number.set(2), "Next" }
                 }
             }
@@ -2096,9 +2173,17 @@ mod tests {
             let first = focus_handle();
             ux! {
                 View {
-                    TextInput { value: name, placeholder: "Name", focus: first, on_focus: move || log.update(|log| log.push("in")), on_blur: move || log.update(|log| log.push("out")) }
+                    TextInput {
+                        value: name,
+                        placeholder: "Name",
+                        focus: first,
+                        on_focus: move || log.update(|log| log.push("in")),
+                        on_blur: move || log.update(|log| log.push("out")),
+                    }
                     TextInput { value: code, placeholder: "Code" }
-                    Text { text: move || format!("{} {} {}", log.get().join(","), first.is_focused(), keyboard_visible()) }
+                    Text {
+                        text: move || format!("{} {} {}", log.get().join(","), first.is_focused(), keyboard_visible()),
+                    }
                     Button { on_click: move || first.take(), "Edit" }
                     Button { on_click: hide_keyboard, "Close" }
                 }
@@ -2145,7 +2230,15 @@ mod tests {
                             action: (icons::PLUS, "New chat", move || unread.update(|unread| *unread += 1)),
                             if editing { Save { log: log } }
                             Button { on_click: move || editing.set(false), "Stop" }
-                            Button { on_click: || sheet(|| { set_title(|| "Not here".into()); ux! { Text { "Sheet" } } }), "Sheet" }
+                            Button {
+                                on_click: || {
+                                    sheet(|| {
+                                        set_title(|| "Not here".into());
+                                        ux! { Text { "Sheet" } }
+                                    })
+                                },
+                                "Sheet"
+                            }
                             Text { text: move || log.get().join(",") }
                         }
                     }
@@ -2199,7 +2292,13 @@ mod tests {
                     Tag { text: name }
                     Tag { text: "tag" }
                     Button { disabled: closed, on_click: move || name.set("c".into()), "Change" }
-                    Button { on_click: move || { open.set(true); many.set(1) }, "Open" }
+                    Button {
+                        on_click: move || {
+                            open.set(true);
+                            many.set(1)
+                        },
+                        "Open"
+                    }
                     List { count: many, row: |_| ux! { Text { "row" } } }
                     List { count: 1, row: |_| ux! { Text { "one" } } }
                 }
@@ -2219,7 +2318,9 @@ mod tests {
             if signed_in {
                 Tabs {
                     selected: tab,
-                    Tab { title: "One", icon: icons::HOME,
+                    Tab {
+                        title: "One",
+                        icon: icons::HOME,
                         Stack {
                             title: "One",
                             Button { on_click: || push("Details", || ux! { Text { "Details of one" } }), "Open" }
@@ -2308,7 +2409,10 @@ mod tests {
             ux! {
                 Stack {
                     title: "Notes",
-                    Button { on_click: move || push("Note", move || ux! { TextInput { value: name, placeholder: "Text" } }), "New" }
+                    Button {
+                        on_click: move || push("Note", move || ux! { TextInput { value: name, placeholder: "Text" } }),
+                        "New"
+                    }
                 }
             }
         });
@@ -2429,7 +2533,7 @@ mod tests {
             };
             ux! {
                 View {
-                    {without}
+                    { without }
                     View { on_click: || {}, label: "Delete", Icon { path: "M2 2" } }
                     View { on_click: || {}, Icon { path: "M3 3", label: "Home" } }
                     Row { on_click: || {}, View { Text { "Open" } } }
@@ -2506,7 +2610,7 @@ mod tests {
         let app = Headless::mount(|| {
             let last = signal(String::new());
             let pad = Native::new("Pad").on_event(move |(x, name): (f64, String)| last.set(format!("{name} {x}")));
-            ux! { View { {pad} Text { text: last } } }
+            ux! { View { { pad } Text { text: last } } }
         });
         assert!(app.native_event("Pad", (1.5, "tap")));
         assert_eq!(app.texts(), ["tap 1.5"]);
@@ -2524,7 +2628,19 @@ mod tests {
         #[component]
         fn Shop() -> impl IntoView {
             let sum = signal(0);
-            ux! { View { Total { sum: sum } Button { on_click: async move || { sleep(100).await; sum.set(9); }, "Later" } if sum.get() > 1 { Text { "many" } } } }
+            ux! {
+                View {
+                    Total { sum: sum }
+                    Button {
+                        on_click: async move || {
+                            sleep(100).await;
+                            sum.set(9);
+                        },
+                        "Later"
+                    }
+                    if sum.get() > 1 { Text { "many" } }
+                }
+            }
         }
         let app = Headless::mount(Shop);
         let find = |text: &str| {

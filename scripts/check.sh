@@ -10,6 +10,7 @@ rustup target add "${targets[@]}"
 step() { printf '\n== %s\n' "$*"; "$@"; }
 
 step cargo fmt --all --check
+step cargo run -q -p uxide-cli --locked -- fmt --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
     step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p uxide-location -p uxide-contacts -p uxide-calls --target "$target" --locked -- -D warnings

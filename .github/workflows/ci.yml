@@ -30,6 +30,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo run -q -p uxide-cli --locked -- fmt --check
       # The recording demo and examples/gallery hold the same app.
       - run: python3 demo/make-steps.py gallery
       - run: cargo doc -p uxide -p uxide-macros --no-deps --locked

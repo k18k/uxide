@@ -14,6 +14,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `uxide ci github` | Writes a [workflow](../guide/ci.md) that tests every push and ships every tag |
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
 | `uxide check` | Compiles for every platform in `app.platforms`, without building |
+| `uxide fmt` | Formats Rust like `cargo fmt`, and the inside of `ux!` too. `--check` only says what is not formatted; `--stdin` is for [editors](../guide/editor.md#formatting) |
 | `uxide open ios`, `uxide open android` | Opens the generated project in Xcode or Android Studio |
 | `uxide --version` | Prints the version |
 | `uxide --help` | Prints the full help |

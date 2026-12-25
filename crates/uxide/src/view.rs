@@ -329,10 +329,12 @@ impl Keyed {
 }
 
 impl<V> KeyedRows<V> {
+    /// The rows in their order.
     pub fn iter(&self) -> impl Iterator<Item = &V> {
         self.0.iter().map(|(_, view, _)| view)
     }
 
+    /// Whether there are no rows.
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -393,6 +395,7 @@ impl<T: Clone> Prop<T> {
         }
     }
 
+    /// Whether it can change.
     pub fn is_dynamic(&self) -> bool {
         matches!(self, Prop::Dynamic(_))
     }
@@ -662,6 +665,7 @@ pub struct Edges {
 }
 
 impl Padding {
+    /// The space on each side, with the sides that were set on their own.
     pub fn edges(&self) -> Edges {
         let (x, y) = (self.x.unwrap_or(self.all), self.y.unwrap_or(self.all));
         Edges {
@@ -693,6 +697,7 @@ macro_rules! frame_number {
             self
         }
 
+        #[doc(hidden)]
         pub fn $with<N: Into<f64>>(mut self, value: impl Fn() -> N + 'static) -> Self {
             self.frame.$name = Some(Prop::Dynamic(Rc::new(move || value().into())));
             self
@@ -716,6 +721,8 @@ macro_rules! frame_methods {
             self
         }
 
+        /// As wide as this, in points, instead of as its content or the space around it
+        /// asks for.
         pub fn width(mut self, points: impl Into<f64>) -> Self {
             self.frame.width = Some(points.into());
             self
@@ -728,11 +735,13 @@ macro_rules! frame_methods {
             self
         }
 
+        /// At least as wide as this, in points.
         pub fn min_width(mut self, points: impl Into<f64>) -> Self {
             self.frame.min_width = Some(points.into());
             self
         }
 
+        /// As high as this, in points.
         pub fn height(mut self, points: impl Into<f64>) -> Self {
             self.frame.height = Some(points.into());
             self
@@ -744,6 +753,8 @@ macro_rules! frame_methods {
             self
         }
 
+        /// Like [`opacity`](Self::opacity), from a closure. `ux!` calls this.
+        #[doc(hidden)]
         pub fn opacity_with<N: Into<f64>>(mut self, opacity: impl Fn() -> N + 'static) -> Self {
             self.frame.opacity = Some(Prop::Dynamic(Rc::new(move || opacity().into())));
             self
@@ -785,6 +796,8 @@ macro_rules! frame_methods {
             self
         }
 
+        /// Like [`label`](Self::label), from a closure. `ux!` calls this.
+        #[doc(hidden)]
         pub fn label_with<S: Into<String>>(mut self, label: impl Fn() -> S + 'static) -> Self {
             self.frame.label = Some(Prop::Dynamic(Rc::new(move || label().into())));
             self
@@ -797,6 +810,8 @@ macro_rules! frame_methods {
             self
         }
 
+        /// Like [`selected`](Self::selected), from a closure. `ux!` calls this.
+        #[doc(hidden)]
         pub fn selected_with(mut self, selected: impl Fn() -> bool + 'static) -> Self {
             self.frame.selected = Some(Prop::Dynamic(Rc::new(selected)));
             self
@@ -901,12 +916,14 @@ macro_rules! refresh_methods {
             self
         }
 
+        /// Whether the turning circle shows, usually while a query is `fetching`.
         pub fn refreshing<M>(mut self, running: impl IntoProp<bool, M>) -> Self {
             self.refresh.running = Some(running.into_prop());
             self
         }
 
         /// Whether it still loads, such as `move || todos.fetching()`.
+        #[doc(hidden)]
         pub fn refreshing_with(mut self, running: impl Fn() -> bool + 'static) -> Self {
             self.refresh.running = Some(Prop::Dynamic(Rc::new(running)));
             self
@@ -957,11 +974,13 @@ macro_rules! container {
         }
 
         impl $name {
+            /// An empty one. `ux!` calls this.
             #[track_caller]
             pub fn new() -> Self {
                 Self { frame: Frame::here(), ..Self::default() }
             }
 
+            /// Free space inside the edges, in points, on every side.
             pub fn padding(mut self, points: impl Into<f64>) -> Self {
                 self.padding.all = points.into();
                 self
@@ -979,11 +998,13 @@ macro_rules! container {
                 self
             }
 
+            /// Like [`padding`](Self::padding), above the content.
             pub fn padding_top(mut self, points: impl Into<f64>) -> Self {
                 self.padding.top = Some(points.into());
                 self
             }
 
+            /// Like [`padding`](Self::padding), below the content.
             pub fn padding_bottom(mut self, points: impl Into<f64>) -> Self {
                 self.padding.bottom = Some(points.into());
                 self
@@ -995,11 +1016,14 @@ macro_rules! container {
                 self
             }
 
+            /// Like [`padding`](Self::padding), where a line of text ends: on the right in
+            /// English.
             pub fn padding_end(mut self, points: impl Into<f64>) -> Self {
                 self.padding.end = Some(points.into());
                 self
             }
 
+            /// The space between the children, in points.
             pub fn gap(mut self, points: impl Into<f64>) -> Self {
                 self.gap = points.into();
                 self
@@ -1011,11 +1035,14 @@ macro_rules! container {
                 self
             }
 
+            /// Like [`background`](Self::background), from a closure. `ux!` calls this.
+            #[doc(hidden)]
             pub fn background_with<F: Into<Fill>>(mut self, fill: impl Fn() -> F + 'static) -> Self {
                 self.background = Some(Prop::Dynamic(Rc::new(move || fill().into())));
                 self
             }
 
+            /// How round the corners are, in points. What is inside is cut off there.
             pub fn corner_radius(mut self, points: impl Into<f64>) -> Self {
                 self.corner_radius = points.into();
                 self
@@ -1028,6 +1055,7 @@ macro_rules! container {
                 self
             }
 
+            /// Rounds the two corners at the bottom.
             pub fn corner_radius_bottom(mut self, points: impl Into<f64>) -> Self {
                 self.corner_radius_bottom = Some(points.into());
                 self
@@ -1051,11 +1079,14 @@ macro_rules! container {
                 (or(self.corner_radius_top), or(self.corner_radius_bottom))
             }
 
+            /// Where the children are across the direction of the container: `Start`,
+            /// `Center`, `End` or `Stretch`.
             pub fn align(mut self, align: Align) -> Self {
                 self.align = align;
                 self
             }
 
+            /// What happens to free space along the direction of the container.
             pub fn justify(mut self, justify: Justify) -> Self {
                 self.justify = justify;
                 self
@@ -1074,26 +1105,33 @@ macro_rules! container {
                 self
             }
 
+            /// A line below, as wide as this in points.
             pub fn border_bottom(mut self, points: impl Into<f64>) -> Self {
                 self.borders.bottom = Some(points.into());
                 self
             }
 
+            /// A line where text begins: on the left in English.
             pub fn border_start(mut self, points: impl Into<f64>) -> Self {
                 self.borders.start = Some(points.into());
                 self
             }
 
+            /// A line where text ends: on the right in English.
             pub fn border_end(mut self, points: impl Into<f64>) -> Self {
                 self.borders.end = Some(points.into());
                 self
             }
 
+            /// The color of the lines set with `border`; that of separators if it is not
+            /// given.
             pub fn border_color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
                 self.border_color = Some(color.into_prop());
                 self
             }
 
+            /// Like [`border_color`](Self::border_color), from a closure. `ux!` calls this.
+            #[doc(hidden)]
             pub fn border_color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
                 self.border_color = Some(Prop::Dynamic(Rc::new(color)));
                 self
@@ -1116,6 +1154,8 @@ macro_rules! container {
                 self
             }
 
+            /// Like [`disabled`](Self::disabled), from a closure. `ux!` calls this.
+            #[doc(hidden)]
             pub fn disabled_with(self, disabled: impl Fn() -> bool + 'static) -> Self {
                 self.disabled(disabled)
             }
@@ -1144,6 +1184,7 @@ macro_rules! container {
                 self
             }
 
+            /// Adds a child after the others. In `ux!`, write it inside the braces.
             pub fn child(mut self, child: impl IntoView) -> Self {
                 push_child(&mut self.children, child.into_view());
                 self
@@ -1155,6 +1196,7 @@ macro_rules! container {
             }
 
             /// Adds a text child computed from signals.
+            #[doc(hidden)]
             pub fn text_with<S: Into<String>>(self, compute: impl Fn() -> S + 'static) -> Self {
                 self.child(Text::new().text_with(compute))
             }
@@ -1253,11 +1295,14 @@ pub struct Text {
 }
 
 impl Text {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Text { align: Align::Start, frame: Frame::here(), ..Self::default() }
     }
 
+    /// The size of the text in points, before the text size the user chose. The
+    /// usual one is 17.
     pub fn font_size(mut self, points: impl Into<f64>) -> Self {
         self.font_size = Some(points.into());
         self
@@ -1269,16 +1314,20 @@ impl Text {
         self
     }
 
+    /// How bold the text is.
     pub fn weight(mut self, weight: Weight) -> Self {
         self.weight = weight;
         self
     }
 
+    /// The distance from one line to the next, in points.
     pub fn line_height(mut self, points: impl Into<f64>) -> Self {
         self.line_height = Some(points.into());
         self
     }
 
+    /// The name of a font: one of the system, or of a file in the folder `fonts` of
+    /// the app.
     pub fn font(mut self, family: impl Into<String>) -> Self {
         self.font = Some(family.into());
         self
@@ -1286,21 +1335,27 @@ impl Text {
 
     frame_methods!();
 
+    /// The color. Those of the theme, such as `Color::SecondaryText`, follow the
+    /// dark mode.
     pub fn color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
         self.color = Some(color.into_prop());
         self
     }
 
+    /// Like [`color`](Self::color), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
         self.color = Some(Prop::Dynamic(Rc::new(color)));
         self
     }
 
+    /// Where the lines begin: `Start`, `Center` or `End`.
     pub fn align(mut self, align: Align) -> Self {
         self.align = align;
         self
     }
 
+    /// Ends the text with "…" after so many lines.
     pub fn max_lines(mut self, lines: u32) -> Self {
         self.max_lines = lines;
         self
@@ -1320,12 +1375,15 @@ impl Text {
         self
     }
 
+    /// The text, also from a signal or a closure. A text in quotes does the same:
+    /// `Text { "Hello" }`.
     pub fn text<M>(mut self, content: impl IntoProp<String, M>) -> Self {
         self.content = content.into_prop();
         self
     }
 
     /// Sets text that is recomputed when the signals it reads change.
+    #[doc(hidden)]
     pub fn text_with<S: Into<String>>(mut self, compute: impl Fn() -> S + 'static) -> Self {
         self.content = Prop::Dynamic(Rc::new(move || compute().into()));
         self
@@ -1348,11 +1406,13 @@ pub struct Button {
 }
 
 impl Button {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
     }
 
+    /// Runs when the user taps or clicks.
     #[track_caller]
     pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
         self.on_click = Some(Rc::new(crate::context::handler("on_click", handler)));
@@ -1361,22 +1421,27 @@ impl Button {
 
     frame_methods!();
 
+    /// Whether it is grey and does not react.
     pub fn disabled<M>(mut self, disabled: impl IntoProp<bool, M>) -> Self {
         self.disabled = disabled.into_prop();
         self
     }
 
+    /// Like [`disabled`](Self::disabled), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn disabled_with(mut self, disabled: impl Fn() -> bool + 'static) -> Self {
         self.disabled = Prop::Dynamic(Rc::new(disabled));
         self
     }
 
+    /// What the button says. A text in quotes does the same: `Button { "Save" }`.
     pub fn text<M>(mut self, label: impl IntoProp<String, M>) -> Self {
         self.label = label.into_prop();
         self
     }
 
     /// Sets a label that is recomputed when the signals it reads change.
+    #[doc(hidden)]
     pub fn text_with<S: Into<String>>(mut self, compute: impl Fn() -> S + 'static) -> Self {
         self.label = Prop::Dynamic(Rc::new(move || compute().into()));
         self
@@ -1454,51 +1519,65 @@ pub enum ContentType {
 }
 
 impl TextInput {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
     }
 
+    /// The signal that holds what the user entered. Setting the signal changes the
+    /// element.
     pub fn value(mut self, value: Signal<String>) -> Self {
         self.value = Some(value);
         self
     }
 
+    /// What the empty field says. A screen reader takes it as the name of the
+    /// field.
     pub fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
         self.placeholder = placeholder.into();
         self
     }
 
+    /// Hides what is typed, for passwords.
     pub fn secure(mut self, secure: bool) -> Self {
         self.secure = secure;
         self
     }
 
+    /// Which keyboard opens on a phone.
     pub fn keyboard(mut self, keyboard: Keyboard) -> Self {
         self.keyboard = keyboard;
         self
     }
 
+    /// What the field is for, so that the system can fill it in: a name, a code
+    /// from a message, a password.
     pub fn content(mut self, content: ContentType) -> Self {
         self.content = Some(content);
         self
     }
 
+    /// Lets the text have several lines. The field grows with them.
     pub fn multiline(mut self, multiline: bool) -> Self {
         self.multiline = multiline;
         self
     }
 
+    /// Opens the keyboard for this field when it appears.
     pub fn autofocus(mut self, autofocus: bool) -> Self {
         self.autofocus = autofocus;
         self
     }
 
+    /// Without the line or the frame around the field, for a look of your own.
     pub fn plain(mut self, plain: bool) -> Self {
         self.plain = plain;
         self
     }
 
+    /// The size of the text in points, before the text size the user chose. The
+    /// usual one is 17.
     pub fn font_size(mut self, points: impl Into<f64>) -> Self {
         self.font_size = Some(points.into());
         self
@@ -1506,6 +1585,7 @@ impl TextInput {
 
     frame_methods!();
 
+    /// Runs when the user presses the return key.
     #[track_caller]
     pub fn on_submit(mut self, handler: impl Fn() + 'static) -> Self {
         self.on_submit = Some(Rc::new(crate::context::handler("on_submit", handler)));
@@ -1578,11 +1658,14 @@ pub struct Image {
 }
 
 impl Image {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
     }
 
+    /// The address of the picture, also of one in the app:
+    /// `asset("images/empty.png")`.
     pub fn source<M>(mut self, source: impl IntoProp<String, M>) -> Self {
         self.source = source.into_prop();
         self
@@ -1590,6 +1673,7 @@ impl Image {
 
     /// Another picture whenever a signal it reads changes, as in the rows of
     /// a [`List`].
+    #[doc(hidden)]
     pub fn source_with<S: Into<String>>(mut self, source: impl Fn() -> S + 'static) -> Self {
         self.source = Prop::Dynamic(Rc::new(move || source().into()));
         self
@@ -1602,6 +1686,7 @@ impl Image {
         self
     }
 
+    /// How round the corners of the picture are, in points.
     pub fn corner_radius(mut self, points: impl Into<f64>) -> Self {
         self.corner_radius = points.into();
         self
@@ -1650,11 +1735,14 @@ pub struct Switch {
 }
 
 impl Switch {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
     }
 
+    /// The signal that says whether it is on. The user changes it, and so can the
+    /// app.
     pub fn value(mut self, value: Signal<bool>) -> Self {
         self.value = Some(value);
         self
@@ -1676,6 +1764,7 @@ pub struct Spinner {
 }
 
 impl Spinner {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here() }
@@ -1700,31 +1789,39 @@ pub struct Icon {
 }
 
 impl Icon {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Icon { size: 24.0, stroke: 2.0, frame: Frame::here(), ..Self::default() }
     }
 
+    /// The drawing as the path of an SVG on a square of 24 by 24. `icons` has some.
     pub fn path(mut self, path: impl Into<String>) -> Self {
         self.path = path.into();
         self
     }
 
+    /// As wide and as high as this, in points.
     pub fn size(mut self, points: impl Into<f64>) -> Self {
         self.size = points.into();
         self
     }
 
+    /// How thick the lines are, on the square of 24 by 24.
     pub fn stroke(mut self, width: impl Into<f64>) -> Self {
         self.stroke = width.into();
         self
     }
 
+    /// The color. Those of the theme, such as `Color::SecondaryText`, follow the
+    /// dark mode.
     pub fn color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
         self.color = Some(color.into_prop());
         self
     }
 
+    /// Like [`color`](Self::color), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn color_with(mut self, color: impl Fn() -> Color + 'static) -> Self {
         self.color = Some(Prop::Dynamic(Rc::new(color)));
         self
@@ -1774,6 +1871,7 @@ impl Canvas {
     /// The height of a canvas that has neither a `height` nor `grow`.
     pub const HEIGHT: f64 = 200.0;
 
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
@@ -1785,6 +1883,8 @@ impl Canvas {
         self
     }
 
+    /// Like [`shapes`](Self::shapes), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn shapes_with(self, shapes: impl Fn() -> Vec<Shape> + 'static) -> Self {
         self.shapes(move |_| shapes())
     }
@@ -1873,16 +1973,20 @@ pub struct List {
 }
 
 impl List {
+    /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
         Self { frame: Frame::here(), ..Self::default() }
     }
 
+    /// How many rows the list has, also from a signal or a closure.
     pub fn count<M>(mut self, count: impl IntoProp<usize, M>) -> Self {
         self.count = count.into_prop();
         self
     }
 
+    /// Like [`count`](Self::count), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn count_with(mut self, count: impl Fn() -> usize + 'static) -> Self {
         self.count = Prop::Dynamic(Rc::new(count));
         self
@@ -1898,6 +2002,7 @@ impl List {
         self
     }
 
+    /// Runs with the index of the row that the user taps.
     #[track_caller]
     pub fn on_select(mut self, handler: impl Fn(usize) + 'static) -> Self {
         self.on_select = Some(Rc::new(crate::context::handler_with("on_select", handler)));
@@ -1952,6 +2057,7 @@ pub struct Tabs {
 }
 
 impl Tabs {
+    /// An empty one. `ux!` calls this.
     pub fn new() -> Self {
         Self::default()
     }
@@ -1963,6 +2069,7 @@ impl Tabs {
         self
     }
 
+    /// Adds a `Tab` after the others.
     pub fn child(mut self, child: impl IntoView) -> Self {
         push_child(&mut self.children, child.into_view());
         self
@@ -1987,30 +2094,38 @@ pub struct Tab {
 }
 
 impl Tab {
+    /// An empty one. `ux!` calls this.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// What the tab says below its icon.
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self
     }
 
+    /// The drawing above the title, as the path of an SVG; see `icons`.
     pub fn icon(mut self, icon: impl Into<String>) -> Self {
         self.icon = icon.into();
         self
     }
 
+    /// A few letters on the icon, such as the number of new messages. An empty text
+    /// shows none.
     pub fn badge<M>(mut self, badge: impl IntoProp<String, M>) -> Self {
         self.badge = Some(badge.into_prop());
         self
     }
 
+    /// Like [`badge`](Self::badge), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn badge_with<S: Into<String>>(mut self, badge: impl Fn() -> S + 'static) -> Self {
         self.badge = Some(Prop::Dynamic(Rc::new(move || badge().into())));
         self
     }
 
+    /// Adds to the screen of this tab. In `ux!`, write it inside the braces.
     pub fn child(mut self, child: impl IntoView) -> Self {
         push_child(&mut self.children, child.into_view());
         self
@@ -2061,6 +2176,8 @@ impl Stack {
         self
     }
 
+    /// Like [`title`](Self::title), from a closure. `ux!` calls this.
+    #[doc(hidden)]
     pub fn title_with(self, title: impl Fn() -> String + 'static) -> Self {
         let header = self.header;
         effect(move || header.set_title(title()));
@@ -2078,11 +2195,13 @@ impl Stack {
         self
     }
 
+    /// Shows the first screen without the bar with the title.
     pub fn hide_header(mut self, hide: bool) -> Self {
         self.hide_header = hide;
         self
     }
 
+    /// Adds to the first screen. In `ux!`, write it inside the braces.
     pub fn child(mut self, child: impl IntoView) -> Self {
         push_child(&mut self.children, child.into_view());
         self
@@ -2138,6 +2257,7 @@ pub struct Native {
 }
 
 impl Native {
+    /// `name` is what tests see.
     #[track_caller]
     pub fn new(name: impl Into<String>) -> Self {
         Native { name: name.into(), frame: Frame::here(), ..Self::default() }

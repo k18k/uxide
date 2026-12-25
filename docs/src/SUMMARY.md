@@ -35,6 +35,7 @@
 - [Testing](guide/testing.md)
 - [Finding mistakes](guide/inspector.md)
 - [Hot reload](guide/hot-reload.md)
+- [Your editor](guide/editor.md)
 - [Shipping](guide/ship.md)
 - [Building in GitHub Actions](guide/ci.md)
 - [A bug is live, what now?](guide/after-release.md)

@@ -6,21 +6,13 @@ const API: &str = "https://openaccess-api.clevelandart.org/api/artworks/?cc0=1&h
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Artwork {
-//# 4..
     id: u64,
-//#
     title: String,
-//# 3..
     creation_date: Option<String>,
-//#
     creators: Vec<Creator>,
-//# 2..
     images: Images,
-//#
-//# 3..
     did_you_know: Option<String>,
     url: String,
-//#
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -28,7 +20,6 @@ struct Creator {
     description: String,
 }
 
-//# 2..
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 struct Images {
     web: Picture,
@@ -39,7 +30,6 @@ struct Picture {
     url: String,
 }
 
-//#
 #[derive(Clone, PartialEq, Deserialize)]
 struct Page {
     data: Vec<Artwork>,
@@ -53,7 +43,6 @@ impl Artwork {
     }
 }
 
-//# 4..
 /// The works the user saved: shared with every screen, kept between launches.
 #[derive(Clone, Copy)]
 struct Saved(Signal<Vec<Artwork>>);
@@ -77,10 +66,8 @@ impl Saved {
     }
 }
 
-//#
 #[component]
 fn App() -> impl IntoView {
-//# 2..
     set_theme(
         Theme::new()
             .color(Color::Background, 0xFAF7F2, 0x0E0D0C)
@@ -92,78 +79,36 @@ fn App() -> impl IntoView {
             .color(Color::Separator, 0xE7E5E4, 0x2A2725),
     );
     set_theme_mode(Mode::Dark);
-//#
     // The museum's server answers browsers only if every client says where it
     // comes from; browsers do that themselves.
     http::set_header("Origin", Some("http://localhost"));
-//# 4..
     let saved = Saved::load();
     provide_context(saved);
-//#
 
     ux! {
-//# 1..3
-        Stack { title: "Atelier", Explore {} }
-//#
-//# 4..
         Tabs {
             Tab {
                 title: "Explore",
                 icon: icons::HOME,
                 Stack { title: "Atelier", Explore {} }
             }
-//#
-//# 5..
             Tab {
                 title: "Search",
                 icon: icons::SEARCH,
                 Stack { title: "Search", Search {} }
             }
-//#
-//# 4..
             Tab {
                 title: "Saved",
                 icon: icons::HEART,
-                badge: move || saved.0.with(|works| if works.is_empty() { String::new() } else { works.len().to_string() }),
+                badge: move || {
+                    saved.0.with(|works| if works.is_empty() { String::new() } else { works.len().to_string() })
+                },
                 Stack { title: "Saved", Collection {} }
             }
         }
-//#
     }
 }
 
-//# 1..1
-#[component]
-fn Explore() -> impl IntoView {
-    let works = query::<Page>("works", || Request::get(format!("{API}&highlight=1&limit=12&type=Painting")));
-
-    ux! {
-        ScrollView {
-            padding: 20,
-            gap: 12,
-            match works.get() {
-                Load::Loading => { Spinner {} }
-                Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
-                Load::Ready(page) => {
-                    for artwork in page.data.clone() {
-                        Card { artwork: artwork }
-                    }
-                }
-            }
-        }
-    }
-}
-
-#[component]
-fn Card(artwork: Artwork) -> impl IntoView {
-    let (title, artist) = (artwork.title.clone(), artwork.artist());
-
-    ux! {
-        Text { "{title}, {artist}" }
-    }
-}
-//#
-//# 2..
 #[component]
 fn Explore() -> impl IntoView {
     let kind = signal("Painting");
@@ -187,8 +132,6 @@ fn Explore() -> impl IntoView {
                     Text { font_size: 12, bold: true, color: Color::Accent, "CLEVELAND MUSEUM OF ART" }
                     Text { font_size: 36, bold: true, "Discover" }
                 }
-//#
-//# 6..
                 View {
                     on_click: move || sheet(Settings),
                     label: "Settings",
@@ -197,8 +140,6 @@ fn Explore() -> impl IntoView {
                     background: Color::Surface,
                     Icon { path: icons::SETTINGS, size: 24 }
                 }
-//#
-//# 2..
             }
             Row {
                 gap: 8,
@@ -240,23 +181,13 @@ fn Chip(name: &'static str, kind: Signal<&'static str>) -> impl IntoView {
 #[component]
 fn Card(artwork: Artwork) -> impl IntoView {
     let (title, artist) = (artwork.title.clone(), artwork.artist());
-//#
-//# 3..
     let shown = artwork.clone();
-//#
-//# 4..
     let saved = use_context::<Saved>();
     let (id, kept) = (artwork.id, artwork.clone());
-//#
-//# 2..
 
     ux! {
         View {
-//#
-//# 3..
             on_click: move || open(&shown),
-//#
-//# 2..
             background: Color::Surface,
             corner_radius: 24,
             Image { source: artwork.images.web.url.clone(), height: 240 }
@@ -270,8 +201,6 @@ fn Card(artwork: Artwork) -> impl IntoView {
                     Text { font_size: 18, bold: true, max_lines: 2, "{title}" }
                     Text { font_size: 14, color: Color::SecondaryText, "{artist}" }
                 }
-//#
-//# 4..
                 View {
                     on_click: move || saved.toggle(&kept),
                     label: "Saved",
@@ -283,14 +212,10 @@ fn Card(artwork: Artwork) -> impl IntoView {
                         color: move || if saved.has(id) { Color::Accent } else { Color::SecondaryText },
                     }
                 }
-//#
-//# 2..
             }
         }
     }
 }
-//#
-//# 3..
 
 /// Opens a work on a screen of its own.
 fn open(artwork: &Artwork) {
@@ -305,17 +230,11 @@ fn Details(artwork: Artwork) -> impl IntoView {
     let fact = artwork.did_you_know.clone();
     let link = artwork.url.clone();
     let message = format!("{title} by {artist}: {link}");
-//#
-//# 4..
     let saved = use_context::<Saved>();
     let (id, kept) = (artwork.id, artwork.clone());
-//#
-//# 7..
     // The rating is kept per work.
     let stars = signal(storage::get_json(&format!("stars/{id}")).unwrap_or(0.0));
     effect(move || storage::set_json(&format!("stars/{id}"), &stars.get()));
-//#
-//# 3..
 
     ux! {
         ScrollView {
@@ -324,11 +243,7 @@ fn Details(artwork: Artwork) -> impl IntoView {
             Image { source: artwork.images.web.url.clone(), height: 380, corner_radius: 24 }
             Text { font_size: 28, bold: true, "{title}" }
             Text { font_size: 16, color: Color::SecondaryText, "{artist} · {date}" }
-//#
-//# 7..
             Rating { value: stars }
-//#
-//# 3..
             if let Some(fact) = fact.clone() {
                 View {
                     padding: 16,
@@ -342,8 +257,6 @@ fn Details(artwork: Artwork) -> impl IntoView {
             }
             Row {
                 gap: 12,
-//#
-//# 4..
                 View {
                     on_click: move || saved.toggle(&kept),
                     grow: 1,
@@ -357,8 +270,6 @@ fn Details(artwork: Artwork) -> impl IntoView {
                         text: move || if saved.has(id) { "Saved".to_string() } else { "Save".to_string() },
                     }
                 }
-//#
-//# 3..
                 View {
                     on_click: move || share(&message),
                     grow: 1,
@@ -373,8 +284,6 @@ fn Details(artwork: Artwork) -> impl IntoView {
         }
     }
 }
-//#
-//# 7..
 
 /// Five stars, drawn by each platform's own code: Swift in `ios/`, Kotlin in
 /// `android/`, a custom element in `web/`.
@@ -382,8 +291,6 @@ fn Details(artwork: Artwork) -> impl IntoView {
 fn Rating(value: Signal<f64>) -> impl IntoView {
     Native::new("Rating").swift("Rating").kotlin("com.example.gallery.Rating").js("gallery-rating").value(value)
 }
-//#
-//# 5..
 
 #[component]
 fn Search() -> impl IntoView {
@@ -421,8 +328,6 @@ fn Search() -> impl IntoView {
         }
     }
 }
-//#
-//# 4..
 
 #[component]
 fn Collection() -> impl IntoView {
@@ -439,10 +344,12 @@ fn Collection() -> impl IntoView {
                     Line { artwork: artwork }
                 }
                 Button {
-                    on_click: move || confirm("Remove all saved works?", "This cannot be undone.", move || {
-                        saved.0.set(Vec::new());
-                        storage::remove("saved");
-                    }),
+                    on_click: move || {
+                        confirm("Remove all saved works?", "This cannot be undone.", move || {
+                            saved.0.set(Vec::new());
+                            storage::remove("saved");
+                        })
+                    },
                     "Remove all"
                 }
             }
@@ -488,8 +395,6 @@ fn Hint(icon: &'static str, text: &'static str) -> impl IntoView {
         }
     }
 }
-//#
-//# 6..
 
 #[component]
 fn Settings() -> impl IntoView {
@@ -515,7 +420,6 @@ fn Settings() -> impl IntoView {
         }
     }
 }
-//#
 
 #[uxide::main]
 fn main() {

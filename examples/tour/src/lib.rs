@@ -191,7 +191,10 @@ fn Account() -> impl IntoView {
                             padding: 24,
                             gap: 12,
                             Text { font_size: 20, weight: Weight::Semibold, "About this app" }
-                            Text { color: Color::SecondaryText, "A demo of Uxide: one Rust codebase, native views on every platform." }
+                            Text {
+                                color: Color::SecondaryText,
+                                "A demo of Uxide: one Rust codebase, native views on every platform."
+                            }
                             Button { on_click: dismiss, "Close" }
                         }
                     }),

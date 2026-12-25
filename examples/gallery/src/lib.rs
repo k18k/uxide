@@ -100,7 +100,9 @@ fn App() -> impl IntoView {
             Tab {
                 title: "Saved",
                 icon: icons::HEART,
-                badge: move || saved.0.with(|works| if works.is_empty() { String::new() } else { works.len().to_string() }),
+                badge: move || {
+                    saved.0.with(|works| if works.is_empty() { String::new() } else { works.len().to_string() })
+                },
                 Stack { title: "Saved", Collection {} }
             }
         }
@@ -342,10 +344,12 @@ fn Collection() -> impl IntoView {
                     Line { artwork: artwork }
                 }
                 Button {
-                    on_click: move || confirm("Remove all saved works?", "This cannot be undone.", move || {
-                        saved.0.set(Vec::new());
-                        storage::remove("saved");
-                    }),
+                    on_click: move || {
+                        confirm("Remove all saved works?", "This cannot be undone.", move || {
+                            saved.0.set(Vec::new());
+                            storage::remove("saved");
+                        })
+                    },
                     "Remove all"
                 }
             }

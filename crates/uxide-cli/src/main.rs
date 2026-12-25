@@ -4,6 +4,7 @@
 mod android;
 mod ci;
 mod doctor;
+mod fmt;
 mod icons;
 mod inspector;
 mod ios;
@@ -96,6 +97,11 @@ Usage: uxide <command>
         Compile the app for every platform in `app.platforms`, without
         building it. The quickest way to see that all of them work.
 
+  fmt [--check] [<file>…]
+        Format the Rust files of the workspace: `cargo fmt`, and the inside of
+        `ux!` too. --check changes nothing and fails if there is something to do.
+        --stdin formats what an editor sends.
+
   open ios | android
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
@@ -135,7 +141,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut device = None;
     let mut only = None;
     let (mut for_store, mut track, mut ci) = (None, None, None);
-    let mut as_module = false;
+    let (mut as_module, mut only_check, mut from_stdin) = (false, false, false);
     let mut port = 9000;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -147,6 +153,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
             "--module" => as_module = true,
+            "--check" => only_check = true,
+            "--stdin" => from_stdin = true,
             "--ci" => ci = Some(rest.next().ok_or("`--ci` needs the name of a host: `github`")?.as_str()),
             "--track" => track = Some(rest.next().ok_or("`--track` needs a name, such as `internal`")?.as_str()),
             "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
@@ -228,6 +236,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
             Err("say where: `uxide test ios`, `android`, `web` or `all`. `cargo test` needs no device.".to_string())
         }
         ["check"] => check(),
+        ["fmt"] if from_stdin => fmt::stdin(),
+        ["fmt", paths @ ..] => fmt::run(paths, only_check),
         ["doctor"] => doctor::run(),
         ["open", "ios"] => ios::open(),
         ["open", "android"] => android::open(),

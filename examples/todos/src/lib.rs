@@ -50,7 +50,11 @@ fn App() -> impl IntoView {
                     },
                     "Add"
                 }
-                Row { align: Align::Center, Text { grow: 1, "Only open ones" } Switch { value: open_only, label: "Only open ones" } }
+                Row {
+                    align: Align::Center,
+                    Text { grow: 1, "Only open ones" }
+                    Switch { value: open_only, label: "Only open ones" }
+                }
                 match all.get() {
                     Load::Loading => { Spinner {} }
                     Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }

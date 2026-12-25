@@ -7,7 +7,8 @@ mod texts;
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::{format_ident, quote, quote_spanned};
-use syn::parse::{Parse, ParseStream};
+use syn::parse::ParseStream;
+use syn::parse::discouraged::Speculative;
 use syn::spanned::Spanned;
 use syn::{Block, Expr, FnArg, Ident, ItemFn, LitStr, Pat, Token, braced, parse_macro_input};
 
@@ -62,6 +63,62 @@ enum Item {
     Match { keyword: Token![match], value: Expr, arms: Vec<Arm> },
     /// `for pattern in list { ... }`
     For { keyword: Token![for], pattern: Pat, list: Expr, body: Items },
+    /// The name of a property or an element, with nothing after it so far.
+    Unfinished(Ident),
+    /// Code in braces that does not parse yet.
+    Raw(TokenStream2),
+}
+
+thread_local! {
+    /// What is wrong in the `ux!` that is being read. Reading goes on after a
+    /// mistake, so that an editor can complete code that is half written.
+    static MISTAKES: std::cell::RefCell<Vec<syn::Error>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn complain(error: syn::Error) {
+    MISTAKES.with_borrow_mut(|mistakes| mistakes.push(error));
+}
+
+/// Whether rust-analyzer expands the macro, for completion and hover. It sets
+/// this for the process that runs macros.
+fn in_editor() -> bool {
+    std::env::var_os("RUST_ANALYZER_INTERNALS_DO_NOT_USE").is_some()
+}
+
+/// The tokens up to where `ends` says, without looking into brackets.
+fn tokens_until(input: ParseStream, ends: impl Fn(ParseStream) -> bool) -> TokenStream2 {
+    let mut tokens = TokenStream2::new();
+    while !input.is_empty() && !ends(input) {
+        match input.parse::<proc_macro2::TokenTree>() {
+            Ok(token) => tokens.extend([token]),
+            Err(_) => break,
+        }
+    }
+    tokens
+}
+
+/// Parses a value, or takes what is there until `ends` if it is not one yet.
+fn value(
+    input: ParseStream,
+    parse: impl Fn(ParseStream) -> syn::Result<Expr>,
+    ends: impl Fn(ParseStream) -> bool,
+) -> Expr {
+    let ahead = input.fork();
+    match parse(&ahead) {
+        Ok(value) => {
+            input.advance_to(&ahead);
+            value
+        }
+        Err(error) => {
+            complain(error);
+            Expr::Verbatim(tokens_until(input, ends))
+        }
+    }
+}
+
+/// The value before the `{` of an `if`, a `for` or a `match`.
+fn head(input: ParseStream) -> Expr {
+    value(input, Expr::parse_without_eager_brace, |input| input.peek(syn::token::Brace))
 }
 
 /// One `pattern if guard => { ... }` of a `match`.
@@ -73,6 +130,10 @@ struct Arm {
 
 /// Parses `{ items }`.
 fn braced_items(input: ParseStream) -> syn::Result<Items> {
+    if !input.peek(syn::token::Brace) {
+        complain(input.error("expected `{`"));
+        return Ok(Vec::new());
+    }
     let content;
     braced!(content in input);
     parse_items(&content)
@@ -88,7 +149,7 @@ fn parse_if(input: ParseStream) -> syn::Result<Item> {
     } else {
         None
     };
-    let condition = Expr::parse_without_eager_brace(input)?;
+    let condition = head(input);
     let then = braced_items(input)?;
     let otherwise = if input.parse::<Option<Token![else]>>()?.is_some() {
         if input.peek(Token![if]) { vec![parse_if(input)?] } else { braced_items(input)? }
@@ -104,80 +165,114 @@ fn parse_if(input: ParseStream) -> syn::Result<Item> {
 /// Parses a `match`, whose arms hold elements instead of expressions.
 fn parse_match(input: ParseStream) -> syn::Result<Item> {
     let keyword: Token![match] = input.parse()?;
-    let value = Expr::parse_without_eager_brace(input)?;
+    let matched = head(input);
+    let mut arms = Vec::new();
+    if !input.peek(syn::token::Brace) {
+        complain(input.error("expected `{` and the cases"));
+        return Ok(Item::Match { keyword, value: matched, arms });
+    }
     let content;
     braced!(content in input);
-    let mut arms = Vec::new();
     while !content.is_empty() {
         let pattern = Pat::parse_multi_with_leading_vert(&content)?;
-        let guard = if content.parse::<Option<Token![if]>>()?.is_some() { Some(content.parse()?) } else { None };
-        content.parse::<Token![=>]>()?;
+        let is_arrow = |input: ParseStream| input.peek(Token![=>]);
+        let guard = content.parse::<Option<Token![if]>>()?.map(|_| value(&content, |input| input.parse(), is_arrow));
+        if let Err(error) = content.parse::<Token![=>]>() {
+            complain(error);
+            tokens_until(&content, |_| false);
+            arms.push(Arm { pattern, guard, body: Vec::new() });
+            break;
+        }
         // `1 => { ... }`, or `1 => Text { ... }` for a single element.
         let body = if content.peek(syn::token::Brace) {
             braced_items(&content)?
         } else if content.peek(LitStr) {
             vec![Item::Text(content.parse()?)]
         } else if content.peek(Ident) {
-            vec![Item::Element(content.parse()?)]
+            vec![parse_element(&content)?]
         } else {
-            return Err(content.error("expected the element to show for this case, or `{ ... }` with several"));
+            complain(content.error("expected the element to show for this case, or `{ ... }` with several"));
+            tokens_until(&content, |input| input.peek(Token![,]));
+            Vec::new()
         };
         let _ = content.parse::<Option<Token![,]>>()?;
         arms.push(Arm { pattern, guard, body });
     }
-    Ok(Item::Match { keyword, value, arms })
+    Ok(Item::Match { keyword, value: matched, arms })
 }
 
 /// Parses everything between an element's braces.
 fn parse_items(content: ParseStream) -> syn::Result<Items> {
     let mut items = Vec::new();
     while !content.is_empty() {
-        if content.peek(LitStr) {
-            items.push(Item::Text(content.parse()?));
-        } else if content.peek(Ident) && content.peek2(Token![!]) {
-            let call: syn::Macro = content.parse()?;
-            if !call.path.is_ident("t") {
-                let message = "of the macros only `t!` can stand here; put braces around another one: `{ name!(…) }`";
-                return Err(syn::Error::new(call.path.span(), message));
+        let is_left = content.cursor();
+        if let Err(error) = parse_item(content, &mut items) {
+            complain(error);
+            // Always goes on, so that this comes to an end.
+            if content.cursor() == is_left {
+                content.parse::<proc_macro2::TokenTree>()?;
             }
-            items.push(Item::Translated(call));
-        } else if content.peek(syn::token::Brace) {
-            items.push(Item::Block(content.parse()?));
-        } else if content.peek(Token![if]) {
-            items.push(parse_if(content)?);
-        } else if content.peek(Token![match]) {
-            items.push(parse_match(content)?);
-        } else if content.peek(Token![for]) {
-            let keyword: Token![for] = content.parse()?;
-            let pattern = Pat::parse_single(content)?;
-            content.parse::<Token![in]>()?;
-            let list = Expr::parse_without_eager_brace(content)?;
-            let body = braced_items(content)?;
-            items.push(Item::For { keyword, pattern, list, body });
-        } else if content.peek(Ident) && content.peek2(Token![:]) && !content.peek2(Token![::]) {
-            let prop: Ident = content.parse()?;
-            content.parse::<Token![:]>()?;
-            let value: Expr = content.parse()?;
-            if !content.is_empty() && !content.peek(Token![,]) {
-                return Err(syn::Error::new(value.span(), format!("expected `,` after the value of `{prop}`")));
-            }
-            items.push(Item::Prop(prop, value));
-        } else if is_short_prop(content) {
-            // `Order { id }` is `Order { id: id }`.
-            let prop: Ident = content.parse()?;
-            items.push(Item::Prop(prop.clone(), syn::parse_quote!(#prop)));
-        } else if content.peek(Ident) {
-            items.push(Item::Element(content.parse()?));
-        } else {
-            return Err(content.error(
-                "expected a property (`name: value,`), a text (`\"...\"`), a child element \
-                 (`Name { ... }`), an `if`, a `match`, a `for` or a `{ expression }`",
-            ));
         }
         // Commas between items are optional, except after a property.
         let _ = content.parse::<Option<Token![,]>>()?;
     }
     Ok(items)
+}
+
+fn parse_item(content: ParseStream, items: &mut Items) -> syn::Result<()> {
+    if content.peek(LitStr) {
+        items.push(Item::Text(content.parse()?));
+    } else if content.peek(Ident) && content.peek2(Token![!]) {
+        let call: syn::Macro = content.parse()?;
+        if !call.path.is_ident("t") {
+            let message = "of the macros only `t!` can stand here; put braces around another one: `{ name!(…) }`";
+            return Err(syn::Error::new(call.path.span(), message));
+        }
+        items.push(Item::Translated(call));
+    } else if content.peek(syn::token::Brace) {
+        let ahead = content.fork();
+        match ahead.parse() {
+            Ok(block) => {
+                content.advance_to(&ahead);
+                items.push(Item::Block(block));
+            }
+            Err(error) => {
+                complain(error);
+                items.push(Item::Raw(content.parse::<proc_macro2::TokenTree>()?.into()));
+            }
+        }
+    } else if content.peek(Token![if]) {
+        items.push(parse_if(content)?);
+    } else if content.peek(Token![match]) {
+        items.push(parse_match(content)?);
+    } else if content.peek(Token![for]) {
+        let keyword: Token![for] = content.parse()?;
+        let pattern = Pat::parse_single(content)?;
+        content.parse::<Token![in]>()?;
+        let list = head(content);
+        let body = braced_items(content)?;
+        items.push(Item::For { keyword, pattern, list, body });
+    } else if content.peek(Ident) && content.peek2(Token![:]) && !content.peek2(Token![::]) {
+        let prop: Ident = content.parse()?;
+        content.parse::<Token![:]>()?;
+        let value = value(content, |input| input.parse(), |input| input.peek(Token![,]));
+        if !content.is_empty() && !content.peek(Token![,]) {
+            complain(syn::Error::new(value.span(), format!("expected `,` after the value of `{prop}`")));
+        }
+        items.push(Item::Prop(prop, value));
+    } else if is_short_prop(content) {
+        // `Order { id }` is `Order { id: id }`.
+        let prop: Ident = content.parse()?;
+        items.push(Item::Prop(prop.clone(), syn::parse_quote!(#prop)));
+    } else if content.peek(Ident) {
+        items.push(parse_element(content)?);
+    } else {
+        return Err(content.error(
+            "expected a property (`name: value,`), a text (`\"...\"`), a child element \
+                 (`Name { ... }`), an `if`, a `match`, a `for` or a `{ expression }`",
+        ));
+    }
+    Ok(())
 }
 
 /// Whether a property follows that has the name of its value: a small letter
@@ -188,27 +283,29 @@ fn is_short_prop(content: ParseStream) -> bool {
         && (ahead.is_empty() || ahead.peek(Token![,]))
 }
 
-impl Parse for Element {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        let name: Ident =
-            input.parse().map_err(|error| syn::Error::new(error.span(), "expected an element, like `View { ... }`"))?;
-        if !input.peek(syn::token::Brace) {
-            return Err(syn::Error::new(
-                name.span(),
-                format!("expected `{{` after `{name}`: write `{name} {{ ... }}`"),
-            ));
-        }
-        let first = name.to_string();
-        if first.starts_with(|first: char| first.is_lowercase()) {
-            let capital = first[..1].to_uppercase() + &first[1..];
-            return Err(syn::Error::new(
-                name.span(),
-                format!("`{first}` is not an element: their names start with a capital letter, like `{capital}`"),
-            ));
-        }
-        let items = braced_items(input)?;
-        Ok(Element { name, items })
+fn parse_element(input: ParseStream) -> syn::Result<Item> {
+    let name: Ident =
+        input.parse().map_err(|error| syn::Error::new(error.span(), "expected an element, like `View { ... }`"))?;
+    let first = name.to_string();
+    let is_small = first.starts_with(|first: char| first.is_lowercase());
+    if !input.peek(syn::token::Brace) {
+        let message = if is_small {
+            format!("`{name}` needs a value: `{name}: ...,`")
+        } else {
+            format!("expected `{{` after `{name}`: write `{name} {{ ... }}`")
+        };
+        complain(syn::Error::new(name.span(), message));
+        return Ok(Item::Unfinished(name));
     }
+    if is_small {
+        let capital = first[..1].to_uppercase() + &first[1..];
+        complain(syn::Error::new(
+            name.span(),
+            format!("`{first}` is not an element: their names start with a capital letter, like `{capital}`"),
+        ));
+    }
+    let items = braced_items(input)?;
+    Ok(Item::Element(Element { name, items }))
 }
 
 /// Whether a text contains `{...}` to interpolate (ignoring `{{` and `}}`).
@@ -310,6 +407,8 @@ fn node(item: &Item) -> TokenStream2 {
             let value = block_value(block);
             quote_spanned!(block.span()=> ::uxide::IntoView::into_view(#value))
         }
+        Item::Unfinished(name) => quote_spanned!(name.span()=> ::uxide::IntoView::into_view(#name)),
+        Item::Raw(tokens) => quote!(::uxide::IntoView::into_view(#tokens)),
         Item::If { keyword, condition, then, otherwise } => {
             let (then, otherwise) = (nodes(then), nodes(otherwise));
             // Signals are `Copy`, so each `move` closure gets its own handle.
@@ -401,7 +500,7 @@ impl Element {
 fn may_name(items: &Items) -> bool {
     items.iter().any(|item| match item {
         Item::Prop(name, _) => name == "text",
-        Item::Text(_) | Item::Translated(_) | Item::Block(_) => true,
+        Item::Text(_) | Item::Translated(_) | Item::Block(_) | Item::Unfinished(_) | Item::Raw(_) => true,
         Item::Element(child) => match child.name.to_string().as_str() {
             "View" | "Row" | "Layers" | "ScrollView" => child.has("label") || may_name(&child.items),
             "Icon" | "Spinner" | "Canvas" => child.has("label"),
@@ -460,6 +559,9 @@ fn expand(element: &Element) -> TokenStream2 {
                         quote_spanned!(prop.span()=> .#prop(#value))
                     }
                 }
+                Item::Unfinished(prop) if prop.to_string().starts_with(char::is_lowercase) => {
+                    quote_spanned!(prop.span()=> .#prop())
+                }
                 Item::Text(text) => text_call(text),
                 Item::Translated(call) => translated_call(call),
                 Item::Element(child) => {
@@ -490,6 +592,11 @@ fn expand(element: &Element) -> TokenStream2 {
     let mut children = Vec::new();
     for item in &element.items {
         match item {
+            // An editor completes the names of fields only where no value follows.
+            Item::Prop(prop, value) if in_editor() && matches!(value, Expr::Path(path) if path.path.is_ident(prop)) => {
+                fields.push(quote!(#prop));
+            }
+            Item::Unfinished(prop) if prop.to_string().starts_with(char::is_lowercase) => fields.push(quote!(#prop)),
             Item::Prop(prop, value) => {
                 fields.push(quote_spanned!(prop.span()=> #prop: ::core::convert::Into::into(#value)))
             }
@@ -563,16 +670,32 @@ fn expand(element: &Element) -> TokenStream2 {
 /// nested inside it arrive as its `children`.
 #[proc_macro]
 pub fn ux(input: TokenStream) -> TokenStream {
+    MISTAKES.take();
     let items = parse_macro_input!(input with parse_items);
-    match items.as_slice() {
+    let mistakes = MISTAKES.take();
+    if let Some(first) = mistakes.first()
+        && !in_editor()
+    {
+        // The others may only follow from it.
+        return first.to_compile_error().into();
+    }
+    let view = match items.as_slice() {
         // Keeps its type, so that more can be done with it.
-        [Item::Element(element)] => expand(element).into(),
-        [only] => node(only).into(),
+        [Item::Element(element)] => expand(element),
+        [Item::Unfinished(name)] => quote!(#name),
+        [only] => node(only),
         several => {
             let several = several.iter().map(node);
-            quote!(::uxide::Node::Fragment(::std::vec![#(#several),*])).into()
+            quote!(::uxide::Node::Fragment(::std::vec![#(#several),*]))
         }
+    };
+    if mistakes.is_empty() {
+        return view.into();
     }
+    // An editor asks about the first tokens with the place of the cursor. Those
+    // must be the code and not the messages about it.
+    let mistakes = mistakes.iter().map(syn::Error::to_compile_error);
+    quote!({ let view = #view; #(#mistakes;)* view }).into()
 }
 
 /// Gives the variants of an enum an address each, for `uxide::routes`:
@@ -1032,6 +1155,25 @@ fn is_test(function: &ItemFn) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{languages_in, value_in};
+
+    /// What is left of code with mistakes, and the first of them.
+    fn read(source: &str) -> (String, Option<String>) {
+        use syn::parse::Parser;
+        super::MISTAKES.take();
+        let items = super::parse_items.parse_str(source).unwrap();
+        let code = super::nodes(&items).to_string().replace(' ', "");
+        (code, super::MISTAKES.take().first().map(ToString::to_string))
+    }
+
+    #[test]
+    fn half_written_code_keeps_what_an_editor_needs() {
+        let (code, mistake) = read(r#"View { gap: 8, pad Text { "a" } }"#);
+        assert!(code.contains(".gap(8).pad().child(") && code.contains(r#".text("a")"#), "{code}");
+        assert_eq!(mistake.as_deref(), Some("`pad` needs a value: `pad: ...,`"));
+        let (code, mistake) = read(r#"Button { on_click: move || { let x = ; go() }, "Go" } Vie"#);
+        assert!(code.contains(".on_click(move||{letx=;go()})") && code.contains("into_view(Vie)"), "{code}");
+        assert!(mistake.is_some());
+    }
 
     #[test]
     fn a_value_is_found_without_its_quotes_and_comment() {
