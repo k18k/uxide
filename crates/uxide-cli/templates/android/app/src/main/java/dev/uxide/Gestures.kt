@@ -122,9 +122,62 @@ internal class PullToRefresh(private val view: ViewGroup, private val id: Long) 
     }
 }
 
+/** What Rust asks of the position of something that scrolls. */
+internal class Position(private val view: ViewGroup, private val go: (where: String, number: Double, isSmooth: Boolean) -> Unit) {
+    /** Whether the end stays in view when content is added or the keyboard opens. */
+    var sticks = false
+    private var atEnd = true
+    private var wanted: Pair<String, Double>? = null
+
+    /** The size and the content when it was last laid out. */
+    private var seen: Any? = null
+
+    fun ask(where: String, number: Double) {
+        wanted = where to number
+        view.requestLayout()
+    }
+
+    /** Call when the user or an animation has moved it. */
+    fun moved() {
+        atEnd = !view.canScrollVertically(1)
+    }
+
+    /** Call after every layout, with all that decides where the end is. */
+    fun laidOut(content: Any) {
+        val isOther = seen != content
+        seen = content
+        val asked = wanted
+        wanted = null
+        when {
+            asked != null -> view.post { go(asked.first, asked.second, true) }
+            isOther && sticks && atEnd -> {
+                // Not a list: it must not change while it is laid out.
+                if (view is ScrollView) go("end", 0.0, false)
+                view.post { if (atEnd) go("end", 0.0, false) }
+            }
+        }
+        if (asked?.first == "end") atEnd = true
+    }
+}
+
 /** The column that scrolls: Uxide's `ScrollView`. */
 internal class Scroller(context: Context) : ScrollView(context) {
     var refresh: PullToRefresh? = null
+    val position = Position(this) { where, number, isSmooth ->
+        val y = if (where == "end") getChildAt(0).height else Bridge.px(number)
+        if (isSmooth) smoothScrollTo(0, y) else scrollTo(0, y)
+    }
+
+    override fun onScrollChanged(x: Int, y: Int, oldX: Int, oldY: Int) {
+        super.onScrollChanged(x, y, oldX, oldY)
+        // Not while the window gets smaller: that has not been handled yet.
+        if (!isLayoutRequested) position.moved()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        position.laidOut(bottom - top to getChildAt(0).height)
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         refresh?.watch(event)
@@ -135,6 +188,25 @@ internal class Scroller(context: Context) : ScrollView(context) {
 /** The rows of Uxide's `List`, which can be swiped away. */
 internal class RowsView(context: Context) : ListView(context) {
     var refresh: PullToRefresh? = null
+    val position = Position(this) { where, number, isSmooth ->
+        when (where) {
+            "end" -> if (isSmooth) smoothScrollToPosition(count - 1) else setSelection(count - 1)
+            "row" -> smoothScrollToPositionFromTop(number.toInt(), 0)
+            else -> if (number == 0.0) smoothScrollToPositionFromTop(0, 0) else setSelectionFromTop(0, -Bridge.px(number))
+        }
+    }
+
+    init {
+        setOnScrollListener(object : OnScrollListener {
+            override fun onScrollStateChanged(view: AbsListView, state: Int) = position.moved()
+            override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) {}
+        })
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        position.laidOut(bottom - top to count)
+    }
 
     /** What swiping does; nothing without it. */
     var swipeName: String? = null

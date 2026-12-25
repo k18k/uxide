@@ -44,6 +44,7 @@ thread_local! {
     static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
     static TEXT_SCALE: OnceCell<Signal<f64>> = const { OnceCell::new() };
     static ACTIVE: OnceCell<Signal<bool>> = const { OnceCell::new() };
+    static KEYBOARD: OnceCell<Signal<bool>> = const { OnceCell::new() };
 }
 
 fn size_signal() -> Signal<WindowSize> {
@@ -100,6 +101,28 @@ pub fn set_app_active(active: bool) {
     if active_signal().get_untracked() != active {
         active_signal().set(active);
     }
+}
+
+fn keyboard_signal() -> Signal<bool> {
+    KEYBOARD.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
+}
+
+/// Whether the keyboard covers a part of the screen. Reactive. The layout
+/// makes room for it by itself.
+pub fn keyboard_visible() -> bool {
+    keyboard_signal().get()
+}
+
+/// Reports that the keyboard opened or closed. Called by a backend.
+pub fn set_keyboard_visible(visible: bool) {
+    if keyboard_signal().get_untracked() != visible {
+        keyboard_signal().set(visible);
+    }
+}
+
+/// Closes the keyboard, whichever field has it.
+pub fn hide_keyboard() {
+    crate::platform::platform().hide_keyboard();
 }
 
 /// Reports the window's size. Called by a backend before it mounts the app

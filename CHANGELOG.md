@@ -15,6 +15,8 @@ New:
 - Pictures from the network are kept on the device as long as their server allows, shown without a connection, and decoded for their size on screen. `source` of an `Image` can follow a signal, and there is a `placeholder`. `clear_cache()` forgets pictures too.
 - `disappear` for elements that go away, and `animate_layout` for containers whose children glide to new places.
 - `min_width` and `max_width` on every element.
+- `stick_to_end` keeps the newest message of a chat in view, and `scroll_handle()` scrolls a `ScrollView` or a `List` from code.
+- `focus_handle()`, `on_focus`, `on_blur` and `return_key` for a `TextInput`, `keyboard_visible()` and `hide_keyboard()`.
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
 - Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
 - The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.

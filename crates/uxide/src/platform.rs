@@ -124,6 +124,9 @@ pub type BuildScreen = Box<dyn FnOnce() -> Node>;
 
 /// The services a backend provides.
 pub trait Platform {
+    /// Closes the keyboard, whichever field has it.
+    fn hide_keyboard(&self) {}
+
     /// Forgets the pictures that were loaded, also those kept on the device.
     fn forget_pictures(&self) {}
 

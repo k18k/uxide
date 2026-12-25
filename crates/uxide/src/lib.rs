@@ -49,6 +49,7 @@ pub mod context;
 mod database;
 mod dates;
 mod device;
+mod handles;
 pub mod headless;
 mod icon;
 pub mod inspect;
@@ -76,6 +77,7 @@ pub use context::{Context, provide_context, try_use_context, use_context};
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
+pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
 pub use module::Events;
@@ -96,11 +98,12 @@ pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput,
-    TextSource, View, Weight,
+    Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text,
+    TextInput, TextSource, View, Weight,
 };
 pub use window::{
-    WindowSize, app_active, set_app_active, set_text_scale, set_window_size, text_scale, wide, window_size,
+    WindowSize, app_active, hide_keyboard, keyboard_visible, set_app_active, set_keyboard_visible, set_text_scale,
+    set_window_size, text_scale, wide, window_size,
 };
 
 /// Called by `ux!` where an element has no name for screen readers. The
@@ -119,14 +122,15 @@ pub mod prelude {
     pub use crate::{
         Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, Events, Form, Icon,
         Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point,
-        QueryOptions, Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack,
-        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, background,
-        batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic,
-        http, icons, invalidate, locale, main_thread, memo, mutation, native_module, open_inspector, open_url,
-        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
-        query_data, query_options, query_with, replace, routes, save_file, set_query_data, set_theme, set_theme_mode,
-        share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode,
-        try_use_context, use_context, ux, wide, window_size,
+        QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql,
+        Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active,
+        background, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with,
+        focus_handle, go, haptic, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo,
+        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
+        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes,
+        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, sleep,
+        socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide,
+        window_size,
     };
 }
 
@@ -149,6 +153,7 @@ mod documentation {
         Motion: "docs/src/guide/motion.md",
         Canvas: "docs/src/guide/canvas.md",
         Gestures: "docs/src/guide/gestures.md",
+        Scrolling: "docs/src/guide/scrolling.md",
         Inspector: "docs/src/guide/inspector.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
@@ -2030,6 +2035,31 @@ mod tests {
         assert_eq!(app.images(), ["https://example.com/1.jpg"]);
         app.click("Next");
         assert_eq!(app.images(), ["https://example.com/2.jpg"]);
+    }
+
+    #[test]
+    fn fields_say_when_they_get_and_lose_the_focus() {
+        let app = Headless::mount(|| {
+            let (name, code) = (signal(String::new()), signal(String::new()));
+            let log = signal(Vec::<&str>::new());
+            let first = focus_handle();
+            ux! {
+                View {
+                    TextInput { value: name, placeholder: "Name", focus: first, on_focus: move || log.update(|log| log.push("in")), on_blur: move || log.update(|log| log.push("out")) }
+                    TextInput { value: code, placeholder: "Code" }
+                    Text { text: move || format!("{} {} {}", log.get().join(","), first.is_focused(), keyboard_visible()) }
+                    Button { on_click: move || first.take(), "Edit" }
+                    Button { on_click: hide_keyboard, "Close" }
+                }
+            }
+        });
+        assert_eq!(app.focused(), None);
+        app.click("Edit");
+        assert_eq!((app.focused().as_deref(), app.texts()[0].as_str()), (Some("Name"), "in true true"));
+        app.type_text("Code", "7");
+        assert_eq!((app.focused().as_deref(), app.texts()[0].as_str()), (Some("Code"), "in,out false true"));
+        app.click("Close");
+        assert_eq!((app.focused(), app.texts()[0].as_str()), (None, "in,out false false"));
     }
 
     #[test]

@@ -34,6 +34,7 @@ use web_sys::{
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::handles::ScrollTo;
 use crate::icon::Segment;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
@@ -42,9 +43,9 @@ use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh, TextInput,
+    Refresh, ReturnKey, Scrolling, TextInput,
 };
-use crate::window::{set_app_active, set_text_scale, set_window_size, wide};
+use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -533,6 +534,38 @@ fn listen_to_drag(native: &HtmlElement, dragged: Rc<dyn Fn(Drag)>) {
                 let now = pointer(&event);
                 skip_next_click(&target);
                 dragged(Drag { x: now.x - from.x, y: now.y - from.y, done: true });
+            }
+        });
+    }
+}
+
+/// Calls a function of `uxide.js` with an element.
+fn helper(name: &str, element: &HtmlElement, number: Option<f64>) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let functions = property(&property(&window, "uxide"), "scrolling");
+    if let Ok(function) = property(&functions, name).dyn_into::<js_sys::Function>() {
+        let _ = function.call2(&functions, element, &number.map_or(JsValue::NULL, JsValue::from));
+    }
+}
+
+/// Connects a handle, and keeps the end in view. `row` tells how far from the
+/// start a row is.
+fn follow_scrolling(native: &HtmlElement, scrolling: &Scrolling, row: impl Fn(usize) -> Option<f64> + 'static) {
+    if scrolling.stick_to_end {
+        helper("stick", native, None);
+    }
+    if let Some(handle) = scrolling.handle {
+        let target = native.clone();
+        handle.bind(move |place| match place {
+            ScrollTo::End => helper("to", &target, None),
+            ScrollTo::Start => helper("to", &target, Some(0.0)),
+            ScrollTo::Offset(points) => helper("to", &target, Some(points)),
+            ScrollTo::Row(index) => {
+                if let Some(points) = row(index) {
+                    helper("to", &target, Some(points));
+                }
             }
         });
     }
@@ -1144,6 +1177,19 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
         if let Some(window) = web_sys::window() {
             let target = app.clone();
             listen(&window, "resize", move |_| measure(&target));
+            // A phone makes only this part smaller for its keyboard.
+            let part = property(&window, "visualViewport");
+            if let Ok(part) = part.dyn_into::<EventTarget>() {
+                let (window, seen) = (window.clone(), part.clone());
+                listen(&part, "resize", move |_| {
+                    /// More than the bars of a browser.
+                    const KEYBOARD: f64 = 150.0;
+                    let number = |value: JsValue| value.as_f64().unwrap_or_default();
+                    let covered = number(property(&window, "innerHeight"))
+                        - number(property(&seen, "height")) * number(property(&seen, "scale")).max(1.0);
+                    set_keyboard_visible(covered > KEYBOARD);
+                });
+            }
         }
         let (page, shown) = (document.clone(), document.clone());
         listen(&page, "visibilitychange", move |_| {
@@ -1556,6 +1602,12 @@ impl Platform for Web {
         }
     }
 
+    fn hide_keyboard(&self) {
+        if let Some(field) = document().active_element().and_then(|field| field.dyn_into::<HtmlElement>().ok()) {
+            let _ = field.blur();
+        }
+    }
+
     fn haptic(&self) {
         // `navigator.vibrate(10)`, on the devices that can.
         let Some(window) = web_sys::window() else {
@@ -1669,6 +1721,7 @@ struct Surface<'a> {
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     refresh: &'a Refresh,
+    scrolling: &'a Scrolling,
 }
 
 /// Fills in a [`Surface`] from a `View`, `Row` or `ScrollView`.
@@ -1692,6 +1745,7 @@ macro_rules! container_of {
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
             refresh: &$element.refresh,
+            scrolling: &$element.scrolling,
         })
     };
 }
@@ -1788,6 +1842,7 @@ fn container(settings: Surface) -> HtmlElement {
         let _ = native.append_child(&build(child));
     }
     add_refresh(&native, settings.refresh);
+    follow_scrolling(&native, settings.scrolling, |_| None);
     // A button is read as one thing, so it must not hide another one inside it.
     if settings.on_click.is_some() {
         let has_controls = native.query_selector("button, input, textarea, [role=button]").ok().flatten().is_some();
@@ -1910,6 +1965,11 @@ fn list(list: &List) -> HtmlElement {
             update();
         });
     }
+    let rows = pool.clone();
+    follow_scrolling(&native, &list.scrolling, move |row| {
+        let pool = rows.borrow();
+        Some(row as f64 * pool.row_height.min(TALLEST_LIST / pool.count.max(1) as f64))
+    });
     {
         let update = update.clone();
         listen(&native, "scroll", move |_| update());
@@ -1956,6 +2016,30 @@ fn input_hints(field: &HtmlElement, input: &TextInput) {
         let _ = field.set_attribute("autocapitalize", "off");
         let _ = field.set_attribute("autocorrect", "off");
         let _ = field.set_attribute("spellcheck", "false");
+    }
+    if let Some(key) = input.return_key {
+        let key = match key {
+            ReturnKey::Done => "done",
+            ReturnKey::Go => "go",
+            ReturnKey::Next => "next",
+            ReturnKey::Search => "search",
+            ReturnKey::Send => "send",
+        };
+        let _ = field.set_attribute("enterkeyhint", key);
+    }
+    let changed = Rc::new(input.focus_changed());
+    for (event, has_it) in [("focus", true), ("blur", false)] {
+        let changed = changed.clone();
+        listen(field, event, move |_| changed(has_it));
+    }
+    if let Some(focus) = input.focus {
+        let field = field.clone();
+        focus.bind(move |take| {
+            let (is_here, field) = (field.is_connected(), field.clone());
+            let act = move || drop(if take { field.focus() } else { field.blur() });
+            // At once where it can: Safari opens the keyboard only for a tap.
+            if is_here { act() } else { Web.timeout(0, Box::new(act)) }
+        });
     }
     if input.autofocus {
         let field = field.clone();

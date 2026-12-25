@@ -41,6 +41,7 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `border_color` | `Color`; the separator color by default | yes |
 | `on_click` | Handler; makes the whole container tappable | |
 | `on_long_press`, `on_drag` | Handlers for [gestures](../guide/gestures.md) | |
+| `scroll`, `stick_to_end` | For a `ScrollView`: [scrolling from code](../guide/scrolling.md) | |
 | `on_refresh`, `refreshing` | For a `ScrollView`: [pulling down](../guide/gestures.md) loads again | `refreshing` |
 
 ## Text
@@ -76,6 +77,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `content` | `ContentType::Name`, `Email`, `Password`, `NewPassword`, `OneTimeCode`; for autofill |
 | `multiline` | Several lines that grow with the text |
 | `autofocus` | Takes the keyboard when it appears |
+| `focus`, `on_focus`, `on_blur` | [Moving the focus](../guide/scrolling.md#focus) |
+| `return_key` | `ReturnKey::Done`, `Go`, `Next`, `Search`, `Send` |
 | `plain` | No automatic capitals and corrections |
 | `font_size` | Points |
 | `on_submit` | Handler for the return key |
@@ -130,6 +133,7 @@ Shows that something is going on. It has no properties of its own.
 | `row` | `move \|index: Signal<usize>\| ux! { … }`; runs once per reused row | |
 | `on_select` | `move \|index: usize\| …` | |
 | `on_swipe` | `("Delete", \|index\| …)`: [a row is swiped away](../guide/gestures.md) | |
+| `scroll`, `stick_to_end` | [Scrolling from code](../guide/scrolling.md) | |
 | `on_refresh`, `refreshing` | [Pulling down](../guide/gestures.md) loads again | `refreshing` |
 
 See [Long lists](../guide/conditions.md#long-lists).

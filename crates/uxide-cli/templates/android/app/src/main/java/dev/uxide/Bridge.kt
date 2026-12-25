@@ -86,6 +86,7 @@ object Bridge {
     @JvmStatic external fun nativeTextScale(scale: Double)
     @JvmStatic external fun nativeLink(link: String)
     @JvmStatic external fun nativeActive(active: Boolean)
+    @JvmStatic external fun nativeKeyboard(visible: Boolean)
     @JvmStatic external fun nativeWake()
 
     /** Rust calls this from any thread. */
@@ -110,6 +111,7 @@ object Bridge {
         // Keep content clear of the status bar, the navigation bar and the keyboard.
         root.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                nativeKeyboard(insets.isVisible(WindowInsets.Type.ime()))
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             } else {
@@ -118,6 +120,9 @@ object Bridge {
                     insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom,
                 )
+                // Nothing else at the bottom is that high.
+                @Suppress("DEPRECATION")
+                nativeKeyboard(insets.systemWindowInsetBottom > px(120.0))
             }
             insets
         }
@@ -316,6 +321,17 @@ object Bridge {
                 else -> Gravity.START
             }
             "hint" -> (view as EditText).hint = text
+            "returnKey" -> (view as EditText).imeOptions = when (text) {
+                "go" -> EditorInfo.IME_ACTION_GO
+                "next" -> EditorInfo.IME_ACTION_NEXT
+                "search" -> EditorInfo.IME_ACTION_SEARCH
+                "send" -> EditorInfo.IME_ACTION_SEND
+                else -> EditorInfo.IME_ACTION_DONE
+            }
+            "stick" -> when (view) {
+                is Scroller -> view.position.sticks = true
+                is RowsView -> view.position.sticks = true
+            }
             "inputType" -> (view as EditText).let {
                 if (number.toInt() == DecimalKeys.TYPE) it.keyListener = DecimalKeys() else it.inputType = number.toInt()
             }
@@ -540,12 +556,14 @@ object Bridge {
                 override fun afterTextChanged(s: Editable?) = nativeEvent(id, s?.toString() ?: "", 0.0)
             })
             "submit" -> (view as EditText).setOnEditorActionListener { field, action, _ ->
-                if (action == EditorInfo.IME_ACTION_DONE) {
-                    hideKeyboard(field)
+                if (action == (field.imeOptions and EditorInfo.IME_MASK_ACTION)) {
+                    // On to the next field the keyboard stays.
+                    if (action != EditorInfo.IME_ACTION_NEXT) hideKeyboard(field)
                     nativeEvent(id, null, 0.0)
                     true
                 } else false
             }
+            "focus" -> view.setOnFocusChangeListener { _, hasFocus -> nativeEvent(id, null, if (hasFocus) 1.0 else 0.0) }
             "change" -> (view as Switch).setOnCheckedChangeListener { _, checked ->
                 nativeEvent(id, null, if (checked) 1.0 else 0.0)
             }
@@ -653,7 +671,12 @@ object Bridge {
             "focus" -> view?.postDelayed({
                 view.requestFocus()
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
-            }, 250)
+            }, number.toLong())
+            "blur" -> (view ?: activity.currentFocus)?.let { if (it.hasFocus()) hideKeyboard(it) }
+            "scrollTo" -> when (view) {
+                is Scroller -> view.position.ask(text ?: "", number)
+                is RowsView -> view.position.ask(text ?: "", number)
+            }
             "forgetPictures" -> Pictures.forget()
             "places" -> Motion.before(view!!)
             "relayout" -> view?.requestLayout()

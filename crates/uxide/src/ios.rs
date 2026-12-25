@@ -58,18 +58,19 @@ use objc2_ui_kit::{
     UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer,
     UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
     UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UINavigationController,
-    UIPanGestureRecognizer, UIPasteboard, UIRefreshControl, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UISwipeActionsConfiguration, UISwitch,
-    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
-    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
-    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
-    UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions, UIViewAutoresizing,
-    UIViewContentMode, UIViewController,
+    UIPanGestureRecognizer, UIPasteboard, UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen, UIScrollView,
+    UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
+    UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
+    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
+    UITableViewScrollPosition, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
+    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
+    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
+    UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
+    UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::handles::{Focus, ScrollTo};
 use crate::icon::{Segment, parse_path};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
@@ -78,9 +79,9 @@ use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, 
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Prop, Refresh,
-    SwipeAction, Weight,
+    ReturnKey, Scrolling, SwipeAction, Weight,
 };
-use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale};
+use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -789,6 +790,11 @@ fn receive_events() {
     });
     observe("UIApplicationDidBecomeActiveNotification", |_| set_app_active(true));
     observe("UIApplicationWillResignActiveNotification", |_| set_app_active(false));
+    observe("UIKeyboardWillShowNotification", |_| set_keyboard_visible(true));
+    observe("UIKeyboardWillHideNotification", |_| set_keyboard_visible(false));
+    // From one field to the next the ones above come in any order.
+    observe("UIKeyboardDidShowNotification", |_| set_keyboard_visible(true));
+    observe("UIKeyboardDidHideNotification", |_| set_keyboard_visible(false));
 }
 
 /// Mounts the component passed to [`crate::launch`] and returns its root
@@ -1044,6 +1050,12 @@ impl Platform for Ios {
         unsafe { UIPasteboard::generalPasteboard().setString(Some(&text(value))) };
     }
 
+    fn hide_keyboard(&self) {
+        if let Some(view) = self.top().and_then(|top| top.view()) {
+            view.endEditing(true);
+        }
+    }
+
     fn forget_pictures(&self) {
         // SAFETY: the cache is used on the main thread alone.
         READY.with(|ready| unsafe { ready.removeAllObjects() });
@@ -1181,15 +1193,69 @@ struct ScrollState {
     content: Retained<BoxView>,
     /// The size the content was placed for; `None` after it changed.
     placed: Cell<Option<CGSize>>,
+    position: Position,
+}
+
+/// What is asked of the position of something that scrolls.
+struct Position {
+    sticks: bool,
+    /// Whether the end was in view before the last change.
+    at_end: Cell<bool>,
+    wanted: Cell<Option<ScrollTo>>,
+}
+
+impl Position {
+    fn new(scrolling: &Scrolling) -> Position {
+        Position { sticks: scrolling.stick_to_end, at_end: Cell::new(true), wanted: Cell::new(None) }
+    }
+
+    /// Lets a handle move `scroll` once it has been laid out.
+    fn follow(scrolling: &Scrolling, scroll: &UIScrollView, position: fn(&UIScrollView) -> Option<&Position>) {
+        if let Some(handle) = scrolling.handle {
+            let target = scroll.retain();
+            handle.bind(move |place| {
+                if let Some(position) = position(&target) {
+                    position.wanted.set(Some(place));
+                }
+                changed_inside(&target);
+            });
+        }
+    }
+}
+
+/// The furthest that something can be scrolled.
+fn end_of(scroll: &UIScrollView) -> f64 {
+    let insets = scroll.adjustedContentInset();
+    (scroll.contentSize().height + insets.bottom - scroll.bounds().size.height).max(-insets.top)
+}
+
+fn scroll_to(scroll: &UIScrollView, place: ScrollTo) {
+    let top = -scroll.adjustedContentInset().top;
+    let y = match place {
+        ScrollTo::Start | ScrollTo::Row(_) => top,
+        ScrollTo::End => end_of(scroll),
+        ScrollTo::Offset(points) => (top + points).min(end_of(scroll)).max(top),
+    };
+    scroll.setContentOffset_animated(CGPoint::new(0.0, y), scroll.window().is_some());
+}
+
+/// Lets something that scrolls look at its content and its position again.
+fn changed_inside(scroll: &UIScrollView) {
+    if let Some(scroll) = scroll.downcast_ref::<Scroller>() {
+        scroll.ivars().placed.set(None);
+    }
+    scroll.setNeedsLayout();
 }
 
 impl Scroller {
-    fn new(content: Retained<BoxView>, mtm: MainThreadMarker) -> Retained<Self> {
-        let state = ScrollState { content: content.clone(), placed: Cell::new(None) };
+    fn new(content: Retained<BoxView>, scrolling: &Scrolling, mtm: MainThreadMarker) -> Retained<Self> {
+        let state =
+            ScrollState { content: content.clone(), placed: Cell::new(None), position: Position::new(scrolling) };
         let this = Self::alloc(mtm).set_ivars(state);
         // SAFETY: `init` is UIView's designated no-argument initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
         this.addSubview(&content);
+        Position::follow(scrolling, &this, |scroll| Some(&scroll.downcast_ref::<Scroller>()?.ivars().position));
         this
     }
 
@@ -1197,8 +1263,10 @@ impl Scroller {
     /// Runs again and again while scrolling, so mostly it does nothing.
     fn place_content(&self) {
         let (size, state) = (self.bounds().size, self.ivars());
+        let position = &state.position;
         if state.placed.replace(Some(size)) == Some(size) {
-            return;
+            // The user or an animation has moved it.
+            return position.at_end.set(self.contentOffset().y >= end_of(self) - 2.0);
         }
         let insets = self.adjustedContentInset();
         let natural = state.content.measure(Space::Exactly(size.width)).height;
@@ -1206,6 +1274,11 @@ impl Scroller {
         let content = CGSize::new(size.width, height);
         state.content.setFrame(CGRect::new(CGPoint::new(0.0, 0.0), content));
         self.setContentSize(content);
+        if let Some(place) = position.wanted.take() {
+            scroll_to(self, place);
+        } else if position.sticks && position.at_end.get() {
+            self.setContentOffset(CGPoint::new(0.0, end_of(self)));
+        }
     }
 }
 
@@ -1426,7 +1499,7 @@ define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "UxideTextViewDelegate"]
-    #[ivars = Signal<String>]
+    #[ivars = (Option<Signal<String>>, Box<dyn Fn(bool)>)]
     struct TextViewDelegate;
 
     unsafe impl NSObjectProtocol for TextViewDelegate {}
@@ -1436,10 +1509,21 @@ define_class!(
     unsafe impl UITextViewDelegate for TextViewDelegate {
         #[unsafe(method(textViewDidChange:))]
         fn changed(&self, field: &UITextView) {
-            let value = *self.ivars();
-            let typed = field.text().to_string();
             changed(field);
-            guard(|| value.set(typed));
+            if let Some(value) = self.ivars().0 {
+                let typed = field.text().to_string();
+                guard(|| value.set(typed));
+            }
+        }
+
+        #[unsafe(method(textViewDidBeginEditing:))]
+        fn focused(&self, _field: &UITextView) {
+            guard(|| (self.ivars().1)(true));
+        }
+
+        #[unsafe(method(textViewDidEndEditing:))]
+        fn left(&self, _field: &UITextView) {
+            guard(|| (self.ivars().1)(false));
         }
     }
 );
@@ -1486,6 +1570,72 @@ define_class!(
         }
     }
 );
+
+struct TableState {
+    position: Position,
+    /// The sizes of the table and its content when it was last looked at.
+    seen: Cell<(CGSize, CGSize)>,
+}
+
+define_class!(
+    /// The table of a `List`, which can keep its last row in view.
+    // SAFETY: UITableView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UITableView, UIScrollView, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideTable"]
+    #[ivars = TableState]
+    struct Table;
+
+    impl Table {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.keep_position();
+        }
+    }
+);
+
+impl Table {
+    fn new(scrolling: &Scrolling, mtm: MainThreadMarker) -> Retained<Self> {
+        let state = TableState { position: Position::new(scrolling), seen: Cell::default() };
+        let this = Self::alloc(mtm).set_ivars(state);
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        Position::follow(scrolling, &this, |scroll| Some(&scroll.downcast_ref::<Table>()?.ivars().position));
+        this
+    }
+
+    fn keep_position(&self) {
+        let TableState { position, seen } = self.ivars();
+        let now = (self.bounds().size, self.contentSize());
+        let is_other = seen.replace(now) != now;
+        let rows = self.numberOfRowsInSection(0);
+        let wanted = position.wanted.take();
+        if rows == 0 || now.0.height <= 0.0 {
+            return position.wanted.set(wanted);
+        }
+        let row = |row: NSInteger| NSIndexPath::indexPathForRow_inSection(row.clamp(0, rows - 1), 0);
+        let show = |path: &NSIndexPath, edge, animated| {
+            self.scrollToRowAtIndexPath_atScrollPosition_animated(path, edge, animated);
+        };
+        match wanted {
+            Some(ScrollTo::Row(index)) => {
+                show(&row(index as NSInteger), UITableViewScrollPosition::Top, true);
+            }
+            // The heights of rows out of sight are guesses, so go to a row.
+            Some(ScrollTo::End) => {
+                position.at_end.set(true);
+                show(&row(rows - 1), UITableViewScrollPosition::Bottom, true);
+            }
+            Some(place) => scroll_to(self, place),
+            None if is_other && position.sticks && position.at_end.get() => {
+                show(&row(rows - 1), UITableViewScrollPosition::Bottom, false);
+            }
+            None => position.at_end.set(self.contentOffset().y >= end_of(self) - 2.0),
+        }
+    }
+}
 
 /// What a cell shows. It owns the row's index signal and effects.
 struct Row {
@@ -1607,7 +1757,7 @@ impl ListSource {
 }
 
 fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
-    let table = UITableView::new(mtm);
+    let table = Table::new(&list.scrolling, mtm);
     let state = ListState {
         count: Cell::new(0),
         row: list.row.clone(),
@@ -1635,7 +1785,7 @@ fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
     // The table does not retain its data source: keep it as long as the screen.
     on_cleanup(move || drop(source));
 
-    Retained::into_super(Retained::into_super(table))
+    Retained::into_super(Retained::into_super(Retained::into_super(table)))
 }
 
 // ---------------------------------------------------------------------------
@@ -2719,7 +2869,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         }
         Node::ScrollView(view) => {
             let content = filled(Arrangement::Flow(flow!(view, false, false)), &view.children, mtm);
-            let scroll = Scroller::new(content, mtm);
+            let scroll = Scroller::new(content, &view.scrolling, mtm);
             scroll.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
             on_refresh(&scroll, &view.refresh, mtm);
             let native = Retained::into_super(Retained::into_super(scroll));
@@ -2860,13 +3010,6 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                         changed(&target);
                     }
                 });
-                let delegate = TextViewDelegate::alloc(mtm).set_ivars(value);
-                // SAFETY: `init` is NSObject's initializer.
-                let delegate: Retained<TextViewDelegate> = unsafe { msg_send![super(delegate), init] };
-                // SAFETY: the delegate implements the protocol and is kept below.
-                unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
-                // The field does not retain its delegate: keep it as long as the screen.
-                on_cleanup(move || drop(delegate));
 
                 // A UITextView has no placeholder of its own.
                 let hint = UILabel::new(mtm);
@@ -2884,6 +3027,14 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), 5.0).setActive(true);
                 effect(move || hint.setHidden(value.with(|value| !value.is_empty())));
             }
+            let delegate = TextViewDelegate::alloc(mtm).set_ivars((input.value, Box::new(input.focus_changed())));
+            // SAFETY: `init` is NSObject's initializer.
+            let delegate: Retained<TextViewDelegate> = unsafe { msg_send![super(delegate), init] };
+            // SAFETY: the delegate implements the protocol and is kept below.
+            unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
+            // The field does not retain its delegate: keep it as long as the screen.
+            on_cleanup(move || drop(delegate));
+            follow_focus(&field, input.focus);
             focus_soon(&field, input.autofocus, mtm);
             Retained::into_super(Retained::into_super(field))
         }
@@ -2921,6 +3072,13 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                     on_submit();
                 }
             });
+            let changed = Rc::new(input.focus_changed());
+            for (events, has_it) in [(UIControlEvents::EditingDidBegin, true), (UIControlEvents::EditingDidEnd, false)]
+            {
+                let changed = changed.clone();
+                on_event(&field, events, mtm, move || changed(has_it));
+            }
+            follow_focus(&field, input.focus);
             focus_soon(&field, input.autofocus, mtm);
             Retained::into_super(Retained::into_super(field))
         }
@@ -3114,6 +3272,13 @@ fn input_traits(field: &NSObject, input: &crate::TextInput) {
             ContentType::OneTimeCode => UITextContentTypeOneTimeCode,
         }
     });
+    let return_key = input.return_key.map(|key| match key {
+        ReturnKey::Done => UIReturnKeyType::Done,
+        ReturnKey::Go => UIReturnKeyType::Go,
+        ReturnKey::Next => UIReturnKeyType::Next,
+        ReturnKey::Search => UIReturnKeyType::Search,
+        ReturnKey::Send => UIReturnKeyType::Send,
+    });
     // Emails, passwords and codes are never capitalized or "corrected".
     let literal = input.plain
         || matches!(input.keyboard, Keyboard::Email | Keyboard::Url)
@@ -3125,6 +3290,9 @@ fn input_traits(field: &NSObject, input: &crate::TextInput) {
     // setters take these types.
     unsafe {
         send_integer(field, sel!(setKeyboardType:), keyboard.0);
+        if let Some(key) = return_key {
+            send_integer(field, sel!(setReturnKeyType:), key.0);
+        }
         if let Some(content) = content {
             send_object(field, sel!(setTextContentType:), content);
         }
@@ -3132,6 +3300,25 @@ fn input_traits(field: &NSObject, input: &crate::TextInput) {
             send_integer(field, sel!(setAutocapitalizationType:), UITextAutocapitalizationType::None.0);
             send_integer(field, sel!(setAutocorrectionType:), UITextAutocorrectionType::No.0);
         }
+    }
+}
+
+/// Connects the focus of a field to its handlers and its handle.
+fn follow_focus(field: &UIResponder, focus: Option<Focus>) {
+    if let Some(focus) = focus {
+        let field = field.retain();
+        focus.bind(move |take| {
+            // After the event that asks: a field that is being left would
+            // close the keyboard again.
+            let field = field.clone();
+            crate::after(0, move || {
+                if take {
+                    field.becomeFirstResponder()
+                } else {
+                    field.resignFirstResponder()
+                };
+            });
+        });
     }
 }
 

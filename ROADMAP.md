@@ -56,12 +56,13 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `View`, `Row`, `ScrollView`, `Layers`, `Text`, `Button`, `Switch`, `Spinner`
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts. No gradients and no pictures in it.
-- [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
+- [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, focus from code, names for the return key
 - [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. No animated pictures.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
 - [~] Touch: taps, long presses and dragging on any container, swiping rows away, pulling down to refresh. No pinching, and no sorting of a list by dragging.
+- [x] `ScrollView` and `List` scroll from code and can stay at the end, also while the keyboard opens.
 - [~] The keyboard does not cover content, and content avoids screen cutouts. No explicit control over safe areas.
 
 ### Layout and style

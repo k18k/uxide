@@ -166,3 +166,27 @@ uxide.modules.UxideTransfers = {
     request.send(await (await fetch(wanted.file)).blob());
   },
 };
+
+// Where something scrolls to: for `stick_to_end` and `scroll_handle`.
+uxide.scrolling = {
+  atEnd: (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 2,
+  stick(element) {
+    let atEnd = true;
+    const follow = () => { if (atEnd) element.scrollTop = element.scrollHeight; };
+    element.addEventListener("scroll", () => { atEnd = this.atEnd(element); });
+    new ResizeObserver(follow).observe(element);
+    new MutationObserver(follow).observe(element, {
+      // The rows of a `List` that are out of sight are a height in a style.
+      childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["style"],
+    });
+    // A picture gets its size when it is loaded, long after it was added.
+    element.addEventListener("load", follow, true);
+  },
+  to(element, points) {
+    // Once the changes of this moment are on the page.
+    setTimeout(() => element.scrollTo({
+      top: points ?? element.scrollHeight,
+      behavior: document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    }));
+  },
+};

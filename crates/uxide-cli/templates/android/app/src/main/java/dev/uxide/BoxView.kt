@@ -217,13 +217,15 @@ internal class BoxView(context: Context, private val kind: Kind) : ViewGroup(con
             wraps -> lines(items, width.toInt(), true)
             else -> placeRow(items, width, height)
         }
-        coverWithRegions(right - left, bottom - top)
         val isMirrored = layoutDirection == LAYOUT_DIRECTION_RTL
         for (item in items) {
             item.x += paddingStart
             item.y += paddingTop
             item.place(isMirrored, right - left)
         }
+        // Last: a view that asks for a layout during its own marks the bodies
+        // around it, and with such a mark they would keep later wishes back.
+        coverWithRegions(right - left, bottom - top)
     }
 
     /** The bodies of `if` and `for` are as large as the box, so that places in them are places in the box. */

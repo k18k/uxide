@@ -37,6 +37,7 @@ use jni::sys::{jboolean, jdouble, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 use crate::canvas::{Mark, Point, Shape, Size};
+use crate::handles::ScrollTo;
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
@@ -44,9 +45,9 @@ use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, 
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh,
+    Refresh, ReturnKey, Scrolling,
 };
-use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale, wide};
+use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -305,6 +306,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
             native(jni_str!("nativeTextScale"), jni_str!("(D)V"), native_text_scale as *mut c_void),
             native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
             native(jni_str!("nativeActive"), jni_str!("(Z)V"), native_active as *mut c_void),
+            native(jni_str!("nativeKeyboard"), jni_str!("(Z)V"), native_keyboard as *mut c_void),
             native(jni_str!("nativeWake"), jni_str!("()V"), native_wake as *mut c_void),
         ];
         // SAFETY: in Kotlin all of them are static functions of the class.
@@ -383,6 +385,10 @@ extern "system" fn native_link(mut env: EnvUnowned, _class: JClass, link: JStrin
 
 extern "system" fn native_active(_env: EnvUnowned, _class: JClass, active: jboolean) {
     guard(|| set_app_active(active));
+}
+
+extern "system" fn native_keyboard(_env: EnvUnowned, _class: JClass, visible: jboolean) {
+    guard(|| set_keyboard_visible(visible));
 }
 
 /// Async code that another thread woke goes on.
@@ -748,6 +754,10 @@ impl Platform for Android {
         act("clipboard", None, Some(text), 0.0);
     }
 
+    fn hide_keyboard(&self) {
+        act("blur", None, None, 0.0);
+    }
+
     fn forget_pictures(&self) {
         act("forgetPictures", None, None, 0.0);
     }
@@ -935,6 +945,7 @@ struct Surface<'a> {
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     refresh: &'a Refresh,
+    scrolling: &'a Scrolling,
 }
 
 /// Fills in a [`Surface`] from a `View`, `Row` or `ScrollView`.
@@ -958,8 +969,28 @@ macro_rules! container_of {
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
             refresh: &$element.refresh,
+            scrolling: &$element.scrolling,
         })
     };
+}
+
+/// Connects a handle, and keeps the end in view.
+fn follow_scrolling(native: &View, scrolling: &Scrolling) {
+    if scrolling.stick_to_end {
+        set(native, "stick", None, 1.0);
+    }
+    if let Some(handle) = scrolling.handle {
+        let target = native.clone();
+        handle.bind(move |place| {
+            let (name, number) = match place {
+                ScrollTo::Start => ("offset", 0.0),
+                ScrollTo::End => ("end", 0.0),
+                ScrollTo::Offset(points) => ("offset", points),
+                ScrollTo::Row(row) => ("row", row as f64),
+            };
+            act("scrollTo", Some(&target), Some(name), number);
+        });
+    }
 }
 
 /// Adds a wheel for pulling down to something that scrolls.
@@ -1037,6 +1068,7 @@ fn container(settings: Surface) -> View {
         listen(&native, "drag", on_event(happened));
     }
     on_refresh(&native, settings.refresh);
+    follow_scrolling(&native, settings.scrolling);
     for child in settings.children {
         add(&native, &build_view(child));
     }
@@ -1178,8 +1210,25 @@ fn build_element(node: &Node) -> View {
             if let Some(on_submit) = input.on_submit.clone() {
                 listen(&native, "submit", on_event(move |_, _| on_submit()));
             }
+            if let Some(key) = input.return_key {
+                let key = match key {
+                    ReturnKey::Done => "done",
+                    ReturnKey::Go => "go",
+                    ReturnKey::Next => "next",
+                    ReturnKey::Search => "search",
+                    ReturnKey::Send => "send",
+                };
+                set(&native, "returnKey", Some(key), 0.0);
+            }
+            let changed = input.focus_changed();
+            listen(&native, "focus", on_event(move |_, has_it| changed(has_it != 0.0)));
+            if let Some(focus) = input.focus {
+                let target = native.clone();
+                focus.bind(move |take| act(if take { "focus" } else { "blur" }, Some(&target), None, 0.0));
+            }
             if input.autofocus {
-                act("focus", Some(&native), None, 0.0);
+                // Once the screen has come in.
+                act("focus", Some(&native), None, 250.0);
             }
             native
         }
@@ -1352,6 +1401,7 @@ fn list(list: &List) -> View {
         listen(&native, "swipe", on_event(move |_, position| handler(position.max(0.0) as usize)));
     }
     on_refresh(&native, &list.refresh);
+    follow_scrolling(&native, &list.scrolling);
     let target = native.clone();
     list.count.bind(move |count| set(&target, "count", None, count as f64));
     native

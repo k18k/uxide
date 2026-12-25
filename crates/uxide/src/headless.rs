@@ -15,14 +15,15 @@ use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
 use crate::canvas::{Point, Shape, Size};
+use crate::handles::ScrollTo;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
 };
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
-use crate::view::{Drag, IntoView, KeyedRows, Node, Prop, Refresh};
-use crate::window::{set_app_active, set_window_size};
+use crate::view::{Drag, IntoView, KeyedRows, Node, Prop, Refresh, Scrolling};
+use crate::window::{set_app_active, set_keyboard_visible, set_window_size};
 
 /// A mounted app.
 pub struct Headless {
@@ -88,6 +89,7 @@ enum Mounted {
         placeholder: String,
         value: Option<Signal<String>>,
         on_submit: Option<Rc<dyn Fn()>>,
+        focus: Rc<FieldFocus>,
     },
     Switch(Option<Signal<bool>>),
     Image {
@@ -126,6 +128,35 @@ enum Mounted {
     Other,
 }
 
+/// The focus of a text field, which one field at a time has.
+struct FieldFocus {
+    name: String,
+    has_it: Cell<bool>,
+    changed: Box<dyn Fn(bool)>,
+}
+
+thread_local! {
+    static FOCUSED: RefCell<Option<std::rc::Weak<FieldFocus>>> = const { RefCell::new(None) };
+}
+
+/// Gives a field the focus, or takes it from all of them.
+fn move_focus(to: Option<&Rc<FieldFocus>>) {
+    let before = FOCUSED.take().and_then(|field| field.upgrade()).filter(|field| field.has_it.get());
+    if let (Some(before), Some(to)) = (&before, to)
+        && Rc::ptr_eq(before, to)
+    {
+        return FOCUSED.set(Some(Rc::downgrade(to)));
+    }
+    FOCUSED.set(to.map(Rc::downgrade));
+    set_keyboard_visible(to.is_some());
+    for (field, has_it) in [(before.as_ref(), false), (to, true)] {
+        if let Some(field) = field {
+            field.has_it.set(has_it);
+            (field.changed)(has_it);
+        }
+    }
+}
+
 /// Starts loading again, and tells whether the wheel turns.
 type Wheel = (Rc<dyn Fn()>, Rc<Cell<bool>>);
 
@@ -136,9 +167,20 @@ struct Gestures {
     on_drag: Option<Rc<dyn Fn(Drag)>>,
     on_swipe: Option<Rc<dyn Fn(usize)>>,
     refresh: Option<Wheel>,
+    /// Where a handle has asked it to scroll to.
+    scrolled: Rc<Cell<Option<ScrollTo>>>,
 }
 
 impl Gestures {
+    fn scrolled(scrolling: &Scrolling) -> Rc<Cell<Option<ScrollTo>>> {
+        let place = Rc::new(Cell::new(None));
+        if let Some(handle) = scrolling.handle {
+            let place = place.clone();
+            handle.bind(move |wanted| place.set(Some(wanted)));
+        }
+        place
+    }
+
     fn refresh(refresh: &Refresh) -> Option<Wheel> {
         let turning = Rc::new(Cell::new(false));
         let stopped = turning.clone();
@@ -254,6 +296,10 @@ impl Platform for State {
             Some(value) => self.storage.borrow_mut().insert(key.into(), value.into()),
             None => self.storage.borrow_mut().remove(key),
         };
+    }
+
+    fn hide_keyboard(&self) {
+        move_focus(None);
     }
 
     /// A test has no time zone, and its clock starts in 1970.
@@ -780,15 +826,16 @@ impl Headless {
         let mut field = None;
         self.visit(&mut |node| {
             let named = node.named(placeholder);
-            if let Mounted::Input { placeholder: own, value, .. } = named.unwrap_or(node)
+            if let Mounted::Input { placeholder: own, value, focus, .. } = named.unwrap_or(node)
                 && field.is_none()
                 && (named.is_some() || own == placeholder)
             {
-                field = Some(*value);
+                field = Some((*value, focus.clone()));
             }
         });
         match field {
-            Some(value) => {
+            Some((value, focus)) => {
+                self.fire(|| move_focus(Some(&focus)));
                 if let Some(value) = value {
                     self.fire(|| value.set(text.to_string()));
                 }
@@ -812,10 +859,39 @@ impl Headless {
                 handler = on_submit.clone();
             }
         });
+        // A phone closes the keyboard, and the handler may open it again.
+        if found {
+            self.fire(|| move_focus(None));
+        }
         if let Some(handler) = handler {
             self.fire(|| handler());
         }
         found
+    }
+
+    /// The placeholder, or without one the label, of the text field that has
+    /// the focus.
+    pub fn focused(&self) -> Option<String> {
+        let mut focused = None;
+        self.visit(&mut |node| {
+            if let Mounted::Input { focus, .. } = node
+                && focus.has_it.get()
+            {
+                focused = Some(focus.name.clone());
+            }
+        });
+        focused
+    }
+
+    /// Where the elements with a `scroll_handle` were last asked to go.
+    pub fn scrolled_to(&self) -> Vec<ScrollTo> {
+        let mut places = Vec::new();
+        self.visit(&mut |node| {
+            if let Mounted::List { gestures, .. } | Mounted::Container { gestures, .. } = node {
+                places.extend(gestures.scrolled.get());
+            }
+        });
+        places
     }
 
     /// Flips the `index`-th switch on the visible screen.
@@ -1180,6 +1256,7 @@ macro_rules! container_of {
                 on_drag: $element.on_drag.clone(),
                 on_swipe: None,
                 refresh: Gestures::refresh(&$element.refresh),
+                scrolled: Gestures::scrolled(&$element.scrolling),
             },
         )
     };
@@ -1230,11 +1307,33 @@ fn mount_element(node: &Node) -> Mounted {
             disabled: Bound::new(&button.disabled),
             on_click: button.on_click.clone(),
         },
-        Node::TextInput(input) => Mounted::Input {
-            placeholder: input.placeholder.clone(),
-            value: input.value,
-            on_submit: input.on_submit.clone(),
-        },
+        Node::TextInput(input) => {
+            let label = input.frame.label.as_ref().map(Prop::current).unwrap_or_default();
+            let focus = Rc::new(FieldFocus {
+                name: if input.placeholder.is_empty() { label } else { input.placeholder.clone() },
+                has_it: Cell::new(false),
+                changed: Box::new(input.focus_changed()),
+            });
+            if let Some(handle) = input.focus {
+                let field = Rc::downgrade(&focus);
+                handle.bind(move |take| {
+                    if let Some(field) = field.upgrade()
+                        && (take || field.has_it.get())
+                    {
+                        move_focus(take.then_some(&field));
+                    }
+                });
+            }
+            if input.autofocus {
+                move_focus(Some(&focus));
+            }
+            Mounted::Input {
+                placeholder: input.placeholder.clone(),
+                value: input.value,
+                on_submit: input.on_submit.clone(),
+                focus,
+            }
+        }
         Node::Switch(switch) => Mounted::Switch(switch.value),
         Node::Layers(layers) => container_of!(layers),
         Node::Keyed(keyed) => {
@@ -1263,6 +1362,7 @@ fn mount_element(node: &Node) -> Mounted {
             let gestures = Gestures {
                 on_swipe: list.on_swipe.as_ref().map(|(_, handler)| handler.clone()),
                 refresh: Gestures::refresh(&list.refresh),
+                scrolled: Gestures::scrolled(&list.scrolling),
                 ..Gestures::default()
             };
             Mounted::List { count: Bound::new(&list.count), rows, on_select: list.on_select.clone(), gestures }

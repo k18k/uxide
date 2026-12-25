@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::canvas::{Point, Shape, Size};
 use crate::context::Context;
+use crate::handles::{Focus, Scroll, bound};
 use crate::reactive::{Scope, Signal, effect, untrack};
 
 /// One element of the UI tree.
@@ -750,9 +751,29 @@ impl Refresh {
     }
 }
 
+/// What code says about the position of something that scrolls.
+#[derive(Default, Clone, Copy)]
+pub struct Scrolling {
+    pub handle: Option<Scroll>,
+    pub stick_to_end: bool,
+}
+
 /// Adds pulling down to refresh to an element that scrolls.
 macro_rules! refresh_methods {
     () => {
+        /// Scrolls it from code; see [`scroll_handle`](crate::scroll_handle).
+        pub fn scroll(mut self, handle: Scroll) -> Self {
+            self.scrolling.handle = Some(handle);
+            self
+        }
+
+        /// Starts at the end and stays there when content is added or the
+        /// keyboard opens, as in a chat. Who has scrolled up stays there.
+        pub fn stick_to_end(mut self, stick: bool) -> Self {
+            self.scrolling.stick_to_end = stick;
+            self
+        }
+
         /// Runs when the user pulls the content down at its top. Say with
         /// `refreshing` how long it takes. A mouse cannot pull, so offer a
         /// button on a computer.
@@ -810,6 +831,7 @@ macro_rules! container {
             pub on_drag: Option<Rc<dyn Fn(Drag)>>,
             /// Only a [`ScrollView`] can be pulled.
             pub refresh: Refresh,
+            pub scrolling: Scrolling,
             pub children: Vec<Node>,
             pub frame: Frame,
         }
@@ -1215,7 +1237,22 @@ pub struct TextInput {
     pub font_size: Option<f64>,
     /// Runs when the user presses return.
     pub on_submit: Option<Rc<dyn Fn()>>,
+    pub focus: Option<Focus>,
+    pub on_focus: Option<Rc<dyn Fn()>>,
+    pub on_blur: Option<Rc<dyn Fn()>>,
+    /// What the return key of the keyboard says.
+    pub return_key: Option<ReturnKey>,
     pub frame: Frame,
+}
+
+/// What the return key of a phone's keyboard says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReturnKey {
+    Done,
+    Go,
+    Next,
+    Search,
+    Send,
 }
 
 /// The keyboard a text field shows.
@@ -1297,6 +1334,43 @@ impl TextInput {
     pub fn on_submit(mut self, handler: impl Fn() + 'static) -> Self {
         self.on_submit = Some(Rc::new(Context::bind(handler)));
         self
+    }
+
+    /// Moves the focus from code; see [`focus_handle`](crate::focus_handle).
+    pub fn focus(mut self, focus: Focus) -> Self {
+        self.focus = Some(focus);
+        self
+    }
+
+    /// Runs when the cursor comes into the field.
+    pub fn on_focus(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_focus = Some(bound(handler));
+        self
+    }
+
+    /// Runs when the cursor leaves the field, to check what was typed.
+    pub fn on_blur(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_blur = Some(bound(handler));
+        self
+    }
+
+    /// What the return key of a phone's keyboard says.
+    pub fn return_key(mut self, key: ReturnKey) -> Self {
+        self.return_key = Some(key);
+        self
+    }
+
+    /// For backends: call it when the field gets or loses the focus.
+    pub fn focus_changed(&self) -> impl Fn(bool) + 'static {
+        let (focus, on_focus, on_blur) = (self.focus, self.on_focus.clone(), self.on_blur.clone());
+        move |has_it| {
+            if let Some(focus) = focus {
+                focus.report(has_it);
+            }
+            if let Some(handler) = if has_it { &on_focus } else { &on_blur } {
+                handler();
+            }
+        }
     }
 }
 
@@ -1591,6 +1665,7 @@ pub struct List {
     /// What swiping a row to its start does: a name and a handler.
     pub on_swipe: Option<SwipeAction>,
     pub refresh: Refresh,
+    pub scrolling: Scrolling,
     pub frame: Frame,
 }
 
