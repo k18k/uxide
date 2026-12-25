@@ -11,6 +11,7 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `grow` | Share of the space left in the parent; 0 keeps the natural size | |
 | `width`, `height` | Points | |
 | `min_width`, `max_width` | Points; between them the content decides | |
+| `element_ref` | A name for [native modules](../guide/modules.md#act-on-an-element) | |
 | `opacity` | 0 to 1 | yes |
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
@@ -158,5 +159,6 @@ See [Long lists](../guide/conditions.md#long-lists).
 
 | Property | Value |
 |---|---|
-| `title` | The title of the first screen |
+| `title` | The title of the first screen; can follow signals. A pushed screen uses [`set_title`](../guide/navigation.md#the-title-bar) |
+| `action` | `(icons::PLUS, "New order", \|\| …)`: a button in the title bar. May be given several times |
 | `hide_header` | Hides the title bar |

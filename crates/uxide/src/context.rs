@@ -77,7 +77,13 @@ impl Context {
 }
 
 /// Puts the previous context back, also when a panic unwinds.
-struct Restore(Option<Context>);
+pub(crate) struct Restore(Option<Context>);
+
+impl Restore {
+    pub(crate) fn later() -> Restore {
+        Restore(Some(Context::current()))
+    }
+}
 
 impl Drop for Restore {
     fn drop(&mut self) {
@@ -91,7 +97,7 @@ impl Drop for Restore {
 /// `#[component]` attribute calls this; keep the returned value alive until
 /// the component has built its view.
 pub fn enter() -> impl Drop {
-    Restore(Some(Context::current()))
+    Restore::later()
 }
 
 /// Makes `value` available to everything built from here on, inside the

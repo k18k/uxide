@@ -62,6 +62,40 @@ assert_eq!(app.pushed_titles(), ["Details"]);
 | `pop_to_root()` | Goes back to the first screen, for example after deleting what the others showed |
 | `replace("Title", \|\| ux! { … })` | Replaces the whole stack, with no way back; for moving from sign-in to the app |
 
+## The title bar
+
+The title of a `Stack` can follow signals, and buttons go beside it. A pushed screen sets its own from the inside:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Rooms(name: Signal<String>, unread: Signal<u32>) -> impl IntoView {
+    ux! {
+        Stack {
+            title: move || format!("Chats ({})", unread.get()),
+            action: (icons::PLUS, "New chat", || sheet(|| ux! { Text { "Who?" } })),
+            Button { on_click: move || push("", move || ux! { Room { name: name } }), "Open" }
+        }
+    }
+}
+
+#[component]
+fn Room(name: Signal<String>) -> impl IntoView {
+    set_title(move || name.get());
+    header_action(icons::SETTINGS, "Room settings", || sheet(|| ux! { Text { "Settings" } }));
+    ux! { Text { "No messages yet" } }
+}
+
+let app = uxide::headless::Headless::mount(|| ux! { Rooms { name: signal("Tea".to_string()), unread: signal(2) } });
+assert_eq!(app.title().as_deref(), Some("Chats (2)"));
+app.click("Open");
+assert_eq!(app.title().as_deref(), Some("Tea"));
+app.click("Room settings");
+```
+
+The text of an action is what a screen reader says. With `None` for the icon the button shows it: `header_action(None, "Done", save)`. Several actions stand beside each other. One that was added in the component of an `if` goes away with it.
+
 `hide_header: true` on a `Stack` removes the title bar, for screens that draw their own.
 
 ## Sheets and dialogs

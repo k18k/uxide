@@ -79,7 +79,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
 | `List` | `count`, `row`, `on_select`, `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
-| `Stack` | `title`, `hide_header` |
+| `Stack` | `title` (can follow signals), `action: (icons::PLUS, "New", move \|\| …)`, `hide_header`. In a pushed screen call `set_title(move \|\| …)` and `header_action(icon, "Label", handler)` |
 | `Spinner` | |
 
 Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
@@ -419,7 +419,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
-| `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()` |
+| `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()`, `title()`, `header_actions()` |
 
 `uxide::inspect::signals()` lists the named signals with their values and how often they changed. In a running debug build, `open_inspector()` shows the same list.
 

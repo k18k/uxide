@@ -16,6 +16,7 @@ use std::rc::{Rc, Weak};
 
 use crate::canvas::{Point, Shape, Size};
 use crate::handles::ScrollTo;
+use crate::header::Header;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
@@ -64,7 +65,7 @@ struct State {
 }
 
 struct Screen {
-    title: String,
+    header: Option<Header>,
     content: Mounted,
     _scope: Scope,
 }
@@ -74,6 +75,11 @@ enum Mounted {
         children: Vec<Mounted>,
         on_click: Option<Rc<dyn Fn()>>,
         gestures: Gestures,
+    },
+    /// The first screen of a `Stack`, with its title bar.
+    Titled {
+        header: Header,
+        content: Box<Mounted>,
     },
     /// The children of an `if`, `match` or `for`, replaced when it changes.
     Region(Rc<RefCell<Region>>),
@@ -231,7 +237,7 @@ const VISIBLE_ROWS: usize = 5;
 
 impl Platform for State {
     fn push(&self, title: String, build: BuildScreen) {
-        let screen = Screen::new(title, build);
+        let screen = Screen::titled(title, build);
         self.pushed.borrow_mut().push(screen);
     }
 
@@ -246,13 +252,13 @@ impl Platform for State {
     }
 
     fn replace(&self, title: String, build: BuildScreen) {
-        let screen = Screen::new(title, build);
+        let screen = Screen::titled(title, build);
         let old = (self.root.borrow_mut().replace(screen), std::mem::take(&mut *self.pushed.borrow_mut()));
         drop(old);
     }
 
     fn sheet(&self, build: BuildScreen) {
-        let screen = Screen::new(String::new(), build);
+        let screen = Screen::new(build);
         self.sheets.borrow_mut().push(screen);
     }
 
@@ -341,9 +347,18 @@ impl Platform for State {
 }
 
 impl Screen {
-    fn new(title: String, build: BuildScreen) -> Screen {
+    fn new(build: BuildScreen) -> Screen {
         let (content, scope) = Scope::run(|| mount(&build()));
-        Screen { title, content, _scope: scope }
+        Screen { header: None, content, _scope: scope }
+    }
+
+    /// A screen in a `Stack`.
+    fn titled(title: String, build: BuildScreen) -> Screen {
+        let ((header, content), scope) = Scope::run(|| {
+            let (header, node) = Header::build(title, build);
+            (header, Mounted::Titled { header, content: Box::new(mount(&node)) })
+        });
+        Screen { header: Some(header), content, _scope: scope }
     }
 }
 
@@ -370,7 +385,7 @@ impl Headless {
         set_platform(state.clone());
         // The size of a phone, until the test says otherwise.
         set_window_size(390.0, 844.0);
-        let root = Screen::new(String::new(), Box::new(move || component().into_view()));
+        let root = Screen::new(Box::new(move || component().into_view()));
         *state.root.borrow_mut() = Some(root);
         Headless { state }
     }
@@ -380,7 +395,7 @@ impl Headless {
     pub fn reload<V: IntoView>(&mut self, component: impl FnOnce() -> V + 'static) -> hot::Outcome {
         self.activate();
         hot::begin();
-        let root = Screen::new(String::new(), Box::new(move || component().into_view()));
+        let root = Screen::new(Box::new(move || component().into_view()));
         // The new version is mounted; now the old one (and its effects) can go.
         let old = self.state.root.borrow_mut().replace(root);
         let pushed = std::mem::take(&mut *self.state.pushed.borrow_mut());
@@ -600,6 +615,13 @@ impl Headless {
         let mut handler = None;
         let mut found = false;
         self.visit(&mut |node| {
+            if let Mounted::Titled { header, .. } = node
+                && !found
+                && let Some(action) = header.actions().into_iter().find(|action| action.label == label)
+            {
+                found = true;
+                handler = Some(action.on_click);
+            }
             if let Mounted::Button { label: bound, disabled, on_click } = node
                 && !found
                 && bound.get() == label
@@ -985,7 +1007,30 @@ impl Headless {
 
     /// The titles of the screens pushed on top of the root, oldest first.
     pub fn pushed_titles(&self) -> Vec<String> {
-        self.state.pushed.borrow().iter().map(|screen| screen.title.clone()).collect()
+        self.state.pushed.borrow().iter().filter_map(|screen| screen.header).map(|header| header.title()).collect()
+    }
+
+    /// The title bar of the visible screen; `None` for a sheet and outside a
+    /// `Stack`. With `Tabs` it is the one of the first tab that has one.
+    fn header(&self) -> Option<Header> {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Mounted::Titled { header, .. } = node {
+                found.get_or_insert(*header);
+            }
+        });
+        found
+    }
+
+    /// The title of the visible screen.
+    pub fn title(&self) -> Option<String> {
+        self.header().map(|header| header.title())
+    }
+
+    /// The labels of the buttons in the title bar. `click` presses them.
+    pub fn header_actions(&self) -> Vec<String> {
+        let actions = self.header().map(|header| header.actions()).unwrap_or_default();
+        actions.into_iter().map(|action| action.label).collect()
     }
 
     /// Presses the back button. Returns whether there was a screen to leave.
@@ -1188,7 +1233,7 @@ impl Mounted {
                     }
                 }
             }
-            Mounted::Tab { content, .. } => content.visit(visitor),
+            Mounted::Tab { content, .. } | Mounted::Titled { content, .. } => content.visit(visitor),
             Mounted::Named { node, .. } => node.visit(visitor),
             Mounted::Text(_)
             | Mounted::Button { .. }
@@ -1280,7 +1325,10 @@ fn mount_element(node: &Node) -> Mounted {
         Node::Row(view) => container_of!(view),
         Node::ScrollView(view) => container_of!(view),
         Node::Fragment(children) => container(children, &None, Gestures::default()),
-        Node::Stack(stack) => container(&stack.children, &None, Gestures::default()),
+        Node::Stack(stack) => Mounted::Titled {
+            header: stack.header,
+            content: Box::new(container(&stack.children, &None, Gestures::default())),
+        },
         Node::Tabs(tabs) => container(&tabs.children, &None, Gestures::default()),
         Node::Tab(tab) => Mounted::Tab {
             title: tab.title.clone(),

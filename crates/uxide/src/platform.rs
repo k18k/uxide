@@ -256,7 +256,10 @@ pub fn guard(run: impl FnOnce()) {
 fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOnce() -> V + 'static) -> BuildScreen {
     Box::new(move || {
         router::opened(kind);
-        context.run(|| build().into_view())
+        context.run(|| {
+            crate::header::begin_screen();
+            build().into_view()
+        })
     })
 }
 

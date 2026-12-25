@@ -35,6 +35,7 @@ use web_sys::{
 
 use crate::canvas::{Mark, Point, Shape, Size};
 use crate::handles::ScrollTo;
+use crate::header::Header;
 use crate::icon::Segment;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
@@ -149,9 +150,13 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-tappable:active { opacity: 0.55; }
 .uxide-stack { position: relative; }
 .uxide-screen { position: absolute; inset: 0; background: var(--background); }
-.uxide-bar { display: flex; align-items: center; justify-content: center; position: relative;
-  height: 48px; flex: 0 0 auto; font-weight: 600; border-bottom: 1px solid var(--separator); }
-.uxide-back { position: absolute; left: 4px; }
+.uxide-bar { display: grid; align-items: center; height: 48px; flex: 0 0 auto; padding: 0 4px; font-weight: 600;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  border-bottom: 1px solid var(--separator); }
+.uxide-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 12px; grid-column: 2; }
+.uxide-back { justify-self: start; }
+.uxide-actions { grid-column: 3; justify-self: end; display: flex; }
+.uxide-actions .uxide-button { display: flex; padding: 10px 12px; }
 .uxide-tabbar { display: flex; flex: 0 0 auto; border-top: 1px solid var(--separator); }
 .uxide-tab { flex: 1; font: inherit; font-size: .75rem; padding: 8px 4px 10px; background: none; border: 0;
   color: var(--secondary); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -769,6 +774,16 @@ const APPEAR_TIME: f64 = 250.0;
 
 /// Applies what every visible element has: growing, fixed size, opacity.
 fn apply_frame(element: &HtmlElement, frame: &Frame) {
+    if let Some(own) = frame.element_ref {
+        let number = JsValue::from_f64(own.id() as f64);
+        let kept = web_sys::window().map(|window| property(&property(&window, "uxide"), "elements"));
+        if let Some(kept) = kept.and_then(|kept| kept.dyn_into::<js_sys::Map>().ok()) {
+            kept.set(&number, element);
+            on_cleanup(move || {
+                kept.delete(&number);
+            });
+        }
+    }
     if frame.grow > 0.0 {
         style(element, "flex", &format!("{} 1 0", frame.grow));
         style(element, "min-width", "0");
@@ -1012,17 +1027,37 @@ fn content(nodes: &[Node]) -> HtmlElement {
 
 /// A full-size screen; with `header`, under a title bar that has a back
 /// button if `back`.
-fn screen(title: &str, nodes: &[Node], header: bool, back: bool) -> HtmlElement {
+fn screen(header: Option<Header>, nodes: &[Node], back: bool) -> HtmlElement {
     let screen = element("div", "uxide-col uxide-screen");
-    if header {
+    if let Some(header) = header {
         let bar = element("div", "uxide-bar");
-        bar.set_text_content(Some(title));
+        let title = element("div", "uxide-title");
+        let _ = bar.append_child(&title);
+        effect(move || title.set_text_content(Some(&header.title())));
         if back {
             let button = element("button", "uxide-button uxide-back");
             button.set_text_content(Some("‹ Back"));
             listen(&button, "click", |_| crate::pop());
-            let _ = bar.append_child(&button);
+            let _ = bar.prepend_with_node_1(&button);
         }
+        let actions = element("div", "uxide-actions");
+        let _ = bar.append_child(&actions);
+        effect(move || {
+            actions.set_inner_html("");
+            for action in header.actions() {
+                let button = element("button", "uxide-button");
+                let _ = button.set_attribute("aria-label", &action.label);
+                match action.icon {
+                    Some(icon) => {
+                        button.set_inner_html(&icon_svg(icon, 24.0, 2.0));
+                        button.set_title(&action.label);
+                    }
+                    None => button.set_text_content(Some(&action.label)),
+                }
+                listen(&button, "click", move |_| (action.on_click)());
+                let _ = actions.append_child(&button);
+            }
+        });
         let _ = screen.append_child(&bar);
     }
     let _ = screen.append_child(&content(nodes));
@@ -1032,7 +1067,7 @@ fn screen(title: &str, nodes: &[Node], header: bool, back: bool) -> HtmlElement 
 fn stack(inner: &crate::Stack) -> Rc<StackState> {
     let container = element("div", "uxide-col uxide-fill uxide-stack");
     let header = !inner.hide_header;
-    let _ = container.append_child(&screen(&inner.title, &inner.children, header, false));
+    let _ = container.append_child(&screen(header.then_some(inner.header), &inner.children, false));
     Rc::new(StackState { container, header, replaced: RefCell::new(None), pushed: RefCell::new(Vec::new()) })
 }
 
@@ -1405,7 +1440,10 @@ impl Platform for Web {
             self.show_error("`push` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`.");
             return;
         };
-        let (pushed, scope) = Scope::run(|| screen(&title, &[build()], stack.header, true));
+        let (pushed, scope) = Scope::run(|| {
+            let (header, node) = Header::build(title, build);
+            screen(stack.header.then_some(header), &[node], true)
+        });
         let _ = stack.container.append_child(&pushed);
         stack.pushed.borrow_mut().push((pushed, scope));
     }
@@ -1415,7 +1453,10 @@ impl Platform for Web {
             self.show_error("`replace` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`.");
             return;
         };
-        let (fresh, scope) = Scope::run(|| screen(&title, &[build()], stack.header, false));
+        let (fresh, scope) = Scope::run(|| {
+            let (header, node) = Header::build(title, build);
+            screen(stack.header.then_some(header), &[node], false)
+        });
         stack.container.set_inner_html("");
         let _ = stack.container.append_child(&fresh);
         // The new screen is the only one; the old ones' effects stop here.

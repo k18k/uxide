@@ -38,6 +38,7 @@ use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 use crate::canvas::{Mark, Point, Shape, Size};
 use crate::handles::ScrollTo;
+use crate::header::Header;
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
@@ -595,6 +596,28 @@ fn show_root(node: &Node) {
     }
 }
 
+/// Shows a screen's title and buttons in the bar of its stack.
+fn follow_header(screen: &View, header: Header) {
+    let titled = screen.clone();
+    effect(move || act("title", Some(&titled), Some(&header.title()), 0.0));
+    let screen = screen.clone();
+    effect(move || {
+        let actions: Vec<_> = header
+            .actions()
+            .into_iter()
+            .map(|action| {
+                let run = action.on_click;
+                serde_json::json!({
+                    "label": action.label,
+                    "icon": action.icon.map(outline),
+                    "id": on_event(move |_, _| run()),
+                })
+            })
+            .collect();
+        act("actions", Some(&screen), Some(&serde_json::Value::Array(actions).to_string()), 0.0);
+    });
+}
+
 /// Turns the app's root element into the view that shows it.
 fn root_view(node: &Node) -> View {
     match node {
@@ -637,7 +660,8 @@ fn root_view(node: &Node) -> View {
             bar
         }
         Node::Stack(stack) => {
-            let native = create("stack", Some(&stack.title), if stack.hide_header { 0.0 } else { 1.0 });
+            let native = create("stack", None, if stack.hide_header { 0.0 } else { 1.0 });
+            follow_header(&native, stack.header);
             for child in &stack.children {
                 add(&native, &build_view(child));
             }
@@ -654,10 +678,18 @@ fn root_view(node: &Node) -> View {
 
 /// Builds a screen that owns its signals and effects until Android reports
 /// it removed. Returns the view and the id to hand to the Kotlin side.
-fn owned_screen(build: BuildScreen) -> (View, u64) {
+fn owned_screen(title: Option<String>, build: BuildScreen) -> (View, u64) {
     let (view, scope) = Scope::run(|| {
         let column = create("column", None, 0.0);
-        add(&column, &build_view(&build()));
+        let node = match title {
+            Some(title) => {
+                let (header, node) = Header::build(title, build);
+                follow_header(&column, header);
+                node
+            }
+            None => build(),
+        };
+        add(&column, &build_view(&node));
         column
     });
     let id = fresh_id();
@@ -679,8 +711,8 @@ struct Android;
 
 impl Platform for Android {
     fn push(&self, title: String, build: BuildScreen) {
-        let (view, id) = owned_screen(build);
-        act("push", Some(&view), Some(&title), id as f64);
+        let (view, id) = owned_screen(Some(title), build);
+        act("push", Some(&view), None, id as f64);
     }
 
     fn pop(&self) {
@@ -692,12 +724,12 @@ impl Platform for Android {
     }
 
     fn replace(&self, title: String, build: BuildScreen) {
-        let (view, id) = owned_screen(build);
-        act("replace", Some(&view), Some(&title), id as f64);
+        let (view, id) = owned_screen(Some(title), build);
+        act("replace", Some(&view), None, id as f64);
     }
 
     fn sheet(&self, build: BuildScreen) {
-        let (view, id) = owned_screen(build);
+        let (view, id) = owned_screen(None, build);
         act("sheet", Some(&view), None, id as f64);
     }
 
@@ -881,6 +913,9 @@ fn drawing(shapes: &[Shape]) -> String {
 
 /// Applies what every visible element has: growing, fixed size, opacity.
 fn apply_frame(view: &View, frame: &Frame) {
+    if let Some(element) = frame.element_ref {
+        act("keep", Some(view), None, element.id() as f64);
+    }
     if frame.grow > 0.0 {
         set(view, "grow", None, frame.grow);
     }

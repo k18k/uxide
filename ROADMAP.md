@@ -76,7 +76,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Navigation
 
-- [x] `Stack` with a title bar, `push`, `pop`, `pop_to_root`, `replace`; the Android back button
+- [x] `Stack` with a title bar whose title follows signals and that has buttons, `push`, `pop`, `pop_to_root`, `replace`; the Android back button
 - [x] `Tabs` with icons and badges
 - [x] Sheets (`sheet`, `dismiss`)
 - [x] Addresses (`#[derive(Route)]`, `routes`, `go`), the browser's address bar, back and forward

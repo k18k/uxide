@@ -98,6 +98,60 @@ pub struct Target {
     pub here: bool,
 }
 
+/// One element on screen, for a native module to work with. Made by
+/// [`element_ref`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ElementRef(u64);
+
+/// A name for one built-in element, to hand to a native module:
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[native_module(ios, android, web)]
+/// trait Reader {
+///     fn flash_scroll_bar(view: ElementRef);
+/// }
+///
+/// #[component]
+/// fn Terms() -> impl IntoView {
+///     let terms = element_ref();
+///     ux! {
+///         View {
+///             ScrollView { element_ref: terms, Text { "A long text" } }
+///             Button { on_click: move || Reader::flash_scroll_bar(terms).run(), "Is there more?" }
+///         }
+///     }
+/// }
+/// # let app = uxide::headless::Headless::mount(Terms);
+/// # app.click("Is there more?");
+/// # assert_eq!(app.native_calls().len(), 1);
+/// ```
+///
+/// There `call.view("view")` in Swift and Kotlin is the native view, and in
+/// JavaScript the argument is the DOM element itself.
+pub fn element_ref() -> ElementRef {
+    thread_local! {
+        static LAST: Cell<u64> = const { Cell::new(0) };
+    }
+    LAST.set(LAST.get() + 1);
+    ElementRef(LAST.get())
+}
+
+impl ElementRef {
+    /// For backends: the number under which the native side keeps the view.
+    pub fn id(self) -> u64 {
+        self.0
+    }
+}
+
+impl Serialize for ElementRef {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        // The native side recognizes it by this name.
+        serializer.collect_map([("$element", self.0)])
+    }
+}
+
 /// The arguments of a call, by name.
 #[doc(hidden)]
 #[derive(Default)]

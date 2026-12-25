@@ -112,6 +112,50 @@ uxide.modules.Clock = {
 
 Permissions, texts for `Info.plist` and libraries go into [`uxide.toml`](../reference/config.md).
 
+## Act on an element
+
+A module can work with one of the built-in elements. `element_ref()` gives it a name, and the function gets the native view:
+
+```rust
+use uxide::prelude::*;
+
+#[native_module(ios, android, web)]
+trait Reader {
+    fn flash_scroll_bar(view: ElementRef);
+}
+
+#[component]
+fn Terms() -> impl IntoView {
+    let terms = element_ref();
+    ux! {
+        View {
+            ScrollView { element_ref: terms, Text { "A long text" } }
+            Button { on_click: move || Reader::flash_scroll_bar(terms).run(), "Is there more?" }
+        }
+    }
+}
+```
+
+```swift
+@objc func flashScrollBar(_ call: UxideCall) {
+    guard let scroll = call.view("view") as? UIScrollView else { return call.fail("not a scroll view") }
+    scroll.flashScrollIndicators()
+    call.reply()
+}
+```
+
+In Kotlin it is `call.view("view")` too, and in JavaScript the argument is the element itself: `flashScrollBar({ view })`. Once the element is gone, the view is `nil`, `null` or `undefined`.
+
+| Element | iOS | Android | Web |
+|---|---|---|---|
+| `ScrollView` | `UIScrollView` | `ScrollView` | `<div>` |
+| `List` | `UITableView` | `ListView` | `<div>` |
+| `TextInput` | `UITextField`, with `multiline` `UITextView` | `EditText` | `<input>`, `<textarea>` |
+| `Image` | `UIImageView` | `ImageView` | `<img>` |
+| `Text` | `UILabel` | `TextView` | `<div>` |
+
+What is inside these views belongs to Uxide and may change.
+
 ## Share it as a crate
 
 A crate can bring its native code along. Put the `ios`, `android` and `web` folders next to its `Cargo.toml`, and list what the apps need:

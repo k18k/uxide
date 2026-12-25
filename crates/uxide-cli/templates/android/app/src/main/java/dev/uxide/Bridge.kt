@@ -49,6 +49,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import java.lang.ref.WeakReference
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -74,6 +75,11 @@ object Bridge {
     private val sheets = ArrayList<Dialog>()
     private var activeStack: StackView? = null
     internal var palette = Palette()
+
+    /** The views with an `element_ref`. */
+    private val elements = HashMap<Long, WeakReference<View>>()
+
+    internal fun element(id: Long): View? = elements[id]?.get()
 
     // --- Calls into Rust ------------------------------------------------
 
@@ -228,7 +234,7 @@ object Bridge {
             "list" -> RowsView(context).apply { drawLines() }
             "tabs" -> TabsView(context)
             "tab" -> TabPage(context, text ?: "")
-            "stack" -> StackView(context, text ?: "", number != 0.0)
+            "stack" -> StackView(context, number != 0.0)
             "native" -> instantiate(text ?: "").also { note(it).mayFill = true }
             else -> TextView(context).apply { this.text = "Uxide: unknown element `$kind`" }
         }
@@ -621,8 +627,14 @@ object Bridge {
                 activeStack = stackIn(view!!)
                 root.addView(column(view), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
-            "push" -> activeStack?.push(view!!, text ?: "", number.toLong())
-            "replace" -> activeStack?.replace(view!!, text ?: "", number.toLong())
+            "push" -> activeStack?.push(view!!, number.toLong())
+            "replace" -> activeStack?.replace(view!!, number.toLong())
+            "title" -> note(view!!).let { it.title = text ?: ""; it.screen?.show(it) }
+            "actions" -> note(view!!).let { it.actions = JSONArray(text); it.screen?.show(it) }
+            "keep" -> {
+                elements.values.removeAll { it.get() == null }
+                elements[number.toLong()] = WeakReference(view)
+            }
             "pop" -> activeStack?.pop()
             "popToRoot" -> while (activeStack?.pop() == true) Unit
             "sheet" -> showSheet(activity, view!!, number.toLong())
@@ -855,6 +867,10 @@ internal class Note {
     var rowId = 0L
     var valueId = 0L
     var removedId = 0L
+    /** What the bar over this screen of a stack shows. */
+    var title = ""
+    var actions = JSONArray()
+    var screen: StackView.Screen? = null
 }
 
 internal class Palette(
@@ -1049,25 +1065,77 @@ internal class CanvasView(context: Context) : View(context) {
 }
 
 /** A stack of screens with a title bar and a back button: Uxide's `Stack`. */
-internal class StackView(context: Context, private val title: String, private val header: Boolean) : FrameLayout(context) {
-    private class Screen(val view: View, val bar: TextView?, val back: TextView?, val id: Long)
+internal class StackView(context: Context, private val header: Boolean) : FrameLayout(context) {
+    internal class Screen(val view: View, private val title: TextView?, private val back: TextView?, private val buttons: LinearLayout?, val id: Long) {
+        fun show(note: Note) {
+            title?.text = note.title
+            if (buttons == null || title == null) return
+            buttons.removeAllViews()
+            for (index in 0 until note.actions.length()) buttons.addView(button(note.actions.getJSONObject(index)))
+            restyle()
+            // A long title keeps clear of what is beside it, and stays in the middle.
+            buttons.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            back?.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            val beside = maxOf(buttons.measuredWidth, back?.measuredWidth ?: 0, Bridge.px(12.0))
+            title.setPadding(beside, 0, beside, 0)
+        }
+
+        private fun button(action: JSONObject): View {
+            val context = buttons!!.context
+            val label = action.getString("label")
+            val shown = if (action.isNull("icon")) {
+                TextView(context).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                }
+            } else {
+                IconView(context).apply { setOutline(action.getString("icon"), 2.0) }
+            }
+            return FrameLayout(context).apply {
+                addView(shown, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+                setPadding(Bridge.px(12.0), 0, Bridge.px(12.0), 0)
+                minimumWidth = Bridge.px(48.0)
+                minimumHeight = Bridge.px(48.0)
+                contentDescription = label
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = label
+                Bridge.listen(this, "click", action.getLong("id"))
+            }
+        }
+
+        fun restyle() {
+            val palette = Bridge.palette
+            view.setBackgroundColor(palette.background)
+            title?.setTextColor(palette.text)
+            back?.setTextColor(palette.accent)
+            for (index in 0 until (buttons?.childCount ?: 0)) {
+                when (val shown = (buttons!!.getChildAt(index) as ViewGroup).getChildAt(0)) {
+                    is TextView -> shown.setTextColor(palette.accent)
+                    is IconView -> shown.color = palette.accent
+                }
+            }
+        }
+    }
 
     private val screens = ArrayList<Screen>()
     val rootContent = BoxView(context, Kind.COLUMN)
 
     init {
-        addScreen(rootContent, title, 0L, false)
+        addScreen(rootContent, this, 0L, false)
     }
 
-    private fun addScreen(content: View, title: String, id: Long, canGoBack: Boolean) {
+    /** `own` is the view under which Rust knows the screen. */
+    private fun addScreen(content: View, own: View, id: Long, canGoBack: Boolean) {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var bar: TextView? = null
         var back: TextView? = null
+        var buttons: LinearLayout? = null
         if (header) {
             val row = FrameLayout(context)
             bar = TextView(context).apply {
-                text = title
                 gravity = Gravity.CENTER
+                setSingleLine()
+                ellipsize = android.text.TextUtils.TruncateAt.END
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                 typeface = Typeface.DEFAULT_BOLD
             }
@@ -1082,23 +1150,27 @@ internal class StackView(context: Context, private val title: String, private va
                 }
                 row.addView(back, LayoutParams(WRAP_CONTENT, Bridge.px(48.0)))
             }
+            buttons = LinearLayout(context)
+            row.addView(buttons, LayoutParams(WRAP_CONTENT, Bridge.px(48.0), Gravity.END))
             column.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         val body = FrameLayout(context)
         body.addView(Bridge.column(content), LayoutParams(MATCH_PARENT, MATCH_PARENT))
         column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         addView(column, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        screens.add(Screen(column, bar, back, id))
-        restyle()
+        val screen = Screen(column, bar, back, buttons, id)
+        screens.add(screen)
+        screen.restyle()
+        Bridge.note(own).let { it.screen = screen; screen.show(it) }
     }
 
-    fun push(content: View, title: String, id: Long) = addScreen(content, title, id, true)
+    fun push(content: View, id: Long) = addScreen(content, content, id, true)
 
-    fun replace(content: View, title: String, id: Long) {
+    fun replace(content: View, id: Long) {
         val old = ArrayList(screens)
         screens.clear()
         removeAllViews()
-        addScreen(content, title, id, false)
+        addScreen(content, content, id, false)
         old.forEach { Bridge.screenRemoved(it.id) }
     }
 
@@ -1118,14 +1190,7 @@ internal class StackView(context: Context, private val title: String, private va
         old.forEach { Bridge.screenRemoved(it.id) }
     }
 
-    fun restyle() {
-        val palette = Bridge.palette
-        screens.forEach { screen ->
-            screen.view.setBackgroundColor(palette.background)
-            screen.bar?.setTextColor(palette.text)
-            screen.back?.setTextColor(palette.accent)
-        }
-    }
+    fun restyle() = screens.forEach { it.restyle() }
 }
 
 /** One tab's page and what its button shows: Uxide's `Tab`. */

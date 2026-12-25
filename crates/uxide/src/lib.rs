@@ -50,6 +50,7 @@ mod database;
 mod dates;
 mod device;
 mod handles;
+mod header;
 pub mod headless;
 mod icon;
 pub mod inspect;
@@ -78,9 +79,10 @@ pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
+pub use header::{Header, HeaderAction, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
-pub use module::Events;
+pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
@@ -120,17 +122,17 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, Events, Form, Icon,
-        Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point,
-        QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Signal, Size,
-        Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer,
-        app_active, background, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json,
-        fetch_json_with, focus_handle, go, haptic, hide_keyboard, http, icons, invalidate, keyboard_visible, locale,
-        main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
-        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with,
-        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, share, share_file, sheet,
-        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
-        wide, window_size,
+        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, ElementRef, Events,
+        Form, Icon, Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile,
+        Point, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Signal,
+        Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer,
+        app_active, background, batch, component, confirm, copy_to_clipboard, dismiss, effect, element_ref, every,
+        fetch_json, fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
+        keyboard_visible, locale, main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date,
+        pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data,
+        query_options, query_with, replace, routes, save_file, scroll_handle, set_query_data, set_theme,
+        set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo,
+        text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -2074,6 +2076,45 @@ mod tests {
         let theme = Theme::new().custom_alpha("scrim", 0, 0.4, 0, 0.6);
         assert_eq!(theme.alphas_of(Color::Custom("scrim")), (0.4, 0.6));
         assert_eq!(theme.color(Color::Custom("scrim"), 0, 0).alphas_of(Color::Custom("scrim")), (1.0, 1.0));
+    }
+
+    #[test]
+    fn a_header_follows_signals_and_its_buttons_go_with_their_component() {
+        let app = Headless::mount(|| {
+            let (unread, editing, log) = (signal(2), signal(true), signal(Vec::<&str>::new()));
+            #[component]
+            fn Save(log: Signal<Vec<&'static str>>) -> impl IntoView {
+                header_action(None, "Save", move || log.update(|log| log.push("saved")));
+                ux! { Text { "Changed" } }
+            }
+            ux! {
+                Tabs {
+                    Tab {
+                        title: "Chats",
+                        Stack {
+                            title: move || format!("Chats ({})", unread.get()),
+                            action: (icons::PLUS, "New chat", move || unread.update(|unread| *unread += 1)),
+                            if editing { Save { log: log } }
+                            Button { on_click: move || editing.set(false), "Stop" }
+                            Button { on_click: || sheet(|| { set_title(|| "Not here".into()); ux! { Text { "Sheet" } } }), "Sheet" }
+                            Text { text: move || log.get().join(",") }
+                        }
+                    }
+                }
+            }
+        });
+        assert_eq!(app.title().as_deref(), Some("Chats (2)"));
+        app.click("New chat");
+        assert_eq!(app.title().as_deref(), Some("Chats (3)"));
+        assert!(app.click("Save"));
+        assert_eq!(app.texts(), ["Changed", "saved"]);
+        app.click("Stop");
+        assert_eq!(app.header_actions(), ["New chat"]);
+        assert!(!app.click("Save"));
+        app.click("Sheet");
+        assert_eq!(app.title(), None);
+        dismiss();
+        assert_eq!(app.title().as_deref(), Some("Chats (3)"));
     }
 
     #[test]

@@ -17,8 +17,10 @@ use std::rc::Rc;
 use serde::Serialize;
 
 use crate::canvas::{Point, Shape, Size};
-use crate::context::Context;
+use crate::context::{Context, Restore};
 use crate::handles::{Focus, Scroll, bound};
+use crate::header::Header;
+use crate::module::ElementRef;
 use crate::reactive::{Scope, Signal, effect, untrack};
 
 /// One element of the UI tree.
@@ -592,6 +594,8 @@ pub struct Frame {
     pub height: Option<f64>,
     pub min_width: Option<f64>,
     pub max_width: Option<f64>,
+    /// The name under which native modules find it.
+    pub element_ref: Option<ElementRef>,
     /// 0 is invisible, 1 is solid.
     pub opacity: Option<Prop<f64>>,
     /// Moves the element from its place without moving its neighbours.
@@ -675,6 +679,12 @@ macro_rules! frame_number {
 /// Adds the [`Frame`] builder methods to an element.
 macro_rules! frame_methods {
     () => {
+        /// Lets native modules act on this element; see [`element_ref`](crate::element_ref).
+        pub fn element_ref(mut self, element: ElementRef) -> Self {
+            self.frame.element_ref = Some(element);
+            self
+        }
+
         /// Takes a share of the parent's leftover space along its direction.
         /// Siblings split the space in proportion to their values.
         pub fn grow(mut self, share: impl Into<f64>) -> Self {
@@ -1924,21 +1934,52 @@ impl IntoView for Tab {
 /// the first screen; [`crate::push`] adds a screen on top. Use it as the root
 /// of the app or directly inside a [`Tab`]. On Android and the web it can also
 /// be a part of a screen, such as the area beside a sidebar of your own.
-#[derive(Default)]
+///
+/// A screen changes its own title with [`crate::set_title`] and adds buttons
+/// with [`crate::header_action`].
 pub struct Stack {
-    pub title: String,
+    pub header: Header,
     /// Hides the title bar, for screens that draw their own header.
     pub hide_header: bool,
     pub children: Vec<Node>,
+    /// Ends the context in which the children see their header.
+    inside: Option<Restore>,
+}
+
+impl Default for Stack {
+    fn default() -> Self {
+        let inside = Some(Restore::later());
+        let header = Header::new(String::new());
+        header.provide();
+        Stack { header, hide_header: false, children: Vec::new(), inside }
+    }
 }
 
 impl Stack {
+    /// The children are to be built between this and `into_view`.
     pub fn new() -> Self {
         Self::default()
     }
 
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = title.into();
+    pub fn title(self, title: impl Into<String>) -> Self {
+        self.header.set_title(title.into());
+        self
+    }
+
+    pub fn title_with(self, title: impl Fn() -> String + 'static) -> Self {
+        let header = self.header;
+        effect(move || header.set_title(title()));
+        self
+    }
+
+    /// A button in the title bar of the first screen:
+    /// `action: (icons::PLUS, "New order", move || …)`. The text is what a
+    /// screen reader says, or with `None` for the icon what the button shows.
+    pub fn action<F: Fn() + 'static>(
+        self,
+        (icon, label, handler): (impl Into<Option<&'static str>>, impl Into<String>, F),
+    ) -> Self {
+        self.header.add(icon.into(), label.into(), handler);
         self
     }
 
@@ -1954,7 +1995,8 @@ impl Stack {
 }
 
 impl IntoView for Stack {
-    fn into_view(self) -> Node {
+    fn into_view(mut self) -> Node {
+        self.inside = None;
         Node::Stack(self)
     }
 }

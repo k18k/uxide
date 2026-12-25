@@ -17,6 +17,8 @@ New:
 - `min_width` and `max_width` on every element.
 - See-through colors: `Color::Accent.alpha(0.15)`, `Color::rgba`, `Color::Clear`, and `custom_alpha` in a `Theme`. A `match` on `Color` without `_` needs new arms.
 - `row_padding` and `separators` on a `List`.
+- Buttons in the title bar, `action` on a `Stack` and `header_action` in a pushed screen, and titles that follow signals: `title: move || …` and `set_title`.
+- `element_ref()` lets a native module act on a built-in element: `call.view("view")`.
 - `stick_to_end` keeps the newest message of a chat in view, and `scroll_handle()` scrolls a `ScrollView` or a `List` from code.
 - `focus_handle()`, `on_focus`, `on_blur` and `return_key` for a `TextInput`, `keyboard_visible()` and `hide_keyboard()`.
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.

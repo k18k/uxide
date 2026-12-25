@@ -51,27 +51,29 @@ use objc2_ui_kit::{
     NSMutableParagraphStyle, NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName,
     NSTextAlignment, NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
     UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController, UIAlertAction,
-    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType,
-    UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIEvent, UIFont,
-    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
-    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
-    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer,
-    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
-    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UINavigationController,
-    UIPanGestureRecognizer, UIPasteboard, UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen, UIScrollView,
-    UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
-    UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
-    UITabBarItem, UITableView, UITableViewCell, UITableViewCellSeparatorStyle, UITableViewCellStyle,
-    UITableViewDataSource, UITableViewDelegate, UITableViewScrollPosition, UITableViewSeparatorInsetReference,
-    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
-    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
+    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIBarButtonItem, UIBezierPath,
+    UIButton, UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents,
+    UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
+    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
+    UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
+    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel,
+    UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard, UIRefreshControl,
+    UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDetent, UISwipeActionsConfiguration, UISwitch, UITabBarController,
+    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
+    UITableViewScrollPosition, UITableViewSeparatorInsetReference, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
     UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions, UIViewAutoresizing,
     UIViewContentMode, UIViewController,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
 use crate::handles::{Focus, ScrollTo};
+use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
@@ -320,6 +322,31 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
         controller.setTitle(Some(&text(title)));
     }
     (controller, host)
+}
+
+/// Shows a screen's title and buttons in the bar of its stack.
+fn follow_header(controller: &UIViewController, header: Header, mtm: MainThreadMarker) {
+    let (titled, item) = (controller.navigationItem(), controller.navigationItem());
+    effect(move || titled.setTitle(Some(&text(&header.title()))));
+    effect(move || {
+        // UIKit starts at the edge of the screen.
+        let buttons: Vec<_> = header.actions().iter().rev().map(|action| bar_button(action, mtm)).collect();
+        item.setRightBarButtonItems(Some(&NSArray::from_retained_slice(&buttons)));
+    });
+}
+
+fn bar_button(action: &HeaderAction, mtm: MainThreadMarker) -> Retained<UIBarButtonItem> {
+    let run = action.on_click.clone();
+    let block = RcBlock::new(move |_action: NonNull<UIAction>| guard(|| run()));
+    // SAFETY: `block` is a valid block; UIAction copies it.
+    let native = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&block), mtm) };
+    let button = UIBarButtonItem::initWithPrimaryAction(UIBarButtonItem::alloc(mtm), Some(&native));
+    match action.icon {
+        Some(icon) => button.setImage(Some(&icon_image(icon, 24.0, 2.0))),
+        None => button.setTitle(Some(&text(&action.label))),
+    }
+    button.setAccessibilityLabel(Some(&text(&action.label)), mtm);
+    button
 }
 
 /// Makes `view` as large as `space`, also after `space` changes.
@@ -665,7 +692,8 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
             Retained::into_super(bar)
         }
         Node::Stack(stack) => {
-            let (first, _) = screen(&stack.title, &stack.children, mtm);
+            let (first, _) = screen("", &stack.children, mtm);
+            follow_header(&first, stack.header, mtm);
             let navigation =
                 UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
             if stack.hide_header {
@@ -856,15 +884,21 @@ impl Ios {
         Some(top)
     }
 
-    /// Builds a screen that owns its signals and effects.
-    fn owned_screen(&self, title: &str, build: BuildScreen, as_sheet: bool) -> Retained<UIViewController> {
+    /// Builds a screen that owns its signals and effects; a sheet without a
+    /// title.
+    fn owned_screen(&self, title: Option<String>, build: BuildScreen) -> Retained<UIViewController> {
         let mtm = self.mtm;
         let ((controller, host), scope) = Scope::run(|| {
-            let (controller, host) = screen(title, &[build()], mtm);
-            follow_theme(&controller);
-            if as_sheet {
+            let Some(title) = title else {
+                let (controller, host) = screen("", &[build()], mtm);
+                follow_theme(&controller);
                 follow_theme_around(&controller);
-            }
+                return (controller, host);
+            };
+            let (header, node) = Header::build(title, build);
+            let (controller, host) = screen("", &[node], mtm);
+            follow_theme(&controller);
+            follow_header(&controller, header, mtm);
             (controller, host)
         });
         *host.ivars().borrow_mut() = Some(scope);
@@ -883,7 +917,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("push");
         };
-        navigation.pushViewController_animated(&self.owned_screen(&title, build, false), true);
+        navigation.pushViewController_animated(&self.owned_screen(Some(title), build), true);
     }
 
     fn pop(&self) {
@@ -902,7 +936,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("replace");
         };
-        let screens = NSArray::from_retained_slice(&[self.owned_screen(&title, build, false)]);
+        let screens = NSArray::from_retained_slice(&[self.owned_screen(Some(title), build)]);
         navigation.setViewControllers_animated(&screens, false);
     }
 
@@ -910,7 +944,7 @@ impl Platform for Ios {
         let Some(top) = self.top() else {
             return;
         };
-        let content = self.owned_screen("", build, true);
+        let content = self.owned_screen(None, build);
         if let Some(sheet) = content.sheetPresentationController() {
             // Half the screen first; dragging up gives the content the rest.
             let sizes: [Retained<UISheetPresentationControllerDetent>; 2] = [
@@ -2306,6 +2340,11 @@ impl Leaves for UIView {
 /// Applies what every visible element has: a name, and how it looks.
 fn apply_frame(view: &UIView, frame: &Frame) {
     let mtm = view.mtm();
+    if let (Some(element), Some(modules)) = (frame.element_ref, AnyClass::get(c"UxideModules")) {
+        // SAFETY: `UxideModules` in UxideModules.swift has this method; it does
+        // not keep the view alive.
+        let () = unsafe { msg_send![modules, keep: element.id() as NSInteger, view: view] };
+    }
     if let Some(label) = &frame.label {
         name_for_readers(view, label, mtm);
     }

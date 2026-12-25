@@ -13,6 +13,9 @@
 globalThis.uxide = {
   modules: {},
 
+  /** The elements with an `element_ref`, by number. A module gets the element itself. */
+  elements: new Map(),
+
   /** Called from Rust. Returns a function that cancels the call. */
   call(name, functionName, argumentsText, events, reply) {
     let cancelled = () => {};
@@ -26,7 +29,7 @@ globalThis.uxide = {
     }
     const call = { reply: answer, fail, onCancel: (stop) => (cancelled = stop) };
     // Called at once, since a browser opens a file dialog only during a click.
-    new Promise((done) => done(module[functionName](JSON.parse(argumentsText), call)))
+    new Promise((done) => done(module[functionName](JSON.parse(argumentsText, (_, value) => value?.$element ? this.elements.get(value.$element) : value), call)))
       .then((value) => events || answer(value), fail);
     return () => cancelled();
   },

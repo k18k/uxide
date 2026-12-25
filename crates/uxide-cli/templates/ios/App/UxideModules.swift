@@ -23,6 +23,12 @@ final class UxideCall: NSObject {
     func double(_ name: String) -> Double { (arguments[name] as? NSNumber)?.doubleValue ?? 0 }
     func bool(_ name: String) -> Bool { (arguments[name] as? NSNumber)?.boolValue ?? false }
 
+    /// The view of an element, given as an `ElementRef`. `nil` once it is gone.
+    func view(_ name: String) -> UIView? {
+        guard let element = arguments[name] as? [String: Any], let id = element["$element"] as? NSNumber else { return nil }
+        return UxideModules.elements.object(forKey: id)
+    }
+
     /// All arguments as a type of yours.
     func decode<T: Decodable>(_ type: T.Type) throws -> T {
         try JSONDecoder().decode(type, from: json)
@@ -70,6 +76,11 @@ final class UxideCall: NSObject {
 @objc(UxideModules)
 final class UxideModules: NSObject {
     private static var modules: [String: NSObject] = [:]
+    /// The elements with an `element_ref`, for as long as they exist.
+    fileprivate static let elements = NSMapTable<NSNumber, UIView>.strongToWeakObjects()
+
+    @objc(keep:view:)
+    static func keep(_ id: Int, view: UIView) { elements.setObject(view, forKey: NSNumber(value: id)) }
 
     @objc(call:function:arguments:reply:)
     static func call(

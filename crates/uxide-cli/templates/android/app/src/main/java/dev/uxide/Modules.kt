@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -23,6 +24,9 @@ class Call internal constructor(val activity: Activity, private val id: Long, va
     fun long(name: String): Long = arguments.optLong(name)
     fun double(name: String): Double = arguments.optDouble(name, 0.0)
     fun bool(name: String): Boolean = arguments.optBoolean(name)
+
+    /** The view of an element, given as an `ElementRef`; null once it is gone. */
+    fun view(name: String): View? = arguments.optJSONObject(name)?.let { Bridge.element(it.optLong("\$element")) }
 
     /** Answers with a text, a number, a boolean, a list, a map, a JSON value or nothing. */
     fun reply(value: Any? = null) = send(JSONObject().put("Ok", plain(value)))
