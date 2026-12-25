@@ -1,8 +1,24 @@
 # Finding mistakes
 
-## The inspector
+## The inspector on your computer
 
-In a debug build the inspector lists the signals of your components: their values, where they were created, how often they changed and how many places follow them.
+A wrong text on the screen? `--inspect` leads to the signal behind it:
+
+```bash
+uxide run ios --watch --inspect       # or android, web
+```
+
+A page opens in your browser and follows the running app:
+
+- **Point at an element in the app**, then touch the text. The page shows its component, the file and line that create it, and the signals it follows. The other way round, a click in the tree marks the element in the app.
+- **Signals** have their values, where they were created and how often they changed.
+- **Changes** say what has happened and why: `on_click, src/form.rs:40 → Button, src/form.rs:42` below the name of the signal. "Outside of a handler" is what the user types, a timer or the answer of a server. `async` handlers are named also after an `await`.
+
+Only debug builds know all this. Nothing leaves your computer.
+
+## The inspector in the app
+
+Without a computer nearby, the same is a sheet in a debug build of the app: the signals, the last changes, and a button to point at an element.
 
 ```rust
 use uxide::prelude::*;
@@ -31,7 +47,7 @@ What to look for:
 - **A value that changed, but 0 readers:** something reads it outside of `ux!`, an effect or a closure, so it does not follow changes.
 - **Many changes for one tap:** two effects may be setting each other. Group them with [`batch`](state.md), or compute one from the other with `memo`.
 
-In a test, `uxide::inspect::signals()` returns the same list.
+In a test, `uxide::inspect::signals()`, `elements()` and `changes()` return the same.
 
 ## Messages while the app runs
 

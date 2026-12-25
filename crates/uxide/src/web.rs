@@ -2352,6 +2352,7 @@ fn missing(message: &str) -> HtmlElement {
 
 /// Creates the DOM element for one element and, recursively, its children.
 fn build(node: &Node) -> HtmlElement {
+    let _inside = crate::inspect::enter(node);
     let element = build_element(node);
     if let Some(frame) = node.frame() {
         apply_frame(&element, frame);

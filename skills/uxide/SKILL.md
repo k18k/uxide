@@ -433,7 +433,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
 | `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()`, `title()`, `header_actions()` |
 
-`uxide::inspect::signals()` lists the named signals with their values and how often they changed. In a running debug build, `open_inspector()` shows the same list.
+`uxide::inspect::signals()` lists the named signals with their values, `elements()` what is shown with its file, line and signals, and `changes()` what has changed why. `uxide run web --inspect` shows them for the running app; its page gets them as JSON from `http://localhost:9100/state`.
 
 `click`, `tap`, `type_text` and `respond` return `false` when they find nothing, so wrap them in `assert!`.
 

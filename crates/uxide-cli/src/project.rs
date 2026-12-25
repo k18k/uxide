@@ -39,6 +39,9 @@ pub struct Run {
 /// The values given with `--env`; they win over those in `uxide.toml`.
 pub static ENV: OnceLock<BTreeMap<String, String>> = OnceLock::new();
 
+/// The port of the inspector, which an Android device needs a way to.
+pub static INSPECT: OnceLock<u16> = OnceLock::new();
+
 /// One font file: `[[font]]` in `uxide.toml`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]

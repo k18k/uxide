@@ -76,6 +76,28 @@ impl Context {
     }
 }
 
+/// Wraps a handler of an element. The inspector tells by its name and place
+/// what has started a change.
+#[track_caller]
+pub(crate) fn handler(name: &'static str, handler: impl Fn() + 'static) -> impl Fn() + 'static {
+    let run = handler_with(name, move |()| handler());
+    move || run(())
+}
+
+/// Like [`handler`], for one that takes an argument.
+#[track_caller]
+pub(crate) fn handler_with<A>(name: &'static str, handler: impl Fn(A) + 'static) -> impl Fn(A) + 'static {
+    let (context, place) = (Context::current(), std::panic::Location::caller());
+    move |argument| {
+        let _cause = crate::inspect::because(name, place);
+        context.run(|| handler(argument));
+    }
+}
+
+/// The component that is being built, for the inspector.
+#[derive(Clone, Copy)]
+pub(crate) struct Component(pub &'static str);
+
 /// Puts the previous context back, also when a panic unwinds.
 pub(crate) struct Restore(Option<Context>);
 
@@ -96,8 +118,12 @@ impl Drop for Restore {
 /// Marks the start of a component: what it provides stays inside it. The
 /// `#[component]` attribute calls this; keep the returned value alive until
 /// the component has built its view.
-pub fn enter() -> impl Drop {
-    Restore::later()
+pub fn enter(name: &'static str) -> impl Drop {
+    let restore = Restore::later();
+    if cfg!(debug_assertions) {
+        provide_context(Component(name));
+    }
+    restore
 }
 
 /// Makes `value` available to everything built from here on, inside the

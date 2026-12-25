@@ -14,6 +14,8 @@ use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
 
+use crate::inspect;
+
 type EffectFn = Rc<RefCell<dyn FnMut()>>;
 
 struct SignalSlot {
@@ -69,6 +71,8 @@ struct Runtime {
     next_id: u64,
     signals: HashMap<u64, SignalSlot>,
     effects: HashMap<u64, EffectFn>,
+    /// The element each effect belongs to, in debug builds.
+    elements: HashMap<u64, u64>,
     /// The effect that is running right now; signal reads subscribe it.
     observer: Option<u64>,
     /// Open [`Scope`]s, innermost last; new signals and effects join the last one.
@@ -338,6 +342,9 @@ impl<T: 'static> Signal<T> {
             return;
         };
         change(&mut cell.borrow_mut());
+        if cfg!(debug_assertions) {
+            log_change(self.id);
+        }
         let subscribers = RUNTIME.with_borrow_mut(|runtime| {
             let subscribers = match runtime.signals.get_mut(&self.id) {
                 Some(slot) => {
@@ -383,6 +390,9 @@ pub fn effect(run: impl FnMut() + 'static) {
     let id = RUNTIME.with_borrow_mut(|runtime| {
         let id = runtime.fresh_id();
         runtime.effects.insert(id, Rc::new(RefCell::new(run)));
+        if let Some(element) = inspect::current_element() {
+            runtime.elements.insert(id, element);
+        }
         runtime.own(Owned::Effect(id));
         id
     });
@@ -398,7 +408,9 @@ fn run_effect(id: u64) {
     let Ok(mut run) = run.try_borrow_mut() else {
         return;
     };
-    let outer = RUNTIME.with_borrow_mut(|runtime| runtime.observer.replace(id));
+    let (outer, element) =
+        RUNTIME.with_borrow_mut(|runtime| (runtime.observer.replace(id), runtime.elements.get(&id).copied()));
+    let _inside = inspect::inside(element);
     run();
     RUNTIME.with_borrow_mut(|runtime| runtime.observer = outer);
 }
@@ -487,7 +499,10 @@ impl Drop for Scope {
                     Owned::Signal(id) => {
                         runtime.signals.remove(&id);
                     }
-                    Owned::Effect(id) => dropped.extend(runtime.effects.remove(&id)),
+                    Owned::Effect(id) => {
+                        runtime.elements.remove(&id);
+                        dropped.extend(runtime.effects.remove(&id));
+                    }
                     Owned::Cleanup(cleanup) => cleanups.push(cleanup),
                 }
             }
@@ -497,6 +512,39 @@ impl Drop for Scope {
             cleanup();
         }
     }
+}
+
+/// Tells the inspector that a signal has changed, and which elements follow it.
+fn log_change(id: u64) {
+    let found = RUNTIME.with_borrow(|runtime| {
+        let slot = runtime.signals.get(&id)?;
+        let readers = slot.subscribers.iter().filter_map(|effect| runtime.elements.get(effect).copied()).collect();
+        Some((slot.name.as_ref().map(|name| name.signal), slot.place, readers))
+    });
+    if let Some((name, place, readers)) = found {
+        inspect::changed(name, place, readers);
+    }
+}
+
+/// The names or places of the signals that each element reads.
+pub(crate) fn signals_by_element() -> HashMap<u64, Vec<String>> {
+    let mut found: HashMap<u64, Vec<String>> = HashMap::new();
+    RUNTIME.with_borrow(|runtime| {
+        let mut slots: Vec<_> = runtime.signals.iter().collect();
+        slots.sort_by_key(|(id, _)| **id);
+        for (_, slot) in slots {
+            let Some(name) = inspect::signal_name(slot.name.as_ref().map(|name| name.signal), slot.place) else {
+                continue;
+            };
+            for element in slot.subscribers.iter().filter_map(|effect| runtime.elements.get(effect)) {
+                let names = found.entry(*element).or_default();
+                if !names.contains(&name) {
+                    names.push(name.clone());
+                }
+            }
+        }
+    });
+    found
 }
 
 /// What the inspector shows about a signal.

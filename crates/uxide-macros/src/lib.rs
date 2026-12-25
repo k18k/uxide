@@ -652,7 +652,9 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let mut function = parse_macro_input!(item as ItemFn);
     name_signals(&mut function);
     // What the component provides as context stays inside it.
-    function.block.stmts.insert(0, syn::parse_quote!(let __uxide_context = ::uxide::context::enter();));
+    let component = function.sig.ident.to_string();
+    let enter = syn::parse_quote!(let __uxide_context = ::uxide::context::enter(#component););
+    function.block.stmts.insert(0, enter);
     if function.sig.inputs.is_empty() {
         return quote!(#[allow(non_snake_case)] #function).into();
     }

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Uxide inspector</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#ddd, #333); --soft: light-dark(#666, #999); --mark: light-dark(#e8f1ff, #14304f); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr / 1fr 1fr; font: 13px/1.5 system-ui, sans-serif; }
+  header { grid-column: 1 / 3; display: flex; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header b { font-size: 15px; }
+  header span { color: var(--soft); }
+  button { font: inherit; padding: 4px 12px; }
+  main, aside { overflow: auto; padding: 12px 16px; }
+  aside { border-left: 1px solid var(--line); }
+  h2 { font-size: 13px; margin: 20px 0 6px; }
+  h2:first-child { margin-top: 0; }
+  small { color: var(--soft); font-size: 12px; }
+  code { font: 12px ui-monospace, monospace; }
+  .row { padding: 2px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+  .element { cursor: pointer; white-space: nowrap; }
+  .element:hover { background: color-mix(in srgb, var(--mark) 60%, transparent); }
+  .chosen, .follows { background: var(--mark); }
+</style>
+<header><b>Uxide inspector</b><button id="pick">Point at an element in the app</button><span id="state">Waiting for the app…</span></header>
+<main id="tree"></main>
+<aside><h2>Chosen element</h2><div id="chosen"></div><h2>Signals</h2><div id="signals"></div><h2>Changes, latest first</h2><div id="changes"></div></aside>
+<script>
+  const at = (id) => document.getElementById(id);
+  const make = (kind, name, ...parts) => {
+    const element = document.createElement(kind);
+    if (name) element.className = name;
+    element.append(...parts);
+    return element;
+  };
+  const order = (what) => fetch("/order", { method: "POST", body: JSON.stringify(what) });
+  let chosen = null, picked = "", before = "";
+
+  at("pick").onclick = () => { order({ pick: true }); at("state").textContent = "Now touch something in the app."; };
+
+  function show(app) {
+    const children = Map.groupBy(app.elements, (element) => element.parent ?? 0);
+    const known = new Set(app.elements.map((element) => element.id));
+    const element = app.elements.find((one) => one.id === chosen);
+    const rows = [];
+    const walk = (element, depth, around) => {
+      const row = make("div", "row element" + (element.id === chosen ? " chosen" : ""), make("b", "", element.name), " ",
+        element.text ? make("span", "", "“" + element.text.slice(0, 60) + "” ") : "", make("small", "", (element.component && element.component !== around ? element.component + " · " : "") + element.place));
+      row.style.marginLeft = depth * 14 + "px";
+      row.onclick = () => { chosen = element.id; order({ mark: element.id }); show(app); };
+      rows.push(row);
+      for (const child of children.get(element.id) ?? []) walk(child, depth + 1, element.component);
+    };
+    // An element whose parent is gone, such as the first one of a screen.
+    app.elements.filter((element) => !known.has(element.parent)).forEach((element) => walk(element, 0));
+    at("tree").replaceChildren(...rows);
+
+    at("chosen").replaceChildren(element
+      ? make("div", "row", make("b", "", element.name), " ", element.text ? "“" + element.text + "”" : "", make("br"), make("code", "", element.place), make("br"),
+          make("small", "", (element.component ? "Component " + element.component + ". " : "") +
+            (element.signals.length ? "Follows " + element.signals.join(", ") + "." : "Follows no signal.")))
+      : make("small", "", "Click one on the left, or point at it in the app."));
+    at("signals").replaceChildren(...app.signals.map((signal) => make("div", "row" + (element?.signals.includes(signal.name) ? " follows" : ""),
+      make("code", "", signal.name + " = " + signal.value), make("br"),
+      make("small", "", `${signal.component} · ${signal.place} · changed ${signal.changes}× · ${signal.readers} following`))));
+    at("changes").replaceChildren(...app.changes.toReversed().map((change) => make("div", "row",
+      make("code", "", change.signal + (change.times > 1 ? ` (${change.times}×)` : "")), make("br"),
+      make("small", "", (change.cause ?? "outside of a handler") + " → " + (change.elements.join("; ") || "nothing")))));
+  }
+
+  setInterval(async () => {
+    try {
+      const text = await (await fetch("/state")).text();
+      if (!text || text === before) return;
+      before = text;
+      const app = JSON.parse(text);
+      if (String(app.picked) !== picked) {
+        picked = String(app.picked);
+        chosen = app.picked[0] ?? chosen;
+      }
+      at("state").textContent = `${app.elements.length} elements, ${app.signals.length} signals`;
+      show(app);
+      if (app.picked.includes(chosen)) document.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
+    } catch {
+      at("state").textContent = "`uxide run` has ended.";
+    }
+  }, 300);
+</script>
+</html>

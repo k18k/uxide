@@ -22,7 +22,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 | Addresses, links that open the app, the browser's back button | done |
 | Native modules, with a fallback where a platform has none | done |
 | Secrets, photos, files, notifications, the app in the background | done; no push messages |
-| Readable errors and an inspector for signals | done; the inspector does not show the element tree |
+| Readable errors and an inspector for signals | done |
 | Keys in `for`, layers, animations, failed images | done |
 | One real app on physical phones and in both stores | missing |
 
@@ -109,7 +109,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Hot reload that keeps state: a prototype in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android). On the web it stops the app after showing the message.
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
-- [~] Inspector: signals with their values, changes and readers. Not the element tree, nor what caused an update.
+- [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why
 - [ ] Completion and formatting inside `ux!` in the editor
 - [ ] Tutorial
 

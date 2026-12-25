@@ -12,6 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::Hash;
+use std::panic::Location;
 use std::rc::Rc;
 
 use serde::Serialize;
@@ -616,6 +617,26 @@ pub struct Frame {
     pub label: Option<Prop<String>>,
     /// Whether a screen reader says that it is the chosen one.
     pub selected: Option<Prop<bool>>,
+    /// Where the code of the app creates it, and in which component. Only in
+    /// debug builds.
+    pub origin: Option<(&'static Location<'static>, Option<&'static str>)>,
+}
+
+impl Frame {
+    /// The frame of an element that is created here. In debug builds the
+    /// inspector finds each one, by the number that native modules use too.
+    #[track_caller]
+    fn here() -> Frame {
+        if !cfg!(debug_assertions) {
+            return Frame::default();
+        }
+        let component = crate::context::try_use_context::<crate::context::Component>().map(|component| component.0);
+        Frame {
+            origin: Some((Location::caller(), component)),
+            element_ref: Some(crate::element_ref()),
+            ..Frame::default()
+        }
+    }
 }
 
 /// The space inside a container. The more exact setting wins, in whatever
@@ -874,8 +895,9 @@ macro_rules! refresh_methods {
         /// Runs when the user pulls the content down at its top. Say with
         /// `refreshing` how long it takes. A mouse cannot pull, so offer a
         /// button on a computer.
+        #[track_caller]
         pub fn on_refresh(mut self, handler: impl Fn() + 'static) -> Self {
-            self.refresh.handler = Some(Rc::new(Context::bind(handler)));
+            self.refresh.handler = Some(Rc::new(crate::context::handler("on_refresh", handler)));
             self
         }
 
@@ -935,8 +957,9 @@ macro_rules! container {
         }
 
         impl $name {
+            #[track_caller]
             pub fn new() -> Self {
-                Self::default()
+                Self { frame: Frame::here(), ..Self::default() }
             }
 
             pub fn padding(mut self, points: impl Into<f64>) -> Self {
@@ -1079,8 +1102,9 @@ macro_rules! container {
             frame_methods!();
 
             /// Makes the whole container tappable. It dims while pressed.
+            #[track_caller]
             pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
-                self.on_click = Some(Rc::new(Context::bind(handler)));
+                self.on_click = Some(Rc::new(crate::context::handler("on_click", handler)));
                 self
             }
 
@@ -1106,15 +1130,17 @@ macro_rules! container {
             /// Runs when a finger rests on the container for half a second,
             /// or for a click with the right mouse button. Offer what it does
             /// in another way too: not everybody finds or manages it.
+            #[track_caller]
             pub fn on_long_press(mut self, handler: impl Fn() + 'static) -> Self {
-                self.on_long_press = Some(Rc::new(Context::bind(handler)));
+                self.on_long_press = Some(Rc::new(crate::context::handler("on_long_press", handler)));
                 self
             }
 
             /// Runs while a finger or the mouse drags the container. In
             /// something that scrolls only sideways movements are a drag.
+            #[track_caller]
             pub fn on_drag(mut self, handler: impl Fn(Drag) + 'static) -> Self {
-                self.on_drag = Some(Rc::new(Context::bind_with(handler)));
+                self.on_drag = Some(Rc::new(crate::context::handler_with("on_drag", handler)));
                 self
             }
 
@@ -1227,8 +1253,9 @@ pub struct Text {
 }
 
 impl Text {
+    #[track_caller]
     pub fn new() -> Self {
-        Text { align: Align::Start, ..Self::default() }
+        Text { align: Align::Start, frame: Frame::here(), ..Self::default() }
     }
 
     pub fn font_size(mut self, points: impl Into<f64>) -> Self {
@@ -1321,12 +1348,14 @@ pub struct Button {
 }
 
 impl Button {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
+    #[track_caller]
     pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
-        self.on_click = Some(Rc::new(Context::bind(handler)));
+        self.on_click = Some(Rc::new(crate::context::handler("on_click", handler)));
         self
     }
 
@@ -1425,8 +1454,9 @@ pub enum ContentType {
 }
 
 impl TextInput {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
     pub fn value(mut self, value: Signal<String>) -> Self {
@@ -1476,8 +1506,9 @@ impl TextInput {
 
     frame_methods!();
 
+    #[track_caller]
     pub fn on_submit(mut self, handler: impl Fn() + 'static) -> Self {
-        self.on_submit = Some(Rc::new(Context::bind(handler)));
+        self.on_submit = Some(Rc::new(crate::context::handler("on_submit", handler)));
         self
     }
 
@@ -1547,8 +1578,9 @@ pub struct Image {
 }
 
 impl Image {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
     pub fn source<M>(mut self, source: impl IntoProp<String, M>) -> Self {
@@ -1582,14 +1614,16 @@ impl Image {
     }
 
     /// Runs when a picture from the network is on screen.
+    #[track_caller]
     pub fn on_load(mut self, handler: impl Fn() + 'static) -> Self {
-        self.on_load = Some(Rc::new(Context::bind(handler)));
+        self.on_load = Some(Rc::new(crate::context::handler("on_load", handler)));
         self
     }
 
     /// Runs when the picture could not be loaded, to show something else.
+    #[track_caller]
     pub fn on_error(mut self, handler: impl Fn() + 'static) -> Self {
-        self.on_error = Some(Rc::new(Context::bind(handler)));
+        self.on_error = Some(Rc::new(crate::context::handler("on_error", handler)));
         self
     }
 
@@ -1616,8 +1650,9 @@ pub struct Switch {
 }
 
 impl Switch {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
     pub fn value(mut self, value: Signal<bool>) -> Self {
@@ -1641,8 +1676,9 @@ pub struct Spinner {
 }
 
 impl Spinner {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here() }
     }
 
     frame_methods!();
@@ -1664,8 +1700,9 @@ pub struct Icon {
 }
 
 impl Icon {
+    #[track_caller]
     pub fn new() -> Self {
-        Icon { size: 24.0, stroke: 2.0, ..Self::default() }
+        Icon { size: 24.0, stroke: 2.0, frame: Frame::here(), ..Self::default() }
     }
 
     pub fn path(mut self, path: impl Into<String>) -> Self {
@@ -1737,8 +1774,9 @@ impl Canvas {
     /// The height of a canvas that has neither a `height` nor `grow`.
     pub const HEIGHT: f64 = 200.0;
 
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
     /// What to draw on a canvas of this size.
@@ -1835,8 +1873,9 @@ pub struct List {
 }
 
 impl List {
+    #[track_caller]
     pub fn new() -> Self {
-        Self::default()
+        Self { frame: Frame::here(), ..Self::default() }
     }
 
     pub fn count<M>(mut self, count: impl IntoProp<usize, M>) -> Self {
@@ -1859,16 +1898,18 @@ impl List {
         self
     }
 
+    #[track_caller]
     pub fn on_select(mut self, handler: impl Fn(usize) + 'static) -> Self {
-        self.on_select = Some(Rc::new(Context::bind_with(handler)));
+        self.on_select = Some(Rc::new(crate::context::handler_with("on_select", handler)));
         self
     }
 
     /// Lets the user swipe a row away, usually to delete it:
     /// `on_swipe: ("Delete", move |index| remove(index))`. The name is shown
     /// behind the row, and is how a screen reader offers it.
+    #[track_caller]
     pub fn on_swipe<F: Fn(usize) + 'static>(mut self, (name, handler): (impl Into<String>, F)) -> Self {
-        self.on_swipe = Some((name.into(), Rc::new(Context::bind_with(handler))));
+        self.on_swipe = Some((name.into(), Rc::new(crate::context::handler_with("on_swipe", handler))));
         self
     }
 
@@ -2097,8 +2138,9 @@ pub struct Native {
 }
 
 impl Native {
+    #[track_caller]
     pub fn new(name: impl Into<String>) -> Self {
-        Native { name: name.into(), ..Self::default() }
+        Native { name: name.into(), frame: Frame::here(), ..Self::default() }
     }
 
     /// The element on iOS: a `UIView` subclass in the app's `ios/` folder,
@@ -2146,9 +2188,10 @@ impl Native {
     /// give the view `@objc var onEvent: ((String) -> Void)?` and call it with
     /// JSON, in Kotlin call `Bridge.emit(this, json)`, and in JavaScript
     /// dispatch `new CustomEvent("uxide", { detail: value })`.
+    #[track_caller]
     pub fn on_event<T: DeserializeOwned>(mut self, handler: impl Fn(T) + 'static) -> Self {
         let name = self.name.clone();
-        let handler = Context::bind_with(handler);
+        let handler = crate::context::handler_with("on_event", handler);
         self.on_event = Some(Rc::new(move |json| match serde_json::from_str(json) {
             Ok(event) => handler(event),
             Err(error) => {

@@ -56,6 +56,8 @@ struct Task {
     /// Taken out while it runs.
     work: Option<Work>,
     context: Context,
+    /// The handler that has started it, for the inspector.
+    cause: Option<(&'static str, &'static std::panic::Location<'static>)>,
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -236,12 +238,13 @@ pub fn run_ready() {
 fn go_on(id: u64) {
     let work = TASKS.with_borrow_mut(|tasks| {
         let task = tasks.get_mut(&id)?;
-        Some((task.work.take()?, task.context.clone()))
+        Some((task.work.take()?, task.context.clone(), task.cause))
     });
-    let Some((mut work, context)) = work else {
+    let Some((mut work, context, cause)) = work else {
         return; // Done or stopped.
     };
     let waker = Waker::from(Arc::new(TaskWaker { id, queue: QUEUE.with(Arc::clone) }));
+    let _cause = crate::inspect::because_of(cause);
     let mut waits = false;
     ENDED.set(false);
     // A panic shows its message and ends the task.
@@ -275,7 +278,7 @@ pub(crate) fn forget_for_new_code() {
 /// Starts a task that no screen owns, and returns its number.
 pub(crate) fn start(work: impl Future<Output = ()> + 'static) -> u64 {
     let id = NEXT_ID.replace(NEXT_ID.get() + 1);
-    let task = Task { work: Some(Box::pin(work)), context: Context::current() };
+    let task = Task { work: Some(Box::pin(work)), context: Context::current(), cause: crate::inspect::cause() };
     TASKS.with_borrow_mut(|tasks| tasks.insert(id, task));
     if RUNNING.get() {
         // Started by a task: it begins at once all the same.

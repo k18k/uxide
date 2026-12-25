@@ -77,7 +77,7 @@ final class UxideCall: NSObject {
 final class UxideModules: NSObject {
     private static var modules: [String: NSObject] = [:]
     /// The elements with an `element_ref`, for as long as they exist.
-    fileprivate static let elements = NSMapTable<NSNumber, UIView>.strongToWeakObjects()
+    static let elements = NSMapTable<NSNumber, UIView>.strongToWeakObjects()
 
     @objc(keep:view:)
     static func keep(_ id: Int, view: UIView) { elements.setObject(view, forKey: NSNumber(value: id)) }

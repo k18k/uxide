@@ -212,7 +212,10 @@ thread_local! {
 /// Starts the app with `root` as its only screen. Call it from the function
 /// marked `#[uxide::main]`.
 pub fn launch<V: IntoView>(root: impl FnOnce() -> V + 'static) {
-    LAUNCHED.set(Some(Box::new(move || root().into_view())));
+    LAUNCHED.set(Some(Box::new(move || {
+        inspect::connect();
+        root().into_view()
+    })));
 }
 
 /// Takes the root component passed to [`launch`], for a backend to mount.
@@ -2494,6 +2497,42 @@ mod tests {
         assert!(!app.native_event("Other", 1));
         app.native_event("Pad", "nonsense");
         assert_eq!((app.texts(), app.errors().len()), (vec!["tap 1.5".to_string()], 1));
+    }
+
+    #[test]
+    fn a_wrong_text_leads_to_its_signal_and_to_what_changed_it() {
+        #[component]
+        fn Total(sum: Signal<i32>) -> impl IntoView {
+            ux! { Text { "Total {sum}" } }
+        }
+        #[component]
+        fn Shop() -> impl IntoView {
+            let sum = signal(0);
+            ux! { View { Total { sum: sum } Button { on_click: async move || { sleep(100).await; sum.set(9); }, "Later" } if sum.get() > 1 { Text { "many" } } } }
+        }
+        let app = Headless::mount(Shop);
+        let find = |text: &str| {
+            let all = crate::inspect::elements();
+            all.iter().find(|info| info.text.as_deref() == Some(text)).cloned().expect("there is such an element")
+        };
+        let total = find("Total 0");
+        assert_eq!(
+            (total.name, total.component, total.signals.as_slice()),
+            ("Text", Some("Total"), &["sum".to_string()][..])
+        );
+        assert!(total.place.contains("lib.rs:"));
+        let view = crate::inspect::elements().into_iter().find(|info| Some(info.id) == total.parent).unwrap();
+        assert_eq!((view.name, view.component), ("View", Some("Shop")));
+
+        // The handler is to blame, also after it has waited.
+        app.click("Later");
+        app.advance(100);
+        let change = crate::inspect::changes().pop().unwrap();
+        assert_eq!(change.signal, "sum");
+        assert!(change.cause.unwrap().starts_with("on_click, "));
+        assert!(change.elements.iter().any(|element| element.starts_with("Text, ")));
+        // What came with the change is a part of the tree.
+        assert_eq!(find("many").parent, Some(view.id));
     }
 
     #[test]

@@ -8,7 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::icons;
-use crate::project::{Orientation, Platform, Project};
+use crate::project::{INSPECT, Orientation, Platform, Project};
 use crate::template::{self, Values, modules};
 use crate::util::{
     VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
@@ -399,6 +399,10 @@ impl Target {
         // Fails before Android 17, which does not know this permission.
         let _ = output(self.adb().args(["shell", "pm", "grant", id, "android.permission.ACCESS_LOCAL_NETWORK"]));
         let _ = output(self.adb().args(["shell", "am", "force-stop", id]));
+        if let Some(port) = INSPECT.get() {
+            // The port of the device leads to this computer.
+            output(self.adb().args(["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]))?;
+        }
         let mut start = self.adb();
         start.args(["shell", "am", "start", "-n", &format!("{id}/dev.uxide.host.MainActivity")]);
         if !env.is_empty() {

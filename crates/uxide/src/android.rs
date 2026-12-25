@@ -1202,6 +1202,7 @@ fn container(settings: Surface) -> View {
 
 /// Creates the Android view for one element and, recursively, its children.
 fn build_view(node: &Node) -> View {
+    let _inside = crate::inspect::enter(node);
     let view = build_element(node);
     if let Some(frame) = node.frame() {
         apply_frame(&view, frame);

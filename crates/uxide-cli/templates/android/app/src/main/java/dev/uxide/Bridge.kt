@@ -87,6 +87,7 @@ object Bridge {
     private val elements = HashMap<Long, WeakReference<View>>()
 
     internal fun element(id: Long): View? = elements[id]?.get()
+    internal fun elements(): Map<Long, View> = elements.mapNotNull { (id, view) -> view.get()?.let { id to it } }.toMap()
 
     // --- Calls into Rust ------------------------------------------------
 
@@ -672,7 +673,8 @@ object Bridge {
             "title" -> note(view!!).let { it.title = text ?: ""; it.screen?.show(it) }
             "actions" -> note(view!!).let { it.actions = JSONArray(text); it.screen?.show(it) }
             "keep" -> {
-                elements.values.removeAll { it.get() == null }
+                // Now and then: in a debug build every element is kept.
+                if (elements.size % 500 == 0) elements.values.removeAll { it.get() == null }
                 elements[number.toLong()] = WeakReference(view)
             }
             "pop" -> activeStack?.pop()

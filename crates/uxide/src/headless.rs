@@ -1623,6 +1623,7 @@ macro_rules! container_of {
 }
 
 fn mount(node: &Node) -> Mounted {
+    let _inside = crate::inspect::enter(node);
     let mounted = mount_element(node);
     match node.frame() {
         Some(frame) if frame.label.is_some() || frame.selected.is_some() => Mounted::Named {

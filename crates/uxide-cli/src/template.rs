@@ -111,6 +111,7 @@ pub mod modules {
         "UxideExports.swift",
         "UxideFiles.swift",
         "UxideGuardedSecrets.swift",
+        "UxideInspecting.swift",
         "UxideNotifications.swift",
         "UxidePhotos.swift",
         "UxidePicking.swift",
@@ -131,6 +132,7 @@ pub mod modules {
         "Exports.kt",
         "Files.kt",
         "GuardedSecrets.kt",
+        "Inspecting.kt",
         "Notifications.kt",
         "Photos.kt",
         "Picking.kt",
@@ -214,6 +216,7 @@ pub mod modules {
         "dates.js",
         "exports.js",
         "files.js",
+        "inspecting.js",
         "photos.js",
         "picking.js",
         "secrets.js",
@@ -253,7 +256,8 @@ pub mod modules {
     pub fn left_out(all: &'static [Source], used: &[Source]) -> Option<String> {
         let name = |file: &str| {
             let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
-            (!["picking", "testing"].contains(&name.as_str()) && !name.starts_with("access")).then_some(name)
+            (!["picking", "testing", "inspecting"].contains(&name.as_str()) && !name.starts_with("access"))
+                .then_some(name)
         };
         let names: Vec<_> =
             all.iter().filter(|source| !used.contains(source)).filter_map(|(file, _)| name(file)).collect();

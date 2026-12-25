@@ -22,6 +22,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `--hot` | iOS simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
 | `--device <name>` | iOS | The simulator to use; a running one by default |
 | `--device <serial>` | Android | The device to use, by its serial in `adb devices`. Needed when several are connected: one of them may be a phone with the released app. |
+| `--inspect` | all | Shows the elements and signals of the running app, and what has changed why, [in your browser](../guide/inspector.md) |
 | `--env NAME=value` | all | What `uxide::env("NAME")` returns in the app. May be repeated |
 | `--phone` | web | Also serves the app to other devices in your network, and shows a QR code that opens it on a phone |
 | `--port <number>` | web | The local port; 9000 by default |

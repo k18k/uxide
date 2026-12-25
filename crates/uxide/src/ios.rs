@@ -3324,6 +3324,7 @@ fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIV
 
 /// Creates the native view for one element and, recursively, its children.
 fn build(node: &Node, mtm: MainThreadMarker) -> Rc<Item> {
+    let _inside = crate::inspect::enter(node);
     let view = build_element(node, mtm);
     let mut wish =
         Wish { keeps_height: matches!(node, Node::Text(_) | Node::Switch(_) | Node::Spinner(_)), ..Wish::default() };

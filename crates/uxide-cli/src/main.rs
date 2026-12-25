@@ -4,6 +4,7 @@
 mod android;
 mod doctor;
 mod icons;
+mod inspector;
 mod ios;
 mod new;
 mod project;
@@ -52,6 +53,8 @@ Usage: uxide <command>
                   QR code that opens it on a phone
 
   With every `run`:
+        --inspect  show the elements and signals of the running app, and what
+                  has changed why, on a page in your browser
         --env <NAME>=<value>   what `uxide::env(NAME)` returns in the app;
                   may be repeated, and `[run.env]` in uxide.toml does the same
 
@@ -107,7 +110,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         });
     }
     let mut words = Vec::new();
-    let (mut watch, mut hot, mut open, mut phone) = (false, false, true, false);
+    let (mut watch, mut hot, mut open, mut phone, mut inspect) = (false, false, true, false, false);
     let mut env = BTreeMap::new();
     let mut device = None;
     let mut only = None;
@@ -119,6 +122,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--hot" => hot = true,
             "--no-open" => open = false,
             "--phone" => phone = true,
+            "--inspect" => inspect = true,
             "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
             "--env" => {
                 let pair = rest.next().and_then(|pair| pair.split_once('='));
@@ -151,8 +155,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
     }
 
-    let options = Together { watch, hot, open, phone, port, device: device.as_deref(), env: env.clone() };
-    let _ = project::ENV.set(env);
+    let options = Together { watch, hot, open, phone, inspect, port, device: device.as_deref(), env: env.clone() };
 
     if let [command @ ("run" | "test"), platforms @ ..] = words.as_slice()
         && (platforms.len() > 1 || platforms == ["all"] || (*command == "test" && !platforms.is_empty()))
@@ -165,16 +168,25 @@ fn run(arguments: &[String]) -> Result<(), String> {
             platforms
         };
         if *command == "test" {
+            let _ = project::ENV.set(env);
             return test::run(platforms, only.as_deref(), device.as_deref());
         }
         return run_together(platforms, &options);
     }
 
+    let inspect = inspect && words.first() == Some(&"run");
+    if inspect {
+        let port = inspector::start(open)?;
+        env.insert("UXIDE_INSPECT".to_string(), format!("http://localhost:{port}{}", inspector::place()));
+        let _ = project::INSPECT.set(port);
+    }
+    let _ = project::ENV.set(env);
+
     match words.as_slice() {
         ["new", folder] => new::run(folder),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
-        ["run", "ios"] => ios::run(device.as_deref(), watch),
-        ["run", "android"] => android::run(device.as_deref(), watch),
+        ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(inspect)),
+        ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "web"] => web::run(watch, port, open, phone),
         ["build", "ios"] => ios::build(),
         ["build", "android"] => android::build(),
@@ -191,6 +203,16 @@ fn run(arguments: &[String]) -> Result<(), String> {
             Ok(())
         }
         _ => Err(format!("unknown command `{}`\n\n{USAGE}", words.join(" "))),
+    }
+}
+
+/// Keeps the inspector's page going after the app has started.
+fn stay(inspect: bool) {
+    if inspect {
+        println!("Press Ctrl-C to stop the inspector.");
+        loop {
+            std::thread::park();
+        }
     }
 }
 
@@ -231,6 +253,7 @@ struct Together<'a> {
     hot: bool,
     open: bool,
     phone: bool,
+    inspect: bool,
     port: u16,
     device: Option<&'a str>,
     env: BTreeMap<String, String>,
@@ -239,7 +262,7 @@ struct Together<'a> {
 /// Runs several platforms at once: one copy of this command per platform,
 /// with every line of their output marked with the platform's name.
 fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
-    let Together { watch, hot, open, phone, port, device, ref env } = *options;
+    let Together { watch, hot, open, phone, inspect, port, device, ref env } = *options;
     if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web"].contains(platform)) {
         return Err(format!("unknown platform `{unknown}`: choose from ios, android, web"));
     }
@@ -252,6 +275,9 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
         command.args(["run", platform]);
         for (name, value) in env {
             command.args(["--env", &format!("{name}={value}")]);
+        }
+        if inspect {
+            command.arg("--inspect");
         }
         if util::VERBOSE.load(Ordering::Relaxed) {
             command.arg("--verbose");

@@ -168,7 +168,7 @@ fn listen(listener: TcpListener, device: Shared, reports: Sender<Value>) {
 }
 
 /// Reads a request: the first line with the headers, and the body.
-fn read(connection: &mut TcpStream) -> Option<(String, Vec<u8>)> {
+pub fn read(connection: &mut TcpStream) -> Option<(String, Vec<u8>)> {
     let mut bytes = Vec::new();
     let mut part = [0_u8; 8192];
     loop {
