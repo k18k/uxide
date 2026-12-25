@@ -3551,6 +3551,8 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 // A UITextView has no placeholder of its own.
                 let hint = UILabel::new(mtm);
                 hint.setText(Some(&text(&input.placeholder)));
+                // The field reads it; the hint is only for the eye.
+                field.setAccessibilityLabel(Some(&text(&input.placeholder)), mtm);
                 // SAFETY: the color is a valid, non-null UIColor.
                 unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
                 hint.setIsAccessibilityElement(false, mtm);

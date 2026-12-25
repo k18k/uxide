@@ -10,6 +10,8 @@ The [`uxide` skill](https://github.com/k18k/uxide/blob/main/skills/uxide/SKILL.m
 npx skills add k18k/uxide
 ```
 
+A second one, `uxide-from-expo`, is for [moving an Expo app](expo.md).
+
 ## AGENTS.md
 
 `uxide new` writes an `AGENTS.md` that points to the skill and to this documentation. In an app without one, add this:

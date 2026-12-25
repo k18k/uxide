@@ -144,7 +144,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     });
     if let Some(scheme) = &config.app.scheme {
         let mut kind = toml::Table::new();
-        kind.insert("CFBundleURLName".into(), config.app.id.clone().into());
+        kind.insert("CFBundleURLName".into(), config.ios_id().into());
         kind.insert("CFBundleURLSchemes".into(), vec![scheme.clone()].into());
         let kinds = entries.entry("CFBundleURLTypes".to_string()).or_insert_with(|| toml::Value::Array(Vec::new()));
         if let toml::Value::Array(kinds) = kinds {
@@ -177,7 +177,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 
     let mut values = Values::new();
     values.insert("name", config.app.name.replace('"', "\\\""));
-    values.insert("id", config.app.id.clone());
+    values.insert("id", config.ios_id().to_string());
     values.insert("version", config.app.version.clone());
     values.insert("build", config.app.build.to_string());
     values.insert("ios_deployment_target", config.ios.deployment_target.clone());
@@ -319,7 +319,7 @@ fn launch(project: &Project, simulator: &Simulator, hot_file: Option<&Path>) -> 
     let app = derived(project).join("Build/Products/Debug-iphonesimulator/App.app");
     output(Command::new("xcrun").args(["simctl", "install", &simulator.udid]).arg(&app))?;
     let mut start = Command::new("xcrun");
-    start.args(["simctl", "launch", "--terminate-running-process", &simulator.udid, &project.config.app.id]);
+    start.args(["simctl", "launch", "--terminate-running-process", &simulator.udid, project.config.ios_id()]);
     // simctl passes variables with this prefix on to the app.
     for (name, value) in project.env() {
         start.env(format!("SIMCTL_CHILD_{name}"), value);

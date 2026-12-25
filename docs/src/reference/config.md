@@ -73,6 +73,7 @@ head = '<meta name="description" content="…">'
 
 | Key | Default | |
 |---|---|---|
+| `id` | that of `[app]` | Another bundle id, for an app that is in the App Store already |
 | `deployment_target` | `"18.0"` | The oldest iOS version the app runs on |
 | `team` | | Your Apple developer team id, needed for a device or a store |
 | `[ios.info]` | | Extra `Info.plist` entries, such as permission texts |
@@ -112,6 +113,7 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 
 | Key | Default | |
 |---|---|---|
+| `id` | that of `[app]` | Another application id, for an app that is in Google Play already |
 | `min_sdk` | `26` | The oldest Android version, as an API level |
 | `permissions` | none | Permissions for the manifest |
 | `dependencies` | none | Extra Gradle dependencies |

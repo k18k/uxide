@@ -903,22 +903,33 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
         return (Vec::new(), TokenStream2::new(), TokenStream2::new());
     };
     let path = path.to_string_lossy();
-    let value = |key: &str, usual: &str| value_in(&source, key).unwrap_or_else(|| usual.to_string());
+    let value = |key: &str, usual: &str| value_in(&source, "app", key).unwrap_or_else(|| usual.to_string());
     let (name, id, version) = (value("name", ""), value("id", ""), value("version", "1.0.0"));
     let build = value("build", "1").parse::<u32>().unwrap_or(1);
+    let id_of = |platform: &str| value_in(&source, platform, "id").unwrap_or_else(|| id.clone());
+    let (ios_id, android_id) = (id_of("ios"), id_of("android"));
     (
         languages_in(&source),
-        quote!(::uxide::set_app(#name, #id, #version, #build);),
+        quote! {
+            let id = if cfg!(target_os = "ios") {
+                #ios_id
+            } else if cfg!(target_os = "android") {
+                #android_id
+            } else {
+                #id
+            };
+            ::uxide::set_app(#name, id, #version, #build);
+        },
         quote!(
             const _: &[u8] = ::core::include_bytes!(#path);
         ),
     )
 }
 
-/// A single value in the section `[app]`, without its quotes.
-fn value_in(source: &str, key: &str) -> Option<String> {
-    let app = source.split_once("[app]")?.1;
-    let mut lines = app.lines().take_while(|line| !line.trim_start().starts_with('['));
+/// A single value in a section, without its quotes.
+fn value_in(source: &str, section: &str, key: &str) -> Option<String> {
+    let values = source.split_once(&format!("[{section}]"))?.1;
+    let mut lines = values.lines().take_while(|line| !line.trim_start().starts_with('['));
     let value = lines.find_map(|line| line.split_once('=').filter(|(own, _)| own.trim() == key))?.1.trim();
     match value.chars().next()? {
         // Up to the same quote: a comment may follow.
@@ -1178,9 +1189,9 @@ mod tests {
     #[test]
     fn a_value_is_found_without_its_quotes_and_comment() {
         let source = "[app]\nname = \"It's # one\" # the name\nbuild = 12 # raised\n[run]\nid = \"no\"\n";
-        assert_eq!(value_in(source, "name").as_deref(), Some("It's # one"));
-        assert_eq!(value_in(source, "build").as_deref(), Some("12"));
-        assert_eq!(value_in(source, "id"), None);
+        assert_eq!(value_in(source, "app", "name").as_deref(), Some("It's # one"));
+        assert_eq!(value_in(source, "app", "build").as_deref(), Some("12"));
+        assert_eq!(value_in(source, "app", "id"), None);
     }
 
     #[test]

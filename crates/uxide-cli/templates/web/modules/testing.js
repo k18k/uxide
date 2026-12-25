@@ -70,7 +70,9 @@ uxide.modules.UxideTesting = {
     if (what === "press") await new Promise((done) => setTimeout(done, 900));
     target.dispatchEvent(new PointerEvent("pointerup", at));
     target.closest("input, textarea, select, button, a, [tabindex]")?.focus();
-    target.click();
+    // A drawing has no `click()`.
+    if (target.click) target.click();
+    else target.dispatchEvent(new MouseEvent("click", at));
   },
 
   failed({ message }) {

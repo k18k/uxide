@@ -67,6 +67,7 @@ cd my-app && uxide run web --watch
 **[k18k.github.io/uxide](https://k18k.github.io/uxide/)**
 
 - [Get started](https://k18k.github.io/uxide/start.html): install, create an app, change it, test it
+- [Tutorial](https://k18k.github.io/uxide/tutorial/index.html): a shopping list, from an empty folder to your phone. You know [React](https://k18k.github.io/uxide/guide/react.html), or have an [Expo app](https://k18k.github.io/uxide/guide/expo.html)?
 - [Guide](https://k18k.github.io/uxide/guide/components.html): components, state, layout, screens, server data, shipping
 - [Reference](https://k18k.github.io/uxide/reference/elements.html): every element, `uxide.toml`, the `uxide` command, the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html)
 - [Examples](https://github.com/k18k/uxide/tree/main/examples): complete apps

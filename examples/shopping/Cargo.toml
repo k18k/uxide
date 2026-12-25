@@ -1,0 +1,32 @@
+[package]
+name = "shopping"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+uxide = { path = "../../crates/uxide" }
+serde = { version = "1", features = ["derive"] }
+
+# The app after each chapter of the tutorial, with the tests of that chapter.
+# The last one is src/lib.rs.
+[[test]]
+name = "chapter1"
+path = "chapters/1.rs"
+
+[[test]]
+name = "chapter2"
+path = "chapters/2.rs"
+
+[[test]]
+name = "chapter3"
+path = "chapters/3.rs"
+
+[[test]]
+name = "chapter4"
+path = "chapters/4.rs"
+
+[[test]]
+name = "chapter5"
+path = "chapters/5.rs"

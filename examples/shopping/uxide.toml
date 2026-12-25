@@ -1,0 +1,9 @@
+[app]
+name = "Shopping"
+id = "com.example.shopping"
+version = "1.0.0"
+build = 1
+
+[web]
+# Designed for a phone; centered in a wider window.
+max_width = 640

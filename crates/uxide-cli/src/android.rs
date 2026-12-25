@@ -125,7 +125,7 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     let icon = icons::load(project)?;
 
     let mut values = Values::new();
-    values.insert("id", config.app.id.clone());
+    values.insert("id", config.android_id().to_string());
     values.insert("version", config.app.version.clone());
     values.insert("build", config.app.build.to_string());
     values.insert("name_xml", xml(&config.app.name).replace('\'', "\\'"));
@@ -519,7 +519,7 @@ impl Target {
         if !self.package(project, true)? {
             return Ok(false);
         }
-        let id = &project.config.app.id;
+        let id = project.config.android_id();
         // What an earlier `--hot` has left there.
         let _ = output(self.adb().args(["shell", "run-as", id, "rm", "-rf", "files/uxide-hot"]));
         self.launch(id, &project.env()).map(|()| true)
@@ -528,7 +528,7 @@ impl Target {
     /// Hands new code to the running app. Returns whether it worked.
     fn reload(&self, project: &Project, generation: usize) -> Result<bool, String> {
         let Some((library, _)) = compile_hot(project, &self.tools, false)? else { return Ok(false) };
-        let id = &project.config.app.id;
+        let id = project.config.android_id();
         // Without the lines of the code it is a tenth of the size.
         let small = library.with_extension("small.so");
         output(Command::new(self.tools.join("llvm-strip")).arg("--strip-debug").arg("-o").arg(&small).arg(&library))?;
@@ -570,7 +570,7 @@ fn build_and_launch(project: &Project, target: &Target) {
     println!("Building…");
     let result = target.install(project).and_then(|built| {
         if built {
-            target.launch(&project.config.app.id, &project.env())?;
+            target.launch(project.config.android_id(), &project.env())?;
         }
         Ok(built)
     });

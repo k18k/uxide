@@ -210,6 +210,8 @@ mod documentation {
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
         Languages: "docs/src/guide/languages.md",
+        React: "docs/src/guide/react.md",
+        Expo: "docs/src/guide/expo.md",
         Database: "docs/src/guide/database.md",
         Accessibility: "docs/src/guide/accessibility.md",
         Native: "docs/src/guide/native.md",

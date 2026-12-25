@@ -3,6 +3,16 @@
 [Introduction](index.md)
 
 - [Get started](start.md)
+- [Tutorial: a shopping list](tutorial/index.md)
+  - [A first screen](tutorial/1-first-screen.md)
+  - [A list that changes](tutorial/2-list.md)
+  - [Tick things off](tutorial/3-tick-off.md)
+  - [A list that stays](tutorial/4-storage.md)
+  - [A second screen](tutorial/5-second-screen.md)
+  - [Make it look like yours](tutorial/6-look.md)
+  - [On your phone](tutorial/7-phone.md)
+- [Coming from React](guide/react.md)
+- [Moving an Expo app](guide/expo.md)
 
 # Guide
 

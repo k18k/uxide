@@ -126,6 +126,8 @@ pub enum Orientation {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ios {
+    /// The bundle id, if it is not `app.id`: for an app that is in the store.
+    pub id: Option<String>,
     #[serde(default = "default_ios_target")]
     pub deployment_target: String,
     /// The Apple developer team id, needed to run on a device or to ship.
@@ -183,6 +185,8 @@ pub struct Xcframework {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Android {
+    /// The application id, if it is not `app.id`: for an app that is in the store.
+    pub id: Option<String>,
     #[serde(default = "default_min_sdk")]
     pub min_sdk: u32,
     /// Permissions for the manifest, like `android.permission.CAMERA`.
@@ -251,6 +255,7 @@ fn default_min_sdk() -> u32 {
 impl Default for Ios {
     fn default() -> Self {
         Ios {
+            id: None,
             deployment_target: default_ios_target(),
             team: None,
             info: BTreeMap::new(),
@@ -266,6 +271,7 @@ impl Default for Ios {
 impl Default for Android {
     fn default() -> Self {
         Android {
+            id: None,
             min_sdk: default_min_sdk(),
             permissions: Vec::new(),
             dependencies: Vec::new(),
@@ -429,7 +435,8 @@ impl Project {
     /// not touch the app that may be on the device already.
     pub fn with_tests(mut self) -> Project {
         self.is_test = true;
-        self.config.app.id.push_str(".uxidetest");
+        let ids = [Some(&mut self.config.app.id), self.config.ios.id.as_mut(), self.config.android.id.as_mut()];
+        ids.into_iter().flatten().for_each(|id| id.push_str(".uxidetest"));
         self.config.app.name.push_str(" (test)");
         self
     }
@@ -603,15 +610,34 @@ fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &
 }
 
 impl Config {
+    /// What the App Store knows the app by.
+    pub fn ios_id(&self) -> &str {
+        self.ios.id.as_deref().unwrap_or(&self.app.id)
+    }
+
+    /// What Google Play knows the app by.
+    pub fn android_id(&self) -> &str {
+        self.android.id.as_deref().unwrap_or(&self.app.id)
+    }
+
     fn check(&self) -> Result<(), String> {
-        let id = &self.app.id;
+        // Apple allows a `-` too, as in the ids of some older apps.
+        if let Some(id) = &self.ios.id
+            && !(id.contains('.') && id.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)))
+        {
+            return Err(format!("uxide.toml: `ios.id = \"{id}\"` is not a valid id, like `com.example.notes`."));
+        }
+        let (key, id) = match &self.android.id {
+            Some(id) => ("android.id", id),
+            None => ("app.id", &self.app.id),
+        };
         let valid_part = |part: &str| {
             part.chars().next().is_some_and(|first| first.is_ascii_alphabetic())
                 && part.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         };
         if id.split('.').count() < 2 || !id.split('.').all(valid_part) {
             return Err(format!(
-                "uxide.toml: `app.id = \"{id}\"` is not a valid id. Use at least two parts of letters, digits and \
+                "uxide.toml: `{key} = \"{id}\"` is not a valid id. Use at least two parts of letters, digits and \
                  underscores, each starting with a letter, like `com.example.notes`."
             ));
         }

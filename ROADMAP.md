@@ -111,7 +111,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
 - [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why
 - [x] Completion and documentation inside `ux!` in the editor, also in half-written code, and `uxide fmt`
-- [ ] Tutorial
+- [x] A tutorial from an empty folder to a phone, a guide for people who know React, and one for moving an Expo app
 
 ### Production
 

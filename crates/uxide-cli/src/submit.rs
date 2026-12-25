@@ -64,7 +64,7 @@ fn google(project: &Project, track: &str) -> Result<(), String> {
     let answer = curl("POST", tokens, None, "application/x-www-form-urlencoded", Body::Text(&form))?;
     let token = answer["access_token"].as_str().ok_or("Google gave no access")?;
 
-    let id = &project.config.app.id;
+    let id = project.config.android_id();
     let edits = format!("{api}/androidpublisher/v3/applications/{id}/edits");
     let send = |method: &str, url: &str, body: Value| {
         curl(method, url, Some(token), "application/json", Body::Text(&body.to_string()))

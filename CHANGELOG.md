@@ -27,6 +27,7 @@ New:
 - `t!("cart.items", count: 3)` for texts in several languages, from files in `texts/`. A forgotten translation or plural form stops the build. `Plural::of` works without files.
 - `format::{number, currency, compact, percent, date, time, …}` write as the user is used to: `12 345,67 zł`, `25 gru 2026`.
 - An app in Arabic or Hebrew is laid out from right to left also when the phone is in another language. `Headless::mount_in` tests it.
+- `id` under `[ios]` and `[android]` in `uxide.toml`, for an app that is in the stores with two ids.
 - `uxide run android --hot`: hot reload on Android, on emulators and phones. On both platforms pushed screens with an address open again, with what was typed into them.
 - Editors complete properties, values, elements and your own components inside `ux!` while the code is half written. Every property has a documentation.
 - `uxide fmt` formats the inside of `ux!` too, also when an editor saves a file.
@@ -60,10 +61,13 @@ New:
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
 - Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
 - The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.
+- Documentation: a tutorial, "Coming from React", and "Moving an Expo app" with a skill for coding agents.
 
 Fixed:
 
 - Web: a `WebView` with `media` and a page of the app gets the camera and the microphone in Chromium.
+- iOS: VoiceOver reads the placeholder of a `TextInput` with `multiline`, and `uxide test` finds it by that name.
+- `uxide test web` can tap an `Icon`. Such a test never ended.
 - `env`, `locale` and others work in `main`, before `launch`. On iOS and the web the app did not start.
 - `uxide run` and `uxide build` show what cargo is compiling, on every platform. `--verbose` shows the rest.
 - iOS and Android place the children of containers by the same rules as a browser now. On iOS a column of texts in a `Row` is as wide as its longest text and its texts wrap, and a low child no longer cuts off a high one beside it. On Android a text after a long one in a `Row` is shown.

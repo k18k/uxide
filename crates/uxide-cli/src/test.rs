@@ -269,7 +269,14 @@ impl Simulator {
             touch.stdout(Stdio::null()).stderr(Stdio::null());
         }
         let touch = touch.spawn().map_err(|error| format!("could not run xcodebuild: {error}"))?;
-        Ok(Simulator { udid: simulator.udid, id: project.config.app.id.clone(), mailbox, pictures, orders: 0, touch })
+        Ok(Simulator {
+            udid: simulator.udid,
+            id: project.config.ios_id().to_string(),
+            mailbox,
+            pictures,
+            orders: 0,
+            touch,
+        })
     }
 
     fn order(&mut self, order: &Value) -> Result<(), String> {
@@ -333,7 +340,7 @@ impl Android {
         if !target.install(project)? {
             return Err("the build failed".to_string());
         }
-        Ok(Android { id: project.config.app.id.clone(), target, pictures, port: Mutex::new(None) })
+        Ok(Android { id: project.config.android_id().to_string(), target, pictures, port: Mutex::new(None) })
     }
 
     fn input(&self, arguments: &[&str]) -> Result<(), String> {
