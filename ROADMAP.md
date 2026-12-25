@@ -54,6 +54,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 - [x] `View`, `Row`, `ScrollView`, `Layers`, `Text`, `Button`, `Switch`, `Spinner`
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
+- [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts. No gradients and no pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
 - [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`. No cache of its own.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.

@@ -16,6 +16,7 @@ use std::rc::Rc;
 
 use serde::Serialize;
 
+use crate::canvas::{Point, Shape, Size};
 use crate::context::Context;
 use crate::reactive::{Scope, Signal, effect, untrack};
 
@@ -32,6 +33,7 @@ pub enum Node {
     Switch(Switch),
     Spinner(Spinner),
     Icon(Icon),
+    Canvas(Canvas),
     List(List),
     Tabs(Tabs),
     Tab(Tab),
@@ -61,6 +63,7 @@ impl Node {
             Node::Switch(_) => "Switch",
             Node::Spinner(_) => "Spinner",
             Node::Icon(_) => "Icon",
+            Node::Canvas(_) => "Canvas",
             Node::List(_) => "List",
             Node::Tabs(_) => "Tabs",
             Node::Tab(_) => "Tab",
@@ -85,6 +88,7 @@ impl Node {
             Node::Switch(element) => &element.frame,
             Node::Spinner(element) => &element.frame,
             Node::Icon(element) => &element.frame,
+            Node::Canvas(element) => &element.frame,
             Node::List(element) => &element.frame,
             Node::Native(element) => &element.frame,
             Node::Tabs(_) | Node::Tab(_) | Node::Stack(_) | Node::Fragment(_) | Node::Dynamic(_) | Node::Keyed(_) => {
@@ -1247,6 +1251,89 @@ impl Icon {
 impl IntoView for Icon {
     fn into_view(self) -> Node {
         Node::Icon(self)
+    }
+}
+
+/// A drawing of your own, such as a chart. `shapes` gets the size of the
+/// canvas and runs again when that or a signal it reads changes.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Bars(values: Signal<Vec<f64>>) -> impl IntoView {
+///     ux! {
+///         Canvas {
+///             height: 120,
+///             label: "Sales in 2026",
+///             shapes: move |size: Size| {
+///                 let step = size.width / values.with(Vec::len) as f64;
+///                 values.get().iter().enumerate()
+///                     .map(|(index, value)| Shape::bar(index as f64 * step, size.height - value, step - 4.0, *value))
+///                     .collect()
+///             },
+///         }
+///     }
+/// }
+/// # let app = uxide::headless::Headless::mount(|| ux! { Bars { values: signal(vec![20.0, 80.0]) } });
+/// # assert_eq!(app.shapes("Sales in 2026").len(), 2);
+/// ```
+#[derive(Default, Clone)]
+pub struct Canvas {
+    pub shapes: Option<Rc<dyn Fn(Size) -> Vec<Shape>>>,
+    pub on_hold: Option<Rc<dyn Fn(Option<Point>)>>,
+    pub frame: Frame,
+}
+
+impl Canvas {
+    /// The height of a canvas that has neither a `height` nor `grow`.
+    pub const HEIGHT: f64 = 200.0;
+
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// What to draw on a canvas of this size.
+    pub fn shapes(mut self, shapes: impl Fn(Size) -> Vec<Shape> + 'static) -> Self {
+        self.shapes = Some(Rc::new(shapes));
+        self
+    }
+
+    pub fn shapes_with(self, shapes: impl Fn() -> Vec<Shape> + 'static) -> Self {
+        self.shapes(move |_| shapes())
+    }
+
+    /// Runs while a finger rests on the canvas and moves over it, with its
+    /// place, and with `None` when it leaves. A quick swipe still scrolls.
+    pub fn on_hold(mut self, handler: impl Fn(Option<Point>) + 'static) -> Self {
+        self.on_hold = Some(Rc::new(handler));
+        self
+    }
+
+    /// Keeps `show` in sync with the shapes for the canvas's size. For
+    /// backends, which set `size` when the platform has measured the view.
+    pub fn bind(&self, size: Signal<Size>, show: impl Fn(Vec<Shape>) + 'static) {
+        let shapes = self.shapes.clone();
+        effect(move || {
+            let size = size.get();
+            if let Some(shapes) = &shapes
+                && size.width > 0.0
+                && size.height > 0.0
+            {
+                show(shapes(size));
+            }
+        });
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Canvas {
+    fn into_view(mut self) -> Node {
+        if self.frame.height.is_none() && self.frame.grow == 0.0 {
+            self.frame.height = Some(Canvas::HEIGHT);
+        }
+        Node::Canvas(self)
     }
 }
 

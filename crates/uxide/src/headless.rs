@@ -14,6 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
+use crate::canvas::{Point, Shape, Size};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
@@ -101,6 +102,10 @@ enum Mounted {
         content: Box<Mounted>,
     },
     Icon(String),
+    Canvas {
+        shapes: Rc<RefCell<Vec<Shape>>>,
+        on_hold: Option<Rc<dyn Fn(Option<Point>)>>,
+    },
     /// A custom native element, by name.
     Native {
         name: String,
@@ -558,6 +563,34 @@ impl Headless {
         }
     }
 
+    /// What the `Canvas` with this label draws; empty without one. It is as
+    /// wide as the window unless it has a `width`.
+    pub fn shapes(&self, label: &str) -> Vec<Shape> {
+        let mut found = Vec::new();
+        self.visit(&mut |node| {
+            if let Some(Mounted::Canvas { shapes, .. }) = node.named(label) {
+                found.clone_from(&shapes.borrow());
+            }
+        });
+        found
+    }
+
+    /// Rests a finger on the `Canvas` with this label, or lifts it with
+    /// `None`.
+    pub fn hold(&self, label: &str, place: Option<(f64, f64)>) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Some(Mounted::Canvas { on_hold: Some(on_hold), .. }) = node.named(label) {
+                handler = Some(on_hold.clone());
+            }
+        });
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            self.fire(|| handler(place.map(Point::from)));
+        }
+        found
+    }
+
     /// What screen readers say for the elements that have a `label`.
     pub fn labels(&self) -> Vec<String> {
         let mut labels = Vec::new();
@@ -857,6 +890,7 @@ impl Mounted {
             | Mounted::Switch(_)
             | Mounted::Image(_)
             | Mounted::Icon(_)
+            | Mounted::Canvas { .. }
             | Mounted::Native { .. }
             | Mounted::Other => {}
         }
@@ -911,6 +945,19 @@ fn mount_element(node: &Node) -> Mounted {
             content: Box::new(container(&tab.children, &None)),
         },
         Node::Icon(icon) => Mounted::Icon(icon.path.clone()),
+        Node::Canvas(canvas) => {
+            let window = crate::window_size();
+            let size = signal(Size {
+                width: canvas.frame.width.unwrap_or(window.width),
+                height: canvas.frame.height.unwrap_or(window.height),
+            });
+            let shapes = Rc::new(RefCell::new(Vec::new()));
+            let target = shapes.clone();
+            canvas.bind(size, move |shapes| {
+                target.replace(shapes);
+            });
+            Mounted::Canvas { shapes, on_hold: canvas.on_hold.clone() }
+        }
         Node::Text(text) => Mounted::Text(Bound::new(&text.content)),
         Node::Button(button) => Mounted::Button {
             label: Bound::new(&button.label),

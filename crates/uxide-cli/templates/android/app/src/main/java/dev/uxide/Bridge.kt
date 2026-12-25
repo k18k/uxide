@@ -11,6 +11,7 @@ import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -50,6 +51,7 @@ import android.widget.ScrollView
 import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -206,6 +208,7 @@ object Bridge {
                 clipToOutline = true
             }
             "icon" -> IconView(context)
+            "canvas" -> CanvasView(context)
             "list" -> ListView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
             "tabs" -> TabsView(context)
             "tab" -> TabPage(context, text ?: "")
@@ -368,6 +371,7 @@ object Bridge {
             "badge" -> (view as TabPage).setBadge(text ?: "")
             "value" -> setValue(view, number)
             "data" -> setData(view, text ?: "null")
+            "shapes" -> (view as CanvasView).show(JSONArray(text))
         }
     }
 
@@ -414,7 +418,7 @@ object Bridge {
     }
 
     /** The typeface for a family (the system's when null or unknown) at a weight. */
-    private fun typeface(family: String?, weight: Int): Typeface {
+    internal fun typeface(family: String?, weight: Int): Typeface {
         val files = family?.let { fonts[it] }
         if (files != null && files.isNotEmpty()) {
             // The file with the closest weight.
@@ -543,6 +547,8 @@ object Bridge {
                 nativeEvent(id, null, position.toDouble())
             }
             "value" -> note(view).valueId = id
+            "size" -> (view as CanvasView).sizeId = id
+            "hold" -> (view as CanvasView).holdId = id
             "imageLoad" -> note(view).loadId = id
             "imageError" -> note(view).errorId = id
             "tab" -> (view as TabsView).onSelect = { position -> nativeEvent(id, null, position.toDouble()) }
@@ -1024,17 +1030,7 @@ internal class IconView(context: Context) : View(context) {
     fun setOutline(data: String, strokeWidth: Double) {
         stroke = strokeWidth.toFloat()
         outline.reset()
-        val parts = data.split(" ").filter { it.isNotEmpty() }
-        var index = 0
-        fun next(): Float = parts[index++].toFloat()
-        while (index < parts.size) {
-            when (parts[index++]) {
-                "M" -> outline.moveTo(next(), next())
-                "L" -> outline.lineTo(next(), next())
-                "C" -> outline.cubicTo(next(), next(), next(), next(), next(), next())
-                "Z" -> outline.close()
-            }
-        }
+        outline.read(data)
         invalidate()
     }
 
@@ -1048,6 +1044,124 @@ internal class IconView(context: Context) : View(context) {
         paint.strokeWidth = stroke
         canvas.drawPath(outline, paint)
         canvas.restore()
+    }
+}
+
+/** Adds an outline written as `M x y L x y C x1 y1 x2 y2 x y Z`. */
+private fun Path.read(data: String) {
+    val parts = data.split(" ").filter { it.isNotEmpty() }
+    var index = 0
+    fun next(): Float = parts[index++].toFloat()
+    while (index < parts.size) {
+        when (parts[index++]) {
+            "M" -> moveTo(next(), next())
+            "L" -> lineTo(next(), next())
+            "C" -> cubicTo(next(), next(), next(), next(), next(), next())
+            "Z" -> close()
+        }
+    }
+}
+
+/** The shapes of Uxide's `Canvas`, in points. */
+internal class CanvasView(context: Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private var steps: List<(Canvas) -> Unit> = emptyList()
+    private var width = 0
+    private var height = 0
+
+    /** What Rust listens to; 0 is nothing. */
+    var sizeId = 0L
+        set(value) { field = value; tellSize() }
+    var holdId = 0L
+
+    fun show(shapes: JSONArray) {
+        steps = (0 until shapes.length()).flatMap { steps(shapes.getJSONObject(it)) }
+        invalidate()
+    }
+
+    /** What to do on the canvas for one shape, with everything prepared. */
+    private fun steps(shape: JSONObject): List<(Canvas) -> Unit> {
+        fun paint(color: String) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = shape.getInt(color)
+            alpha = (shape.getDouble("opacity").coerceIn(0.0, 1.0) * 255).roundToInt()
+        }
+        if (shape.has("text")) {
+            val text = shape.getString("text")
+            val label = paint("fill").apply {
+                val scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, shape.getDouble("size").toFloat(), resources.displayMetrics)
+                textSize = scaled / density
+                typeface = Bridge.typeface(if (shape.isNull("font")) null else shape.getString("font"), shape.getInt("weight"))
+                textAlign = listOf(Paint.Align.LEFT, Paint.Align.CENTER, Paint.Align.RIGHT)[shape.getInt("align")]
+            }
+            val (x, y) = shape.getDouble("x").toFloat() to shape.getDouble("y").toFloat()
+            return listOf { canvas -> canvas.drawText(text, x, y, label) }
+        }
+        val path = Path().apply { read(shape.getString("path")) }
+        val paints = ArrayList<Paint>()
+        if (!shape.isNull("fill")) paints += paint("fill")
+        if (!shape.isNull("stroke")) paints += paint("stroke").apply {
+            style = Paint.Style.STROKE
+            strokeWidth = shape.getDouble("width").toFloat()
+            strokeJoin = Paint.Join.ROUND
+            val dash = shape.getDouble("dash").toFloat()
+            // Round ends would fill the gaps between short dashes.
+            if (dash > 0) pathEffect = DashPathEffect(floatArrayOf(dash, dash), 0f) else strokeCap = Paint.Cap.ROUND
+        }
+        return paints.map { paint -> { canvas: Canvas -> canvas.drawPath(path, paint) } }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.save()
+        canvas.scale(density, density)
+        for (step in steps) step(canvas)
+        canvas.restore()
+    }
+
+    override fun onSizeChanged(newWidth: Int, newHeight: Int, oldWidth: Int, oldHeight: Int) {
+        width = newWidth
+        height = newHeight
+        tellSize()
+    }
+
+    /** Not at once: the app must not change views while they are laid out. */
+    private fun tellSize() {
+        if (sizeId != 0L && width > 0) post { Bridge.nativeEvent(sizeId, "${width / density},${height / density}", 0.0) }
+    }
+
+    // --- A resting finger ---
+
+    private var isHeld = false
+    private var finger = ""
+    private val hold = Runnable {
+        isHeld = true
+        // From now on the finger moves over the canvas instead of scrolling.
+        parent?.requestDisallowInterceptTouchEvent(true)
+        Bridge.nativeEvent(holdId, finger, 0.0)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (holdId == 0L) return super.onTouchEvent(event)
+        finger = "${event.x / density},${event.y / density}"
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> postDelayed(hold, HOLD_TIME)
+            MotionEvent.ACTION_MOVE -> if (isHeld) Bridge.nativeEvent(holdId, finger, 0.0)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(hold)
+                if (isHeld) Bridge.nativeEvent(holdId, null, 0.0)
+                isHeld = false
+            }
+        }
+        return true
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        removeCallbacks(hold)
+    }
+
+    private companion object {
+        /** In milliseconds. Shorter, and a slow start of scrolling would count. */
+        const val HOLD_TIME = 150L
     }
 }
 

@@ -99,6 +99,15 @@ Give it a `width` and a `height`. When a picture needs a header, such as `Author
 
 Built in: `HOME`, `USER`, `USERS`, `SETTINGS`, `SEARCH`, `PLUS`, `MINUS`, `CHECK`, `CLOSE`, `CHEVRON_LEFT`, `CHEVRON_RIGHT`, `CHEVRON_UP`, `CHEVRON_DOWN`, `ARROW_LEFT`, `ARROW_RIGHT`, `MENU`, `MORE`, `CALENDAR`, `CLOCK`, `LIST`, `EDIT`, `TRASH`, `BELL`, `MAIL`, `PHONE`, `LOCK`, `CAMERA`, `IMAGE`, `SHARE`, `STAR`, `HEART`, `INFO`, `ALERT`, `REFRESH`, `EYE`, `LOG_OUT`, `BUILDING`, `FILE`.
 
+## Canvas
+
+[Charts and drawings](../guide/canvas.md), 200 points high unless `height` or `grow` is set.
+
+| Property | Value |
+|---|---|
+| `shapes` | `\|size: Size\| vec![…]`: what to draw; runs again when the size or a signal in it changes |
+| `on_hold` | `\|place: Option<Point>\| …`: a finger rests on the canvas, moves over it, or leaves |
+
 ## Spinner
 
 Shows that something is going on. It has no properties of its own.

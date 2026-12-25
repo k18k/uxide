@@ -76,6 +76,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Switch` | `value` (a `Signal<bool>`) |
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`), `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
+| `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
 | `List` | `count`, `row`, `on_select` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
 | `Stack` | `title`, `hide_header` |

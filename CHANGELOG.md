@@ -4,6 +4,10 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 ## Unreleased
 
+New:
+
+- `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
+
 Fixed:
 
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.

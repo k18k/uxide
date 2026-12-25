@@ -34,27 +34,28 @@ use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolOb
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
-use objc2_core_foundation::{CGAffineTransform, CGPoint, CGSize};
-use objc2_core_graphics::{CGLineCap, CGLineJoin};
+use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
+use objc2_core_graphics::{CGBlendMode, CGLineCap, CGLineJoin};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
     NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber,
     NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
 };
 use objc2_ui_kit::{
-    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSLayoutConstraint, NSMutableParagraphStyle,
-    NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment,
-    UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction,
-    UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents,
-    UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
-    UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
-    UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate, UIGraphicsImageRenderer,
-    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
-    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UINavigationController, UIPasteboard,
-    UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch,
-    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    NSAttributedStringNSStringDrawing, NSDirectionalEdgeInsets, NSFontAttributeName, NSForegroundColorAttributeName,
+    NSIndexPathUIKitAdditions, NSLayoutConstraint, NSMutableParagraphStyle, NSObjectUIAccessibility,
+    NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment, UIAccessibilityContainerType,
+    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
+    UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
+    UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents, UIControlState, UIEvent,
+    UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontWeightBold,
+    UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer,
+    UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
+    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
+    UILabel, UILayoutConstraintAxis, UILongPressGestureRecognizer, UINavigationController, UIPasteboard, UIResponder,
+    UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
+    UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch, UITabBarController,
+    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
     UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
     UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
     UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
@@ -62,6 +63,7 @@ use objc2_ui_kit::{
     UIView, UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
+use crate::canvas::{Mark, Point, Shape, Size};
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
@@ -251,18 +253,7 @@ fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
 /// Draws SVG path data as a tintable image of `size` points.
 fn icon_image(path: &str, size: f64, stroke: f64) -> Retained<UIImage> {
     let scale = size / 24.0;
-    let point = |x: f64, y: f64| CGPoint::new(x * scale, y * scale);
-    let outline = UIBezierPath::bezierPath();
-    for segment in parse_path(path) {
-        match segment {
-            Segment::MoveTo(x, y) => outline.moveToPoint(point(x, y)),
-            Segment::LineTo(x, y) => outline.addLineToPoint(point(x, y)),
-            Segment::CurveTo(x1, y1, x2, y2, x, y) => {
-                outline.addCurveToPoint_controlPoint1_controlPoint2(point(x, y), point(x1, y1), point(x2, y2));
-            }
-            Segment::Close => outline.closePath(),
-        }
-    }
+    let outline = bezier(&parse_path(path), scale);
     outline.setLineWidth(stroke * scale);
     outline.setLineCapStyle(CGLineCap::Round);
     outline.setLineJoinStyle(CGLineJoin::Round);
@@ -431,6 +422,161 @@ impl SizeView {
         let this = Self::alloc(mtm).set_ivars(());
         // SAFETY: `init` is UIView's designated no-argument initializer.
         unsafe { msg_send![super(this), init] }
+    }
+}
+
+/// A finger that rests this long on a canvas moves over it; before that it
+/// scrolls. In seconds.
+const HOLD_TIME: f64 = 0.15;
+
+struct CanvasState {
+    size: Signal<Size>,
+    shapes: RefCell<Vec<Shape>>,
+    on_hold: Option<Rc<dyn Fn(Option<Point>)>>,
+}
+
+define_class!(
+    /// Draws the shapes of a `Canvas` with Core Graphics.
+    // SAFETY: UIView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideCanvasView"]
+    #[ivars = CanvasState]
+    struct CanvasView;
+
+    impl CanvasView {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            let CGSize { width, height } = self.bounds().size;
+            let (size, now) = (self.ivars().size, Size { width, height });
+            // Not now: the app must not change views while they are laid out.
+            Ios { mtm: self.mtm() }.timeout(
+                0,
+                Box::new(move || {
+                    if size.is_alive() && size.get_untracked() != now {
+                        size.set(now);
+                    }
+                }),
+            );
+        }
+
+        #[unsafe(method(drawRect:))]
+        fn draw_rect(&self, _part: CGRect) {
+            for shape in self.ivars().shapes.borrow().iter() {
+                draw(shape);
+            }
+        }
+
+        #[unsafe(method(held:))]
+        fn held(&self, gesture: &UILongPressGestureRecognizer) {
+            let Some(on_hold) = self.ivars().on_hold.clone() else {
+                return;
+            };
+            let CGPoint { x, y } = gesture.locationInView(Some(self));
+            let state = gesture.state();
+            if state == UIGestureRecognizerState::Began || state == UIGestureRecognizerState::Changed {
+                guard(|| on_hold(Some(Point { x, y })));
+            } else {
+                guard(|| on_hold(None));
+            }
+        }
+    }
+);
+
+impl CanvasView {
+    fn new(canvas: &crate::Canvas, mtm: MainThreadMarker) -> Retained<Self> {
+        let state = CanvasState {
+            size: signal(Size::default()),
+            shapes: RefCell::new(Vec::new()),
+            on_hold: canvas.on_hold.clone(),
+        };
+        let this = Self::alloc(mtm).set_ivars(state);
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        // What is not drawn shows what is behind it.
+        this.setOpaque(false);
+        // Drawn again for a new size instead of being stretched.
+        this.setContentMode(UIViewContentMode::Redraw);
+        if canvas.on_hold.is_some() {
+            let hold = UILongPressGestureRecognizer::new(mtm);
+            hold.setMinimumPressDuration(HOLD_TIME);
+            // SAFETY: `held:` takes the gesture; the view outlives its gestures.
+            unsafe { hold.addTarget_action(&this, sel!(held:)) };
+            this.addGestureRecognizer(&hold);
+        }
+        this
+    }
+}
+
+/// An outline as UIKit's path, enlarged by `scale`.
+fn bezier(segments: &[Segment], scale: f64) -> Retained<UIBezierPath> {
+    let point = |x: f64, y: f64| CGPoint::new(x * scale, y * scale);
+    let path = UIBezierPath::bezierPath();
+    for segment in segments {
+        match *segment {
+            Segment::MoveTo(x, y) => path.moveToPoint(point(x, y)),
+            Segment::LineTo(x, y) => path.addLineToPoint(point(x, y)),
+            Segment::CurveTo(x1, y1, x2, y2, x, y) => {
+                path.addCurveToPoint_controlPoint1_controlPoint2(point(x, y), point(x1, y1), point(x2, y2));
+            }
+            Segment::Close => path.closePath(),
+        }
+    }
+    path
+}
+
+/// Draws one shape into the view that is being drawn now. The colors settle
+/// for its appearance, and UIKit draws it again when that changes.
+fn draw(shape: &Shape) {
+    let theme = untrack(theme);
+    match &shape.mark {
+        Mark::Outline { segments, fill, stroke, dash } => {
+            let path = bezier(segments, 1.0);
+            if let Some(color) = fill {
+                ui_color(*color, &theme).setFill();
+                path.fillWithBlendMode_alpha(CGBlendMode::Normal, shape.opacity);
+            }
+            if let Some((width, color)) = stroke {
+                ui_color(*color, &theme).setStroke();
+                path.setLineWidth(*width);
+                path.setLineJoinStyle(CGLineJoin::Round);
+                if *dash > 0.0 {
+                    let pattern: [CGFloat; 2] = [*dash, *dash];
+                    // SAFETY: the pattern has the two numbers it says; UIKit copies them.
+                    unsafe { path.setLineDash_count_phase(pattern.as_ptr(), 2, 0.0) };
+                } else {
+                    path.setLineCapStyle(CGLineCap::Round);
+                }
+                path.strokeWithBlendMode_alpha(CGBlendMode::Normal, shape.opacity);
+            }
+        }
+        Mark::Label { text: content, at, size, weight, color, align } => {
+            let font = font(*size, *weight, theme.font_family());
+            let color = ui_color(*color, &theme).colorWithAlphaComponent(shape.opacity);
+            // SAFETY: the keys are UIKit's constants, each with its value type.
+            let label = unsafe {
+                let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
+                    &[NSFontAttributeName, NSForegroundColorAttributeName],
+                    &[&**font, &**color],
+                );
+                NSAttributedString::initWithString_attributes(
+                    NSAttributedString::alloc(),
+                    &text(content),
+                    Some(&attributes),
+                )
+            };
+            let before = match align {
+                Align::Start | Align::Stretch => 0.0,
+                Align::Center => label.size().width / 2.0,
+                Align::End => label.size().width,
+            };
+            // UIKit places the top of the line, not its baseline.
+            // SAFETY: a plain number of a valid font.
+            let above = unsafe { font.ascender() };
+            label.drawAtPoint(CGPoint::new(at.x - before, at.y - above));
+        }
     }
 }
 
@@ -2171,6 +2317,21 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let color = icon.color.clone().unwrap_or(Prop::Static(Color::Text));
             // SAFETY: the color is a valid, non-null UIColor.
             bind_color(&color, move |color| unsafe { target.setTintColor(Some(color)) });
+            Retained::into_super(native)
+        }
+        Node::Canvas(canvas) => {
+            let native = CanvasView::new(canvas, mtm);
+            let target = native.clone();
+            canvas.bind(native.ivars().size, move |shapes| {
+                target.ivars().shapes.replace(shapes);
+                target.setNeedsDisplay();
+            });
+            let target = native.clone();
+            effect(move || {
+                // Colors and the font are settled while drawing.
+                let _ = (theme(), theme_mode());
+                target.setNeedsDisplay();
+            });
             Retained::into_super(native)
         }
         Node::Image(image) => {

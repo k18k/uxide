@@ -11,6 +11,7 @@
 - [Elements and layout](guide/elements.md)
 - [Screen readers](guide/accessibility.md)
 - [Layers and motion](guide/motion.md)
+- [Charts and drawings](guide/canvas.md)
 - [Conditions and lists](guide/conditions.md)
 - [Screens](guide/navigation.md)
 - [Phones and computers](guide/wide.md)

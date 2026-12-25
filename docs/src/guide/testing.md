@@ -63,6 +63,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
 | `labels()`, `is_selected("Text")` | What [screen readers](accessibility.md) get |
 | `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |
+| `shapes("Label")`, `hold("Label", Some((x, y)))` | What a [`Canvas`](canvas.md) draws; a finger resting on it |
 | `native_calls()`, `native_data("Chart")` | What reached [native code](modules.md#test-it) and native elements |
 | `pending_requests()`, `sent_requests()` | Network |
 | `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |

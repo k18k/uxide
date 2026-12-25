@@ -30,9 +30,11 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::prelude::JsValue;
 use web_sys::{
     Document, Element, Event, EventTarget, HtmlDialogElement, HtmlElement, HtmlInputElement, HtmlTextAreaElement,
-    XmlHttpRequest, XmlHttpRequestResponseType,
+    ResizeObserver, XmlHttpRequest, XmlHttpRequestResponseType,
 };
 
+use crate::canvas::{Mark, Point, Shape, Size};
+use crate::icon::Segment;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
@@ -111,6 +113,8 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-switch:checked::after { transform: translateX(20px); }
 .uxide-image { object-fit: cover; background: var(--surface); display: block; max-width: 100%; }
 .uxide-icon { display: block; flex: 0 0 auto; }
+.uxide-canvas { overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.uxide-canvas svg { display: block; width: 100%; height: 100%; }
 .uxide-spinner { width: 20px; height: 20px; border-radius: 50%; align-self: center; flex: 0 0 auto;
   border: 3px solid var(--separator); border-top-color: var(--accent);
   animation: uxide-spin 0.9s linear infinite; }
@@ -282,6 +286,167 @@ fn icon_svg(path: &str, size: f64, stroke: f64) -> String {
     )
 }
 
+/// Creates an element of a drawing.
+fn svg_element(tag: &str) -> Element {
+    document().create_element_ns(Some("http://www.w3.org/2000/svg"), tag).expect("a valid tag name")
+}
+
+/// One shape of a `Canvas`. The colors are CSS variables, so they follow the
+/// theme and the appearance by themselves.
+fn svg_shape(shape: &Shape) -> Element {
+    let created = match &shape.mark {
+        Mark::Outline { segments, fill, stroke, dash } => {
+            let mut data = String::new();
+            for segment in segments {
+                match segment {
+                    Segment::MoveTo(x, y) => data.push_str(&format!("M{x} {y}")),
+                    Segment::LineTo(x, y) => data.push_str(&format!("L{x} {y}")),
+                    Segment::CurveTo(x1, y1, x2, y2, x, y) => {
+                        data.push_str(&format!("C{x1} {y1} {x2} {y2} {x} {y}"));
+                    }
+                    Segment::Close => data.push('Z'),
+                }
+            }
+            let mut look = format!("fill:{};", fill.map_or("none".into(), css_color));
+            if let Some((width, color)) = stroke {
+                look.push_str(&format!("stroke:{};stroke-width:{width};stroke-linejoin:round;", css_color(*color)));
+                look.push_str(&if *dash > 0.0 {
+                    format!("stroke-dasharray:{dash};")
+                } else {
+                    "stroke-linecap:round;".to_string()
+                });
+            }
+            let path = svg_element("path");
+            let _ = path.set_attribute("d", &data);
+            let _ = path.set_attribute("style", &look);
+            path
+        }
+        Mark::Label { text, at, size, weight, color, align } => {
+            let label = svg_element("text");
+            label.set_text_content(Some(text));
+            let anchor = match align {
+                Align::Start | Align::Stretch => "start",
+                Align::Center => "middle",
+                Align::End => "end",
+            };
+            let look = format!(
+                "fill:{};font-size:{size}px;font-weight:{};text-anchor:{anchor}",
+                css_color(*color),
+                weight.number()
+            );
+            let _ = label.set_attribute("x", &at.x.to_string());
+            let _ = label.set_attribute("y", &at.y.to_string());
+            let _ = label.set_attribute("style", &look);
+            label
+        }
+    };
+    if shape.opacity < 1.0 {
+        let _ = created.set_attribute("opacity", &shape.opacity.to_string());
+    }
+    created
+}
+
+fn canvas(canvas: &crate::Canvas) -> HtmlElement {
+    let native = element("div", "uxide-canvas");
+    let drawing = svg_element("svg");
+    // Without a `label` there is nothing to say; the texts alone make no sense.
+    let _ = drawing.set_attribute("aria-hidden", "true");
+    let _ = native.append_child(&drawing);
+
+    let size = signal(Size::default());
+    let measured = native.clone();
+    let on_size = Closure::<dyn FnMut()>::new(move || {
+        let now = Size { width: measured.client_width().into(), height: measured.client_height().into() };
+        if size.is_alive() && size.get_untracked() != now {
+            size.set(now);
+        }
+    });
+    if let Ok(observer) = ResizeObserver::new(on_size.as_ref().unchecked_ref()) {
+        observer.observe(&native);
+        on_cleanup(move || {
+            observer.disconnect();
+            drop(on_size);
+        });
+    }
+    canvas.bind(size, move |shapes| {
+        drawing.set_text_content(None);
+        for shape in &shapes {
+            let _ = drawing.append_child(&svg_shape(shape));
+        }
+    });
+    if let Some(on_hold) = canvas.on_hold.clone() {
+        listen_to_hold(&native, on_hold);
+    }
+    native
+}
+
+/// Tells where a finger or the mouse is after it has rested on an element for
+/// a moment. Until then a swipe scrolls the page.
+fn listen_to_hold(native: &HtmlElement, on_hold: Rc<dyn Fn(Option<Point>)>) {
+    const HOLD_TIME: u32 = 150;
+    style(native, "touch-action", "pan-y");
+    // The place, the number of the touch, and whether it has rested.
+    let place = Rc::new(Cell::new(Point::default()));
+    let touch = Rc::new(Cell::new(0_u32));
+    let held = Rc::new(Cell::new(false));
+    let find = {
+        let native = native.clone();
+        move |event: &Event| {
+            let area = native.get_bounding_client_rect();
+            let read = |name| property(event, name).as_f64().unwrap_or_default();
+            Point { x: read("clientX") - area.left(), y: read("clientY") - area.top() }
+        }
+    };
+    {
+        let (find, place, touch, held, on_hold) =
+            (find.clone(), place.clone(), touch.clone(), held.clone(), on_hold.clone());
+        let native = native.clone();
+        listen(&native.clone(), "pointerdown", move |event| {
+            place.set(find(&event));
+            touch.set(touch.get() + 1);
+            // The finger may leave the element without letting go.
+            if let Some(pointer) = property(&event, "pointerId").as_f64() {
+                let _ = native.set_pointer_capture(pointer as i32);
+            }
+            let (mine, touch, held) = (touch.get(), touch.clone(), held.clone());
+            let (place, on_hold) = (place.clone(), on_hold.clone());
+            crate::after(HOLD_TIME, move || {
+                if touch.get() == mine {
+                    held.set(true);
+                    on_hold(Some(place.get()));
+                }
+            });
+        });
+    }
+    {
+        let (held, on_hold) = (held.clone(), on_hold.clone());
+        listen(native, "pointermove", move |event| {
+            place.set(find(&event));
+            if held.get() {
+                on_hold(Some(place.get()));
+            }
+        });
+    }
+    {
+        let held = held.clone();
+        // Keeps the page still while the finger moves over the drawing.
+        listen(native, "touchmove", move |event| {
+            if held.get() {
+                event.prevent_default();
+            }
+        });
+    }
+    for end in ["pointerup", "pointercancel"] {
+        let (touch, held, on_hold) = (touch.clone(), held.clone(), on_hold.clone());
+        listen(native, end, move |_| {
+            touch.set(touch.get() + 1);
+            if held.replace(false) {
+                on_hold(None);
+            }
+        });
+    }
+}
+
 /// How long an element takes to appear, unless it says otherwise.
 const APPEAR_TIME: f64 = 250.0;
 
@@ -334,7 +499,10 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
         && ["DIV", "SPAN"].contains(&element.tag_name().as_str())
         && !element.has_attribute("role")
     {
-        let _ = element.set_attribute("role", if element.tag_name() == "SPAN" { "img" } else { "group" });
+        let _ = element.set_attribute(
+            "role",
+            if element.tag_name() == "SPAN" || element.class_name() == "uxide-canvas" { "img" } else { "group" },
+        );
     }
     if let Some(label) = &frame.label {
         let target = element.clone();
@@ -1599,6 +1767,7 @@ fn build_element(node: &Node) -> HtmlElement {
             }
             native
         }
+        Node::Canvas(element) => canvas(element),
         Node::Image(image) => {
             let native = element("img", "uxide-image");
             let _ = native.set_attribute("alt", &image.alt);

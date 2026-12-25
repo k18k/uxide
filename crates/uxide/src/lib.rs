@@ -44,6 +44,7 @@ extern crate self as uxide;
 
 #[cfg(target_os = "android")]
 pub mod android;
+pub mod canvas;
 pub mod context;
 mod database;
 mod dates;
@@ -66,6 +67,7 @@ mod window;
 
 use std::cell::RefCell;
 
+pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
@@ -87,24 +89,24 @@ pub use router::{Route, RouteValue, address, go, routes};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
-    Align, Appear, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard,
-    Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource,
-    View, Weight,
+    Align, Appear, Button, Canvas, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify,
+    Keyboard, Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput,
+    TextSource, View, Weight,
 };
 pub use window::{WindowSize, app_active, set_app_active, set_window_size, wide, window_size};
 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Children, Color, ContentType, Database, Date, Dialog, Events, Form, Icon, Image,
-        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, QueryOptions,
-        Request, Resource, Route, Row, ScrollView, Secrets, Signal, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
-        TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component, confirm, copy_to_clipboard,
-        dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo,
-        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
-        pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes, save_file,
-        set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, storage, take_photo, theme_mode,
-        try_use_context, use_context, ux, wide, window_size,
+        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Events, Form, Icon, Image,
+        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point, QueryOptions,
+        Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab,
+        Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component, confirm,
+        copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate,
+        locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time,
+        pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes,
+        save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, storage, take_photo,
+        theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -125,6 +127,7 @@ mod documentation {
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
         Motion: "docs/src/guide/motion.md",
+        Canvas: "docs/src/guide/canvas.md",
         Inspector: "docs/src/guide/inspector.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
@@ -1653,6 +1656,49 @@ mod tests {
         assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2])));
         app.click("Add");
         assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2, 3])));
+    }
+
+    #[test]
+    fn a_canvas_draws_again_when_a_signal_changes_and_follows_a_finger() {
+        let app = Headless::mount(|| {
+            let points = signal(vec![10.0, 30.0]);
+            let place = signal(None);
+            ux! {
+                View {
+                    Canvas {
+                        height: 100,
+                        label: "Chart",
+                        shapes: move |size: Size| {
+                            let line = points.get().into_iter().enumerate().map(|(x, y)| (x as f64, size.height - y));
+                            vec![Shape::line(line, 2, Color::Accent), Shape::text("0", size.width, 100)]
+                        },
+                        on_hold: move |at: Option<Point>| place.set(at.map(|at| at.x)),
+                    }
+                    Text { text: move || format!("{:?}", place.get()) }
+                    Button { on_click: move || points.update(|points| points.push(50.0)), "Add" }
+                }
+            }
+        });
+        let drawn = |points: &[(f64, f64)]| {
+            vec![Shape::line(points.iter().copied(), 2, Color::Accent), Shape::text("0", 390, 100)]
+        };
+        assert_eq!(app.shapes("Chart"), drawn(&[(0.0, 90.0), (1.0, 70.0)]));
+        app.click("Add");
+        assert_eq!(app.shapes("Chart"), drawn(&[(0.0, 90.0), (1.0, 70.0), (2.0, 50.0)]));
+        assert!(app.hold("Chart", Some((12.0, 5.0))));
+        assert_eq!(app.texts(), ["Some(12.0)"]);
+        app.hold("Chart", None);
+        assert_eq!(app.texts(), ["None"]);
+    }
+
+    #[test]
+    fn a_bar_gets_round_corners_that_fit_into_it() {
+        let bar = Shape::bar(0, 0, 10, 40).corner_radius(100);
+        let crate::canvas::Mark::Outline { segments, .. } = &bar.mark else { panic!("a bar is an outline") };
+        assert_eq!(segments[0], crate::Segment::MoveTo(5.0, 0.0));
+        assert_eq!(segments.len(), 10);
+        // Again on a round one changes nothing.
+        assert_eq!(bar.clone().corner_radius(3), bar);
     }
 
     #[test]

@@ -36,6 +36,7 @@ use jni::strings::JNIStr;
 use jni::sys::{jboolean, jdouble, jint, jlong};
 use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
+use crate::canvas::{Mark, Point, Shape, Size};
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
@@ -756,9 +757,13 @@ impl Platform for Android {
 
 /// Path data as the absolute moves, lines and curves the Kotlin side draws.
 fn outline(path: &str) -> String {
+    path_data(&parse_path(path))
+}
+
+fn path_data(segments: &[Segment]) -> String {
     let mut data = String::new();
-    for segment in parse_path(path) {
-        match segment {
+    for segment in segments {
+        match *segment {
             Segment::MoveTo(x, y) => data.push_str(&format!("M {x} {y} ")),
             Segment::LineTo(x, y) => data.push_str(&format!("L {x} {y} ")),
             Segment::CurveTo(x1, y1, x2, y2, x, y) => data.push_str(&format!("C {x1} {y1} {x2} {y2} {x} {y} ")),
@@ -766,6 +771,43 @@ fn outline(path: &str) -> String {
         }
     }
     data
+}
+
+/// Reads the `x,y` that a canvas reports.
+fn point(text: &str) -> Option<Point> {
+    let (x, y) = text.split_once(',')?;
+    Some(Point { x: x.parse().ok()?, y: y.parse().ok()? })
+}
+
+/// Shapes as the JSON that `CanvasView` draws. Reads the theme, so an effect
+/// that calls it follows the colors and the font.
+fn drawing(shapes: &[Shape]) -> String {
+    let shape = |shape: &Shape| match &shape.mark {
+        Mark::Outline { segments, fill, stroke, dash } => serde_json::json!({
+            "path": path_data(segments),
+            "opacity": shape.opacity,
+            "fill": fill.map(argb),
+            "stroke": stroke.map(|(_, color)| argb(color)),
+            "width": stroke.map_or(0.0, |(width, _)| width),
+            "dash": dash,
+        }),
+        Mark::Label { text, at, size, weight, color, align } => serde_json::json!({
+            "text": text,
+            "opacity": shape.opacity,
+            "x": at.x,
+            "y": at.y,
+            "size": size,
+            "weight": weight.number(),
+            "fill": argb(*color),
+            "font": theme().font_family(),
+            "align": match align {
+                Align::Start | Align::Stretch => 0,
+                Align::Center => 1,
+                Align::End => 2,
+            },
+        }),
+    };
+    serde_json::Value::from(shapes.iter().map(shape).collect::<Vec<_>>()).to_string()
 }
 
 /// Applies what every visible element has: growing, fixed size, opacity.
@@ -1065,6 +1107,24 @@ fn build_element(node: &Node) -> View {
             set(&native, "iconSize", None, icon.size);
             set(&native, "icon", Some(&outline(&icon.path)), icon.stroke);
             bind_color(&native, "color", &icon.color.clone().unwrap_or(Prop::Static(Color::Text)));
+            native
+        }
+        Node::Canvas(canvas) => {
+            let native = create("canvas", None, 0.0);
+            let size = signal(Size::default());
+            listen(
+                &native,
+                "size",
+                on_event(move |place, _| {
+                    let Point { x, y } = place.as_deref().and_then(point).unwrap_or_default();
+                    size.set(Size { width: x, height: y });
+                }),
+            );
+            if let Some(on_hold) = canvas.on_hold.clone() {
+                listen(&native, "hold", on_event(move |place, _| on_hold(place.as_deref().and_then(point))));
+            }
+            let target = native.clone();
+            canvas.bind(size, move |shapes| set(&target, "shapes", Some(&drawing(&shapes)), 0.0));
             native
         }
         Node::Image(image) => {
