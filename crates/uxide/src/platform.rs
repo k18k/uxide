@@ -70,6 +70,7 @@ pub struct Request {
 }
 
 impl Request {
+    /// For methods without a function of their own: `Request::new("PATCH", url)`.
     pub fn new(method: &str, url: impl Into<String>) -> Self {
         Request { method: method.to_string(), url: url.into(), headers: Vec::new(), body: None }
     }
@@ -100,6 +101,14 @@ impl Request {
     pub fn json(mut self, value: &impl Serialize) -> Self {
         self.body = serde_json::to_vec(value).ok();
         self.header("Content-Type", "application/json")
+    }
+
+    /// Sends a body that is neither JSON nor a form, such as XML or bytes:
+    /// `Request::post(url).body("text/xml", document)`. For a file see
+    /// [`Request::upload`].
+    pub fn body(mut self, content_type: &str, body: impl Into<Vec<u8>>) -> Self {
+        self.body = Some(body.into());
+        self.header("Content-Type", content_type)
     }
 
     /// Sends the request; `done` runs on the main thread with the answer.

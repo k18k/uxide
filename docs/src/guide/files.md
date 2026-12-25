@@ -45,6 +45,7 @@ fn Receipt() -> impl IntoView {
 - The closure runs only if the user chose something.
 - A `PickedFile` has `url`, `name`, `mime` and `size`. Its `url` works as the `source` of an `Image`, and `read` gives its bytes. The copy lives as long as the app runs.
 - On phones a photo arrives as an upright JPEG, at most 2560 pixels long, without the place where it was taken. In a browser you get the file as it is.
+- `Request::post(url).body("text/xml", document)` sends anything else, such as XML or bytes.
 - `send_form` sends fields and files the way a web form does (`multipart/form-data`). It reads the files into memory, so it is meant for photos and documents, not for films.
 
 ## Handing out files

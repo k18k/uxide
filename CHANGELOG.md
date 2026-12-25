@@ -14,7 +14,7 @@ New:
 - `on_return` runs when the user comes back to a screen.
 - An `Image` shows a GIF or a WebP that moves, on iOS also an APNG.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
-- `Request::put` and `Request::delete`.
+- `Request::put` and `Request::delete`, and `body` for one that is neither JSON nor a form.
 - Gestures: `on_long_press`, `on_drag` and `on_pinch` on containers, `on_swipe` and `on_move` (another order by dragging) on a `List`, `on_refresh` on a `List` and a `ScrollView`.
 - Pictures from the network are kept on the device as long as their server allows, shown without a connection, and decoded for their size on screen. `source` of an `Image` can follow a signal, and there is a `placeholder`. `clear_cache()` forgets pictures too.
 - `disappear` for elements that go away, and `animate_layout` for containers whose children glide to new places.

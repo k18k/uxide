@@ -2816,6 +2816,18 @@ mod tests {
     }
 
     #[test]
+    fn a_request_takes_any_method_and_body() {
+        let app = Headless::mount(|| {
+            let send = || Request::new("PATCH", "/order").body("text/xml", "<order/>").send(|_| {});
+            ux! { Button { on_click: send, "Send" } }
+        });
+        app.click("Send");
+        let request = &app.sent_requests()[0];
+        assert_eq!((request.method.as_str(), request.body.as_deref()), ("PATCH", Some(b"<order/>".as_slice())));
+        assert!(request.headers.contains(&("Content-Type".into(), "text/xml".into())));
+    }
+
+    #[test]
     fn a_screen_hears_when_it_is_on_top_again() {
         thread_local! {
             static HEARD: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };

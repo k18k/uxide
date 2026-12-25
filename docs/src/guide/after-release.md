@@ -62,7 +62,7 @@ use uxide::prelude::*;
 fn App() -> impl IntoView {
     on_crash_report(|report| {
         // Your server, with the consent of the user.
-        let request = Request { body: Some(report.json.into_bytes()), ..Request::post("https://example.com/crashes") };
+        let request = Request::post("https://example.com/crashes").body("application/json", report.json);
         request.send(|_| {});
     });
     ux! { Text { "Hello" } }
