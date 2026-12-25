@@ -97,8 +97,9 @@ fn packed_library(folder: &Path, abi: &Abi) -> PathBuf {
 
 /// The modules of Uxide that the compiled app calls; all of them before the
 /// first build.
-fn used_modules(compiled: &[Vec<u8>]) -> Vec<modules::Source> {
-    if compiled.is_empty() { modules::ANDROID.to_vec() } else { modules::used(modules::ANDROID, compiled) }
+fn used_modules(compiled: &[Vec<u8>]) -> Vec<&'static modules::Source> {
+    let all = &modules::all().android;
+    if compiled.is_empty() { all.iter().collect() } else { modules::used(all, compiled) }
 }
 
 fn compiled(folder: &Path, abis: &[Abi]) -> Vec<Vec<u8>> {
@@ -107,11 +108,11 @@ fn compiled(folder: &Path, abis: &[Abi]) -> Vec<Vec<u8>> {
 
 /// The permissions that the app asks for in Rust.
 fn asked_for(compiled: &[Vec<u8>]) -> impl Iterator<Item = &'static str> {
-    let is_named = |name: &&&str| {
+    let is_named = |name: &&str| {
         let name = name.as_bytes();
         compiled.iter().any(|code| code.windows(name.len()).any(|part| part == name))
     };
-    modules::ASKED_ON_ANDROID.iter().filter(is_named).copied()
+    modules::all().asked_on_android.iter().map(String::as_str).filter(is_named)
 }
 
 /// Writes the Gradle project for this app and returns its folder.
@@ -158,10 +159,11 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     let internet = "android.permission.INTERNET".to_string();
     let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
     let asked = asked_for(&compiled).filter(|_| is_used("Access.kt"));
-    let own: BTreeSet<_> = modules::ANDROID_PERMISSIONS
+    let own: BTreeSet<_> = modules::all()
+        .android_permissions
         .iter()
         .filter(|(file, _)| is_used(file))
-        .map(|(_, permission)| *permission)
+        .map(|(_, permission)| permission.as_str())
         .chain(asked)
         .filter(|permission| !config.android.permissions.iter().any(|own| own == permission))
         .map(str::to_string)
@@ -213,22 +215,21 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
         ));
     }
     values.insert("android_links", links);
-    let entries = modules::ANDROID_MANIFEST.iter().filter(|(file, _)| is_used(file));
-    values.insert("android_modules", entries.map(|(_, entry)| *entry).collect());
+    let entries = modules::all().android_manifest.iter().filter(|(file, _)| is_used(file));
+    values.insert("android_modules", entries.map(|(_, entry)| entry.as_str()).collect());
     values.insert("android_icon_background", icons::corner_color(&icon));
     template::write(template::ANDROID, &folder, &values)?;
     let code = folder.join("app/src/main/java/dev/uxide");
-    for (name, contents) in modules::ANDROID {
+    for (name, contents) in &modules::all().android {
         if is_used(name) { write_if_changed(&code.join(name), contents.as_bytes())? } else { remove(&code.join(name))? }
     }
     // Names from before 0.1.2.
     remove(&code.join("Device.kt"))?;
     remove(&code.join("Network.kt"))?;
-    let icon_of_notifications = folder.join("app/src/main/res/drawable/uxide_notification.xml");
-    if is_used("Notifications.kt") {
-        write_if_changed(&icon_of_notifications, modules::ANDROID_NOTIFICATION_ICON)?;
-    } else {
-        remove(&icon_of_notifications)?;
+    // The only one so far is the icon of notifications.
+    for (name, contents) in &modules::all().drawables {
+        let file = folder.join("app/src/main/res/drawable").join(name);
+        if is_used("Notifications.kt") { write_if_changed(&file, contents.as_bytes())? } else { remove(&file)? }
     }
     write_if_changed(
         &folder.join("local.properties"),
@@ -698,7 +699,7 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
     if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
-    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&compiled(&folder, &RELEASE_ABIS))) {
+    if let Some(names) = modules::left_out(&modules::all().android, &used_modules(&compiled(&folder, &RELEASE_ABIS))) {
         println!("Not used by the app, so not in it: {names}");
     }
     if as_bundle {

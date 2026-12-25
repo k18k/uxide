@@ -18,8 +18,9 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 | `crates/uxide/src/lib.rs` | Public exports, the prelude and the framework's tests |
 | `crates/uxide-macros/src/lib.rs` | `ux!`, `#[component]`, `#[uxide::main]` |
 | `crates/uxide-cli/src/` | The `uxide` command |
-| `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates. Modules such as the camera have a file each in `ios/Modules`, `android/modules` and `web/modules`; they go into an app only if it calls them |
-| `modules/` | Crates with native code of their own, such as `uxide-location`; each has its own version |
+| `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
+| `modules/` | Everything with native code, a folder for each module: `camera`, `database`, `sockets` and others are a part of `uxide` (`uxide::camera`) and go into an app only if it calls them; `uxide-…` are crates with a version of their own. See [its README](modules/README.md) |
+| `Cargo.toml` | The package `uxide` and the workspace. The package is here so that it can contain `modules/` |
 | `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
 | `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too |
 | `examples/` | Complete apps |

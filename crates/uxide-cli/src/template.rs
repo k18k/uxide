@@ -82,163 +82,133 @@ pub const ANDROID: &[File] = &[
 ];
 
 /// The native half of the modules that come with Uxide: `Camera`, `Database`…
+/// Each has a folder in `modules/` of the package `uxide`, from where it is read
+/// in the version that the app uses.
 ///
 /// The first line of each file names the modules that need it. A module the
 /// app never calls stays out of the app, together with its permissions: the
 /// compiler has dropped the calls, so its name is not in the compiled code.
 pub mod modules {
-    macro_rules! modules {
-        ($folder:literal, $($name:literal),+ $(,)?) => {
-            &[$(($name, include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/", $folder, "/", $name)))),+]
-        };
-    }
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::OnceLock;
+
+    use serde::Deserialize;
 
     /// The name of a file, and what is in it.
-    pub type Source = (&'static str, &'static str);
+    pub type Source = (String, String);
 
-    pub const IOS: &[Source] = modules!(
-        "ios/Modules",
-        "UxideAccessCamera.swift",
-        "UxideAccessContacts.swift",
-        "UxideAccessLocation.swift",
-        "UxideAccessMicrophone.swift",
-        "UxideAccessNotifications.swift",
-        "UxideAccessPhotos.swift",
-        "UxideBiometrics.swift",
-        "UxideCamera.swift",
-        "UxideCrashes.swift",
-        "UxideDatabase.swift",
-        "UxideDates.swift",
-        "UxideExports.swift",
-        "UxideFiles.swift",
-        "UxideFormats.swift",
-        "UxideGuardedSecrets.swift",
-        "UxideInspecting.swift",
-        "UxideNotifications.swift",
-        "UxidePhotos.swift",
-        "UxidePicking.swift",
-        "UxideSecrets.swift",
-        "UxideSockets.swift",
-        "UxideTesting.swift",
-        "UxideTransfers.swift",
-        "UxideWebView.swift",
-    );
+    #[derive(Default)]
+    pub struct Modules {
+        pub ios: Vec<Source>,
+        pub android: Vec<Source>,
+        pub web: Vec<Source>,
+        /// The files for the resources of an Android app.
+        pub drawables: Vec<Source>,
+        /// The names of the texts for `Info.plist` that iOS wants for a file.
+        pub ios_info: Vec<(String, String)>,
+        /// The permissions a file needs by itself.
+        pub android_permissions: Vec<(String, String)>,
+        /// What a file adds to the manifest, inside `<application>`.
+        pub android_manifest: Vec<(String, String)>,
+        /// What `Permission` asks for, by the names in the compiled code.
+        pub asked_on_android: Vec<String>,
+    }
 
-    pub const ANDROID: &[Source] = modules!(
-        "android/modules",
-        "Access.kt",
-        "Biometrics.kt",
-        "Camera.kt",
-        "Crashes.kt",
-        "Database.kt",
-        "Dates.kt",
-        "Exports.kt",
-        "Files.kt",
-        "Formats.kt",
-        "GuardedSecrets.kt",
-        "Inspecting.kt",
-        "Notifications.kt",
-        "Photos.kt",
-        "Picking.kt",
-        "Secrets.kt",
-        "Sockets.kt",
-        "Testing.kt",
-        "Transfers.kt",
-        "WebViews.kt",
-    );
+    /// `module.toml`: what the files of a module need, by their names.
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Needs {
+        ios: Ios,
+        android: Android,
+    }
 
-    /// What a module of Android adds to the manifest, inside `<application>`.
-    pub const ANDROID_MANIFEST: &[(&str, &str)] = &[
-        (
-            "Notifications.kt",
-            r#"        <!-- Shows notifications planned for later. -->
-        <receiver
-            android:name="dev.uxide.NotificationReceiver"
-            android:exported="false" />
-"#,
-        ),
-        (
-            "Camera.kt",
-            r#"        <!-- Lets the camera write a photo into the app's cache. -->
-        <provider
-            android:name="dev.uxide.CameraFiles"
-            android:authorities="${applicationId}.uxide.camera"
-            android:exported="false"
-            android:grantUriPermissions="true" />
-"#,
-        ),
-        (
-            "Exports.kt",
-            r#"        <!-- Lets another app read a file that the user shares with it. -->
-        <provider
-            android:name="dev.uxide.SharedFiles"
-            android:authorities="${applicationId}.uxide.shared"
-            android:exported="false"
-            android:grantUriPermissions="true" />
-"#,
-        ),
-    ];
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Ios {
+        info: BTreeMap<String, String>,
+    }
 
-    /// The permissions a module of Android needs by itself.
-    pub const ANDROID_PERMISSIONS: &[(&str, &str)] = &[
-        ("Notifications.kt", "android.permission.POST_NOTIFICATIONS"),
-        ("Biometrics.kt", "android.permission.USE_BIOMETRIC"),
-    ];
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Android {
+        permissions: BTreeMap<String, String>,
+        manifest: BTreeMap<String, String>,
+        asked: Vec<String>,
+    }
 
-    /// What `Permission` asks for, by the names in the compiled code.
-    pub const ASKED_ON_ANDROID: &[&str] = &[
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.READ_CONTACTS",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.POST_NOTIFICATIONS",
-    ];
+    static LOADED: OnceLock<Modules> = OnceLock::new();
 
-    /// The texts for `Info.plist` that iOS wants for a module.
-    pub const IOS_TEXTS: &[(&str, &str)] = &[
-        ("UxideCamera.swift", "NSCameraUsageDescription"),
-        ("UxideAccessCamera.swift", "NSCameraUsageDescription"),
-        ("UxideAccessMicrophone.swift", "NSMicrophoneUsageDescription"),
-        ("UxideAccessLocation.swift", "NSLocationWhenInUseUsageDescription"),
-        ("UxideAccessContacts.swift", "NSContactsUsageDescription"),
-        ("UxideAccessPhotos.swift", "NSPhotoLibraryUsageDescription"),
-        ("UxideBiometrics.swift", "NSFaceIDUsageDescription"),
-        ("UxideGuardedSecrets.swift", "NSFaceIDUsageDescription"),
-    ];
+    /// Reads the modules of the package `uxide` in this folder. Once is enough.
+    pub fn load(package: &Path) -> Result<(), String> {
+        if LOADED.get().is_none() {
+            let _ = LOADED.set(read(&package.join("modules"))?);
+        }
+        Ok(())
+    }
 
-    /// The icon of notifications.
-    pub const ANDROID_NOTIFICATION_ICON: &[u8] =
-        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/android/modules/uxide_notification.xml"));
+    pub fn all() -> &'static Modules {
+        LOADED.get_or_init(Modules::default)
+    }
 
-    pub const WEB: &[Source] = modules!(
-        "web/modules",
-        "access.js",
-        "biometrics.js",
-        "camera.js",
-        "dates.js",
-        "exports.js",
-        "files.js",
-        "formats.js",
-        "inspecting.js",
-        "photos.js",
-        "picking.js",
-        "secrets.js",
-        "sockets.js",
-        "testing.js",
-        "transfers.js",
-        "web_view.js",
-    );
+    fn read(folder: &Path) -> Result<Modules, String> {
+        let mut all = Modules::default();
+        for module in files(folder)? {
+            for (platform, extension, sources) in [
+                ("ios", "swift", &mut all.ios),
+                ("android", "kt", &mut all.android),
+                ("android", "xml", &mut all.drawables),
+                ("web", "js", &mut all.web),
+            ] {
+                let own = module.join(platform);
+                // Others are crates of their own.
+                if !module.join("mod.rs").is_file() || !own.is_dir() {
+                    continue;
+                }
+                for file in files(&own)?.into_iter().filter(|file| file.extension().is_some_and(|own| own == extension))
+                {
+                    let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    sources.push((name, text(&file)?));
+                }
+            }
+            let needs = module.join("module.toml");
+            if needs.is_file() {
+                let needs: Needs =
+                    toml::from_str(&text(&needs)?).map_err(|error| format!("{}:\n{error}", needs.display()))?;
+                all.ios_info.extend(needs.ios.info);
+                all.android_permissions.extend(needs.android.permissions);
+                all.android_manifest.extend(needs.android.manifest);
+                all.asked_on_android.extend(needs.android.asked);
+            }
+        }
+        for sources in [&mut all.ios, &mut all.android, &mut all.web] {
+            sources.sort();
+        }
+        Ok(all)
+    }
+
+    /// What is in a folder, always in the same order.
+    fn files(folder: &Path) -> Result<Vec<PathBuf>, String> {
+        let entries = std::fs::read_dir(folder).map_err(|error| {
+            format!("{}: {error}. This command needs `uxide` {}", folder.display(), env!("CARGO_PKG_VERSION"))
+        })?;
+        let mut paths: Vec<_> = entries.filter_map(|entry| entry.ok().map(|entry| entry.path())).collect();
+        paths.sort();
+        Ok(paths)
+    }
+
+    fn text(file: &Path) -> Result<String, String> {
+        std::fs::read_to_string(file).map_err(|error| format!("could not read {}: {error}", file.display()))
+    }
 
     /// The modules that need a file, as its first line names them.
-    fn needed_by(source: &Source) -> impl Iterator<Item = &'static str> {
+    fn needed_by(source: &Source) -> impl Iterator<Item = &str> {
         let first = source.1.lines().next().unwrap_or_default();
         first.trim_start_matches("// For:").split_whitespace()
     }
 
     /// The files an app needs, by the code the compiler has made of it.
-    pub fn used(all: &'static [Source], compiled: &[Vec<u8>]) -> Vec<Source> {
+    pub fn used<'a>(all: &'a [Source], compiled: &[Vec<u8>]) -> Vec<&'a Source> {
         let mut missing: Vec<&str> = all.iter().flat_map(needed_by).collect();
         let mut found = Vec::new();
         for code in compiled {
@@ -254,11 +224,11 @@ pub mod modules {
                 }
             }
         }
-        all.iter().copied().filter(|source| needed_by(source).any(|name| found.contains(&name))).collect()
+        all.iter().filter(|source| needed_by(source).any(|name| found.contains(&name))).collect()
     }
 
     /// The names of the modules that stay out, for telling the user.
-    pub fn left_out(all: &'static [Source], used: &[Source]) -> Option<String> {
+    pub fn left_out(all: &[Source], used: &[&Source]) -> Option<String> {
         let name = |file: &str| {
             let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
             (!["picking", "testing", "inspecting"].contains(&name.as_str()) && !name.starts_with("access"))
@@ -273,11 +243,16 @@ pub mod modules {
     mod tests {
         use super::*;
 
+        fn own() -> Modules {
+            read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules")).unwrap()
+        }
+
         #[test]
         fn only_modules_named_in_the_code_are_used() {
+            let own = own();
             let names = |code: &str| {
-                let used = used(ANDROID, &[code.as_bytes().to_vec()]);
-                used.iter().map(|(name, _)| *name).collect::<Vec<_>>()
+                let used = used(&own.android, &[code.as_bytes().to_vec()]);
+                used.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>()
             };
             assert!(names("Files, Camera and other words").is_empty());
             // Strings lie next to each other in compiled code.
@@ -288,9 +263,21 @@ pub mod modules {
 
         #[test]
         fn every_file_says_who_needs_it() {
-            for source in [IOS, ANDROID, WEB].into_iter().flatten() {
+            let Modules { ios, android, web, .. } = own();
+            for source in ios.iter().chain(&android).chain(&web) {
                 assert!(source.1.starts_with("// For: ") && needed_by(source).count() > 0, "{}", source.0);
             }
+        }
+
+        #[test]
+        fn a_module_asks_only_for_files_it_has() {
+            let own = own();
+            let has = |sources: &[Source], file: &str| sources.iter().any(|(name, _)| name == file);
+            assert!(own.ios_info.iter().all(|(file, _)| has(&own.ios, file)));
+            assert!(
+                own.android_permissions.iter().chain(&own.android_manifest).all(|(file, _)| has(&own.android, file))
+            );
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (8, 3, 7));
         }
     }
 }

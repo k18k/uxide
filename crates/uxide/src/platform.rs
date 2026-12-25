@@ -378,7 +378,7 @@ pub(crate) fn watch_panics() {
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |info| {
             let message = info.to_string();
-            crate::release::panicked(&message);
+            crate::crashes::panicked(&message);
             let _ = LAST_PANIC.try_with(|last| last.replace(Some(message)));
             previous(info);
         }));
@@ -392,7 +392,7 @@ pub fn guard(run: impl FnOnce()) {
     if catch_unwind(AssertUnwindSafe(run)).is_err() {
         reset_observer();
         let message = LAST_PANIC.take().unwrap_or_else(|| "The app hit an unexpected error.".to_string());
-        crate::release::survived();
+        crate::crashes::survived();
         crate::testing::panicked(&message);
         if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
             platform.show_error(&message);

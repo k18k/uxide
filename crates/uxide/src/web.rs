@@ -1619,7 +1619,7 @@ pub fn begin() {
     std::panic::set_hook(Box::new(|info| {
         // A panic stops WebAssembly, so say why before it does.
         let message = info.to_string();
-        crate::release::panicked(&message);
+        crate::crashes::panicked(&message);
         web_sys::console::error_1(&JsValue::from_str(&message));
         if let Some(window) = web_sys::window() {
             let _ = window.alert_with_message(&format!("Something went wrong\n\n{message}"));

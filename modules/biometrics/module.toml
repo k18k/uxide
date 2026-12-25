@@ -1,0 +1,6 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideBiometrics.swift" = "NSFaceIDUsageDescription"
+
+[android.permissions]
+"Biometrics.kt" = "android.permission.USE_BIOMETRIC"

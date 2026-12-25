@@ -1,0 +1,10 @@
+# What the files of this module need, by their names.
+[android.manifest]
+"Exports.kt" = '''
+        <!-- Lets another app read a file that the user shares with it. -->
+        <provider
+            android:name="dev.uxide.SharedFiles"
+            android:authorities="${applicationId}.uxide.shared"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+'''

@@ -80,5 +80,5 @@ jobs:
       - run: cargo package -p uxide -p uxide-macros -p uxide-cli --locked
       # What a newcomer does first: create an app and test it.
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
-      - run: cargo test
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE" && cargo test
         working-directory: ${{ runner.temp }}/my-app

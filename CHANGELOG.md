@@ -9,6 +9,7 @@ New:
 - Async code without a runtime: `on_click: async move || { … }`, `spawn`, `sleep`, `background` for work on another thread, `query_async`, and `answer` for anything with a callback. `set_runtime` adds tokio or another runtime, and `main_thread()` brings values back from any thread. Requests, dialogs and native calls can be awaited.
 - `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
 - `socket`, `socket_text` and `socket_bytes`: WebSockets that connect again by themselves.
+- Every module of Uxide has a place of its own: `uxide::camera`, `uxide::database`, `uxide::sockets` and others. The names in the prelude stay. The `uxide` command takes their native code from the version of `uxide` that the app uses.
 - `Bytes` for binary values: in a `Database`, in a socket, and as arguments and answers of a native module of your own.
 - `Database::migrate` brings the tables of an older version up to date.
 - `on_return` runs when the user comes back to a screen.

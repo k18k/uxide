@@ -6,7 +6,7 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-uxide = { path = "../../crates/uxide" }
+uxide = { path = "../.." }
 serde = { version = "1", features = ["derive"] }
 
 # The app after each chapter of the tutorial, with the tests of that chapter.

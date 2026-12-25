@@ -49,17 +49,12 @@ mod bytes;
 pub mod canvas;
 pub mod context;
 mod covers;
-mod database;
-mod dates;
-mod device;
 pub mod endpoint;
-pub mod format;
 mod gradient;
 mod handles;
 mod header;
 pub mod headless;
 mod icon;
-pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
@@ -68,8 +63,6 @@ mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;
-mod network;
-mod permissions;
 mod platform;
 mod prop;
 mod query;
@@ -80,28 +73,64 @@ pub mod router;
 pub mod sheets;
 mod stored;
 pub mod tasks;
-pub mod testing;
 mod theme;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
-mod web_view;
 mod window;
+
+// Modules with native code, in a folder each. An app contains the native half
+// of those that it calls.
+#[path = "../../../modules/biometrics/mod.rs"]
+pub mod biometrics;
+#[path = "../../../modules/camera/mod.rs"]
+pub mod camera;
+#[path = "../../../modules/crashes/mod.rs"]
+pub mod crashes;
+#[path = "../../../modules/database/mod.rs"]
+pub mod database;
+#[path = "../../../modules/dates/mod.rs"]
+pub mod dates;
+#[path = "../../../modules/exports/mod.rs"]
+pub mod exports;
+#[path = "../../../modules/files/mod.rs"]
+pub mod files;
+#[path = "../../../modules/format/mod.rs"]
+pub mod format;
+#[path = "../../../modules/inspect/mod.rs"]
+pub mod inspect;
+#[path = "../../../modules/notifications/mod.rs"]
+pub mod notifications;
+#[path = "../../../modules/permissions/mod.rs"]
+pub mod permissions;
+#[path = "../../../modules/photos/mod.rs"]
+pub mod photos;
+#[path = "../../../modules/secrets/mod.rs"]
+pub mod secrets;
+#[path = "../../../modules/sockets/mod.rs"]
+pub mod sockets;
+#[path = "../../../modules/testing/mod.rs"]
+pub mod testing;
+#[path = "../../../modules/transfers/mod.rs"]
+pub mod transfers;
+#[path = "../../../modules/web_view/mod.rs"]
+pub mod web_view;
 
 use std::cell::RefCell;
 
 pub use assets::{asset, read_asset};
+pub use biometrics::Biometrics;
 pub use bytes::Bytes;
+pub use camera::take_photo;
 pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use covers::cover;
+pub use crashes::{CrashReport, on_crash_report};
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
-pub use device::{
-    Biometrics, Form, GuardedSecrets, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file,
-    take_photo,
-};
 pub use endpoint::{Refusal, Service, query_endpoint, query_endpoint_with};
+pub use exports::{save_file, share_file};
+pub use files::{Form, PickedFile, pick_file};
 pub use format::DateStyle;
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
@@ -112,8 +141,9 @@ pub use inspect::open_inspector;
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
 pub use module::{ElementRef, Events, element_ref};
-pub use network::{Progress, Socket, Transfer, socket, socket_bytes, socket_text};
+pub use notifications::Notifications;
 pub use permissions::{Access, Permission, open_app_settings};
+pub use photos::pick_photo;
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
     cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
@@ -127,15 +157,16 @@ pub use query::{
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 #[doc(hidden)]
 pub use release::set_app;
-pub use release::{
-    AppInfo, CrashReport, app_info, flag, flag_value, load_flags, on_crash_report, open_store, update_required,
-};
+pub use release::{AppInfo, app_info, flag, flag_value, load_flags, open_store, update_required};
 pub use returns::on_return;
 pub use router::{Route, RouteValue, address, go, routes};
+pub use secrets::{GuardedSecrets, Secrets};
 pub use sheets::{Dismissed, Sheet, dismiss};
+pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
+pub use transfers::{Progress, Transfer};
 pub use uxide_macros::{Route, component, endpoint, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,

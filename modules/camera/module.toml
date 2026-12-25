@@ -1,0 +1,13 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideCamera.swift" = "NSCameraUsageDescription"
+
+[android.manifest]
+"Camera.kt" = '''
+        <!-- Lets the camera write a photo into the app's cache. -->
+        <provider
+            android:name="dev.uxide.CameraFiles"
+            android:authorities="${applicationId}.uxide.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+'''

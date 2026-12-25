@@ -9,7 +9,7 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-uxide = { path = "../../crates/uxide" }
+uxide = { path = "../.." }
 
 [profile.release]
 opt-level = "s"

@@ -22,6 +22,9 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: scripts/check.sh
       - run: rustup target add aarch64-apple-ios && cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
+      # The framework as it is here, not the last version on crates.io.
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE"
+        working-directory: ${{ runner.temp }}/my-app
       - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build ios
         working-directory: ${{ runner.temp }}/my-app
       # The app must hold its own code, not point at a library on this computer.
@@ -38,6 +41,8 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE"
+        working-directory: ${{ runner.temp }}/my-app
       - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build web
         working-directory: ${{ runner.temp }}/my-app
       # The runner has Chrome.

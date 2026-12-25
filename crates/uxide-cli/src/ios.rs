@@ -203,7 +203,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         write_if_changed(&folder.join(XCODE_LOCK), &lock)?;
     }
     template::write(template::IOS, &folder, &values)?;
-    for (name, contents) in modules::IOS {
+    for (name, contents) in &modules::all().ios {
         write_if_changed(&folder.join("Modules").join(name), contents.as_bytes())?;
         // `build-rust.sh` decides during a build which of them are needed.
         let compiled = folder.join("App/Modules").join(name);
@@ -560,14 +560,14 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     let is_used = |(name, contents): &&modules::Source| {
         std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
     };
-    let used: Vec<_> = modules::IOS.iter().filter(is_used).copied().collect();
-    if let Some(names) = modules::left_out(modules::IOS, &used) {
+    let used: Vec<_> = modules::all().ios.iter().filter(is_used).collect();
+    if let Some(names) = modules::left_out(&modules::all().ios, &used) {
         println!("Not used by the app, so not in it: {names}");
     }
     let has = |file: &str| used.iter().any(|(name, _)| *name == file);
     let texts =
-        modules::IOS_TEXTS.iter().filter(|(file, text)| has(file) && !project.config.ios.info.contains_key(*text));
-    let missing: BTreeSet<_> = texts.map(|(_, text)| *text).collect();
+        modules::all().ios_info.iter().filter(|(file, text)| has(file) && !project.config.ios.info.contains_key(text));
+    let missing: BTreeSet<_> = texts.map(|(_, text)| text).collect();
     for text in missing {
         println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
     }

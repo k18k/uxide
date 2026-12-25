@@ -537,6 +537,11 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
 
     let mut modules = Vec::new();
     for package in packages.iter().filter(|package| used.contains(&package["id"]) && package["name"] != app) {
+        let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
+        let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
+        if package["name"] == "uxide" {
+            crate::template::modules::load(&own)?;
+        }
         let needs = &package["metadata"]["uxide"];
         if needs.is_null() {
             continue;
@@ -560,8 +565,6 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
         for (key, value) in needs.ios_entitlements {
             config.ios.entitlements.entry(key).or_insert(value);
         }
-        let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
-        let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
         config.ios.frameworks.extend(needs.ios_frameworks);
         for mut wanted in needs.ios_packages {
             wanted.path = wanted.path.map(|path| own.join(path));

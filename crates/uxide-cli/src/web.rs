@@ -18,7 +18,7 @@ pub const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Writes the page for this app and returns the modules of Uxide it needs.
 /// `compiled` is the app's code.
-fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<modules::Source>, String> {
+fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<&'static modules::Source>, String> {
     let config = &project.config;
     let theme = config.web.theme_color.clone().unwrap_or_else(|| "#ffffff".to_string());
 
@@ -61,7 +61,7 @@ fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<m
     values.insert("web_head", head);
     values.insert("name_json", config.app.name.replace('\\', "\\\\").replace('"', "\\\""));
     values.insert("lib", project.lib.clone());
-    let used = modules::used(modules::WEB, &[compiled]);
+    let used = modules::used(&modules::all().web, &[compiled]);
     let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
     values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
     template::write(template::WEB, folder, &values)?;
@@ -236,7 +236,7 @@ pub fn build_now(project: &Project, release: bool) -> bool {
     match result {
         Ok(Some(used)) => {
             println!("Built ({:.1} s).", started.elapsed().as_secs_f32());
-            if let Some(names) = modules::left_out(modules::WEB, &used).filter(|_| release) {
+            if let Some(names) = modules::left_out(&modules::all().web, &used).filter(|_| release) {
                 println!("Not used by the app, so not in it: {names}");
             }
             true

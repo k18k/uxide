@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/uxide", "crates/uxide-macros", "crates/uxide-cli", "examples/*", "modules/*"]
+members = ["crates/uxide-macros", "crates/uxide-cli", "examples/*", "modules/uxide-*"]
 
 [workspace.package]
 version = "0.1.1"
@@ -9,3 +9,58 @@ rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/k18k/uxide"
 homepage = "https://k18k.github.io/uxide/"
+
+[package]
+name = "uxide"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
+readme = "README.md"
+# The native half of the modules goes into the package: the command takes it from
+# there, in the version that the app uses.
+include = ["/crates/uxide/src", "/modules/*/mod.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "!/modules/uxide-*", "/LICENSE-*"]
+categories = ["gui", "wasm"]
+keywords = ["mobile", "ios", "android", "ui", "framework"]
+
+[package.metadata.docs.rs]
+# The `ios`, `android` and `web` modules exist only on their platforms.
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-ios", "aarch64-linux-android", "wasm32-unknown-unknown"]
+
+[lib]
+# "dylib" is only used by hot reload (`uxide run ios --hot`): there the
+# framework is loaded once as a shared library and only the app is replaced.
+crate-type = ["rlib", "dylib"]
+path = "crates/uxide/src/lib.rs"
+
+[dependencies]
+uxide-macros = { path = "crates/uxide-macros", version = "=0.1.1" }
+serde = "1"
+serde_json = "1"
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6.5"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-ui-kit = "0.3.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "Blob", "CssStyleDeclaration", "Document", "DomRect", "DomTokenList", "Element", "Event", "EventTarget", "HtmlCollection", "HtmlDialogElement",
+    "History", "HtmlElement", "HtmlHeadElement", "HtmlInputElement", "HtmlTextAreaElement", "Location", "MediaQueryList", "Node",
+    "ResizeObserver", "Storage", "Url", "Window", "XmlHttpRequest", "XmlHttpRequestResponseType", "console",
+] }

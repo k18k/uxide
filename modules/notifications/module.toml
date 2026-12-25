@@ -1,0 +1,11 @@
+# What the files of this module need, by their names.
+[android.permissions]
+"Notifications.kt" = "android.permission.POST_NOTIFICATIONS"
+
+[android.manifest]
+"Notifications.kt" = '''
+        <!-- Shows notifications planned for later. -->
+        <receiver
+            android:name="dev.uxide.NotificationReceiver"
+            android:exported="false" />
+'''
