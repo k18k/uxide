@@ -693,7 +693,9 @@ impl Headless {
     /// is none, or if it is [`modal`](crate::Sheet::modal).
     pub fn swipe_away_sheet(&self) -> bool {
         let top = self.state.sheets.borrow().last().map(|sheet| sheet.id);
-        top.is_some_and(crate::sheets::close_by_user)
+        let closed = top.is_some_and(crate::sheets::close_by_user);
+        crate::returns::settle();
+        closed
     }
 
     /// How many sheets are open.
@@ -777,6 +779,7 @@ impl Headless {
         guard(handler);
         // Code that another thread woke in the meantime.
         crate::tasks::run_ready();
+        crate::returns::settle();
     }
 
     /// The current content of every text on the visible screen, in order.
@@ -1346,7 +1349,9 @@ impl Headless {
 
     /// Presses the back button. Returns whether there was a screen to leave.
     pub fn back(&self) -> bool {
-        self.state.pile().pop()
+        let is_back = self.state.pile().pop();
+        crate::returns::settle();
+        is_back
     }
 
     /// The addresses of the HTTP requests that are waiting for an answer.
@@ -1422,14 +1427,29 @@ impl Headless {
         self.send_event("Sockets", url, |_| serde_json::json!({ "text": text }))
     }
 
+    /// Sends a binary message to the app through a socket.
+    pub fn socket_receive_bytes(&self, url: &str, bytes: &[u8]) -> bool {
+        self.send_event("Sockets", url, |_| serde_json::json!({ "bytes": crate::Bytes::from(bytes) }))
+    }
+
     /// Cuts the connection of a socket. The app connects again after a while,
     /// see [`Headless::advance`].
     pub fn socket_lose(&self, url: &str) -> bool {
         self.send_event("Sockets", url, |_| serde_json::json!({ "closed": "lost" }))
     }
 
-    /// What the app has sent through its sockets to `url`, oldest first.
+    /// The texts that the app has sent through its sockets to `url`, oldest first.
     pub fn socket_sent(&self, url: &str) -> Vec<String> {
+        self.sent("Sockets.send(", url, "text")
+    }
+
+    /// The binary messages that the app has sent through its sockets to `url`.
+    pub fn socket_sent_bytes(&self, url: &str) -> Vec<Vec<u8>> {
+        self.sent::<crate::Bytes>("Sockets.sendBytes(", url, "bytes").into_iter().map(Vec::from).collect()
+    }
+
+    /// One argument of the calls of a function for the sockets to `url`.
+    fn sent<T: serde::de::DeserializeOwned>(&self, function: &'static str, url: &str, argument: &str) -> Vec<T> {
         let log = self.state.native_log.borrow();
         let calls = |function: &'static str| {
             log.iter().filter_map(move |line| {
@@ -1439,9 +1459,9 @@ impl Headless {
         };
         let ids: Vec<_> =
             calls("Sockets.connect(").filter(|call| call["url"] == url).map(|call| call["id"].clone()).collect();
-        calls("Sockets.send(")
+        calls(function)
             .filter(|call| ids.contains(&call["id"]))
-            .filter_map(|call| call["text"].as_str().map(str::to_string))
+            .filter_map(|call| serde_json::from_value(call[argument].clone()).ok())
             .collect()
     }
 

@@ -45,6 +45,7 @@ extern crate self as uxide;
 #[cfg(target_os = "android")]
 pub mod android;
 mod assets;
+mod bytes;
 pub mod canvas;
 pub mod context;
 mod covers;
@@ -74,6 +75,7 @@ mod prop;
 mod query;
 mod reactive;
 mod release;
+mod returns;
 pub mod router;
 pub mod sheets;
 mod stored;
@@ -89,6 +91,7 @@ mod window;
 use std::cell::RefCell;
 
 pub use assets::{asset, read_asset};
+pub use bytes::Bytes;
 pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use covers::cover;
@@ -109,7 +112,7 @@ pub use inspect::open_inspector;
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
 pub use module::{ElementRef, Events, element_ref};
-pub use network::{Progress, Socket, Transfer, socket, socket_text};
+pub use network::{Progress, Socket, Transfer, socket, socket_bytes, socket_text};
 pub use permissions::{Access, Permission, open_app_settings};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
@@ -127,6 +130,7 @@ pub use release::set_app;
 pub use release::{
     AppInfo, CrashReport, app_info, flag, flag_value, load_flags, on_crash_report, open_store, update_required,
 };
+pub use returns::on_return;
 pub use router::{Route, RouteValue, address, go, routes};
 pub use sheets::{Dismissed, Sheet, dismiss};
 pub use stored::{Stored, stored};
@@ -158,7 +162,7 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType,
+        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Children, Color, ContentType,
         CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
         GuardedSecrets, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
         Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
@@ -168,12 +172,12 @@ pub mod prelude {
         copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
         fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
         invalidate, keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module,
-        on_crash_report, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo,
-        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
+        on_crash_report, on_return, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
+        pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
         query_endpoint_with, query_options, query_with, read_asset, replace, right_to_left, routes, save_file,
         scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
-        socket, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
-        update_required, use_context, ux, web_page, wide, window_size,
+        socket, socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp,
+        try_use_context, update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -2809,6 +2813,62 @@ mod tests {
         assert!(app.move_row(0, 2));
         assert_eq!(app.texts(), ["Two", "Three", "One"]);
         assert!(!app.move_row(0, 3), "there is no fourth place");
+    }
+
+    #[test]
+    fn a_screen_hears_when_it_is_on_top_again() {
+        thread_local! {
+            static HEARD: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+        }
+        fn hear(name: &'static str) {
+            on_return(move || HEARD.with_borrow_mut(|heard| heard.push(name)));
+        }
+        fn third() -> impl IntoView {
+            hear("third");
+            ux! {
+                View {
+                    Button { on_click: pop, "Close third" }
+                    Button { on_click: pop_to_root, "Close all" }
+                    Button {
+                        on_click: || {
+                            pop();
+                            push("Fourth", || ux! { Button { on_click: pop, "Close fourth" } })
+                        },
+                        "Swap"
+                    }
+                }
+            }
+        }
+        fn second() -> impl IntoView {
+            hear("second");
+            ux! {
+                View {
+                    Button { on_click: || push("Third", third), "Open third" }
+                    Button { on_click: || sheet(|| "Sheet"), "Open sheet" }
+                }
+            }
+        }
+        let app = Headless::mount(|| {
+            hear("first");
+            ux! { Stack { title: "First", Button { on_click: || push("Second", second), "Open second" } } }
+        });
+        let heard = || HEARD.take().join(" ");
+        app.click("Open second");
+        assert_eq!(heard(), "", "appearing is not coming back");
+        app.click("Open sheet");
+        app.swipe_away_sheet();
+        assert_eq!(heard(), "second");
+        app.click("Open third");
+        app.click("Close third");
+        assert_eq!(heard(), "second");
+        app.click("Open third");
+        app.click("Swap");
+        assert_eq!(heard(), "", "another screen is on top");
+        app.click("Close fourth");
+        assert_eq!(heard(), "second");
+        app.click("Open third");
+        app.click("Close all");
+        assert_eq!(heard(), "first", "only the one that is seen");
     }
 
     #[test]

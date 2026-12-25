@@ -138,7 +138,7 @@ let icon = ux! { Icon { path: icons::HEART, size: 24, color: Color::Danger } };
 let line = ux! { Icon { path: "M4 12h16", stroke: 1.5 } };
 ```
 
-Pictures from the network stay on the device for as long as their server allows with `Cache-Control`, and are shown from there when there is no connection. On iOS and Android they are decoded for the size on screen, so a list of photos from a camera does not fill the memory. `placeholder` is the color until the picture is there, and with `appear: Appear::Fade` it fades in. `source` can follow a signal, as the rows of a `List` need:
+Pictures from the network stay on the device for as long as their server allows with `Cache-Control`, and are shown from there when there is no connection. On iOS and Android they are decoded for the size on screen, so a list of photos from a camera does not fill the memory. `placeholder` is the color until the picture is there, and with `appear: Appear::Fade` it fades in. A GIF or an animated WebP moves, unless the user has turned animations off on the phone. `source` can follow a signal, as the rows of a `List` need:
 
 ```rust
 use uxide::prelude::*;

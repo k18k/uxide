@@ -61,6 +61,9 @@ assert_eq!(app.pushed_titles(), ["Details"]);
 | `pop()` | Goes back one screen |
 | `pop_to_root()` | Goes back to the first screen, for example after deleting what the others showed |
 | `replace("Title", \|\| ux! { … })` | Replaces the whole stack, with no way back; for moving from sign-in to the app |
+| `on_return(\|\| …)` | Runs when the user comes back to the screen it is called on, from a screen or a sheet opened there |
+
+Load again what may have changed meanwhile with `on_return(move || orders.refetch())` in the component of the screen. It does not run when the screen appears for the first time.
 
 ## The title bar
 

@@ -35,8 +35,10 @@ use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject, NSObjectProtocol, Prot
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
-use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
-use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions, CGLineCap, CGLineJoin};
+use objc2_core_foundation::{CFRetained, CFType, CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
+use objc2_core_graphics::{
+    CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions, CGImage, CGLineCap, CGLineJoin,
+};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
     NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableURLRequest,
@@ -311,6 +313,16 @@ define_class!(
             let () = unsafe { msg_send![super(self), layoutSubviews] };
             self.fit_sheet();
         }
+
+        #[unsafe(method(didMoveToWindow))]
+        fn moved_to_window(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), didMoveToWindow] };
+            if self.window().is_none() && self.ivars().scope.borrow().is_some() {
+                let screen = self.retain();
+                Ios { mtm: self.mtm() }.timeout(0, Box::new(move || screen.end_if_closed()));
+            }
+        }
     }
 );
 
@@ -328,6 +340,19 @@ impl ScreenView {
         let this = Self::alloc(mtm).set_ivars(ScreenState::default());
         // SAFETY: `init` is UIView's designated no-argument initializer.
         unsafe { msg_send![super(this), init] }
+    }
+
+    /// Ends the effects, timers and connections of a screen that was closed,
+    /// whoever still holds its views. One that is only covered has a parent.
+    fn end_if_closed(&self) {
+        let controller = self.nextResponder().and_then(|next| next.downcast::<UIViewController>().ok());
+        let is_open = controller.is_some_and(|controller| {
+            controller.parentViewController().is_some() || controller.presentingViewController().is_some()
+        });
+        if self.window().is_none() && !is_open {
+            let scope = self.ivars().scope.take();
+            drop(scope);
+        }
     }
 
     /// How high the content of a sheet wants to be.
@@ -368,8 +393,13 @@ fn screen_of(
     mtm: MainThreadMarker,
 ) -> (Retained<UIViewController>, Retained<ScreenView>) {
     let host = ScreenView::new(mtm);
-    let background = host.clone();
-    bind_color(&Prop::Static(Color::Background), move |color| background.setBackgroundColor(Some(color)));
+    // The screen owns this effect, which must not keep the screen.
+    let background = Weak::from_retained(&host);
+    bind_color(&Prop::Static(Color::Background), move |color| {
+        if let Some(background) = background.load() {
+            background.setBackgroundColor(Some(color));
+        }
+    });
 
     let content = BoxView::new(Arrangement::Flow(Flow::column()), mtm);
     for node in nodes {
@@ -904,6 +934,7 @@ pub(crate) fn build_image(image: &crate::Image) -> Retained<UIView> {
         on_load: image.on_load.clone(),
         on_error: image.on_error.clone(),
         wanted: RefCell::new(String::new()),
+        turn: Cell::new(0),
         loading: RefCell::new(None),
     });
     // An address that never changes does not keep it.
@@ -1714,6 +1745,8 @@ impl Platform for Ios {
     fn forget_pictures(&self) {
         // SAFETY: the cache is used on the main thread alone.
         READY.with(|ready| unsafe { ready.removeAllObjects() });
+        // SAFETY: as above.
+        MOVING.with(|moving| unsafe { moving.removeAllObjects() });
         if let Some(kept) = PICTURES.with(|session| session.configuration().URLCache()) {
             kept.removeAllCachedResponses();
         }
@@ -3456,6 +3489,15 @@ thread_local! {
             ready
         }
     };
+    /// The files of those that move.
+    static MOVING: Retained<NSCache<NSString, NSData>> = {
+        // SAFETY: as above.
+        unsafe {
+            let moving = NSCache::new();
+            moving.setTotalCostLimit(32 << 20);
+            moving
+        }
+    };
 }
 
 /// What an `Image` shows now, and what it waits for.
@@ -3470,6 +3512,38 @@ struct Picture {
     on_error: Option<Rc<dyn Fn()>>,
     wanted: RefCell<String>,
     loading: RefCell<Option<Retained<NSURLSessionDataTask>>>,
+    /// Counts what was shown, so that a picture that moves knows when to stop.
+    turn: Cell<u32>,
+}
+
+/// A picture that has arrived.
+struct Loaded {
+    picture: Retained<UIImage>,
+    /// The whole file if it has several frames.
+    moving: Option<Retained<NSData>>,
+}
+
+// Reads the frames of GIF, APNG and WebP. The block runs on the main thread for
+// each frame when it is time, until it sets `stop`.
+#[link(name = "ImageIO", kind = "framework")]
+unsafe extern "C" {
+    fn CGImageSourceCreateWithData(data: &NSData, options: *const c_void) -> Option<NonNull<CFType>>;
+    fn CGImageSourceGetCount(source: &CFType) -> usize;
+    fn CGAnimateImageDataWithBlock(
+        data: &NSData,
+        options: *const c_void,
+        block: &Block<dyn Fn(usize, NonNull<CGImage>, NonNull<Bool>)>,
+    ) -> i32;
+}
+
+/// How many frames a picture has.
+fn frames(data: &NSData) -> usize {
+    // SAFETY: NSData is also a CFData; options may be null. The function gives
+    // away what it creates.
+    unsafe {
+        let source = CGImageSourceCreateWithData(data, std::ptr::null()).map(|source| CFRetained::from_raw(source));
+        source.map_or(0, |source| CGImageSourceGetCount(&source))
+    }
 }
 
 impl Drop for Picture {
@@ -3488,6 +3562,7 @@ impl Picture {
 
     fn show(self: &Rc<Self>, source: String) {
         self.stop();
+        self.turn.set(self.turn.get() + 1);
         self.wanted.replace(source.clone());
         if !source.contains("://") {
             let picture = (!source.is_empty()).then(|| UIImage::imageNamed(&text(&source))).flatten();
@@ -3500,6 +3575,10 @@ impl Picture {
         let known = READY.with(|ready| unsafe { ready.objectForKey(&key) });
         if let Some(picture) = known {
             self.view.setImage(Some(&picture));
+            // SAFETY: as above.
+            if let Some(data) = MOVING.with(|moving| unsafe { moving.objectForKey(&key) }) {
+                self.animate(&data);
+            }
             changed(&self.view);
             if let Some(handler) = self.on_load.clone() {
                 // As if it was loaded: later, and not while the element is built.
@@ -3515,24 +3594,50 @@ impl Picture {
             &self.headers,
             target,
             NSURLRequestCachePolicy::UseProtocolCachePolicy,
-            move |picture| {
-                if let Some(picture) = &picture {
+            move |loaded| {
+                if let Some(Loaded { picture, moving }) = &loaded {
                     // SAFETY: a loaded picture does not change; the cache is
                     // used on the main thread alone.
                     READY.with(|ready| unsafe {
                         let CGSize { width, height } = picture.size();
                         ready.setObject_forKey_cost(picture, &key, (width * height * 4.0) as usize);
                     });
+                    if let Some(data) = moving {
+                        // SAFETY: as above.
+                        MOVING.with(|moving| unsafe { moving.setObject_forKey_cost(data, &key, data.length()) });
+                    }
                 }
                 // Another picture may be wanted by now.
                 if let Some(own) = own.upgrade()
                     && *own.wanted.borrow() == source
                 {
-                    own.loaded(picture.as_deref());
+                    own.loaded(loaded.as_ref().map(|loaded| &*loaded.picture));
+                    if let Some(data) = loaded.and_then(|loaded| loaded.moving) {
+                        own.animate(&data);
+                    }
                 }
             },
         );
         self.loading.replace(task);
+    }
+
+    /// Shows one frame after another, until something else is shown.
+    fn animate(self: &Rc<Self>, data: &NSData) {
+        if UIAccessibilityIsReduceMotionEnabled() {
+            return;
+        }
+        let (own, turn) = (Rc::downgrade(self), self.turn.get());
+        let show = RcBlock::new(move |_index: usize, frame: NonNull<CGImage>, stop: NonNull<Bool>| {
+            // SAFETY: both are valid for the duration of the call.
+            let (frame, stop) = unsafe { (frame.as_ref(), &mut *stop.as_ptr()) };
+            match own.upgrade().filter(|own| own.turn.get() == turn) {
+                Some(own) => own.view.setImage(Some(&UIImage::imageWithCGImage(frame))),
+                None => *stop = Bool::YES,
+            }
+        });
+        // SAFETY: NSData is also a CFData, options may be null, and the block has
+        // the right signature; it is copied. After an error the first frame stays.
+        unsafe { CGAnimateImageDataWithBlock(data, std::ptr::null(), &show) };
     }
 
     fn loaded(&self, picture: Option<&UIImage>) {
@@ -3585,7 +3690,7 @@ fn load_picture(
     headers: &[(String, String)],
     target: CGSize,
     policy: NSURLRequestCachePolicy,
-    done: impl Fn(Option<Retained<UIImage>>) + 'static,
+    done: impl Fn(Option<Loaded>) + 'static,
 ) -> Option<Retained<NSURLSessionDataTask>> {
     let Some(address) = NSURL::URLWithString(&text(source)) else {
         done(None);
@@ -3606,7 +3711,13 @@ fn load_picture(
         let status = response
             .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
             .map_or(200, |response| response.statusCode());
-        let picture = data.filter(|_| !failed && status < 400).and_then(UIImage::imageWithData).map(|picture| {
+        let data = data.filter(|_| !failed && status < 400);
+        let moving = data.filter(|data| frames(data) > 1).map(|data| data.retain());
+        let picture = data.and_then(UIImage::imageWithData).map(|picture| {
+            if moving.is_some() {
+                // As large as the frames that follow it.
+                return picture;
+            }
             // SAFETY: nobody else has this picture yet.
             let CGSize { width, height } = unsafe { picture.size() };
             // As large as needed to cover the target.
@@ -3615,10 +3726,11 @@ fn load_picture(
             picture.imageByPreparingThumbnailOfSize(smaller).unwrap_or(picture)
         });
         let retry = failed && !is_cancelled && policy != NSURLRequestCachePolicy::ReturnCacheDataDontLoad;
-        let answer = Cell::new(Some((done.take(), picture)));
+        let loaded = picture.map(|picture| Loaded { picture, moving });
+        let answer = Cell::new(Some((done.take(), loaded)));
         let (source, headers) = (source.clone(), headers.clone());
         let deliver = RcBlock::new(move || {
-            let Some((Some(done), picture)) = answer.take() else {
+            let Some((Some(done), loaded)) = answer.take() else {
                 return;
             };
             if is_cancelled {
@@ -3626,7 +3738,7 @@ fn load_picture(
             } else if retry {
                 load_picture(&source, &headers, target, NSURLRequestCachePolicy::ReturnCacheDataDontLoad, done);
             } else {
-                guard(|| done(picture));
+                guard(|| done(loaded));
             }
         });
         // SAFETY: `deliver` is a valid block; the queue copies it.

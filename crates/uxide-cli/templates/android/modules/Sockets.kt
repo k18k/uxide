@@ -42,10 +42,15 @@ class Sockets {
         open[call.int("id")]?.send(call.string("text"))
         call.reply()
     }
+
+    fun sendBytes(call: Call) {
+        open[call.int("id")]?.send(Base64.decode(call.string("bytes"), Base64.DEFAULT))
+        call.reply()
+    }
 }
 
 /**
- * The client side of RFC 6455, for texts. Android has none of its own, and a
+ * The client side of RFC 6455. Android has none of its own, and a
  * library would be the only one Uxide needs. It does not use a proxy.
  */
 private class WebSocket(private val address: Uri, private val tell: (event: String, value: Any) -> Unit) {
@@ -174,8 +179,10 @@ private class WebSocket(private val address: Uri, private val tell: (event: Stri
                     }
                     if (message.size() + frame.data.size > LARGEST) throw IOException("the server sent a message that is too large")
                     message.write(frame.data)
-                    // Bytes have no way to Rust.
-                    if (frame.isLast && isText && !isClosed) tell("text", message.toString("UTF-8"))
+                    if (frame.isLast && !isClosed) {
+                        if (isText) tell("text", message.toString("UTF-8"))
+                        else tell("bytes", Base64.encodeToString(message.toByteArray(), Base64.NO_WRAP))
+                    }
                 }
                 else -> throw IOException("the server sent an unknown kind of frame")
             }
@@ -198,6 +205,8 @@ private class WebSocket(private val address: Uri, private val tell: (event: Stri
     }
 
     fun send(text: String) = later { write(TEXT, text.toByteArray()) }
+
+    fun send(bytes: ByteArray) = later { write(BINARY, bytes) }
 
     private fun later(run: () -> Unit) {
         try {

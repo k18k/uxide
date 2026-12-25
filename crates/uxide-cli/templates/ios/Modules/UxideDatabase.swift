@@ -7,7 +7,10 @@ import SQLite3
 @objc(UxideDatabase)
 final class UxideDatabase: NSObject {
     private enum Value: Codable {
-        case null, integer(Int64), real(Double), text(String)
+        case null, integer(Int64), real(Double), text(String), bytes(Data)
+
+        /// The same as in crates/uxide/src/bytes.rs.
+        private static let mark = "$bytes"
 
         init(from decoder: Decoder) throws {
             let value = try decoder.singleValueContainer()
@@ -17,8 +20,11 @@ final class UxideDatabase: NSObject {
                 self = .integer(integer)
             } else if let real = try? value.decode(Double.self) {
                 self = .real(real)
+            } else if let text = try? value.decode(String.self) {
+                self = .text(text)
             } else {
-                self = .text(try value.decode(String.self))
+                let base64 = try value.decode([String: String].self)[Self.mark] ?? ""
+                self = .bytes(Data(base64Encoded: base64) ?? Data())
             }
         }
 
@@ -29,6 +35,7 @@ final class UxideDatabase: NSObject {
             case .integer(let integer): try value.encode(integer)
             case .real(let real): try value.encode(real)
             case .text(let text): try value.encode(text)
+            case .bytes(let bytes): try value.encode([Self.mark: bytes.base64EncodedString()])
             }
         }
     }
@@ -109,6 +116,10 @@ final class UxideDatabase: NSObject {
             case .integer(let integer): sqlite3_bind_int64(statement, place, integer)
             case .real(let real): sqlite3_bind_double(statement, place, real)
             case .text(let text): sqlite3_bind_text(statement, place, text, -1, copy)
+            // Nothing at all would be NULL.
+            case .bytes(let bytes) where bytes.isEmpty: sqlite3_bind_zeroblob(statement, place, 0)
+            case .bytes(let bytes):
+                _ = bytes.withUnsafeBytes { sqlite3_bind_blob(statement, place, $0.baseAddress, Int32($0.count), copy) }
             }
         }
         var rows: [[Value]] = []
@@ -121,11 +132,17 @@ final class UxideDatabase: NSObject {
         }
     }
 
+    private func blob(_ statement: OpaquePointer?, _ index: Int32) -> Data {
+        guard let start = sqlite3_column_blob(statement, index) else { return Data() }
+        return Data(bytes: start, count: Int(sqlite3_column_bytes(statement, index)))
+    }
+
     private func column(_ statement: OpaquePointer?, _ index: Int32) -> Value {
         switch sqlite3_column_type(statement, index) {
         case SQLITE_NULL: .null
         case SQLITE_INTEGER: .integer(sqlite3_column_int64(statement, index))
         case SQLITE_FLOAT: .real(sqlite3_column_double(statement, index))
+        case SQLITE_BLOB: .bytes(blob(statement, index))
         default: .text(sqlite3_column_text(statement, index).map { String(cString: $0) } ?? "")
         }
     }

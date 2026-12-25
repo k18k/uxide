@@ -215,7 +215,7 @@ State belongs to the screen that created it and goes away with it.
 
 `Tabs` or `Stack` is the root of the app. Then, from handlers:
 
-- `push("Title", move || ux! { Details { id: id } })`, `pop()`, `pop_to_root()`, `replace("Title", Home)`
+- `push("Title", move || ux! { Details { id: id } })`, `pop()`, `pop_to_root()`, `replace("Title", Home)`; `on_return(move || orders.refetch())` runs when the user comes back to this screen
 - `sheet(Settings)`, `dismiss()`; `let s = Sheet::open(Settings)` for `s.dismiss()`, `s.on_dismiss(|by| …)`, `s.modal(true)`
 - `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`; with your own buttons `Dialog::new("Delete?").action("Delete").cancel("Keep").destructive().ask(move || …)`
 
@@ -343,7 +343,7 @@ assert_eq!(app.texts(), ["Bread"]);
 - `query_async(|| key, QueryOptions::new(), async || { … Ok(value) })` caches the result of several requests.
 - Queries with the same key share one request and one cached answer. Include what the request depends on in the key: `format!("todo/{id}")`.
 - `query_options` adds `stale_time`, `refetch_every` and `retries`.
-- `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
+- `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is; `socket_text` and `socket_bytes` for other formats. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
 - `http::set_base_url` and `http::set_header` apply to every request.
 
 ## Async code
@@ -391,7 +391,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
-- `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
+- `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
 - `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.
 - `timestamp()` is the time of day in milliseconds since 1970, on the web too; `app.set_time(ms)` in tests.

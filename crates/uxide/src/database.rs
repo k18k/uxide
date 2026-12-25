@@ -6,6 +6,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 use uxide_macros::native_module;
 
+#[cfg(doc)]
+use crate::bytes::Bytes;
+use crate::bytes::MARK;
+
 /// One SQL statement and the values for its `?`.
 ///
 /// Give values with `bind`, never by writing them into the text: a value with
@@ -21,11 +25,13 @@ impl Sql {
         Sql { text: text.into(), values: Vec::new() }
     }
 
-    /// The value for the next `?`: a number, a text, a `bool` (stored as 0 or
-    /// 1) or an `Option` of them.
+    /// The value for the next `?`: a number, a text, [`Bytes`], a `bool`
+    /// (stored as 0 or 1) or an `Option` of them. Read a column with bytes as
+    /// `Bytes` too.
     pub fn bind(mut self, value: impl Into<Value>) -> Self {
         self.values.push(match value.into() {
             Value::Bool(value) => i64::from(value).into(),
+            Value::Object(bytes) if bytes.len() == 1 && bytes.contains_key(MARK) => Value::Object(bytes),
             value @ (Value::Array(_) | Value::Object(_)) => value.to_string().into(),
             value => value,
         });
@@ -94,4 +100,73 @@ pub trait Database {
     /// fails. Answers with the rows of each. The file is created if it is not
     /// there; calls run one after another, away from the main thread.
     fn run(file: String, steps: Vec<Sql>) -> Result<Vec<Rows>, String>;
+}
+
+impl Database {
+    /// Brings the tables of `file` up to date. `changes` are all statements
+    /// that ever changed them, oldest first, one in each text. Every phone runs
+    /// those it has not run yet, in one transaction, so only add to the end and
+    /// never change what a published app has run.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// const TABLES: &[&str] = &[
+    ///     "CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)",
+    ///     // Since version 1.1:
+    ///     "ALTER TABLE notes ADD COLUMN done INTEGER NOT NULL DEFAULT 0",
+    /// ];
+    ///
+    /// #[component]
+    /// fn App() -> impl IntoView {
+    ///     let ready = signal(false);
+    ///     spawn(async move {
+    ///         match Database::migrate("notes.db", TABLES).await {
+    ///             Ok(()) => ready.set(true),
+    ///             Err(error) => alert("The notes cannot be opened", &error),
+    ///         }
+    ///     });
+    ///     ux! { if ready.get() { Text { "Notes" } } else { Spinner {} } }
+    /// }
+    /// # let app = uxide::headless::Headless::mount(App);
+    /// # app.reply_native("Database.run", [vec![(1,)]]);
+    /// # assert!(app.native_calls().last().unwrap().contains("ADD COLUMN"));
+    /// # app.reply_native("Database.run", [(); 2].map(|()| Vec::<()>::new()));
+    /// # assert_eq!(app.texts(), ["Notes"]);
+    /// ```
+    ///
+    /// SQLite keeps the count in `user_version`, as many other tools do. A file
+    /// with a higher count, from a newer version of the app, is an error. So is
+    /// a browser, which has no database.
+    pub async fn migrate(file: impl Into<String>, changes: &[&str]) -> Result<(), String> {
+        let file = file.into();
+        let missing = || Err("There is no database here".to_string());
+        let steps = vec![Sql::new("PRAGMA user_version")];
+        let answer = Database::run(file.clone(), steps).or(missing).await?;
+        let done = answer.first().and_then(|rows| rows.0.first()?.first()?.as_u64()).unwrap_or(0) as usize;
+        if done > changes.len() {
+            return Err(format!("`{file}` is from a newer version of the app"));
+        }
+        let mut steps: Vec<Sql> = changes[done..].iter().copied().map(Sql::new).collect();
+        if !steps.is_empty() {
+            steps.push(Sql::new(format!("PRAGMA user_version = {}", changes.len())));
+            Database::run(file, steps).or(missing).await?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Rows, Sql};
+    use crate::Bytes;
+
+    #[test]
+    fn bytes_go_into_a_database_and_come_back() {
+        let step = Sql::new("INSERT INTO pictures VALUES (?, ?)").bind(1).bind(Bytes(vec![0, 255]));
+        let sent = serde_json::to_value(&step).unwrap();
+        assert_eq!(sent["values"], serde_json::json!([1, { "$bytes": "AP8=" }]));
+        let rows = Rows(vec![vec![1.into(), Bytes(vec![0, 255]).into()], vec![2.into(), serde_json::Value::Null]]);
+        assert_eq!(rows.read::<(u32, Option<Bytes>)>().unwrap(), [(1, Some(Bytes(vec![0, 255]))), (2, None)]);
+    }
 }

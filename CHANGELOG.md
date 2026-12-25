@@ -8,7 +8,11 @@ New:
 
 - Async code without a runtime: `on_click: async move || { … }`, `spawn`, `sleep`, `background` for work on another thread, `query_async`, and `answer` for anything with a callback. `set_runtime` adds tokio or another runtime, and `main_thread()` brings values back from any thread. Requests, dialogs and native calls can be awaited.
 - `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
-- `socket` and `socket_text`: WebSockets that connect again by themselves.
+- `socket`, `socket_text` and `socket_bytes`: WebSockets that connect again by themselves.
+- `Bytes` for binary values: in a `Database`, in a socket, and as arguments and answers of a native module of your own.
+- `Database::migrate` brings the tables of an older version up to date.
+- `on_return` runs when the user comes back to a screen.
+- An `Image` shows a GIF or a WebP that moves, on iOS also an APNG.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
 - `Request::put` and `Request::delete`.
 - Gestures: `on_long_press`, `on_drag` and `on_pinch` on containers, `on_swipe` and `on_move` (another order by dragging) on a `List`, `on_refresh` on a `List` and a `ScrollView`.
@@ -66,6 +70,9 @@ New:
 
 Fixed:
 
+- iOS: a screen or sheet that was closed ends. Its effects, timers, `every` and connections went on until the app was closed, and it stayed in memory.
+- Android: a `List` without `on_select` shows again. It broke together with `selectable` texts.
+- iOS: a page given to a `WebView` as `html` has the width of the phone also without a `viewport`.
 - Web: a `WebView` with `media` and a page of the app gets the camera and the microphone in Chromium.
 - iOS: VoiceOver reads the placeholder of a `TextInput` with `multiline`, and `uxide test` finds it by that name.
 - `uxide test web` can tap an `Icon`. Such a test never ended.

@@ -1,10 +1,14 @@
 package dev.uxide
 
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.net.http.HttpResponseCache
 import android.os.Build
 import android.os.Handler
@@ -62,14 +66,17 @@ internal class PictureView(context: Context) : ImageView(context) {
             return
         }
         Pictures.load(context.applicationContext, source, headers, wide, high, { wanted == source }) { picture ->
-            if (picture != null) Pictures.ready.put(key, picture)
+            // One that moves belongs to a single view. It is loaded again from the disk.
+            if (picture is BitmapDrawable) Pictures.ready.put(key, picture.bitmap)
             // Another picture may be wanted by now.
             if (wanted == source) loaded(picture)
         }
     }
 
-    private fun loaded(picture: Bitmap?) {
-        setImageBitmap(picture)
+    private fun loaded(picture: Drawable?) {
+        setImageDrawable(picture)
+        // Not for people who turned animations off.
+        if (Build.VERSION.SDK_INT >= 28 && picture is AnimatedImageDrawable && ValueAnimator.areAnimatorsEnabled()) picture.start()
         if (fades && picture != null) {
             val note = Bridge.note(this)
             // Only the picture: the placeholder stays behind it.
@@ -98,14 +105,14 @@ internal object Pictures {
         wide: Int,
         high: Int,
         isWanted: () -> Boolean,
-        done: (Bitmap?) -> Unit,
+        done: (Drawable?) -> Unit,
     ) {
         workers.execute {
             // Its row may have scrolled away while this waited.
             if (!isWanted()) return@execute
             val picture = try {
                 keep(context)
-                decode(read(source, headers), wide, high)
+                decode(context, read(source, headers), wide, high)
             } catch (_: Exception) {
                 null
             } catch (_: OutOfMemoryError) {
@@ -161,9 +168,10 @@ internal object Pictures {
     }
 
     /** Decodes a picture no larger than needed to cover the target. */
-    private fun decode(data: ByteArray, wide: Int, high: Int): Bitmap? {
+    private fun decode(context: Context, data: ByteArray, wide: Int, high: Int): Drawable? {
         if (Build.VERSION.SDK_INT >= 28) {
-            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
+            // An `AnimatedImageDrawable` for a GIF or WebP that moves.
+            return ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(data))) { decoder, info, _ ->
                 val part = maxOf(wide.toDouble() / info.size.width, high.toDouble() / info.size.height)
                 if (part < 1) {
                     decoder.setTargetSize(ceil(info.size.width * part).toInt(), ceil(info.size.height * part).toInt())
@@ -177,6 +185,6 @@ internal object Pictures {
         while (options.outWidth / (options.inSampleSize * 2) >= wide && options.outHeight / (options.inSampleSize * 2) >= high) {
             options.inSampleSize *= 2
         }
-        return BitmapFactory.decodeByteArray(data, 0, data.size, options)
+        return BitmapFactory.decodeByteArray(data, 0, data.size, options)?.let { BitmapDrawable(context.resources, it) }
     }
 }

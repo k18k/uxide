@@ -101,6 +101,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | a file `app/orders/[id].tsx` | `#[route("/orders/{id}")]` on a case of an enum; see [Screens](navigation.md) |
 | `router.push("/orders/7")`, `<Link>` | `go(Page::Order { id: 7 })` |
 | `router.back()` | `pop()` |
+| `useFocusEffect` | `on_return`, when the user comes back to a screen |
 | `presentation: "modal"` | `sheet(…)` |
 | `View`, `Text`, `Pressable` | `View`, `Text`, `View` with `on_click` |
 | `flexDirection: "row"` | `Row` |

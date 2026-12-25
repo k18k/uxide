@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
+import android.util.Base64
 import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONArray
@@ -70,6 +71,7 @@ class Database {
             JSONObject.NULL -> statement.bindNull(index + 1)
             is Int, is Long -> statement.bindLong(index + 1, (value as Number).toLong())
             is Number -> statement.bindDouble(index + 1, value.toDouble())
+            is JSONObject -> statement.bindBlob(index + 1, Base64.decode(value.getString(BYTES), Base64.DEFAULT))
             else -> statement.bindString(index + 1, value.toString())
         }
     }
@@ -78,7 +80,16 @@ class Database {
         Cursor.FIELD_TYPE_NULL -> JSONObject.NULL
         Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(index)
         Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(index)
-        Cursor.FIELD_TYPE_BLOB -> String(cursor.getBlob(index))
+        Cursor.FIELD_TYPE_BLOB -> {
+            // An empty one is null here.
+            val bytes = cursor.getBlob(index) ?: ByteArray(0)
+            JSONObject().put(BYTES, Base64.encodeToString(bytes, Base64.NO_WRAP))
+        }
         else -> cursor.getString(index)
+    }
+
+    private companion object {
+        /** The same as in crates/uxide/src/bytes.rs. */
+        const val BYTES = "\$bytes"
     }
 }

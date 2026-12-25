@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use uxide_macros::native_module;
 
+use crate::bytes::Bytes;
 use crate::context::Context;
 use crate::device::{PickedFile, file_name};
 use crate::module::{Cancel, Events};
@@ -21,15 +22,17 @@ use crate::window::app_active;
 // WebSockets
 // ---------------------------------------------------------------------------
 
-/// Reports `{"open": true}`, `{"text": "…"}` and, once at the end,
-/// `{"closed": "why"}`.
+/// Reports `{"open": true}`, `{"text": "…"}`, `{"bytes": "…"}` and, once at the
+/// end, `{"closed": "why"}`.
 #[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets")]
 trait Sockets {
     fn connect(id: u32, url: String) -> Events<Value>;
     fn send(id: u32, text: String);
+    fn send_bytes(id: u32, bytes: Bytes);
 }
 
-/// A connection to a server, made with [`socket`] or [`socket_text`].
+/// A connection to a server, made with [`socket`], [`socket_text`] or
+/// [`socket_bytes`].
 #[derive(Clone, Copy)]
 pub struct Socket {
     id: u32,
@@ -51,12 +54,31 @@ impl Socket {
 
     /// Sends a text as it is.
     pub fn send_text(&self, text: impl Into<String>) -> bool {
-        let open = self.open.is_alive() && self.open.get_untracked();
+        let open = self.is_open_now();
         if open {
             Sockets::send(self.id, text).run();
         }
         open
     }
+
+    /// Sends a binary message.
+    pub fn send_bytes(&self, bytes: impl Into<Bytes>) -> bool {
+        let open = self.is_open_now();
+        if open {
+            Sockets::send_bytes(self.id, bytes.into()).run();
+        }
+        open
+    }
+
+    fn is_open_now(&self) -> bool {
+        self.open.is_alive() && self.open.get_untracked()
+    }
+}
+
+/// What a server has sent.
+enum Message {
+    Text(String),
+    Bytes(Vec<u8>),
 }
 
 /// What a connection needs to be made again.
@@ -64,7 +86,7 @@ struct Connection {
     id: u32,
     url: String,
     open: Signal<bool>,
-    receive: Box<dyn Fn(String)>,
+    receive: Box<dyn Fn(Message)>,
     cancel: RefCell<Option<Cancel>>,
     /// How often it was lost without having been open in between.
     failures: Cell<u32>,
@@ -89,7 +111,11 @@ impl Connection {
 
     fn happened(self: &Rc<Self>, event: &Value) {
         if let Some(text) = event["text"].as_str() {
-            (self.receive)(text.to_string());
+            (self.receive)(Message::Text(text.to_string()));
+        } else if !event["bytes"].is_null() {
+            if let Ok(Bytes(bytes)) = serde_json::from_value(event["bytes"].clone()) {
+                (self.receive)(Message::Bytes(bytes));
+            }
         } else if event["open"].as_bool() == Some(true) {
             self.failures.set(0);
             self.open.set(true);
@@ -172,11 +198,49 @@ pub fn socket<T: DeserializeOwned>(url: impl Into<String>, receive: impl Fn(T) +
 
 /// Like [`socket`], for messages that are not JSON.
 pub fn socket_text(url: impl Into<String>, receive: impl Fn(String) + 'static) -> Socket {
+    open_socket(url.into(), move |message| match message {
+        Message::Text(text) => receive(text),
+        // Some servers send a text as bytes.
+        Message::Bytes(bytes) => {
+            if let Ok(text) = String::from_utf8(bytes) {
+                receive(text);
+            }
+        }
+    })
+}
+
+/// Like [`socket`], for binary messages, such as those of protobuf or
+/// MessagePack. Send some with [`Socket::send_bytes`].
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Scanner(size: Signal<usize>) -> impl IntoView {
+///     let scans = socket_bytes("wss://example.com/scans", move |scan| size.set(scan.len()));
+///     effect(move || if scans.is_open() { scans.send_bytes(vec![1, 2]); });
+///     ux! { Text { "{size} bytes" } }
+/// }
+/// # let url = "wss://example.com/scans";
+/// # let app = uxide::headless::Headless::mount(|| ux! { Scanner { size: signal(0) } });
+/// # app.socket_open(url);
+/// # assert_eq!(app.socket_sent_bytes(url), [[1, 2]]);
+/// # app.socket_receive_bytes(url, &[0, 255, 7]);
+/// # assert_eq!(app.texts(), ["3 bytes"]);
+/// ```
+pub fn socket_bytes(url: impl Into<String>, receive: impl Fn(Vec<u8>) + 'static) -> Socket {
+    open_socket(url.into(), move |message| match message {
+        Message::Text(text) => receive(text.into_bytes()),
+        Message::Bytes(bytes) => receive(bytes),
+    })
+}
+
+fn open_socket(url: String, receive: impl Fn(Message) + 'static) -> Socket {
     let id = LAST_SOCKET.get() + 1;
     LAST_SOCKET.set(id);
     let context = Context::current();
     let open = signal(false);
-    let url = absolute(url.into());
+    let url = absolute(url);
     let url = match url.strip_prefix("http") {
         Some(rest) => format!("ws{rest}"),
         None => url,
@@ -185,7 +249,7 @@ pub fn socket_text(url: impl Into<String>, receive: impl Fn(String) + 'static) -
         id,
         url,
         open,
-        receive: Box::new(move |text| context.run(|| receive(text))),
+        receive: Box::new(move |message| context.run(|| receive(message))),
         cancel: RefCell::new(None),
         failures: Cell::new(0),
         attempt: Cell::new(0),

@@ -23,7 +23,12 @@ final class UxideSockets: NSObject {
     }
 
     @objc func send(_ call: UxideCall) {
-        open[call.int("id")]?.send(call.string("text"))
+        open[call.int("id")]?.send(.string(call.string("text")))
+        call.reply()
+    }
+
+    @objc func sendBytes(_ call: UxideCall) {
+        if let bytes = Data(base64Encoded: call.string("bytes")) { open[call.int("id")]?.send(.data(bytes)) }
         call.reply()
     }
 }
@@ -55,8 +60,10 @@ private final class SocketLine: NSObject, URLSessionWebSocketDelegate {
                 case .success(.string(let text)):
                     self.call.reply(["text": text])
                     self.receive()
+                case .success(.data(let bytes)):
+                    self.call.reply(["bytes": bytes.base64EncodedString()])
+                    self.receive()
                 case .success:
-                    // Bytes have no way to Rust.
                     self.receive()
                 case .failure(let error):
                     self.end(error.localizedDescription)
@@ -65,9 +72,9 @@ private final class SocketLine: NSObject, URLSessionWebSocketDelegate {
         }
     }
 
-    func send(_ text: String) {
+    func send(_ message: URLSessionWebSocketTask.Message) {
         // A failure shows up as the end of the connection too.
-        task?.send(.string(text)) { _ in }
+        task?.send(message) { _ in }
     }
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol name: String?) {

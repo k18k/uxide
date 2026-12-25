@@ -44,7 +44,7 @@ app.socket_receive(url, r#"{"name":"Grace","text":"Hi!"}"#);
 assert_eq!(app.texts(), ["Grace: Hi!"]);
 ```
 
-- Messages are JSON. `socket_text` gives the texts as they are. Bytes are not supported.
+- Messages are JSON. `socket_text` gives the texts as they are, and `socket_bytes` the bytes of a binary format such as protobuf. `send_text` and `send_bytes` send them.
 - `send` returns `false`, and sends nothing, while there is no connection.
 - A lost connection is made again: after 1, 2, 4… and at most 30 seconds, and at once when the user comes back to the app. The system closes connections of apps in the background.
 - `is_open` is reactive. Say who you are, and load what was missed, in an effect that reads it: it runs after every new connection.

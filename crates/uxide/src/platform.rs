@@ -396,6 +396,7 @@ pub(crate) fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOn
         router::opened(kind);
         context.run(|| {
             crate::header::begin_screen();
+            crate::returns::begin_screen(kind);
             build().into_view()
         })
     })

@@ -49,7 +49,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
 - [x] Async handlers, requests, dialogs and native calls to await, and computations on another thread. One thread in browsers.
 - [x] Context (`provide_context`, `use_context`)
-- [~] `app_active()` tells when the app goes to the background. No event for a screen that appears again.
+- [x] `app_active()` tells when the app goes to the background, and `on_return` when a screen is on top again.
 
 ### Elements
 
@@ -57,7 +57,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts, filled with colors or gradients. No pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, focus from code, names for the return key
-- [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. No animated pictures.
+- [x] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. GIF, WebP and, except on Android, APNG move.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
@@ -86,11 +86,11 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Platform APIs
 
-- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, downloads and uploads of large files with progress. No transfers in the background and no bytes over WebSockets.
+- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, downloads and uploads of large files with progress. No transfers in the background.
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [x] Photos, the camera and files; sharing and saving a file
-- [~] A database: SQLite on iOS and Android, with transactions. None on the web, no blobs and no migrations.
+- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
 - [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
 - [x] The location, choosing a contact, and calls between two people, as crates in `modules/`; not on crates.io yet

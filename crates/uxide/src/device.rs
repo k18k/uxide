@@ -7,6 +7,7 @@ use std::hash::BuildHasher;
 use serde_json::Value;
 use uxide_macros::native_module;
 
+use crate::bytes::Bytes;
 use crate::context::Context;
 use crate::platform::{HttpDone, Request, guard, platform};
 
@@ -217,25 +218,10 @@ pub fn pick_file(done: impl FnOnce(PickedFile) + 'static) {
 
 #[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports")]
 trait Exports {
-    fn share(name: String, mime: String, data: String) -> Result<(), String>;
-    fn save(name: String, mime: String, data: String) -> Result<bool, String>;
+    fn share(name: String, mime: String, data: Bytes) -> Result<(), String>;
+    fn save(name: String, mime: String, data: Bytes) -> Result<bool, String>;
     fn share_file(url: String, name: String, mime: String) -> Result<(), String>;
     fn save_file(url: String, name: String, mime: String) -> Result<bool, String>;
-}
-
-/// Bytes as text, for the way to the native side.
-fn base64(bytes: &[u8]) -> String {
-    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = String::with_capacity(bytes.len().div_ceil(3) * 4);
-    for three in bytes.chunks(3) {
-        let byte = |index: usize| u32::from(three.get(index).copied().unwrap_or(0));
-        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
-        for position in 0..4 {
-            let letter = LETTERS[(bits >> (18 - 6 * position) & 63) as usize];
-            text.push(if position <= three.len() { letter as char } else { '=' });
-        }
-    }
-    text
 }
 
 /// A name without folders in it.
@@ -258,7 +244,7 @@ pub(crate) fn file_name(name: &str) -> String {
 /// The file goes through memory, so this is for documents, not for films. A
 /// browser that cannot share files downloads it.
 pub fn share_file(name: &str, mime: &str, contents: impl Into<Vec<u8>>) {
-    Exports::share(file_name(name), mime, base64(&contents.into())).then(|answer| {
+    Exports::share(file_name(name), mime, Bytes(contents.into())).then(|answer| {
         if let Err(error) = answer {
             platform().show_error(&error);
         }
@@ -273,7 +259,7 @@ pub fn save_file(
     contents: impl Into<Vec<u8>>,
     done: impl FnOnce(Result<bool, String>) + 'static,
 ) {
-    Exports::save(file_name(name), mime, base64(&contents.into())).then(done);
+    Exports::save(file_name(name), mime, Bytes(contents.into())).then(done);
 }
 
 enum Field {
@@ -373,15 +359,7 @@ fn add_fields(
 
 #[cfg(test)]
 mod tests {
-    use super::{base64, file_name};
-
-    #[test]
-    fn bytes_become_base64() {
-        for (bytes, text) in [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")] {
-            assert_eq!(base64(bytes.as_bytes()), text);
-        }
-        assert_eq!(base64(&[0xFB, 0xFF, 0xFE]), "+//+");
-    }
+    use super::file_name;
 
     #[test]
     fn a_file_name_cannot_leave_its_folder() {
