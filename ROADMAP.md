@@ -106,7 +106,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `--watch` on every platform
 - [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
 - [x] A skill for coding agents, with tested examples, and an `AGENTS.md` in new apps
-- [~] Hot reload that keeps state: a prototype in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
+- [x] Hot reload that keeps state and the open screens, on Android and in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android). On the web it stops the app after showing the message.
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
 - [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why
@@ -140,7 +140,7 @@ The app in `examples/tour`, December 2026:
 | Web, WebAssembly module | 575 kB, 144 kB gzipped |
 | First run on Android, with compilation and Gradle | 20 s; later runs about 5 s |
 | Rebuild and restart after a change (iOS, `--watch`) | about 2 s |
-| Loading changed code without a restart (iOS, `--hot`) | 0.3–0.5 s |
+| Loading changed code without a restart (`--hot`) | 0.2–0.5 s |
 | A list with a million rows (iOS) | responds at once, 0% CPU when idle, 390 MB of memory |
 | A list with 90,000 rows (web) | 2 ms to change the row count, 15 rows in the DOM |
 

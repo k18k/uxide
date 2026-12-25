@@ -84,7 +84,7 @@ use crate::language::{self, right_to_left, words};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
-    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, finish_reload, guard, set_platform,
 };
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal, untrack};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
@@ -908,8 +908,8 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
         mounted = Some(controller);
     });
     if reloading {
-        let outcome = hot::end();
-        println!("uxide: hot reload kept {} signals, reset {}", outcome.kept, outcome.dropped);
+        // After the caller has shown the new controller.
+        finish_reload();
     }
     let controller = mounted.unwrap_or_else(|| {
         // The root component panicked: show why instead of a blank screen.

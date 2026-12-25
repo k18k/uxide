@@ -16,7 +16,7 @@ Run one from its folder:
 cd examples/weather && cargo app run web
 ```
 
-`cargo app run ios --hot` and `cargo app run android --watch` work the same way. The tests need no device:
+`cargo app run ios --hot` and `cargo app run android --hot` work the same way. The tests need no device:
 
 ```bash
 cargo test -p weather

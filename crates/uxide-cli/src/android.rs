@@ -116,10 +116,11 @@ fn asked_for(compiled: &[Vec<u8>]) -> impl Iterator<Item = &'static str> {
 
 /// Writes the Gradle project for this app and returns its folder.
 /// Compile the app first: that tells which modules it needs.
-fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, String> {
+/// With `hot` the framework is a library of its own, which holds all modules.
+fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<PathBuf, String> {
     let folder = project.generated("android");
     let compiled = compiled(&folder, abis);
-    let used = used_modules(&compiled);
+    let used = used_modules(if hot { &[] } else { &compiled });
     let config = &project.config;
     let icon = icons::load(project)?;
 
@@ -291,11 +292,88 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
         let library = project.target_dir.join(abi.triple).join(profile).join(format!("lib{}.so", project.lib));
         let packed = packed_library(folder, abi);
         let library = if release { split_symbols(project, tools, abi, &library)? } else { library };
-        let contents =
-            std::fs::read(&library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
-        write_if_changed(&packed, &contents)?;
+        pack(&packed, &library, &[])?;
     }
     Ok(true)
+}
+
+/// Puts the app's library into the project, with those it needs beside it, and
+/// takes away what is left of another kind of build.
+fn pack(packed: &Path, library: &Path, others: &[PathBuf]) -> Result<(), String> {
+    let folder = packed.parent().ok_or("the library has no folder")?.to_path_buf();
+    let mut wanted = vec![(packed.to_path_buf(), library)];
+    wanted.extend(others.iter().map(|other| (folder.join(other.file_name().unwrap_or_default()), other.as_path())));
+    for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        if !wanted.iter().any(|(path, _)| *path == entry.path()) {
+            std::fs::remove_file(entry.path()).map_err(|error| error.to_string())?;
+        }
+    }
+    for (path, source) in wanted {
+        let contents =
+            std::fs::read(source).map_err(|error| format!("could not read {}: {error}", source.display()))?;
+        write_if_changed(&path, &contents)?;
+    }
+    Ok(())
+}
+
+/// Compiles the app's code as a library that shares the framework and the
+/// standard library with every other version of it. Returns it with the ones it
+/// needs, or `None` if the code has a mistake.
+fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option<(PathBuf, Vec<PathBuf>)>, String> {
+    project.require(Platform::Android)?;
+    let abi = local_abi();
+    ensure_target(abi.triple)?;
+    let linker = tools.join(format!("{}{}-clang", abi.clang, project.config.android.min_sdk));
+    let hot = project.target_dir.join("uxide").join("hot-build");
+    let mut build = Command::new("cargo");
+    build
+        .current_dir(&project.dir)
+        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib", "--target", abi.triple])
+        // The first time everything is compiled once more, which takes a while.
+        .args((!is_first).then_some("--quiet"))
+        .env("CARGO_TARGET_DIR", &hot)
+        .env("RUSTFLAGS", "-C prefer-dynamic")
+        .env(format!("CARGO_TARGET_{}_LINKER", abi.triple.to_uppercase().replace('-', "_")), linker)
+        .envs(project.build_env());
+    if !succeeds(&mut build) {
+        return Ok(None);
+    }
+    let built = hot.join(abi.triple).join("debug");
+    let library = built.join(format!("lib{}.so", project.lib));
+    let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
+    let standard = Path::new(sysroot.trim()).join("lib/rustlib").join(abi.triple).join("lib");
+    let mut needed = Vec::new();
+    let mut waiting = vec![library.clone()];
+    while let Some(next) = waiting.pop() {
+        let names = output(Command::new(tools.join("llvm-readelf")).arg("--needed-libs").arg(&next))?;
+        for name in names.lines().map(str::trim).filter(|name| name.ends_with(".so")) {
+            // The others belong to the system.
+            let found = [&standard, &built].into_iter().find_map(|folder| newest(folder, name));
+            if let Some(path) = found
+                && !needed.contains(&path)
+            {
+                waiting.push(path.clone());
+                needed.push(path);
+            }
+        }
+    }
+    Ok(Some((library, needed)))
+}
+
+/// The newest file with this name in a folder or below it.
+fn newest(folder: &Path, name: &str) -> Option<PathBuf> {
+    let mut waiting = vec![folder.to_path_buf()];
+    let mut found: Vec<PathBuf> = Vec::new();
+    while let Some(folder) = waiting.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            match entry.file_type() {
+                Ok(kind) if kind.is_dir() => waiting.push(entry.path()),
+                Ok(_) if entry.file_name() == name => found.push(entry.path()),
+                _ => {}
+            }
+        }
+    }
+    found.into_iter().max_by_key(|path| path.metadata().and_then(|about| about.modified()).ok())
 }
 
 /// Keeps the library with the names and lines of the code, and returns one
@@ -419,13 +497,52 @@ impl Target {
         if !compile(project, &self.tools, &abis, false)? {
             return Ok(false);
         }
-        let folder = generate(project, &self.sdk, &abis)?;
+        self.package(project, false)
+    }
+
+    /// Packs what was compiled into an app and installs it.
+    fn package(&self, project: &Project, hot: bool) -> Result<bool, String> {
+        let folder = generate(project, &self.sdk, &[local_abi()], hot)?;
         if !gradle(&folder, &self.sdk, ":app:assembleDebug") {
             return Ok(false);
         }
         let package = folder.join("app/build/outputs/apk/debug/app-debug.apk");
         output(self.adb().args(["install", "-r"]).arg(&package))?;
         Ok(true)
+    }
+
+    /// Builds the app so that its code can be replaced while it runs, installs it
+    /// and launches it. Returns whether it worked.
+    fn start_hot(&self, project: &Project) -> Result<bool, String> {
+        let Some((library, needed)) = compile_hot(project, &self.tools, true)? else { return Ok(false) };
+        pack(&packed_library(&project.generated("android"), &local_abi()), &library, &needed)?;
+        if !self.package(project, true)? {
+            return Ok(false);
+        }
+        let id = &project.config.app.id;
+        // What an earlier `--hot` has left there.
+        let _ = output(self.adb().args(["shell", "run-as", id, "rm", "-rf", "files/uxide-hot"]));
+        self.launch(id, &project.env()).map(|()| true)
+    }
+
+    /// Hands new code to the running app. Returns whether it worked.
+    fn reload(&self, project: &Project, generation: usize) -> Result<bool, String> {
+        let Some((library, _)) = compile_hot(project, &self.tools, false)? else { return Ok(false) };
+        let id = &project.config.app.id;
+        // Without the lines of the code it is a tenth of the size.
+        let small = library.with_extension("small.so");
+        output(Command::new(self.tools.join("llvm-strip")).arg("--strip-debug").arg("-o").arg(&small).arg(&library))?;
+        let on_the_way = format!("/data/local/tmp/uxide-{id}.so");
+        output(self.adb().args(["push"]).arg(&small).arg(&on_the_way))?;
+        // An app may load code only from its own folder, and only what it cannot
+        // change. The loader knows a library by its path, so each has its own.
+        let place = format!("files/uxide-hot/{generation}.so");
+        let copy = format!("mkdir -p files/uxide-hot && cp {on_the_way} {place} && chmod 500 {place}");
+        output(self.adb().args(["shell", "run-as", id, "sh", "-c", &format!("'{copy}'")]))?;
+        let _ = output(self.adb().args(["shell", "rm", &on_the_way]));
+        let code = format!("uxide-hot/{generation}.so");
+        let activity = format!("{id}/dev.uxide.host.MainActivity");
+        output(self.adb().args(["shell", "am", "start", "-n", &activity, "--es", "uxide.hot", &code])).map(|_| true)
     }
 
     /// Starts the installed app, replacing a running copy.
@@ -492,6 +609,51 @@ pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
     }
 }
 
+/// `uxide run android --hot`: loads changes of the app's code into the running app.
+pub fn run_hot(wanted: Option<&str>) -> Result<(), String> {
+    let mut project = Project::find()?;
+    let target = Target::find(wanted)?;
+    println!("Device: {}", target.serial);
+    let start = |project: &Project| {
+        println!("Building…");
+        let started = Instant::now();
+        match target.start_hot(project) {
+            Ok(true) => println!("Running ({:.1} s).", started.elapsed().as_secs_f32()),
+            Ok(false) => println!("Build failed (see above)."),
+            Err(error) => println!("error: {error}"),
+        }
+    };
+    let mut seen = snapshot(&project.workspace_root);
+    start(&project);
+    println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
+    let mut generation = 0;
+    loop {
+        let changed = wait_for_change(&project.workspace_root, &mut seen);
+        let name = changed.as_ref().map_or("a file".to_string(), |path| relative(path, &project.workspace_root));
+        println!("\nChanged: {name}");
+        // Only the app's own code can be swapped; anything else needs a restart.
+        if changed.as_ref().is_some_and(|path| project.is_app_code(path)) {
+            let started = Instant::now();
+            generation += 1;
+            match target.reload(&project, generation) {
+                Ok(true) => println!("Reloaded ({:.1} s).", started.elapsed().as_secs_f32()),
+                Ok(false) => println!("Could not reload: the build failed (see above). Waiting for the next change."),
+                Err(error) => println!("Could not reload: {error}. Waiting for the next change."),
+            }
+            continue;
+        }
+        println!("This is not the app's own code: restarting the app.");
+        match Project::find() {
+            Ok(fresh) => project = fresh,
+            Err(error) => {
+                println!("error: {error}");
+                continue;
+            }
+        }
+        start(&project);
+    }
+}
+
 /// Every phone, and the emulators on Intel computers.
 const RELEASE_ABIS: [Abi; 3] = [ARM64, ARM32, X86_64];
 
@@ -532,7 +694,7 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
     if !compile(&project, &tools, &RELEASE_ABIS, true)? {
         return Err("the build failed".to_string());
     }
-    let folder = generate(&project, &sdk, &RELEASE_ABIS)?;
+    let folder = generate(&project, &sdk, &RELEASE_ABIS, false)?;
     if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
@@ -563,7 +725,7 @@ pub fn open() -> Result<(), String> {
     if !compile(&project, &ndk_tools(&sdk)?, &RELEASE_ABIS, true)? {
         return Err("the build failed".to_string());
     }
-    let folder = generate(&project, &sdk, &RELEASE_ABIS)?;
+    let folder = generate(&project, &sdk, &RELEASE_ABIS, false)?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").args(["-a", "Android Studio"]).arg(&folder)).map(|_| ())

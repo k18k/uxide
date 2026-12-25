@@ -771,6 +771,41 @@ mod tests {
         assert_eq!(app.texts()[0], "Total: 3");
     }
 
+    /// Three screens deep, with a text field at the end. `word` is the code that
+    /// changes.
+    fn deep(word: &'static str) -> impl FnOnce() -> Node {
+        #[component]
+        fn Note(word: &'static str) -> impl IntoView {
+            let text = signal(String::new());
+            ux! { View { Text { "{word} 7" } TextInput { value: text, placeholder: "Text" } Text { text: text } } }
+        }
+        move || {
+            routes(
+                || Page::Home,
+                move |target| match target {
+                    Page::Orders => push("Orders", move || ux! { Text { "{word}s" } }),
+                    Page::Order { .. } => push("Order", move || ux! { Note { word } }),
+                    _ => {}
+                },
+            );
+            ux! { Stack { title: "Home", Text { "Home" } } }.into_view()
+        }
+    }
+
+    #[test]
+    fn a_hot_reload_opens_the_screens_again_with_what_was_typed() {
+        let mut app = Headless::mount(deep("Order"));
+        go(Page::Orders);
+        go(Page::Order { id: 7 });
+        app.type_text("Text", "two apples");
+        app.reload(deep("Purchase"));
+        assert_eq!(app.texts(), ["Purchase 7", "two apples"]);
+        pop();
+        assert_eq!(app.texts(), ["Purchases"]);
+        pop();
+        assert_eq!(app.texts(), ["Home"]);
+    }
+
     #[test]
     fn a_signal_whose_type_changed_starts_fresh_after_a_reload() {
         let mut app = Headless::mount(|| {

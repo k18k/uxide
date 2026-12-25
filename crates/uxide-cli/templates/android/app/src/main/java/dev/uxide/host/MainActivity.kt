@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.system.Os
 import android.window.OnBackInvokedDispatcher
 import dev.uxide.Bridge
+import java.io.File
 import org.json.JSONObject
 
 /** Hosts the Rust app: everything on screen is built by it through [Bridge]. */
@@ -27,9 +28,11 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) Bridge.link(intent?.dataString)
     }
 
+    private val isDebuggable get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
     /** What `uxide run --env` hands to the app; a released app takes nothing from others. */
     private fun takeEnvironment() {
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        if (!isDebuggable) return
         val values = JSONObject(intent?.getStringExtra("uxide.env") ?: return)
         for (name in values.keys()) Os.setenv(name, values.getString(name), true)
     }
@@ -56,6 +59,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val code = intent.getStringExtra("uxide.hot")
+        if (code != null && isDebuggable) return Bridge.reload(this, File(filesDir, code).path)
         Bridge.link(intent.dataString)
     }
 

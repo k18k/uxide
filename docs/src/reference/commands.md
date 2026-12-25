@@ -24,7 +24,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | Option | Platform | |
 |---|---|---|
 | `--watch` | all | Builds again after every saved change, then restarts the app or reloads the page |
-| `--hot` | iOS simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
+| `--hot` | Android, iOS simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
 | `--device <name>` | iOS | The simulator to use; a running one by default |
 | `--device <serial>` | Android | The device to use, by its serial in `adb devices`. Needed when several are connected: one of them may be a phone with the released app. |
 | `--inspect` | all | Shows the elements and signals of the running app, and what has changed why, [in your browser](../guide/inspector.md) |

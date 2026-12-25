@@ -136,6 +136,18 @@ object Bridge {
         nativeStart()
     }
 
+    /** Replaces the app's code while it runs, for `uxide run android --hot`. */
+    @JvmStatic
+    fun reload(activity: Activity, library: String) {
+        for (dialog in sheets.values + covers.values) {
+            dialog.setOnDismissListener(null)
+            dialog.dismiss()
+        }
+        // Older libraries stay loaded on purpose: values they created may live on.
+        System.load(library)
+        start(activity)
+    }
+
     private fun keepClear(space: View) {
         space.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

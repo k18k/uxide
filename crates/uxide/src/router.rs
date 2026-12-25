@@ -271,6 +271,42 @@ pub(crate) fn reset() {
     address_signal().set(String::new());
 }
 
+/// The way to the screen that was shown before a hot reload.
+struct Trail {
+    base: String,
+    /// What was opened on top of it, one after the other.
+    addresses: Vec<String>,
+}
+
+thread_local! {
+    static TRAIL: RefCell<Option<Trail>> = const { RefCell::new(None) };
+}
+
+/// Notes where the user is, before new code replaces the app.
+pub(crate) fn remember() {
+    let trail = ROUTER.with_borrow(|router| Trail {
+        base: router.base.clone(),
+        addresses: router.screens.iter().filter_map(|screen| screen.address.clone()).collect(),
+    });
+    if !trail.base.is_empty() || !trail.addresses.is_empty() {
+        TRAIL.set(Some(trail));
+    }
+}
+
+/// Opens in the new code what [`remember`] noted. Screens without an address
+/// stay closed: only the old code knows how to build them.
+pub(crate) fn restore() {
+    let Some(trail) = TRAIL.take() else { return };
+    as_one_move(|| {
+        if place().base != trail.base {
+            show(&trail.base);
+        }
+        for address in &trail.addresses {
+            show(address);
+        }
+    });
+}
+
 /// The address for a crash report, which must not borrow anything.
 static LAST_ADDRESS: Mutex<String> = Mutex::new(String::new());
 

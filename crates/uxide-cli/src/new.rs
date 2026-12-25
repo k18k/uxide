@@ -232,12 +232,18 @@ pub fn run_module(folder: &str) -> Result<(), String> {
         dependency()
     );
     let class = words(&package).concat();
+    // The names decide what fits on a line.
+    let rules = crate::fmt::Rules::of(Path::new("."));
+    let tidy = |text: &str| {
+        let text = String::from_utf8(fill(text)).unwrap_or_default();
+        rules.format(&text).unwrap_or(text).into_bytes()
+    };
     write_all(
         &dir,
         vec![
             ("Cargo.toml".into(), fill(&manifest)),
             ("README.md".into(), fill(MODULE_README)),
-            ("src/lib.rs".into(), fill(MODULE)),
+            ("src/lib.rs".into(), tidy(MODULE)),
             (format!("ios/{class}.swift"), fill(SWIFT)),
             (format!("android/{}.kt", short.concat()), fill(KOTLIN)),
             (format!("web/{}.js", package), fill(JS)),
@@ -250,7 +256,7 @@ pub fn run_module(folder: &str) -> Result<(), String> {
                 )
                 .into_bytes(),
             ),
-            ("example/src/lib.rs".into(), fill(EXAMPLE)),
+            ("example/src/lib.rs".into(), tidy(EXAMPLE)),
             (".gitignore".into(), b"/target/\n/Cargo.lock\n".to_vec()),
         ],
     )?;
@@ -367,7 +373,7 @@ pub fn run(folder: &str) -> Result<(), String> {
     }
     println!("  uxide run web --watch        in the browser");
     println!("  uxide run ios --hot          in an iOS simulator");
-    println!("  uxide run android --watch    on an Android emulator or device");
+    println!("  uxide run android --hot      on an Android emulator or device");
     println!("  uxide run ios android web    everywhere at once\n");
     println!("The app is src/lib.rs; its name, id and icon are in uxide.toml.");
     println!("AGENTS.md tells coding agents where to find the documentation.");

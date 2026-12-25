@@ -322,8 +322,24 @@ pub fn set_platform(platform: Rc<dyn Platform>) {
     // screens it owns may call it.
     let _old = PLATFORM.replace(Some(platform));
     if !same {
+        router::remember();
         router::reset();
     }
+}
+
+/// The last step of a hot reload, once the new version of the app is on the
+/// screen: opens the screens again that were open, and lets go of the state that
+/// nobody has taken over.
+#[allow(dead_code)]
+pub(crate) fn finish_reload() {
+    platform().timeout(
+        0,
+        Box::new(|| {
+            guard(router::restore);
+            let outcome = crate::hot::end();
+            println!("uxide: hot reload kept {} signals, reset {}", outcome.kept, outcome.dropped);
+        }),
+    );
 }
 
 /// Makes another backend the current one without telling the router, and

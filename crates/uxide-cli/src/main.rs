@@ -51,7 +51,7 @@ Usage: uxide <command>
                   keeping its state
         --device  the simulator to use (default: a booted one)
 
-  run android [--watch] [--device <serial>]
+  run android [--watch | --hot] [--device <serial>]
         Build the app, install it on the connected device or an emulator
         (started if none is running) and launch it.
         --device  which one, by its serial in `adb devices`; needed when
@@ -225,6 +225,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["ci", host] => ci::run(host),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
         ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(inspect)),
+        ["run", "android"] if hot => android::run_hot(device.as_deref()),
         ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "web"] => web::run(watch, port, open, phone),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
@@ -327,7 +328,6 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
         }
         match *platform {
             "ios" => {
-                // Hot reload exists on iOS only; the others restart instead.
                 command.args(if hot {
                     &["--hot"][..]
                 } else if watch {
@@ -348,12 +348,13 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
                     command.arg("--phone");
                 }
                 if watch || hot {
+                    // A page has no hot reload; it loads again.
                     command.arg("--watch");
                 }
             }
             _ => {
                 if watch || hot {
-                    command.arg("--watch");
+                    command.arg(if hot { "--hot" } else { "--watch" });
                 }
                 if let Some(device) = device.filter(|_| !platforms.contains(&"ios")) {
                     command.args(["--device", device]);

@@ -27,7 +27,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use jni::errors::LogErrorAndDefault;
 use jni::objects::{JByteArray, JClass, JObject, JString, JValue, JValueOwned};
@@ -45,7 +45,7 @@ use crate::icon::{Segment, parse_path};
 use crate::language::{self, right_to_left, words};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
-    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, finish_reload, guard, set_platform,
 };
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
@@ -93,7 +93,8 @@ pub fn on_value(view: &View, handler: impl Fn(f64) + 'static) {
 }
 
 static BRIDGE: OnceLock<Global<JClass<'static>>> = OnceLock::new();
-static APP_MAIN: OnceLock<fn()> = OnceLock::new();
+/// The app's `main`; that of the newest code after a hot reload.
+static APP_MAIN: Mutex<Option<fn()>> = Mutex::new(None);
 
 type Handler = Rc<dyn Fn(Option<String>, f64)>;
 
@@ -329,7 +330,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
     if registered.is_err() {
         return jni::sys::JNI_ERR;
     }
-    let _ = APP_MAIN.set(app_main);
+    *APP_MAIN.lock().unwrap_or_else(PoisonError::into_inner) = Some(app_main);
     crate::tasks::set_call_home(|| call(jni_str!("wake"), jni_sig!("()V"), &[], nothing));
     jni::sys::JNI_VERSION_1_6
 }
@@ -345,7 +346,8 @@ fn read_text(env: &mut EnvUnowned, text: &JString) -> Option<String> {
 extern "system" fn native_start(_env: EnvUnowned, _class: JClass) {
     set_platform(Rc::new(Android));
     guard(|| {
-        if let Some(app_main) = APP_MAIN.get() {
+        let app_main = *APP_MAIN.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(app_main) = app_main {
             app_main();
         }
         if let Some(root) = crate::take_launched() {
@@ -586,6 +588,7 @@ fn mount(root: impl FnOnce() -> Node) {
     if reloading {
         hot::begin();
     }
+    let old_screens = SCREENS.take();
     if language::is_known() {
         // The app may have other languages than the system.
         act("direction", None, None, if right_to_left() { 1.0 } else { 0.0 });
@@ -602,7 +605,9 @@ fn mount(root: impl FnOnce() -> Node) {
     });
     APP_SCOPE.set(Some(scope));
     if reloading {
-        hot::end();
+        // The screens of the old code, which are gone with their views.
+        drop(old_screens);
+        finish_reload();
     }
 }
 

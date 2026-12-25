@@ -60,7 +60,7 @@ uxide new my-app
 cd my-app && uxide run web --watch
 ```
 
-`uxide run ios --hot` and `uxide run android --watch` work the same way, once Xcode or Android Studio is installed.
+`uxide run ios --hot` and `uxide run android --hot` work the same way, once Xcode or Android Studio is installed.
 
 ## Documentation
 

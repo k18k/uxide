@@ -559,9 +559,11 @@ impl Headless {
     }
 
     /// Replaces the app with a new version of its root component, the way a
-    /// hot reload does: signals created at the same places keep their values.
+    /// hot reload does: signals created at the same places keep their values, and
+    /// screens with an address open again.
     pub fn reload<V: IntoView>(&mut self, component: impl FnOnce() -> V + 'static) -> hot::Outcome {
         self.activate();
+        router::remember();
         hot::begin();
         let root = Screen::new(Box::new(move || component().into_view()));
         // The new version is mounted; now the old one (and its effects) can go.
@@ -569,6 +571,7 @@ impl Headless {
         let pushed = std::mem::take(&mut *self.state.loose.screens.borrow_mut());
         let sheets = std::mem::take(&mut *self.state.sheets.borrow_mut());
         drop((old, pushed, sheets));
+        router::restore();
         hot::end()
     }
 
