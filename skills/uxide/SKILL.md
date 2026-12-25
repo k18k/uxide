@@ -76,17 +76,17 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …`, `on_pinch: move \|pinch: Pinch\| …` |
 | `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
 | `Button` | `on_click`, `disabled`, `text` |
-| `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `font_size`, `on_submit`, `on_focus`, `on_blur`, `return_key: ReturnKey::Next`, `focus: handle` (from `focus_handle()`, with `take()` and `release()`) |
+| `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `bare` (no frame or line: put it into a `Row` of your own), `font_size`, `weight`, `on_submit`, `on_focus`, `on_blur`, `return_key: ReturnKey::Next`, `focus: handle` (from `focus_handle()`, with `take()` and `release()`) |
 | `Switch` | `value` (a `Signal<bool>`) |
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`; a closure in the rows of a `List`), `placeholder`, `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
-| `List` | `count`, `row`, `on_select`, `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`, `on_move: move \|from, to\| …` (dragged to another place: move the item in the data); `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
+| `List` | `count`, `row`, `on_select`, `columns: 2` with `gap: 12` (items side by side; closures work), `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`, `on_move: move \|from, to\| …` (dragged to another place: move the item in the data); `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
-| `Stack` | `title` (can follow signals), `action: (icons::PLUS, "New", move \|\| …)`, `hide_header`. In a pushed screen call `set_title(move \|\| …)` and `header_action(icon, "Label", handler)` |
+| `Stack` | `title` (can follow signals), `action: (icons::PLUS, "New", move \|\| …)`, `hide_header`. In a pushed screen call `set_title(move \|\| …)` and `header_action(icon, "Label", handler)`, with `.leading()` and `.destructive()` if wanted. Works in a sheet too |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `spin` and `pulse` (milliseconds of one round, without an end; never use a timer for it), `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
@@ -378,7 +378,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Device and storage
 
-`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time}` (written for the user's region: use these, not `format!`, for amounts and dates), `#[endpoint(GET, "/todos/{id}")] pub fn todo(id: u32) -> Todo;` with `query_endpoint(move || todo(id))` and `Service` (types shared with a Rust server), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
+`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time, ago}` (written for the user's region: use these, not `format!`, for amounts and dates), `#[endpoint(GET, "/todos/{id}")] pub fn todo(id: u32) -> Todo;` with `query_endpoint(move || todo(id))` and `Service` (types shared with a Rust server), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
@@ -426,8 +426,8 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 
 | Act | Look |
 |---|---|
-| `click("Label")` for a `Button` | `texts()`, `buttons()`, `is_disabled("Label")` |
-| `tap("Text inside")` for a container with `on_click`, or its `label` | `pushed_titles()`, `sheets()`, `tabs()` |
+| `click("Text")` for a `Button`, or whatever else has the text | `texts()`, `buttons()`, `is_disabled("Label")` |
+| `tap("Text inside")` for a container with `on_click` only | `pushed_titles()`, `sheets()`, `tabs()` |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | `dialogs()`, `stored("key")` |
 | `toggle(0)`, `select_row(3)`, `select_tab("Title")`, `back()`, `swipe_away_sheet()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |

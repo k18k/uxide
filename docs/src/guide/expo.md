@@ -32,7 +32,7 @@ Move what has no screen: calculations, parsing, the rules of your data. Take the
 | `throw`, `Promise` that rejects | `Result<T, String>` |
 | Zod | the types themselves; serde refuses what does not fit |
 | `camelCase` in JSON | `#[serde(rename_all = "camelCase")]` on the struct |
-| `date-fns` | `Date`, `Time`, [`format`](languages.md), and the crate `jiff` for calculations |
+| `date-fns` | `Date`, `Time`, [`format`](languages.md) with `ago` for "4 minutes ago", and the crate `jiff` for calculations |
 
 ### 2. Keep the identity of the app
 
@@ -102,14 +102,15 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `router.push("/orders/7")`, `<Link>` | `go(Page::Order { id: 7 })` |
 | `router.back()` | `pop()` |
 | `useFocusEffect` | `on_return`, when the user comes back to a screen |
-| `presentation: "modal"` | `sheet(…)` |
+| `presentation: "modal"` | `sheet(…)`, with a `Stack` in it for a title bar |
+| `headerRight`, `headerLeft` | `header_action(…)`, and `.leading()` |
 | `View`, `Text`, `Pressable` | `View`, `Text`, `View` with `on_click` |
 | `flexDirection: "row"` | `Row` |
 | `flex: 1` | `grow: 1` |
 | `justifyContent`, `alignItems` | `justify`, `align` |
 | `position: "absolute"` | `Layers` |
 | `margin` | `gap` of the container, or `padding` |
-| `FlatList` | `List` |
+| `FlatList`, `numColumns` | `List`, `columns` |
 | `useColorScheme`, two palettes | `set_theme`, with a light and a dark value for each role |
 | Reanimated, Gesture Handler | `animate`, `appear`, `animate_layout`, `on_drag`, `on_pinch`, and `on_move` for sorting a `List`; see [Layers and motion](motion.md) |
 | TanStack Query | `query`, `mutation`, `invalidate`; see [Data from a server](data.md) |

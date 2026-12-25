@@ -41,8 +41,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 
 | | |
 |---|---|
-| `click("Label")` | Clicks an enabled `Button` |
-| `tap("Text")` | Taps the container with `on_click` that shows this text or has this `label` |
+| `click("Text")` | Presses what has this text or `label`: a `Button`, or else a container with `on_click`, a tab or a row. `false` when it is disabled |
+| `tap("Text")` | Taps only a container with `on_click`, also when a button in it has the same text |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it; the `label` works too |
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
 | `back()` | Presses the back button |

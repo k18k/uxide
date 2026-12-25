@@ -134,7 +134,7 @@ pub use files::{Form, PickedFile, pick_file};
 pub use format::DateStyle;
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
-pub use header::{Header, HeaderAction, header_action, set_title};
+pub use header::{Header, HeaderAction, HeaderButton, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
 #[doc(hidden)]
@@ -2331,6 +2331,102 @@ mod tests {
         assert_eq!(app.title(), None);
         dismiss();
         assert_eq!(app.title().as_deref(), Some("Chats (3)"));
+    }
+
+    #[test]
+    fn a_stack_in_a_sheet_has_screens_of_its_own() {
+        let app = Headless::mount(|| {
+            let edit = || ux! { Stack { title: "Edit", Button { on_click: || push("Color", || "Red"), "Color" } } };
+            ux! {
+                Stack {
+                    title: "Notes",
+                    Button { on_click: move || sheet(edit), "Edit" }
+                    Button { on_click: || push("Note", || "Milk"), "Open" }
+                }
+            }
+        });
+        app.click("Edit");
+        assert_eq!(app.title().as_deref(), Some("Edit"));
+        app.click("Color");
+        assert_eq!((app.title().as_deref(), app.texts()), (Some("Color"), vec!["Red".to_string()]));
+        assert!(app.back());
+        assert_eq!(app.title().as_deref(), Some("Edit"));
+        dismiss();
+        assert_eq!(app.title().as_deref(), Some("Notes"));
+        app.click("Open");
+        assert_eq!((app.title().as_deref(), app.texts()), (Some("Note"), vec!["Milk".to_string()]));
+    }
+
+    #[test]
+    fn a_button_in_the_title_bar_can_be_first_and_red() {
+        #[component]
+        fn Note() -> impl IntoView {
+            header_action(None, "Save", || {});
+            header_action(icons::TRASH, "Delete", pop).leading().destructive();
+            "Milk"
+        }
+        let app = Headless::mount(|| {
+            ux! { Stack { title: "Notes", Button { on_click: || push("Note", || ux! { Note {} }), "Open" } } }
+        });
+        app.click("Open");
+        assert_eq!(app.header_actions(), ["Save", "Delete"]);
+        assert!(app.click("Delete"));
+        assert_eq!(app.title().as_deref(), Some("Notes"));
+    }
+
+    #[test]
+    fn a_list_in_columns_speaks_of_single_items() {
+        let signals = std::rc::Rc::new(std::cell::Cell::new(None));
+        let kept = signals.clone();
+        let app = Headless::mount(move || {
+            let (count, columns, picked) = (signal(5_usize), signal(2_usize), signal(None));
+            kept.set(Some((count, columns, picked)));
+            ux! {
+                List {
+                    columns: columns,
+                    gap: 12,
+                    count: count,
+                    on_select: move |index| picked.set(Some(index)),
+                    row: |index: Signal<usize>| ux! { Text { "Photo {index}" } },
+                }
+            }
+        });
+        let (count, columns, picked) = signals.get().unwrap();
+        let photos = |count: usize| (0..count).map(|index| format!("Photo {index}")).collect::<Vec<_>>();
+        assert_eq!(app.texts(), photos(5));
+        assert!(app.click("Photo 3"));
+        assert_eq!(picked.get(), Some(3));
+        columns.set(3);
+        assert_eq!(app.texts(), photos(5));
+        count.set(2);
+        assert_eq!(app.texts(), photos(2));
+    }
+
+    #[test]
+    fn a_click_presses_whatever_has_the_text() {
+        let app = Headless::mount(|| {
+            let pressed = signal(String::new());
+            ux! {
+                View {
+                    View {
+                        on_click: move || pressed.set("card".into()),
+                        Text { "Milk" }
+                        Button { disabled: true, "Buy" }
+                    }
+                    List {
+                        count: 2,
+                        on_select: move |row| pressed.set(format!("row {row}")),
+                        row: |row: Signal<usize>| ux! { Text { "Row {row}" } },
+                    }
+                    Text { "{pressed}" }
+                }
+            }
+        });
+        assert!(app.click("Milk"));
+        assert!(app.texts().contains(&"card".to_string()));
+        assert!(app.click("Row 1"));
+        assert!(app.texts().contains(&"row 1".to_string()));
+        assert!(!app.click("Buy") && !app.click("Bread"));
     }
 
     #[test]

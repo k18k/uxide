@@ -47,7 +47,7 @@ pub fn scroll_handle() -> Scroll {
 }
 
 impl Scroll {
-    fn ask(&self, place: ScrollTo) {
+    pub(crate) fn ask(&self, place: ScrollTo) {
         self.wanted.update(|(number, wanted)| {
             *number += 1;
             *wanted = Some(place);

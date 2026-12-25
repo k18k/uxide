@@ -99,11 +99,13 @@ app.click("Room settings");
 
 The text of an action is what a screen reader says. With `None` for the icon the button shows it: `header_action(None, "Done", save)`. Several actions stand beside each other. One that was added in the component of an `if` goes away with it.
 
+They stand at the end of the bar. `header_action(icons::TRASH, "Delete", ask).leading().destructive()` puts one at the start, beside the way back, and shows it in red.
+
 `hide_header: true` on a `Stack` removes the title bar, for screens that draw their own.
 
 ## Sheets and dialogs
 
-A sheet slides up over the screen. It is as tall as its content, scrolls when that is more than the screen, and closes when swiped down or with `dismiss()`. Something in it that fills the height, such as a `List`, opens it at half the screen on iOS, and the user can pull it up.
+A sheet slides up over the screen. With a `Stack` in it, it has a title bar and screens of its own: `push` and `pop` go to the stack on top. It is as tall as its content, scrolls when that is more than the screen, and closes when swiped down or with `dismiss()`. Something in it that fills the height, such as a `List`, opens it at half the screen on iOS, and the user can pull it up.
 
 ```rust
 use uxide::prelude::*;

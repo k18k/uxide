@@ -13,6 +13,7 @@ final class UxideFormats: NSObject {
         let date: String?
         let time: String?
         let fields: String?
+        let unit: String?
     }
 
     /// Making one takes long, and a list needs the same for every row.
@@ -32,6 +33,7 @@ final class UxideFormats: NSObject {
         switch what.kind {
         case "date": return date(what, locale)
         case "time": return time(what, locale)
+        case "ago": return ago(Int(what.value ?? 0), what.unit ?? "", locale)
         case "compact": return compact(what.value ?? 0, what.currency, locale)
         default: return number(what, locale)
         }
@@ -66,6 +68,24 @@ final class UxideFormats: NSObject {
             return Decimal(value).formatted(style.notation(.compactName).precision(.significantDigits(1...3)))
         }
         return short() + " " + currency
+    }
+
+    private func ago(_ value: Int, _ unit: String, _ locale: Locale) -> String {
+        let format = RelativeDateTimeFormatter()
+        format.locale = locale
+        // "Yesterday" and "now", but "1 week ago": the last week is another one.
+        format.dateTimeStyle = ["day", "second"].contains(unit) ? .named : .numeric
+        var time = DateComponents()
+        switch unit {
+        case "second": time.second = value
+        case "minute": time.minute = value
+        case "hour": time.hour = value
+        case "day": time.day = value
+        case "week": time.weekOfMonth = value
+        case "month": time.month = value
+        default: time.year = value
+        }
+        return format.localizedString(from: time)
     }
 
     private func dates(_ key: String, _ locale: Locale, _ set: (DateFormatter) -> Void) -> DateFormatter {

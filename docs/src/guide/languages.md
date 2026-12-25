@@ -29,8 +29,9 @@ fn Invoice(total: f64, due: Date) -> impl IntoView {
 | `format::date_as(day, DateStyle::Full)` | Friday, December 25, 2026 | piątek, 25 grudnia 2026 |
 | `format::date_as(day, DateStyle::Month)` | December | grudzień |
 | `format::time(time)` | 5:30 PM | 17:30 |
+| `format::ago(ms)` | 4 minutes ago, yesterday, in 3 weeks | 4 minuty temu, wczoraj, za 3 tygodnie |
 
-The other styles of a date are `Short`, `Medium`, `Long`, `DayMonth`, `MonthYear`, `ShortMonth`, `Weekday` and `ShortWeekday`. The platforms can differ in details, such as a space in `1250,00`. Tests always write like the United States.
+The other styles of a date are `Short`, `Medium`, `Long`, `DayMonth`, `MonthYear`, `ShortMonth`, `Weekday` and `ShortWeekday`. `ago` takes milliseconds like those of `timestamp()`. The platforms can differ in details, such as a space in `1250,00`. Tests always write like the United States.
 
 The formats go with `language()`: they are Polish if the app has Polish texts and the user reads Polish. An app that says nothing about its languages follows the phone.
 

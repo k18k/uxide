@@ -91,11 +91,12 @@ body { background: var(--background); color: var(--text);
    around them; columns of plain content keep their natural height. */
 .uxide-fill, .uxide-col:has(.uxide-fill), .uxide-row:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
 /* What grows is at least as high as its content, unless something in it
-   scrolls, and the columns around it make room for it. */
+   scrolls, and the columns around it make room for it. `auto` would be 0 for
+   one with round corners, which cut off what is in them. */
 .uxide-grows:not(.uxide-fill):not(:has(.uxide-fill)),
 .uxide-col:has(> .uxide-grows, > .uxide-region > .uxide-grows, > .uxide-region > .uxide-region > .uxide-grows,
   > .uxide-col > .uxide-grows, > .uxide-col > .uxide-region > .uxide-grows,
-  > .uxide-region > .uxide-col > .uxide-grows):not(.uxide-fill):not(:has(.uxide-fill)) { min-height: auto; }
+  > .uxide-region > .uxide-col > .uxide-grows):not(.uxide-fill):not(:has(.uxide-fill)) { min-height: min-content; }
 .uxide-col:has(> .uxide-grows, > .uxide-region > .uxide-grows, > .uxide-region > .uxide-region > .uxide-grows,
   > .uxide-col > .uxide-grows, > .uxide-col > .uxide-region > .uxide-grows,
   > .uxide-region > .uxide-col > .uxide-grows) { flex: 1 1 0; }
@@ -131,6 +132,7 @@ body { background: var(--background); color: var(--text);
 .uxide-input { font: inherit; color: var(--text); background: var(--background);
   border: 1px solid var(--separator); border-radius: 8px; padding: 10px; box-sizing: border-box; }
 textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
+.uxide-input.uxide-bare { background: none; border: 0; border-radius: 0; padding: 0; outline: none; min-height: 0; }
 .uxide-switch { appearance: none; -webkit-appearance: none; margin: 0; width: 51px; height: 31px;
   flex: 0 0 auto; border-radius: 16px; background: var(--separator); position: relative; cursor: pointer;
   transition: background 0.2s; }
@@ -162,6 +164,8 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   border: 3px solid var(--separator); border-top-color: var(--accent);
   animation: uxide-spin 0.9s linear infinite; }
 @keyframes uxide-spin { to { transform: rotate(360deg); } }
+@keyframes uxide-turn { to { rotate: 360deg; } }
+@keyframes uxide-pulse { 50% { opacity: 0.35; } }
 .uxide-list-row { padding: var(--uxide-row-space, 12px 16px); position: relative; }
 .uxide-list-row::after { content: ''; display: var(--uxide-line, block); position: absolute; bottom: 0;
   inset-inline: var(--uxide-line-start, 0) 0; height: 1px; background: var(--separator); pointer-events: none; }
@@ -177,7 +181,7 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   border-bottom: 1px solid var(--separator); }
 .uxide-title { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 12px; grid-column: 2; }
-.uxide-back { justify-self: start; }
+.uxide-actions.uxide-first { grid-column: 1; justify-self: start; align-items: center; }
 .uxide-actions { grid-column: 3; justify-self: end; display: flex; }
 .uxide-actions .uxide-button { display: flex; padding: 10px 12px; }
 .uxide-tabbar { display: flex; flex: 0 0 auto; border-top: 1px solid var(--separator); }
@@ -195,6 +199,9 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
    height and shrinks, instead of sharing out a height that is not there. */
 :is(.uxide-sheet, .uxide-sheet :not(.uxide-row)) > :is(.uxide-fill, .uxide-col:has(.uxide-fill),
   .uxide-row:has(.uxide-fill), .uxide-layers:has(.uxide-fill)) { flex-basis: auto; }
+/* The screens of a stack give a sheet its height, all in the same place. */
+.uxide-sheet .uxide-stack { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.uxide-sheet .uxide-stack > .uxide-screen { position: relative; grid-area: 1 / 1; }
 .uxide-sheet { background: var(--background); border-radius: 16px 16px 0 0; max-height: 85%;
   display: flex; flex-direction: column; overflow-y: auto; padding-top: 8px; }
 /* Where there is room (`uxide::wide`), tabs move to the side and a sheet
@@ -1082,12 +1089,26 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
                 target.set_attribute(if pressable { "aria-pressed" } else { "aria-current" }, &selected.to_string());
         });
     }
+    let mut motions = Vec::new();
     if let Some(appear) = frame.appear {
         // A picture appears when it is loaded.
         if element.tag_name() != "IMG" {
             let time = frame.animate.unwrap_or(APPEAR_TIME);
-            style(element, "animation", &format!("{} {time}ms ease-out", motion_name(appear)));
+            motions.push(format!("{} {time}ms ease-out", motion_name(appear)));
         }
+    }
+    let repeated =
+        [("uxide-turn", "linear", "--uxide-spin", &frame.spin), ("uxide-pulse", "ease", "--uxide-pulse", &frame.pulse)];
+    for (motion, pace, variable, time) in repeated {
+        if let Some(time) = time {
+            let target = element.clone();
+            // An endless one that takes no time does nothing.
+            time.bind(move |time| style(&target, variable, &format!("{}ms", time.max(0.0))));
+            motions.push(format!("{motion} var({variable}) {pace} infinite"));
+        }
+    }
+    if !motions.is_empty() {
+        style(element, "animation", &motions.join(", "));
     }
     if let Some(disappear) = frame.disappear {
         let time = frame.animate.unwrap_or(APPEAR_TIME);
@@ -1258,6 +1279,8 @@ fn screen(header: Option<Header>, nodes: &[Node], back: bool) -> HtmlElement {
     let screen = element("div", "uxide-col uxide-screen");
     if let Some(header) = header {
         let bar = element("div", "uxide-bar");
+        let first = element("div", "uxide-actions uxide-first");
+        let _ = bar.append_child(&first);
         let title = element("div", "uxide-title");
         let _ = bar.append_child(&title);
         effect(move || title.set_text_content(Some(&header.title())));
@@ -1265,14 +1288,20 @@ fn screen(header: Option<Header>, nodes: &[Node], back: bool) -> HtmlElement {
             let button = element("button", "uxide-button uxide-back");
             button.set_text_content(Some(&format!("‹ {}", words().back)));
             listen(&button, "click", |_| crate::pop());
-            let _ = bar.prepend_with_node_1(&button);
+            let _ = first.append_child(&button);
         }
         let actions = element("div", "uxide-actions");
         let _ = bar.append_child(&actions);
         effect(move || {
             actions.set_inner_html("");
+            while let Some(old) = first.query_selector(".uxide-leading").ok().flatten() {
+                old.remove();
+            }
             for action in header.actions() {
                 let button = element("button", "uxide-button");
+                if action.destructive {
+                    style(&button, "color", "var(--danger)");
+                }
                 let _ = button.set_attribute("aria-label", &action.label);
                 match action.icon {
                     Some(icon) => {
@@ -1282,7 +1311,10 @@ fn screen(header: Option<Header>, nodes: &[Node], back: bool) -> HtmlElement {
                     None => button.set_text_content(Some(&action.label)),
                 }
                 listen(&button, "click", move |_| (action.on_click)());
-                let _ = actions.append_child(&button);
+                if action.leading {
+                    let _ = button.class_list().add_1("uxide-leading");
+                }
+                let _ = if action.leading { &first } else { &actions }.append_child(&button);
             }
         });
         let _ = screen.append_child(&bar);
@@ -1556,11 +1588,12 @@ pub(crate) fn build_stack(inner: &crate::Stack) -> HtmlElement {
     // A stack beside a sidebar, say: `push` goes to it.
     let state = stack(inner);
     let container = state.container.clone();
-    ACTIVE_STACK.set(Some(state.clone()));
+    // The one before is next again when this one goes, with a sheet for example.
+    let before = ACTIVE_STACK.replace(Some(state.clone())).map(|before| Rc::downgrade(&before));
     on_cleanup(move || {
         ACTIVE_STACK.with_borrow_mut(|active| {
             if active.as_ref().is_some_and(|active| Rc::ptr_eq(active, &state)) {
-                *active = None;
+                *active = before.and_then(|before| before.upgrade());
             }
         });
     });
@@ -2470,11 +2503,64 @@ struct RowPool {
     /// The position of the first row, and how many rows are in use.
     first: usize,
     shown: usize,
+    /// How far from the start of the list the first row is.
+    start: f64,
     /// The row that is being moved, and where it would go.
     moving: Option<(usize, usize)>,
 }
 
 impl RowPool {
+    /// Whether the list is too long to give every row its height.
+    fn is_squeezed(&self) -> bool {
+        self.count as f64 * self.row_height > TALLEST_LIST
+    }
+
+    /// How much scrolling a row takes that is not there to be measured.
+    fn step(&self) -> f64 {
+        self.row_height.min(TALLEST_LIST / self.count.max(1) as f64)
+    }
+
+    /// How high the rows are that are there; empty before the list is on the page.
+    fn heights(&self) -> Vec<f64> {
+        let shown = self.rows.iter().take(self.shown);
+        let heights: Vec<_> = shown.map(|(_, element)| element.get_bounding_client_rect().height()).collect();
+        if heights.iter().sum::<f64>() > 0.0 { heights } else { Vec::new() }
+    }
+
+    /// How far from the start of the list a row is, counted from those with
+    /// known heights.
+    fn place_of(&self, position: usize, heights: &[f64]) -> f64 {
+        if self.is_squeezed() || heights.is_empty() {
+            return position as f64 * self.step();
+        }
+        let end = self.first + heights.len();
+        if position < self.first {
+            // All of them share the room that is there.
+            self.start * position as f64 / self.first as f64
+        } else {
+            let known: f64 = heights.iter().take(position - self.first).sum();
+            self.start + known + position.saturating_sub(end) as f64 * self.step()
+        }
+    }
+
+    /// The row that is so far from the start.
+    fn row_at(&self, place: f64, heights: &[f64]) -> usize {
+        if self.is_squeezed() || heights.is_empty() {
+            return (place / self.step()) as usize;
+        }
+        if place < self.start {
+            return (place / self.start * self.first as f64) as usize;
+        }
+        let mut left = place - self.start;
+        for (offset, height) in heights.iter().enumerate() {
+            if left < *height {
+                return self.first + offset;
+            }
+            left -= height;
+        }
+        self.first + heights.len() + (left / self.step()) as usize
+    }
+
     /// The item that is shown at a position.
     fn item_at(&self, position: usize) -> usize {
         self.moving.map_or(position, |(from, to)| moved_index(position, to, from))
@@ -2496,6 +2582,8 @@ impl RowPool {
 
 pub(crate) fn build_list(list: &List) -> HtmlElement {
     let native = element("div", "uxide-col uxide-fill uxide-scroll");
+    // The rows are kept in place below; a browser would do it once more.
+    style(&native, "overflow-anchor", "none");
     // Empty blocks above and below the rows stand in for the rows not shown.
     let above = element("div", "");
     let holder = element("div", "uxide-col");
@@ -2511,6 +2599,7 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
         scopes: Vec::new(),
         first: 0,
         shown: 0,
+        start: 0.0,
         moving: None,
     }));
     if let Some(points) = list.row_padding {
@@ -2532,72 +2621,100 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
             let mut pool = pool.borrow_mut();
             let count = pool.count;
 
-            let shown_before = pool.rows.len().min(count);
-            let measured = f64::from(holder.offset_height());
-            if shown_before > 0 && measured > 0.0 {
-                pool.row_height = measured / shown_before as f64;
+            let heights = pool.heights();
+            if !heights.is_empty() {
+                pool.row_height = heights.iter().sum::<f64>() / heights.len() as f64;
             }
-            let row_height = pool.row_height;
             let viewport = match f64::from(native.client_height()) {
                 height if height > 0.0 => height,
                 _ => ASSUMED_LIST_HEIGHT,
             };
 
-            // Build more rows only if the list got room for them.
-            let wanted = count.min((viewport / row_height).ceil() as usize + SPARE_ROWS);
-            while pool.rows.len() < wanted {
-                let position = pool.rows.len();
-                let ((index, element), scope) = Scope::run(|| {
-                    let index = signal(position);
-                    let element = element("div", "uxide-list-row");
-                    if is_movable {
-                        let _ = element.set_attribute("tabindex", "0");
-                        let _ = element.set_attribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
-                    }
-                    if let Some(row) = &row {
-                        let content = build(&row(index));
-                        let _ = element.append_child(&content);
-                        if let Some((name, handler)) = &on_swipe {
-                            let handler = handler.clone();
-                            let swiped = Rc::new(move || handler(index.get_untracked()));
-                            listen_to_swipe(&element, &content, name, swiped);
-                        }
-                    }
-                    if let Some(on_select) = on_select.clone() {
-                        let _ = element.class_list().add_1("uxide-tappable");
-                        listen(&element, "click", move |_| on_select(index.get_untracked()));
-                    }
-                    (index, element)
-                });
-                let _ = holder.append_child(&element);
-                pool.rows.push((index, element));
-                pool.scopes.push(scope);
-            }
+            let scroll = f64::from(native.scroll_top()).max(0.0);
+            let top = pool.row_at(scroll, &heights);
 
-            let shown = pool.rows.len().min(count);
-            // How much scrolling one item takes; less than a row for huge lists.
-            let step = row_height.min(TALLEST_LIST / count.max(1) as f64);
-            let first =
-                ((f64::from(native.scroll_top()) / step) as usize).saturating_sub(SPARE_ROWS / 2).min(count - shown);
-            (pool.first, pool.shown) = (first, shown);
-            for (offset, (index, element)) in pool.rows.iter().enumerate() {
-                if offset < shown {
-                    let item = pool.item_at(first + offset);
-                    if index.get_untracked() != item {
-                        index.set(item);
-                    }
-                    style(element, "display", "");
-                    if is_movable {
-                        // Its place stays free for the row that is moved.
-                        let is_free = pool.moving.is_some_and(|(_, to)| to == first + offset);
-                        style(element, "visibility", if is_free { "hidden" } else { "" });
-                    }
-                } else {
-                    style(element, "display", "none");
+            // Build more rows only if the list got room for them, or has a place
+            // where they are lower than elsewhere.
+            let mut wanted = count.min((viewport / pool.row_height).ceil() as usize + SPARE_ROWS);
+            loop {
+                while pool.rows.len() < wanted {
+                    let position = pool.rows.len();
+                    let ((index, element), scope) = Scope::run(|| {
+                        let index = signal(position);
+                        let element = element("div", "uxide-list-row");
+                        if is_movable {
+                            let _ = element.set_attribute("tabindex", "0");
+                            let _ = element.set_attribute("aria-keyshortcuts", "Alt+ArrowUp Alt+ArrowDown");
+                        }
+                        if let Some(row) = &row {
+                            let content = build(&row(index));
+                            let _ = element.append_child(&content);
+                            if let Some((name, handler)) = &on_swipe {
+                                let handler = handler.clone();
+                                let swiped = Rc::new(move || handler(index.get_untracked()));
+                                listen_to_swipe(&element, &content, name, swiped);
+                            }
+                        }
+                        if let Some(on_select) = on_select.clone() {
+                            let _ = element.class_list().add_1("uxide-tappable");
+                            listen(&element, "click", move |_| on_select(index.get_untracked()));
+                        }
+                        (index, element)
+                    });
+                    let _ = holder.append_child(&element);
+                    pool.rows.push((index, element));
+                    pool.scopes.push(scope);
                 }
+
+                let shown = pool.rows.len().min(count);
+                let first = top.saturating_sub(SPARE_ROWS / 2).min(count - shown);
+                for (offset, (index, element)) in pool.rows.iter().enumerate() {
+                    if offset < shown {
+                        let item = pool.item_at(first + offset);
+                        if index.get_untracked() != item {
+                            index.set(item);
+                        }
+                        style(element, "display", "");
+                        if is_movable {
+                            // Its place stays free for the row that is moved.
+                            let is_free = pool.moving.is_some_and(|(_, to)| to == first + offset);
+                            style(element, "visibility", if is_free { "hidden" } else { "" });
+                        }
+                    } else {
+                        style(element, "display", "none");
+                    }
+                }
+                let high: Vec<f64> = {
+                    let rows = pool.rows.iter().take(shown);
+                    rows.map(|(_, element)| element.get_bounding_client_rect().height()).collect()
+                };
+                let is_exact = !heights.is_empty() && !pool.is_squeezed();
+                let mut start = pool.place_of(first, &heights);
+                // The rows that came in above are as high as they are, not as was
+                // guessed: what the user looks at stays where it is.
+                if is_exact && first < pool.first && pool.first - first < shown {
+                    start = pool.start - high.iter().take(pool.first - first).sum::<f64>();
+                }
+                // The first row is at the start, and nothing is before it.
+                let place = match first {
+                    0 => 0.0,
+                    _ if start <= 0.0 => first as f64 * pool.step(),
+                    _ => start,
+                };
+                style(&above, "height", &pixels(place));
+                style(&below, "height", &pixels((count - first - shown) as f64 * pool.step()));
+                let scroll = scroll + place - start;
+                if place != start {
+                    native.set_scroll_top(scroll.round() as i32);
+                }
+                let high: f64 = high.iter().sum();
+                let is_covered = high <= 0.0 || pool.is_squeezed() || place + high >= scroll + viewport;
+                if is_covered || first + shown >= count {
+                    (pool.first, pool.shown, pool.start) = (first, shown, place);
+                    break;
+                }
+                wanted = count.min(wanted + SPARE_ROWS);
             }
-            style(&above, "height", &pixels(first as f64 * step));
-            style(&below, "height", &pixels((count - first - shown) as f64 * step));
         })
     };
 
@@ -2608,10 +2725,36 @@ pub(crate) fn build_list(list: &List) -> HtmlElement {
             update();
         });
     }
-    let rows = pool.clone();
+    let (rows, look, view) = (pool.clone(), update.clone(), native.clone());
     follow_scrolling(&native, &list.scrolling, move |row| {
-        let pool = rows.borrow();
-        Some(row as f64 * pool.row_height.min(TALLEST_LIST / pool.count.max(1) as f64))
+        let guess = || {
+            let pool = rows.borrow();
+            pool.place_of(row, &pool.heights())
+        };
+        // How far below the upper edge of the list the row is, if it is there.
+        let off = || {
+            let top = rows.borrow().row(row)?.get_bounding_client_rect().top();
+            Some(top - view.get_bounding_client_rect().top())
+        };
+        if let Some(off) = off() {
+            return Some(f64::from(view.scroll_top()) + off);
+        }
+        // Rows that were never shown may be higher than the others, so the way
+        // is known only there: go, look, and go again until nothing moves.
+        const TRIES: usize = 20;
+        let mut goal = guess();
+        for _ in 0..TRIES {
+            view.set_scroll_top(goal.round() as i32);
+            // The second look knows how high the rows are that the first one brought.
+            look();
+            look();
+            goal = match off() {
+                Some(off) if off.abs() < 1.0 => break,
+                Some(off) => f64::from(view.scroll_top()) + off,
+                None => guess(),
+            };
+        }
+        Some(goal)
     });
     {
         let update = update.clone();
@@ -2895,6 +3038,12 @@ impl RowMoving {
 fn input_hints(field: &HtmlElement, input: &TextInput) {
     if let Some(size) = input.font_size {
         style(field, "font-size", &text_length(size, None));
+    }
+    if input.weight != crate::Weight::Regular {
+        style(field, "font-weight", &input.weight.number().to_string());
+    }
+    if input.bare {
+        let _ = field.class_list().add_1("uxide-bare");
     }
     let keyboard = match input.keyboard {
         Keyboard::Text => "",

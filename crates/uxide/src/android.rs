@@ -661,6 +661,8 @@ fn follow_header(screen: &View, header: Header) {
                 serde_json::json!({
                     "label": action.label,
                     "icon": action.icon.map(outline),
+                    "leading": action.leading,
+                    "color": action.destructive.then(|| argb(Prop::Static(Color::Danger).current())),
                     "id": on_event(move |_, _| run()),
                 })
             })
@@ -829,8 +831,14 @@ pub(crate) fn build_native(native: &crate::Native) -> View {
 pub(crate) fn build_text_input(input: &crate::TextInput) -> View {
     let native = create(if input.multiline { "textarea" } else { "input" }, None, 0.0);
     set(&native, "hint", Some(&input.placeholder), 0.0);
+    if input.weight != crate::Weight::Regular {
+        set(&native, "weight", None, f64::from(input.weight.number()));
+    }
     bind_font(&native, None);
     bind_text_size(&native, input.font_size, None, None);
+    if input.bare {
+        set(&native, "bare", None, 1.0);
+    }
     set(&native, "inputType", None, f64::from(input_type(input)));
     let hint = input.content.map(|content| match content {
         ContentType::Name => "name",
@@ -1244,9 +1252,14 @@ fn apply_frame(view: &View, frame: &Frame) {
         let target = view.clone();
         opacity.bind(move |opacity| set(&target, "opacity", None, opacity));
     }
-    for (name, value) in
-        [("offsetX", &frame.offset_x), ("offsetY", &frame.offset_y), ("scale", &frame.scale), ("rotate", &frame.rotate)]
-    {
+    for (name, value) in [
+        ("offsetX", &frame.offset_x),
+        ("offsetY", &frame.offset_y),
+        ("scale", &frame.scale),
+        ("rotate", &frame.rotate),
+        ("spin", &frame.spin),
+        ("pulse", &frame.pulse),
+    ] {
         if let Some(value) = value {
             let target = view.clone();
             value.bind(move |value| set(&target, name, None, value));
@@ -1530,12 +1543,7 @@ fn build_element(node: &Node) -> View {
         Node::Native(element) => late::native(element),
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`"),
-        Node::Stack(_) => {
-            // A stack beside a sidebar, say: `push` goes to it.
-            let native = root_view(node);
-            act("activeStack", Some(&native), None, 0.0);
-            native
-        }
+        Node::Stack(_) => root_view(node),
     }
 }
 

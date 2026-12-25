@@ -58,7 +58,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts, filled with colors or gradients. No pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, focus from code, names for the return key
 - [x] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. GIF, WebP and, except on Android, APNG move.
-- [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
+- [x] `List` with reused rows, also in columns. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
 - [x] `WebView` for a page from the network or from the app, with messages both ways
@@ -73,8 +73,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Background, corner radius (also for the top or the bottom alone), border (also on single sides), shadow, opacity, gradients.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
-- [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS.
-- [~] Animations: opacity, offset, scale, rotation and background, three ways to appear and to go away, and children that glide to a new place. Sizes, the rows of a `List` and screens have no animation of your own.
+- [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root, a `Stack` beside a sidebar of your own.
+- [~] Animations: opacity, offset, scale, rotation and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. Sizes, the rows of a `List` and screens have no animation of your own.
 
 ### Navigation
 

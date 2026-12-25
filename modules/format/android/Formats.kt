@@ -8,6 +8,10 @@ import android.icu.number.Precision
 import android.icu.text.CompactDecimalFormat
 import android.icu.text.DateFormat
 import android.icu.text.NumberFormat
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import android.icu.text.SimpleDateFormat
 import android.icu.util.Currency
 import android.icu.util.TimeZone
@@ -29,6 +33,7 @@ class Formats {
             when (what.getString("kind")) {
                 "date" -> date(what, locale)
                 "time" -> time(call, what, locale)
+                "ago" -> ago(what.getInt("value"), what.getString("unit"), locale)
                 "compact" -> compact(what.getDouble("value"), what.optString("currency"), locale)
                 else -> number(what, locale)
             },
@@ -58,6 +63,28 @@ class Formats {
         }
         val short = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT).format(value)
         return if (currency.isEmpty()) short else "$short ${Currency.getInstance(currency).getSymbol(locale)}"
+    }
+
+    private fun ago(value: Int, unit: String, locale: ULocale): String {
+        val format = RelativeDateTimeFormatter.getInstance(locale)
+        // "Yesterday" and "now", but "1 week ago": the last week is another one.
+        val named = when {
+            unit == "second" && value == 0 -> format.format(Direction.PLAIN, AbsoluteUnit.NOW)
+            unit != "day" -> null
+            value == -2 -> format.format(Direction.LAST_2, AbsoluteUnit.DAY)
+            value == -1 -> format.format(Direction.LAST, AbsoluteUnit.DAY)
+            value == 0 -> format.format(Direction.THIS, AbsoluteUnit.DAY)
+            value == 1 -> format.format(Direction.NEXT, AbsoluteUnit.DAY)
+            value == 2 -> format.format(Direction.NEXT_2, AbsoluteUnit.DAY)
+            else -> null
+        }
+        if (!named.isNullOrEmpty()) return named
+        val units = mapOf(
+            "second" to RelativeUnit.SECONDS, "minute" to RelativeUnit.MINUTES, "hour" to RelativeUnit.HOURS,
+            "day" to RelativeUnit.DAYS, "week" to RelativeUnit.WEEKS, "month" to RelativeUnit.MONTHS,
+        )
+        val direction = if (value < 0) Direction.LAST else Direction.NEXT
+        return format.format(Math.abs(value).toDouble(), direction, units[unit] ?: RelativeUnit.YEARS)
     }
 
     private fun read(text: String, pattern: String): Date =

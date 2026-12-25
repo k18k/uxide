@@ -438,9 +438,13 @@ fn follow_header(controller: &UIViewController, header: Header, mtm: MainThreadM
     let (titled, item) = (controller.navigationItem(), controller.navigationItem());
     effect(move || titled.setTitle(Some(&text(&header.title()))));
     effect(move || {
-        // UIKit starts at the edge of the screen.
-        let buttons: Vec<_> = header.actions().iter().rev().map(|action| bar_button(action, mtm)).collect();
-        item.setRightBarButtonItems(Some(&NSArray::from_retained_slice(&buttons)));
+        let (first, last): (Vec<_>, Vec<_>) = header.actions().into_iter().partition(|action| action.leading);
+        // UIKit starts at the edge of the screen, on both sides.
+        let first: Vec<_> = first.iter().map(|action| bar_button(action, mtm)).collect();
+        let last: Vec<_> = last.iter().rev().map(|action| bar_button(action, mtm)).collect();
+        item.setLeftItemsSupplementBackButton(true);
+        item.setLeftBarButtonItems(Some(&NSArray::from_retained_slice(&first)));
+        item.setRightBarButtonItems(Some(&NSArray::from_retained_slice(&last)));
     });
 }
 
@@ -455,6 +459,10 @@ fn bar_button(action: &HeaderAction, mtm: MainThreadMarker) -> Retained<UIBarBut
         None => button.setTitle(Some(&text(&action.label))),
     }
     button.setAccessibilityLabel(Some(&text(&action.label)), mtm);
+    if action.destructive {
+        let target = button.clone();
+        bind_color(&Prop::Static(Color::Danger), move |color| target.setTintColor(Some(color)));
+    }
     button
 }
 
@@ -964,18 +972,23 @@ fn text_area(input: &crate::TextInput) -> Retained<UIView> {
     let field = UITextView::new(mtm);
     // Grows with its text instead of scrolling inside itself.
     field.setScrollEnabled(false);
-    let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+    let (target, size, weight) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE), input.weight);
     effect(move || {
-        target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
+        target.setFont(Some(&font(size, weight, theme().font_family())));
         changed(&target);
     });
-    let layer = field.layer();
-    layer.setCornerRadius(8.0);
-    layer.setBorderWidth(1.0);
-    // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
-    bind_color(&Prop::Static(Color::Separator), move |color| {
-        layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
-    });
+    if input.bare {
+        no_space_around(&field);
+        field.setBackgroundColor(None);
+    } else {
+        let layer = field.layer();
+        layer.setCornerRadius(8.0);
+        layer.setBorderWidth(1.0);
+        // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
+        bind_color(&Prop::Static(Color::Separator), move |color| {
+            layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
+        });
+    }
     input_traits(&field, input);
     if let Some(value) = input.value {
         let target = field.clone();
@@ -995,14 +1008,15 @@ fn text_area(input: &crate::TextInput) -> Retained<UIView> {
         // SAFETY: the color is a valid, non-null UIColor.
         unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
         hint.setIsAccessibilityElement(false, mtm);
-        let (target, size) = (hint.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+        let target = hint.clone();
         // SAFETY: the font is a valid, non-null UIFont.
-        effect(move || unsafe { target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))) });
+        effect(move || unsafe { target.setFont(Some(&font(size, weight, theme().font_family()))) });
         hint.setTranslatesAutoresizingMaskIntoConstraints(false);
         field.addSubview(&hint);
         // Where the text begins: UITextView's own insets.
-        hint.topAnchor().constraintEqualToAnchor_constant(&field.topAnchor(), 8.0).setActive(true);
-        hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), 5.0).setActive(true);
+        let (above, beside) = if input.bare { (0.0, 0.0) } else { (8.0, 5.0) };
+        hint.topAnchor().constraintEqualToAnchor_constant(&field.topAnchor(), above).setActive(true);
+        hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), beside).setActive(true);
         effect(move || hint.setHidden(value.with(|value| !value.is_empty())));
     }
     let delegate = TextViewDelegate::alloc(mtm).set_ivars((input.value, Box::new(input.focus_changed())));
@@ -1020,12 +1034,12 @@ fn text_area(input: &crate::TextInput) -> Retained<UIView> {
 fn text_field(input: &crate::TextInput) -> Retained<UIView> {
     let mtm = main_thread();
     let field = UITextField::new(mtm);
-    field.setBorderStyle(UITextBorderStyle::RoundedRect);
+    field.setBorderStyle(if input.bare { UITextBorderStyle::None } else { UITextBorderStyle::RoundedRect });
     field.setPlaceholder(Some(&text(&input.placeholder)));
     field.setSecureTextEntry(input.secure);
-    let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+    let (target, size, weight) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE), input.weight);
     effect(move || {
-        target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
+        target.setFont(Some(&font(size, weight, theme().font_family())));
         changed(&target);
     });
     input_traits(&field, input);
@@ -1118,6 +1132,61 @@ pub(crate) fn build_stack(stack: &crate::Stack) -> Retained<UIViewController> {
         keep_swipe_back(&navigation, mtm);
     }
     Retained::into_super(navigation)
+}
+
+define_class!(
+    /// Shows a controller, such as that of a `Stack`, among other views.
+    // SAFETY: UIView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideControllerView"]
+    #[ivars = Retained<UIViewController>]
+    struct ControllerView;
+
+    impl ControllerView {
+        #[unsafe(method(didMoveToWindow))]
+        fn moved_to_window(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), didMoveToWindow] };
+            let inner = self.ivars();
+            if self.window().is_none() || inner.parentViewController().is_some() {
+                return;
+            }
+            // UIKit wants to know which controller is around it.
+            let mut next = self.nextResponder();
+            while let Some(responder) = next {
+                if let Some(outer) = responder.downcast_ref::<UIViewController>() {
+                    outer.addChildViewController(inner);
+                    inner.didMoveToParentViewController(Some(outer));
+                    return;
+                }
+                next = responder.nextResponder();
+            }
+        }
+    }
+);
+
+impl ControllerView {
+    fn holding(controller: Retained<UIViewController>, mtm: MainThreadMarker) -> Retained<UIView> {
+        let this = Self::alloc(mtm).set_ivars(controller.clone());
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        let this: Retained<Self> = unsafe { msg_send![super(this), init] };
+        if let Some(view) = controller.view() {
+            fill(&view, &this);
+            this.addSubview(&view);
+        }
+        on_cleanup(move || {
+            // Its screens have a parent, so they would think they are open.
+            let screens = controller.downcast_ref::<UINavigationController>().map(|stack| stack.viewControllers());
+            for screen in screens.iter().flatten() {
+                let view = screen.view().and_then(|view| view.downcast::<ScreenView>().ok());
+                drop(view.and_then(|view| view.ivars().scope.take()));
+            }
+            controller.willMoveToParentViewController(None);
+            controller.removeFromParentViewController();
+        });
+        Retained::into_super(this)
+    }
 }
 
 /// Turns the app's root element into the controller that shows it.
@@ -1333,6 +1402,20 @@ define_class!(
     unsafe impl UISheetPresentationControllerDelegate for SheetWatcher {}
 );
 
+/// The stack that is on screen in a controller: the last one, or the one inside
+/// the top screen of another.
+fn stack_in(controller: &UIViewController) -> Option<Retained<UINavigationController>> {
+    if let Some(tabs) = controller.downcast_ref::<UITabBarController>() {
+        // SAFETY: called on the main thread; the controller is alive.
+        return stack_in(&*unsafe { tabs.selectedViewController() }?);
+    }
+    if let Some(stack) = controller.downcast_ref::<UINavigationController>() {
+        let inner = stack.topViewController().and_then(|top| stack_in(&top));
+        return Some(inner.unwrap_or_else(|| stack.retain()));
+    }
+    controller.childViewControllers().to_vec().iter().rev().find_map(|child| stack_in(child))
+}
+
 /// The window with the app itself, below the covers.
 fn app_window() -> Option<Retained<UIWindow>> {
     ROOT.with_borrow(Clone::clone)?.view()?.window()
@@ -1394,17 +1477,12 @@ impl Ios {
 
     /// The navigation stack the user is looking at.
     fn navigation(&self) -> Option<Retained<UINavigationController>> {
-        let mut root = ROOT.with_borrow(Clone::clone)?;
-        // A root that chooses between layouts holds the one on screen.
-        while !root.isKindOfClass(UITabBarController::class()) && !root.isKindOfClass(UINavigationController::class()) {
-            root = root.childViewControllers().firstObject()?;
-        }
-        let visible = match root.downcast::<UITabBarController>() {
-            // SAFETY: called on the main thread; the controller is alive.
-            Ok(tabs) => unsafe { tabs.selectedViewController() }?,
-            Err(root) => root,
-        };
-        visible.downcast::<UINavigationController>().ok()
+        let sheet = SHEETS.with_borrow(|sheets| {
+            let open = sheets.iter().rev().filter(|sheet| sheet.controller.presentingViewController().is_some());
+            open.map(|sheet| sheet.controller.clone()).find_map(|controller| stack_in(&controller))
+        });
+        let cover = || COVERS.with_borrow(|covers| covers.iter().rev().find_map(|(_, _, cover)| stack_in(cover)));
+        sheet.or_else(cover).or_else(|| stack_in(&*ROOT.with_borrow(Clone::clone)?))
     }
 
     /// The controller on top: the root, or whatever is presented over it.
@@ -2609,7 +2687,11 @@ impl Item {
 fn fills(view: &UIView) -> bool {
     match view.downcast_ref::<BoxView>() {
         Some(container) => container.fills(),
-        None => view.downcast_ref::<Scroller>().is_some() || view.downcast_ref::<UITableView>().is_some(),
+        None => {
+            view.downcast_ref::<Scroller>().is_some()
+                || view.downcast_ref::<UITableView>().is_some()
+                || view.downcast_ref::<ControllerView>().is_some()
+        }
     }
 }
 
@@ -2627,7 +2709,7 @@ fn natural_size(view: &UIView, space: Space) -> Extent {
     if let Some(scroll) = view.downcast_ref::<Scroller>() {
         return scroll.ivars().content.measure(space);
     }
-    if view.downcast_ref::<UITableView>().is_some() {
+    if view.downcast_ref::<UITableView>().is_some() || view.downcast_ref::<ControllerView>().is_some() {
         return Extent::default();
     }
     let extent = |size: CGSize| Extent { width: size.width.max(0.0), height: size.height.max(0.0) };
@@ -3127,6 +3209,12 @@ fn apply_frame(view: &UIView, frame: &Frame) {
         }
     }
     shown.set(true);
+    for (time, key) in [(&frame.spin, "transform.rotation.z"), (&frame.pulse, "opacity")] {
+        if let Some(time) = time {
+            let target = view.retain();
+            time.bind(move |time| repeat(&target, key, time));
+        }
+    }
     if let Some(disappear) = frame.disappear {
         let time = frame.animate.unwrap_or(APPEAR_TIME);
         LEAVING.with_borrow_mut(|leaving| leaving.push((Weak::from_retained(&view.retain()), disappear, time)));
@@ -3182,6 +3270,35 @@ fn animated(time: Option<f64>, mtm: MainThreadMarker, change: impl Fn() + 'stati
         }
         _ => change(),
     }
+}
+
+/// Turns a view, or lets it fade and come back, until `time` is 0.
+fn repeat(view: &UIView, key: &str, time: f64) {
+    /// How much of a view is left in between.
+    const LOW: f64 = 0.35;
+    let (layer, name) = (view.layer(), text(&format!("uxide {key}")));
+    layer.removeAnimationForKey(&name);
+    if time <= 0.0 || UIAccessibilityIsReduceMotionEnabled() {
+        return;
+    }
+    let motion = CABasicAnimation::animationWithKeyPath(Some(&text(key)));
+    let turns = key != "opacity";
+    let end = NSNumber::new_f64(if turns { std::f64::consts::TAU } else { LOW });
+    // SAFETY: both properties are numbers.
+    unsafe {
+        if turns {
+            motion.setFromValue(Some(&NSNumber::new_f64(0.0)));
+        }
+        motion.setToValue(Some(&end));
+    }
+    // On top of a `rotate`.
+    motion.setAdditive(turns);
+    motion.setAutoreverses(!turns);
+    motion.setDuration(time / if turns { 1000.0 } else { 2000.0 });
+    motion.setRepeatCount(f32::INFINITY);
+    // UIKit would end it with the app in the background.
+    motion.setRemovedOnCompletion(false);
+    layer.addAnimation_forKey(&motion, Some(&name));
 }
 
 /// The parts of an element's look that can change while it is shown.
@@ -3768,16 +3885,20 @@ fn set_label_text(label: &UILabel, content: &str, line_height: Option<f64>) {
     label.setAttributedText(Some(&styled));
 }
 
+/// A `UITextView` keeps a distance from its edges, unlike a label.
+fn no_space_around(view: &UITextView) {
+    view.setTextContainerInset(objc2_ui_kit::UIEdgeInsets { top: 0.0, left: 0.0, bottom: 0.0, right: 0.0 });
+    view.textContainer().setLineFragmentPadding(0.0);
+}
+
 /// A text to select and copy from, which a label cannot do.
 fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIView> {
     let view = UITextView::new(mtm);
     view.setEditable(false);
     view.setScrollEnabled(false);
     view.setBackgroundColor(Some(&UIColor::clearColor()));
-    // It would keep a distance from its edges, unlike a label.
-    view.setTextContainerInset(objc2_ui_kit::UIEdgeInsets { top: 0.0, left: 0.0, bottom: 0.0, right: 0.0 });
+    no_space_around(&view);
     let container = view.textContainer();
-    container.setLineFragmentPadding(0.0);
     container.setMaximumNumberOfLines(element.max_lines as usize);
     if element.max_lines > 0 {
         container.setLineBreakMode(objc2_ui_kit::NSLineBreakMode::ByTruncatingTail);
@@ -3968,7 +4089,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         Node::Native(element) => late::native(element),
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`", mtm),
-        Node::Stack(_) => missing("On iOS a `Stack` must be the root element or the only child of a `Tab`", mtm),
+        Node::Stack(stack) => ControllerView::holding(late::stack(stack), mtm),
     }
 }
 

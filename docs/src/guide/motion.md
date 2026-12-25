@@ -73,6 +73,29 @@ fn Menu() -> impl IntoView {
 
 `disappear` does the same for an element that an `if`, a `match` or a `for` takes away. Its space is free at once, and it can no longer be tapped.
 
+## Again and again
+
+`spin` turns an element, and `pulse` lets it fade and come back, without an end. Both take the milliseconds of one round, and 0 stops them:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Recording(is_on: Signal<bool>) -> impl IntoView {
+    ux! {
+        Row {
+            gap: 8, align: Align::Center,
+            View { width: 10, height: 10, corner_radius: 5, background: Color::Danger, pulse: move || if is_on.get() { 1200 } else { 0 } }
+            Text { "Recording" }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Recording { is_on: signal(true) } });
+# assert_eq!(app.texts(), ["Recording"]);
+```
+
+The platform does this by itself. A timer that changes `rotate` would wake your app for every picture.
+
 ## Making room
 
 With `animate_layout` on a container its children glide to their new places, in that many milliseconds, when an `if` or a `for` in it changes:

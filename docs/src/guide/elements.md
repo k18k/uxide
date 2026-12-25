@@ -124,6 +124,28 @@ assert_eq!(app.is_disabled("Sign in"), Some(false));
 
 `keyboard` picks the keyboard, and `content` lets the system offer to fill the field in. A `label` names the field for [screen readers](accessibility.md).
 
+
+### A field with your own look
+
+A `TextInput` looks like a field of its platform. With `bare` only the text is left, and the frame is up to you:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Search(words: Signal<String>) -> impl IntoView {
+    ux! {
+        Row {
+            padding: 12, gap: 8, align: Align::Center, corner_radius: 12, background: Color::Surface,
+            Icon { path: icons::SEARCH, size: 20, color: Color::SecondaryText }
+            TextInput { grow: 1, value: words, placeholder: "Search", bare: true }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Search { words: signal(String::new()) } });
+# assert!(app.type_text("Search", "tea"));
+```
+
 ## Pictures and icons
 
 ```rust

@@ -203,6 +203,7 @@ pub(crate) fn plain(what: &Value) -> String {
             let small = value / size;
             with_symbol(format!("{}{letter}", grouped(small, 0, usize::from(small.abs() < 100.0))))
         }
+        "ago" => english_ago(value, what["unit"].as_str().unwrap_or_default()),
         "date" => {
             let date: Date = serde_json::from_value(what["date"].clone()).unwrap_or_else(|_| Date::at(0.0));
             english(date, what["fields"].as_str().unwrap_or_default())
@@ -257,6 +258,61 @@ fn english(date: Date, fields: &str) -> String {
     }
 }
 
+/// How long ago something was, or how soon it will be, from milliseconds like
+/// those of [`timestamp`](crate::timestamp): `now`, `4 minutes ago`,
+/// `yesterday`, `in 3 weeks`, in the language of the app.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # let app = uxide::headless::Headless::mount(|| "");
+/// # app.set_time(1_782_000_000_000.0);
+/// assert_eq!(format::ago(timestamp() - 250_000.0), "4 minutes ago");
+/// ```
+///
+/// The text stays as it is while time goes on. To let it follow, read a signal
+/// that changes every minute in the same closure.
+pub fn ago(milliseconds: f64) -> String {
+    const DAY: f64 = 24.0 * 60.0;
+    let now = crate::timestamp();
+    let passed = (milliseconds - now) / 60_000.0;
+    // What comes in three hours less a moment comes in three hours.
+    let passed = if passed > 0.0 { passed + 0.5 } else { passed };
+    let (value, unit) = match passed.abs() {
+        minutes if minutes < 1.0 => (0.0, "second"),
+        minutes if minutes < 60.0 => (passed, "minute"),
+        minutes if minutes < DAY => (passed / 60.0, "hour"),
+        minutes if minutes < 30.0 * DAY => {
+            // "Yesterday" is about the calendar, not about 24 hours.
+            let days = f64::from(day_number(Date::at(milliseconds)) - day_number(Date::at(now)));
+            if days.abs() < 7.0 { (days, "day") } else { (days / 7.0, "week") }
+        }
+        minutes if minutes < 365.0 * DAY => (passed / DAY / 30.0, "month"),
+        _ => (passed / DAY / 365.0, "year"),
+    };
+    write(json!({ "kind": "ago", "value": value.trunc(), "unit": unit }))
+}
+
+/// Counts the days from one date to another.
+fn day_number(date: Date) -> i32 {
+    // The years count from March, so that a leap day is last.
+    let (year, month) = if date.month < 3 { (date.year - 1, date.month + 9) } else { (date.year, date.month - 3) };
+    let leap_days = year.div_euclid(4) - year.div_euclid(100) + year.div_euclid(400);
+    year * 365 + leap_days + (month as i32 * 153 + 2) / 5 + date.day as i32
+}
+
+fn english_ago(value: f64, unit: &str) -> String {
+    match (value as i64, unit) {
+        (0, _) => "now".to_string(),
+        (-1, "day") => "yesterday".to_string(),
+        (1, "day") => "tomorrow".to_string(),
+        (count, unit) => {
+            let words = format!("{} {unit}{}", count.abs(), if count.abs() == 1 { "" } else { "s" });
+            if count < 0 { format!("{words} ago") } else { format!("in {words}") }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -276,5 +332,24 @@ mod tests {
         assert_eq!([date(day), date_as(day, DateStyle::Full)], ["Dec 25, 2026", "Friday, December 25, 2026"]);
         assert_eq!(date_as(Date { year: 2024, month: 2, day: 29 }, DateStyle::Weekday), "Thursday");
         assert_eq!(time(Time { hour: 0, minute: 5 }), "12:05 AM");
+    }
+
+    #[test]
+    fn times_are_told_from_now() {
+        let app = Headless::mount(|| "");
+        let noon = 1_782_000_000_000.0;
+        app.set_time(noon);
+        let hours = |hours: f64| ago(noon + hours * 3_600_000.0);
+        assert_eq!(
+            [hours(-0.01), hours(-0.02), hours(-1.9), hours(0.5)],
+            ["now", "1 minute ago", "1 hour ago", "in 30 minutes"]
+        );
+        assert_eq!([hours(-24.0), hours(24.0), hours(-72.0)], ["yesterday", "tomorrow", "3 days ago"]);
+        assert_eq!(
+            [hours(-24.0 * 8.0), hours(24.0 * 70.0), hours(-24.0 * 800.0)],
+            ["1 week ago", "in 2 months", "2 years ago"]
+        );
+        let days = |year, month, day| day_number(Date { year, month, day });
+        assert_eq!([days(2024, 3, 1) - days(2024, 2, 28), days(2027, 1, 1) - days(2026, 12, 31)], [2, 1]);
     }
 }

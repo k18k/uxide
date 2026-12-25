@@ -47,6 +47,11 @@ import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
+import android.view.animation.AnimationSet
+import android.view.animation.LinearInterpolator
+import android.view.animation.RotateAnimation
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -80,7 +85,11 @@ object Bridge {
     private val main = Handler(Looper.getMainLooper())
     private val notes = WeakHashMap<View, Note>()
     private val sheets = LinkedHashMap<Long, Dialog>()
-    private var activeStack: StackView? = null
+    /** The stack that `push` goes to: the one of the sheet or the cover on top, or that of the app. */
+    private val activeStack: StackView?
+        get() = (sheets.filterKeys { it !in waiting }.values.reversed() + covers.values.reversed())
+            .firstNotNullOfOrNull { dialog -> dialog.window?.decorView?.let(::stackIn) } ?: stackIn(root)
+
     internal var palette = Palette()
 
     /** The views with an `element_ref`. */
@@ -126,7 +135,6 @@ object Bridge {
         sheets.clear()
         covers.clear()
         waiting.clear()
-        activeStack = null
         root = FrameLayout(activity)
         activity.setContentView(root)
         // Keep content clear of the status bar, the navigation bar and the keyboard.
@@ -199,12 +207,15 @@ object Bridge {
     /** Handles the system back button. Returns false when there is nothing to go back from. */
     @JvmStatic
     fun back(): Boolean {
-        if (sheets.isNotEmpty()) {
-            sheets.values.last().cancel()
+        sheets.values.lastOrNull()?.let { sheet ->
+            if (!popIn(sheet)) sheet.cancel()
             return true
         }
         return activeStack?.pop() ?: false
     }
+
+    /** Leaves a screen that was pushed inside of a sheet. */
+    private fun popIn(sheet: Dialog): Boolean = sheet.window?.decorView?.let(::stackIn)?.pop() ?: false
 
     private fun isDark(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -312,18 +323,15 @@ object Bridge {
 
     /** Tells Rust that the screens pushed on the stacks inside a removed view are gone. */
     private fun release(view: View) {
-        if (view is StackView) {
-            if (activeStack === view) activeStack = null
-            view.release()
-        }
+        if (view is StackView) view.release()
         if (view is ViewGroup) for (index in 0 until view.childCount) release(view.getChildAt(index))
     }
 
-    /** The stack that `push` goes to when this view is the app's root. */
+    /** The last stack in a view, or the one inside the top screen of another. */
     private fun stackIn(view: View): StackView? = when (view) {
-        is StackView -> view
-        is TabsView -> view.selectedStack()
-        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { stackIn(view.getChildAt(it)) }
+        is TabsView -> view.selectedTab()?.let(::stackIn)
+        is StackView -> view.top()?.let(::stackIn) ?: view
+        is ViewGroup -> (view.childCount - 1 downTo 0).firstNotNullOfOrNull { stackIn(view.getChildAt(it)) }
         else -> null
     }
 
@@ -360,6 +368,13 @@ object Bridge {
                 else -> Gravity.START
             }
             "hint" -> (view as EditText).hint = text
+            "bare" -> (view as EditText).apply {
+                background = null
+                setPadding(0, 0, 0, 0)
+                minimumHeight = 0
+                minHeight = 0
+                minLines = 1
+            }
             "returnKey" -> (view as EditText).imeOptions = when (text) {
                 "go" -> EditorInfo.IME_ACTION_GO
                 "next" -> EditorInfo.IME_ACTION_NEXT
@@ -428,6 +443,8 @@ object Bridge {
             "offsetY" -> { note.offsetY = px(number).toFloat(); move(view, note) }
             "scale" -> { note.scale = number.toFloat(); move(view, note) }
             "rotate" -> { note.turn = number.toFloat(); move(view, note) }
+            "spin" -> { note.spin = number.toLong(); repeat(view, note) }
+            "pulse" -> { note.pulse = number.toLong(); repeat(view, note) }
             "animate" -> note.animate = number.toLong()
             "glide" -> {
                 note.glide = number.toLong()
@@ -570,6 +587,38 @@ object Bridge {
         })
     }
 
+    /** Turns a view, or lets it fade and come back, for as long as it is shown. */
+    private fun repeat(view: View, note: Note) {
+        if (!note.repeats) {
+            note.repeats = true
+            // Android ends it when the view leaves the window.
+            view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(attached: View) = repeat(attached, note)
+                override fun onViewDetachedFromWindow(detached: View) {}
+            })
+        }
+        view.clearAnimation()
+        val moves = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || android.animation.ValueAnimator.areAnimatorsEnabled()
+        if (!view.isAttachedToWindow || !moves) return
+        val motions = AnimationSet(false)
+        if (note.spin > 0) {
+            val middle = Animation.RELATIVE_TO_SELF
+            motions.addAnimation(RotateAnimation(0f, 360f, middle, 0.5f, middle, 0.5f).apply {
+                duration = note.spin
+                repeatCount = Animation.INFINITE
+                interpolator = LinearInterpolator()
+            })
+        }
+        if (note.pulse > 0) {
+            motions.addAnimation(AlphaAnimation(1f, 0.35f).apply {
+                duration = note.pulse / 2
+                repeatCount = Animation.INFINITE
+                repeatMode = Animation.REVERSE
+            })
+        }
+        if (motions.animations.isNotEmpty()) view.startAnimation(motions)
+    }
+
     private fun setBackground(view: View, note: Note, color: Int) {
         val before = note.background
         note.backgroundChange?.cancel()
@@ -685,8 +734,7 @@ object Bridge {
             "root" -> {
                 release(root)
                 root.removeAllViews()
-                activeStack = stackIn(view!!)
-                root.addView(column(view), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                root.addView(column(view!!), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
             "push" -> activeStack?.push(view!!, number.toLong(), text!!)
             "replace" -> activeStack?.replace(view!!, number.toLong())
@@ -788,7 +836,6 @@ object Bridge {
                 release(view!!)
                 Motion.takeAway(view)
             }
-            "activeStack" -> activeStack = view?.let { stackIn(it) }
             "removed" -> note(view!!).removedId = number.toLong()
             "palette" -> applyPalette(activity, text ?: "", number != 0.0)
         }
@@ -866,7 +913,13 @@ object Bridge {
 
     /** [id] names the sheet, [screen] what is in it. */
     private fun showSheet(activity: Activity, content: View, id: Long, screen: Long, underCovers: Boolean = false) {
-        val dialog = Dialog(activity)
+        val dialog = object : Dialog(activity) {
+            @Deprecated("Deprecated in Java")
+            override fun onBackPressed() {
+                @Suppress("DEPRECATION")
+                if (!popIn(this)) super.onBackPressed()
+            }
+        }
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val scroller = ScrollView(activity)
         scroller.addView(content, ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -884,6 +937,7 @@ object Bridge {
         dialog.setOnCancelListener { nativeEvent(screen, "cancelled", id.toDouble()) }
         dialog.setOnDismissListener {
             sheets.remove(id)
+            release(content)
             nativeEvent(screen, "removed", 0.0)
         }
         sheets[id] = dialog
@@ -996,6 +1050,9 @@ internal class Note {
     var scale = 1f
     var turn = 0f
     var animate = 0L
+    var spin = 0L
+    var pulse = 0L
+    var repeats = false
     /** How long the children of a box glide to a new place. */
     var glide = 0L
     /** How the view goes, if not at once. */
@@ -1283,17 +1340,22 @@ internal class CanvasView(context: Context) : View(context) {
 
 /** A stack of screens with a title bar and a back button: Uxide's `Stack`. */
 internal class StackView(context: Context, private val header: Boolean) : FrameLayout(context) {
-    internal class Screen(val view: View, private val title: TextView?, private val back: TextView?, private val buttons: LinearLayout?, val id: Long) {
+    internal class Screen(val view: View, private val title: TextView?, private val back: TextView?, private val first: LinearLayout?, private val buttons: LinearLayout?, val id: Long) {
         fun show(note: Note) {
             title?.text = note.title
-            if (buttons == null || title == null) return
+            if (first == null || buttons == null || title == null) return
+            first.removeAllViews()
+            back?.let(first::addView)
             buttons.removeAllViews()
-            for (index in 0 until note.actions.length()) buttons.addView(button(note.actions.getJSONObject(index)))
+            for (index in 0 until note.actions.length()) {
+                val action = note.actions.getJSONObject(index)
+                (if (action.getBoolean("leading")) first else buttons).addView(button(action))
+            }
             restyle()
             // A long title keeps clear of what is beside it, and stays in the middle.
             buttons.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-            back?.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-            val beside = maxOf(buttons.measuredWidth, back?.measuredWidth ?: 0, Bridge.px(12.0))
+            first.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            val beside = maxOf(buttons.measuredWidth, first.measuredWidth, Bridge.px(12.0))
             title.setPadding(beside, 0, beside, 0)
         }
 
@@ -1310,6 +1372,7 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
                 IconView(context).apply { setOutline(action.getString("icon"), 2.0) }
             }
             return FrameLayout(context).apply {
+                if (!action.isNull("color")) shown.tag = action.getDouble("color").toInt()
                 addView(shown, LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
                 setPadding(Bridge.px(12.0), 0, Bridge.px(12.0), 0)
                 minimumWidth = Bridge.px(48.0)
@@ -1325,10 +1388,12 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
             view.setBackgroundColor(palette.background)
             title?.setTextColor(palette.text)
             back?.setTextColor(palette.accent)
-            for (index in 0 until (buttons?.childCount ?: 0)) {
-                when (val shown = (buttons!!.getChildAt(index) as ViewGroup).getChildAt(0)) {
-                    is TextView -> shown.setTextColor(palette.accent)
-                    is IconView -> shown.color = palette.accent
+            for (side in listOfNotNull(first, buttons)) for (index in 0 until side.childCount) {
+                val shown = (side.getChildAt(index) as? ViewGroup)?.getChildAt(0)
+                val color = shown?.tag as? Int ?: palette.accent
+                when (shown) {
+                    is TextView -> shown.setTextColor(color)
+                    is IconView -> shown.color = color
                 }
             }
         }
@@ -1346,6 +1411,7 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var bar: TextView? = null
         var back: TextView? = null
+        var first: LinearLayout? = null
         var buttons: LinearLayout? = null
         if (header) {
             val row = FrameLayout(context)
@@ -1364,9 +1430,11 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     setPadding(Bridge.px(12.0), 0, Bridge.px(12.0), 0)
                     setOnClickListener { pop() }
+                    layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, Bridge.px(48.0))
                 }
-                row.addView(back, LayoutParams(WRAP_CONTENT, Bridge.px(48.0)))
             }
+            first = LinearLayout(context)
+            row.addView(first, LayoutParams(WRAP_CONTENT, Bridge.px(48.0), Gravity.START))
             buttons = LinearLayout(context)
             row.addView(buttons, LayoutParams(WRAP_CONTENT, Bridge.px(48.0), Gravity.END))
             column.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -1375,7 +1443,7 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
         body.addView(Bridge.column(content), LayoutParams(MATCH_PARENT, MATCH_PARENT))
         column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         addView(column, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        val screen = Screen(column, bar, back, buttons, id)
+        val screen = Screen(column, bar, back, first, buttons, id)
         screens.add(screen)
         screen.restyle()
         Bridge.note(own).let { it.screen = screen; screen.show(it) }
@@ -1392,11 +1460,22 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
         old.forEach { Bridge.screenRemoved(it.id) }
     }
 
+    fun top(): View? = screens.lastOrNull()?.view
+
     /** Leaves the top screen. Returns false on the first screen. */
     fun pop(): Boolean {
         if (screens.size <= 1) return false
         val top = screens.removeAt(screens.size - 1)
+        val typing = top.view.findFocus()
+        // Android would hand the focus to the first field of the screen below.
+        val before = descendantFocusability
+        descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        if (typing is EditText) {
+            val keyboard = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            keyboard.hideSoftInputFromWindow(typing.windowToken, 0)
+        }
         removeView(top.view)
+        descendantFocusability = before
         Bridge.screenRemoved(top.id)
         return true
     }
@@ -1517,12 +1596,11 @@ internal class TabsView(context: Context) : LinearLayout(context) {
         select(selected)
     }
 
-    fun selectedStack(): StackView? = tabs.getOrNull(selected)?.stack
+    fun selectedTab(): View? = tabs.getOrNull(selected)
 
     fun select(position: Int) {
         selected = position.coerceIn(0, maxOf(0, tabs.size - 1))
         tabs.forEachIndexed { index, tab -> tab.visibility = if (index == selected) VISIBLE else GONE }
-        Bridge.act("activeStack", this, null, 0.0)
         restyle()
     }
 

@@ -2,6 +2,26 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New:
+
+- `columns` and `gap` on a `List` show its items side by side.
+- `bare` on a `TextInput` leaves only the text, for a field with your own look, and `weight` makes it bold.
+- `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
+- `format::ago` writes "4 minutes ago", "yesterday" or "in 3 weeks" in the language of the app.
+- `spin` and `pulse` turn an element, or let it fade and come back, without an end.
+- Tests: `click` presses whatever has the text, not only a `Button`, and `timestamp()` works without an app.
+
+Fixed:
+
+- iOS: a `Stack` can be anywhere: in a sheet, beside a sidebar of your own. It showed an error message.
+- Web: a sheet with a `Stack` has a height. On Android and the web `push` still works after such a sheet has closed.
+- Android: the keyboard closes with the screen it was opened on. It stayed, for the first field of the screen below.
+- Web: a `List` whose rows differ in height keeps its place while it scrolls, and `to_row` finds the row.
+- Web: a child with `grow` and round corners is no longer lower than what is in it.
+- The documentation of `plain` on a `TextInput` says what it does.
+
 ## 0.1.2 (2026-12-25)
 
 New:

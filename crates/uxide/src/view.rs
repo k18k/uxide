@@ -21,11 +21,11 @@ use serde::de::DeserializeOwned;
 use crate::canvas::{Point, Shape, Size};
 use crate::context::{Context, Restore};
 use crate::gradient::Fill;
-use crate::handles::{Focus, Scroll, bound};
+use crate::handles::{Focus, Scroll, ScrollTo, bound};
 use crate::header::Header;
 use crate::module::ElementRef;
 use crate::prop::IntoProp;
-use crate::reactive::{Scope, Signal, effect, untrack};
+use crate::reactive::{Scope, Signal, effect, memo, untrack};
 
 /// One element of the UI tree.
 pub enum Node {
@@ -623,6 +623,10 @@ pub struct Frame {
     pub scale: Option<Prop<f64>>,
     /// In degrees, clockwise.
     pub rotate: Option<Prop<f64>>,
+    /// Milliseconds for one turn, again and again. 0 stands still.
+    pub spin: Option<Prop<f64>>,
+    /// Milliseconds from full to low opacity and back, again and again.
+    pub pulse: Option<Prop<f64>>,
     /// How long a change of the look takes, in milliseconds.
     pub animate: Option<f64>,
     pub appear: Option<Appear>,
@@ -790,6 +794,19 @@ macro_rules! frame_methods {
             /// Turns the element clockwise, in degrees.
             rotate,
             rotate_with
+        );
+        frame_number!(
+            /// Turns the element round and round: the milliseconds of one turn,
+            /// or 0 to stand still. The platform does it, without any code of
+            /// yours running, and not for people who want less motion.
+            spin,
+            spin_with
+        );
+        frame_number!(
+            /// Lets the element fade and come back again and again, like the red
+            /// dot of a recording: the milliseconds for both, or 0 for not at all.
+            pulse,
+            pulse_with
         );
 
         /// Lets changes of the opacity, offset, scale, rotation and
@@ -1507,8 +1524,11 @@ pub struct TextInput {
     pub autofocus: bool,
     /// Turns off automatic capital letters and corrections, for codes and names.
     pub plain: bool,
+    /// No line, frame, background or space around the text.
+    pub bare: bool,
     /// In points; the size of ordinary text when `None`.
     pub font_size: Option<f64>,
+    pub weight: Weight,
     /// Runs when the user presses return.
     pub on_submit: Option<Rc<dyn Fn()>>,
     pub focus: Option<Focus>,
@@ -1605,9 +1625,16 @@ impl TextInput {
         self
     }
 
-    /// Without the line or the frame around the field, for a look of your own.
+    /// Turns off automatic capital letters and corrections, for codes and names.
     pub fn plain(mut self, plain: bool) -> Self {
         self.plain = plain;
+        self
+    }
+
+    /// Without the line, the frame, the background and the space around the
+    /// text, for a look of your own: put it into a `View` or a `Row`.
+    pub fn bare(mut self, bare: bool) -> Self {
+        self.bare = bare;
         self
     }
 
@@ -1615,6 +1642,12 @@ impl TextInput {
     /// usual one is 17.
     pub fn font_size(mut self, points: impl Into<f64>) -> Self {
         self.font_size = Some(points.into());
+        self
+    }
+
+    /// How heavy the text is.
+    pub fn weight(mut self, weight: Weight) -> Self {
+        self.weight = weight;
         self
     }
 
@@ -2010,6 +2043,10 @@ pub struct List {
     /// The space around the content of each row, in points: 12 above and
     /// below and 16 at the sides when `None`.
     pub row_padding: Option<f64>,
+    /// How many items stand side by side; a plain list when `None`.
+    pub columns: Option<Prop<usize>>,
+    /// The space between items in columns.
+    pub gap: f64,
     pub refresh: Refresh,
     pub scrolling: Scrolling,
     pub frame: Frame,
@@ -2101,6 +2138,80 @@ impl List {
         self
     }
 
+    /// Shows the items side by side, for photos, products or notes:
+    /// `columns: 2`, or `columns: move || if wide() { 4 } else { 2 }`. They
+    /// are equally wide, and `count`, `row` and `on_select` still speak of
+    /// single items. There are no lines between them and no space around them;
+    /// see [`gap`](Self::gap). `on_swipe` and `on_move` are for rows only.
+    pub fn columns<M>(mut self, columns: impl IntoProp<usize, M>) -> Self {
+        self.columns = Some(columns.into_prop());
+        self
+    }
+
+    /// Like [`columns`](Self::columns), from a closure. `ux!` calls this.
+    #[doc(hidden)]
+    pub fn columns_with(mut self, columns: impl Fn() -> usize + 'static) -> Self {
+        self.columns = Some(Prop::Dynamic(Rc::new(columns)));
+        self
+    }
+
+    /// The space between items in [`columns`](Self::columns), and below them,
+    /// in points.
+    pub fn gap(mut self, points: impl Into<f64>) -> Self {
+        self.gap = points.into();
+        self
+    }
+
+    /// A list whose rows hold several items each.
+    fn in_columns(mut self, columns: Prop<usize>) -> List {
+        if self.on_swipe.take().is_some() | self.on_move.take().is_some() {
+            eprintln!("uxide: a `List` with `columns` has no `on_swipe` and no `on_move`");
+        }
+        let count = std::mem::take(&mut self.count);
+        let (count, columns) = (memo(move || count.current()), memo(move || columns.current().max(1)));
+        let (item, on_select, gap) = (self.row.take(), self.on_select.take(), self.gap);
+        let place = move |index: Signal<usize>| {
+            let mut place = View::new().grow(1);
+            if let Some(on_select) = on_select.clone() {
+                place = place.on_click(move || on_select(index.get_untracked()));
+            }
+            if let Some(item) = &item {
+                place = place.child(item(index));
+            }
+            vec![place.into_view()]
+        };
+        self.count = Prop::Dynamic(Rc::new(move || count.get().div_ceil(columns.get())));
+        self.row = Some(Rc::new(move |row| {
+            let place = place.clone();
+            let places = Node::switch(
+                move || columns.get(),
+                move |columns| {
+                    let place = |column| {
+                        let (index, place) = (memo(move || row.get() * columns + column), place.clone());
+                        // The last row keeps empty places, so that its items are as wide as the others.
+                        let empty = || vec![View::new().grow(1).into_view()];
+                        Node::when(move || index.get() < count.get(), move || place(index), empty)
+                    };
+                    (0..columns).map(place).collect()
+                },
+            );
+            Row::new().gap(gap).padding_bottom(gap).align(Align::Stretch).child(places).into_view()
+        }));
+        self.row_padding.get_or_insert(0.0);
+        self.separators.get_or_insert(Separators::None);
+        if let Some(outer) = self.scrolling.handle.take() {
+            let inner = crate::scroll_handle();
+            outer.bind(move |place| {
+                inner.ask(match place {
+                    ScrollTo::Row(item) => ScrollTo::Row(item / columns.get_untracked()),
+                    place => place,
+                });
+            });
+            self.scrolling.handle = Some(inner);
+        }
+        self
+    }
+
     /// For backends: the space above and below, and at the sides.
     pub fn row_space(&self) -> (f64, f64) {
         self.row_padding.map_or((12.0, 16.0), |points| (points, points))
@@ -2110,9 +2221,12 @@ impl List {
 }
 
 impl IntoView for List {
-    fn into_view(self) -> Node {
+    fn into_view(mut self) -> Node {
         learn::<List>();
-        Node::List(self)
+        Node::List(match self.columns.take() {
+            Some(columns) => self.in_columns(columns),
+            None => self,
+        })
     }
 }
 

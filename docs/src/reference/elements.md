@@ -15,6 +15,7 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `opacity` | 0 to 1 | yes |
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
+| `spin`, `pulse` | Milliseconds of one turn, or of fading and coming back, again and again; 0 stops | yes |
 | `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
 | `appear`, `disappear` | `Appear::Fade`, `Rise`, `Grow` | |
 | `label` | What [a screen reader](../guide/accessibility.md) says for the element | yes |
@@ -81,7 +82,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `focus`, `on_focus`, `on_blur` | [Moving the focus](../guide/scrolling.md#focus) |
 | `return_key` | `ReturnKey::Done`, `Go`, `Next`, `Search`, `Send` |
 | `plain` | No automatic capitals and corrections |
-| `font_size` | Points |
+| `font_size`, `weight` | Points, and `Weight::Semibold` and others |
+| `bare` | No line, frame, background or space around the text, for a [look of your own](../guide/elements.md#a-field-with-your-own-look) |
 | `on_submit` | Handler for the return key |
 
 ## Switch
@@ -133,6 +135,7 @@ Shows that something is going on. It has no properties of its own.
 | `count` | Number of rows | yes |
 | `row` | `move \|index: Signal<usize>\| ux! { … }`; runs once per reused row | |
 | `on_select` | `move \|index: usize\| …` | |
+| `columns`, `gap` | How many items stand [side by side](../guide/conditions.md#side-by-side), and the space between them | `columns` |
 | `separators` | `false` for no lines between rows; `Separators::Inset(68)` starts them after a picture | |
 | `row_padding` | Points around the content of a row; 12 above and below and 16 at the sides by default. With `0` the background of a row reaches both edges | |
 | `on_swipe` | `("Delete", \|index\| …)`: [a row is swiped away](../guide/gestures.md) | |
@@ -159,6 +162,6 @@ See [Long lists](../guide/conditions.md#long-lists).
 
 | Property | Value |
 |---|---|
-| `title` | The title of the first screen; can follow signals. A pushed screen uses [`set_title`](../guide/navigation.md#the-title-bar) |
+| `title` | The title of the first screen; can follow signals. A pushed screen uses [`set_title`](../guide/navigation.md#the-title-bar) and `header_action` |
 | `action` | `(icons::PLUS, "New order", \|\| …)`: a button in the title bar. May be given several times |
 | `hide_header` | Hides the title bar |

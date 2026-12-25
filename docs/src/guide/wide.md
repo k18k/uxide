@@ -96,7 +96,7 @@ assert_eq!(app.tabs(), ["Inbox", "Saved"]);
 
 - When the window crosses the line, one layout is removed and the other is built. State created **above** the `if` survives, such as `page` here, and so do [queries](data.md), [context](state.md#sharing-state) and storage. State created inside a layout, and screens opened with `push`, do not.
 - `selected` ties the tab on screen to a signal, in both directions.
-- In the wide layout `push` goes to the `Stack` beside the sidebar. On iOS a `Stack` cannot be a part of a screen yet; use `Tabs` there.
+- In the wide layout `push` goes to the `Stack` beside the sidebar.
 
 ## Your own limits
 

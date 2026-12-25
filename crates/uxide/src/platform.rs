@@ -477,6 +477,7 @@ pub fn now() -> f64 {
 /// This moment in milliseconds since 1970, the same on every platform. For
 /// `Date::at` and `Time::at`, or to compare with what a server says. The user
 /// can change the clock; to measure how long something takes use [`now`].
+/// Without an app, in a test of a plain function, it is the computer's time.
 ///
 /// ```
 /// use uxide::prelude::*;
@@ -489,7 +490,12 @@ pub fn now() -> f64 {
 /// # assert_eq!(Date::today(), Date::at(timestamp()));
 /// ```
 pub fn timestamp() -> f64 {
-    platform().timestamp()
+    let from_system = || {
+        let passed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        passed.map_or(0.0, |passed| passed.as_secs_f64() * 1000.0)
+    };
+    // A test of a plain function has no app.
+    try_platform().map_or_else(from_system, |platform| platform.timestamp())
 }
 
 /// The user's preferred language, like `en-US` or `pl`.

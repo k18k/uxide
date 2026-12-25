@@ -473,15 +473,19 @@ impl Platform for State {
 impl State {
     /// The screens of the `Stack` the user is looking at.
     fn pile(&self) -> Pile {
-        let mut found = None;
-        if let Some(root) = &*self.root.borrow() {
-            root.content.visit(&mut |node| {
+        let last_in = |screen: &Screen| {
+            let mut found = None;
+            screen.content.visit(&mut |node| {
                 if let Mounted::Titled { pile: Some(pile), .. } = node {
                     found = Some(pile.clone());
                 }
             });
-        }
-        found.unwrap_or_else(|| self.loose.clone())
+            found
+        };
+        let sheet = self.sheets.borrow().iter().rev().find_map(|sheet| last_in(&sheet.screen));
+        let cover = || self.covers.borrow().iter().rev().find_map(|(_, screen)| last_in(screen));
+        let root = || self.root.borrow().as_ref().and_then(last_in);
+        sheet.or_else(cover).or_else(root).unwrap_or_else(|| self.loose.clone())
     }
 }
 
@@ -829,11 +833,18 @@ impl Headless {
         labels
     }
 
-    /// Clicks the first enabled button labelled `label`. Returns whether it
-    /// was found and enabled.
+    /// Presses the first thing with this text or label: a button, or else a
+    /// container with `on_click`, a tab or a row. Returns whether there was
+    /// one that is not disabled.
     pub fn click(&self, label: &str) -> bool {
+        self.click_button(label).unwrap_or_else(|| self.tap(label) || self.select_tab(label) || self.click_row(label))
+    }
+
+    /// `None` without a button of this name, `false` if it is disabled.
+    fn click_button(&self, label: &str) -> Option<bool> {
         let mut handler = None;
         let mut found = false;
+        let mut is_disabled = false;
         self.visit(&mut |node| {
             if let Mounted::Titled { header, .. } = node
                 && !found
@@ -845,16 +856,19 @@ impl Headless {
             if let Mounted::Button { label: bound, disabled, on_click } = node
                 && !found
                 && bound.get() == label
-                && !disabled.get()
             {
-                found = true;
-                handler = on_click.clone();
+                if disabled.get() {
+                    is_disabled = true;
+                } else {
+                    found = true;
+                    handler = on_click.clone();
+                }
             }
         });
         if let Some(handler) = handler {
             self.fire(|| handler());
         }
-        found
+        (found || is_disabled).then_some(found)
     }
 
     /// Presses whatever has this text or label: a button, a container, a tab,
@@ -866,9 +880,11 @@ impl Headless {
             let position = buttons.iter().position(|button| button == name);
             return position.is_some_and(|position| self.answer_dialog(position + 1 == buttons.len()));
         }
-        if self.click(name) || self.tap(name) || self.select_tab(name) {
-            return true;
-        }
+        self.click(name)
+    }
+
+    /// Selects the first row that shows this text.
+    fn click_row(&self, name: &str) -> bool {
         let mut row = None;
         self.visit(&mut |node| {
             if let Mounted::List { rows, on_select: Some(on_select), .. } = node

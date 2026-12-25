@@ -120,3 +120,32 @@ assert_eq!(app.dialogs(), ["You chose: Oslo"]);
 ```
 
 A list scrolls by itself and takes the height its parent has left, so do not put it in a `ScrollView`.
+
+### Side by side
+
+With `columns` the items stand beside each other, as photos, products and notes often do. `count`, `row` and `on_select` still speak of single items:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Album(photos: Signal<Vec<String>>) -> impl IntoView {
+    ux! {
+        List {
+            columns: move || if wide() { 4 } else { 2 },
+            gap: 12,
+            count: move || photos.with(Vec::len),
+            row: move |index: Signal<usize>| ux! {
+                View {
+                    grow: 1, padding: 12, corner_radius: 12, background: Color::Surface,
+                    Text { text: move || photos.with(|all| all.get(index.get()).cloned().unwrap_or_default()) }
+                }
+            },
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Album { photos: signal(vec!["Sea".into(), "Hills".into(), "Town".into()]) } });
+# assert_eq!(app.texts(), ["Sea", "Hills", "Town"]);
+```
+
+`grow: 1` makes the items of one line equally high. `on_swipe` and `on_move` work without `columns` only.

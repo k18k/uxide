@@ -23,7 +23,41 @@ pub struct HeaderAction {
     pub icon: Option<&'static str>,
     /// What a screen reader says.
     pub label: String,
+    /// At the start of the bar, beside the way back.
+    pub leading: bool,
+    /// Red: it takes something away.
+    pub destructive: bool,
     pub on_click: Rc<dyn Fn()>,
+}
+
+/// A button that [`header_action`] has put into a title bar.
+#[derive(Clone, Copy)]
+pub struct HeaderButton(Option<(Header, u64)>);
+
+impl HeaderButton {
+    /// Puts it at the start of the bar: on the left, or on the right in a
+    /// language like Arabic. On a pushed screen it stands beside the way back.
+    pub fn leading(self) -> Self {
+        self.change(|action| action.leading = true)
+    }
+
+    /// Shows it in red, for something that cannot be undone.
+    pub fn destructive(self) -> Self {
+        self.change(|action| action.destructive = true)
+    }
+
+    fn change(self, change: impl FnOnce(&mut HeaderAction)) -> Self {
+        if let Some((header, id)) = self.0
+            && header.actions.is_alive()
+        {
+            header.actions.update(|actions| {
+                if let Some(action) = actions.iter_mut().find(|action| action.id == id) {
+                    change(action);
+                }
+            });
+        }
+        self
+    }
 }
 
 /// The header of the screen being built, in the context of everything in it.
@@ -65,13 +99,20 @@ impl Header {
         }
     }
 
-    pub(crate) fn add(&self, icon: Option<&'static str>, label: String, on_click: impl Fn() + 'static) {
+    pub(crate) fn add(&self, icon: Option<&'static str>, label: String, on_click: impl Fn() + 'static) -> HeaderButton {
         if !self.actions.is_alive() {
-            return;
+            return HeaderButton(None);
         }
         let id = LAST_ID.get() + 1;
         LAST_ID.set(id);
-        let action = HeaderAction { id, icon, label, on_click: Rc::new(Context::bind(on_click)) };
+        let action = HeaderAction {
+            id,
+            icon,
+            label,
+            leading: false,
+            destructive: false,
+            on_click: Rc::new(Context::bind(on_click)),
+        };
         self.actions.update(|actions| actions.push(action));
         let actions = self.actions;
         // A button of an `if` goes with it.
@@ -80,6 +121,7 @@ impl Header {
                 actions.update(|actions| actions.retain(|action| action.id != id));
             }
         });
+        HeaderButton(Some((*self, id)))
     }
 
     /// Makes this the header of what is built from here on.
@@ -131,8 +173,17 @@ pub fn set_title(title: impl Fn() -> String + 'static) {
 ///
 /// `label` is what a screen reader says. With `None` for the icon it is what
 /// the button shows: `header_action(None, "Done", save)`.
-pub fn header_action(icon: impl Into<Option<&'static str>>, label: impl Into<String>, on_click: impl Fn() + 'static) {
-    if let Some(header) = current() {
-        header.add(icon.into(), label.into(), on_click);
+///
+/// Buttons stand at the end of the bar, in the usual color:
+/// `header_action(icons::TRASH, "Delete", ask).leading().destructive()` puts one
+/// at the start, in red.
+pub fn header_action(
+    icon: impl Into<Option<&'static str>>,
+    label: impl Into<String>,
+    on_click: impl Fn() + 'static,
+) -> HeaderButton {
+    match current() {
+        Some(header) => header.add(icon.into(), label.into(), on_click),
+        None => HeaderButton(None),
     }
 }
