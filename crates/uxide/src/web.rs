@@ -39,7 +39,7 @@ use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput};
-use crate::window::{set_window_size, wide};
+use crate::window::{set_app_active, set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -483,6 +483,10 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
             let target = app.clone();
             listen(&window, "resize", move |_| measure(&target));
         }
+        let (page, shown) = (document.clone(), document.clone());
+        listen(&page, "visibilitychange", move |_| {
+            set_app_active(property(&shown, "visibilityState").as_string().as_deref() != Some("hidden"));
+        });
         root(&build_root())
     });
     APP_SCOPE.set(Some(scope));
@@ -796,6 +800,7 @@ impl Platform for Web {
             done(Err(format!("Not a valid address: {}", wanted.url)));
             return;
         }
+        request.set_response_type(XmlHttpRequestResponseType::Arraybuffer);
         for (name, value) in &wanted.headers {
             // A browser sends these itself and refuses to let a page set them.
             let own = ["origin", "host", "user-agent", "referer", "cookie", "content-length", "connection"];
@@ -808,8 +813,8 @@ impl Platform for Web {
         let (finished, answer) = (done.clone(), request.clone());
         let loaded = Closure::once_into_js(move || {
             if let Some(done) = finished.take() {
-                let body = answer.response_text().ok().flatten().unwrap_or_default();
-                done(Ok(Response { status: answer.status().unwrap_or(0), body: body.into_bytes() }));
+                let body = answer.response().map(|body| js_sys::Uint8Array::new(&body).to_vec()).unwrap_or_default();
+                done(Ok(Response { status: answer.status().unwrap_or(0), body }));
             }
         });
         let failed = Closure::once_into_js(move || {
@@ -885,7 +890,7 @@ impl Platform for Web {
     }
 
     fn native_call(&self, call: NativeCall) -> Cancel {
-        let NativeCall { module, function, arguments, events, reply, .. } = call;
+        let NativeCall { js: module, function, arguments, events, reply, .. } = call;
         // `uxide.js`, a part of every generated page, finds the module.
         let host = web_sys::window().map(|window| property(&window, "uxide")).unwrap_or(JsValue::UNDEFINED);
         let Ok(start) = property(&host, "call").dyn_into::<js_sys::Function>() else {
@@ -1184,13 +1189,17 @@ fn fetch_image(image: &HtmlElement, source: &str, headers: &[(String, String)]) 
     }
     let (image, answer) = (image.clone(), request.clone());
     let loaded = Closure::once_into_js(move || {
-        if let Ok(blob) = answer.response().and_then(|response| response.dyn_into::<web_sys::Blob>())
+        if answer.status().is_ok_and(|status| status < 400)
+            && let Ok(blob) = answer.response().and_then(|response| response.dyn_into::<web_sys::Blob>())
             && let Ok(address) = web_sys::Url::create_object_url_with_blob(&blob)
         {
             let _ = image.set_attribute("src", &address);
+        } else {
+            // Not a picture: the element reports an error.
+            let _ = image.set_attribute("src", "data:,");
         }
     });
-    request.set_onload(Some(loaded.unchecked_ref()));
+    request.set_onloadend(Some(loaded.unchecked_ref()));
     let _ = request.send();
 }
 
@@ -1385,7 +1394,12 @@ fn build_element(node: &Node) -> HtmlElement {
         }
         Node::Image(image) => {
             let native = element("img", "uxide-image");
-            let _ = native.set_attribute("alt", "");
+            let _ = native.set_attribute("alt", &image.alt);
+            for (event, handler) in [("load", &image.on_load), ("error", &image.on_error)] {
+                if let Some(handler) = handler.clone() {
+                    listen(&native, event, move |_| handler());
+                }
+            }
             if image.corner_radius > 0.0 {
                 style(&native, "border-radius", &pixels(image.corner_radius));
             }

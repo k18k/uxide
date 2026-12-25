@@ -15,6 +15,7 @@
 - [Data from a server](guide/data.md)
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
+- [Photos, files, secrets, notifications](guide/files.md)
 - [Your own native elements](guide/native.md)
 - [Your own native code](guide/modules.md)
 - [Testing](guide/testing.md)

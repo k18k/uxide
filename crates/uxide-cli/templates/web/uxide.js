@@ -25,9 +25,31 @@ globalThis.uxide = {
       return cancelled;
     }
     const call = { reply: answer, fail, onCancel: (stop) => (cancelled = stop) };
-    Promise.resolve()
-      .then(() => module[functionName](JSON.parse(argumentsText), call))
+    // Called at once, since a browser opens a file dialog only during a click.
+    new Promise((done) => done(module[functionName](JSON.parse(argumentsText), call)))
       .then((value) => events || answer(value), fail);
     return () => cancelled();
   },
+};
+
+// The web half of crates/uxide/src/device.rs. A page has no safe place for
+// secrets and shows no notifications while it is closed, so only files.
+uxide.modules.UxideFiles = {
+  pick(accept, capture) {
+    return new Promise((done) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = accept;
+      if (capture) input.setAttribute("capture", "environment");
+      input.onchange = () => {
+        const file = input.files[0];
+        done(file && { url: URL.createObjectURL(file), name: file.name, mime: file.type, size: file.size });
+      };
+      input.oncancel = () => done(null);
+      input.click();
+    });
+  },
+  pickPhoto() { return this.pick("image/*", false); },
+  takePhoto() { return this.pick("image/*", true); },
+  pickFile() { return this.pick("", false); },
 };

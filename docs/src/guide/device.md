@@ -10,6 +10,7 @@ These functions work the same on every platform. Call them from handlers and eff
 | `haptic()` | A short tap of the vibration motor, where there is one |
 | `wide()`, `window_size()` | [How much room there is](wide.md) |
 | `locale()` | The user's language, like `en-US` |
+| `app_active()` | [Whether the app is in front](files.md#in-front-or-in-the-background) |
 | `after(500, \|\| …)` | Runs once, after so many milliseconds |
 | `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |
 
@@ -44,10 +45,10 @@ assert_eq!(app.stored("settings").as_deref(), Some(r#"{"units":"imperial"}"#));
 
 `get_json` returns `None` when nothing is saved, and also when what is saved no longer fits the type.
 
-> `storage` is not encrypted. Do not keep passwords or tokens in it.
+> `storage` is not encrypted. Keep passwords and tokens in [`Secrets`](files.md#secrets).
 
 ## What to avoid
 
 `std::thread`, `std::fs` and `std::time::Instant` do not work in a browser. For timing use `after`, `every` and `uxide::now()`.
 
-Camera, location, notifications and files are not available yet. You can reach them from [your own native element](native.md).
+For the camera, photos, files, secrets and notifications see [the next page](files.md). Anything else, such as the location, you can reach from [your own native code](modules.md).

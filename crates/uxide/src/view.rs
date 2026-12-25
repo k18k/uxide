@@ -738,13 +738,18 @@ impl IntoView for TextInput {
     }
 }
 
-/// A picture from the network (`https://...`) or from the app's assets (a name).
+/// A picture from the network (`https://...`), from a file the user picked, or
+/// from the app's assets (a name).
 #[derive(Default)]
 pub struct Image {
     pub source: String,
     pub corner_radius: f64,
     /// Headers sent when fetching the image, such as `Authorization`.
     pub headers: Vec<(String, String)>,
+    /// What the picture shows, for screen readers.
+    pub alt: String,
+    pub on_load: Option<Rc<dyn Fn()>>,
+    pub on_error: Option<Rc<dyn Fn()>>,
     pub frame: Frame,
 }
 
@@ -760,6 +765,24 @@ impl Image {
 
     pub fn corner_radius(mut self, points: impl Into<f64>) -> Self {
         self.corner_radius = points.into();
+        self
+    }
+
+    /// Says what the picture shows, for people who use a screen reader.
+    pub fn alt(mut self, text: impl Into<String>) -> Self {
+        self.alt = text.into();
+        self
+    }
+
+    /// Runs when a picture from the network is on screen.
+    pub fn on_load(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_load = Some(Rc::new(Context::bind(handler)));
+        self
+    }
+
+    /// Runs when the picture could not be loaded, to show something else.
+    pub fn on_error(mut self, handler: impl Fn() + 'static) -> Self {
+        self.on_error = Some(Rc::new(Context::bind(handler)));
         self
     }
 

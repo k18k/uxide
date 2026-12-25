@@ -23,6 +23,16 @@ class MainActivity : Activity() {
         if (savedInstanceState == null) Bridge.link(intent?.dataString)
     }
 
+    override fun onResume() {
+        super.onResume()
+        Bridge.active(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Bridge.active(false)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         Bridge.link(intent.dataString)

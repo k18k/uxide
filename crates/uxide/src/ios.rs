@@ -42,20 +42,21 @@ use objc2_foundation::{
     NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
 };
 use objc2_ui_kit::{
-    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSParagraphStyleAttributeName,
-    NSTextAlignment, UIAction, UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle,
-    UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl,
-    UIControlEvents, UIControlState, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
-    UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
-    UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
-    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
-    UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
-    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
-    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
-    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
-    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
+    NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
+    NSParagraphStyleAttributeName, NSTextAlignment, UIAction, UIActivityIndicatorView, UIActivityViewController,
+    UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath,
+    UIButton, UIButtonType, UIColor, UIControl, UIControlEvents, UIControlState, UIFont, UIFontDescriptor,
+    UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium,
+    UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait, UIGraphicsImageRenderer,
+    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
+    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UINavigationController, UIPasteboard,
+    UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch,
+    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
@@ -65,7 +66,7 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight};
-use crate::window::set_window_size;
+use crate::window::{set_app_active, set_window_size};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -485,7 +486,7 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     if reloading {
         hot::begin();
     } else {
-        receive_links();
+        receive_events();
     }
     let mut mounted = None;
     guard(|| {
@@ -518,27 +519,35 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     controller
 }
 
-/// Listens for the links that the Swift side passes on from the system.
-fn receive_links() {
-    let received = RcBlock::new(|notification: NonNull<NSNotification>| {
+/// Calls `run` with the text that comes with a system-wide notification.
+fn observe(name: &str, run: impl Fn(String) + 'static) {
+    let received = RcBlock::new(move |notification: NonNull<NSNotification>| {
         // SAFETY: the notification is valid for the duration of the call.
-        let link = unsafe { notification.as_ref() }.object().and_then(|link| link.downcast::<NSString>().ok());
-        if let Some(link) = link {
-            guard(|| {
-                crate::router::open_link(&link.to_string());
-            });
-        }
+        let object = unsafe { notification.as_ref() }.object();
+        let value = object.and_then(|value| value.downcast::<NSString>().ok()).map(|value| value.to_string());
+        guard(|| run(value.unwrap_or_default()));
     });
-    // SAFETY: the block is valid, and Swift posts on the main thread, where
-    // the block then runs. The center keeps it for as long as the app lives.
+    // SAFETY: the block is valid, and these notifications are posted on the
+    // main thread, where the block then runs. The center keeps it for as long
+    // as the app lives.
     unsafe {
         NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(
-            Some(&text("UxideOpenLink")),
+            Some(&text(name)),
             None,
             None,
             &received,
         );
     }
+}
+
+/// Follows what the system tells the app: links, passed on by the Swift side,
+/// and whether the app is in front.
+fn receive_events() {
+    observe("UxideOpenLink", |link| {
+        crate::router::open_link(&link);
+    });
+    observe("UIApplicationDidBecomeActiveNotification", |_| set_app_active(true));
+    observe("UIApplicationWillResignActiveNotification", |_| set_app_active(false));
 }
 
 /// Mounts the component passed to [`crate::launch`] and returns its root
@@ -827,7 +836,7 @@ impl Platform for Ios {
     }
 
     fn native_call(&self, call: NativeCall) -> Cancel {
-        let NativeCall { module, function, arguments, reply, .. } = call;
+        let NativeCall { swift: module, function, arguments, reply, .. } = call;
         let Some(modules) = AnyClass::get(c"UxideModules") else {
             reply(r#"{"Err":"this app was built without support for native modules"}"#);
             return Box::new(|| {});
@@ -1538,21 +1547,29 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let native = UIImageView::new(mtm);
             native.setContentMode(UIViewContentMode::ScaleAspectFill);
             native.setClipsToBounds(true);
+            if !image.alt.is_empty() {
+                native.setIsAccessibilityElement(true, mtm);
+                native.setAccessibilityLabel(Some(&text(&image.alt)), mtm);
+            }
             let background = native.clone();
             bind_color(&Prop::Static(Color::Surface), move |color| background.setBackgroundColor(Some(color)));
             if image.corner_radius > 0.0 {
                 native.layer().setCornerRadius(image.corner_radius);
             }
-            if image.source.starts_with("http://") || image.source.starts_with("https://") {
-                let target = native.clone();
+            if image.source.contains("://") {
+                let (target, on_load, on_error) = (native.clone(), image.on_load.clone(), image.on_error.clone());
                 let mut request = Request::get(image.source.clone());
                 request.headers = image.headers.clone();
                 Ios { mtm }.http(
                     request,
                     Box::new(move |result| {
-                        if let Ok(response) = result {
-                            let data = NSData::with_bytes(&response.body);
-                            target.setImage(UIImage::imageWithData(&data).as_deref());
+                        let picture = result
+                            .ok()
+                            .filter(|response| response.status < 400)
+                            .and_then(|response| UIImage::imageWithData(&NSData::with_bytes(&response.body)));
+                        target.setImage(picture.as_deref());
+                        if let Some(handler) = if picture.is_some() { on_load } else { on_error } {
+                            handler();
                         }
                     }),
                 );

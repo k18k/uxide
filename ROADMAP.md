@@ -25,14 +25,14 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] Derived values (`memo`) and grouped changes (`batch`)
 - [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
 - [x] Context (`provide_context`, `use_context`)
-- [ ] Lifecycle events: a screen appears, the app goes to the background
+- [~] `app_active()` tells when the app goes to the background. No event for a screen that appears again.
 
 ### Elements
 
 - [x] `View`, `Row`, `ScrollView`, `Text`, `Button`, `Switch`, `Spinner`
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
-- [~] `Image` from the network and from assets. No placeholder and no error handling.
+- [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`. No cache of its own.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm` and bottom sheets
 - [~] Touch: taps on any container. No long press and no dragging.
@@ -57,10 +57,12 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 
 ### Platform APIs
 
-- [~] Network: one `Request` everywhere, a shared base URL and headers. No WebSockets and no file uploads.
-- [~] Local storage (`storage`). No secure storage for secrets.
+- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files. No WebSockets, no progress and no large files.
+- [x] Local storage (`storage`), and `Secrets` in the Keychain and the Keystore
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
-- [ ] Permissions, camera and photos, location, notifications, files
+- [x] Photos, the camera and files
+- [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
+- [ ] Location, contacts, biometrics: possible with your own native modules
 - [x] Your own native elements (`Native`)
 - [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code
 

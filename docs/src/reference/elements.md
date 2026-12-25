@@ -74,6 +74,8 @@ A column, a row, and a column that scrolls.
 |---|---|
 | `source` | The address of the picture |
 | `corner_radius` | Points |
+| `alt` | `String`: what the picture shows, for screen readers |
+| `on_load`, `on_error` | Handlers: the picture is there, or could not be loaded |
 
 Give it a `width` and a `height`. When a picture needs a header, such as `Authorization`, build it with methods: `Image::new().source(url).header("Authorization", token)`.
 

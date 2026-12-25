@@ -10,35 +10,36 @@ use syn::{
 
 /// `ios, android = "com.example.Printer", web`
 pub struct Platforms {
-    ios: bool,
-    android: bool,
-    web: bool,
-    kotlin: Option<String>,
+    ios: Option<Name>,
+    android: Option<Name>,
+    web: Option<Name>,
 }
+
+/// What the module is called on a platform, if not like the trait.
+type Name = Option<String>;
 
 impl Parse for Platforms {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut platforms = Platforms { ios: false, android: false, web: false, kotlin: None };
+        let mut platforms = Platforms { ios: None, android: None, web: None };
         while !input.is_empty() {
-            let name: Ident = input.parse()?;
-            match name.to_string().as_str() {
-                "ios" => platforms.ios = true,
-                "android" => {
-                    platforms.android = true;
-                    if input.parse::<Option<Token![=]>>()?.is_some() {
-                        platforms.kotlin = Some(input.parse::<LitStr>()?.value());
-                    }
-                }
-                "web" => platforms.web = true,
+            let platform: Ident = input.parse()?;
+            let name = match input.parse::<Option<Token![=]>>()? {
+                Some(_) => Some(input.parse::<LitStr>()?.value()),
+                None => None,
+            };
+            match platform.to_string().as_str() {
+                "ios" => platforms.ios = Some(name),
+                "android" => platforms.android = Some(name),
+                "web" => platforms.web = Some(name),
                 other => {
-                    return Err(Error::new(name.span(), format!("`{other}` is not `ios`, `android` or `web`")));
+                    return Err(Error::new(platform.span(), format!("`{other}` is not `ios`, `android` or `web`")));
                 }
             }
             if !input.is_empty() {
                 input.parse::<Token![,]>()?;
             }
         }
-        if !(platforms.ios || platforms.android || platforms.web) {
+        if platforms.ios.is_none() && platforms.android.is_none() && platforms.web.is_none() {
             return Err(input.error("list the platforms this module has code for: `#[native_module(ios, android)]`"));
         }
         Ok(platforms)
@@ -61,16 +62,18 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
     let visibility = &module.vis;
     let docs = module.attrs.iter().filter(|attribute| attribute.path().is_ident("doc"));
     let module_name = name.to_string();
-    let kotlin = platforms.kotlin.unwrap_or_else(|| format!("modules.{module_name}"));
+    let swift = platforms.ios.clone().flatten().unwrap_or_else(|| module_name.clone());
+    let kotlin = platforms.android.clone().flatten().unwrap_or_else(|| format!("modules.{module_name}"));
+    let js = platforms.web.clone().flatten().unwrap_or_else(|| module_name.clone());
 
     let mut here = Vec::new();
-    if platforms.ios {
+    if platforms.ios.is_some() {
         here.push(quote!(target_os = "ios"));
     }
-    if platforms.android {
+    if platforms.android.is_some() {
         here.push(quote!(target_os = "android"));
     }
-    if platforms.web {
+    if platforms.web.is_some() {
         here.push(quote!(target_arch = "wasm32"));
     }
     // Tests run on a computer, where answers are given by the test.
@@ -148,7 +151,9 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
                 ::uxide::module::#kind::new(
                     ::uxide::module::Target {
                         module: #module_name,
+                        swift: #swift,
                         kotlin: #kotlin,
+                        js: #js,
                         function: #native_name,
                         here: cfg!(#here),
                     },

@@ -38,7 +38,7 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop};
-use crate::window::{set_window_size, wide};
+use crate::window::{set_app_active, set_window_size, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -305,6 +305,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
                 native("nativeDark", "(Z)V", native_dark as *mut c_void),
                 native("nativeSize", "(DD)V", native_size as *mut c_void),
                 native("nativeLink", "(Ljava/lang/String;)V", native_link as *mut c_void),
+                native("nativeActive", "(Z)V", native_active as *mut c_void),
             ],
         )?;
         let _ = BRIDGE.set(env.new_global_ref(class)?);
@@ -369,6 +370,10 @@ extern "system" fn native_link(mut env: JNIEnv, _class: JClass, link: JString) {
     guard(|| {
         crate::router::open_link(&link);
     });
+}
+
+extern "system" fn native_active(_env: JNIEnv, _class: JClass, active: jboolean) {
+    guard(|| set_app_active(active != 0));
 }
 
 extern "system" fn native_size(_env: JNIEnv, _class: JClass, width: jdouble, height: jdouble) {
@@ -1014,6 +1019,14 @@ fn build_element(node: &Node) -> View {
             if !image.headers.is_empty() {
                 let headers: String = image.headers.iter().map(|(name, value)| format!("{name}: {value}\n")).collect();
                 set(&native, "headers", Some(&headers), 0.0);
+            }
+            if !image.alt.is_empty() {
+                set(&native, "alt", Some(&image.alt), 0.0);
+            }
+            for (event, handler) in [("imageLoad", &image.on_load), ("imageError", &image.on_error)] {
+                if let Some(handler) = handler.clone() {
+                    listen(&native, event, on_event(move |_, _| handler()));
+                }
             }
             if !image.source.is_empty() {
                 set(&native, "src", Some(&image.source), 0.0);

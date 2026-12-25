@@ -97,5 +97,6 @@ final class HostController: UIViewController {
         view.addSubview(next.view)
         next.didMove(toParent: self)
         shown = next
+        UxideLinks.start()
     }
 }

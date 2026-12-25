@@ -121,6 +121,13 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         setting(key, value);
     }
     let mut entries = config.ios.info.clone();
+    // A server on the developer's computer rarely has HTTPS. This allows plain
+    // HTTP for local addresses only.
+    entries.entry("NSAppTransportSecurity".to_string()).or_insert_with(|| {
+        let mut security = toml::Table::new();
+        security.insert("NSAllowsLocalNetworking".into(), true.into());
+        security.into()
+    });
     if let Some(scheme) = &config.app.scheme {
         let mut kind = toml::Table::new();
         kind.insert("CFBundleURLName".into(), config.app.id.clone().into());

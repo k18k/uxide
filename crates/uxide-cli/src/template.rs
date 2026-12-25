@@ -37,6 +37,7 @@ pub const IOS: &[File] = &[
     file!("ios", "App/ContentView.swift"),
     file!("ios", "App/RustView.swift"),
     file!("ios", "App/UxideModules.swift"),
+    file!("ios", "App/UxideDevice.swift"),
     file!("ios", "App/App-Bridging-Header.h"),
     file!("ios", "App/Assets.xcassets/Contents.json"),
     file!("ios", "App/Assets.xcassets/AccentColor.colorset/Contents.json"),
@@ -63,11 +64,14 @@ pub const ANDROID: &[File] = &[
     file!("android", "gradle/wrapper/gradle-wrapper.properties"),
     file!("android", "app/build.gradle.kts"),
     file!("android", "app/src/main/AndroidManifest.xml"),
+    file!("android", "app/src/debug/AndroidManifest.xml"),
     file!("android", "app/src/main/res/values/strings.xml"),
     file!("android", "app/src/main/res/values/themes.xml"),
+    file!("android", "app/src/main/res/drawable/uxide_notification.xml"),
     file!("android", "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"),
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
     file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
+    file!("android", "app/src/main/java/dev/uxide/Device.kt"),
     file!("android", "app/src/main/java/dev/uxide/host/MainActivity.kt"),
 ];
 

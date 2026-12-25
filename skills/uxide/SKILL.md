@@ -74,7 +74,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Button` | `on_click`, `disabled`, `text` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `on_submit` |
 | `Switch` | `value` (a `Signal<bool>`) |
-| `Image` | `source` (a web address), `corner_radius`; set `width` and `height` |
+| `Image` | `source` (a web address, or the `url` of a `PickedFile`), `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `List` | `count`, `row`, `on_select` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
@@ -343,7 +343,10 @@ assert_eq!(app.texts(), ["Bread"]);
 
 `storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `after(ms, …)`, `every(ms, …)`.
 
-- `storage` is not encrypted: no passwords or tokens in it.
+- `storage` is not encrypted. Tokens go into `Secrets::set(key, value)`, `Secrets::get(key)`; the web has none, so add a fallback: `Secrets::get("token").or(|| None).then(move |token| …)`.
+- `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
+- `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. Android needs `android.permission.POST_NOTIFICATIONS`. No push messages from a server yet.
+- `app_active()` is reactive: false in the background.
 - Do not use `std::thread`, `std::fs` or `std::time::Instant`: they do not work on the web. For time use `after` and `every`.
 
 ## Looks

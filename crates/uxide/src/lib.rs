@@ -45,6 +45,7 @@ extern crate self as uxide;
 #[cfg(target_os = "android")]
 pub mod android;
 pub mod context;
+mod device;
 pub mod headless;
 mod icon;
 #[cfg(target_os = "ios")]
@@ -63,6 +64,7 @@ mod window;
 use std::cell::RefCell;
 
 pub use context::{Context, provide_context, try_use_context, use_context};
+pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, take_photo};
 pub use icon::{Segment, icons, parse_path};
 pub use module::Events;
 pub use platform::{
@@ -82,18 +84,19 @@ pub use view::{
     Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
     Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
 };
-pub use window::{WindowSize, set_window_size, wide, window_size};
+pub use window::{WindowSize, app_active, set_app_active, set_window_size, wide, window_size};
 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Button, Children, Color, ContentType, Events, Icon, Image, IntoView, Justify, Keyboard, List, Load,
-        Mode, Native, QueryOptions, Request, Resource, Route, Row, ScrollView, Signal, Spinner, Stack, Switch, Tab,
-        Tabs, Text, TextInput, Theme, View, Weight, after, alert, batch, component, confirm, copy_to_clipboard,
-        dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate, locale, memo,
-        mutation, native_module, open_url, pop, provide_context, push, query, query_data, query_options, query_with,
-        replace, routes, set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, theme_mode,
-        try_use_context, use_context, ux, wide, window_size,
+        Align, Button, Children, Color, ContentType, Events, Form, Icon, Image, IntoView, Justify, Keyboard, List,
+        Load, Mode, Native, Notifications, PickedFile, QueryOptions, Request, Resource, Route, Row, ScrollView,
+        Secrets, Signal, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after, alert,
+        app_active, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with,
+        go, haptic, http, icons, invalidate, locale, memo, mutation, native_module, open_url, pick_file, pick_photo,
+        pop, provide_context, push, query, query_data, query_options, query_with, replace, routes, set_query_data,
+        set_theme, set_theme_mode, share, sheet, signal, storage, take_photo, theme_mode, try_use_context, use_context,
+        ux, wide, window_size,
     };
 }
 
@@ -119,6 +122,7 @@ mod documentation {
         Data: "docs/src/guide/data.md",
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
+        Files: "docs/src/guide/files.md",
         Native: "docs/src/guide/native.md",
         Modules: "docs/src/guide/modules.md",
         Testing: "docs/src/guide/testing.md",
@@ -1382,6 +1386,59 @@ mod tests {
         assert!(app.reply_native("Printer.paperChanges", true));
         show.set(false);
         assert!(!app.reply_native("Printer.paperChanges", true));
+    }
+
+    #[test]
+    fn a_picked_photo_is_shown_and_sent_with_a_form() {
+        let path = std::env::temp_dir().join(format!("uxide test {}.jpg", std::process::id()));
+        std::fs::write(&path, b"the photo").expect("the temporary folder can be written");
+        let app = Headless::mount(|| {
+            let photo = signal(None::<PickedFile>);
+            ux! {
+                View {
+                    Button { on_click: move || pick_photo(move |file| photo.set(Some(file))), "Choose" }
+                    if let Some(file) = photo.get() {
+                        Image { source: file.url.clone(), alt: "Your photo" }
+                        Button {
+                            on_click: move || {
+                                let form = Form::new().text("title", "Lunch").file("photo", file.clone());
+                                Request::post("https://example.com/photos").send_form(form, |_| {});
+                            },
+                            "Send"
+                        }
+                    }
+                }
+            }
+        });
+        app.click("Choose");
+        // The user changed their mind.
+        app.reply_native("Files.pickPhoto", None::<i32>);
+        assert!(app.images().is_empty());
+
+        app.click("Choose");
+        let url = format!("file://{}", path.display()).replace(' ', "%20");
+        let answer = serde_json::json!({ "url": url, "name": "a \"b\".jpg", "mime": "image/jpeg", "size": 9 });
+        app.reply_native("Files.pickPhoto", answer);
+        assert_eq!(app.images(), [url]);
+        app.click("Send");
+        let request = app.sent_requests().remove(0);
+        let body = String::from_utf8(request.body.expect("a form has a body")).expect("this one is text");
+        assert!(body.contains("name=\"title\"\r\n\r\nLunch\r\n"), "{body}");
+        assert!(body.contains("filename=\"a %22b%22.jpg\"\r\nContent-Type: image/jpeg\r\n\r\nthe photo\r\n"), "{body}");
+        let boundary = body.lines().next().unwrap_or_default().to_string();
+        assert!(body.ends_with(&format!("{boundary}--\r\n")));
+        assert!(request.headers.iter().any(|(_, value)| value.ends_with(&boundary[2..])));
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn an_effect_can_follow_whether_the_app_is_in_front() {
+        let app =
+            Headless::mount(|| ux! { Text { text: move || if app_active() { "here" } else { "away" }.to_string() } });
+        app.set_active(false);
+        assert_eq!(app.texts(), ["away"]);
+        app.set_active(true);
+        assert_eq!(app.texts(), ["here"]);
     }
 
     #[test]

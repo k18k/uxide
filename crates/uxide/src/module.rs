@@ -67,10 +67,14 @@ pub type Cancel = Box<dyn FnOnce()>;
 
 /// A call on its way to the platform.
 pub struct NativeCall {
-    /// The name of the Swift class and of the JavaScript object.
+    /// The name in Rust.
     pub module: &'static str,
+    /// The name of the Swift class.
+    pub swift: &'static str,
     /// The full name of the Kotlin class.
     pub kotlin: &'static str,
+    /// The name of the JavaScript object.
+    pub js: &'static str,
     pub function: &'static str,
     /// A JSON object with the arguments by name.
     pub arguments: String,
@@ -86,7 +90,9 @@ pub struct NativeCall {
 #[derive(Clone, Copy)]
 pub struct Target {
     pub module: &'static str,
+    pub swift: &'static str,
     pub kotlin: &'static str,
+    pub js: &'static str,
     pub function: &'static str,
     /// Whether the module has code for this platform.
     pub here: bool,
@@ -138,7 +144,9 @@ impl<T: 'static> Prepared<T> {
         };
         platform().native_call(NativeCall {
             module: target.module,
+            swift: target.swift,
             kotlin: target.kotlin,
+            js: target.js,
             function: target.function,
             arguments: Value::Object(arguments.0).to_string(),
             events,

@@ -19,7 +19,7 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
 use crate::view::{IntoView, Node, Prop};
-use crate::window::set_window_size;
+use crate::window::{set_app_active, set_window_size};
 
 /// A mounted app.
 pub struct Headless {
@@ -336,6 +336,11 @@ impl Headless {
     /// what the app does without it.
     pub fn remove_module(&self, module: &str) {
         self.state.missing_modules.borrow_mut().push(module.to_string());
+    }
+
+    /// Sends the app to the background, or brings it back.
+    pub fn set_active(&self, active: bool) {
+        set_app_active(active);
     }
 
     /// Changes the size of the window, in points. An app starts with the size

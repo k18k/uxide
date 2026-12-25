@@ -81,6 +81,7 @@ object Bridge {
     @JvmStatic external fun nativeDark(dark: Boolean)
     @JvmStatic external fun nativeSize(width: Double, height: Double)
     @JvmStatic external fun nativeLink(link: String)
+    @JvmStatic external fun nativeActive(active: Boolean)
 
     // --- Called by the activity ----------------------------------------
 
@@ -119,6 +120,9 @@ object Bridge {
     fun link(link: String?) {
         if (!link.isNullOrEmpty()) nativeLink(link)
     }
+
+    @JvmStatic
+    fun active(active: Boolean) = nativeActive(active)
 
     @JvmStatic
     fun activityResult(request: Int, code: Int, data: Intent?) = Modules.onResult(request, code, data)
@@ -324,6 +328,7 @@ object Bridge {
             // Images and icons
             "headers" -> note.headers = text
             "src" -> loadImage(view as ImageView, text ?: "", note.headers)
+            "alt" -> view.contentDescription = text
             "icon" -> when (view) {
                 is IconView -> view.setOutline(text ?: "", number)
                 is TabPage -> view.setIcon(text ?: "")
@@ -396,7 +401,8 @@ object Bridge {
     }
 
     private fun loadImage(view: ImageView, source: String, headers: String?) {
-        if (!source.startsWith("http://") && !source.startsWith("https://")) {
+        val note = note(view)
+        if (!source.contains("://")) {
             // A name: a drawable bundled with the app.
             val id = view.resources.getIdentifier(source, "drawable", view.context.packageName)
             if (id != 0) view.setImageResource(id)
@@ -404,15 +410,19 @@ object Bridge {
         }
         Thread {
             try {
-                val connection = URL(source).openConnection() as HttpURLConnection
-                connection.instanceFollowRedirects = true
+                // Files the user picked have an address too: file://...
+                val connection = URL(source).openConnection()
                 headers?.lineSequence()?.forEach { line ->
                     val split = line.indexOf(": ")
                     if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
                 }
-                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
-                main.post { view.setImageBitmap(bitmap) }
+                val bitmap = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
+                main.post {
+                    view.setImageBitmap(bitmap)
+                    nativeEvent(if (bitmap != null) note.loadId else note.errorId, null, 0.0)
+                }
             } catch (_: Throwable) {
+                main.post { nativeEvent(note.errorId, null, 0.0) }
             }
         }.start()
     }
@@ -454,6 +464,8 @@ object Bridge {
                 nativeEvent(id, null, position.toDouble())
             }
             "value" -> note(view).valueId = id
+            "imageLoad" -> note(view).loadId = id
+            "imageError" -> note(view).errorId = id
             "tab" -> (view as TabsView).onSelect = { position -> nativeEvent(id, null, position.toDouble()) }
         }
     }
@@ -629,6 +641,8 @@ object Bridge {
 internal class Note {
     var background: Int? = null
     var radius = 0f
+    var loadId = 0L
+    var errorId = 0L
     var border = 0
     var borderColor: Int? = null
     var grow = 0f

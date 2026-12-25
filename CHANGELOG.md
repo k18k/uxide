@@ -12,6 +12,8 @@ The first release.
 - One app for phones and computers: `wide()`, `window_size()`, `Tabs` that become a sidebar, and `if` at the root of `ux!` for two different layouts.
 - Addresses for screens with `#[derive(Route)]`, `routes` and `go`: links that open the app, and the browser's address bar, back and forward.
 - Native modules: `#[native_module]` calls Swift, Kotlin and JavaScript from Rust. The compiler asks for a fallback on platforms without the module, and `uxide check` compiles for every platform in `app.platforms`.
+- Photos, the camera and files (`pick_photo`, `take_photo`, `pick_file`), forms with files (`send_form`), `Secrets`, `Notifications` and `app_active`.
+- `Image` has `alt`, `on_load` and `on_error`.
 - `uxide-macros`: `ux!`, `#[component]` and `#[uxide::main]`.
 - `examples/`: `gallery`, `weather` and `tour`.
 - `uxide-cli`: `uxide new`, `run`, `build` and `open`; projects generated from `uxide.toml`; `--watch` on every platform and `--hot` in the iOS simulator.

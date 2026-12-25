@@ -42,6 +42,7 @@ pub struct WindowSize {
 thread_local! {
     static SIZE: OnceCell<Signal<WindowSize>> = const { OnceCell::new() };
     static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
+    static ACTIVE: OnceCell<Signal<bool>> = const { OnceCell::new() };
 }
 
 fn size_signal() -> Signal<WindowSize> {
@@ -50,6 +51,10 @@ fn size_signal() -> Signal<WindowSize> {
 
 fn wide_signal() -> Signal<bool> {
     IS_WIDE.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
+}
+
+fn active_signal() -> Signal<bool> {
+    ACTIVE.with(|cell| *cell.get_or_init(|| permanent_signal(true)))
 }
 
 /// The size of the app's window. Inside an effect or a reactive property,
@@ -63,6 +68,19 @@ pub fn window_size() -> WindowSize {
 /// wide and 480 high. Reading it subscribes to the moment the answer changes.
 pub fn wide() -> bool {
     wide_signal().get()
+}
+
+/// Whether the app is in front, as opposed to in the background or behind
+/// another app. Reactive: read it in an `effect` to save, pause or load again.
+pub fn app_active() -> bool {
+    active_signal().get()
+}
+
+/// Reports that the app came to the front or left it. Called by a backend.
+pub fn set_app_active(active: bool) {
+    if active_signal().get_untracked() != active {
+        active_signal().set(active);
+    }
 }
 
 /// Reports the window's size. Called by a backend before it mounts the app

@@ -21,6 +21,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 {{android_links}}        </activity>
+        <!-- Shows notifications planned for later. -->
+        <receiver
+            android:name="dev.uxide.NotificationReceiver"
+            android:exported="false" />
+        <!-- Lets the camera write a photo into the app's cache. -->
+        <provider
+            android:name="dev.uxide.CameraFiles"
+            android:authorities="${applicationId}.uxide.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>

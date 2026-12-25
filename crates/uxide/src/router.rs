@@ -155,7 +155,7 @@ fn encode(text: &str) -> String {
     encoded
 }
 
-fn decode(text: &str, in_query: bool) -> String {
+pub(crate) fn decode(text: &str, in_query: bool) -> String {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
