@@ -776,6 +776,17 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         return syn::Error::new(name.span(), message).into_compile_error().into();
     }
     let (languages, tracked) = app_languages();
+    let testing = testing();
+    let tested = tested();
+    let start_tests = testing.is_some().then(|| {
+        quote! {
+            unsafe extern "Rust" {
+                fn __uxide_tests() -> &'static [::uxide::testing::Test];
+            }
+            // SAFETY: made by `#[uxide::tests]` with this signature.
+            ::uxide::testing::start(unsafe { __uxide_tests() });
+        }
+    });
     quote! {
         #[allow(dead_code)]
         #function
@@ -784,8 +795,10 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         #[allow(dead_code)]
         fn __uxide_main() {
             #tracked
+            #tested
             ::uxide::set_languages(&[#(#languages),*]);
             #name();
+            #start_tests
         }
 
         #[cfg(target_os = "ios")]
@@ -815,6 +828,97 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         }
     }
     .into()
+}
+
+/// Set by `uxide test` while it builds the app with its tests.
+fn testing() -> Option<String> {
+    std::env::var("UXIDE_TESTS").ok()
+}
+
+/// Makes cargo build again when [`testing`] changes.
+fn tested() -> TokenStream2 {
+    quote!(
+        const _: ::core::option::Option<&str> = ::core::option_env!("UXIDE_TESTS");
+    )
+}
+
+/// Marks the module with the tests of an app. Each `async fn` in it that takes
+/// a `Driver` is a test:
+///
+/// ```ignore
+/// #[uxide::tests]
+/// mod tests {
+///     use uxide::testing::Driver;
+///
+///     async fn a_row_opens_its_details(app: Driver) {
+///         app.tap("Ada Lovelace").await;
+///         app.see("Born in 1815").await;
+///     }
+/// }
+/// ```
+///
+/// `cargo test` runs them without a screen, `uxide test ios android web` on
+/// real views. They start the app like `#[uxide::main]` does, which must be in
+/// `lib.rs`. An app has one such module; it needs no `#[cfg(test)]`, and other
+/// tests with `#[test]` may stay in it.
+#[proc_macro_attribute]
+pub fn tests(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    let mut module = parse_macro_input!(item as syn::ItemMod);
+    let main = if attribute.is_empty() { quote!(crate::__uxide_main) } else { TokenStream2::from(attribute) };
+    let Some((_, items)) = &mut module.content else {
+        let message = "`#[uxide::tests]` needs the tests in the same file: `mod tests { … }`";
+        return syn::Error::new(module.ident.span(), message).into_compile_error().into();
+    };
+    let is_testing = testing();
+    let mut entries = Vec::new();
+    for item in items.iter_mut() {
+        let syn::Item::Fn(function) = item else { continue };
+        if !is_test(function) {
+            continue;
+        }
+        let name = &function.sig.ident;
+        let entry = quote! {
+            ::uxide::testing::Test {
+                name: ::core::stringify!(#name),
+                run: |app| ::std::boxed::Box::pin(#name(app)),
+            }
+        };
+        if is_testing.is_none() {
+            let documentation = function.attrs.iter().filter(|attribute| attribute.path().is_ident("doc"));
+            *item = syn::parse_quote! {
+                #(#documentation)*
+                #[test]
+                fn #name() {
+                    #function
+                    ::uxide::testing::run_headless(#main, #entry);
+                }
+            };
+        } else {
+            entries.push(entry);
+        }
+    }
+    if is_testing.is_none() {
+        return quote!(#[cfg(test)] #module).into();
+    }
+    items.push(syn::parse_quote! {
+        #[unsafe(no_mangle)]
+        extern "Rust" fn __uxide_tests() -> &'static [::uxide::testing::Test] {
+            const TESTS: &[::uxide::testing::Test] = &[#(#entries),*];
+            TESTS
+        }
+    });
+    // Without `cargo test` the plain tests in it are dropped.
+    quote!(#[allow(dead_code, unused_imports)] #module).into()
+}
+
+/// Whether this is `async fn name(app: Driver)`.
+fn is_test(function: &ItemFn) -> bool {
+    let mut inputs = function.sig.inputs.iter();
+    let (Some(syn::FnArg::Typed(input)), None) = (inputs.next(), inputs.next()) else {
+        return false;
+    };
+    let is_driver = |path: &syn::TypePath| path.path.segments.last().is_some_and(|last| last.ident == "Driver");
+    function.sig.asyncness.is_some() && matches!(&*input.ty, syn::Type::Path(path) if is_driver(path))
 }
 
 #[cfg(test)]

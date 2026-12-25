@@ -304,6 +304,8 @@ pub struct Project {
     pub workspace_root: PathBuf,
     /// Dependencies with native code of their own.
     pub modules: Vec<ModulePackage>,
+    /// Whether the app is built with its tests, for `uxide test`.
+    pub is_test: bool,
 }
 
 impl Project {
@@ -390,6 +392,7 @@ impl Project {
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
             workspace_root: PathBuf::from(text(&metadata["workspace_root"])),
             modules,
+            is_test: false,
         };
         // Said once, also when `--watch` reads everything again.
         static SAID: Once = Once::new();
@@ -404,6 +407,20 @@ impl Project {
         let mut values = self.config.run.env.clone();
         values.extend(ENV.get().cloned().unwrap_or_default());
         values
+    }
+
+    /// The same app with its tests in it. It has an id of its own, so that it does
+    /// not touch the app that may be on the device already.
+    pub fn with_tests(mut self) -> Project {
+        self.is_test = true;
+        self.config.app.id.push_str(".uxidetest");
+        self.config.app.name.push_str(" (test)");
+        self
+    }
+
+    /// What the compiler is told about this kind of build.
+    pub fn build_env(&self) -> Option<(&'static str, &'static str)> {
+        self.is_test.then_some(("UXIDE_TESTS", "1"))
     }
 
     /// Stops a command for a platform the app is not for.
@@ -432,7 +449,8 @@ impl Project {
     /// Where the generated project for a platform lives. It is rebuilt from
     /// `uxide.toml` whenever needed, so nothing in it is edited by hand.
     pub fn generated(&self, platform: &str) -> PathBuf {
-        self.target_dir.join("uxide").join(&self.package).join(platform)
+        let package = if self.is_test { format!("{}-test", self.package) } else { self.package.clone() };
+        self.target_dir.join("uxide").join(package).join(platform)
     }
 
     /// Tools Uxide installs for itself: shared by every project, so a new

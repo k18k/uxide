@@ -1,0 +1,79 @@
+// For: UxideTesting
+// The native half of crates/uxide/src/testing.rs, only for `uxide test`.
+uxide.modules.UxideTesting = {
+  clear() {
+    localStorage.clear();
+    sessionStorage.clear();
+  },
+
+  ready() {},
+
+  look() {
+    const isField = (element) => element.matches("textarea, select") || (element.matches("input") && !["checkbox", "radio", "button"].includes(element.type));
+    const own = (element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join("");
+    const rows = [];
+    this.elements = [];
+    for (const element of document.body.querySelectorAll("*")) {
+      if (element.matches("script, style") || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const field = isField(element);
+      const placeholder = element.placeholder ?? "";
+      const text = field ? element.value || placeholder : own(element).trim();
+      const label = element.ariaLabel || (field ? placeholder : "");
+      if (!text && !label && !field) continue;
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const [middleX, middleY] = [x + width / 2, y + height / 2];
+      const hit = document.elementFromPoint(middleX, middleY);
+      this.elements.push(element);
+      rows.push({
+        text, label: label === text ? "" : label, field, width, height, x: middleX, y: middleY,
+        // Something that lies over it does not count as "not shown": the touch finds out.
+        shown: middleX >= 0 && middleY >= 0 && middleX < innerWidth && middleY < innerHeight && hit !== null && !this.isCut(element, middleX, middleY),
+      });
+    }
+    return rows;
+  },
+
+  /** Whether a scrolling parent hides this place. */
+  isCut(element, x, y) {
+    for (let parent = element.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
+      if (getComputedStyle(parent).overflow === "visible") continue;
+      const box = parent.getBoundingClientRect();
+      if (x < box.left || x > box.right || y < box.top || y > box.bottom) return true;
+    }
+    return false;
+  },
+
+  show({ index }) {
+    this.elements?.[index]?.scrollIntoView({ block: "center", behavior: "instant" });
+  },
+
+  typeText({ text }) {
+    const field = document.activeElement;
+    field.select?.();
+    if (!text) return void document.execCommand("delete");
+    for (const letter of text) document.execCommand("insertText", false, letter);
+  },
+
+  /** What a browser does for a finger, at whatever lies there. */
+  async touch({ what, x, y }) {
+    if (what === "back") return history.back();
+    if (what === "return") {
+      const field = document.activeElement;
+      const key = { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true };
+      if (field.dispatchEvent(new KeyboardEvent("keydown", key))) field.form?.requestSubmit?.();
+      return void field.dispatchEvent(new KeyboardEvent("keyup", key));
+    }
+    const target = document.elementFromPoint(x, y);
+    if (!target) return;
+    const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 };
+    target.dispatchEvent(new PointerEvent("pointerdown", { ...at, buttons: 1 }));
+    if (what === "press") await new Promise((done) => setTimeout(done, 900));
+    target.dispatchEvent(new PointerEvent("pointerup", at));
+    target.closest("input, textarea, select, button, a, [tabindex]")?.focus();
+    target.click();
+  },
+
+  failed({ message }) {
+    fetch(uxideEnv.UXIDE_TEST_SERVER, { method: "POST", body: JSON.stringify({ failed: message }), keepalive: true });
+  },
+};

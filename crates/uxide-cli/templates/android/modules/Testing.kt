@@ -1,0 +1,87 @@
+// For: dev.uxide.Testing
+// A part of the native half of crates/uxide/src/testing.rs. Only an app built
+// by `uxide test` contains it.
+package dev.uxide
+
+import android.content.Context
+import android.graphics.Rect
+import android.os.Build
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inspector.WindowInspector
+import android.widget.EditText
+import android.widget.TextView
+
+class Testing {
+    /** What [look] has found, for [show]. */
+    private var views = listOf<View>()
+
+    fun clear(call: Call) {
+        val context = call.activity
+        context.getSharedPreferences("uxide", Context.MODE_PRIVATE).edit().clear().commit()
+        context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+        context.databaseList().forEach { context.deleteDatabase(it) }
+        call.reply()
+    }
+
+    fun ready(call: Call) {
+        val screen = call.activity.window.decorView
+        // The picture shown at the start fades out after the app has the focus.
+        if (screen.hasWindowFocus()) screen.postDelayed({ call.reply() }, 500)
+        else screen.postDelayed({ ready(call) }, 50)
+    }
+
+    fun look(call: Call) {
+        val windows = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WindowInspector.getGlobalWindowViews()
+        else listOf(call.activity.window.decorView)
+        val found = mutableListOf<View>()
+        val seen = windows.flatMap { window -> mutableListOf<Map<String, Any>>().also { walk(window, found, it) } }
+        views = found
+        call.reply(seen)
+    }
+
+    private fun walk(view: View, found: MutableList<View>, seen: MutableList<Map<String, Any>>) {
+        if (view.visibility != View.VISIBLE || view.alpha < 0.01f) return
+        val field = view as? EditText
+        val hint = field?.hint?.toString().orEmpty()
+        val text = (view as? TextView)?.text?.toString().orEmpty().ifEmpty { hint }
+        val label = view.contentDescription?.toString().orEmpty().ifEmpty { hint }
+        if (text.isNotEmpty() || label.isNotEmpty() || field != null) {
+            val place = IntArray(2).also(view::getLocationOnScreen)
+            val (x, y) = Pair(place[0] + view.width / 2, place[1] + view.height / 2)
+            // What the parents let through, relative to the window.
+            val part = Rect()
+            val shown = view.getGlobalVisibleRect(part) && IntArray(2).also(view::getLocationInWindow)
+                .let { part.contains(it[0] + view.width / 2, it[1] + view.height / 2) }
+            val density = view.resources.displayMetrics.density
+            found.add(view)
+            seen.add(
+                mapOf(
+                    "text" to text, "label" to if (label == text) "" else label, "field" to (field != null), "shown" to shown,
+                    "x" to x, "y" to y, "width" to view.width / density, "height" to view.height / density,
+                ),
+            )
+        }
+        if (view is ViewGroup) (0 until view.childCount).forEach { walk(view.getChildAt(it), found, seen) }
+    }
+
+    fun show(call: Call) {
+        views.getOrNull(call.int("index"))?.let { it.requestRectangleOnScreen(Rect(0, 0, it.width, it.height), true) }
+        call.reply()
+    }
+
+    /** As a keyboard does it, so filters of the field apply. */
+    fun typeText(call: Call) {
+        val field = views.firstOrNull { it.isFocused && it is EditText } as? EditText
+            ?: return call.fail("no field has the focus")
+        val keyboard = field.onCreateInputConnection(EditorInfo()) ?: return call.fail("the field takes no text")
+        keyboard.setSelection(0, field.text.length)
+        keyboard.commitText("", 1)
+        call.string("text").codePoints().forEach { keyboard.commitText(String(Character.toChars(it)), 1) }
+        call.reply()
+    }
+
+    fun touch(call: Call) = call.reply()
+    fun failed(call: Call) = call.reply()
+}

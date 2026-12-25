@@ -96,6 +96,25 @@ fn App() -> impl IntoView {
 
 Tests need no simulator and no browser. Replace the test at the end of the file:
 
+```rust,ignore
+#[uxide::tests]
+mod tests {
+    use uxide::testing::Driver;
+
+    async fn greets_by_name(app: Driver) {
+        app.see("Who are you?").await;
+        app.type_into("Your name", "Ada").await;
+        app.see("Hello, Ada!").await;
+    }
+}
+```
+
+```bash
+cargo test
+```
+
+`uxide test web`, `ios` or `android` runs [the same test](guide/testing.md#the-same-test-on-real-views) with real touches. Tests can also look at one component alone:
+
 ```rust
 # use uxide::prelude::*;
 # #[component]
@@ -114,10 +133,6 @@ let app = Headless::mount(App);
 assert_eq!(app.texts(), ["Who are you?"]);
 assert!(app.type_text("Your name", "Ada"));
 assert_eq!(app.texts(), ["Hello, Ada!"]);
-```
-
-```bash
-cargo test
 ```
 
 ## Where to go next

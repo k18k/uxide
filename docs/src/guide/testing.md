@@ -76,6 +76,68 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |
 | `errors()` | Panics in handlers. A handler that panics does not end the test, so check that this is empty. |
 
+## The same test on real views
+
+`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator and in a browser, with real touches and a real keyboard.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    let (name, sent) = (signal(String::new()), signal(false));
+    ux! {
+        View {
+            TextInput { value: name, placeholder: "Name" }
+            Button { on_click: move || sent.set(true), "Send" }
+            if sent.get() { Text { "Hello, {name}!" } }
+        }
+    }
+}
+
+#[uxide::main]
+fn main() {
+    uxide::launch(App);
+}
+
+#[uxide::tests]
+mod tests {
+    use uxide::testing::Driver;
+
+    async fn greets_who_signs_in(app: Driver) {
+        app.type_into("Name", "Ada").await;
+        app.tap("Send").await;
+        app.see("Hello, Ada!").await;
+    }
+}
+```
+
+```bash
+cargo test                       # without a device
+uxide test ios android web       # on real views; also `uxide test all`
+uxide test ios --only greets     # the tests with this in their name
+```
+
+A test is an `async fn` that takes a `Driver`. It starts the whole app, finds things by the texts and labels a user knows, and each step waits up to five seconds for what it needs.
+
+| | |
+|---|---|
+| `tap("Text")`, `long_press("Text")` | A button, a row, a tab, the button of a dialog. Scrolls there first if needed. |
+| `type_into("Name", "…")`, `submit("Name")` | A field, by its placeholder or label |
+| `back()` | The screen before |
+| `see("part of a text")`, `see_no("…")` | Waits until it is there, or gone |
+| `texts()` | Every text and label |
+| `respond(url, Ok((200, "…")))` | Answers a request of the app. During a test no request of the app goes to a server. |
+| `size("Text")` | `Some((width, height))` in points, `None` without a device |
+| `screenshot("name")` | A picture in `target/uxide`. Failed tests on phones leave one too. |
+| `headless()` | The `Headless` of this page, `None` on a device |
+
+On a device each test starts with an app that has stored nothing. It has an id of its own, so the app you may have there keeps its data. What a `List` has not built yet, because it is far from the screen, is not found there.
+
+There is one such module in an app. It needs no `#[cfg(test)]`, and ordinary tests with `#[test]` may stay in it; those run with `cargo test` only. For a device the module is compiled into the app, where `dev-dependencies` do not exist.
+
+iOS needs Xcode, a browser means Chrome or a relative of it. Phones on a cable work for Android only.
+
 ## What tests do not cover
 
-They run your components, not UIKit, Android or the DOM. `uxide build web` is a quick check that the app also compiles for a real platform; how it looks you can only see by running it.
+How it looks. `uxide build web` is a quick check that the app also compiles for a real platform.

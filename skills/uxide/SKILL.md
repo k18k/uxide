@@ -437,6 +437,31 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 
 `click`, `tap`, `type_text` and `respond` return `false` when they find nothing, so wrap them in `assert!`.
 
+To run a test on real views too, write it for a `Driver`. `cargo test` runs it without a device, `uxide test web` (or `ios`, `android`, `all`) with real touches:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    let count = signal(0);
+    ux! { Button { on_click: move || count.update(|n| *n += 1), "Clicked {count} times" } }
+}
+
+#[uxide::main]
+fn main() { uxide::launch(App); }
+
+#[uxide::tests] // one such module per app, in place of #[cfg(test)]
+mod tests {
+    use uxide::testing::Driver;
+
+    async fn a_tap_counts(app: Driver) {
+        app.tap("Clicked 0 times").await;       // also long_press, type_into(field, text), submit, back
+        app.see("Clicked 1 times").await;       // waits; also see_no, texts, size, screenshot, respond(url, …)
+    }
+}
+```
+
 ## Your own native views
 
 For something the device can do and Uxide lacks (Bluetooth, health data), declare a native module:
@@ -464,7 +489,7 @@ When an element is missing, use `Native` with code for each platform. `.value(si
 ## Before you say it works
 
 1. `cargo test` passes.
-2. `uxide build web` passes. Tests do not compile the platform backends, and this one needs only Rust.
+2. `uxide build web` passes. `cargo test` does not compile the platform backends, and this one needs only Rust. With Chrome installed, `uxide test web` says more.
 3. Say which platforms you ran the app on, and which you did not.
 
 More: the [documentation](https://k18k.github.io/uxide/), with [every key of `uxide.toml`](https://k18k.github.io/uxide/reference/config.html) and the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.

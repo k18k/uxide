@@ -1,5 +1,6 @@
 //! Web: generate the page, compile to WebAssembly, serve it.
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
@@ -182,7 +183,7 @@ fn shrink(module: &Path) -> Result<(), String> {
 
 /// Where the page is. A release has a folder of its own, since `uxide run web`
 /// may be serving the other one.
-fn site(project: &Project, release: bool) -> PathBuf {
+pub fn site(project: &Project, release: bool) -> PathBuf {
     project.generated(if release { "web-release" } else { "web" })
 }
 
@@ -208,6 +209,7 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
     if release {
         build.arg("--release").args(small(project));
     }
+    build.envs(project.build_env());
     if !run_cargo(&mut build)? {
         return Ok(None);
     }
@@ -226,7 +228,7 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
     std::fs::read(&module).map(Some).map_err(|error| format!("could not read {}: {error}", module.display()))
 }
 
-fn build_now(project: &Project, release: bool) -> bool {
+pub fn build_now(project: &Project, release: bool) -> bool {
     let started = Instant::now();
     println!("Building…");
     let result = compile(project, release)
@@ -362,26 +364,30 @@ fn show_code(place: &str) {
 /// What `uxide run` adds to the page: the values for `uxide::env`, and in
 /// `--watch` mode the script that loads it again.
 fn extra(project: &Project, watch: bool) -> String {
-    let mut extra = String::new();
-    let values = project.env();
-    if !values.is_empty() {
-        // A value must not end the script.
-        let values = serde_json::json!(values).to_string().replace("</", "<\\/");
-        extra.push_str(&format!("<script>globalThis.uxideEnv = {values};</script>"));
-    }
+    let mut extra = env_script(&project.env());
     if watch {
         extra.push_str(RELOAD_SCRIPT);
     }
     extra
 }
 
+pub fn env_script(values: &BTreeMap<String, String>) -> String {
+    let mut extra = String::new();
+    if !values.is_empty() {
+        // A value must not end the script.
+        let values = serde_json::json!(values).to_string().replace("</", "<\\/");
+        extra.push_str(&format!("<script>globalThis.uxideEnv = {values};</script>"));
+    }
+    extra
+}
+
 /// What the server gives out.
-struct Page {
-    folder: PathBuf,
-    base: String,
+pub struct Page {
+    pub folder: PathBuf,
+    pub base: String,
     /// Counts successful builds.
-    version: Arc<AtomicUsize>,
-    extra: String,
+    pub version: Arc<AtomicUsize>,
+    pub extra: String,
 }
 
 /// Added to the page in `--watch` mode: reloads it after a new build.
@@ -414,12 +420,16 @@ fn decode(path: &str) -> String {
 
 /// Answers one HTTP request with a file of the page.
 fn serve(mut connection: TcpStream, page: &Page) {
-    let Page { folder, base, version, extra } = page;
     let mut request = [0_u8; 4096];
     let Ok(length) = connection.read(&mut request) else {
         return;
     };
-    let request = String::from_utf8_lossy(&request[..length]);
+    give_out(&mut connection, &String::from_utf8_lossy(&request[..length]), page);
+}
+
+/// Answers a request, of which the first line and the headers are known.
+pub fn give_out(connection: &mut TcpStream, request: &str, page: &Page) {
+    let Page { folder, base, version, extra } = page;
     let path = request.split_whitespace().nth(1).unwrap_or("/");
     let path = path.split(['?', '#']).next().unwrap_or("/");
     // A page the browser navigates to, as opposed to a file the page loads.
@@ -470,10 +480,14 @@ fn serve(mut connection: TcpStream, page: &Page) {
             None => ("404 Not Found", "text/plain", b"Not found".to_vec()),
         }
     };
+    answer(connection, status, kind, &body);
+}
+
+pub fn answer(connection: &mut TcpStream, status: &str, kind: &str, body: &[u8]) {
     let head = format!(
         "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = connection.write_all(head.as_bytes());
-    let _ = connection.write_all(&body);
+    let _ = connection.write_all(body);
 }

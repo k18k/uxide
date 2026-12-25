@@ -28,17 +28,14 @@ fn main() {
     uxide::launch(App);
 }
 
-#[cfg(test)]
+// Without a device: cargo test. On real views: uxide test ios android web
+#[uxide::tests]
 mod tests {
-    use uxide::headless::Headless;
+    use uxide::testing::Driver;
 
-    use super::App;
-
-    #[test]
-    fn the_button_counts() {
-        let app = Headless::mount(App);
-        app.click("Add one");
-        assert_eq!(app.texts(), ["Count: 1"]);
+    async fn the_button_counts(app: Driver) {
+        app.tap("Add one").await;
+        app.see("Count: 1").await;
     }
 }
 "#;
@@ -77,7 +74,7 @@ https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md
 
 - `src/lib.rs` is the app. `uxide.toml` holds its name, id, version and icon.
 - The Xcode, Gradle and web projects are generated in `target/uxide/`. Do not edit them.
-- `cargo test` runs the tests without a device. Add one for each screen.
+- `cargo test` runs the tests without a device. Add one for each screen. `uxide test web` runs them in a browser without a window.
 - `uxide build web` checks that the app also compiles for a real platform.
 - `uxide run web --watch` starts a server that keeps running, so start it in the background.
 "#;

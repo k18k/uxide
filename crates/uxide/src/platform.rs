@@ -106,7 +106,9 @@ impl Request {
     /// The base address and headers set with [`http::set_base_url`] and
     /// [`http::set_header`] are applied first.
     pub fn send(self, done: impl FnOnce(Result<Response, String>) + 'static) {
-        platform().http(self.with_defaults(), Box::new(done));
+        if let Some((request, done)) = crate::testing::hold(self.with_defaults(), Box::new(done)) {
+            platform().http(request, done);
+        }
     }
 
     /// The request with the base address and the headers of the app.
@@ -357,6 +359,7 @@ pub fn guard(run: impl FnOnce()) {
     if catch_unwind(AssertUnwindSafe(run)).is_err() {
         reset_observer();
         let message = LAST_PANIC.take().unwrap_or_else(|| "The app hit an unexpected error.".to_string());
+        crate::testing::panicked(&message);
         if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
             platform.show_error(&message);
         }

@@ -222,7 +222,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 const PACKAGE_LOCK: &str = "Package.resolved";
 const XCODE_LOCK: &str = "App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
 
-fn derived(project: &Project) -> PathBuf {
+pub fn derived(project: &Project) -> PathBuf {
     project.generated("ios-build")
 }
 
@@ -235,7 +235,8 @@ fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> b
             .env("PLATFORM_NAME", platform)
             .env("RUST_PROFILE", profile)
             .env("SRCROOT", folder)
-            .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target),
+            .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
+            .envs(project.build_env()),
     )
 }
 
@@ -278,7 +279,7 @@ fn without_noise(command: &mut Command) -> bool {
     xcode.wait().is_ok_and(|status| status.success())
 }
 
-fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
+pub fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
     ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(project)?;
     let built = compile(project, &folder, "iphonesimulator", "debug")

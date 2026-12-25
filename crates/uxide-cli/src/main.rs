@@ -9,6 +9,7 @@ mod new;
 mod project;
 mod qr;
 mod template;
+mod test;
 mod util;
 mod web;
 mod xcode;
@@ -53,6 +54,13 @@ Usage: uxide <command>
   With every `run`:
         --env <NAME>=<value>   what `uxide::env(NAME)` returns in the app;
                   may be repeated, and `[run.env]` in uxide.toml does the same
+
+  test ios | android | web …   (or: test all)
+        Run the tests in the module with `#[uxide::tests]` on a simulator, an
+        emulator or in a browser without a window, with real touches.
+        `cargo test` runs the same tests without a device.
+        --only <text>   only the tests with this in their name
+        --device        as with `run`
 
   build ios | android | web
         Make an optimized build to ship.
@@ -102,6 +110,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let (mut watch, mut hot, mut open, mut phone) = (false, false, true, false);
     let mut env = BTreeMap::new();
     let mut device = None;
+    let mut only = None;
     let mut port = 9000;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -124,6 +133,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
                         .clone(),
                 )
             }
+            "--only" => only = Some(rest.next().ok_or("`--only` needs a part of a test's name")?.clone()),
             "--port" => {
                 let value = rest.next().ok_or("`--port` needs a number")?;
                 port = value.parse().map_err(|_| format!("`{value}` is not a port number"))?;
@@ -144,8 +154,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let options = Together { watch, hot, open, phone, port, device: device.as_deref(), env: env.clone() };
     let _ = project::ENV.set(env);
 
-    if let ["run", platforms @ ..] = words.as_slice()
-        && (platforms.len() > 1 || platforms == ["all"])
+    if let [command @ ("run" | "test"), platforms @ ..] = words.as_slice()
+        && (platforms.len() > 1 || platforms == ["all"] || (*command == "test" && !platforms.is_empty()))
     {
         let all: Vec<&str>;
         let platforms = if platforms == ["all"] {
@@ -154,6 +164,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         } else {
             platforms
         };
+        if *command == "test" {
+            return test::run(platforms, only.as_deref(), device.as_deref());
+        }
         return run_together(platforms, &options);
     }
 
@@ -166,6 +179,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["build", "ios"] => ios::build(),
         ["build", "android"] => android::build(),
         ["build", "web"] => web::build(),
+        ["test"] => {
+            Err("say where: `uxide test ios`, `android`, `web` or `all`. `cargo test` needs no device.".to_string())
+        }
         ["check"] => check(),
         ["doctor"] => doctor::run(),
         ["open", "ios"] => ios::open(),

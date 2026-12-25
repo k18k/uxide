@@ -818,6 +818,42 @@ impl Headless {
         found
     }
 
+    /// Presses whatever has this text or label: a button, a container, a tab,
+    /// a row, the button of a dialog.
+    pub(crate) fn press(&self, name: &str) -> bool {
+        let buttons = self.dialog_buttons();
+        if !buttons.is_empty() {
+            // It covers the rest.
+            let position = buttons.iter().position(|button| button == name);
+            return position.is_some_and(|position| self.answer_dialog(position + 1 == buttons.len()));
+        }
+        if self.click(name) || self.tap(name) || self.select_tab(name) {
+            return true;
+        }
+        let mut row = None;
+        self.visit(&mut |node| {
+            if let Mounted::List { rows, on_select: Some(on_select), .. } = node
+                && let Some((index, _)) =
+                    rows.iter().find(|(_, content)| content.named(name).is_some() || content.shows(name))
+            {
+                row = Some((on_select.clone(), index.get_untracked()));
+            }
+        });
+        let found = row.is_some();
+        if let Some((on_select, index)) = row {
+            self.fire(|| on_select(index));
+        }
+        found
+    }
+
+    /// What a user can read or hear on the screen.
+    pub(crate) fn everything(&self) -> Vec<String> {
+        let dialogs = self.dialogs().into_iter().chain(self.dialog_buttons());
+        let bars = self.title().into_iter().chain(self.header_actions()).chain(self.tabs());
+        let all = bars.chain(self.texts()).chain(self.buttons()).chain(self.labels()).chain(dialogs);
+        all.filter(|text| !text.is_empty()).collect()
+    }
+
     /// Whether the first button labelled `label` is disabled, or the first
     /// container with `on_click` that shows this text.
     pub fn is_disabled(&self, label: &str) -> Option<bool> {

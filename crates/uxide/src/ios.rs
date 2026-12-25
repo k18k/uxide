@@ -2354,8 +2354,10 @@ define_class!(
                 unsafe { msg_send![super(self), hitTest: point, withEvent: event] }
             };
             // A box has no use for touches: they go to what is behind it, such
-            // as the catcher of a tappable container around it.
-            hit.filter(|hit| **hit != **self)
+            // as the catcher of a tappable container around it. One that feels a
+            // long press or a drag does have a use.
+            let has_gesture = self.gestureRecognizers().is_some_and(|own| own.count() > 0);
+            hit.filter(|hit| has_gesture || **hit != **self)
         }
 
         #[unsafe(method_id(accessibilityElements))]
@@ -2814,7 +2816,8 @@ impl Look {
 /// nothing with touches.
 fn only_shows(view: &UIView) -> bool {
     let class = view.class();
-    [UIView::class(), BoxView::class(), UILabel::class(), UIImageView::class()].contains(&class)
+    let has_gesture = view.gestureRecognizers().is_some_and(|own| own.count() > 0);
+    !has_gesture && [UIView::class(), BoxView::class(), UILabel::class(), UIImageView::class()].contains(&class)
 }
 
 // ---------------------------------------------------------------------------

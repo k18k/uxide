@@ -30,6 +30,7 @@ New:
 - `disabled` for containers with `on_click`, and `selectable` for a `Text`.
 - `stored` makes a value that is not `Copy` usable in several branches and handlers.
 - `Response::header`, and `timestamp()` for the time of day on every platform. Code that builds a `Response` itself uses `Response::new` now.
+- `uxide test ios android web` runs the tests in a module with `#[uxide::tests]` on real views, with real touches; `cargo test` runs the same tests without a device.
 - `WebView` shows a page from the network, from a text or from the app, and talks with it.
 - `assets` in `uxide.toml` names a folder that ships with the app; `asset` and `read_asset` find its files.
 - `Permission::Microphone.ask(…)` and `.access()` for the camera, microphone, location, contacts, photos and notifications, and `open_app_settings`.

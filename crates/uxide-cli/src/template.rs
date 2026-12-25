@@ -47,6 +47,10 @@ pub const IOS: &[File] = &[
     file!("ios", "build-rust.sh", executable),
 ];
 
+/// The app that touches the screen for `uxide test ios`.
+pub const IOS_TEST: &[File] =
+    &[file!("ios-test", "Touch.xcodeproj/project.pbxproj", binary), file!("ios-test", "Touch/Touch.swift", binary)];
+
 pub const WEB: &[File] = &[
     file!("web", "index.html"),
     file!("web", "app.js"),
@@ -112,6 +116,7 @@ pub mod modules {
         "UxidePicking.swift",
         "UxideSecrets.swift",
         "UxideSockets.swift",
+        "UxideTesting.swift",
         "UxideTransfers.swift",
         "UxideWebView.swift",
     );
@@ -131,6 +136,7 @@ pub mod modules {
         "Picking.kt",
         "Secrets.kt",
         "Sockets.kt",
+        "Testing.kt",
         "Transfers.kt",
         "WebViews.kt",
     );
@@ -212,6 +218,7 @@ pub mod modules {
         "picking.js",
         "secrets.js",
         "sockets.js",
+        "testing.js",
         "transfers.js",
         "web_view.js",
     );
@@ -246,7 +253,7 @@ pub mod modules {
     pub fn left_out(all: &'static [Source], used: &[Source]) -> Option<String> {
         let name = |file: &str| {
             let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
-            (name != "picking" && !name.starts_with("access")).then_some(name)
+            (!["picking", "testing"].contains(&name.as_str()) && !name.starts_with("access")).then_some(name)
         };
         let names: Vec<_> =
             all.iter().filter(|source| !used.contains(source)).filter_map(|(file, _)| name(file)).collect();

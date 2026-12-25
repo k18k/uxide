@@ -522,20 +522,18 @@ fn main() {
     uxide::launch(App);
 }
 
-#[cfg(test)]
+#[uxide::tests]
 mod tests {
-    use uxide::headless::Headless;
+    use uxide::testing::Driver;
 
-    use super::{API, App};
+    use super::API;
 
-    #[test]
-    fn shows_the_works_the_museum_sends() {
-        let app = Headless::mount(App);
+    async fn shows_the_works_the_museum_sends(app: Driver) {
         let work = r#"{"id": 1, "title": "Water Lilies", "creation_date": "1915", "did_you_know": null,
             "creators": [{"description": "Claude Monet (French, 1840–1926)"}],
             "images": {"web": {"url": "https://example.com/lilies.jpg"}}, "url": "https://example.com/1"}"#;
         let address = format!("{API}&highlight=1&limit=12&type=Painting");
-        app.respond(&address, Ok((200, &format!(r#"{{"data": [{work}]}}"#))));
-        assert!(app.texts().iter().any(|text| text.contains("Claude Monet")));
+        app.respond(&address, Ok((200, &format!(r#"{{"data": [{work}]}}"#)))).await;
+        app.see("Claude Monet").await;
     }
 }

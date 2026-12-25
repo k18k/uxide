@@ -40,3 +40,6 @@ jobs:
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
       - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build web
         working-directory: ${{ runner.temp }}/my-app
+      # The runner has Chrome.
+      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- test web
+        working-directory: ${{ runner.temp }}/my-app

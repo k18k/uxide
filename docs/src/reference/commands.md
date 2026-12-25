@@ -6,6 +6,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 |---|---|
 | `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay |
 | `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
+| `uxide test <platform>…` | Runs the tests in `#[uxide::tests]` on [real views](../guide/testing.md#the-same-test-on-real-views); `--only <text>` picks some |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
 | `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md) |
 | `uxide check` | Compiles for every platform in `app.platforms`, without building |

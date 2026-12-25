@@ -1,7 +1,7 @@
 //! Android: generate the Gradle project, build the library with the NDK,
 //! run on an emulator or a connected device.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
@@ -263,6 +263,7 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
         if release {
             build.arg("--release");
         }
+        build.envs(project.build_env());
         if !succeeds(&mut build) {
             return Ok(false);
         }
@@ -356,43 +357,68 @@ fn device(sdk: &Path, wanted: Option<&str>) -> Result<String, String> {
     Err("the emulator did not finish starting in four minutes".to_string())
 }
 
-fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
-    let started = Instant::now();
-    println!("Building…");
-    let abis = [local_abi()];
-    let result = (|| -> Result<bool, String> {
-        if !compile(project, tools, &abis, false)? {
+/// A device, with the tools to reach it and to build for it.
+pub struct Target {
+    sdk: PathBuf,
+    tools: PathBuf,
+    pub serial: String,
+}
+
+impl Target {
+    pub fn find(wanted: Option<&str>) -> Result<Target, String> {
+        let sdk = sdk()?;
+        let tools = ndk_tools(&sdk)?;
+        let serial = device(&sdk, wanted)?;
+        Ok(Target { sdk, tools, serial })
+    }
+
+    /// `adb` for this device.
+    pub fn adb(&self) -> Command {
+        let mut adb = adb(&self.sdk);
+        adb.args(["-s", &self.serial]);
+        adb
+    }
+
+    /// Builds the app and installs it. Returns whether it worked.
+    pub fn install(&self, project: &Project) -> Result<bool, String> {
+        let abis = [local_abi()];
+        if !compile(project, &self.tools, &abis, false)? {
             return Ok(false);
         }
-        let folder = generate(project, sdk, &abis)?;
-        if !gradle(&folder, sdk, ":app:assembleDebug") {
+        let folder = generate(project, &self.sdk, &abis)?;
+        if !gradle(&folder, &self.sdk, ":app:assembleDebug") {
             return Ok(false);
         }
         let package = folder.join("app/build/outputs/apk/debug/app-debug.apk");
-        output(adb(sdk).args(["-s", serial, "install", "-r"]).arg(&package))?;
-        let id = &project.config.app.id;
+        output(self.adb().args(["install", "-r"]).arg(&package))?;
+        Ok(true)
+    }
+
+    /// Starts the installed app, replacing a running copy.
+    pub fn launch(&self, id: &str, env: &BTreeMap<String, String>) -> Result<(), String> {
         // Fails before Android 17, which does not know this permission.
-        let _ = output(adb(sdk).args([
-            "-s",
-            serial,
-            "shell",
-            "pm",
-            "grant",
-            id,
-            "android.permission.ACCESS_LOCAL_NETWORK",
-        ]));
-        let _ = output(adb(sdk).args(["-s", serial, "shell", "am", "force-stop", id]));
-        let mut start = adb(sdk);
-        start.args(["-s", serial, "shell", "am", "start", "-n", &format!("{id}/dev.uxide.host.MainActivity")]);
-        let values = project.env();
-        if !values.is_empty() {
+        let _ = output(self.adb().args(["shell", "pm", "grant", id, "android.permission.ACCESS_LOCAL_NETWORK"]));
+        let _ = output(self.adb().args(["shell", "am", "force-stop", id]));
+        let mut start = self.adb();
+        start.args(["shell", "am", "start", "-n", &format!("{id}/dev.uxide.host.MainActivity")]);
+        if !env.is_empty() {
             // A shell on the device reads this once more.
-            let values = serde_json::json!(values).to_string().replace('\'', r"'\''");
+            let values = serde_json::json!(env).to_string().replace('\'', r"'\''");
             start.args(["--es", "uxide.env", &format!("'{values}'")]);
         }
-        output(&mut start)?;
-        Ok(true)
-    })();
+        output(&mut start).map(|_| ())
+    }
+}
+
+fn build_and_launch(project: &Project, target: &Target) {
+    let started = Instant::now();
+    println!("Building…");
+    let result = target.install(project).and_then(|built| {
+        if built {
+            target.launch(&project.config.app.id, &project.env())?;
+        }
+        Ok(built)
+    });
     match result {
         Ok(true) => println!("Running ({:.1} s).", started.elapsed().as_secs_f32()),
         Ok(false) => println!("Build failed (see above)."),
@@ -403,12 +429,10 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
 /// `uxide run android`: build, install, launch; with `watch`, again after every change.
 pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
     let mut project = Project::find()?;
-    let sdk = sdk()?;
-    let tools = ndk_tools(&sdk)?;
-    let serial = device(&sdk, wanted)?;
-    println!("Device: {serial}");
+    let target = Target::find(wanted)?;
+    println!("Device: {}", target.serial);
     let mut seen = snapshot(&project.workspace_root);
-    build_and_launch(&project, &sdk, &tools, &serial);
+    build_and_launch(&project, &target);
     if !watch {
         return Ok(());
     }
@@ -426,7 +450,7 @@ pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
                 continue;
             }
         }
-        build_and_launch(&project, &sdk, &tools, &serial);
+        build_and_launch(&project, &target);
     }
 }
 

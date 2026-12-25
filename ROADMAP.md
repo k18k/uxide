@@ -99,7 +99,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Developer experience
 
-- [x] Tests without a screen (`headless`)
+- [x] Tests without a screen (`headless`), and the same tests on real views (`uxide test`)
+- [ ] Comparing screenshots with stored ones; pictures of a browser
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform

@@ -73,6 +73,7 @@ pub mod router;
 pub mod sheets;
 mod stored;
 pub mod tasks;
+pub mod testing;
 mod theme;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
@@ -117,7 +118,7 @@ pub use sheets::{Dismissed, Sheet, dismiss};
 pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
-pub use uxide_macros::{Route, component, main, native_module, ux};
+pub use uxide_macros::{Route, component, main, native_module, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch, Tab,
