@@ -250,29 +250,6 @@ fn block_value(block: &Block) -> TokenStream2 {
     }
 }
 
-/// What a `ux!` describes: one element, or an `if`, `match` or `for` that
-/// decides what to show.
-enum Root {
-    Element(Element),
-    Changing(Box<Item>),
-}
-
-impl Parse for Root {
-    fn parse(input: ParseStream) -> syn::Result<Self> {
-        if !(input.peek(Token![if]) || input.peek(Token![match]) || input.peek(Token![for])) {
-            return Ok(Root::Element(input.parse()?));
-        }
-        let start = input.span();
-        let mut items = parse_items(input)?;
-        match (items.pop(), items.is_empty()) {
-            (Some(item), true) => Ok(Root::Changing(Box::new(item))),
-            _ => {
-                Err(syn::Error::new(start, "`ux!` describes one thing: put this and the rest inside a `View { ... }`"))
-            }
-        }
-    }
-}
-
 /// The children of an `if` branch or a `for` body, as a `Vec<Node>` expression.
 fn nodes(items: &Items) -> TokenStream2 {
     let nodes = items.iter().map(node);
@@ -283,7 +260,7 @@ fn nodes(items: &Items) -> TokenStream2 {
 fn node(item: &Item) -> TokenStream2 {
     match item {
         Item::Prop(prop, _) => quote_spanned!(prop.span()=>
-            ::core::compile_error!("a property belongs directly inside an element, not inside `if` or `for`")
+            ::core::compile_error!("a property belongs directly inside an element, like `View { padding: 8 }`, and not beside elements or inside `if` or `for`")
         ),
         Item::Text(text) => {
             let call = text_call(text);
@@ -529,7 +506,9 @@ fn expand(element: &Element) -> TokenStream2 {
 /// }
 /// ```
 ///
-/// An `if` or a `match` can also stand alone, to show one of two whole screens.
+/// Several elements can stand side by side at the top. They take their place
+/// next to each other in the element around the component. An `if` or a `match`
+/// can stand there too, to show one of two whole screens.
 ///
 /// An `if` swaps its children only when the condition flips, a `match` or
 /// `if let` when the value becomes different, and a `for` creates its rows
@@ -537,7 +516,7 @@ fn expand(element: &Element) -> TokenStream2 {
 /// `for todo in todos.get() { key: todo.id, Row { ... } }`, it keeps the rows
 /// of items that did not change. Nothing outside them is touched.
 ///
-/// A property given as a closure without arguments is reactive:
+/// A property given as a closure without arguments, or as a signal, is reactive:
 /// `disabled: move || name.get().is_empty()` keeps that one property in sync.
 /// Handlers (`on_click: move || ...`) are just called.
 ///
@@ -547,9 +526,15 @@ fn expand(element: &Element) -> TokenStream2 {
 /// nested inside it arrive as its `children`.
 #[proc_macro]
 pub fn ux(input: TokenStream) -> TokenStream {
-    match parse_macro_input!(input as Root) {
-        Root::Element(element) => expand(&element).into(),
-        Root::Changing(item) => node(&item).into(),
+    let items = parse_macro_input!(input with parse_items);
+    match items.as_slice() {
+        // Keeps its type, so that more can be done with it.
+        [Item::Element(element)] => expand(element).into(),
+        [only] => node(only).into(),
+        several => {
+            let several = several.iter().map(node);
+            quote!(::uxide::Node::Fragment(::std::vec![#(#several),*])).into()
+        }
     }
 }
 

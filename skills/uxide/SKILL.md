@@ -42,8 +42,9 @@ So:
 
 - `let double = count.get() * 2;` in the body is computed once and never updates. Use `memo(move || count.get() * 2)` or read the signal in a closure.
 - `"Count: {count}"` updates by itself: name the signal in the text.
-- `name: move || value` makes a property reactive. `name: value` sets it once.
-- These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `disabled`, a list's `count` and a tab's `badge`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
+- `name: move || value` makes a property reactive, and so do a closure in a variable and a signal: `text: title`. `name: value` sets it once.
+- `ux!` may hold several elements side by side at the top.
+- These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `disabled`, `label`, `selected`, a list's `count`, a tab's `badge` and the `title` of a `Stack`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
 
 ## Project
 

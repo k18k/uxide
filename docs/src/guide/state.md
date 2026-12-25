@@ -21,6 +21,31 @@ Whatever reads a signal while it computes, such as a text, a reactive property o
 
 Signals are `Copy`: closures capture them with `move` and no `clone()`.
 
+## Properties that change
+
+A property that can change takes a value, a closure that returns one, or a signal. The last two keep it up to date:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Profile(name: Signal<String>) -> impl IntoView {
+    let initial = move || name.get().chars().next().unwrap_or('?').to_string();
+    ux! {
+        View {
+            Text { text: initial }                                     // a closure from above
+            Text { text: name }                                        // a signal
+            Text { text: move || format!("Hello, {}", name.get()) }    // a closure in place
+            Text { "Hello, {name}" }                                   // the short way for texts
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Profile { name: signal("Ada".to_string()) } });
+# assert_eq!(app.texts(), ["A", "Ada", "Hello, Ada", "Hello, Ada"]);
+```
+
+A component of your own can take all of that too, with a parameter of the type `Prop<String>`. It gets a closure as `Prop::Dynamic(Rc::new(…))`; for most components a `Signal` as parameter is enough.
+
 ## Computed values
 
 `memo` computes a value from signals. Its readers run again only when the result is different.

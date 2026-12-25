@@ -28,6 +28,22 @@ fn Screen() -> impl IntoView {
 
 Its parameters become properties. All of them are required, and values are converted with `Into`, so `"Ada"` works for a `String`. A plain number is an `i32` to Rust: for a `u32` property write `7u32`.
 
+A component can also return several elements side by side. They take their places in the element around it:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Entry(label: String, value: String) -> impl IntoView {
+    ux! {
+        Text { font_size: 11, color: Color::SecondaryText, "{label}" }
+        Text { "{value}" }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { View { gap: 4, Entry { label: "Name", value: "Ada" } } });
+# assert_eq!(app.texts(), ["Name", "Ada"]);
+```
+
 ## It runs once
 
 This is the most important thing to know. The function builds the views and never runs again. What changes later are single properties, each tied to the signals it reads:

@@ -62,6 +62,7 @@ mod layout;
 pub mod module;
 mod network;
 mod platform;
+mod prop;
 mod query;
 mod reactive;
 pub mod router;
@@ -91,6 +92,7 @@ pub use platform::{
     cache_dir, confirm, copy_to_clipboard, data_dir, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http,
     locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
+pub use prop::IntoProp;
 pub use query::{
     Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_async, query_data, query_options,
     query_with, set_query_data,
@@ -125,17 +127,17 @@ pub mod advice {
 pub mod prelude {
     pub use crate::{
         Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, ElementRef, Events,
-        Fill, Form, Gradient, Icon, Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
-        Notifications, PickedFile, Point, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets,
-        Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View,
-        Weight, after, alert, answer, app_active, background, batch, cache_dir, component, confirm, copy_to_clipboard,
-        data_dir, dismiss, effect, element_ref, every, fetch_json, fetch_json_with, focus_handle, go, haptic,
-        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo, mutation,
-        native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root,
-        provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes, save_file,
-        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
-        socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide,
-        window_size,
+        Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
+        Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView,
+        Secrets, Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time,
+        View, Weight, after, alert, answer, app_active, background, batch, cache_dir, component, confirm,
+        copy_to_clipboard, data_dir, dismiss, effect, element_ref, every, fetch_json, fetch_json_with, focus_handle,
+        go, haptic, header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo,
+        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
+        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes,
+        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet,
+        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
+        wide, window_size,
     };
 }
 
@@ -2131,6 +2133,52 @@ mod tests {
         assert_ne!(data_dir().as_ref(), Some(&data));
         drop((app, other));
         assert!(!data.exists());
+    }
+
+    #[test]
+    fn a_property_takes_a_value_a_closure_in_a_variable_or_a_signal() {
+        #[component]
+        fn Tag(text: Prop<String>) -> impl IntoView {
+            ux! { Text { text: text } }
+        }
+        let app = Headless::mount(|| {
+            let (name, open, many) = (signal("a".to_string()), signal(false), signal(2usize));
+            let shout = move || name.get().to_uppercase();
+            let closed = move || !open.get();
+            ux! {
+                View {
+                    background: Color::Surface,
+                    opacity: 1,
+                    Text { text: shout, color: Color::Accent }
+                    Text { text: name }
+                    Text { text: format!("{}!", 1) }
+                    Tag { text: name }
+                    Tag { text: "tag" }
+                    Button { disabled: closed, on_click: move || name.set("c".into()), "Change" }
+                    Button { on_click: move || { open.set(true); many.set(1) }, "Open" }
+                    List { count: many, row: |_| ux! { Text { "row" } } }
+                    List { count: 1, row: |_| ux! { Text { "one" } } }
+                }
+            }
+        });
+        assert_eq!(app.is_disabled("Change"), Some(true));
+        app.click("Open");
+        app.click("Change");
+        assert_eq!(app.texts(), ["C", "c", "1!", "c", "tag", "row", "one"]);
+    }
+
+    #[test]
+    fn several_elements_side_by_side_take_the_place_of_one() {
+        #[component]
+        fn Labelled(label: String) -> impl IntoView {
+            ux! {
+                Text { text: label.clone() }
+                if !label.is_empty() { Text { "has a label" } }
+                "content"
+            }
+        }
+        let app = Headless::mount(|| ux! { Row { Labelled { label: "Name" } Text { "end" } } });
+        assert_eq!(app.texts(), ["Name", "has a label", "content", "end"]);
     }
 
     #[test]

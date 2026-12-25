@@ -17,6 +17,7 @@ New:
 - `min_width` and `max_width` on every element.
 - See-through colors: `Color::Accent.alpha(0.15)`, `Color::rgba`, `Color::Clear`, and `custom_alpha` in a `Theme`. A `match` on `Color` without `_` needs new arms.
 - Gradients: `background: Gradient::vertical([Color::Accent, Color::Clear])`, also for the shapes of a `Canvas`.
+- A property takes a closure from a variable and a signal, `text: name`, and says what it wants when neither fits. `ux!` takes several elements side by side.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.
 - `data_dir()` and `cache_dir()` for crates that keep files of their own.
 - An app contains only the modules it calls. Without `take_photo` there is no code for the camera in it, and no permission for notifications without `Notifications`. `uxide build` says what it left out.

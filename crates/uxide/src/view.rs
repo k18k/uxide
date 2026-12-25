@@ -22,6 +22,7 @@ use crate::gradient::Fill;
 use crate::handles::{Focus, Scroll, bound};
 use crate::header::Header;
 use crate::module::ElementRef;
+use crate::prop::IntoProp;
 use crate::reactive::{Scope, Signal, effect, untrack};
 
 /// One element of the UI tree.
@@ -665,8 +666,8 @@ pub enum Appear {
 macro_rules! frame_number {
     ($(#[$doc:meta])* $name:ident, $with:ident) => {
         $(#[$doc])*
-        pub fn $name(mut self, value: impl Into<f64>) -> Self {
-            self.frame.$name = Some(Prop::Static(value.into()));
+        pub fn $name<M>(mut self, value: impl IntoProp<f64, M>) -> Self {
+            self.frame.$name = Some(value.into_prop());
             self
         }
 
@@ -716,8 +717,8 @@ macro_rules! frame_methods {
         }
 
         /// 0 is invisible, 1 is solid.
-        pub fn opacity(mut self, opacity: impl Into<f64>) -> Self {
-            self.frame.opacity = Some(Prop::Static(opacity.into()));
+        pub fn opacity<M>(mut self, opacity: impl IntoProp<f64, M>) -> Self {
+            self.frame.opacity = Some(opacity.into_prop());
             self
         }
 
@@ -757,8 +758,8 @@ macro_rules! frame_methods {
         /// What a screen reader says for the element. A tappable container
         /// says the texts inside it unless this is set; a text field and a
         /// button that is only an icon need it.
-        pub fn label(mut self, label: impl Into<String>) -> Self {
-            self.frame.label = Some(Prop::Static(label.into()));
+        pub fn label<M>(mut self, label: impl IntoProp<String, M>) -> Self {
+            self.frame.label = Some(label.into_prop());
             self
         }
 
@@ -769,8 +770,8 @@ macro_rules! frame_methods {
 
         /// Tells a screen reader that this is the chosen one of several, such
         /// as a filter. It does not change how the element looks.
-        pub fn selected(mut self, selected: bool) -> Self {
-            self.frame.selected = Some(Prop::Static(selected));
+        pub fn selected<M>(mut self, selected: impl IntoProp<bool, M>) -> Self {
+            self.frame.selected = Some(selected.into_prop());
             self
         }
 
@@ -876,8 +877,8 @@ macro_rules! refresh_methods {
             self
         }
 
-        pub fn refreshing(mut self, running: bool) -> Self {
-            self.refresh.running = Some(Prop::Static(running));
+        pub fn refreshing<M>(mut self, running: impl IntoProp<bool, M>) -> Self {
+            self.refresh.running = Some(running.into_prop());
             self
         }
 
@@ -979,8 +980,8 @@ macro_rules! container {
             }
 
             /// A color, or a [`Gradient`](crate::Gradient).
-            pub fn background(mut self, fill: impl Into<Fill>) -> Self {
-                self.background = Some(Prop::Static(fill.into()));
+            pub fn background<M>(mut self, fill: impl IntoProp<Fill, M>) -> Self {
+                self.background = Some(fill.into_prop());
                 self
             }
 
@@ -1062,8 +1063,8 @@ macro_rules! container {
                 self
             }
 
-            pub fn border_color(mut self, color: Color) -> Self {
-                self.border_color = Some(Prop::Static(color));
+            pub fn border_color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
+                self.border_color = Some(color.into_prop());
                 self
             }
 
@@ -1107,8 +1108,8 @@ macro_rules! container {
                 self
             }
 
-            /// Adds a fixed text child.
-            pub fn text(self, content: impl Into<String>) -> Self {
+            /// Adds a text child.
+            pub fn text<M>(self, content: impl IntoProp<String, M>) -> Self {
                 self.child(Text::new().text(content))
             }
 
@@ -1216,8 +1217,8 @@ impl Text {
 
     frame_methods!();
 
-    pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(Prop::Static(color));
+    pub fn color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
+        self.color = Some(color.into_prop());
         self
     }
 
@@ -1243,8 +1244,8 @@ impl Text {
         self
     }
 
-    pub fn text(mut self, content: impl Into<String>) -> Self {
-        self.content = Prop::Static(content.into());
+    pub fn text<M>(mut self, content: impl IntoProp<String, M>) -> Self {
+        self.content = content.into_prop();
         self
     }
 
@@ -1282,8 +1283,8 @@ impl Button {
 
     frame_methods!();
 
-    pub fn disabled(mut self, disabled: bool) -> Self {
-        self.disabled = Prop::Static(disabled);
+    pub fn disabled<M>(mut self, disabled: impl IntoProp<bool, M>) -> Self {
+        self.disabled = disabled.into_prop();
         self
     }
 
@@ -1292,8 +1293,8 @@ impl Button {
         self
     }
 
-    pub fn text(mut self, label: impl Into<String>) -> Self {
-        self.label = Prop::Static(label.into());
+    pub fn text<M>(mut self, label: impl IntoProp<String, M>) -> Self {
+        self.label = label.into_prop();
         self
     }
 
@@ -1501,8 +1502,8 @@ impl Image {
         Self::default()
     }
 
-    pub fn source(mut self, source: impl Into<String>) -> Self {
-        self.source = Prop::Static(source.into());
+    pub fn source<M>(mut self, source: impl IntoProp<String, M>) -> Self {
+        self.source = source.into_prop();
         self
     }
 
@@ -1633,8 +1634,8 @@ impl Icon {
         self
     }
 
-    pub fn color(mut self, color: Color) -> Self {
-        self.color = Some(Prop::Static(color));
+    pub fn color<M>(mut self, color: impl IntoProp<Color, M>) -> Self {
+        self.color = Some(color.into_prop());
         self
     }
 
@@ -1789,8 +1790,8 @@ impl List {
         Self::default()
     }
 
-    pub fn count(mut self, count: usize) -> Self {
-        self.count = Prop::Static(count);
+    pub fn count<M>(mut self, count: impl IntoProp<usize, M>) -> Self {
+        self.count = count.into_prop();
         self
     }
 
@@ -1910,8 +1911,8 @@ impl Tab {
         self
     }
 
-    pub fn badge(mut self, badge: impl Into<String>) -> Self {
-        self.badge = Some(Prop::Static(badge.into()));
+    pub fn badge<M>(mut self, badge: impl IntoProp<String, M>) -> Self {
+        self.badge = Some(badge.into_prop());
         self
     }
 
@@ -1963,8 +1964,10 @@ impl Stack {
         Self::default()
     }
 
-    pub fn title(self, title: impl Into<String>) -> Self {
-        self.header.set_title(title.into());
+    /// Can follow signals.
+    pub fn title<M>(self, title: impl IntoProp<String, M>) -> Self {
+        let header = self.header;
+        title.into_prop().bind(move |title| header.set_title(title));
         self
     }
 
