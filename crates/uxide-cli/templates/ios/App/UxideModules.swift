@@ -110,7 +110,15 @@ extension UxideCall {
         screen.overrideUserInterfaceStyle = style
         // The sheet around the screen has an appearance of its own.
         if style != .unspecified { screen.presentationController?.traitOverrides.userInterfaceStyle = style }
+        screen.view.tintColor = tint(of: below)
         below?.present(screen, animated: true)
+    }
+
+    /// The accent of the app's theme, which its screens have as their tint.
+    private func tint(of controller: UIViewController?) -> UIColor? {
+        var screen = controller
+        while let inner = screen?.children.last { screen = inner }
+        return screen?.view.tintColor
     }
 
     /// The appearance the app chose. The app's own controller has it, and that

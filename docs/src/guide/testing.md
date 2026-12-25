@@ -53,6 +53,9 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `open_link("/orders/7")`, `address()` | Opens a link; where the user is |
 | `resize(1280, 800)` | Changes the window; an app starts as a phone, 390 by 844 |
 | `advance(1_000)` | Lets time pass, so that timers fire |
+| `select_tab("Title")` | Taps a tab |
+| `swipe_away_sheet()` | Closes the top sheet as the user does |
+| `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 
 Most of them return `false` when they find nothing, so wrap them in `assert!`.
 
@@ -60,7 +63,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 
 | | |
 |---|---|
-| `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows |
+| `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows: the top sheet, or the selected tab with the top screen of its stack |
 | `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button |
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
 | `labels()`, `is_selected("Text")` | What [screen readers](accessibility.md) get |

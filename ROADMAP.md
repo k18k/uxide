@@ -6,9 +6,10 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 
 1. **No virtual DOM.** A component runs once. A signal is bound to one native view and updates only that view.
 2. **Markup, not calls.** The `ux!` macro describes the UI.
-3. **The platform's own views**, not a custom renderer. Each platform also computes layout with its own tools (`UIStackView` on iOS, flexbox on the web).
-4. **Batteries included, few options.** One way to navigate, hold state, talk to a server and build.
-5. **Developer comfort decides** every API question.
+3. **The platform's own views**, not a custom renderer. Children of a container go to the same places everywhere: by flexbox on the web, and by the same rules on iOS and Android.
+4. **Batteries included, nothing in the way.** What most apps need works out of the box, the same on every platform. Every default can be replaced, and native elements and modules are for what is rare.
+5. **An app ships what it uses.** Native code, permissions and frameworks for something the app never calls stay out of its build.
+6. **Developer comfort decides** every API question.
 
 ## What it is for
 
@@ -30,7 +31,6 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
 - **Replacing compiled Rust code outside the stores.** Apple's rules do not allow it, and an app could stop working without a release to blame.
 - **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
-- **An element for everything.** A small set that works well everywhere comes first; native elements and modules cover the rest.
 - **PDF in the framework.** It fits better in a crate of its own, built on native modules.
 
 ## Status

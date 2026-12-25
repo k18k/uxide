@@ -145,6 +145,16 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
         Orientation::Landscape => "\n            android:screenOrientation=\"sensorLandscape\"",
     };
     values.insert("android_orientation", orientation.to_string());
+    // Lets the user choose one of them for this app in the settings.
+    let languages = &config.app.languages;
+    let list: String =
+        languages.iter().map(|code| format!("    <locale android:name=\"{}\" />\n", xml(code))).collect();
+    let list = format!(
+        "<locale-config xmlns:android=\"http://schemas.android.com/apk/res/android\">\n{list}</locale-config>\n"
+    );
+    write_if_changed(&folder.join("app/src/main/res/xml/languages.xml"), list.as_bytes())?;
+    let chosen = if languages.is_empty() { "" } else { "\n        android:localeConfig=\"@xml/languages\"" };
+    values.insert("android_languages", chosen.to_string());
     let extra = config.android.manifest.trim_end();
     values.insert("android_manifest", if extra.is_empty() { String::new() } else { format!("{extra}\n") });
     // Links that open the app: its own scheme, and its addresses on the web.

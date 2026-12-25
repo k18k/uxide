@@ -57,6 +57,7 @@ mod icon;
 pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
+mod language;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;
@@ -66,6 +67,7 @@ mod prop;
 mod query;
 mod reactive;
 pub mod router;
+pub mod sheets;
 pub mod tasks;
 mod theme;
 pub mod view;
@@ -85,12 +87,13 @@ pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
+pub use language::{Words, language, set_languages, set_words};
 pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
-    cache_dir, confirm, copy_to_clipboard, data_dir, dismiss, env, every, fetch_json, fetch_json_with, guard, haptic,
-    http, locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
+    cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
+    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
 pub use prop::IntoProp;
 pub use query::{
@@ -99,6 +102,7 @@ pub use query::{
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use router::{Route, RouteValue, address, go, routes};
+pub use sheets::{Dismissed, Sheet, dismiss};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
@@ -126,18 +130,18 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, ElementRef, Events,
-        Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
-        Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView,
-        Secrets, Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time,
-        View, Weight, after, alert, answer, app_active, background, batch, cache_dir, component, confirm,
-        copy_to_clipboard, data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with,
-        focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale,
-        main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
-        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with,
-        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context,
-        use_context, ux, wide, window_size,
+        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Dismissed, Drag,
+        ElementRef, Events, Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List,
+        Load, Mode, Native, Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, ReturnKey, Route,
+        Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
+        TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, background, batch, cache_dir,
+        component, confirm, copy_to_clipboard, data_dir, dismiss, effect, element_ref, env, every, fetch_json,
+        fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
+        keyboard_visible, language, locale, main_thread, memo, mutation, native_module, open_inspector, open_url,
+        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
+        query_data, query_options, query_with, replace, routes, save_file, scroll_handle, set_query_data, set_theme,
+        set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo,
+        text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -1057,7 +1061,9 @@ mod tests {
             }
         });
         assert_eq!(app.tab_badges(), ["2", ""]);
+        assert!(app.select_tab("Me"));
         assert_eq!(app.icons(), [icons::USER]);
+        assert!(app.select_tab("Approvals"));
         app.click("Approve all");
         assert_eq!(app.tab_badges(), ["", ""]);
         app.set_locale("pl-PL");
@@ -1148,6 +1154,7 @@ mod tests {
         });
         assert_eq!(app.tabs(), ["Home", "More"]);
         app.click("Mark");
+        assert!(app.select_tab("More") && !app.select_tab("Less"));
         app.click("Site");
         assert_eq!(app.stored("seen").as_deref(), Some("yes"));
         assert_eq!(app.opened_urls(), ["https://example.test"]);
@@ -2165,6 +2172,115 @@ mod tests {
         app.click("Open");
         app.click("Change");
         assert_eq!(app.texts(), ["C", "c", "1!", "c", "tag", "row", "one"]);
+    }
+
+    /// An app with two tabs, for the tests below.
+    #[component]
+    fn TwoTabs() -> impl IntoView {
+        let (signed_in, tab) = (signal(true), signal(0_usize));
+        ux! {
+            if signed_in {
+                Tabs {
+                    selected: tab,
+                    Tab { title: "One", icon: icons::HOME,
+                        Stack {
+                            title: "One",
+                            Button { on_click: || push("Details", || ux! { Text { "Details of one" } }), "Open" }
+                            Button { on_click: move || after(10, move || tab.set(1)), "Other tab, later" }
+                            Button { on_click: move || after(20, move || tab.set(0)), "This tab, later" }
+                            Button { on_click: move || after(30, move || signed_in.set(false)), "Sign out, later" }
+                        }
+                    }
+                    Tab { title: "Two", icon: icons::USER, Stack { title: "Two", Text { "Content of two" } } }
+                }
+            } else {
+                Text { "Signed out" }
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_selected_tab_is_visible() {
+        let app = Headless::mount(TwoTabs);
+        assert!(app.texts().is_empty());
+        assert_eq!((app.tabs(), app.title()), (vec!["One".to_string(), "Two".to_string()], Some("One".to_string())));
+    }
+
+    #[test]
+    fn a_pushed_screen_stays_in_its_tab_and_goes_away_with_its_stack() {
+        let app = Headless::mount(TwoTabs);
+        for later in ["Other tab, later", "This tab, later", "Sign out, later", "Open"] {
+            assert!(app.click(later));
+        }
+        assert_eq!(app.texts(), ["Details of one"]);
+        app.advance(10);
+        assert_eq!((app.texts(), app.pushed_titles().len()), (vec!["Content of two".to_string()], 0));
+        app.advance(10);
+        assert_eq!(app.pushed_titles(), ["Details"]);
+        app.advance(10);
+        assert_eq!(app.texts(), ["Signed out"]);
+    }
+
+    #[test]
+    fn a_sheet_can_be_closed_below_another_one_and_tells_who_closed_it() {
+        let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let seen = log.clone();
+        let sheets = Rc::new(Cell::new(None));
+        let given = sheets.clone();
+        let app = Headless::mount(move || {
+            let open = move || {
+                let (first, second) = (seen.clone(), seen.clone());
+                let call = Sheet::open(|| ux! { Text { "Call" } });
+                call.on_dismiss(move |by| first.borrow_mut().push(("call", by))).modal(true);
+                let settings = Sheet::open(|| ux! { Text { "Settings" } });
+                settings.on_dismiss(move |by| second.borrow_mut().push(("settings", by)));
+                given.set(Some((call, settings)));
+            };
+            ux! { Button { on_click: open, "Open" } }
+        });
+        app.click("Open");
+        let (call, settings) = sheets.get().unwrap();
+        call.dismiss();
+        call.dismiss();
+        assert_eq!((app.texts(), app.sheets()), (vec!["Settings".to_string()], 1));
+        assert!(!call.is_open() && settings.is_open());
+        assert!(app.swipe_away_sheet());
+        assert_eq!(*log.borrow(), [("call", Dismissed::ByApp), ("settings", Dismissed::ByUser)]);
+
+        app.click("Open");
+        dismiss();
+        assert!(!app.swipe_away_sheet(), "only the app closes a modal sheet");
+        assert_eq!(app.texts(), ["Call"]);
+    }
+
+    #[test]
+    fn a_component_from_another_module_needs_one_import() {
+        mod parts {
+            use crate as uxide;
+            use uxide::prelude::*;
+
+            #[component]
+            pub fn Badge(title: String) -> impl IntoView {
+                ux! { Text { "{title}" } }
+            }
+        }
+        use parts::Badge;
+        let app = Headless::mount(|| ux! { Badge { title: "Hello" } });
+        assert_eq!(app.texts(), ["Hello"]);
+    }
+
+    #[test]
+    fn the_language_is_one_the_app_has() {
+        let app = Headless::mount(|| "");
+        app.set_locale("pl-PL");
+        assert_eq!(language(), "pl");
+        crate::set_languages(&["en", "pt-BR", "pl"]);
+        assert_eq!(language(), "pl");
+        app.set_locale("pt-PT");
+        assert_eq!(language(), "pt-BR");
+        app.set_locale("ja");
+        assert_eq!(language(), "en");
+        crate::set_languages(&[]);
     }
 
     #[test]

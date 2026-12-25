@@ -393,7 +393,7 @@ pub fn open_link(link: &str) -> bool {
     as_one_move(|| {
         let sheets = ROUTER.with_borrow(|router| router.screens.iter().filter(|open| open.kind == Kind::Sheet).count());
         for _ in 0..sheets {
-            platform().dismiss_sheet();
+            crate::dismiss();
         }
         open_address(&address)
     })
@@ -411,7 +411,7 @@ pub fn travel(to: &Place) {
             let sheet = ROUTER
                 .with_borrow(|router| router.screens.iter().any(|open| open.id == top && open.kind == Kind::Sheet));
             if sheet {
-                platform().dismiss_sheet();
+                crate::sheets::leave();
             } else {
                 platform().pop();
             }

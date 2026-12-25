@@ -50,6 +50,8 @@ name = "{{name}}"
 id = "com.example.{{id}}"
 version = "1.0.0"
 build = 1
+# The languages of its texts, the usual one first.
+languages = ["en"]
 # One square image, at least 1024 pixels: every icon size is made from it.
 icon = "assets/icon.png"
 "#;

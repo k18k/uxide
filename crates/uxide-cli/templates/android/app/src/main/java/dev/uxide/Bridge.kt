@@ -79,7 +79,7 @@ object Bridge {
     private lateinit var root: FrameLayout
     private val main = Handler(Looper.getMainLooper())
     private val notes = WeakHashMap<View, Note>()
-    private val sheets = ArrayList<Dialog>()
+    private val sheets = LinkedHashMap<Long, Dialog>()
     private var activeStack: StackView? = null
     internal var palette = Palette()
 
@@ -176,7 +176,7 @@ object Bridge {
     @JvmStatic
     fun back(): Boolean {
         if (sheets.isNotEmpty()) {
-            sheets.last().dismiss()
+            sheets.values.last().cancel()
             return true
         }
         return activeStack?.pop() ?: false
@@ -347,7 +347,12 @@ object Bridge {
             }
             "inputType" -> (view as EditText).let {
                 if (number.toInt() == DecimalKeys.TYPE) it.keyListener = DecimalKeys() else it.inputType = number.toInt()
+                // A type for passwords brings a font of its own.
+                it.typeface = typeface(note.family, note.weight)
             }
+            // The line under a field, which would keep the colors of the system's theme.
+            "lineColor" -> { note.line = number.toInt(); (view as EditText).showLine(note) }
+            "focusColor" -> { note.focus = number.toInt(); (view as EditText).showLine(note) }
             "autofill" -> if (text != null) view.setAutofillHints(text)
             "enabled" -> {
                 view.isEnabled = number != 0.0
@@ -635,7 +640,7 @@ object Bridge {
                 activeStack = stackIn(view!!)
                 root.addView(column(view), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
-            "push" -> activeStack?.push(view!!, number.toLong())
+            "push" -> activeStack?.push(view!!, number.toLong(), text!!)
             "replace" -> activeStack?.replace(view!!, number.toLong())
             "title" -> note(view!!).let { it.title = text ?: ""; it.screen?.show(it) }
             "actions" -> note(view!!).let { it.actions = JSONArray(text); it.screen?.show(it) }
@@ -645,8 +650,9 @@ object Bridge {
             }
             "pop" -> activeStack?.pop()
             "popToRoot" -> while (activeStack?.pop() == true) Unit
-            "sheet" -> showSheet(activity, view!!, number.toLong())
-            "dismiss" -> sheets.lastOrNull()?.dismiss()
+            "sheet" -> showSheet(activity, view!!, text!!.toLong(), number.toLong())
+            "dismiss" -> sheets[number.toLong()]?.dismiss()
+            "holdSheet" -> sheets[number.toLong()]?.setCancelable(text != "yes")
             "alert" -> {
                 val details = JSONObject(text!!)
                 fun label(name: String, usual: Int): String =
@@ -754,7 +760,8 @@ object Bridge {
         }.start()
     }
 
-    private fun showSheet(activity: Activity, content: View, id: Long) {
+    /** [id] names the sheet, [screen] what is in it. */
+    private fun showSheet(activity: Activity, content: View, id: Long, screen: Long) {
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val scroller = ScrollView(activity)
@@ -769,11 +776,13 @@ object Bridge {
                 cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             })
         }
+        // Only the user cancels; the app dismisses.
+        dialog.setOnCancelListener { nativeEvent(screen, "cancelled", id.toDouble()) }
         dialog.setOnDismissListener {
-            sheets.remove(dialog)
-            if (id != 0L) nativeEvent(id, "removed", 0.0)
+            sheets.remove(id)
+            nativeEvent(screen, "removed", 0.0)
         }
-        sheets.add(dialog)
+        sheets[id] = dialog
         dialog.show()
     }
 
@@ -838,8 +847,22 @@ object Bridge {
     }
 }
 
+private fun EditText.showLine(note: Note) {
+    val states = arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf())
+    backgroundTintList = android.content.res.ColorStateList(states, intArrayOf(note.focus, note.line))
+    highlightColor = note.focus and 0x00FFFFFF or 0x55000000
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        for (mark in listOf(textCursorDrawable, textSelectHandle, textSelectHandleLeft, textSelectHandleRight)) {
+            mark?.mutate()?.setTint(note.focus)
+        }
+    }
+}
+
 /** What Uxide remembers about a view. */
 internal class Note {
+    /** The colors of the line under a field, without and with the focus. */
+    var line = 0
+    var focus = 0
     var label: String? = null
     var background: Int? = null
     /** The gradient of the background, if it is one. */
@@ -1199,11 +1222,11 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
     val rootContent = BoxView(context, Kind.COLUMN)
 
     init {
-        addScreen(rootContent, this, 0L, false)
+        addScreen(rootContent, this, 0L, null)
     }
 
     /** `own` is the view under which Rust knows the screen. */
-    private fun addScreen(content: View, own: View, id: Long, canGoBack: Boolean) {
+    private fun addScreen(content: View, own: View, id: Long, backWord: String?) {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var bar: TextView? = null
         var back: TextView? = null
@@ -1218,9 +1241,9 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
                 typeface = Typeface.DEFAULT_BOLD
             }
             row.addView(bar, LayoutParams(MATCH_PARENT, Bridge.px(48.0)))
-            if (canGoBack) {
+            if (backWord != null) {
                 back = TextView(context).apply {
-                    text = "‹ Back"
+                    text = "‹ $backWord"
                     gravity = Gravity.CENTER_VERTICAL
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
                     setPadding(Bridge.px(12.0), 0, Bridge.px(12.0), 0)
@@ -1242,13 +1265,14 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
         Bridge.note(own).let { it.screen = screen; screen.show(it) }
     }
 
-    fun push(content: View, id: Long) = addScreen(content, content, id, true)
+    /** [back] is the word on the way back. */
+    fun push(content: View, id: Long, back: String) = addScreen(content, content, id, back)
 
     fun replace(content: View, id: Long) {
         val old = ArrayList(screens)
         screens.clear()
         removeAllViews()
-        addScreen(content, content, id, false)
+        addScreen(content, content, id, null)
         old.forEach { Bridge.screenRemoved(it.id) }
     }
 

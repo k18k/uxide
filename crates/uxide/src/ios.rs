@@ -52,18 +52,20 @@ use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSFontAttributeName, NSForegroundColorAttributeName, NSIndexPathUIKitAdditions,
     NSMutableParagraphStyle, NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName,
     NSTextAlignment, NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
-    UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController, UIAlertAction,
-    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIBarButtonItem, UIBezierPath,
-    UIButton, UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents,
-    UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
-    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
-    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
-    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
-    UILabel, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
-    UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UISwipeActionsConfiguration, UISwitch,
-    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
+    UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
+    UIAlertControllerStyle, UIApplication, UIBarButtonItem, UIBezierPath, UIButton, UIButtonType, UIColor,
+    UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIEvent, UIFont,
+    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
+    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
+    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer,
+    UINavigationController, UIPanGestureRecognizer, UIPasteboard, UIPresentationController, UIRefreshControl,
+    UIResponder, UIReturnKeyType, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
+    UISheetPresentationControllerDetentResolutionContext, UISwipeActionsConfiguration, UISwitch, UITabBarController,
+    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
     UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
     UITableViewScrollPosition, UITableViewSeparatorInsetReference, UITextAutocapitalizationType,
     UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
@@ -78,6 +80,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::{Focus, ScrollTo};
 use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
+use crate::language::words;
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
@@ -292,21 +295,72 @@ define_class!(
     #[unsafe(super(UIView, UIResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "UxideScreenView"]
-    #[ivars = RefCell<Option<Scope>>]
+    #[ivars = ScreenState]
     struct ScreenView;
+
+    impl ScreenView {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.fit_sheet();
+        }
+    }
 );
+
+#[derive(Default)]
+struct ScreenState {
+    scope: RefCell<Option<Scope>>,
+    /// What a sheet is as high as.
+    content: RefCell<Option<Retained<BoxView>>>,
+    /// The width and height the sheet was last made for.
+    fitted: Cell<(f64, f64)>,
+}
 
 impl ScreenView {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(RefCell::new(None));
+        let this = Self::alloc(mtm).set_ivars(ScreenState::default());
         // SAFETY: `init` is UIView's designated no-argument initializer.
         unsafe { msg_send![super(this), init] }
+    }
+
+    /// How high the content of a sheet wants to be.
+    fn content_height(&self, width: f64) -> Option<f64> {
+        let content = self.ivars().content.borrow();
+        content.as_ref().map(|content| content.measure(Space::Exactly(width)).height.ceil())
+    }
+
+    /// Lets the sheet around it follow a content that got larger or smaller.
+    fn fit_sheet(&self) {
+        let width = self.safeAreaLayoutGuide().layoutFrame().size.width;
+        let Some(height) = self.content_height(width).filter(|_| width > 0.0 && self.window().is_some()) else {
+            return;
+        };
+        if self.ivars().fitted.replace((width, height)) == (width, height) {
+            return;
+        }
+        let controller = self.nextResponder().and_then(|next| next.downcast::<UIViewController>().ok());
+        if let Some(sheet) = controller.and_then(|controller| controller.sheetPresentationController()) {
+            let fit = sheet.clone();
+            sheet.animateChanges(&RcBlock::new(move || fit.invalidateDetents()));
+        }
     }
 }
 
 /// Builds a screen: a controller whose view shows `nodes` as a column inside
 /// the safe area and above the keyboard.
 fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIViewController>, Retained<ScreenView>) {
+    screen_of(title, nodes, false, mtm)
+}
+
+/// Like [`screen`]. With `fits`, for a sheet, content that does not scroll by
+/// itself does so when there is more of it than fits.
+fn screen_of(
+    title: &str,
+    nodes: &[Node],
+    fits: bool,
+    mtm: MainThreadMarker,
+) -> (Retained<UIViewController>, Retained<ScreenView>) {
     let host = ScreenView::new(mtm);
     let background = host.clone();
     bind_color(&Prop::Static(Color::Background), move |color| background.setBackgroundColor(Some(color)));
@@ -315,6 +369,15 @@ fn screen(title: &str, nodes: &[Node], mtm: MainThreadMarker) -> (Retained<UIVie
     for node in nodes {
         content.insert(build(node, mtm), None);
     }
+    let content: Retained<UIView> = if fits && !content.fills() {
+        *host.ivars().content.borrow_mut() = Some(content.clone());
+        let scroll = Scroller::new(content, &Scrolling::default(), mtm);
+        scroll.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
+        scroll.setAlwaysBounceVertical(false);
+        Retained::into_super(Retained::into_super(scroll))
+    } else {
+        Retained::into_super(content)
+    };
     content.setTranslatesAutoresizingMaskIntoConstraints(false);
     host.addSubview(&content);
 
@@ -908,6 +971,89 @@ struct Ios {
     mtm: MainThreadMarker,
 }
 
+struct OpenSheet {
+    id: u64,
+    controller: Retained<UIViewController>,
+    screen: Retained<ScreenView>,
+    watcher: Retained<SheetWatcher>,
+}
+
+thread_local! {
+    /// The open sheets, topmost last.
+    static SHEETS: RefCell<Vec<Rc<OpenSheet>>> = const { RefCell::new(Vec::new()) };
+}
+
+define_class!(
+    /// Tells when the user has closed a sheet.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideSheetWatcher"]
+    #[ivars = u64]
+    struct SheetWatcher;
+
+    unsafe impl NSObjectProtocol for SheetWatcher {}
+
+    unsafe impl UIAdaptivePresentationControllerDelegate for SheetWatcher {
+        #[unsafe(method(presentationControllerDidDismiss:))]
+        fn dismissed(&self, _sheet: &UIPresentationController) {
+            let id = *self.ivars();
+            guard(|| {
+                crate::sheets::close_by_user(id);
+            });
+        }
+    }
+
+    unsafe impl UISheetPresentationControllerDelegate for SheetWatcher {}
+);
+
+impl OpenSheet {
+    /// Says how high the sheet is. UIKit forgets it when the sheet closes.
+    fn prepare(&self, mtm: MainThreadMarker) {
+        let Some(sheet) = self.controller.sheetPresentationController() else {
+            return;
+        };
+        let detents = if self.screen.ivars().content.borrow().is_some() {
+            // The sheet keeps the block, and the screen keeps the sheet.
+            let screen = Weak::from_retained(&self.screen);
+            let window = ROOT.with_borrow(|root| root.as_ref().and_then(|root| root.view()));
+            let width = window.map_or(0.0, |window| window.bounds().size.width);
+            let height = RcBlock::new(
+                move |context: NonNull<ProtocolObject<dyn UISheetPresentationControllerDetentResolutionContext>>| {
+                    // SAFETY: valid for the duration of the call.
+                    let most = unsafe { context.as_ref() }.maximumDetentValue();
+                    let content = screen.load().and_then(|screen| {
+                        let own = screen.safeAreaLayoutGuide().layoutFrame().size.width;
+                        screen.content_height(if own > 0.0 { own } else { width })
+                    });
+                    // UIKit makes lower ones smaller, and cuts what is in them.
+                    const LEAST: f64 = 120.0;
+                    content.unwrap_or(most).max(LEAST).min(most)
+                },
+            );
+            vec![UISheetPresentationControllerDetent::customDetentWithIdentifier_resolver(None, &height, mtm)]
+        } else {
+            // Half the screen first; dragging up gives the content the rest.
+            vec![
+                UISheetPresentationControllerDetent::mediumDetent(mtm),
+                UISheetPresentationControllerDetent::largeDetent(mtm),
+            ]
+        };
+        sheet.setDetents(&NSArray::from_retained_slice(&detents));
+        sheet.setPrefersGrabberVisible(true);
+        // SAFETY: the watcher lives in `SHEETS` for as long as the sheet is open.
+        unsafe { sheet.setDelegate(Some(ProtocolObject::from_ref(&*self.watcher))) };
+    }
+}
+
+impl SheetWatcher {
+    fn new(id: u64, mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(id);
+        // SAFETY: `init` is NSObject's designated initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
 impl Ios {
     /// Gives a dialog of the system the app's appearance, which it does not
     /// take from the screen below it.
@@ -941,11 +1087,15 @@ impl Ios {
 
     /// Builds a screen that owns its signals and effects; a sheet without a
     /// title.
-    fn owned_screen(&self, title: Option<String>, build: BuildScreen) -> Retained<UIViewController> {
+    fn owned_screen(
+        &self,
+        title: Option<String>,
+        build: BuildScreen,
+    ) -> (Retained<UIViewController>, Retained<ScreenView>) {
         let mtm = self.mtm;
         let ((controller, host), scope) = Scope::run(|| {
             let Some(title) = title else {
-                let (controller, host) = screen("", &[build()], mtm);
+                let (controller, host) = screen_of("", &[build()], true, mtm);
                 follow_theme(&controller);
                 follow_theme_around(&controller);
                 return (controller, host);
@@ -956,8 +1106,27 @@ impl Ios {
             follow_header(&controller, header, mtm);
             (controller, host)
         });
-        *host.ivars().borrow_mut() = Some(scope);
-        controller
+        *host.ivars().scope.borrow_mut() = Some(scope);
+        (controller, host)
+    }
+
+    /// Presents a sheet on top, once one that is on its way out is gone: UIKit
+    /// ignores the call before that.
+    fn present(&self, sheet: Rc<OpenSheet>, animated: bool) {
+        let Some(top) = self.top() else {
+            return;
+        };
+        let is_moving = top.isBeingDismissed() || top.isBeingPresented();
+        if is_moving && top.view().is_some_and(|view| view.window().is_some()) {
+            let mtm = self.mtm;
+            return self.timeout(30, Box::new(move || Ios { mtm }.present(sheet, animated)));
+        }
+        // Closed again before it had its turn.
+        if !SHEETS.with_borrow(|sheets| sheets.iter().any(|open| Rc::ptr_eq(open, &sheet))) {
+            return;
+        }
+        sheet.prepare(self.mtm);
+        top.presentViewController_animated_completion(&sheet.controller, animated, None);
     }
 
     fn needs_stack(&self, what: &str) {
@@ -972,7 +1141,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("push");
         };
-        navigation.pushViewController_animated(&self.owned_screen(Some(title), build), true);
+        navigation.pushViewController_animated(&self.owned_screen(Some(title), build).0, true);
     }
 
     fn pop(&self) {
@@ -991,34 +1160,48 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("replace");
         };
-        let screens = NSArray::from_retained_slice(&[self.owned_screen(Some(title), build)]);
+        let screens = NSArray::from_retained_slice(&[self.owned_screen(Some(title), build).0]);
         navigation.setViewControllers_animated(&screens, false);
     }
 
-    fn sheet(&self, build: BuildScreen) {
-        let Some(top) = self.top() else {
-            return;
-        };
-        let content = self.owned_screen(None, build);
-        if let Some(sheet) = content.sheetPresentationController() {
-            // Half the screen first; dragging up gives the content the rest.
-            let sizes: [Retained<UISheetPresentationControllerDetent>; 2] = [
-                UISheetPresentationControllerDetent::mediumDetent(self.mtm),
-                UISheetPresentationControllerDetent::largeDetent(self.mtm),
-            ];
-            sheet.setDetents(&NSArray::from_retained_slice(&sizes));
-            sheet.setPrefersGrabberVisible(true);
-        }
-        top.presentViewController_animated_completion(&content, true, None);
+    fn sheet(&self, id: u64, build: BuildScreen) {
+        let (controller, screen) = self.owned_screen(None, build);
+        let sheet = Rc::new(OpenSheet { id, controller, screen, watcher: SheetWatcher::new(id, self.mtm) });
+        SHEETS.with_borrow_mut(|sheets| sheets.push(sheet.clone()));
+        self.present(sheet, true);
     }
 
-    fn dismiss_sheet(&self) {
-        let root = ROOT.with_borrow(Clone::clone);
-        if let (Some(top), Some(root)) = (self.top(), root)
-            && top != root
-        {
-            top.dismissViewControllerAnimated_completion(true, None);
+    fn dismiss_sheet(&self, id: u64) {
+        let (closed, above) = SHEETS.with_borrow_mut(|sheets| {
+            let Some(position) = sheets.iter().position(|sheet| sheet.id == id) else {
+                return (None, Vec::new());
+            };
+            let closed = sheets.remove(position);
+            (Some(closed), sheets[position..].to_vec())
+        });
+        // Without one the user has closed it already.
+        let Some(under) = closed.and_then(|closed| closed.controller.presentingViewController()) else {
+            return;
+        };
+        if above.is_empty() {
+            return under.dismissViewControllerAnimated_completion(true, None);
         }
+        // UIKit closes everything above it too, so that comes back.
+        let mtm = self.mtm;
+        let again = RcBlock::new(move || {
+            for sheet in &above {
+                Ios { mtm }.present(sheet.clone(), false);
+            }
+        });
+        under.dismissViewControllerAnimated_completion(false, Some(&again));
+    }
+
+    fn hold_sheet(&self, id: u64, held: bool) {
+        SHEETS.with_borrow(|sheets| {
+            if let Some(sheet) = sheets.iter().find(|sheet| sheet.id == id) {
+                sheet.controller.setModalInPresentation(held);
+            }
+        });
     }
 
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
@@ -1205,11 +1388,12 @@ impl Platform for Ios {
                 self.mtm,
             ));
         };
+        let words = words();
         if confirmed.is_some() {
-            add(dialog.cancel.as_deref().unwrap_or("Cancel"), UIAlertActionStyle::Cancel, None);
+            add(dialog.cancel.as_deref().unwrap_or(&words.cancel), UIAlertActionStyle::Cancel, None);
         }
         let style = if dialog.destructive { UIAlertActionStyle::Destructive } else { UIAlertActionStyle::Default };
-        add(dialog.action.as_deref().unwrap_or("OK"), style, confirmed);
+        add(dialog.action.as_deref().unwrap_or(&words.ok), style, confirmed);
         // Present from whatever is on top, so a dialog can follow a dialog.
         self.top().unwrap_or(root).presentViewController_animated_completion(&alert, true, None);
     }
@@ -2007,6 +2191,8 @@ fn changed(view: &UIView) {
         } else if let Some(scroll) = parent.downcast_ref::<Scroller>() {
             scroll.ivars().placed.set(None);
             scroll.setNeedsLayout();
+        } else if let Some(screen) = parent.downcast_ref::<ScreenView>() {
+            screen.setNeedsLayout();
         } else if let Some(cell) = parent.downcast_ref::<RowCell>() {
             if cell.window().is_some() {
                 // The table asks for the height again.

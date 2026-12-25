@@ -12,6 +12,7 @@ icon = "assets/icon.png"       # one square image; every size is made from it
 platforms = ["ios", "android", "web"]
 scheme = "myapp"               # links like myapp://orders/7
 domains = ["example.com"]      # links like https://example.com/orders/7
+languages = ["en", "pl"]       # of its texts, the usual one first
 orientation = "portrait"       # how a phone may be held
 
 [[font]]                       # one block for each file
@@ -55,6 +56,7 @@ head = '<meta name="description" content="…">'
 | `platforms` | all three | What the app is for. [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
+| `languages` | those of the user | The languages the app has texts in, such as `pl`. [`language()`](../guide/device.md) picks one of them for the user, and calendars and other screens of the system follow it on iOS. |
 | `orientation` | `"any"` | `"portrait"` or `"landscape"` for phones. Tablets turn freely. |
 
 ## [[font]]
@@ -90,7 +92,7 @@ head = '<meta name="description" content="…">'
 |---|---|---|
 | `title` | the app's name | The title of the page |
 | `theme_color` | `"#ffffff"` | The color of the browser's toolbar |
-| `lang` | `"en"` | The language code of the page |
+| `lang` | the first of `languages`, or `en` | The page's language |
 | `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
 | `head` | | Extra HTML for `<head>` |

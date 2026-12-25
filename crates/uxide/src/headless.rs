@@ -19,6 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::canvas::{Point, Shape, Size};
 use crate::handles::ScrollTo;
 use crate::header::Header;
+use crate::language::words;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
@@ -40,10 +41,10 @@ type Timer = (u32, Box<dyn FnOnce()>);
 struct State {
     me: RefCell<Weak<State>>,
     root: RefCell<Option<Screen>>,
-    /// Screens pushed on top of the root, innermost last.
-    pushed: RefCell<Vec<Screen>>,
+    /// Screens of an app that pushes without a `Stack`.
+    loose: Pile,
     /// Open sheets, topmost last.
-    sheets: RefCell<Vec<Screen>>,
+    sheets: RefCell<Vec<(u64, Screen)>>,
     timers: RefCell<Vec<Timer>>,
     locale: RefCell<String>,
     env: RefCell<HashMap<String, String>>,
@@ -69,6 +70,36 @@ struct State {
     missing_modules: RefCell<Vec<String>>,
 }
 
+/// The screens of a `Stack` on top of its first one, innermost last.
+#[derive(Clone, Default)]
+struct Pile {
+    screens: Rc<RefCell<Vec<Screen>>>,
+    /// Whether the lowest one took the place of the first, so that there is no
+    /// way back from it.
+    replaced: Rc<Cell<bool>>,
+}
+
+impl Pile {
+    fn base(&self) -> usize {
+        usize::from(self.replaced.get())
+    }
+
+    /// Takes away everything above the first `kept` screens.
+    fn cut(&self, kept: usize) -> bool {
+        let kept = kept.max(self.base());
+        let mut screens = self.screens.borrow_mut();
+        let kept = kept.min(screens.len());
+        let gone = screens.split_off(kept);
+        drop(screens);
+        !gone.is_empty()
+    }
+
+    fn pop(&self) -> bool {
+        let count = self.screens.borrow().len();
+        self.cut(count.saturating_sub(1))
+    }
+}
+
 struct Screen {
     header: Option<Header>,
     content: Mounted,
@@ -81,10 +112,16 @@ enum Mounted {
         on_click: Option<Rc<dyn Fn()>>,
         gestures: Gestures,
     },
-    /// The first screen of a `Stack`, with its title bar.
+    /// A screen with a title bar. The first one of a `Stack` has the pile of
+    /// those on top of it.
     Titled {
         header: Header,
         content: Box<Mounted>,
+        pile: Option<Pile>,
+    },
+    Tabs {
+        selected: Signal<usize>,
+        children: Vec<Mounted>,
     },
     /// The children of an `if`, `match` or `for`, replaced when it changes.
     Region(Rc<RefCell<Region>>),
@@ -242,33 +279,37 @@ const VISIBLE_ROWS: usize = 5;
 
 impl Platform for State {
     fn push(&self, title: String, build: BuildScreen) {
+        let pile = self.pile();
         let screen = Screen::titled(title, build);
-        self.pushed.borrow_mut().push(screen);
+        pile.screens.borrow_mut().push(screen);
     }
 
     fn pop(&self) {
-        let popped = self.pushed.borrow_mut().pop();
-        drop(popped);
+        self.pile().pop();
     }
 
     fn pop_to_root(&self) {
-        let popped = std::mem::take(&mut *self.pushed.borrow_mut());
-        drop(popped);
+        self.pile().cut(0);
     }
 
     fn replace(&self, title: String, build: BuildScreen) {
+        let pile = self.pile();
         let screen = Screen::titled(title, build);
-        let old = (self.root.borrow_mut().replace(screen), std::mem::take(&mut *self.pushed.borrow_mut()));
+        let old = pile.screens.replace(vec![screen]);
+        pile.replaced.set(true);
         drop(old);
     }
 
-    fn sheet(&self, build: BuildScreen) {
+    fn sheet(&self, id: u64, build: BuildScreen) {
         let screen = Screen::new(build);
-        self.sheets.borrow_mut().push(screen);
+        self.sheets.borrow_mut().push((id, screen));
     }
 
-    fn dismiss_sheet(&self) {
-        let closed = self.sheets.borrow_mut().pop();
+    fn dismiss_sheet(&self, id: u64) {
+        let mut sheets = self.sheets.borrow_mut();
+        let position = sheets.iter().position(|(own, _)| *own == id);
+        let closed = position.map(|position| sheets.remove(position));
+        drop(sheets);
         drop(closed);
     }
 
@@ -368,6 +409,21 @@ impl Platform for State {
     }
 }
 
+impl State {
+    /// The screens of the `Stack` the user is looking at.
+    fn pile(&self) -> Pile {
+        let mut found = None;
+        if let Some(root) = &*self.root.borrow() {
+            root.content.visit(&mut |node| {
+                if let Mounted::Titled { pile: Some(pile), .. } = node {
+                    found = Some(pile.clone());
+                }
+            });
+        }
+        found.unwrap_or_else(|| self.loose.clone())
+    }
+}
+
 impl Screen {
     fn new(build: BuildScreen) -> Screen {
         let (content, scope) = Scope::run(|| mount(&build()));
@@ -378,7 +434,7 @@ impl Screen {
     fn titled(title: String, build: BuildScreen) -> Screen {
         let ((header, content), scope) = Scope::run(|| {
             let (header, node) = Header::build(title, build);
-            (header, Mounted::Titled { header, content: Box::new(mount(&node)) })
+            (header, Mounted::Titled { header, content: Box::new(mount(&node)), pile: None })
         });
         Screen { header: Some(header), content, _scope: scope }
     }
@@ -392,9 +448,9 @@ impl Drop for Headless {
         }
         let current = swap_platform(Some(self.state.clone()));
         let sheets = self.state.sheets.take();
-        let pushed = self.state.pushed.take();
+        let loose = self.state.loose.screens.take();
         let root = self.state.root.take();
-        drop((sheets, pushed, root));
+        drop((sheets, loose, root));
         drop(swap_platform(current));
         if let Some(folder) = self.state.folder.take() {
             let _ = std::fs::remove_dir_all(folder);
@@ -423,7 +479,7 @@ impl Headless {
         let root = Screen::new(Box::new(move || component().into_view()));
         // The new version is mounted; now the old one (and its effects) can go.
         let old = self.state.root.borrow_mut().replace(root);
-        let pushed = std::mem::take(&mut *self.state.pushed.borrow_mut());
+        let pushed = std::mem::take(&mut *self.state.loose.screens.borrow_mut());
         let sheets = std::mem::take(&mut *self.state.sheets.borrow_mut());
         drop((old, pushed, sheets));
         hot::end()
@@ -435,13 +491,14 @@ impl Headless {
         set_platform(self.state.clone());
     }
 
-    /// Visits what the user sees: the top sheet, else the top pushed screen,
-    /// else the root.
+    /// Visits what the user sees: the top sheet, or else the selected tab with
+    /// the top screen of its stack.
     fn visit(&self, visitor: &mut dyn FnMut(&Mounted)) {
         let sheets = self.state.sheets.borrow();
-        let pushed = self.state.pushed.borrow();
+        let loose = self.state.loose.screens.borrow();
         let root = self.state.root.borrow();
-        if let Some(screen) = sheets.last().or(pushed.last()).or(root.as_ref()) {
+        let sheet = sheets.last().map(|(_, screen)| screen);
+        if let Some(screen) = sheet.or(loose.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
     }
@@ -514,6 +571,13 @@ impl Headless {
     /// of a phone, 390 by 844.
     pub fn resize(&self, width: u32, height: u32) {
         set_window_size(f64::from(width), f64::from(height));
+    }
+
+    /// Closes the topmost sheet the way a user does. Returns `false` if there
+    /// is none, or if it is [`modal`](crate::Sheet::modal).
+    pub fn swipe_away_sheet(&self) -> bool {
+        let top = self.state.sheets.borrow().last().map(|(id, _)| *id);
+        top.is_some_and(crate::sheets::close_by_user)
     }
 
     /// How many sheets are open.
@@ -1025,6 +1089,21 @@ impl Headless {
         }
     }
 
+    /// Taps a tab in the bar. Returns whether there is one with this title.
+    pub fn select_tab(&self, title: &str) -> bool {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Mounted::Tabs { selected, children } = node {
+                let named = |tab: &Mounted| matches!(tab, Mounted::Tab { title: own, .. } if own == title);
+                found = children.iter().position(named).map(|position| (*selected, position)).or(found);
+            }
+        });
+        if let Some((selected, position)) = found {
+            self.fire(|| selected.set(position));
+        }
+        found.is_some()
+    }
+
     /// The titles of the tabs, in order.
     pub fn tabs(&self) -> Vec<String> {
         let mut titles = Vec::new();
@@ -1038,16 +1117,19 @@ impl Headless {
 
     /// The titles of the screens pushed on top of the root, oldest first.
     pub fn pushed_titles(&self) -> Vec<String> {
-        self.state.pushed.borrow().iter().filter_map(|screen| screen.header).map(|header| header.title()).collect()
+        let pile = self.state.pile();
+        let screens = pile.screens.borrow();
+        screens.iter().skip(pile.base()).filter_map(|screen| screen.header).map(|header| header.title()).collect()
     }
 
     /// The title bar of the visible screen; `None` for a sheet and outside a
-    /// `Stack`. With `Tabs` it is the one of the first tab that has one.
+    /// `Stack`.
     fn header(&self) -> Option<Header> {
         let mut found = None;
         self.visit(&mut |node| {
             if let Mounted::Titled { header, .. } = node {
-                found.get_or_insert(*header);
+                // The pushed screens come after the first one of their stack.
+                found = Some(*header);
             }
         });
         found
@@ -1066,9 +1148,7 @@ impl Headless {
 
     /// Presses the back button. Returns whether there was a screen to leave.
     pub fn back(&self) -> bool {
-        let had = !self.state.pushed.borrow().is_empty();
-        self.state.pop();
-        had
+        self.state.pile().pop()
     }
 
     /// The addresses of the HTTP requests that are waiting for an answer.
@@ -1171,8 +1251,8 @@ impl Headless {
         let Some((dialog, confirmed)) = dialogs.first() else {
             return Vec::new();
         };
-        let action = dialog.action.clone().unwrap_or_else(|| "OK".to_string());
-        let cancel = dialog.cancel.clone().unwrap_or_else(|| "Cancel".to_string());
+        let action = dialog.action.clone().unwrap_or_else(|| words().ok);
+        let cancel = dialog.cancel.clone().unwrap_or_else(|| words().cancel);
         if confirmed.is_some() { vec![cancel, action] } else { vec![action] }
     }
 
@@ -1264,7 +1344,26 @@ impl Mounted {
                     }
                 }
             }
-            Mounted::Tab { content, .. } | Mounted::Titled { content, .. } => content.visit(visitor),
+            Mounted::Titled { content, pile, .. } => {
+                let screens = pile.as_ref().map(|pile| pile.screens.borrow());
+                match screens.as_ref().and_then(|screens| screens.last()) {
+                    Some(top) => top.content.visit(visitor),
+                    None => content.visit(visitor),
+                }
+            }
+            Mounted::Tabs { selected, children } => {
+                let selected = selected.get_untracked();
+                for (position, tab) in children.iter().enumerate() {
+                    // The bar shows the title and badge of every tab.
+                    visitor(tab);
+                    if let Mounted::Tab { content, .. } = tab
+                        && position == selected
+                    {
+                        content.visit(visitor);
+                    }
+                }
+            }
+            Mounted::Tab { content, .. } => content.visit(visitor),
             Mounted::Named { node, .. } => node.visit(visitor),
             Mounted::Text(_)
             | Mounted::Button { .. }
@@ -1359,8 +1458,12 @@ fn mount_element(node: &Node) -> Mounted {
         Node::Stack(stack) => Mounted::Titled {
             header: stack.header,
             content: Box::new(container(&stack.children, &None, Gestures::default())),
+            pile: Some(Pile::default()),
         },
-        Node::Tabs(tabs) => container(&tabs.children, &None, Gestures::default()),
+        Node::Tabs(tabs) => Mounted::Tabs {
+            selected: tabs.selected.unwrap_or_else(|| signal(0)),
+            children: tabs.children.iter().map(mount).collect(),
+        },
         Node::Tab(tab) => Mounted::Tab {
             title: tab.title.clone(),
             badge: tab.badge.as_ref().map(Bound::new),

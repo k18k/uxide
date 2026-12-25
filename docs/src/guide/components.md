@@ -28,6 +28,8 @@ fn Screen() -> impl IntoView {
 
 Its parameters become properties. All of them are required, and values are converted with `Into`, so `"Ada"` works for a `String`. A plain number is an `i32` to Rust: for a `u32` property write `7u32`.
 
+A component from another file needs one import, `use crate::ui::Greeting;`. Its properties are a struct of the same name, so a component cannot be called like a type in the same place: for `struct Order` call it `OrderView`.
+
 A component can also return several elements side by side. They take their places in the element around it:
 
 ```rust

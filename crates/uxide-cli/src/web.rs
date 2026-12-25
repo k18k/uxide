@@ -23,7 +23,10 @@ fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<m
 
     let mut values = Values::new();
     values.insert("web_title", xml(config.web.title.as_deref().unwrap_or(&config.app.name)));
-    values.insert("web_lang", xml(config.web.lang.as_deref().unwrap_or("en")));
+    values.insert("web_lang", {
+        let usual = config.app.languages.first().map(String::as_str);
+        xml(config.web.lang.as_deref().or(usual).unwrap_or("en"))
+    });
     values.insert("web_base", xml(config.web.base.as_deref().unwrap_or("/")));
     values.insert("web_theme_color", xml(&theme));
     let mut head = config.web.head.as_ref().map(|head| format!("{}\n", head.trim_end())).unwrap_or_default();

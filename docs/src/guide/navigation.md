@@ -100,7 +100,7 @@ The text of an action is what a screen reader says. With `None` for the icon the
 
 ## Sheets and dialogs
 
-A sheet slides up over the screen. It is as tall as its content and closes when swiped down or with `dismiss()`.
+A sheet slides up over the screen. It is as tall as its content, scrolls when that is more than the screen, and closes when swiped down or with `dismiss()`. Something in it that fills the height, such as a `List`, opens it at half the screen on iOS, and the user can pull it up.
 
 ```rust
 use uxide::prelude::*;
@@ -133,6 +133,23 @@ let app = uxide::headless::Headless::mount(Screen);
 app.click("Delete");
 assert_eq!(app.dialogs(), ["Delete?: This cannot be undone."]);
 ```
+
+`Sheet::open` does the same as `sheet` and returns a handle. It closes that sheet, also when another one is over it, and tells who closed it:
+
+```rust
+use uxide::prelude::*;
+
+# fn hang_up() {}
+# let app = uxide::headless::Headless::mount(|| {
+let call = Sheet::open(|| ux! { Text { "Ada is calling" } });
+call.on_dismiss(|by| if by == Dismissed::ByUser { hang_up() });
+
+// Later, when the caller gives up:
+call.dismiss();
+# "" });
+```
+
+`call.is_open()` is reactive. `call.modal(true)` keeps the user from closing it, for a question that needs an answer; give it a button that does.
 
 For buttons of your own use `Dialog`. `destructive` marks an action that cannot be undone; its button is red:
 

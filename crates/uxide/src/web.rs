@@ -38,6 +38,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::Segment;
+use crate::language::{self, language, words};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
@@ -83,6 +84,15 @@ body { background: var(--background); color: var(--text);
 /* Scrolling parts take the height that is left, and so does every column
    around them; columns of plain content keep their natural height. */
 .uxide-fill, .uxide-col:has(.uxide-fill), .uxide-row:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
+/* What grows is at least as high as its content, unless something in it
+   scrolls, and the columns around it make room for it. */
+.uxide-grows:not(.uxide-fill):not(:has(.uxide-fill)),
+.uxide-col:has(> .uxide-grows, > .uxide-region > .uxide-grows, > .uxide-region > .uxide-region > .uxide-grows,
+  > .uxide-col > .uxide-grows, > .uxide-col > .uxide-region > .uxide-grows,
+  > .uxide-region > .uxide-col > .uxide-grows):not(.uxide-fill):not(:has(.uxide-fill)) { min-height: auto; }
+.uxide-col:has(> .uxide-grows, > .uxide-region > .uxide-grows, > .uxide-region > .uxide-region > .uxide-grows,
+  > .uxide-col > .uxide-grows, > .uxide-col > .uxide-region > .uxide-grows,
+  > .uxide-region > .uxide-col > .uxide-grows) { flex: 1 1 0; }
 /* A size that is given wins over filling and growing. */
 :is(.uxide-row, .uxide-row > .uxide-region, .uxide-row > .uxide-region > .uxide-region) > .uxide-wide-fixed,
 :is(.uxide-col, .uxide-col > .uxide-region, .uxide-col > .uxide-region > .uxide-region) > .uxide-high-fixed {
@@ -277,7 +287,7 @@ thread_local! {
     /// The element the whole app lives in; sheets are added to it.
     static APP: RefCell<Option<HtmlElement>> = const { RefCell::new(None) };
     /// Open sheets with the scopes that own their signals; topmost last.
-    static SHEETS: RefCell<Vec<(HtmlElement, Scope)>> = const { RefCell::new(Vec::new()) };
+    static SHEETS: RefCell<Vec<(u64, HtmlElement, Scope)>> = const { RefCell::new(Vec::new()) };
     /// The signals and effects of the screens created at launch.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
 }
@@ -853,7 +863,9 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
     if frame.grow > 0.0 {
         style(element, "flex", &format!("{} 1 0", frame.grow));
         style(element, "min-width", "0");
-        style(element, "min-height", "0");
+        if frame.height.is_none() {
+            let _ = element.class_list().add_1("uxide-grows");
+        }
     }
     if let Some(width) = frame.width {
         style(element, "width", &pixels(width));
@@ -1102,7 +1114,7 @@ fn screen(header: Option<Header>, nodes: &[Node], back: bool) -> HtmlElement {
         effect(move || title.set_text_content(Some(&header.title())));
         if back {
             let button = element("button", "uxide-button uxide-back");
-            button.set_text_content(Some("‹ Back"));
+            button.set_text_content(Some(&format!("‹ {}", words().back)));
             listen(&button, "click", |_| crate::pop());
             let _ = bar.prepend_with_node_1(&button);
         }
@@ -1261,6 +1273,9 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     set_platform(Rc::new(Web));
 
     let document = document();
+    if let Some(page) = document.document_element().filter(|_| language::is_known()) {
+        let _ = page.set_attribute("lang", &language());
+    }
     let sheet = element("style", "");
     sheet.set_text_content(Some(STYLE));
     if let Some(head) = document.head() {
@@ -1530,7 +1545,7 @@ impl Platform for Web {
         drop(old);
     }
 
-    fn sheet(&self, content: BuildScreen) {
+    fn sheet(&self, id: u64, content: BuildScreen) {
         let Some(app) = APP.with_borrow(Clone::clone) else {
             return;
         };
@@ -1540,17 +1555,22 @@ impl Platform for Web {
             let _ = panel.append_child(&build(&content()));
             // A click on the dimmed area closes the sheet; one inside does not.
             listen(&panel, "click", |event| event.stop_propagation());
-            listen(&scrim, "click", |_| crate::dismiss());
+            listen(&scrim, "click", move |_| {
+                crate::sheets::close_by_user(id);
+            });
             panel
         });
         let _ = scrim.append_child(&panel);
         let _ = app.append_child(&scrim);
-        SHEETS.with_borrow_mut(|sheets| sheets.push((scrim, scope)));
+        SHEETS.with_borrow_mut(|sheets| sheets.push((id, scrim, scope)));
     }
 
-    fn dismiss_sheet(&self) {
-        let top = SHEETS.with_borrow_mut(Vec::pop);
-        if let Some((scrim, scope)) = top {
+    fn dismiss_sheet(&self, id: u64) {
+        let closed = SHEETS.with_borrow_mut(|sheets| {
+            let position = sheets.iter().position(|(own, ..)| *own == id)?;
+            Some(sheets.remove(position))
+        });
+        if let Some((_, scrim, scope)) = closed {
             scrim.remove();
             drop(scope);
         }
@@ -1751,6 +1771,12 @@ impl Platform for Web {
             reply(r#"{"Err":"this page was made without uxide.js"}"#);
             return Box::new(|| {});
         };
+        let own = words();
+        let known = js_sys::Object::new();
+        for (name, word) in [("cancel", own.cancel), ("ok", own.ok)] {
+            let _ = js_sys::Reflect::set(&known, &JsValue::from_str(name), &JsValue::from_str(&word));
+        }
+        let _ = js_sys::Reflect::set(&host, &JsValue::from_str("words"), &known);
         let answered = {
             let reply = move |answer: String| reply(&answer);
             // One answer frees the closure; events keep it until cancelled.
@@ -1804,9 +1830,9 @@ fn own_dialog(dialog: &Dialog, confirmed: Option<Confirmed>) {
         button
     };
     if confirmed.is_some() {
-        button(dialog.cancel.as_ref(), "Cancel", "");
+        button(dialog.cancel.as_ref(), &words().cancel, "");
     }
-    let action = button(dialog.action.as_ref(), "OK", CONFIRMED);
+    let action = button(dialog.action.as_ref(), &words().ok, CONFIRMED);
     if dialog.destructive {
         let _ = action.class_list().add_1("uxide-destructive");
     }

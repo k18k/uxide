@@ -3,9 +3,16 @@
 package dev.uxide
 
 import android.app.DatePickerDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Paint
 import android.text.format.DateFormat
+import android.view.View
 import java.util.Locale
+import kotlin.math.abs
 
 /** The calendar and the clock of the system. */
 class Dates {
@@ -22,6 +29,7 @@ class Dates {
         // However it is closed, there is an answer.
         dialog.setOnDismissListener { call.reply(answer) }
         dialog.show()
+        dress(dialog)
     }
 
     fun pickTime(call: Call) {
@@ -31,5 +39,41 @@ class Dates {
         val dialog = TimePickerDialog(call.activity, style, picked, hour, minute, DateFormat.is24HourFormat(call.activity))
         dialog.setOnDismissListener { call.reply(answer) }
         dialog.show()
+        dress(dialog)
+    }
+
+    /**
+     * Gives a picker the accent of the app. It takes its colors from the theme
+     * of the system, which cannot be told one at run time. So this turns the
+     * colors on the screen: the accent of the theme becomes that of the app,
+     * and everything from black to white stays.
+     */
+    private fun dress(dialog: Dialog) {
+        val attributes = dialog.context.theme.obtainStyledAttributes(intArrayOf(android.R.attr.colorAccent))
+        val usual = attributes.getColor(0, Color.CYAN)
+        attributes.recycle()
+        val turn = turn(usual, Bridge.palette.accent) ?: return
+        val paint = Paint().apply { colorFilter = ColorMatrixColorFilter(turn) }
+        dialog.window?.decorView?.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
+    }
+
+    /** A matrix that makes one color another and keeps the greys; null if the first is a grey. */
+    private fun turn(from: Int, to: Int): ColorMatrix? {
+        // Three colors that say all: white, the color, and one across from both.
+        fun base(color: Int): Array<FloatArray> {
+            val (r, g, b) = floatArrayOf(Color.red(color) / 255f, Color.green(color) / 255f, Color.blue(color) / 255f)
+            return arrayOf(floatArrayOf(1f, r, g - b), floatArrayOf(1f, g, b - r), floatArrayOf(1f, b, r - g))
+        }
+        val (a, b, c) = base(from)
+        val whole = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+        if (abs(whole) < 0.001f) return null
+        val back = arrayOf(
+            floatArrayOf(b[1] * c[2] - b[2] * c[1], a[2] * c[1] - a[1] * c[2], a[1] * b[2] - a[2] * b[1]),
+            floatArrayOf(b[2] * c[0] - b[0] * c[2], a[0] * c[2] - a[2] * c[0], a[2] * b[0] - a[0] * b[2]),
+            floatArrayOf(b[0] * c[1] - b[1] * c[0], a[1] * c[0] - a[0] * c[1], a[0] * b[1] - a[1] * b[0]),
+        )
+        val there = base(to)
+        val rows = there.map { row -> FloatArray(3) { column -> (0..2).sumOf { (row[it] * back[it][column] / whole).toDouble() }.toFloat() } }
+        return ColorMatrix(rows.flatMap { it.toList() + listOf(0f, 0f) }.toFloatArray() + floatArrayOf(0f, 0f, 0f, 1f, 0f))
     }
 }

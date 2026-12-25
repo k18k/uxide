@@ -215,7 +215,7 @@ State belongs to the screen that created it and goes away with it.
 `Tabs` or `Stack` is the root of the app. Then, from handlers:
 
 - `push("Title", move || ux! { Details { id: id } })`, `pop()`, `pop_to_root()`, `replace("Title", Home)`
-- `sheet(Settings)`, `dismiss()`
+- `sheet(Settings)`, `dismiss()`; `let s = Sheet::open(Settings)` for `s.dismiss()`, `s.on_dismiss(|by| …)`, `s.modal(true)`
 - `alert("Title", "Message")`, `confirm("Delete?", "This cannot be undone.", move || …)`; with your own buttons `Dialog::new("Delete?").action("Delete").cancel("Keep").destructive().ask(move || …)`
 
 Addresses, for links and for the browser's address bar and back button:
@@ -377,7 +377,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Device and storage
 
-`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `after(ms, …)`, `every(ms, …)`.
+`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `language()` (one of `languages` in `uxide.toml`), `after(ms, …)`, `every(ms, …)`.
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
@@ -420,7 +420,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `click("Label")` for a `Button` | `texts()`, `buttons()`, `is_disabled("Label")` |
 | `tap("Text inside")` for a container with `on_click`, or its `label` | `pushed_titles()`, `sheets()`, `tabs()` |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | `dialogs()`, `stored("key")` |
-| `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
+| `toggle(0)`, `select_row(3)`, `select_tab("Title")`, `back()`, `swipe_away_sheet()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
 | `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()`, `focused()`, `scrolled_to()`, `title()`, `header_actions()` |

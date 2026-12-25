@@ -146,6 +146,15 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
             kinds.push(kind.into());
         }
     }
+    // iOS picks the language of its own screens from what the app supports.
+    let languages = &config.app.languages;
+    if let Some(usual) = languages.first() {
+        entries.entry("CFBundleDevelopmentRegion".to_string()).or_insert_with(|| usual.clone().into());
+        entries.entry("CFBundleLocalizations".to_string()).or_insert_with(|| languages.clone().into());
+    } else {
+        // Unknown, so they are in the language of the user.
+        entries.entry("CFBundleAllowMixedLocalizations".to_string()).or_insert_with(|| true.into());
+    }
     let mut info: String =
         entries.iter().map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t"))).collect();
     // Fonts: files in `App/` are copied into the app; iOS loads the listed ones.

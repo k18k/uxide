@@ -101,6 +101,9 @@ pub struct App {
     /// Domains whose links open in the app instead of the browser.
     #[serde(default)]
     pub domains: Vec<String>,
+    /// The languages the app has texts in, such as `pl`, the usual one first.
+    #[serde(default)]
+    pub languages: Vec<String>,
     /// How a phone may be held.
     #[serde(default)]
     pub orientation: Orientation,

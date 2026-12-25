@@ -17,6 +17,7 @@ use crate::context::Context;
 use crate::module::{Cancel, NativeCall};
 use crate::reactive::{Signal, effect, reset_observer, signal};
 use crate::router::{self, Kind, Place};
+use crate::sheets::Sheet;
 use crate::view::{IntoView, Node};
 
 /// The answer to an HTTP request.
@@ -201,9 +202,13 @@ pub trait Platform {
     /// back from. The web writes it into the browser's history.
     fn place_changed(&self, _place: &Place) {}
     /// Shows content in a sheet that slides up over the screen.
-    fn sheet(&self, build: BuildScreen);
-    /// Closes the topmost sheet.
-    fn dismiss_sheet(&self);
+    /// The user closes it through [`crate::sheets::close_by_user`].
+    fn sheet(&self, id: u64, build: BuildScreen);
+    /// Closes a sheet, also one with others over it. It may be closed already.
+    fn dismiss_sheet(&self, id: u64);
+    /// Whether the user cannot close a sheet. For backends where the system
+    /// closes it by itself.
+    fn hold_sheet(&self, _id: u64, _held: bool) {}
     /// Calls `done` once, on the main thread, after `milliseconds`.
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>);
     /// Milliseconds on a clock that only moves forward, for measuring ages.
@@ -321,7 +326,7 @@ pub fn guard(run: impl FnOnce()) {
     }
 }
 
-fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOnce() -> V + 'static) -> BuildScreen {
+pub(crate) fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOnce() -> V + 'static) -> BuildScreen {
     Box::new(move || {
         router::opened(kind);
         context.run(|| {
@@ -358,15 +363,12 @@ pub fn replace<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V 
 
 /// Shows content in a sheet that slides up from the bottom, over the current
 /// screen. It is as tall as its content needs, scrolls when that is more
-/// than the screen, and closes when swiped down or with [`dismiss`].
+/// than the screen, and closes when swiped down or with [`dismiss`](crate::dismiss).
+///
+/// [`Sheet::open`] does the same and returns a handle, to close this one or to
+/// hear when the user does.
 pub fn sheet<V: IntoView>(build: impl FnOnce() -> V + 'static) {
-    let context = Context::current();
-    platform().sheet(screen(Kind::Sheet, context, build));
-}
-
-/// Closes the topmost sheet.
-pub fn dismiss() {
-    platform().dismiss_sheet();
+    Sheet::open(build);
 }
 
 /// Calls `run` once after `milliseconds`.

@@ -42,6 +42,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::{Segment, parse_path};
+use crate::language::words;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
@@ -711,7 +712,11 @@ fn owned_screen(title: Option<String>, build: BuildScreen) -> (View, u64) {
     });
     let id = fresh_id();
     SCREENS.with_borrow_mut(|screens| screens.insert(id, scope));
-    let forget: Handler = Rc::new(move |_, _| {
+    let forget: Handler = Rc::new(move |event, sheet| {
+        if event.as_deref() == Some("cancelled") {
+            crate::sheets::close_by_user(sheet as u64);
+            return;
+        }
         let scope = SCREENS.with_borrow_mut(|screens| screens.remove(&id));
         drop(scope);
         HANDLERS.with_borrow_mut(|handlers| handlers.remove(&id));
@@ -729,7 +734,7 @@ struct Android;
 impl Platform for Android {
     fn push(&self, title: String, build: BuildScreen) {
         let (view, id) = owned_screen(Some(title), build);
-        act("push", Some(&view), None, id as f64);
+        act("push", Some(&view), Some(&words().back), id as f64);
     }
 
     fn pop(&self) {
@@ -745,13 +750,17 @@ impl Platform for Android {
         act("replace", Some(&view), None, id as f64);
     }
 
-    fn sheet(&self, build: BuildScreen) {
-        let (view, id) = owned_screen(None, build);
-        act("sheet", Some(&view), None, id as f64);
+    fn sheet(&self, id: u64, build: BuildScreen) {
+        let (view, screen) = owned_screen(None, build);
+        act("sheet", Some(&view), Some(&id.to_string()), screen as f64);
     }
 
-    fn dismiss_sheet(&self) {
-        act("dismiss", None, None, 0.0);
+    fn dismiss_sheet(&self, id: u64) {
+        act("dismiss", None, None, id as f64);
+    }
+
+    fn hold_sheet(&self, id: u64, held: bool) {
+        act("holdSheet", None, Some(if held { "yes" } else { "no" }), id as f64);
     }
 
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
@@ -842,8 +851,9 @@ impl Platform for Android {
             id
         });
         let Dialog { title, message, action, cancel, destructive } = dialog;
+        let words = words();
         let details = serde_json::json!({
-            "title": title, "message": message, "action": action, "cancel": cancel, "destructive": destructive,
+            "title": title, "message": message, "action": action.as_ref().unwrap_or(&words.ok), "cancel": cancel.as_ref().unwrap_or(&words.cancel), "destructive": destructive,
         });
         act("alert", None, Some(&details.to_string()), id as f64);
     }
@@ -1264,6 +1274,8 @@ fn build_element(node: &Node) -> View {
             }
             bind_color(&native, "color", &Prop::Static(Color::Text));
             bind_color(&native, "hintColor", &Prop::Static(Color::SecondaryText));
+            bind_color(&native, "lineColor", &Prop::Static(Color::SecondaryText));
+            bind_color(&native, "focusColor", &Prop::Static(Color::Accent));
             if let Some(value) = input.value {
                 // Signal -> field; the Kotlin side skips text it already shows.
                 let target = native.clone();

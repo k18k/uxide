@@ -23,6 +23,9 @@ New:
 - `uxide run web --phone` shows a QR code that opens the app on a phone in the same network.
 - `uxide new .` creates an app in a folder that exists.
 - `uxide build web` builds for a small size and says what it is. A new app has 0.3 MB of code instead of 1.5. The site is in `web-release` now, so it no longer replaces what `uxide run web` serves.
+- `Sheet::open` returns a handle: close that sheet, hear who closed it with `on_dismiss`, or keep it open with `modal`.
+- `languages` in `uxide.toml`, and `language()` for the one to use. Calendars and other screens of iOS follow it. "Back", "Cancel" and "OK" are in the language of the app; `set_words` changes them.
+- A component from another module needs one import, without its `…Props`. Its properties are a struct with its name, so rename a component that is called like one of your types.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.
 - `data_dir()` and `cache_dir()` for crates that keep files of their own.
 - An app contains only the modules it calls. Without `take_photo` there is no code for the camera in it, and no permission for notifications without `Notifications`. `uxide build` says what it left out.
@@ -39,6 +42,11 @@ Fixed:
 
 - `uxide run` and `uxide build` show what cargo is compiling, on every platform. `--verbose` shows the rest.
 - iOS and Android place the children of containers by the same rules as a browser now. On iOS a column of texts in a `Row` is as wide as its longest text and its texts wrap, and a low child no longer cuts off a high one beside it. On Android a text after a long one in a `Row` is shown.
+- Tests see what the user sees: only the selected tab, and pushed screens belong to their `Stack`. A test that looked into another tab calls `app.select_tab("Title")` first.
+- iOS: a sheet is as tall as its content and scrolls when there is more. Opening one right after closing another works.
+- iOS: rows of a `List` grow with their text, and the background behind the list shows.
+- Android: a `View` with `grow` fills the screen also where nothing in it scrolls. Web: columns whose children grow behave as on phones.
+- The accent color reaches text fields on Android and the pickers for dates and times. The line of a field follows dark mode, and the placeholder of a `secure` one has the normal font.
 - iOS: texts in a `Row` with the default `align` are at the top, as on the other platforms, and no longer in the middle. Rows of a `List` have the same space around them everywhere.
 - Web: `width` and `height` count for a container with a `ScrollView` or a `List` in it. Short texts in a `Row` are not broken within a word.
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.

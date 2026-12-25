@@ -447,7 +447,7 @@ fn expand(element: &Element) -> TokenStream2 {
         };
     }
 
-    // A component: its properties become the fields of `<Name>Props`, and
+    // A component: its properties become the fields of the struct `<Name>`, and
     // anything nested inside it becomes the `children` field.
     let mut fields = Vec::new();
     let mut children = Vec::new();
@@ -465,8 +465,8 @@ fn expand(element: &Element) -> TokenStream2 {
     if fields.is_empty() {
         quote_spanned!(name.span()=> ::uxide::view::NoProps::build(#name))
     } else {
-        let props = format_ident!("{}Props", name);
-        quote_spanned!(name.span()=> #name(#props { #(#fields),* }))
+        // The struct has the name of the component, so one import brings both.
+        quote_spanned!(name.span()=> #name(#name { #(#fields),* }))
     }
 }
 
@@ -681,20 +681,68 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     }
 
     let visibility = &function.vis;
-    let props = format_ident!("{}Props", function.sig.ident);
+    let props = function.sig.ident.clone();
+    // `fn Order(order: Order)`: the struct would hide the type it needs.
+    let is_own_name = |ty: &syn::Type| matches!(ty, syn::Type::Path(path) if path.path.is_ident(&props));
+    if let Some(ty) = types.iter().find(|ty| is_own_name(ty)) {
+        let message = format!(
+            "the component `{props}` has the name of a type it takes: call it `{props}View`, for example, \
+             since `ux!` finds the properties of a component under its name"
+        );
+        return syn::Error::new(ty.span(), message).to_compile_error().into();
+    }
+    let old_name = format_ident!("{}Props", props);
     let doc = format!("Properties of the [`{}`] component.", function.sig.ident);
     function.sig.inputs = syn::parse_quote!(#props { #(#names),* }: #props);
 
     quote! {
         #[doc = #doc]
+        #[allow(non_camel_case_types)]
         #visibility struct #props {
             #(pub #names: #types),*
         }
+
+        #[doc(hidden)]
+        #[allow(dead_code, non_camel_case_types)]
+        #visibility type #old_name = #props;
 
         #[allow(non_snake_case)]
         #function
     }
     .into()
+}
+
+/// `languages` from the app's `uxide.toml`, and code that builds the app again
+/// when that file changes.
+fn app_languages() -> (Vec<String>, TokenStream2) {
+    let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
+    else {
+        return (Vec::new(), TokenStream2::new());
+    };
+    let Ok(source) = std::fs::read_to_string(&path) else {
+        return (Vec::new(), TokenStream2::new());
+    };
+    let path = path.to_string_lossy();
+    (
+        languages_in(&source),
+        quote!(
+            const _: &[u8] = ::core::include_bytes!(#path);
+        ),
+    )
+}
+
+/// The strings of the list `languages` in the section `[app]`. The command
+/// checks the file properly, so this only has to find them.
+fn languages_in(source: &str) -> Vec<String> {
+    let app = source.split_once("[app]").map_or("", |(_, app)| app);
+    let mut lines = app.lines().take_while(|line| !line.trim_start().starts_with('['));
+    let Some(first) = lines.find(|line| line.trim_start().split(['=', ' ']).next() == Some("languages")) else {
+        return Vec::new();
+    };
+    let list = &app[first.as_ptr() as usize - app.as_ptr() as usize..];
+    let list = list.split(']').next().unwrap_or_default();
+    // Every second part is between quotes.
+    list.split(['"', '\'']).skip(1).step_by(2).map(str::to_string).collect()
 }
 
 /// Marks the function that starts the app. It should call
@@ -726,14 +774,23 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         );
         return syn::Error::new(name.span(), message).into_compile_error().into();
     }
+    let (languages, tracked) = app_languages();
     quote! {
         #[allow(dead_code)]
         #function
 
+        /// What every platform starts.
+        #[allow(dead_code)]
+        fn __uxide_main() {
+            #tracked
+            ::uxide::set_languages(&[#(#languages),*]);
+            #name();
+        }
+
         #[cfg(target_os = "ios")]
         #[unsafe(no_mangle)]
         pub extern "C" fn uxide_main() -> *mut ::core::ffi::c_void {
-            #name();
+            __uxide_main();
             ::uxide::ios::mount_launched()
         }
 
@@ -743,7 +800,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             vm: *mut ::core::ffi::c_void,
             _reserved: *mut ::core::ffi::c_void,
         ) -> i32 {
-            ::uxide::android::on_load(vm, #name)
+            ::uxide::android::on_load(vm, __uxide_main)
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -752,9 +809,24 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             wasm_bindgen = ::uxide::web::wasm_bindgen
         )]
         pub fn __uxide_start() {
-            #name();
+            __uxide_main();
             ::uxide::web::mount_launched();
         }
     }
     .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::languages_in;
+
+    #[test]
+    fn languages_are_found_in_the_section_of_the_app() {
+        assert_eq!(
+            languages_in("[app]\nname = \"A\"\nlanguages = [\n  \"pl\", # Polish\n  'en-GB',\n]\n[web]\n"),
+            ["pl", "en-GB"]
+        );
+        assert_eq!(languages_in("[app]\nname = \"A\"\n[other]\nlanguages = [\"pl\"]\n"), Vec::<String>::new());
+        assert_eq!(languages_in("[app]\n# languages = [\"pl\"]\n"), Vec::<String>::new());
+    }
 }
