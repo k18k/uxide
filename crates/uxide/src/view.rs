@@ -518,6 +518,7 @@ pub struct Frame {
     /// How long a change of the look takes, in milliseconds.
     pub animate: Option<f64>,
     pub appear: Option<Appear>,
+    pub disappear: Option<Appear>,
     /// What a screen reader says.
     pub label: Option<Prop<String>>,
     /// Whether a screen reader says that it is the chosen one.
@@ -669,6 +670,14 @@ macro_rules! frame_methods {
             self
         }
 
+        /// Says how the element goes when an `if`, a `match` or a `for` takes
+        /// it away. `animate` says how long it takes, 250 milliseconds
+        /// without it.
+        pub fn disappear(mut self, disappear: Appear) -> Self {
+            self.frame.disappear = Some(disappear);
+            self
+        }
+
         /// Says how the element comes on screen.
         pub fn appear(mut self, appear: Appear) -> Self {
             self.frame.appear = Some(appear);
@@ -775,6 +784,8 @@ macro_rules! container {
             /// Whether children that do not fit go on in another line; only
             /// a [`Row`] can do that.
             pub wrap: bool,
+            /// How long children glide to a new place, in milliseconds.
+            pub animate_layout: Option<f64>,
             pub border_color: Option<Prop<Color>>,
             /// Where children sit across the container's direction.
             pub align: Align,
@@ -935,6 +946,13 @@ macro_rules! container {
             /// Makes the whole container tappable. It dims while pressed.
             pub fn on_click(mut self, handler: impl Fn() + 'static) -> Self {
                 self.on_click = Some(Rc::new(Context::bind(handler)));
+                self
+            }
+
+            /// Lets the children glide to their new places, in this many
+            /// milliseconds, when an `if` or a `for` among them changes.
+            pub fn animate_layout(mut self, milliseconds: impl Into<f64>) -> Self {
+                self.animate_layout = Some(milliseconds.into());
                 self
             }
 
@@ -1276,10 +1294,16 @@ impl IntoView for TextInput {
 
 /// A picture from the network (`https://...`), from a file the user picked, or
 /// from the app's assets (a name).
+///
+/// Pictures from the network stay on the device as long as their server allows,
+/// and are shown from there without a connection. They are decoded for the size
+/// on screen, so give large ones a `width` or a `height`.
 #[derive(Default)]
 pub struct Image {
-    pub source: String,
+    pub source: Prop<String>,
     pub corner_radius: f64,
+    /// Shown until the picture is there; the surface color by default.
+    pub placeholder: Option<Color>,
     /// Headers sent when fetching the image, such as `Authorization`.
     pub headers: Vec<(String, String)>,
     /// What the picture shows, for screen readers.
@@ -1295,7 +1319,21 @@ impl Image {
     }
 
     pub fn source(mut self, source: impl Into<String>) -> Self {
-        self.source = source.into();
+        self.source = Prop::Static(source.into());
+        self
+    }
+
+    /// Another picture whenever a signal it reads changes, as in the rows of
+    /// a [`List`].
+    pub fn source_with<S: Into<String>>(mut self, source: impl Fn() -> S + 'static) -> Self {
+        self.source = Prop::Dynamic(Rc::new(move || source().into()));
+        self
+    }
+
+    /// The color shown until the picture is there. With any `appear`
+    /// the picture then fades in; in a browser its color does so with it.
+    pub fn placeholder(mut self, color: Color) -> Self {
+        self.placeholder = Some(color);
         self
     }
 

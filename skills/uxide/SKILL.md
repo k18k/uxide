@@ -74,7 +74,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Button` | `on_click`, `disabled`, `text` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `font_size`, `on_submit` |
 | `Switch` | `value` (a `Signal<bool>`) |
-| `Image` | `source` (a web address, or the `url` of a `PickedFile`), `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
+| `Image` | `source` (a web address, or the `url` of a `PickedFile`; a closure in the rows of a `List`), `placeholder`, `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
 | `List` | `count`, `row`, `on_select` , `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, also on `ScrollView` |
@@ -82,7 +82,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 

@@ -11,6 +11,8 @@ New:
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
 - `Request::put` and `Request::delete`.
 - Gestures: `on_long_press` and `on_drag` on containers, `on_swipe` on a `List`, `on_refresh` on a `List` and a `ScrollView`.
+- Pictures from the network are kept on the device as long as their server allows, shown without a connection, and decoded for their size on screen. `source` of an `Image` can follow a signal, and there is a `placeholder`. `clear_cache()` forgets pictures too.
+- `disappear` for elements that go away, and `animate_layout` for containers whose children glide to new places.
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
 - Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
 - The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.

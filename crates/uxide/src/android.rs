@@ -741,6 +741,10 @@ impl Platform for Android {
         act("clipboard", None, Some(text), 0.0);
     }
 
+    fn forget_pictures(&self) {
+        act("forgetPictures", None, None, 0.0);
+    }
+
     fn haptic(&self) {
         act("haptic", None, None, 0.0);
     }
@@ -874,12 +878,18 @@ fn apply_frame(view: &View, frame: &Frame) {
         selected.bind(move |selected| set(&target, "chosen", None, if selected { 1.0 } else { 0.0 }));
     }
     if let Some(appear) = frame.appear {
-        let motion = match appear {
-            Appear::Fade => "fade",
-            Appear::Rise => "rise",
-            Appear::Grow => "grow",
-        };
-        set(view, "appear", Some(motion), 0.0);
+        set(view, "appear", Some(motion_name(appear)), 0.0);
+    }
+    if let Some(disappear) = frame.disappear {
+        set(view, "disappear", Some(motion_name(disappear)), 0.0);
+    }
+}
+
+fn motion_name(motion: Appear) -> &'static str {
+    match motion {
+        Appear::Fade => "fade",
+        Appear::Rise => "rise",
+        Appear::Grow => "grow",
     }
 }
 
@@ -898,6 +908,7 @@ struct Surface<'a> {
     border_color: &'a Option<Prop<Color>>,
     shadow: f64,
     wrap: bool,
+    animate_layout: Option<f64>,
     on_click: &'a Option<Rc<dyn Fn()>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
@@ -919,6 +930,7 @@ macro_rules! container_of {
             borders: $element.border_edges(),
             shadow: $element.shadow,
             wrap: $element.wrap,
+            animate_layout: $element.animate_layout,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
             on_long_press: &$element.on_long_press,
@@ -980,6 +992,9 @@ fn container(settings: Surface) -> View {
     if settings.wrap {
         set(&native, "wrap", None, 1.0);
     }
+    if let Some(time) = settings.animate_layout {
+        set(&native, "glide", None, time);
+    }
     if settings.borders != Edges::default() {
         let Edges { top, bottom, start, end } = settings.borders;
         set(&native, "borders", Some(&format!("{start},{top},{end},{bottom}")), 0.0);
@@ -1026,6 +1041,7 @@ fn build_element(node: &Node) -> View {
             let (target, keyed) = (region.clone(), keyed.clone());
             let mut shown = KeyedRows::default();
             effect(move || {
+                act("places", Some(&target), None, 0.0);
                 keyed.update(
                     &mut shown,
                     build_view,
@@ -1058,6 +1074,7 @@ fn build_element(node: &Node) -> View {
                     return;
                 };
                 children_scope.replace(None);
+                act("places", Some(&target), None, 0.0);
                 clear(&target);
                 let ((), scope) = Scope::run(|| {
                     for node in &nodes {
@@ -1190,7 +1207,7 @@ fn build_element(node: &Node) -> View {
         }
         Node::Image(image) => {
             let native = create("image", None, 0.0);
-            bind_color(&native, "background", &Prop::Static(Color::Surface));
+            bind_color(&native, "background", &Prop::Static(image.placeholder.unwrap_or(Color::Surface)));
             if image.corner_radius > 0.0 {
                 set(&native, "corner", None, image.corner_radius);
             }
@@ -1206,9 +1223,14 @@ fn build_element(node: &Node) -> View {
                     listen(&native, event, on_event(move |_, _| handler()));
                 }
             }
-            if !image.source.is_empty() {
-                set(&native, "src", Some(&image.source), 0.0);
+            let target = native.clone();
+            // The size must be known by then, so it is set here already.
+            for (name, size) in [("width", image.frame.width), ("height", image.frame.height)] {
+                if let Some(size) = size {
+                    set(&native, name, None, size);
+                }
             }
+            image.source.bind(move |source| set(&target, "src", Some(&source), 0.0));
             native
         }
         Node::List(element) => list(element),

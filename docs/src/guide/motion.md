@@ -71,4 +71,31 @@ fn Menu() -> impl IntoView {
 
 `appear` says how an element comes on screen: `Appear::Fade`, `Appear::Rise` or `Appear::Grow`. It takes 250 milliseconds, or the time in `animate`.
 
-The platforms do the drawing, so a busy app does not make the motion stutter. It is left out for people who asked their system for less motion. Elements that go away, and changes of size or place in the layout, are not animated yet.
+`disappear` does the same for an element that an `if`, a `match` or a `for` takes away. Its space is free at once, and it can no longer be tapped.
+
+## Making room
+
+With `animate_layout` on a container its children glide to their new places, in that many milliseconds, when an `if` or a `for` in it changes:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Tasks(tasks: Signal<Vec<String>>) -> impl IntoView {
+    ux! {
+        View {
+            gap: 8, animate_layout: 250,
+            for task in tasks.get() {
+                key: task.clone(),
+                View { padding: 12, background: Color::Surface, appear: Appear::Fade, disappear: Appear::Fade, Text { "{task}" } }
+            }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Tasks { tasks: signal(vec!["Water the plants".to_string()]) } });
+# assert_eq!(app.texts(), ["Water the plants"]);
+```
+
+The rows need a [key](conditions.md#keys): without one, all of them are new. Only places are animated, not sizes, and the rows of a `List` are not.
+
+The platforms do the drawing, so a busy app does not make the motion stutter. It is left out for people who asked their system for less motion.

@@ -37,32 +37,37 @@ use objc2::{
 use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGBlendMode, CGLineCap, CGLineJoin};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
-    NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber,
-    NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
+    NSArray, NSAttributedString, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
+    NSHomeDirectory, NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter,
+    NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled,
+    NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask,
+    NSUserDefaults, NSValue,
 };
-use objc2_quartz_core::CACornerMask;
+use objc2_quartz_core::{
+    CABasicAnimation, CACornerMask, CAMediaTiming, CAMediaTimingFunction, kCAMediaTimingFunctionEaseInEaseOut,
+};
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSDirectionalEdgeInsets, NSFontAttributeName, NSForegroundColorAttributeName,
     NSIndexPathUIKitAdditions, NSLayoutConstraint, NSMutableParagraphStyle, NSObjectUIAccessibility,
-    NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment, UIAccessibilityContainerType,
-    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
-    UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
-    UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle,
-    UIControl, UIControlEvents, UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
-    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
-    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
-    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
-    UILayoutFittingCompressedSize, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer,
-    UIPasteboard, UIRefreshControl, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
-    UIStackViewDistribution, UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate,
-    UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource,
-    UITableViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
-    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
-    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
-    UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewAutoresizing, UIViewContentMode, UIViewController,
+    NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment, NSValueUIGeometryExtensions,
+    UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction,
+    UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController,
+    UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIContextualAction,
+    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIEvent, UIFont, UIFontDescriptor,
+    UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold,
+    UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer,
+    UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
+    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
+    UILabel, UILayoutConstraintAxis, UILayoutFittingCompressedSize, UILongPressGestureRecognizer,
+    UINavigationController, UIPanGestureRecognizer, UIPasteboard, UIRefreshControl, UIResponder, UIScreen,
+    UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
+    UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwipeActionsConfiguration, UISwitch,
+    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
+    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
+    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
+    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment, UIUserInterfaceStyle,
+    UIView, UIViewAnimationOptions, UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
@@ -1064,6 +1069,14 @@ impl Platform for Ios {
         unsafe { UIPasteboard::generalPasteboard().setString(Some(&text(value))) };
     }
 
+    fn forget_pictures(&self) {
+        // SAFETY: the cache is used on the main thread alone.
+        READY.with(|ready| unsafe { ready.removeAllObjects() });
+        if let Some(kept) = PICTURES.with(|session| session.configuration().URLCache()) {
+            kept.removeAllCachedResponses();
+        }
+    }
+
     fn haptic(&self) {
         // The replacement initializer needs a view; this one still works.
         #[allow(deprecated)]
@@ -1610,6 +1623,8 @@ struct BoxState {
     /// Whether the views are placed by such a row, this one or one around it,
     /// and not arranged by this stack.
     in_wrap: Cell<bool>,
+    /// How long children glide to a new place, in milliseconds.
+    glide: Cell<Option<f64>>,
 }
 
 /// A row that breaks into lines. UIStackView cannot do that, so the row holds
@@ -1708,6 +1723,17 @@ impl BoxStack {
                         .map(|(_, share)| *share);
                     visit(&child, share.unwrap_or(0.0));
                 }
+            }
+        }
+    }
+
+    /// Calls `visit` for every view on screen in the box, also for those in
+    /// an `if` or `for`.
+    fn each_view(&self, visit: &mut dyn FnMut(&UIView)) {
+        for view in self.contents() {
+            match view.downcast_ref::<BoxStack>() {
+                Some(region) if view.tag() == REGION => region.each_view(visit),
+                _ => visit(&view),
             }
         }
     }
@@ -1923,17 +1949,137 @@ impl BoxStack {
     }
 }
 
-/// Tells the box around an `if` or a `for` that its children are others now.
-fn share_space_around(region: &UIView) {
+/// The box around an `if` or a `for`.
+fn box_around(region: &UIView) -> Option<Retained<UIView>> {
     let mut around = region.superview();
     while let Some(view) = around {
         if view.tag() != REGION {
-            if let Some(parent) = view.downcast_ref::<BoxStack>() {
-                parent.share_space();
-            }
-            return;
+            return Some(view);
         }
         around = view.superview();
+    }
+    None
+}
+
+/// Where the children of the box around a region are before it changes, to let
+/// them glide from there.
+struct Places {
+    time: f64,
+    around: Retained<UIView>,
+    children: Vec<(Retained<UIView>, CGPoint)>,
+}
+
+/// Where a view is in the window, and not where an animation shows it.
+fn center_in_window(view: &UIView) -> CGPoint {
+    let layer = view.layer();
+    match view.superview() {
+        Some(parent) => parent.convertPoint_toView(layer.position(), None),
+        None => layer.position(),
+    }
+}
+
+impl Places {
+    fn before(region: &UIView) -> Option<Places> {
+        let around = box_around(region).filter(|around| around.window().is_some())?;
+        let container = around.downcast_ref::<BoxStack>()?;
+        let time = container.ivars().glide.get().filter(|_| !UIAccessibilityIsReduceMotionEnabled())?;
+        let mut children = Vec::new();
+        container.each_view(&mut |view| children.push((view.retain(), center_in_window(view))));
+        Some(Places { time, around: around.clone(), children })
+    }
+
+    /// The change is done: lets every child that is still there come from
+    /// where it was.
+    fn glide(self) {
+        // The new places are known only after a layout, from the top.
+        if let Some(window) = self.around.window() {
+            window.layoutIfNeeded();
+        }
+        for (view, before) in self.children.into_iter().filter(|(view, _)| view.window().is_some()) {
+            let now = center_in_window(&view);
+            let (x, y) = (before.x - now.x, before.y - now.y);
+            if x.abs() < 0.5 && y.abs() < 0.5 {
+                continue;
+            }
+            // Added to where the view is, so it leaves a transform alone.
+            let motion = CABasicAnimation::animationWithKeyPath(Some(&text("position")));
+            motion.setAdditive(true);
+            motion.setDuration(self.time / 1000.0);
+            // SAFETY: the position of a layer is a point; the name is one of
+            // Core Animation's.
+            unsafe {
+                motion.setFromValue(Some(&NSValue::valueWithCGPoint(CGPoint::new(x, y))));
+                motion.setToValue(Some(&NSValue::valueWithCGPoint(CGPoint::new(0.0, 0.0))));
+                motion.setTimingFunction(Some(&CAMediaTimingFunction::functionWithName(
+                    kCAMediaTimingFunctionEaseInEaseOut,
+                )));
+            }
+            view.layer().addAnimation_forKey(&motion, None);
+        }
+    }
+}
+
+thread_local! {
+    /// How the views with `disappear` go, and in what time.
+    static LEAVING: RefCell<Vec<(Weak<UIView>, Appear, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Takes a view away. One with `disappear` leaves a picture of itself in its
+/// place that goes slowly; the space is free at once.
+fn take_away(view: &UIView) {
+    if let Some(region) = view.downcast_ref::<BoxStack>()
+        && view.tag() == REGION
+    {
+        // A row of a `for`: what is in it goes by itself.
+        let mut children = Vec::new();
+        region.each_view(&mut |child| children.push(child.retain()));
+        children.iter().for_each(|child| take_away(child));
+        return view.removeFromSuperview();
+    }
+    let leaving = LEAVING.with_borrow_mut(|leaving| {
+        leaving.retain(|(known, ..)| known.load().is_some());
+        let index = leaving.iter().position(|(known, ..)| known.load().is_some_and(|known| *known == *view))?;
+        Some(leaving.swap_remove(index))
+    });
+    let space = box_around(view).filter(|space| space.window().is_some());
+    if let (Some((_, motion, time)), Some(space)) = (leaving, space)
+        && !UIAccessibilityIsReduceMotionEnabled()
+        && let Some(ghost) = view.snapshotViewAfterScreenUpdates(false)
+    {
+        let mtm = view.mtm();
+        ghost.setFrame(view.convertRect_toView(view.bounds(), Some(&space)));
+        ghost.setTag(EDGE);
+        ghost.setUserInteractionEnabled(false);
+        space.addSubview(&ghost);
+        let going = ghost.clone();
+        let change = RcBlock::new(move || going.after_leaving(motion));
+        let gone = RcBlock::new(move |_done: Bool| ghost.removeFromSuperview());
+        UIView::animateWithDuration_animations_completion(time / 1000.0, &change, Some(&gone), mtm);
+    }
+    view.removeFromSuperview();
+}
+
+/// The look of a view at the end of its way out.
+trait Leaves {
+    fn after_leaving(&self, motion: Appear);
+}
+
+impl Leaves for UIView {
+    fn after_leaving(&self, motion: Appear) {
+        let look = Look::default();
+        look.opacity.set(0.0);
+        look.y.set(if motion == Appear::Rise { 16.0 } else { 0.0 });
+        look.scale.set(if motion == Appear::Grow { 0.9 } else { 1.0 });
+        look.apply(self);
+    }
+}
+
+/// Tells the box around an `if` or a `for` that its children are others now.
+fn share_space_around(region: &UIView) {
+    if let Some(around) = box_around(region)
+        && let Some(parent) = around.downcast_ref::<BoxStack>()
+    {
+        parent.share_space();
     }
 }
 
@@ -2157,7 +2303,13 @@ fn apply_frame(view: &UIView, frame: &Frame) {
         }
     }
     shown.set(true);
-    if let Some(appear) = frame.appear {
+    if let Some(disappear) = frame.disappear {
+        let time = frame.animate.unwrap_or(APPEAR_TIME);
+        LEAVING.with_borrow_mut(|leaving| leaving.push((Weak::from_retained(&view.retain()), disappear, time)));
+    }
+    // A picture appears when it is loaded.
+    let is_picture = view.downcast_ref::<UIImageView>().is_some();
+    if let Some(appear) = frame.appear.filter(|_| !is_picture) {
         let before = Look::default();
         before.opacity.set(0.0);
         before.x.set(look.x.get());
@@ -2336,6 +2488,7 @@ macro_rules! decorate {
                 on_long_press: &$element.on_long_press,
                 on_drag: &$element.on_drag,
                 animate: $element.frame.animate,
+                animate_layout: $element.animate_layout,
             },
             $mtm,
         )
@@ -2354,6 +2507,7 @@ struct Looks<'a> {
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     animate: Option<f64>,
+    animate_layout: Option<f64>,
 }
 
 fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
@@ -2367,7 +2521,11 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
         on_long_press: held,
         on_drag: dragged,
         animate,
+        animate_layout,
     } = looks;
+    if let Some(stack) = view.downcast_ref::<BoxStack>() {
+        stack.ivars().glide.set(animate_layout);
+    }
     if let Some(background) = background {
         let target = view.retain();
         let shown = Cell::new(false);
@@ -2454,6 +2612,216 @@ fn single_borders(view: &UIView, borders: Edges, color: &Prop<Color>, mtm: MainT
     }
 }
 
+// ---------------------------------------------------------------------------
+// Pictures
+// ---------------------------------------------------------------------------
+
+thread_local! {
+    /// Loads pictures, and keeps them on the device as their servers allow.
+    static PICTURES: Retained<NSURLSession> = {
+        const IN_MEMORY: usize = 32 << 20;
+        const ON_DISK: usize = 512 << 20;
+        let settings = NSURLSessionConfiguration::defaultSessionConfiguration();
+        let folder = NSURL::fileURLWithPath(&text(&format!("{}/Library/Caches/uxide-pictures", NSHomeDirectory())));
+        let cache = NSURLCache::initWithMemoryCapacity_diskCapacity_directoryURL(
+            NSURLCache::alloc(),
+            IN_MEMORY,
+            ON_DISK,
+            Some(&folder),
+        );
+        settings.setURLCache(Some(&cache));
+        // Several pictures are decoded at once.
+        let queue = NSOperationQueue::new();
+        queue.setMaxConcurrentOperationCount(4);
+        // SAFETY: there is no delegate, and handlers may run on any thread.
+        unsafe { NSURLSession::sessionWithConfiguration_delegate_delegateQueue(&settings, None, Some(&queue)) }
+    };
+    /// Pictures that are ready to be shown, by address and size.
+    static READY: Retained<NSCache<NSString, UIImage>> = {
+        // SAFETY: the cache is used on the main thread alone, with the types above.
+        unsafe {
+            let ready = NSCache::new();
+            ready.setTotalCostLimit(128 << 20);
+            ready
+        }
+    };
+}
+
+/// What an `Image` shows now, and what it waits for.
+struct Picture {
+    view: Retained<UIImageView>,
+    /// The size it was given, 0 where the layout decides.
+    size: CGSize,
+    headers: Vec<(String, String)>,
+    /// How long a loaded picture takes to appear, in milliseconds.
+    fade: Option<f64>,
+    on_load: Option<Rc<dyn Fn()>>,
+    on_error: Option<Rc<dyn Fn()>>,
+    wanted: RefCell<String>,
+    loading: RefCell<Option<Retained<NSURLSessionDataTask>>>,
+}
+
+impl Drop for Picture {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+impl Picture {
+    /// Makes room for pictures that are still wanted.
+    fn stop(&self) {
+        if let Some(task) = self.loading.take() {
+            task.cancel();
+        }
+    }
+
+    fn show(self: &Rc<Self>, source: String) {
+        self.stop();
+        self.wanted.replace(source.clone());
+        if !source.contains("://") {
+            let picture = (!source.is_empty()).then(|| UIImage::imageNamed(&text(&source))).flatten();
+            return self.view.setImage(picture.as_deref());
+        }
+        let target = self.pixels();
+        let key = text(&format!("{}x{} {source}", target.width, target.height));
+        // SAFETY: the cache is used on the main thread alone.
+        let known = READY.with(|ready| unsafe { ready.objectForKey(&key) });
+        if let Some(picture) = known {
+            self.view.setImage(Some(&picture));
+            if let Some(handler) = self.on_load.clone() {
+                // As if it was loaded: later, and not while the element is built.
+                crate::after(0, move || handler());
+            }
+            return;
+        }
+        self.view.setImage(None);
+        // Does not keep the element: without it nobody waits for the picture.
+        let own = Rc::downgrade(self);
+        let task = load_picture(
+            &source.clone(),
+            &self.headers,
+            target,
+            NSURLRequestCachePolicy::UseProtocolCachePolicy,
+            move |picture| {
+                if let Some(picture) = &picture {
+                    // SAFETY: a loaded picture does not change; the cache is
+                    // used on the main thread alone.
+                    READY.with(|ready| unsafe {
+                        let CGSize { width, height } = picture.size();
+                        ready.setObject_forKey_cost(picture, &key, (width * height * 4.0) as usize);
+                    });
+                }
+                // Another picture may be wanted by now.
+                if let Some(own) = own.upgrade()
+                    && *own.wanted.borrow() == source
+                {
+                    own.loaded(picture.as_deref());
+                }
+            },
+        );
+        self.loading.replace(task);
+    }
+
+    fn loaded(&self, picture: Option<&UIImage>) {
+        match (self.fade, picture) {
+            (Some(time), Some(new)) if !UIAccessibilityIsReduceMotionEnabled() => {
+                // Fades in over the placeholder, which stays.
+                let (view, new) = (self.view.clone(), new.retain());
+                let change = RcBlock::new(move || view.setImage(Some(&new)));
+                UIView::transitionWithView_duration_options_animations_completion(
+                    &self.view,
+                    time / 1000.0,
+                    UIViewAnimationOptions::TransitionCrossDissolve | UIViewAnimationOptions::AllowUserInteraction,
+                    Some(&change),
+                    None,
+                );
+            }
+            _ => self.view.setImage(picture),
+        }
+        if let Some(handler) = if picture.is_some() { &self.on_load } else { &self.on_error } {
+            handler();
+        }
+    }
+
+    /// The size on screen in pixels; that of the screen while it is unknown.
+    fn pixels(&self) -> CGSize {
+        // SAFETY: this is the main thread, where the traits belong.
+        let scale = unsafe { self.view.traitCollection().displayScale() }.max(1.0);
+        let (now, window) = (self.view.bounds().size, untrack(crate::window_size));
+        let pick = |given: f64, now: f64, window: f64| {
+            (if given > 0.0 {
+                given
+            } else if now > 0.0 {
+                now
+            } else {
+                window
+            } * scale)
+                .ceil()
+        };
+        CGSize::new(pick(self.size.width, now.width, window.width), pick(self.size.height, now.height, window.height))
+    }
+}
+
+/// Loads a picture and decodes it for a size, away from the main thread.
+/// Without a connection the one from the last time will do.
+fn load_picture(
+    source: &str,
+    headers: &[(String, String)],
+    target: CGSize,
+    policy: NSURLRequestCachePolicy,
+    done: impl Fn(Option<Retained<UIImage>>) + 'static,
+) -> Option<Retained<NSURLSessionDataTask>> {
+    let Some(address) = NSURL::URLWithString(&text(source)) else {
+        done(None);
+        return None;
+    };
+    let request = NSMutableURLRequest::requestWithURL(&address);
+    request.setCachePolicy(policy);
+    for (name, value) in headers {
+        request.setValue_forHTTPHeaderField(Some(&text(value)), &text(name));
+    }
+    let (source, headers) = (source.to_string(), headers.to_vec());
+    let done = Cell::new(Some(done));
+    let handler = RcBlock::new(move |data: *mut NSData, response: *mut NSURLResponse, error: *mut NSError| {
+        // SAFETY: the pointers are valid or null for the duration of the call.
+        let (data, response, error) = unsafe { (data.as_ref(), response.as_ref(), error.as_ref()) };
+        let failed = error.is_some();
+        let is_cancelled = error.is_some_and(|error| error.code() == NSURLErrorCancelled);
+        let status = response
+            .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
+            .map_or(200, |response| response.statusCode());
+        let picture = data.filter(|_| !failed && status < 400).and_then(UIImage::imageWithData).map(|picture| {
+            // SAFETY: nobody else has this picture yet.
+            let CGSize { width, height } = unsafe { picture.size() };
+            // As large as needed to cover the target.
+            let part = (target.width / width).max(target.height / height).min(1.0);
+            let smaller = CGSize::new((width * part).ceil(), (height * part).ceil());
+            picture.imageByPreparingThumbnailOfSize(smaller).unwrap_or(picture)
+        });
+        let retry = failed && !is_cancelled && policy != NSURLRequestCachePolicy::ReturnCacheDataDontLoad;
+        let answer = Cell::new(Some((done.take(), picture)));
+        let (source, headers) = (source.clone(), headers.clone());
+        let deliver = RcBlock::new(move || {
+            let Some((Some(done), picture)) = answer.take() else {
+                return;
+            };
+            if is_cancelled {
+                // Nobody waits for it.
+            } else if retry {
+                load_picture(&source, &headers, target, NSURLRequestCachePolicy::ReturnCacheDataDontLoad, done);
+            } else {
+                guard(|| done(picture));
+            }
+        });
+        // SAFETY: `deliver` is a valid block; the queue copies it.
+        unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&deliver) };
+    });
+    // SAFETY: `handler` is a valid block with the signature the session expects.
+    let task = PICTURES.with(|session| unsafe { session.dataTaskWithRequest_completionHandler(&request, &handler) });
+    task.resume();
+    Some(task)
+}
+
 /// Shows `content` in a label, with a line height if one is set.
 fn set_label_text(label: &UILabel, content: &str, line_height: Option<f64>) {
     let Some(line_height) = line_height else {
@@ -2525,11 +2893,12 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
+                let places = Places::before(&target);
+                for old in target.contents() {
+                    take_away(&old);
+                }
                 children_scope.replace(None);
                 target.ivars().growers.borrow_mut().clear();
-                for old in target.contents() {
-                    old.removeFromSuperview();
-                }
                 let ((), scope) = Scope::run(|| {
                     for node in &nodes {
                         let view = build(node, mtm);
@@ -2546,6 +2915,9 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 children_scope.replace(Some((scope, state)));
                 target.setHidden(nodes.is_empty());
                 share_space_around(&target);
+                if let Some(places) = places {
+                    places.glide();
+                }
             });
             boxed(region)
         }
@@ -2606,10 +2978,11 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let (target, keyed) = (region.clone(), keyed.clone());
             let mut shown = KeyedRows::default();
             effect(move || {
+                let places = Places::before(&target);
                 keyed.update(
                     &mut shown,
                     |node| build(node, mtm),
-                    |row: &Retained<UIView>| row.removeFromSuperview(),
+                    |row: &Retained<UIView>| take_away(row),
                     |row, position| {
                         if !target.wraps() {
                             target.removeArrangedSubview(row);
@@ -2620,6 +2993,9 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 );
                 target.setHidden(shown.is_empty());
                 share_space_around(&target);
+                if let Some(places) = places {
+                    places.glide();
+                }
             });
             boxed(region)
         }
@@ -2815,30 +3191,25 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 native.setAccessibilityLabel(Some(&text(&image.alt)), mtm);
             }
             let background = native.clone();
-            bind_color(&Prop::Static(Color::Surface), move |color| background.setBackgroundColor(Some(color)));
+            let color = image.placeholder.unwrap_or(Color::Surface);
+            bind_color(&Prop::Static(color), move |color| background.setBackgroundColor(Some(color)));
             if image.corner_radius > 0.0 {
                 native.layer().setCornerRadius(image.corner_radius);
             }
-            if image.source.contains("://") {
-                let (target, on_load, on_error) = (native.clone(), image.on_load.clone(), image.on_error.clone());
-                let mut request = Request::get(image.source.clone());
-                request.headers = image.headers.clone();
-                Ios { mtm }.http(
-                    request,
-                    Box::new(move |result| {
-                        let picture = result
-                            .ok()
-                            .filter(|response| response.status < 400)
-                            .and_then(|response| UIImage::imageWithData(&NSData::with_bytes(&response.body)));
-                        target.setImage(picture.as_deref());
-                        if let Some(handler) = if picture.is_some() { on_load } else { on_error } {
-                            handler();
-                        }
-                    }),
-                );
-            } else if !image.source.is_empty() {
-                native.setImage(UIImage::imageNamed(&text(&image.source)).as_deref());
-            }
+            let picture = Rc::new(Picture {
+                view: native.clone(),
+                size: CGSize::new(image.frame.width.unwrap_or(0.0), image.frame.height.unwrap_or(0.0)),
+                headers: image.headers.clone(),
+                fade: image.frame.appear.map(|_| image.frame.animate.unwrap_or(APPEAR_TIME)),
+                on_load: image.on_load.clone(),
+                on_error: image.on_error.clone(),
+                wanted: RefCell::new(String::new()),
+                loading: RefCell::new(None),
+            });
+            // An address that never changes does not keep it.
+            let kept = picture.clone();
+            on_cleanup(move || drop(kept));
+            image.source.bind(move |source| picture.show(source));
             Retained::into_super(native)
         }
         Node::List(element) => list(element, mtm),

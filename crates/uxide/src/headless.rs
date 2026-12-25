@@ -91,7 +91,7 @@ enum Mounted {
     },
     Switch(Option<Signal<bool>>),
     Image {
-        source: String,
+        source: Bound<String>,
         alt: String,
     },
     /// A recycling list, mounted as a few reusable rows.
@@ -740,7 +740,7 @@ impl Headless {
                     let mut inside = Vec::new();
                     node.visit(&mut |node| match node {
                         Mounted::Icon(path) => inside.push(format!("Icon {path}")),
-                        Mounted::Image { source, .. } => inside.push(format!("Image {source}")),
+                        Mounted::Image { source, .. } => inside.push(format!("Image {}", source.get())),
                         _ => {}
                     });
                     unnamed.push(format!(
@@ -838,7 +838,7 @@ impl Headless {
         let mut sources = Vec::new();
         self.visit(&mut |node| {
             if let Mounted::Image { source, .. } = node {
-                sources.push(source.clone());
+                sources.push(source.get());
             }
         });
         sources
@@ -1237,7 +1237,7 @@ fn mount_element(node: &Node) -> Mounted {
             });
             Mounted::Rows(rows)
         }
-        Node::Image(image) => Mounted::Image { source: image.source.clone(), alt: image.alt.clone() },
+        Node::Image(image) => Mounted::Image { source: Bound::new(&image.source), alt: image.alt.clone() },
         Node::Spinner(_) => Mounted::Other,
         Node::Native(native) => {
             Mounted::Native { name: native.name.clone(), data: native.data.as_ref().map(Bound::new) }

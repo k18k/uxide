@@ -8,7 +8,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -44,7 +43,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
@@ -213,10 +211,7 @@ object Bridge {
             }
             "switch" -> Switch(context)
             "spinner" -> ProgressBar(context).apply { isIndeterminate = true }
-            "image" -> ImageView(context).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                clipToOutline = true
-            }
+            "image" -> PictureView(context)
             "icon" -> IconView(context)
             "canvas" -> CanvasView(context)
             "list" -> RowsView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
@@ -259,7 +254,9 @@ object Bridge {
     @JvmStatic
     fun clear(parent: View) {
         val holder = holder(parent) as BoxView
-        for (index in 0 until holder.childCount) release(holder.getChildAt(index))
+        val children = (0 until holder.childCount).map { holder.getChildAt(it) }
+        children.forEach(::release)
+        children.forEach(Motion::takeAway)
         holder.removeAllViews()
     }
 
@@ -358,11 +355,20 @@ object Bridge {
             "scale" -> { note.scale = number.toFloat(); move(view, note) }
             "rotate" -> { note.turn = number.toFloat(); move(view, note) }
             "animate" -> note.animate = number.toLong()
-            "appear" -> appear(view, note, text ?: "")
+            "glide" -> {
+                note.glide = number.toLong()
+                // Children glide outside of the `if` or `for` they are in.
+                (view as? BoxView)?.clipChildren = false
+                (view as? BoxView)?.clipToPadding = false
+            }
+            "disappear" -> note.disappear = text
+            // A picture appears when it is loaded.
+            "appear" -> if (view is PictureView) view.fades = true else appear(view, note, text ?: "")
 
             // Images and icons
-            "headers" -> note.headers = text
-            "src" -> loadImage(view as ImageView, text ?: "", note.headers)
+            "headers" -> (view as PictureView).headers = text.orEmpty().lines().filter { ": " in it }
+                .map { it.substringBefore(": ") to it.substringAfter(": ") }
+            "src" -> (view as PictureView).show(text ?: "")
             "alt" -> view.contentDescription = text
             "label" -> {
                 note.label = text
@@ -501,33 +507,6 @@ object Bridge {
         view.clipToOutline = note.corners.any { it > 0 }
     }
 
-    private fun loadImage(view: ImageView, source: String, headers: String?) {
-        val note = note(view)
-        if (!source.contains("://")) {
-            // A name: a drawable bundled with the app.
-            val id = view.resources.getIdentifier(source, "drawable", view.context.packageName)
-            if (id != 0) view.setImageResource(id)
-            return
-        }
-        Thread {
-            try {
-                // Files the user picked have an address too: file://...
-                val connection = URL(source).openConnection()
-                headers?.lineSequence()?.forEach { line ->
-                    val split = line.indexOf(": ")
-                    if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
-                }
-                val bitmap = connection.getInputStream().use { BitmapFactory.decodeStream(it) }
-                main.post {
-                    view.setImageBitmap(bitmap)
-                    nativeEvent(if (bitmap != null) note.loadId else note.errorId, null, 0.0)
-                }
-            } catch (_: Throwable) {
-                main.post { nativeEvent(note.errorId, null, 0.0) }
-            }
-        }.start()
-    }
-
     // --- Events ---------------------------------------------------------
 
     @JvmStatic
@@ -581,8 +560,8 @@ object Bridge {
             "value" -> note(view).valueId = id
             "size" -> (view as CanvasView).sizeId = id
             "hold" -> (view as CanvasView).holdId = id
-            "imageLoad" -> note(view).loadId = id
-            "imageError" -> note(view).errorId = id
+            "imageLoad" -> (view as PictureView).loadId = id
+            "imageError" -> (view as PictureView).errorId = id
             "tab" -> (view as TabsView).onSelect = { position -> nativeEvent(id, null, position.toDouble()) }
         }
     }
@@ -667,6 +646,8 @@ object Bridge {
                 view.requestFocus()
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
             }, 250)
+            "forgetPictures" -> Pictures.forget()
+            "places" -> Motion.before(view!!)
             "relayout" -> (view as? BoxView)?.refit()
             "refreshed" -> when (view) {
                 is Scroller -> view.refresh?.stop()
@@ -675,7 +656,7 @@ object Bridge {
             "position" -> (view as BoxView).nextPosition = number.toInt()
             "remove" -> {
                 release(view!!)
-                (view.parent as? ViewGroup)?.removeView(view)
+                Motion.takeAway(view)
             }
             "activeStack" -> activeStack = view?.let { stackIn(it) }
             "removed" -> note(view!!).removedId = number.toLong()
@@ -698,6 +679,7 @@ object Bridge {
         Thread {
             try {
                 val connection = URL(url).openConnection() as HttpURLConnection
+                connection.useCaches = false
                 connection.requestMethod = method
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 30_000
@@ -814,14 +796,16 @@ internal class Note {
         corners.fill(below.toFloat(), 4, 8)
     }
 
-    var loadId = 0L
-    var errorId = 0L
     var opacity = 1f
     var offsetX = 0f
     var offsetY = 0f
     var scale = 1f
     var turn = 0f
     var animate = 0L
+    /** How long the children of a box glide to a new place. */
+    var glide = 0L
+    /** How the view goes, if not at once. */
+    var disappear: String? = null
     var backgroundChange: android.animation.Animator? = null
     /** The widths of the lines at the start, the top, the end and the bottom. */
     var borders = listOf(0, 0, 0, 0)
@@ -829,7 +813,6 @@ internal class Note {
     var grow = 0f
     var width: Int? = null
     var height: Int? = null
-    var headers: String? = null
     var family: String? = null
     var weight = 400
     var count = 0
@@ -911,6 +894,7 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
         }
         if (child is BoxView && child.region) {
             child.orientation = orientation
+            child.clipChildren = clipChildren
             child.gap = gap
             child.align = align
         }
@@ -1017,19 +1001,20 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     /** Whether this is the body of an `if` or `for` in a box that breaks into lines, which places its views. */
     private fun isInLines(): Boolean = region && (parent as? BoxView)?.let { it.wraps || it.isInLines() } == true
 
-    private fun collect(into: MutableList<Item>) {
+    /** Every child on screen, also those in an `if` or `for`. */
+    fun eachView(visit: (View) -> Unit) {
         for (index in 0 until childCount) {
             val child = getChildAt(index)
             when {
                 child.visibility == GONE || child is Space -> {}
-                child is BoxView && child.region -> child.collect(into)
-                else -> into += Item(child)
+                child is BoxView && child.region -> child.eachView(visit)
+                else -> visit(child)
             }
         }
     }
 
     private fun measureLines(widthSpec: Int, heightSpec: Int) {
-        items = ArrayList<Item>().also { collect(it) }
+        items = ArrayList<Item>().also { found -> eachView { found += Item(it) } }
         val isOpen = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
         val space = if (isOpen) Int.MAX_VALUE / 2 else MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
         val widest = MeasureSpec.makeMeasureSpec(space, if (isOpen) MeasureSpec.UNSPECIFIED else MeasureSpec.AT_MOST)

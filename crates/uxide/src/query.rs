@@ -323,8 +323,9 @@ pub(crate) fn forget_for_new_code() {
     drop(old);
 }
 
-/// Forgets everything cached, for example after signing out.
+/// Forgets everything cached, also pictures, for example after signing out.
 pub fn clear_cache() {
+    crate::platform::platform().forget_pictures();
     let versions: Vec<_> = CACHE.with_borrow_mut(|cache| {
         cache
             .values_mut()

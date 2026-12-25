@@ -14,7 +14,7 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
 | `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
-| `appear` | `Appear::Fade`, `Rise`, `Grow` | |
+| `appear`, `disappear` | `Appear::Fade`, `Rise`, `Grow` | |
 | `label` | What [a screen reader](../guide/accessibility.md) says for the element | yes |
 | `selected` | `bool`; tells a screen reader that this is the chosen one | yes |
 
@@ -27,6 +27,7 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `padding`, `gap` | Points | |
 | `padding_x`, `padding_y` | Points at the start and end, and above and below; win over `padding` | |
 | `padding_top`, `padding_bottom`, `padding_start`, `padding_end` | Points on one side; win over the others | |
+| `animate_layout` | Milliseconds in which children [glide to a new place](../guide/motion.md#making-room) | |
 | `wrap` | `true`: children of a `Row` that do not fit go on in another line. They keep their size, so `grow` means nothing there | |
 | `align` | `Align::Start`, `Center`, `End`, `Stretch` (default): across the direction | |
 | `justify` | `Justify::Start`, `Center`, `End`, `SpaceBetween`: along the direction | |
@@ -88,7 +89,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 
 | Property | Value |
 |---|---|
-| `source` | The address of the picture |
+| `source` | The address of the picture; can follow a signal |
+| `placeholder` | `Color` until the picture is there; the surface color by default |
 | `corner_radius` | Points |
 | `alt` | `String`: what the picture shows, for screen readers |
 | `on_load`, `on_error` | Handlers: the picture is there, or could not be loaded |

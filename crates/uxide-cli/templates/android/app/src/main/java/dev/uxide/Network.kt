@@ -279,6 +279,8 @@ class Transfers {
         Thread {
             val answer = try {
                 connection.requestMethod = call.string("method")
+                // The cache is for pictures.
+                connection.useCaches = false
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 60_000
                 val headers = call.arguments.getJSONArray("headers")

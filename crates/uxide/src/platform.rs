@@ -124,6 +124,9 @@ pub type BuildScreen = Box<dyn FnOnce() -> Node>;
 
 /// The services a backend provides.
 pub trait Platform {
+    /// Forgets the pictures that were loaded, also those kept on the device.
+    fn forget_pictures(&self) {}
+
     /// Shows a new screen on top of the current stack.
     fn push(&self, title: String, build: BuildScreen);
     /// Goes back one screen.

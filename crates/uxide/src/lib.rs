@@ -1829,6 +1829,22 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_follows_a_signal() {
+        let app = Headless::mount(|| {
+            let number = signal(1);
+            ux! {
+                View {
+                    Image { source: move || format!("https://example.com/{}.jpg", number.get()), placeholder: Color::Surface }
+                    Button { on_click: move || number.set(2), "Next" }
+                }
+            }
+        });
+        assert_eq!(app.images(), ["https://example.com/1.jpg"]);
+        app.click("Next");
+        assert_eq!(app.images(), ["https://example.com/2.jpg"]);
+    }
+
+    #[test]
     fn a_control_without_a_name_is_found() {
         let app = Headless::mount(|| {
             #[allow(deprecated)] // This is what the test is about.

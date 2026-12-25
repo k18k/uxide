@@ -133,4 +133,21 @@ let icon = ux! { Icon { path: icons::HEART, size: 24, color: Color::Danger } };
 let line = ux! { Icon { path: "M4 12h16", stroke: 1.5 } };
 ```
 
+Pictures from the network stay on the device for as long as their server allows with `Cache-Control`, and are shown from there when there is no connection. On iOS and Android they are decoded for the size on screen, so a list of photos from a camera does not fill the memory. `placeholder` is the color until the picture is there, and with `appear: Appear::Fade` it fades in. `source` can follow a signal, as the rows of a `List` need:
+
+```rust
+use uxide::prelude::*;
+
+let list = ux! {
+    List {
+        count: 300,
+        row: move |index| ux! {
+            Image { source: move || format!("https://example.com/{}.jpg", index.get()), width: 56, height: 56 }
+        },
+    }
+};
+```
+
+`uxide::clear_cache()` forgets the pictures on iOS and Android too. In a browser they are in the browser's own cache.
+
 Icon sets like [Lucide](https://lucide.dev) work: copy the `d` attribute of the `<path>`.

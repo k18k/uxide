@@ -22,7 +22,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 | Native modules, with a fallback where a platform has none | done |
 | Secrets, photos, files, notifications, the app in the background | done; no push messages |
 | Readable errors and an inspector for signals | done; the inspector does not show the element tree |
-| Keys in `for`, layers, animations, failed images | done; nothing animates when it goes away |
+| Keys in `for`, layers, animations, failed images | done |
 | One real app on physical phones and in both stores | missing |
 
 ## Not planned
@@ -56,7 +56,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts. No gradients and no pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
-- [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`. No cache of its own.
+- [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. No animated pictures.
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
@@ -70,7 +70,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, light and dark, switched live
 - [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS. No `max_width` for a single element.
-- [~] Animations: opacity, offset, scale, rotation and background, and three ways to appear. Nothing animates when it goes away or when the layout changes.
+- [~] Animations: opacity, offset, scale, rotation and background, three ways to appear and to go away, and children that glide to a new place. Sizes, the rows of a `List` and screens have no animation of your own.
 
 ### Navigation
 

@@ -119,7 +119,10 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-wheel { transition: margin-top .15s, opacity .15s; }
 .uxide-swiped { position: relative; overflow: hidden; touch-action: pan-y; }
 .uxide-swiping { background: var(--danger); }
-.uxide-swiping > :first-child { background: var(--background); }
+.uxide-swiping > :first-child { position: relative; z-index: 1; background: var(--background);
+  box-shadow: 0 0 0 16px var(--background); }
+.uxide-swiping > .uxide-swipe { opacity: 1; }
+.uxide-ghost { position: absolute; margin: 0; pointer-events: none; }
 .uxide-swipe { position: absolute; inset-block: 0; inset-inline-end: 0; padding: 0 16px; border: 0; font: inherit;
   color: #fff; background: var(--danger); opacity: 0; }
 .uxide-swipe:focus-visible { opacity: 1; }
@@ -781,13 +784,132 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
         });
     }
     if let Some(appear) = frame.appear {
-        let motion = match appear {
-            Appear::Fade => "uxide-fade",
-            Appear::Rise => "uxide-rise",
-            Appear::Grow => "uxide-grow",
-        };
-        style(element, "animation", &format!("{motion} {}ms ease-out", frame.animate.unwrap_or(APPEAR_TIME)));
+        // A picture appears when it is loaded.
+        if element.tag_name() != "IMG" {
+            let time = frame.animate.unwrap_or(APPEAR_TIME);
+            style(element, "animation", &format!("{} {time}ms ease-out", motion_name(appear)));
+        }
     }
+    if let Some(disappear) = frame.disappear {
+        let time = frame.animate.unwrap_or(APPEAR_TIME);
+        let _ = element
+            .set_attribute("data-leaves", &format!("{} {time}ms ease-in reverse forwards", motion_name(disappear)));
+    }
+}
+
+fn motion_name(motion: Appear) -> &'static str {
+    match motion {
+        Appear::Fade => "uxide-fade",
+        Appear::Rise => "uxide-rise",
+        Appear::Grow => "uxide-grow",
+    }
+}
+
+fn wants_less_motion() -> bool {
+    let query =
+        web_sys::window().and_then(|window| window.match_media("(prefers-reduced-motion: reduce)").ok().flatten());
+    query.is_some_and(|query| query.matches())
+}
+
+/// The container an `if` or `for` is in, whose layout its children take part in.
+fn around(region: &Element) -> Option<Element> {
+    let mut parent = region.parent_element();
+    while let Some(element) = parent {
+        if element.class_name() != "uxide-region" {
+            return Some(element);
+        }
+        parent = element.parent_element();
+    }
+    None
+}
+
+/// Every child of a container, also those in an `if` or `for`.
+fn placed(parent: &Element, into: &mut Vec<Element>) {
+    let children = parent.children();
+    for child in (0..children.length()).filter_map(|index| children.item(index)) {
+        if child.class_name() == "uxide-region" { placed(&child, into) } else { into.push(child) }
+    }
+}
+
+/// Where the children of the container around a region are before it changes,
+/// to let them glide from there.
+struct Places {
+    time: f64,
+    children: Vec<(Element, f64, f64)>,
+}
+
+impl Places {
+    fn before(region: &Element) -> Option<Places> {
+        let container = around(region)?;
+        let time: f64 = container.get_attribute("data-glide")?.parse().ok()?;
+        let mut children = Vec::new();
+        placed(&container, &mut children);
+        let find = |child: Element| {
+            let area = child.get_bounding_client_rect();
+            (child, area.left(), area.top())
+        };
+        (!wants_less_motion()).then(|| Places { time, children: children.into_iter().map(find).collect() })
+    }
+
+    /// The change is done: lets every child that is still there come from
+    /// where it was.
+    fn glide(self) {
+        for (child, left, top) in self.children.into_iter().filter(|(child, ..)| child.is_connected()) {
+            let now = child.get_bounding_client_rect();
+            let (x, y) = (left - now.left(), top - now.top());
+            if x.abs() < 0.5 && y.abs() < 0.5 {
+                continue;
+            }
+            // `add` leaves a transform of the element's own alone.
+            let steps = format!(
+                r#"[[{{"transform":"translate({x}px,{y}px)"}},{{"transform":"translate(0,0)"}}],
+                    {{"duration":{},"easing":"ease-in-out","composite":"add"}}]"#,
+                self.time
+            );
+            if let (Ok(steps), Ok(animate)) =
+                (js_sys::JSON::parse(&steps), property(&child, "animate").dyn_into::<js_sys::Function>())
+            {
+                let _ = animate.apply(&child, steps.unchecked_ref());
+            }
+        }
+    }
+}
+
+/// Takes an element away. One with `disappear` leaves a copy in its place
+/// that goes slowly; the space is free at once.
+fn take_away(element: &Element) {
+    if element.class_name() == "uxide-region" {
+        // A row of a `for`: what is in it goes by itself.
+        let mut children = Vec::new();
+        placed(element, &mut children);
+        children.iter().for_each(take_away);
+        return element.remove();
+    }
+    let leaves = element.get_attribute("data-leaves").filter(|_| element.is_connected() && !wants_less_motion());
+    if let (Some(motion), Some(body)) = (leaves, document().body()) {
+        let area = element.get_bounding_client_rect();
+        if let Ok(ghost) = element.clone_node_with_deep(true).map(|copy| copy.unchecked_into::<HtmlElement>()) {
+            let _ = ghost.class_list().add_1("uxide-ghost");
+            // Screen readers know that it is gone.
+            let _ = ghost.set_attribute("aria-hidden", "true");
+            style(&ghost, "left", &pixels(area.left()));
+            style(&ghost, "top", &pixels(area.top()));
+            style(&ghost, "width", &pixels(area.width()));
+            style(&ghost, "height", &pixels(area.height()));
+            style(&ghost, "animation", &motion);
+            let _ = body.append_child(&ghost);
+            let gone = ghost.clone();
+            let done = Closure::once_into_js(move || gone.remove());
+            // Not at the end of the animation: in a tab in the background that
+            // never comes.
+            let time = motion.split_whitespace().nth(1).and_then(|time| time.strip_suffix("ms")?.parse::<f64>().ok());
+            if let Some(window) = web_sys::window() {
+                let time = time.unwrap_or(APPEAR_TIME) as i32;
+                let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(done.unchecked_ref(), time);
+            }
+        }
+    }
+    element.remove();
 }
 
 /// Calls `handler` for every `event` on `target`, for as long as the screen
@@ -1530,6 +1652,7 @@ struct Surface<'a> {
     border_color: &'a Option<Prop<Color>>,
     shadow: f64,
     wrap: bool,
+    animate_layout: Option<f64>,
     on_click: &'a Option<Rc<dyn Fn()>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
@@ -1551,6 +1674,7 @@ macro_rules! container_of {
             borders: $element.border_edges(),
             shadow: $element.shadow,
             wrap: $element.wrap,
+            animate_layout: $element.animate_layout,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
             on_long_press: &$element.on_long_press,
@@ -1601,6 +1725,9 @@ fn container(settings: Surface) -> HtmlElement {
     if above > 0.0 || below > 0.0 {
         style(&native, "border-radius", &format!("{above}px {above}px {below}px {below}px"));
         style(&native, "overflow", "hidden");
+    }
+    if let Some(time) = settings.animate_layout {
+        let _ = native.set_attribute("data-glide", &time.to_string());
     }
     if settings.wrap {
         style(&native, "flex-wrap", "wrap");
@@ -1836,8 +1963,13 @@ fn fetch_image(image: &HtmlElement, source: &str, headers: &[(String, String)]) 
     for (name, value) in headers {
         let _ = request.set_request_header(name, value);
     }
-    let (image, answer) = (image.clone(), request.clone());
+    // Another picture may be wanted by the time this one is here.
+    let _ = image.set_attribute("data-source", source);
+    let (image, answer, source) = (image.clone(), request.clone(), source.to_string());
     let loaded = Closure::once_into_js(move || {
+        if image.get_attribute("data-source").as_ref() != Some(&source) {
+            return;
+        }
         if answer.status().is_ok_and(|status| status < 400)
             && let Ok(blob) = answer.response().and_then(|response| response.dyn_into::<web_sys::Blob>())
             && let Ok(address) = web_sys::Url::create_object_url_with_blob(&blob)
@@ -1913,15 +2045,19 @@ fn build_element(node: &Node) -> HtmlElement {
             let mut shown = KeyedRows::default();
             effect(move || {
                 let focused = document().active_element().filter(|focused| target.contains(Some(focused)));
+                let places = Places::before(&target);
                 keyed.update(
                     &mut shown,
                     build,
-                    |row: &HtmlElement| row.remove(),
+                    |row: &HtmlElement| take_away(row),
                     |row, position| {
                         let next = target.children().item(position as u32);
                         let _ = target.insert_before(row, next.as_deref());
                     },
                 );
+                if let Some(places) = places {
+                    places.glide();
+                }
                 // A browser takes the focus from a field that moves with its row.
                 if let Some(field) = focused.and_then(|focused| focused.dyn_into::<HtmlElement>().ok())
                     && target.contains(Some(&field))
@@ -1949,14 +2085,20 @@ fn build_element(node: &Node) -> HtmlElement {
                 let Some((nodes, state)) = dynamic.render() else {
                     return;
                 };
+                let places = Places::before(&target);
                 children_scope.replace(None);
-                target.set_inner_html("");
+                while let Some(old) = target.first_element_child() {
+                    take_away(&old);
+                }
                 let ((), scope) = Scope::run(|| {
                     for node in &nodes {
                         let _ = target.append_child(&build(node));
                     }
                 });
                 children_scope.replace(Some((scope, state)));
+                if let Some(places) = places {
+                    places.glide();
+                }
             });
             region
         }
@@ -2088,12 +2230,28 @@ fn build_element(node: &Node) -> HtmlElement {
             if image.corner_radius > 0.0 {
                 style(&native, "border-radius", &pixels(image.corner_radius));
             }
-            if image.headers.is_empty() {
-                let _ = native.set_attribute("src", &image.source);
-            } else {
-                // An <img> cannot send headers: fetch the bytes, then show them.
-                fetch_image(&native, &image.source, &image.headers);
+            let _ = native.set_attribute("decoding", "async");
+            if let Some(color) = image.placeholder {
+                style(&native, "background-color", &css_color(color));
             }
+            let fade =
+                image.frame.appear.map(|appear| (motion_name(appear), image.frame.animate.unwrap_or(APPEAR_TIME)));
+            if let Some((motion, time)) = fade {
+                let target = native.clone();
+                listen(&native, "load", move |_| style(&target, "animation", &format!("{motion} {time}ms ease-out")));
+            }
+            let (target, headers) = (native.clone(), image.headers.clone());
+            image.source.bind(move |source| {
+                if fade.is_some() {
+                    style(&target, "animation", "none");
+                }
+                if headers.is_empty() {
+                    let _ = target.set_attribute("src", &source);
+                } else {
+                    // An <img> cannot send headers: fetch the bytes, then show them.
+                    fetch_image(&target, &source, &headers);
+                }
+            });
             native
         }
         Node::List(element) => list(element),
