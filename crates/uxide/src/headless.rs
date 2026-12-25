@@ -21,6 +21,7 @@ use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::language::words;
 use crate::module::{Cancel, NativeCall};
+use crate::permissions::Permission;
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
 };
@@ -56,6 +57,8 @@ struct State {
     timers: RefCell<Vec<Timer>>,
     locale: RefCell<String>,
     env: RefCell<HashMap<String, String>>,
+    /// What the user has allowed, by the name of the permission.
+    access: RefCell<HashMap<String, &'static str>>,
     /// The app's own folder, which goes away with the test.
     folder: RefCell<Option<PathBuf>>,
     shared: RefCell<Vec<String>>,
@@ -412,6 +415,10 @@ impl Platform for State {
         crate::dates::utc(at.unwrap_or_else(|| self.timestamp()))
     }
 
+    fn open_app_settings(&self) {
+        self.open_url("app-settings:");
+    }
+
     fn open_url(&self, url: &str) {
         self.opened.borrow_mut().push(url.to_string());
     }
@@ -430,6 +437,17 @@ impl Platform for State {
 
     fn native_call(&self, call: NativeCall) -> Cancel {
         let id = self.native_log.borrow().len() as u64;
+        if let Some(name) = call.module.strip_prefix("Access").filter(|_| call.function == "access") {
+            let asks = argument(&call, "ask") == true;
+            let set = self.access.borrow().get(name).copied();
+            // Somebody who was not told otherwise says yes.
+            let answer = set.unwrap_or(if asks { "granted" } else { "notAsked" });
+            if asks {
+                self.access.borrow_mut().insert(name.to_string(), answer);
+            }
+            (call.reply)(&serde_json::json!({ "Ok": answer }).to_string());
+            return Box::new(|| {});
+        }
         self.native_log.borrow_mut().push(format!("{}.{}({})", call.module, call.function, call.arguments));
         self.native.borrow_mut().push((id, call));
         let state = self.me.borrow().clone();
@@ -498,6 +516,7 @@ impl Drop for Headless {
 impl Headless {
     /// Runs `component` once and mounts what it returns.
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
+        crate::permissions::forget();
         let state = Rc::new(State::default());
         *state.me.borrow_mut() = Rc::downgrade(&state);
         set_platform(state.clone());
@@ -541,6 +560,22 @@ impl Headless {
         if let Some(screen) = sheet.or(cover).or(loose.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
+    }
+
+    /// The user allows something in the settings, or will when asked. Without
+    /// this they say yes when they are asked.
+    pub fn grant(&self, permission: Permission) {
+        self.set_access(permission, "granted");
+    }
+
+    /// The user has refused something, or will when asked.
+    pub fn deny(&self, permission: Permission) {
+        self.set_access(permission, "denied");
+    }
+
+    fn set_access(&self, permission: Permission, access: &'static str) {
+        self.state.access.borrow_mut().insert(permission.name().to_string(), access);
+        self.fire(crate::permissions::look_again);
     }
 
     /// Sets what [`crate::env`] returns. Nothing is set at the start, so an app

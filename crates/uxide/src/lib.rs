@@ -64,6 +64,7 @@ mod language;
 mod layout;
 pub mod module;
 mod network;
+mod permissions;
 mod platform;
 mod prop;
 mod query;
@@ -87,7 +88,10 @@ pub use context::{Context, provide_context, try_use_context, use_context};
 pub use covers::cover;
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
-pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
+pub use device::{
+    Biometrics, Form, GuardedSecrets, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file,
+    take_photo,
+};
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, header_action, set_title};
@@ -96,6 +100,7 @@ pub use inspect::open_inspector;
 pub use language::{Words, language, set_languages, set_words};
 pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
+pub use permissions::{Access, Permission, open_app_settings};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
     cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
@@ -138,19 +143,20 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, AppState, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Dismissed, Drag,
-        ElementRef, Events, Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List,
-        Load, Mode, Native, Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, Response,
-        ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack,
-        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer,
-        app_active, app_state, asset, background, batch, cache_dir, component, confirm, copy_to_clipboard, cover,
-        data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with, focus_handle, go, haptic,
-        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, language, locale, main_thread, memo,
-        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
-        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, read_asset,
-        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, signal, sleep, socket, spawn, storage, stored, take_photo, text_scale, theme_mode,
-        timestamp, try_use_context, use_context, ux, web_page, wide, window_size,
+        Access, Align, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType, Database, Date,
+        Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient, GuardedSecrets, Icon, Image, IntoProp,
+        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, Permission, PickedFile, Point,
+        Prop, QueryOptions, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape,
+        Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage,
+        WebView, Weight, after, alert, answer, app_active, app_state, asset, background, batch, cache_dir, component,
+        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, env, every, fetch_json,
+        fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
+        keyboard_visible, language, locale, main_thread, memo, mutation, native_module, open_app_settings,
+        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
+        query, query_async, query_data, query_options, query_with, read_asset, replace, routes, save_file,
+        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
+        socket, spawn, storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, use_context,
+        ux, web_page, wide, window_size,
     };
 }
 
@@ -184,6 +190,7 @@ mod documentation {
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
+        Permissions: "docs/src/guide/permissions.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
         Database: "docs/src/guide/database.md",
@@ -2444,6 +2451,48 @@ mod tests {
         assert_eq!(app.native_calls(), [r#"Exports.save({"data":"eCx5","mime":"text/csv","name":"a-b.csv"})"#]);
         app.reply_native("Exports.save", true);
         assert_eq!(app.texts(), ["Some(Ok(true))"]);
+    }
+
+    #[test]
+    fn a_permission_that_was_refused_can_be_allowed_in_the_settings() {
+        use crate::{Access, Permission};
+        let app = Headless::mount(|| {
+            let asked = signal(String::new());
+            let ask = move || Permission::Camera.ask(move |granted| asked.set(format!("asked {granted}")));
+            ux! {
+                View {
+                    Button { on_click: ask, "Ask" }
+                    Text { text: asked }
+                    Text { text: || format!("{:?} {:?}", Permission::Camera.access(), Permission::Location.access()) }
+                    if Permission::Camera.access() == Access::Denied {
+                        Button { on_click: crate::open_app_settings, "Settings" }
+                    }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["", "NotAsked NotAsked"]);
+        app.deny(Permission::Camera);
+        app.click("Ask");
+        assert_eq!(app.texts(), ["asked false", "Denied NotAsked"]);
+        app.click("Settings");
+        assert_eq!(app.opened_urls(), ["app-settings:"]);
+        app.grant(Permission::Camera);
+        assert_eq!(app.texts(), ["asked false", "Granted NotAsked"]);
+        assert!(app.native_calls().is_empty());
+    }
+
+    #[test]
+    fn a_native_element_reports_what_it_likes() {
+        let app = Headless::mount(|| {
+            let last = signal(String::new());
+            let pad = Native::new("Pad").on_event(move |(x, name): (f64, String)| last.set(format!("{name} {x}")));
+            ux! { View { {pad} Text { text: last } } }
+        });
+        assert!(app.native_event("Pad", (1.5, "tap")));
+        assert_eq!(app.texts(), ["tap 1.5"]);
+        assert!(!app.native_event("Other", 1));
+        app.native_event("Pad", "nonsense");
+        assert_eq!((app.texts(), app.errors().len()), (vec!["tap 1.5".to_string()], 1));
     }
 
     #[test]

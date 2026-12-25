@@ -54,9 +54,9 @@ use objc2_ui_kit::{
     NSTextAlignment, NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
     UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
     UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIBarButtonItem, UIBezierPath, UIButton, UIButtonType, UIColor,
-    UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIEvent, UIFont,
-    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
+    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
+    UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState,
+    UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
     UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
     UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
     UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
@@ -1391,6 +1391,12 @@ impl Platform for Ios {
             Some(value) => unsafe { defaults.setObject_forKey(Some(&text(value)), &text(key)) },
             None => defaults.removeObjectForKey(&text(key)),
         }
+    }
+
+    fn open_app_settings(&self) {
+        // SAFETY: a constant of UIKit.
+        let address = unsafe { UIApplicationOpenSettingsURLString };
+        self.open_url(&address.to_string());
     }
 
     fn open_url(&self, url: &str) {

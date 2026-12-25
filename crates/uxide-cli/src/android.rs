@@ -1,6 +1,7 @@
 //! Android: generate the Gradle project, build the library with the NDK,
 //! run on an emulator or a connected device.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
@@ -91,16 +92,29 @@ fn packed_library(folder: &Path, abi: &Abi) -> PathBuf {
 
 /// The modules of Uxide that the compiled app calls; all of them before the
 /// first build.
-fn used_modules(folder: &Path, abis: &[Abi]) -> Vec<modules::Source> {
-    let compiled: Vec<_> = abis.iter().filter_map(|abi| std::fs::read(packed_library(folder, abi)).ok()).collect();
-    if compiled.is_empty() { modules::ANDROID.to_vec() } else { modules::used(modules::ANDROID, &compiled) }
+fn used_modules(compiled: &[Vec<u8>]) -> Vec<modules::Source> {
+    if compiled.is_empty() { modules::ANDROID.to_vec() } else { modules::used(modules::ANDROID, compiled) }
+}
+
+fn compiled(folder: &Path, abis: &[Abi]) -> Vec<Vec<u8>> {
+    abis.iter().filter_map(|abi| std::fs::read(packed_library(folder, abi)).ok()).collect()
+}
+
+/// The permissions that the app asks for in Rust.
+fn asked_for(compiled: &[Vec<u8>]) -> impl Iterator<Item = &'static str> {
+    let is_named = |name: &&&str| {
+        let name = name.as_bytes();
+        compiled.iter().any(|code| code.windows(name.len()).any(|part| part == name))
+    };
+    modules::ASKED_ON_ANDROID.iter().filter(is_named).copied()
 }
 
 /// Writes the Gradle project for this app and returns its folder.
 /// Compile the app first: that tells which modules it needs.
 fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, String> {
     let folder = project.generated("android");
-    let used = used_modules(&folder, abis);
+    let compiled = compiled(&folder, abis);
+    let used = used_modules(&compiled);
     let config = &project.config;
     let icon = icons::load(project)?;
 
@@ -122,10 +136,14 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
     );
     let internet = "android.permission.INTERNET".to_string();
     let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
-    let own: Vec<_> = modules::ANDROID_PERMISSIONS
+    let asked = asked_for(&compiled).filter(|_| is_used("Access.kt"));
+    let own: BTreeSet<_> = modules::ANDROID_PERMISSIONS
         .iter()
-        .filter(|(file, permission)| is_used(file) && !config.android.permissions.iter().any(|own| own == permission))
-        .map(|(_, permission)| permission.to_string())
+        .filter(|(file, _)| is_used(file))
+        .map(|(_, permission)| *permission)
+        .chain(asked)
+        .filter(|permission| !config.android.permissions.iter().any(|own| own == permission))
+        .map(str::to_string)
         .collect();
     values.insert(
         "android_permissions",
@@ -136,7 +154,12 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .into_iter()
             .chain(config.android.permissions.iter().filter(|permission| **permission != internet))
             .chain(&own)
-            .map(|permission| format!("    <uses-permission android:name=\"{}\" />\n", xml(permission)))
+            .map(|permission| {
+                let entry = format!("    <uses-permission android:name=\"{}\" />\n", xml(permission));
+                // What it was called before Android 13.
+                let before = "    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />\n";
+                if permission == "android.permission.READ_MEDIA_IMAGES" { entry + before } else { entry }
+            })
             .collect(),
     );
     let orientation = match config.app.orientation {
@@ -421,7 +444,7 @@ pub fn build() -> Result<(), String> {
     if !gradle(&folder, &sdk, ":app:assembleRelease") {
         return Err("the build failed".to_string());
     }
-    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&folder, &abis)) {
+    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&compiled(&folder, &abis))) {
         println!("Not used by the app, so not in it: {names}");
     }
     println!("Built {}", folder.join("app/build/outputs/apk/release/app-release-unsigned.apk").display());

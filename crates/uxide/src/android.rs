@@ -848,6 +848,10 @@ impl Platform for Android {
         }
     }
 
+    fn open_app_settings(&self) {
+        act("appSettings", None, None, 0.0);
+    }
+
     fn open_url(&self, url: &str) {
         act("open", None, Some(url), 0.0);
     }

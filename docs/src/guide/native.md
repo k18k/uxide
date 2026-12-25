@@ -1,6 +1,6 @@
 # Your own native elements
 
-When the built-in elements are not enough, write one yourself for each platform and use it like any other. To call native code that shows nothing, such as Face ID, see [your own native code](modules.md).
+When the built-in elements are not enough, write one yourself for each platform and use it like any other. To call native code that shows nothing, such as a payment library, see [your own native code](modules.md).
 
 ## In Swift, Kotlin and JavaScript
 

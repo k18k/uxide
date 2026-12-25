@@ -23,6 +23,7 @@
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
 - [Photos, files, secrets, notifications](guide/files.md)
+- [Permissions, Face ID and fingerprints](guide/permissions.md)
 - [Web pages and files in the app](guide/web-view.md)
 - [Dates and times](guide/dates.md)
 - [A database on the phone](guide/database.md)

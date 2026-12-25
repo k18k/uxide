@@ -32,6 +32,68 @@ pub trait Secrets {
     fn remove(key: String);
 }
 
+/// Face ID, Touch ID or a fingerprint.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Lock(open: Signal<bool>) -> impl IntoView {
+///     let unlock = move || {
+///         // The second text is the button for another way in, such as a PIN.
+///         Biometrics::unlock("Unlock your notes", "Use the PIN").then(move |ok| open.set(ok));
+///     };
+///     ux! { Button { on_click: unlock, "Unlock" } }
+/// }
+/// # let open = signal(false);
+/// # let app = uxide::headless::Headless::mount(move || ux! { Lock { open: open } });
+/// # app.click("Unlock");
+/// # app.reply_native("Biometrics.unlock", true);
+/// # assert!(open.get());
+/// ```
+///
+/// iOS wants `NSFaceIDUsageDescription` under `[ios.info]` in `uxide.toml`. In
+/// browsers nothing is available, and `unlock` answers `false`.
+///
+/// The answer only tells your code what to show. A value that must stay closed
+/// without the user belongs into [`GuardedSecrets`].
+#[native_module(ios = "UxideBiometrics", android = "dev.uxide.Biometrics", web = "UxideBiometrics")]
+pub trait Biometrics {
+    /// Whether the device has a sensor and the user has set it up.
+    fn available() -> bool;
+    /// Asks the user, with the reason. Answers whether they were recognized.
+    fn unlock(reason: String, other_way: String) -> bool;
+}
+
+/// Secrets that the system gives out only after it has recognized the user by
+/// face or fingerprint, unlike [`Secrets`], which the app can read at any time.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// fn open_notes(key: Signal<Option<String>>) {
+///     GuardedSecrets::get("notes", "Unlock your notes", "Cancel").then(move |found| key.set(found));
+/// }
+/// # let app = uxide::headless::Headless::mount(|| { open_notes(signal(None)); "" });
+/// # assert_eq!(app.native_calls().len(), 1);
+/// ```
+///
+/// The values are gone when the user adds or removes a face or a finger, and
+/// when they turn the lock of the phone off. So keep another way to the data,
+/// such as signing in again. Browsers cannot do this, so an app for the web too
+/// adds `.or(…)`.
+#[native_module(ios = "UxideGuardedSecrets", android = "dev.uxide.GuardedSecrets")]
+pub trait GuardedSecrets {
+    /// Whether there is a value, without asking the user.
+    fn has(key: String) -> bool;
+    /// Asks the user, then answers with the value; `None` if they were not
+    /// recognized, gave up, or there is none.
+    fn get(key: String, reason: String, cancel: String) -> Option<String>;
+    /// Stores a value, without asking. Fails without a sensor that is set up.
+    fn set(key: String, value: String) -> Result<(), String>;
+    fn remove(key: String);
+}
+
 /// Notifications the app shows by itself, now or later, also when it is closed.
 /// (Messages that a server sends are not supported yet.)
 ///

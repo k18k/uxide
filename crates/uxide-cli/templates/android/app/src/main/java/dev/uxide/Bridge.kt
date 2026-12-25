@@ -719,6 +719,9 @@ object Bridge {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                     ?.setTextColor(if (details.getBoolean("destructive")) Color.rgb(0xFF, 0x3B, 0x30) else palette.accent)
             }
+            "appSettings" -> activity.startActivity(
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${activity.packageName}")),
+            )
             "timeout" -> main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong())
             "store" -> {
                 val (key, value) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }

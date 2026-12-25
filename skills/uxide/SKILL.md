@@ -384,6 +384,8 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
+- `Permission::Microphone.ask(|granted| …)` and the reactive `.access()` (`Granted`, `Denied`, `NotAsked`…), also for `Camera`, `Location`, `Contacts`, `Photos`, `Notifications`; `open_app_settings()` after a no. iOS needs its text under `[ios.info]`. Tests: `app.deny(Permission::Camera)`. Do not ask before `pick_photo` and `take_photo`, they do it.
+- `Biometrics::unlock("Reason", "Use the PIN").then(|ok| …)` for Face ID and fingerprints; `GuardedSecrets::{set, get, has, remove}` for a value that needs them, with `.or(…)` on the web.
 - `assets = "assets"` in `uxide.toml` ships a folder: `Image { source: asset("images/empty.png") }`, `read_asset("defaults.json", |file| …)`.
 - `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
@@ -437,25 +439,25 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 
 ## Your own native views
 
-For something the device can do and Uxide lacks (Face ID, Bluetooth), declare a native module:
+For something the device can do and Uxide lacks (Bluetooth, health data), declare a native module:
 
 ```rust
 use uxide::prelude::*;
 
-#[native_module(ios, android)] // the platforms with code: ios/Biometrics.swift, android/modules/Biometrics.kt, web/*.js
-trait Biometrics {
-    fn unlock(reason: String) -> bool;      // or Result<T, String>, or Events<T>
+#[native_module(ios, android)] // the platforms with code: ios/Scanner.swift, android/modules/Scanner.kt, web/*.js
+trait Scanner {
+    fn scan(reason: String) -> bool;      // or Result<T, String>, or Events<T>
 }
 
 fn sign_in(open: Signal<bool>) {
     // The web is not on the list, so the call needs a fallback or it does not compile there.
-    Biometrics::unlock("Sign in").or(|| false).then(move |ok| open.set(ok));
+    Scanner::scan("Sign in").or(|| false).then(move |ok| open.set(ok));
 }
 # let app = uxide::headless::Headless::mount(|| { sign_in(signal(false)); "" });
 # assert_eq!(app.native_calls().len(), 1);
 ```
 
-`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Biometrics.unlock", true)`.
+`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
 
 When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 

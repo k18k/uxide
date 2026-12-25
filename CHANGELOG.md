@@ -32,6 +32,8 @@ New:
 - `Response::header`, and `timestamp()` for the time of day on every platform. Code that builds a `Response` itself uses `Response::new` now.
 - `WebView` shows a page from the network, from a text or from the app, and talks with it.
 - `assets` in `uxide.toml` names a folder that ships with the app; `asset` and `read_asset` find its files.
+- `Permission::Microphone.ask(…)` and `.access()` for the camera, microphone, location, contacts, photos and notifications, and `open_app_settings`.
+- `Biometrics` for Face ID and fingerprints, and `GuardedSecrets` for values that the system gives out only after them.
 - `Native::on_event` gets anything a native element reports.
 - Swift packages, frameworks and entitlements for iOS in `uxide.toml`, and in crates with native code.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.

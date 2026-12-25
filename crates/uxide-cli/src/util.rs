@@ -180,6 +180,8 @@ pub fn copy_sources(from: &Path, to: &Path, extensions: &[&str]) -> Result<Vec<S
 /// Makes `to` a copy of the folder `from`, without hidden files and those in
 /// `left_out`. Files that are not in `from` any more go away.
 pub fn mirror(from: &Path, to: &Path, left_out: &[PathBuf]) -> Result<(), String> {
+    // Also for nothing at all: Xcode wants to find the folder.
+    std::fs::create_dir_all(to).map_err(|error| format!("could not create {}: {error}", to.display()))?;
     let entries = |folder: &Path| std::fs::read_dir(folder).into_iter().flatten().flatten().collect::<Vec<_>>();
     let mut kept = Vec::new();
     for entry in entries(from) {
@@ -210,5 +212,27 @@ pub fn remove_folder(folder: &Path) -> Result<(), String> {
             Err(format!("could not delete {}: {error}", folder.display()))
         }
         _ => Ok(()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_copied_folder_exists_when_empty_and_loses_what_is_gone() {
+        let base = std::env::temp_dir().join(format!("uxide-mirror-{}", std::process::id()));
+        let (from, to) = (base.join("from"), base.join("to"));
+        std::fs::create_dir_all(from.join("sub")).unwrap();
+        std::fs::write(from.join("icon.png"), "icon").unwrap();
+        mirror(&from, &to, &[from.join("icon.png")]).unwrap();
+        assert!(to.is_dir() && !to.join("icon.png").exists());
+        std::fs::write(from.join("sub/a.txt"), "a").unwrap();
+        mirror(&from, &to, &[]).unwrap();
+        assert_eq!(std::fs::read_to_string(to.join("sub/a.txt")).unwrap(), "a");
+        std::fs::remove_dir_all(from.join("sub")).unwrap();
+        mirror(&from, &to, &[]).unwrap();
+        assert!(!to.join("sub").exists() && to.join("icon.png").exists());
+        remove_folder(&base).unwrap();
     }
 }

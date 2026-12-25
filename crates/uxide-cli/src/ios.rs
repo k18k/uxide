@@ -1,5 +1,6 @@
 //! iOS: generate the Xcode project, build, run in the simulator, hot reload.
 
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -476,9 +477,12 @@ pub fn build() -> Result<(), String> {
     if let Some(names) = modules::left_out(modules::IOS, &used) {
         println!("Not used by the app, so not in it: {names}");
     }
-    let has_camera = used.iter().any(|(name, _)| *name == "UxideCamera.swift");
-    if has_camera && !project.config.ios.info.contains_key("NSCameraUsageDescription") {
-        println!("The app uses the camera: say why with NSCameraUsageDescription under [ios.info] in uxide.toml.");
+    let has = |file: &str| used.iter().any(|(name, _)| *name == file);
+    let texts =
+        modules::IOS_TEXTS.iter().filter(|(file, text)| has(file) && !project.config.ios.info.contains_key(*text));
+    let missing: BTreeSet<_> = texts.map(|(_, text)| *text).collect();
+    for text in missing {
+        println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
     }
     if project.config.ios.team.is_none() {
         println!("It is not signed: set `ios.team` in uxide.toml to sign it.");

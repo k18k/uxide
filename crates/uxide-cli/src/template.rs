@@ -94,11 +94,19 @@ pub mod modules {
 
     pub const IOS: &[Source] = modules!(
         "ios/Modules",
+        "UxideAccessCamera.swift",
+        "UxideAccessContacts.swift",
+        "UxideAccessLocation.swift",
+        "UxideAccessMicrophone.swift",
+        "UxideAccessNotifications.swift",
+        "UxideAccessPhotos.swift",
+        "UxideBiometrics.swift",
         "UxideCamera.swift",
         "UxideDatabase.swift",
         "UxideDates.swift",
         "UxideExports.swift",
         "UxideFiles.swift",
+        "UxideGuardedSecrets.swift",
         "UxideNotifications.swift",
         "UxidePhotos.swift",
         "UxidePicking.swift",
@@ -110,11 +118,14 @@ pub mod modules {
 
     pub const ANDROID: &[Source] = modules!(
         "android/modules",
+        "Access.kt",
+        "Biometrics.kt",
         "Camera.kt",
         "Database.kt",
         "Dates.kt",
         "Exports.kt",
         "Files.kt",
+        "GuardedSecrets.kt",
         "Notifications.kt",
         "Photos.kt",
         "Picking.kt",
@@ -157,7 +168,33 @@ pub mod modules {
     ];
 
     /// The permissions a module of Android needs by itself.
-    pub const ANDROID_PERMISSIONS: &[(&str, &str)] = &[("Notifications.kt", "android.permission.POST_NOTIFICATIONS")];
+    pub const ANDROID_PERMISSIONS: &[(&str, &str)] = &[
+        ("Notifications.kt", "android.permission.POST_NOTIFICATIONS"),
+        ("Biometrics.kt", "android.permission.USE_BIOMETRIC"),
+    ];
+
+    /// What `Permission` asks for, by the names in the compiled code.
+    pub const ASKED_ON_ANDROID: &[&str] = &[
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.READ_CONTACTS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.POST_NOTIFICATIONS",
+    ];
+
+    /// The texts for `Info.plist` that iOS wants for a module.
+    pub const IOS_TEXTS: &[(&str, &str)] = &[
+        ("UxideCamera.swift", "NSCameraUsageDescription"),
+        ("UxideAccessCamera.swift", "NSCameraUsageDescription"),
+        ("UxideAccessMicrophone.swift", "NSMicrophoneUsageDescription"),
+        ("UxideAccessLocation.swift", "NSLocationWhenInUseUsageDescription"),
+        ("UxideAccessContacts.swift", "NSContactsUsageDescription"),
+        ("UxideAccessPhotos.swift", "NSPhotoLibraryUsageDescription"),
+        ("UxideBiometrics.swift", "NSFaceIDUsageDescription"),
+        ("UxideGuardedSecrets.swift", "NSFaceIDUsageDescription"),
+    ];
 
     /// The icon of notifications.
     pub const ANDROID_NOTIFICATION_ICON: &[u8] =
@@ -165,6 +202,8 @@ pub mod modules {
 
     pub const WEB: &[Source] = modules!(
         "web/modules",
+        "access.js",
+        "biometrics.js",
         "camera.js",
         "dates.js",
         "exports.js",
@@ -207,7 +246,7 @@ pub mod modules {
     pub fn left_out(all: &'static [Source], used: &[Source]) -> Option<String> {
         let name = |file: &str| {
             let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
-            (name != "picking").then_some(name)
+            (name != "picking" && !name.starts_with("access")).then_some(name)
         };
         let names: Vec<_> =
             all.iter().filter(|source| !used.contains(source)).filter_map(|(file, _)| name(file)).collect();

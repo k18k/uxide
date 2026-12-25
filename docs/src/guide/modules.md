@@ -1,6 +1,6 @@
 # Your own native code
 
-When Uxide lacks something the device can do, write that part in Swift, Kotlin or JavaScript and call it from Rust. This page is about functions, like Face ID or a payment library. For something to look at, see [native elements](native.md).
+When Uxide lacks something the device can do, write that part in Swift, Kotlin or JavaScript and call it from Rust. This page is about functions, like a payment library. Its example is a small version of the [`Biometrics`](permissions.md#face-id-and-fingerprints) that Uxide has. For something to look at, see [native elements](native.md).
 
 ## Describe it
 

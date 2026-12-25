@@ -143,6 +143,9 @@ pub fn set_app_state(state: AppState) {
         crate::reactive::batch(|| {
             state_signal().set(state);
             let active = state == AppState::Active;
+            if active {
+                crate::permissions::look_again();
+            }
             if active_signal().get_untracked() != active {
                 active_signal().set(active);
             }
