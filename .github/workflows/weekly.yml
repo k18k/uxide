@@ -1,0 +1,34 @@
+# Checks that are too slow for every push. Start it by hand before a release.
+name: Weekly
+
+on:
+  schedule:
+    - cron: "29 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: scripts/check.sh
+
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
+      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build web
+        working-directory: ${{ runner.temp }}/my-app

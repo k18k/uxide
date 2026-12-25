@@ -831,6 +831,14 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
                 changed = true
             }
         }
+        // An `if` that shows nothing takes no gap in its parent.
+        if (region) {
+            val wanted = if ((0 until childCount).any { getChildAt(it).visibility != GONE }) VISIBLE else GONE
+            if (visibility != wanted) {
+                visibility = wanted
+                changed = true
+            }
+        }
         // A column fills when something in it does; a row when a child of it does.
         val nowFills = (0 until childCount).any { Bridge.fills(getChildAt(it)) }
         if (nowFills != fills || changed) {

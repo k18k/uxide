@@ -1,11 +1,10 @@
 #!/bin/bash
 # Checks what CI checks: format, Clippy for every platform, tests, docs.
-# Missing Rust targets are installed. The iOS part needs a Mac.
+# Missing Rust targets are installed. Clippy does not link, so no Mac is needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-targets=(wasm32-unknown-unknown aarch64-linux-android)
-[ "$(uname)" = Darwin ] && targets+=(aarch64-apple-ios-sim)
+targets=(wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios-sim)
 rustup target add "${targets[@]}"
 
 step() { printf '\n== %s\n' "$*"; "$@"; }
@@ -22,4 +21,3 @@ export RUSTDOCFLAGS="-D warnings"
 step cargo doc -p uxide -p uxide-macros --no-deps --locked
 
 printf '\nAll checks passed.\n'
-[ "$(uname)" = Darwin ] || echo "The iOS backend was not checked: that needs a Mac."

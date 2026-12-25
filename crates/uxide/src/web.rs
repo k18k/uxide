@@ -149,6 +149,11 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-wide .uxide-tab { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 15px;
   text-align: start; border-radius: 8px; }
 .uxide-wide .uxide-tab[aria-selected='true'] { background: var(--surface); }
+/* Beside a label there is no room over the icon: the badge goes to the end. */
+.uxide-wide .uxide-tab { position: relative; }
+.uxide-wide .uxide-tab-icon { position: static; }
+.uxide-wide .uxide-badge { top: calc(50% - 8px); left: auto; right: 12px; }
+.uxide-wide .uxide-tab:has(.uxide-badge:not(:empty)) { padding-right: 52px; }
 .uxide-wide .uxide-scrim { justify-content: center; align-items: center; }
 .uxide-wide .uxide-sheet { width: 560px; max-width: 90%; border-radius: 16px;
   border: 1px solid var(--separator); }

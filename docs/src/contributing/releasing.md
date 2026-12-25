@@ -16,7 +16,13 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
    scripts/check.sh
    ```
 
-4. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
+4. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
+
+   ```bash
+   gh workflow run weekly.yml
+   ```
+
+5. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
 
 ## Publish
 

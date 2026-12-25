@@ -8,21 +8,20 @@ on:
 permissions:
   contents: read
 
-# A newer push replaces the older run: macOS machines are scarce.
+# Everything here runs on Linux and takes about a minute; weekly.yml has the
+# slow checks. A newer push replaces the older run.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,11 +40,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: wasm32-unknown-unknown, os: ubuntu-latest }
-          - { target: aarch64-linux-android, os: ubuntu-latest }
-          - { target: aarch64-apple-ios-sim, os: macos-latest }
-    runs-on: ${{ matrix.os }}
+        # Clippy does not link, so the iOS code needs no Mac here.
+        target: [wasm32-unknown-unknown, aarch64-linux-android, aarch64-apple-ios-sim]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,11 +65,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo package -p uxide -p uxide-macros -p uxide-cli --locked
-      # What a newcomer does first: create an app, test it, build it.
+      # What a newcomer does first: create an app and test it.
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
       - run: cargo test
-        working-directory: ${{ runner.temp }}/my-app
-      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build web
         working-directory: ${{ runner.temp }}/my-app
