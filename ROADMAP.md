@@ -65,8 +65,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Layout and style
 
-- [~] `padding` (also for single sides), `gap`, `align`, `justify`, `grow`, `width`, `height`. `Layers` for things on top of each other. No wrapping and no absolute positions.
-- [~] Background, corner radius, border, opacity. No shadows, one-sided borders or separate corners.
+- [~] `padding` (also for single sides), `gap`, `align`, `justify`, `grow`, `width`, `height`. `Layers` for things on top of each other. `wrap` for rows that break into lines. No absolute positions.
+- [~] Background, corner radius (also for the top or the bottom alone), border (also on single sides), shadow, opacity. No gradients.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, light and dark, switched live
 - [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS. No `max_width` for a single element.
@@ -111,7 +111,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 - [~] Release builds (`uxide build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
-- [~] Accessibility: tappable containers are buttons with a name, and `label` and `selected` say the rest. No audit, and no dynamic text size on iOS.
+- [~] Accessibility: tappable containers are buttons with a name, `label` and `selected` say the rest, the compiler finds buttons without a name, and texts follow the size set in the system. No audit.
 - [ ] Translations and right-to-left layout
 - [ ] Crash reports with a readable trace
 - [ ] An example CI setup for apps

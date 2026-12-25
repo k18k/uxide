@@ -41,6 +41,7 @@ use objc2_foundation::{
     NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber,
     NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLResponse, NSURLSession, NSUserDefaults,
 };
+use objc2_quartz_core::CACornerMask;
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSDirectionalEdgeInsets, NSFontAttributeName, NSForegroundColorAttributeName,
     NSIndexPathUIKitAdditions, NSLayoutConstraint, NSMutableParagraphStyle, NSObjectUIAccessibility,
@@ -48,19 +49,19 @@ use objc2_ui_kit::{
     UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
     UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
     UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents, UIControlState, UIEvent,
-    UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontWeightBold,
-    UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer,
-    UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
-    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
-    UILabel, UILayoutConstraintAxis, UILongPressGestureRecognizer, UINavigationController, UIPasteboard, UIResponder,
-    UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
-    UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch, UITabBarController,
-    UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
-    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
-    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment, UIUserInterfaceStyle,
-    UIView, UIViewAutoresizing, UIViewContentMode, UIViewController,
+    UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
+    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer,
+    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
+    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UILayoutFittingCompressedSize,
+    UILongPressGestureRecognizer, UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView,
+    UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView,
+    UIStackViewAlignment, UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate,
+    UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource,
+    UITableViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
+    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
+    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
+    UITraitEnvironment, UIUserInterfaceStyle, UIView, UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
@@ -72,7 +73,7 @@ use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, Weight,
 };
-use crate::window::{set_app_active, set_window_size};
+use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -101,6 +102,9 @@ const TAKES_SPACE: f32 = 1.0;
 /// one that takes the leftover space. Nearly required: UIKit first guesses the
 /// widths of texts that may wrap, and holds on to the guess with more than 750.
 const KEEPS_SIZE: f32 = 999.0;
+/// How much a text that keeps its size resists being cut off. More than others
+/// insist on being narrow: a column is as wide as its longest text.
+const KEEPS_TEXT: f32 = 999.5;
 /// How much the invisible view at the end of a row or column insists on
 /// having no size: less than everything beside it that has one.
 const SPACER_GIVES: f32 = 2.0;
@@ -112,6 +116,11 @@ const SPACER_STAYS_SMALL: f32 = 600.0;
 const UNBOUNDED_WIDTH: f64 = 100_000.0;
 /// Marks the stack that holds the body of an `if`, `for` or `match`.
 const REGION: NSInteger = 0x4B56;
+/// Marks a line on one side of a container.
+const EDGE: NSInteger = 0x4B57;
+/// How much a row that breaks into lines insists on the width of a single
+/// line: less than anything around it.
+const NATURAL_WIDTH: f32 = 150.0;
 /// How see-through a tappable container is while a finger is on it.
 const PRESSED_ALPHA: f64 = 0.55;
 /// The size of text that does not say otherwise.
@@ -224,6 +233,7 @@ fn follow_theme(controller: &UIViewController) {
 
 /// The font for a size and weight: the given family, or the system font.
 fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
+    let size = size * text_scale();
     // SAFETY: these are constants exported by UIKit.
     let weight = unsafe {
         match weight {
@@ -406,6 +416,7 @@ define_class!(
         fn traits_changed(&self, previous: Option<&UITraitCollection>) {
             // SAFETY: calls the method this one overrides.
             let () = unsafe { msg_send![super(self), traitCollectionDidChange: previous] };
+            report_text_size(&self.traitCollection());
             // SAFETY: a view on the main thread; the value is a plain number.
             let dark = unsafe { self.traitCollection().userInterfaceStyle() } == UIUserInterfaceStyle::Dark;
             // In a mode of its own the app does not see the device's.
@@ -416,6 +427,17 @@ define_class!(
         }
     }
 );
+
+/// Tells how large the user wants texts, from the size that UIKit gives a
+/// text of the usual size.
+fn report_text_size(traits: &UITraitCollection) {
+    let usual =
+        UIFontMetrics::defaultMetrics().scaledValueForValue_compatibleWithTraitCollection(TEXT_SIZE, Some(traits));
+    let scale = usual / TEXT_SIZE;
+    if (untrack(text_scale) - scale).abs() > 0.001 {
+        set_text_scale(scale);
+    }
+}
 
 impl SizeView {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
@@ -713,6 +735,9 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     #[allow(deprecated)]
     let screen_size = UIScreen::mainScreen(mtm).bounds().size;
     set_window_size(screen_size.width, screen_size.height);
+    // SAFETY: called on the main thread; the traits are read at once.
+    let traits = unsafe { UITraitCollection::currentTraitCollection() };
+    report_text_size(&traits);
 
     // If a version of the app is already running, this is a hot reload: the
     // new version's signals take over the values of the old one's.
@@ -1434,6 +1459,28 @@ struct BoxState {
     /// Invisible views that take the leftover space when nothing grows, each
     /// with the rule that they would rather have no size.
     spacers: RefCell<Vec<(Retained<UIView>, Retained<NSLayoutConstraint>)>>,
+    /// For a row that breaks into lines.
+    wrap: RefCell<Option<Wrap>>,
+    /// Whether the views are placed by such a row, this one or one around it,
+    /// and not arranged by this stack.
+    in_wrap: Cell<bool>,
+}
+
+/// A row that breaks into lines. UIStackView cannot do that, so the row holds
+/// its children by the constraints here.
+struct Wrap {
+    flow: Flow,
+    padding: Edges,
+    height: Retained<NSLayoutConstraint>,
+    /// The width on one line, for a place that does not decide the width.
+    natural: Retained<NSLayoutConstraint>,
+    places: Vec<WrapPlace>,
+}
+
+struct WrapPlace {
+    view: Retained<UIView>,
+    left: Retained<NSLayoutConstraint>,
+    top: Retained<NSLayoutConstraint>,
 }
 
 define_class!(
@@ -1446,6 +1493,13 @@ define_class!(
     struct BoxStack;
 
     impl BoxStack {
+        #[unsafe(method(layoutSubviews))]
+        fn layout_subviews(&self) {
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), layoutSubviews] };
+            self.break_into_lines();
+        }
+
         /// A box has no use for touches: they go to what is behind it, such
         /// as the catcher of a tappable container around it.
         #[unsafe(method_id(hitTest:withEvent:))]
@@ -1529,10 +1583,160 @@ impl BoxStack {
         grows
     }
 
+    fn wraps(&self) -> bool {
+        self.ivars().in_wrap.get()
+    }
+
+    /// Puts a view into the box, at the end or at a position.
+    fn insert(&self, view: &UIView, position: Option<usize>) {
+        match (self.wraps(), position) {
+            (false, None) => self.addArrangedSubview(view),
+            (false, Some(position)) => self.insertArrangedSubview_atIndex(view, position),
+            (true, position) => {
+                view.setTranslatesAutoresizingMaskIntoConstraints(false);
+                match position {
+                    Some(position) => self.insertSubview_atIndex(view, position as NSInteger),
+                    None => self.addSubview(view),
+                }
+            }
+        }
+    }
+
+    /// The views of the children, in order.
+    fn contents(&self) -> Vec<Retained<UIView>> {
+        if !self.wraps() {
+            return self.arrangedSubviews().to_vec();
+        }
+        let is_child = |view: &Retained<UIView>| view.downcast_ref::<TapCatcher>().is_none() && view.tag() != EDGE;
+        self.subviews().to_vec().into_iter().filter(is_child).collect()
+    }
+
+    /// Makes the body of an `if` or `for` a part of the row `around` it that
+    /// breaks into lines.
+    fn join_wrap(&self, around: &UIView) {
+        if self.ivars().in_wrap.replace(true) {
+            return;
+        }
+        for view in self.arrangedSubviews().iter() {
+            // It stays a subview.
+            self.removeArrangedSubview(&view);
+        }
+        self.setTranslatesAutoresizingMaskIntoConstraints(false);
+        self.topAnchor().constraintEqualToAnchor(&around.topAnchor()).setActive(true);
+        self.bottomAnchor().constraintEqualToAnchor(&around.bottomAnchor()).setActive(true);
+        self.leadingAnchor().constraintEqualToAnchor(&around.leadingAnchor()).setActive(true);
+        self.trailingAnchor().constraintEqualToAnchor(&around.trailingAnchor()).setActive(true);
+    }
+
+    /// Collects what is shown in a row that breaks into lines, also from
+    /// within an `if` or `for`.
+    fn collect_items(&self, items: &mut Vec<Retained<UIView>>) {
+        for view in self.contents() {
+            if view.isHidden() {
+                continue;
+            }
+            match view.downcast_ref::<BoxStack>() {
+                Some(region) if view.tag() == REGION => {
+                    region.join_wrap(self);
+                    region.collect_items(items);
+                }
+                _ => items.push(view),
+            }
+        }
+    }
+
+    /// Places the children of a row that breaks into lines. Changing a
+    /// constraint makes UIKit lay out again, so nothing is set that is right.
+    fn break_into_lines(&self) {
+        // Taken out: measuring may come back here.
+        let Some(mut wrap) = self.ivars().wrap.take() else {
+            return;
+        };
+        let mut items = Vec::new();
+        self.collect_items(&mut items);
+        let mut old = std::mem::take(&mut wrap.places);
+        for view in items {
+            let known = old.iter().position(|place| place.view == view).map(|index| old.swap_remove(index));
+            wrap.places.push(known.unwrap_or_else(|| {
+                keep_natural_width(&view);
+                let left = view.leadingAnchor().constraintEqualToAnchor(&self.leadingAnchor());
+                let top = view.topAnchor().constraintEqualToAnchor(&self.topAnchor());
+                let inside = view.trailingAnchor().constraintLessThanOrEqualToAnchor(&self.trailingAnchor());
+                inside.setPriority(KEEPS_SIZE);
+                for constraint in [&left, &top, &inside] {
+                    constraint.setActive(true);
+                }
+                WrapPlace { view, left, top }
+            }));
+        }
+        let Edges { top, bottom, start, end } = wrap.padding;
+        // Before the first layout the window is the best guess.
+        let known = self.bounds().size.width;
+        let width = if known > 0.0 { known } else { untrack(crate::window_size).width };
+        let space = (width - start - end).max(0.0);
+        let gap = wrap.flow.gap;
+        let sizes: Vec<CGSize> = wrap
+            .places
+            .iter()
+            .map(|place| {
+                // SAFETY: a constant exported by UIKit.
+                let mut size = place.view.systemLayoutSizeFittingSize(unsafe { UILayoutFittingCompressedSize });
+                size.width = size.width.min(space);
+                size
+            })
+            .collect();
+
+        let set = |constraint: &NSLayoutConstraint, value: f64| {
+            if (constraint.constant() - value).abs() > 0.1 {
+                constraint.setConstant(value);
+            }
+        };
+        let mut y = top;
+        let mut from = 0;
+        while from < sizes.len() {
+            let (mut to, mut used) = (from + 1, sizes[from].width);
+            while to < sizes.len() && used + gap + sizes[to].width <= space + 0.5 {
+                used += gap + sizes[to].width;
+                to += 1;
+            }
+            let height = sizes[from..to].iter().fold(0.0, |height: f64, size| height.max(size.height));
+            let left_over = (space - used).max(0.0);
+            let (mut x, between) = match wrap.flow.justify {
+                Justify::Start => (0.0, 0.0),
+                Justify::Center => (left_over / 2.0, 0.0),
+                Justify::End => (left_over, 0.0),
+                Justify::SpaceBetween => (0.0, left_over / (to - from - 1).max(1) as f64),
+            };
+            for (place, size) in wrap.places[from..to].iter().zip(&sizes[from..to]) {
+                let down = match wrap.flow.align {
+                    Align::Start | Align::Stretch => 0.0,
+                    Align::Center => (height - size.height) / 2.0,
+                    Align::End => height - size.height,
+                };
+                set(&place.left, start + x);
+                set(&place.top, y + down);
+                x += size.width + gap + between;
+            }
+            y += height;
+            from = to;
+            if from < sizes.len() {
+                y += gap;
+            }
+        }
+        set(&wrap.height, y + bottom);
+        let gaps = gap * sizes.len().saturating_sub(1) as f64;
+        set(&wrap.natural, start + end + gaps + sizes.iter().map(|size| size.width).sum::<f64>());
+        self.ivars().wrap.replace(Some(wrap));
+    }
+
     /// Splits the leftover space between the children that grow, or gives it
     /// to the spacers when none does. Called again when an `if` or a `for`
     /// in this box changes.
     fn share_space(&self) {
+        if self.wraps() {
+            self.setNeedsLayout();
+            return self.break_into_lines();
+        }
         let (mut growers, mut others) = (Vec::new(), Vec::new());
         self.each_child(&mut |child, share| {
             if share > 0.0 { growers.push((child.retain(), share)) } else { others.push(child.retain()) }
@@ -1633,6 +1837,7 @@ fn keep_natural_width(view: &UIView) {
     view.setContentHuggingPriority_forAxis(KEEPS_SIZE, UILayoutConstraintAxis::Horizontal);
     if let Some(label) = view.downcast_ref::<UILabel>() {
         label.setPreferredMaxLayoutWidth(UNBOUNDED_WIDTH);
+        label.setContentCompressionResistancePriority_forAxis(KEEPS_TEXT, UILayoutConstraintAxis::Horizontal);
     } else if let Some(inner) = view.downcast_ref::<BoxStack>() {
         if inner.horizontal() {
             for (_, small) in &*inner.ivars().spacers.borrow() {
@@ -1659,6 +1864,10 @@ fn continue_arrangement(view: &UIView, parent: &UIStackView) {
     let Some(region) = view.downcast_ref::<BoxStack>() else {
         return;
     };
+    if parent.downcast_ref::<BoxStack>().is_some_and(BoxStack::wraps) {
+        // The row takes it in when it breaks into lines.
+        return;
+    }
     region.setAxis(parent.axis());
     region.setSpacing(parent.spacing());
     region.setAlignment(parent.alignment());
@@ -1678,6 +1887,24 @@ fn continue_arrangement(view: &UIView, parent: &UIStackView) {
 /// A box as the plain view it is.
 fn boxed(stack: Retained<BoxStack>) -> Retained<UIView> {
     Retained::into_super(Retained::into_super(stack))
+}
+
+/// Builds a row whose children go on in another line when they do not fit.
+fn wrapping_row(children: &[Node], padding: Edges, flow: Flow, mtm: MainThreadMarker) -> Retained<BoxStack> {
+    let row = flow.stack(mtm);
+    row.ivars().in_wrap.set(true);
+    let height = row.heightAnchor().constraintEqualToConstant(0.0);
+    height.setPriority(KEEPS_SIZE);
+    let natural = row.widthAnchor().constraintEqualToConstant(0.0);
+    natural.setPriority(NATURAL_WIDTH);
+    height.setActive(true);
+    natural.setActive(true);
+    row.ivars().wrap.replace(Some(Wrap { flow, padding, height, natural, places: Vec::new() }));
+    for child in children {
+        row.insert(&build(child, mtm), None);
+    }
+    row.break_into_lines();
+    row
 }
 
 /// Builds a container's stack: children in order, with the leftover space
@@ -1953,28 +2180,34 @@ macro_rules! decorate {
     ($view:expr, $element:expr, $mtm:expr) => {
         decorate_view(
             $view,
-            &$element.background,
-            $element.corner_radius,
-            $element.border,
-            &$element.border_color,
-            &$element.on_click,
-            $element.frame.animate,
+            Looks {
+                background: &$element.background,
+                corners: $element.corners(),
+                borders: $element.border_edges(),
+                border_color: &$element.border_color,
+                shadow: $element.shadow,
+                on_click: &$element.on_click,
+                animate: $element.frame.animate,
+            },
             $mtm,
         )
     };
 }
 
-#[allow(clippy::too_many_arguments)] // The fields of one container element, spread out.
-fn decorate_view(
-    view: &UIView,
-    background: &Option<Prop<Color>>,
-    corner_radius: f64,
-    border: f64,
-    border_color: &Option<Prop<Color>>,
-    on_click: &Option<Rc<dyn Fn()>>,
+/// The fields of a container element that say how it looks.
+struct Looks<'a> {
+    background: &'a Option<Prop<Color>>,
+    /// The upper and the lower ones.
+    corners: (f64, f64),
+    borders: Edges,
+    border_color: &'a Option<Prop<Color>>,
+    shadow: f64,
+    on_click: &'a Option<Rc<dyn Fn()>>,
     animate: Option<f64>,
-    mtm: MainThreadMarker,
-) {
+}
+
+fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
+    let Looks { background, corners, borders, border_color, shadow, on_click, animate } = looks;
     if let Some(background) = background {
         let target = view.retain();
         let shown = Cell::new(false);
@@ -1984,19 +2217,74 @@ fn decorate_view(
             animated(time, mtm, move || target.setBackgroundColor(Some(&color)));
         });
     }
-    if corner_radius > 0.0 {
-        view.layer().setCornerRadius(corner_radius);
-        view.setClipsToBounds(true);
-    }
-    if border > 0.0 {
+    let (above, below) = corners;
+    if above > 0.0 || below > 0.0 {
         let layer = view.layer();
-        layer.setBorderWidth(border);
-        let color = border_color.clone().unwrap_or(Prop::Static(Color::Separator));
+        // A layer has one radius, for the corners it is told.
+        layer.setCornerRadius(above.max(below));
+        let mut rounded = CACornerMask::empty();
+        if above > 0.0 {
+            rounded |= CACornerMask::LayerMinXMinYCorner | CACornerMask::LayerMaxXMinYCorner;
+        }
+        if below > 0.0 {
+            rounded |= CACornerMask::LayerMinXMaxYCorner | CACornerMask::LayerMaxXMaxYCorner;
+        }
+        layer.setMaskedCorners(rounded);
+        // Clipping would cut off the shadow too.
+        view.setClipsToBounds(shadow == 0.0);
+    }
+    if shadow > 0.0 {
+        let layer = view.layer();
+        layer.setShadowOpacity(0.2);
+        layer.setShadowRadius(shadow);
+        layer.setShadowOffset(CGSize::new(0.0, shadow / 2.0));
+    }
+    let color = border_color.clone().unwrap_or(Prop::Static(Color::Separator));
+    let Edges { top, bottom, start, end } = borders;
+    if top != bottom || top != start || top != end {
+        single_borders(view, borders, &color, mtm);
+    } else if top > 0.0 {
+        let layer = view.layer();
+        layer.setBorderWidth(top);
         // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
         bind_color(&color, move |color| layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() })));
     }
     if let Some(on_click) = on_click {
         on_tap(view, mtm, on_click.clone());
+    }
+}
+
+/// Draws lines on single sides, which a layer cannot do.
+fn single_borders(view: &UIView, borders: Edges, color: &Prop<Color>, mtm: MainThreadMarker) {
+    let Edges { top, bottom, start, end } = borders;
+    // The sides of a scroll view move with its content; its frame does not.
+    let frame = view.downcast_ref::<UIScrollView>().map(|scroll| scroll.frameLayoutGuide());
+    let (above, below, before, after) = match &frame {
+        Some(frame) => (frame.topAnchor(), frame.bottomAnchor(), frame.leadingAnchor(), frame.trailingAnchor()),
+        None => (view.topAnchor(), view.bottomAnchor(), view.leadingAnchor(), view.trailingAnchor()),
+    };
+    for (index, width) in [top, bottom, start, end].into_iter().enumerate().filter(|(_, width)| *width > 0.0) {
+        let line = UIView::new(mtm);
+        line.setTag(EDGE);
+        line.setUserInteractionEnabled(false);
+        line.setTranslatesAutoresizingMaskIntoConstraints(false);
+        view.addSubview(&line);
+        let lies = index < 2;
+        let size = if lies { line.heightAnchor() } else { line.widthAnchor() };
+        size.constraintEqualToConstant(width).setActive(true);
+        if index != 1 {
+            line.topAnchor().constraintEqualToAnchor(&above).setActive(true);
+        }
+        if index != 0 {
+            line.bottomAnchor().constraintEqualToAnchor(&below).setActive(true);
+        }
+        if index != 3 {
+            line.leadingAnchor().constraintEqualToAnchor(&before).setActive(true);
+        }
+        if index != 2 {
+            line.trailingAnchor().constraintEqualToAnchor(&after).setActive(true);
+        }
+        bind_color(color, move |color| line.setBackgroundColor(Some(color)));
     }
 }
 
@@ -2049,7 +2337,12 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         Node::Row(row) => {
             let flow =
                 Flow { axis: UILayoutConstraintAxis::Horizontal, gap: row.gap, align: row.align, justify: row.justify };
-            let native = boxed(stack(&row.children, row.padding.edges(), flow, mtm));
+            let padding = row.padding.edges();
+            let native = boxed(if row.wrap {
+                wrapping_row(&row.children, padding, flow, mtm)
+            } else {
+                stack(&row.children, padding, flow, mtm)
+            });
             decorate!(&native, row, mtm);
             native
         }
@@ -2068,7 +2361,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 };
                 children_scope.replace(None);
                 target.ivars().growers.borrow_mut().clear();
-                for old in target.arrangedSubviews().iter() {
+                for old in target.contents() {
                     old.removeFromSuperview();
                 }
                 let ((), scope) = Scope::run(|| {
@@ -2081,7 +2374,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                         } else if target.horizontal() && view.tag() != REGION {
                             keep_natural_width(&view);
                         }
-                        target.addArrangedSubview(&view);
+                        target.insert(&view, None);
                     }
                 });
                 children_scope.replace(Some((scope, state)));
@@ -2151,9 +2444,11 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                     |node| build(node, mtm),
                     |row: &Retained<UIView>| row.removeFromSuperview(),
                     |row, position| {
-                        target.removeArrangedSubview(row);
+                        if !target.wraps() {
+                            target.removeArrangedSubview(row);
+                        }
                         continue_arrangement(row, &target);
-                        target.insertArrangedSubview_atIndex(row, position);
+                        target.insert(row, Some(position));
                     },
                 );
                 target.setHidden(shown.is_empty());
@@ -2170,12 +2465,15 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 Align::End => NSTextAlignment::Right,
             });
             // The font follows the theme, so it is set in an effect.
+            let max_scale = element.max_scale;
             let (target, size, weight, own_font) =
                 (label.clone(), element.font_size.unwrap_or(TEXT_SIZE), element.weight, element.font.clone());
             effect(move || {
                 let theme = theme();
                 let family = own_font.as_deref().or(theme.font_family());
                 // SAFETY: the font is valid and non-null.
+                // Take back what the text must not grow any further.
+                let size = max_scale.map_or(size, |max| size * (max / text_scale()).min(1.0));
                 unsafe { target.setFont(Some(&font(size, weight, family))) };
             });
             let target = label.clone();
@@ -2183,13 +2481,20 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             // SAFETY: the color is a valid, non-null UIColor.
             bind_color(&color, move |color| unsafe { target.setTextColor(Some(color)) });
             let (target, line_height) = (label.clone(), element.line_height);
-            element.content.bind(move |content| set_label_text(&target, &content, line_height));
+            let content = element.content.clone();
+            effect(move || {
+                let scale = max_scale.map_or(text_scale(), |max| text_scale().min(max));
+                set_label_text(&target, &content.current(), line_height.map(|height| height * scale));
+            });
             Retained::into_super(label)
         }
         Node::Button(button) => {
             let native = UIButton::buttonWithType(UIButtonType::System, mtm);
             // In the theme's font, like the rest of the text.
             if let Some(label) = native.titleLabel() {
+                // A large text gets smaller before it is cut off.
+                label.setAdjustsFontSizeToFitWidth(true);
+                label.setMinimumScaleFactor(0.5);
                 effect(move || {
                     let font = font(TEXT_SIZE, Weight::Regular, theme().font_family());
                     // SAFETY: the label is alive (the button owns it) and takes any font.
@@ -2329,7 +2634,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             let target = native.clone();
             effect(move || {
                 // Colors and the font are settled while drawing.
-                let _ = (theme(), theme_mode());
+                let _ = (theme(), theme_mode(), text_scale());
                 target.setNeedsDisplay();
             });
             Retained::into_super(native)

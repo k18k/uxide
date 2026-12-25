@@ -22,7 +22,7 @@
 //! events back. As on the other platforms, a property that depends on signals
 //! gets an effect that sets that one property; nothing is rebuilt or diffed.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -45,7 +45,7 @@ use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
 };
-use crate::window::{set_app_active, set_window_size, wide};
+use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -301,6 +301,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
             native(jni_str!("nativeRow"), jni_str!("(JJI)Landroid/view/View;"), native_row as *mut c_void),
             native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),
             native(jni_str!("nativeSize"), jni_str!("(DD)V"), native_size as *mut c_void),
+            native(jni_str!("nativeTextScale"), jni_str!("(D)V"), native_text_scale as *mut c_void),
             native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
             native(jni_str!("nativeActive"), jni_str!("(Z)V"), native_active as *mut c_void),
         ];
@@ -379,6 +380,10 @@ extern "system" fn native_link(mut env: EnvUnowned, _class: JClass, link: JStrin
 
 extern "system" fn native_active(_env: EnvUnowned, _class: JClass, active: jboolean) {
     guard(|| set_app_active(active));
+}
+
+extern "system" fn native_text_scale(_env: EnvUnowned, _class: JClass, scale: jdouble) {
+    guard(|| set_text_scale(scale));
 }
 
 extern "system" fn native_size(_env: EnvUnowned, _class: JClass, width: jdouble, height: jdouble) {
@@ -487,6 +492,27 @@ fn bind_font(view: &View, own: Option<String>) {
 fn bind_color(view: &View, property: &'static str, color: &Prop<Color>) {
     let (view, color) = (view.clone(), color.clone());
     effect(move || set(&view, property, None, argb(color.current())));
+}
+
+/// Keeps a text as large as the user wants it. Android itself measures a text
+/// only once with the size set in the system.
+fn bind_text_size(view: &View, size: Option<f64>, line_height: Option<f64>, max_scale: Option<f64>) {
+    /// What `create` sets.
+    const USUAL: f64 = 17.0;
+    let view = view.clone();
+    let max = max_scale.map(|max| max.to_string());
+    let shown = Cell::new((USUAL, 0.0));
+    effect(move || {
+        let scale = text_scale();
+        let size = size.unwrap_or(USUAL);
+        if shown.get() != (size, scale) && (shown.get().1 != 0.0 || size != USUAL || max.is_some()) {
+            set(&view, "textSize", max.as_deref(), size);
+        }
+        shown.set((size, scale));
+        if let Some(line_height) = line_height {
+            set(&view, "lineHeight", max.as_deref(), line_height);
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -779,9 +805,10 @@ fn point(text: &str) -> Option<Point> {
     Some(Point { x: x.parse().ok()?, y: y.parse().ok()? })
 }
 
-/// Shapes as the JSON that `CanvasView` draws. Reads the theme, so an effect
-/// that calls it follows the colors and the font.
+/// Shapes as the JSON that `CanvasView` draws. Reads the theme and the size
+/// of texts, so an effect that calls it follows them.
 fn drawing(shapes: &[Shape]) -> String {
+    let _ = text_scale();
     let shape = |shape: &Shape| match &shape.mark {
         Mark::Outline { segments, fill, stroke, dash } => serde_json::json!({
             "path": path_data(segments),
@@ -864,9 +891,12 @@ struct Surface<'a> {
     align: Align,
     justify: Justify,
     background: &'a Option<Prop<Color>>,
-    corner_radius: f64,
-    border: f64,
+    /// The radius of the upper and of the lower corners.
+    corners: (f64, f64),
+    borders: Edges,
     border_color: &'a Option<Prop<Color>>,
+    shadow: f64,
+    wrap: bool,
     on_click: &'a Option<Rc<dyn Fn()>>,
 }
 
@@ -881,8 +911,10 @@ macro_rules! container_of {
             align: $element.align,
             justify: $element.justify,
             background: &$element.background,
-            corner_radius: $element.corner_radius,
-            border: $element.border,
+            corners: $element.corners(),
+            borders: $element.border_edges(),
+            shadow: $element.shadow,
+            wrap: $element.wrap,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
         })
@@ -923,11 +955,19 @@ fn container(settings: Surface) -> View {
     if let Some(background) = settings.background {
         bind_color(&native, "background", background);
     }
-    if settings.corner_radius > 0.0 {
-        set(&native, "corner", None, settings.corner_radius);
+    let (above, below) = settings.corners;
+    if above > 0.0 || below > 0.0 {
+        set(&native, "corners", Some(&format!("{above},{below}")), 0.0);
     }
-    if settings.border > 0.0 {
-        set(&native, "border", None, settings.border);
+    if settings.shadow > 0.0 {
+        set(&native, "shadow", None, settings.shadow);
+    }
+    if settings.wrap {
+        set(&native, "wrap", None, 1.0);
+    }
+    if settings.borders != Edges::default() {
+        let Edges { top, bottom, start, end } = settings.borders;
+        set(&native, "borders", Some(&format!("{start},{top},{end},{bottom}")), 0.0);
         bind_color(&native, "borderColor", &settings.border_color.clone().unwrap_or(Prop::Static(Color::Separator)));
     }
     if let Some(on_click) = settings.on_click.clone() {
@@ -1005,14 +1045,9 @@ fn build_element(node: &Node) -> View {
         }
         Node::Text(text) => {
             let native = create("text", None, 0.0);
-            if let Some(size) = text.font_size {
-                set(&native, "textSize", None, size);
-            }
+            bind_text_size(&native, text.font_size, text.line_height, text.max_scale);
             set(&native, "weight", None, f64::from(text.weight.number()));
             bind_font(&native, text.font.clone());
-            if let Some(line_height) = text.line_height {
-                set(&native, "lineHeight", None, line_height);
-            }
             match text.align {
                 Align::Center => set(&native, "align", None, 1.0),
                 Align::End => set(&native, "align", None, 2.0),
@@ -1028,6 +1063,7 @@ fn build_element(node: &Node) -> View {
         }
         Node::Button(button) => {
             let native = create("button", None, 0.0);
+            bind_text_size(&native, None, None, None);
             bind_font(&native, None);
             bind_color(&native, "color", &Prop::Static(Color::Accent));
             let target = native.clone();
@@ -1043,9 +1079,7 @@ fn build_element(node: &Node) -> View {
             let native = create(if input.multiline { "textarea" } else { "input" }, None, 0.0);
             set(&native, "hint", Some(&input.placeholder), 0.0);
             bind_font(&native, None);
-            if let Some(size) = input.font_size {
-                set(&native, "textSize", None, size);
-            }
+            bind_text_size(&native, input.font_size, None, None);
             set(&native, "inputType", None, f64::from(input_type(input)));
             let hint = input.content.map(|content| match content {
                 ContentType::Name => "name",

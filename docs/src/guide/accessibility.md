@@ -43,4 +43,38 @@ assert_eq!(app.is_selected("Open"), Some(false));
 
 In a browser, a container with `on_click` can also be reached with the Tab key and pressed with Enter or Space.
 
-Not there yet: text that follows the size chosen in the system on iOS, and a full audit.
+## Without a name
+
+The compiler warns about a tappable container that holds only an icon or a picture and has no `label`, and about a `TextInput` with neither a `label` nor a `placeholder`:
+
+```text
+warning: use of deprecated function `…::button_without_a_name`: this button has no name
+         for people who use a screen reader: add `label: "…"`
+```
+
+It cannot look into components. A test can:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Remove() -> impl IntoView {
+    ux! { View { on_click: || {}, label: "Delete", Icon { path: icons::TRASH } } }
+}
+
+let app = uxide::headless::Headless::mount(Remove);
+assert!(app.unnamed_controls().is_empty());
+```
+
+## Large text
+
+Texts are as large as people set them in the system, and change at once when the setting does. Try your screens with a large size:
+
+- Do not give a `height` to a container with text in it: it would cut the text off. Use `padding`.
+- Use `wrap: true` for a `Row` of chips or buttons.
+- `text_scale()` says how much larger than usual texts are. It is reactive: show a column instead of a row from 1.5 on, for example.
+- `max_scale: 1.3` on a `Text` stops a single huge number from growing further. Leave text that people read alone.
+
+In a browser the size is the browser's own text size. Tests change it with `app.set_text_scale(2.0)`.
+
+Not there yet: a full audit, and Safari on an iPhone, which has a setting of its own.

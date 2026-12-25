@@ -95,7 +95,20 @@ pub use view::{
     Keyboard, Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput,
     TextSource, View, Weight,
 };
-pub use window::{WindowSize, app_active, set_app_active, set_window_size, wide, window_size};
+pub use window::{
+    WindowSize, app_active, set_app_active, set_text_scale, set_window_size, text_scale, wide, window_size,
+};
+
+/// Called by `ux!` where an element has no name for screen readers. The
+/// warning about something deprecated carries the advice.
+#[doc(hidden)]
+pub mod advice {
+    #[deprecated(note = "this button has no name for people who use a screen reader: add `label: \"…\"`")]
+    pub const fn button_without_a_name() {}
+
+    #[deprecated(note = "this text field has no name for people who use a screen reader: add `label: \"…\"`")]
+    pub const fn text_field_without_a_name() {}
+}
 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
@@ -108,7 +121,7 @@ pub mod prelude {
         locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time,
         pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes,
         save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, socket, storage,
-        take_photo, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -990,7 +1003,7 @@ mod tests {
                 border_color: Color::Separator,
                 Icon { path: icons::CHECK, size: 16, color: Color::Success }
                 Text { grow: 1, weight: Weight::Semibold, line_height: 22, "Saved" }
-                TextInput { keyboard: Keyboard::Email, content: ContentType::Email, plain: true, width: 120 }
+                TextInput { keyboard: Keyboard::Email, content: ContentType::Email, plain: true, width: 120, label: "Email" }
                 View { width: 40, height: 40, opacity: 0.5 }
             }
         }
@@ -1777,6 +1790,50 @@ mod tests {
         app.click("Load");
         app.respond(url, Ok((404, "")));
         assert_eq!(app.texts(), ["The server answered 404"]);
+    }
+
+    #[test]
+    fn a_control_without_a_name_is_found() {
+        let app = Headless::mount(|| {
+            #[allow(deprecated)] // This is what the test is about.
+            let without = ux! {
+                View {
+                    View { on_click: || {}, Icon { path: "M1 1" } }
+                    Row { on_click: || {}, Image { source: "cat" } }
+                    TextInput {}
+                }
+            };
+            ux! {
+                View {
+                    {without}
+                    View { on_click: || {}, label: "Delete", Icon { path: "M2 2" } }
+                    View { on_click: || {}, Icon { path: "M3 3", label: "Home" } }
+                    Row { on_click: || {}, View { Text { "Open" } } }
+                    Row { on_click: || {}, Image { source: "cat", alt: "A cat" } }
+                    TextInput { placeholder: "Name" }
+                    TextInput { label: "Amount" }
+                }
+            }
+        });
+        assert_eq!(app.unnamed_controls(), ["button with Icon M1 1", "button with Image cat", "TextInput"]);
+    }
+
+    #[test]
+    fn single_sides_win_over_all_sides() {
+        let card = crate::View::new().border(1).border_top(3).corner_radius(8).corner_radius_bottom(0);
+        let edges = card.border_edges();
+        assert_eq!((edges.top, edges.bottom, edges.start, edges.end), (3.0, 1.0, 1.0, 1.0));
+        assert_eq!(card.corners(), (8.0, 0.0));
+    }
+
+    #[test]
+    fn a_layout_can_follow_the_size_of_texts() {
+        let app = Headless::mount(|| {
+            ux! { View { if crate::text_scale() > 1.5 { Text { "column" } } else { Text { "row" } } } }
+        });
+        app.set_text_scale(2.0);
+        assert_eq!(app.texts(), ["column"]);
+        app.set_text_scale(1.0);
     }
 
     #[test]

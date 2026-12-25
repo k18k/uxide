@@ -42,6 +42,7 @@ pub struct WindowSize {
 thread_local! {
     static SIZE: OnceCell<Signal<WindowSize>> = const { OnceCell::new() };
     static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
+    static TEXT_SCALE: OnceCell<Signal<f64>> = const { OnceCell::new() };
     static ACTIVE: OnceCell<Signal<bool>> = const { OnceCell::new() };
 }
 
@@ -51,6 +52,10 @@ fn size_signal() -> Signal<WindowSize> {
 
 fn wide_signal() -> Signal<bool> {
     IS_WIDE.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
+}
+
+fn text_scale_signal() -> Signal<f64> {
+    TEXT_SCALE.with(|cell| *cell.get_or_init(|| permanent_signal(1.0)))
 }
 
 fn active_signal() -> Signal<bool> {
@@ -68,6 +73,20 @@ pub fn window_size() -> WindowSize {
 /// wide and 480 high. Reading it subscribes to the moment the answer changes.
 pub fn wide() -> bool {
     wide_signal().get()
+}
+
+/// How much larger than usual the user wants texts: 1 is the usual size, 2 is
+/// twice as large. Texts follow it by themselves. Read it to arrange a screen
+/// differently, such as a column instead of a row. Reactive.
+pub fn text_scale() -> f64 {
+    text_scale_signal().get()
+}
+
+/// Reports the size of texts the user has set. Called by a backend.
+pub fn set_text_scale(scale: f64) {
+    if text_scale_signal().get_untracked() != scale {
+        text_scale_signal().set(scale);
+    }
 }
 
 /// Whether the app is in front, as opposed to in the background or behind

@@ -691,6 +691,16 @@ macro_rules! container {
             pub corner_radius: f64,
             /// The width of the line around the container, in points.
             pub border: f64,
+            /// Lines on single sides, which win over `border`.
+            pub borders: Padding,
+            /// Win over `corner_radius`.
+            pub corner_radius_top: Option<f64>,
+            pub corner_radius_bottom: Option<f64>,
+            /// How high the container seems to be above what is behind it.
+            pub shadow: f64,
+            /// Whether children that do not fit go on in another line; only
+            /// a [`Row`] can do that.
+            pub wrap: bool,
             pub border_color: Option<Prop<Color>>,
             /// Where children sit across the container's direction.
             pub align: Align,
@@ -764,6 +774,36 @@ macro_rules! container {
                 self
             }
 
+            /// Rounds only the upper corners. Where both differ, iOS uses the
+            /// larger radius for both.
+            pub fn corner_radius_top(mut self, points: impl Into<f64>) -> Self {
+                self.corner_radius_top = Some(points.into());
+                self
+            }
+
+            pub fn corner_radius_bottom(mut self, points: impl Into<f64>) -> Self {
+                self.corner_radius_bottom = Some(points.into());
+                self
+            }
+
+            /// Lets the container float above what is behind it, with a
+            /// shadow for this height in points. It needs a `background`.
+            pub fn shadow(mut self, height: impl Into<f64>) -> Self {
+                self.shadow = height.into();
+                self
+            }
+
+            /// The line on each side, for backends.
+            pub fn border_edges(&self) -> Edges {
+                Padding { all: self.border, ..self.borders }.edges()
+            }
+
+            /// The radius of the upper and of the lower corners, for backends.
+            pub fn corners(&self) -> (f64, f64) {
+                let or = |own: Option<f64>| own.unwrap_or(self.corner_radius);
+                (or(self.corner_radius_top), or(self.corner_radius_bottom))
+            }
+
             pub fn align(mut self, align: Align) -> Self {
                 self.align = align;
                 self
@@ -778,6 +818,27 @@ macro_rules! container {
             /// unless `border_color` says otherwise.
             pub fn border(mut self, points: impl Into<f64>) -> Self {
                 self.border = points.into();
+                self
+            }
+
+            /// Draws a line on one side only.
+            pub fn border_top(mut self, points: impl Into<f64>) -> Self {
+                self.borders.top = Some(points.into());
+                self
+            }
+
+            pub fn border_bottom(mut self, points: impl Into<f64>) -> Self {
+                self.borders.bottom = Some(points.into());
+                self
+            }
+
+            pub fn border_start(mut self, points: impl Into<f64>) -> Self {
+                self.borders.start = Some(points.into());
+                self
+            }
+
+            pub fn border_end(mut self, points: impl Into<f64>) -> Self {
+                self.borders.end = Some(points.into());
                 self
             }
 
@@ -832,6 +893,15 @@ container!(
     /// as wide as its content; give a child `grow: 1` to stretch it.
     Row
 );
+impl Row {
+    /// Puts children that do not fit into another line, such as chips. They
+    /// keep their own size: `grow` and `Align::Stretch` mean nothing then.
+    pub fn wrap(mut self, wrap: bool) -> Self {
+        self.wrap = wrap;
+        self
+    }
+}
+
 container!(
     /// Like [`View`], but scrolls vertically when its children do not fit.
     /// It takes all the height its parent has left.
@@ -861,6 +931,9 @@ pub struct Text {
     pub align: Align,
     /// The most lines to show; 0 means no limit.
     pub max_lines: u32,
+    /// How many times larger than `font_size` the text may get with the
+    /// size that people set in the system.
+    pub max_scale: Option<f64>,
     pub frame: Frame,
 }
 
@@ -914,6 +987,13 @@ impl Text {
 
     pub fn max_lines(mut self, lines: u32) -> Self {
         self.max_lines = lines;
+        self
+    }
+
+    /// Stops the text from growing further with the size that people set in
+    /// the system. For a single large number, not for text to read.
+    pub fn max_scale(mut self, times: impl Into<f64>) -> Self {
+        self.max_scale = Some(times.into());
         self
     }
 

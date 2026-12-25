@@ -43,7 +43,7 @@ use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, TextInput,
 };
-use crate::window::{set_app_active, set_window_size, wide};
+use crate::window::{set_app_active, set_text_scale, set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -64,7 +64,7 @@ impl Native {
 const STYLE: &str = "
 html, body { margin: 0; height: 100%; }
 body { background: var(--background); color: var(--text);
-  font: 17px/1.3 var(--uxide-font, -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif); }
+  font: 1.0625rem/1.3 var(--uxide-font, -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif); }
 .uxide-app { position: relative; height: 100vh; height: 100dvh;
   max-width: var(--uxide-max-width, none); margin: 0 auto;
   display: flex; flex-direction: column; overflow: hidden; }
@@ -128,13 +128,13 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   height: 48px; flex: 0 0 auto; font-weight: 600; border-bottom: 1px solid var(--separator); }
 .uxide-back { position: absolute; left: 4px; }
 .uxide-tabbar { display: flex; flex: 0 0 auto; border-top: 1px solid var(--separator); }
-.uxide-tab { flex: 1; font: inherit; font-size: 12px; padding: 8px 4px 10px; background: none; border: 0;
+.uxide-tab { flex: 1; font: inherit; font-size: .75rem; padding: 8px 4px 10px; background: none; border: 0;
   color: var(--secondary); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .uxide-tab[aria-selected='true'] { color: var(--accent); font-weight: 600; }
 .uxide-tab-icon { position: relative; height: 24px; }
 .uxide-badge { position: absolute; top: -4px; left: 14px; min-width: 16px; height: 16px; padding: 0 4px;
   box-sizing: border-box; border-radius: 8px; background: var(--danger); color: #fff;
-  font-size: 11px; font-weight: 600; line-height: 16px; }
+  font-size: .6875rem; font-weight: 600; line-height: 1rem; }
 .uxide-badge:empty { display: none; }
 .uxide-scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.4); display: flex;
   flex-direction: column; justify-content: flex-end; z-index: 10; }
@@ -150,7 +150,7 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-wide .uxide-tabs > * { min-width: 0; }
 .uxide-wide .uxide-tabbar { order: -1; flex-direction: column; gap: 2px; width: 220px; padding: 12px;
   box-sizing: border-box; overflow-y: auto; border-top: 0; border-right: 1px solid var(--separator); }
-.uxide-wide .uxide-tab { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 10px 12px; font-size: 15px;
+.uxide-wide .uxide-tab { flex: 0 0 auto; flex-direction: row; gap: 12px; padding: 10px 12px; font-size: .9375rem;
   text-align: start; border-radius: 8px; }
 .uxide-wide .uxide-tab[aria-selected='true'] { background: var(--surface); }
 /* Beside a label there is no room over the icon: the badge goes to the end. */
@@ -165,8 +165,8 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-dialog { background: var(--background); color: var(--text); border: 1px solid var(--separator);
   border-radius: 14px; padding: 20px; width: 320px; max-width: 85%; box-sizing: border-box; }
 .uxide-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
-.uxide-dialog h2 { font-size: 17px; margin: 0; }
-.uxide-dialog p { font-size: 15px; margin: 8px 0 0; white-space: pre-wrap; }
+.uxide-dialog h2 { font-size: 1.0625rem; margin: 0; }
+.uxide-dialog p { font-size: .9375rem; margin: 8px 0 0; white-space: pre-wrap; }
 .uxide-dialog form { display: flex; justify-content: flex-end; gap: 8px; margin: 16px -8px -8px 0; }
 .uxide-destructive { color: var(--danger); font-weight: 600; }
 ";
@@ -267,6 +267,15 @@ fn pixels(value: f64) -> String {
     format!("{value}px")
 }
 
+/// The usual size of texts in a browser, which people can change.
+const ROOT_SIZE: f64 = 16.0;
+
+/// A length that grows with the size people set for texts, up to `max` times.
+fn text_length(points: f64, max: Option<f64>) -> String {
+    let length = format!("{}rem", points / ROOT_SIZE);
+    max.map_or(length.clone(), |max| format!("min({length}, {}px)", points * max))
+}
+
 fn css_color(color: Color) -> String {
     match color {
         Color::Rgb(red, green, blue) => format!("rgb({red} {green} {blue})"),
@@ -330,8 +339,9 @@ fn svg_shape(shape: &Shape) -> Element {
                 Align::End => "end",
             };
             let look = format!(
-                "fill:{};font-size:{size}px;font-weight:{};text-anchor:{anchor}",
+                "fill:{};font-size:{}rem;font-weight:{};text-anchor:{anchor}",
                 css_color(*color),
+                size / ROOT_SIZE,
                 weight.number()
             );
             let _ = label.set_attribute("x", &at.x.to_string());
@@ -696,6 +706,13 @@ fn root(node: &Node) -> HtmlElement {
 /// Reports how much room the app has on the page.
 fn measure(app: &HtmlElement) {
     set_window_size(f64::from(app.client_width()), f64::from(app.client_height()));
+    let size = document().document_element().zip(web_sys::window()).and_then(|(root, window)| {
+        let look = window.get_computed_style(&root).ok()??;
+        look.get_property_value("font-size").ok()?.trim_end_matches("px").parse::<f64>().ok()
+    });
+    if let Some(size) = size {
+        set_text_scale(size / ROOT_SIZE);
+    }
 }
 
 /// Runs the root component once and shows it in the page: inside the element
@@ -1255,9 +1272,12 @@ struct Surface<'a> {
     align: Align,
     justify: Justify,
     background: &'a Option<Prop<Color>>,
-    corner_radius: f64,
-    border: f64,
+    /// The radius of the upper and of the lower corners.
+    corners: (f64, f64),
+    borders: Edges,
     border_color: &'a Option<Prop<Color>>,
+    shadow: f64,
+    wrap: bool,
     on_click: &'a Option<Rc<dyn Fn()>>,
 }
 
@@ -1272,8 +1292,10 @@ macro_rules! container_of {
             align: $element.align,
             justify: $element.justify,
             background: &$element.background,
-            corner_radius: $element.corner_radius,
-            border: $element.border,
+            corners: $element.corners(),
+            borders: $element.border_edges(),
+            shadow: $element.shadow,
+            wrap: $element.wrap,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
         })
@@ -1295,6 +1317,8 @@ fn container(settings: Surface) -> HtmlElement {
         &native,
         "align-items",
         match settings.align {
+            // As on the phones, where lines cannot stretch what is in them.
+            Align::Stretch if settings.wrap => "flex-start",
             Align::Stretch => "stretch",
             Align::Start => "flex-start",
             Align::Center => "center",
@@ -1315,13 +1339,23 @@ fn container(settings: Surface) -> HtmlElement {
         let target = native.clone();
         background.bind(move |color| style(&target, "background-color", &css_color(color)));
     }
-    if settings.corner_radius > 0.0 {
-        style(&native, "border-radius", &pixels(settings.corner_radius));
+    let (above, below) = settings.corners;
+    if above > 0.0 || below > 0.0 {
+        style(&native, "border-radius", &format!("{above}px {above}px {below}px {below}px"));
         style(&native, "overflow", "hidden");
     }
-    if settings.border > 0.0 {
+    if settings.wrap {
+        style(&native, "flex-wrap", "wrap");
+    }
+    if settings.shadow > 0.0 {
+        let shadow = settings.shadow;
+        style(&native, "box-shadow", &format!("0 {}px {}px rgb(0 0 0 / .2)", shadow / 2.0, shadow * 2.0));
+    }
+    if settings.borders != Edges::default() {
+        let Edges { top, bottom, start, end } = settings.borders;
         style(&native, "border-style", "solid");
-        style(&native, "border-width", &pixels(settings.border));
+        style(&native, "border-block-width", &format!("{top}px {bottom}px"));
+        style(&native, "border-inline-width", &format!("{start}px {end}px"));
         let target = native.clone();
         let color = settings.border_color.clone().unwrap_or(Prop::Static(Color::Separator));
         color.bind(move |color| style(&target, "border-color", &css_color(color)));
@@ -1480,7 +1514,7 @@ fn list(list: &List) -> HtmlElement {
 /// Applies a text field's keyboard, autofill and capitalization settings.
 fn input_hints(field: &HtmlElement, input: &TextInput) {
     if let Some(size) = input.font_size {
-        style(field, "font-size", &pixels(size));
+        style(field, "font-size", &text_length(size, None));
     }
     let keyboard = match input.keyboard {
         Keyboard::Text => "",
@@ -1657,11 +1691,14 @@ fn build_element(node: &Node) -> HtmlElement {
         Node::Text(text) => {
             let native = element("div", "uxide-text");
             if let Some(size) = text.font_size {
-                style(&native, "font-size", &pixels(size));
+                style(&native, "font-size", &text_length(size, text.max_scale));
+            }
+            if text.font_size.is_none() && text.max_scale.is_some() {
+                style(&native, "font-size", &text_length(17.0, text.max_scale));
             }
             style(&native, "font-weight", &text.weight.number().to_string());
             if let Some(line_height) = text.line_height {
-                style(&native, "line-height", &pixels(line_height));
+                style(&native, "line-height", &text_length(line_height, text.max_scale));
             }
             if let Some(family) = &text.font {
                 style(&native, "font-family", &format!("'{}', system-ui, sans-serif", family.replace('\'', "")));

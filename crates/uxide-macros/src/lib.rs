@@ -377,6 +377,46 @@ fn node(item: &Item) -> TokenStream2 {
     }
 }
 
+impl Element {
+    fn has(&self, wanted: &str) -> bool {
+        self.items.iter().any(|item| matches!(item, Item::Prop(name, _) if name == wanted))
+    }
+}
+
+/// Whether something in `items` may give a button its name. What the macro
+/// cannot look into, such as a component, counts as a name.
+fn may_name(items: &Items) -> bool {
+    items.iter().any(|item| match item {
+        Item::Prop(name, _) => name == "text",
+        Item::Text(_) | Item::Block(_) => true,
+        Item::Element(child) => match child.name.to_string().as_str() {
+            "View" | "Row" | "Layers" | "ScrollView" => child.has("label") || may_name(&child.items),
+            "Icon" | "Spinner" | "Canvas" => child.has("label"),
+            "Image" => child.has("label") || child.has("alt"),
+            _ => true,
+        },
+        Item::If { then, otherwise, .. } | Item::IfLet { then, otherwise, .. } => may_name(then) || may_name(otherwise),
+        Item::Match { arms, .. } => arms.iter().any(|arm| may_name(&arm.body)),
+        Item::For { body, .. } => may_name(body),
+    })
+}
+
+/// The function in `uxide::advice` whose warning fits an element that a
+/// screen reader has no name for.
+fn missing_name(element: &Element) -> Option<Ident> {
+    if element.has("label") {
+        return None;
+    }
+    let advice = match element.name.to_string().as_str() {
+        "View" | "Row" | "Layers" | "ScrollView" if element.has("on_click") && !may_name(&element.items) => {
+            "button_without_a_name"
+        }
+        "TextInput" if !element.has("placeholder") => "text_field_without_a_name",
+        _ => return None,
+    };
+    Some(Ident::new(advice, element.name.span()))
+}
+
 fn expand(element: &Element) -> TokenStream2 {
     let name = &element.name;
 
@@ -412,7 +452,12 @@ fn expand(element: &Element) -> TokenStream2 {
                 }
             });
         }
-        return quote_spanned!(name.span()=> ::uxide::#name::new() #calls);
+        let built = quote_spanned!(name.span()=> ::uxide::#name::new() #calls);
+        return match missing_name(element) {
+            // Stable Rust lets a macro warn only through something deprecated.
+            Some(advice) => quote_spanned!(name.span()=> { ::uxide::advice::#advice(); #built }),
+            None => built,
+        };
     }
 
     // A component: its properties become the fields of `<Name>Props`, and

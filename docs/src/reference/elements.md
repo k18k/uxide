@@ -27,10 +27,14 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `padding`, `gap` | Points | |
 | `padding_x`, `padding_y` | Points at the start and end, and above and below; win over `padding` | |
 | `padding_top`, `padding_bottom`, `padding_start`, `padding_end` | Points on one side; win over the others | |
+| `wrap` | `true`: children of a `Row` that do not fit go on in another line. They keep their size, so `grow` means nothing there | |
 | `align` | `Align::Start`, `Center`, `End`, `Stretch` (default): across the direction | |
 | `justify` | `Justify::Start`, `Center`, `End`, `SpaceBetween`: along the direction | |
 | `background` | `Color` | yes |
 | `corner_radius` | Points | |
+| `corner_radius_top`, `corner_radius_bottom` | Points; win over `corner_radius`. If both are set and differ, iOS uses the larger one | |
+| `shadow` | How high the container floats, in points; it needs a `background`. On iOS its children are not cut off at round corners then | |
+| `border_top`, `border_bottom`, `border_start`, `border_end` | Width of a line on one side; win over `border` | |
 | `border` | Width of the line, in points | |
 | `border_color` | `Color`; the separator color by default | yes |
 | `on_click` | Handler; makes the whole container tappable | |
@@ -47,6 +51,7 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `color` | `Color` | yes |
 | `align` | `Align` | |
 | `max_lines` | The most lines to show; 0 means no limit | |
+| `max_scale` | How many times larger the text may get with the size people set in the system | |
 
 ## Button
 

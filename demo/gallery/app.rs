@@ -191,6 +191,7 @@ fn Explore() -> impl IntoView {
 //# 6..
                 View {
                     on_click: move || sheet(Settings),
+                    label: "Settings",
                     padding: 10,
                     corner_radius: 22,
                     background: Color::Surface,
@@ -273,6 +274,8 @@ fn Card(artwork: Artwork) -> impl IntoView {
 //# 4..
                 View {
                     on_click: move || saved.toggle(&kept),
+                    label: "Saved",
+                    selected: move || saved.has(id),
                     padding: 8,
                     Icon {
                         path: icons::HEART,

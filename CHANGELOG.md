@@ -10,9 +10,13 @@ New:
 - `socket` and `socket_text`: WebSockets that connect again by themselves.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
 - `Request::put` and `Request::delete`.
+- `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
+- Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
+- The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.
 
 Fixed:
 
+- iOS: a column of texts in a `Row` is as wide as its longest text. In 0.1.1 it was as wide as the shortest.
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.
 - Android: the buttons of dialogs keep the capitals you wrote.
 - Android 17: an app started with `uxide run` reaches a server on your computer. The system asks for a permission now.

@@ -89,7 +89,10 @@ enum Mounted {
         on_submit: Option<Rc<dyn Fn()>>,
     },
     Switch(Option<Signal<bool>>),
-    Image(String),
+    Image {
+        source: String,
+        alt: String,
+    },
     /// A recycling list, mounted as a few reusable rows.
     List {
         count: Bound<usize>,
@@ -376,6 +379,12 @@ impl Headless {
         self.state.missing_modules.borrow_mut().push(module.to_string());
     }
 
+    /// Changes the size of texts, as in the settings of the system: 2 is twice
+    /// as large as usual.
+    pub fn set_text_scale(&self, scale: f64) {
+        crate::window::set_text_scale(scale);
+    }
+
     /// Sends the app to the background, or brings it back.
     pub fn set_active(&self, active: bool) {
         set_app_active(active);
@@ -602,6 +611,40 @@ impl Headless {
         labels
     }
 
+    /// Buttons and text fields that a screen reader cannot name, each by what
+    /// is known about it. Compare it with an empty list for every screen.
+    pub fn unnamed_controls(&self) -> Vec<String> {
+        let mut unnamed = Vec::new();
+        let mut named = Vec::new();
+        self.visit(&mut |node| {
+            // The element in it comes right after its name.
+            if let Mounted::Named { label: Some(_), node, .. } = node {
+                named.push(std::ptr::from_ref::<Mounted>(node));
+            }
+            if named.contains(&std::ptr::from_ref(node)) {
+                return;
+            }
+            match node {
+                Mounted::Container { on_click: Some(_), .. } if !node.says_something() => {
+                    let mut inside = Vec::new();
+                    node.visit(&mut |node| match node {
+                        Mounted::Icon(path) => inside.push(format!("Icon {path}")),
+                        Mounted::Image { source, .. } => inside.push(format!("Image {source}")),
+                        _ => {}
+                    });
+                    unnamed.push(format!(
+                        "button with {}",
+                        if inside.is_empty() { "nothing".into() } else { inside.join(", ") }
+                    ));
+                }
+                Mounted::Button { label, .. } if label.get().is_empty() => unnamed.push("Button without a text".into()),
+                Mounted::Input { placeholder, .. } if placeholder.is_empty() => unnamed.push("TextInput".into()),
+                _ => {}
+            }
+        });
+        unnamed
+    }
+
     /// Whether the element with this label or text is `selected`; `None` if
     /// it does not say.
     pub fn is_selected(&self, text: &str) -> Option<bool> {
@@ -683,7 +726,7 @@ impl Headless {
     pub fn images(&self) -> Vec<String> {
         let mut sources = Vec::new();
         self.visit(&mut |node| {
-            if let Mounted::Image(source) = node {
+            if let Mounted::Image { source, .. } = node {
                 sources.push(source.clone());
             }
         });
@@ -954,7 +997,7 @@ impl Mounted {
             | Mounted::Button { .. }
             | Mounted::Input { .. }
             | Mounted::Switch(_)
-            | Mounted::Image(_)
+            | Mounted::Image { .. }
             | Mounted::Icon(_)
             | Mounted::Canvas { .. }
             | Mounted::Native { .. }
@@ -968,6 +1011,21 @@ impl Mounted {
             Mounted::Named { label: Some(label), node, .. } if label.get() == wanted => Some(node),
             _ => None,
         }
+    }
+
+    /// Whether there is a text, a label or a described picture in it.
+    fn says_something(&self) -> bool {
+        let mut found = false;
+        self.visit(&mut |node| {
+            found |= match node {
+                Mounted::Text(text) => !text.get().is_empty(),
+                Mounted::Button { label, .. } => !label.get().is_empty(),
+                Mounted::Image { alt, .. } => !alt.is_empty(),
+                Mounted::Named { label, .. } => label.is_some(),
+                _ => false,
+            };
+        });
+        found
     }
 
     fn shows(&self, text: &str) -> bool {
@@ -1053,7 +1111,7 @@ fn mount_element(node: &Node) -> Mounted {
             });
             Mounted::Rows(rows)
         }
-        Node::Image(image) => Mounted::Image(image.source.clone()),
+        Node::Image(image) => Mounted::Image { source: image.source.clone(), alt: image.alt.clone() },
         Node::Spinner(_) => Mounted::Other,
         Node::Native(native) => {
             Mounted::Native { name: native.name.clone(), data: native.data.as_ref().map(Bound::new) }

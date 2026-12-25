@@ -17,6 +17,7 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -85,6 +86,7 @@ object Bridge {
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?
     @JvmStatic external fun nativeDark(dark: Boolean)
     @JvmStatic external fun nativeSize(width: Double, height: Double)
+    @JvmStatic external fun nativeTextScale(scale: Double)
     @JvmStatic external fun nativeLink(link: String)
     @JvmStatic external fun nativeActive(active: Boolean)
 
@@ -145,6 +147,7 @@ object Bridge {
     private fun reportSize(activity: Activity) {
         val configuration = activity.resources.configuration
         nativeSize(configuration.screenWidthDp.toDouble(), configuration.screenHeightDp.toDouble())
+        nativeTextScale(configuration.fontScale.toDouble())
     }
 
     /** Handles the system back button. Returns false when there is nothing to go back from. */
@@ -163,6 +166,13 @@ object Bridge {
     private fun context(): Context = activity!!
 
     internal fun px(points: Double): Int = (points * context().resources.displayMetrics.density).roundToInt()
+
+    /** A size of text in pixels, with the size set in the system, up to `max` times. */
+    private fun textPixels(points: Double, max: Double?): Float {
+        val metrics = context().resources.displayMetrics
+        val wanted = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, points.toFloat(), metrics)
+        return if (max == null) wanted else minOf(wanted, (points * max).toFloat() * metrics.density)
+    }
 
     internal fun note(view: View): Note = notes.getOrPut(view) { Note() }
 
@@ -278,7 +288,7 @@ object Bridge {
         when (property) {
             // Text
             "text" -> (view as TextView).let { if (it.text.toString() != text) it.text = text ?: "" }
-            "textSize" -> (view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_SP, number.toFloat())
+            "textSize" -> (view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_PX, textPixels(number, text?.toDouble()))
             "weight" -> { note.weight = number.toInt(); (view as TextView).typeface = typeface(note.family, note.weight) }
             "font" -> { note.family = text; (view as TextView).typeface = typeface(note.family, note.weight) }
             "color" -> when (view) {
@@ -293,7 +303,7 @@ object Bridge {
                 ellipsize = if (number > 0) TextUtils.TruncateAt.END else null
             }
             "lineHeight" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                (view as TextView).lineHeight = px(number)
+                (view as TextView).lineHeight = textPixels(number, text?.toDouble()).roundToInt()
             }
             "align" -> (view as TextView).gravity = when (number.toInt()) {
                 1 -> Gravity.CENTER_HORIZONTAL
@@ -328,8 +338,14 @@ object Bridge {
             "alignItems" -> (holder(view) as? BoxView)?.align = number.toInt()
             "justify" -> (holder(view) as? BoxView)?.justify = number.toInt()
             "background" -> setBackground(view, note, number.toInt())
-            "corner" -> { note.radius = px(number).toFloat(); restyle(view, note) }
-            "border" -> { note.border = px(number); restyle(view, note) }
+            "corner" -> { note.setCorners(px(number), px(number)); restyle(view, note) }
+            "corners" -> text!!.split(",").map { px(it.toDouble()) }.let { (above, below) ->
+                note.setCorners(above, below)
+                restyle(view, note)
+            }
+            "borders" -> { note.borders = text!!.split(",").map { px(it.toDouble()) }; restyle(view, note) }
+            "shadow" -> view.elevation = px(number).toFloat()
+            "wrap" -> (view as BoxView).wraps = true
             "borderColor" -> { note.borderColor = number.toInt(); restyle(view, note) }
 
             // Frame
@@ -476,10 +492,12 @@ object Bridge {
     private fun restyle(view: View, note: Note) {
         val shape = GradientDrawable()
         shape.setColor(note.background ?: Color.TRANSPARENT)
-        shape.cornerRadius = note.radius
-        if (note.border > 0) shape.setStroke(note.border, note.borderColor ?: palette.separator)
-        view.background = shape
-        view.clipToOutline = note.radius > 0
+        shape.cornerRadii = note.corners
+        val lineColor = note.borderColor ?: palette.separator
+        val isFrame = note.borders.distinct().size == 1
+        if (isFrame && note.borders[0] > 0) shape.setStroke(note.borders[0], lineColor)
+        view.background = if (isFrame) shape else SingleLines(shape, note.borders, lineColor, view)
+        view.clipToOutline = note.corners.any { it > 0 }
     }
 
     private fun loadImage(view: ImageView, source: String, headers: String?) {
@@ -770,7 +788,14 @@ object Bridge {
 internal class Note {
     var label: String? = null
     var background: Int? = null
-    var radius = 0f
+    /** The radii of the corners, twice each, clockwise from the start of the top. */
+    val corners = FloatArray(8)
+
+    fun setCorners(above: Int, below: Int) {
+        corners.fill(above.toFloat(), 0, 4)
+        corners.fill(below.toFloat(), 4, 8)
+    }
+
     var loadId = 0L
     var errorId = 0L
     var opacity = 1f
@@ -780,7 +805,8 @@ internal class Note {
     var turn = 0f
     var animate = 0L
     var backgroundChange: android.animation.Animator? = null
-    var border = 0
+    /** The widths of the lines at the start, the top, the end and the bottom. */
+    var borders = listOf(0, 0, 0, 0)
     var borderColor: Int? = null
     var grow = 0f
     var width: Int? = null
@@ -828,6 +854,10 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     /** Where the next child goes; at the end if negative. A child that is here already moves there. */
     var nextPosition = -1
 
+    /** Whether children that do not fit go on in another line. */
+    var wraps = false
+        set(value) { field = value; requestLayout() }
+
     /** The body of an `if` or `for`: it continues its parent's arrangement. */
     var region = false
 
@@ -846,7 +876,7 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
 
     fun addChild(child: View) {
         // "Space between": a stretchy gap before every child but the first.
-        if (justify == 3 && childCount > 0) {
+        if (justify == 3 && !wraps && childCount > 0) {
             addView(Space(context), if (horizontal) LayoutParams(0, MATCH_PARENT, 1f) else LayoutParams(MATCH_PARENT, 0, 1f))
         }
         if (child is BoxView && child.region) {
@@ -944,6 +974,99 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
         refit()
     }
 
+    // --- Lines ---
+
+    /** One child of a box that breaks into lines, with its place in the box. */
+    private class Item(val view: View) {
+        var x = 0
+        var y = 0
+    }
+
+    private var items = emptyList<Item>()
+
+    /** Whether this is the body of an `if` or `for` in a box that breaks into lines, which places its views. */
+    private fun isInLines(): Boolean = region && (parent as? BoxView)?.let { it.wraps || it.isInLines() } == true
+
+    private fun collect(into: MutableList<Item>) {
+        for (index in 0 until childCount) {
+            val child = getChildAt(index)
+            when {
+                child.visibility == GONE || child is Space -> {}
+                child is BoxView && child.region -> child.collect(into)
+                else -> into += Item(child)
+            }
+        }
+    }
+
+    private fun measureLines(widthSpec: Int, heightSpec: Int) {
+        items = ArrayList<Item>().also { collect(it) }
+        val isOpen = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
+        val space = if (isOpen) Int.MAX_VALUE / 2 else MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
+        val widest = MeasureSpec.makeMeasureSpec(space, if (isOpen) MeasureSpec.UNSPECIFIED else MeasureSpec.AT_MOST)
+        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        for (item in items) {
+            val note = Bridge.note(item.view)
+            item.view.measure(getChildMeasureSpec(widest, 0, note.width ?: WRAP_CONTENT), getChildMeasureSpec(free, 0, note.height ?: WRAP_CONTENT))
+        }
+        val lines = ArrayList<List<Item>>()
+        var used = 0
+        for (item in items) {
+            val width = item.view.measuredWidth
+            if (lines.isNotEmpty() && used + gap + width <= space) {
+                (lines.last() as MutableList) += item
+                used += gap + width
+            } else {
+                lines += mutableListOf(item)
+                used = width
+            }
+        }
+        val longest = lines.maxOfOrNull { line -> line.sumOf { it.view.measuredWidth } + gap * (line.size - 1) } ?: 0
+        val width = resolveSize(longest + paddingLeft + paddingRight, widthSpec)
+        var y = paddingTop
+        for (line in lines) {
+            val height = line.maxOf { it.view.measuredHeight }
+            val leftOver = width - paddingLeft - paddingRight - line.sumOf { it.view.measuredWidth } - gap * (line.size - 1)
+            var x = paddingLeft + when (justify) { 1 -> leftOver / 2; 2 -> leftOver; else -> 0 }
+            for (item in line) {
+                val room = height - item.view.measuredHeight
+                item.x = x
+                item.y = y + when (align) { 2 -> room / 2; 3 -> room; else -> 0 }
+                x += item.view.measuredWidth + gap + if (justify == 3 && line.size > 1) leftOver / (line.size - 1) else 0
+            }
+            y += height + gap
+        }
+        val height = resolveSize(y - (if (lines.isEmpty()) 0 else gap) + paddingBottom, heightSpec)
+        setMeasuredDimension(width, height)
+        coverRegions(width, height)
+    }
+
+    /** The bodies of `if` and `for` are as large as the box, so that places in them are places in the box. */
+    private fun coverRegions(width: Int, height: Int) {
+        for (index in 0 until childCount) (getChildAt(index) as? BoxView)?.takeIf { it.region }?.let {
+            it.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
+            it.coverRegions(width, height)
+        }
+    }
+
+    private fun placeRegions(width: Int, height: Int) {
+        for (index in 0 until childCount) (getChildAt(index) as? BoxView)?.takeIf { it.region }?.let {
+            it.layout(0, 0, width, height)
+            it.placeRegions(width, height)
+        }
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        if (isInLines()) return
+        if (!wraps) return super.onLayout(changed, left, top, right, bottom)
+        placeRegions(right - left, bottom - top)
+        val isMirrored = layoutDirection == LAYOUT_DIRECTION_RTL
+        for (item in items) {
+            val width = item.view.measuredWidth
+            val x = if (isMirrored) right - left - item.x - width else item.x
+            item.view.layout(x, item.y, x + width, item.y + item.view.measuredHeight)
+        }
+    }
+
     private fun LayoutParams.stretches() = (if (horizontal) height else width) == MATCH_PARENT
 
     /**
@@ -953,6 +1076,8 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
      * cuts them off.
      */
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        if (wraps) return measureLines(widthSpec, heightSpec)
+        if (isInLines()) return setMeasuredDimension(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec))
         val isGiven = MeasureSpec.getMode(if (horizontal) heightSpec else widthSpec) == MeasureSpec.EXACTLY
         val shown = if (isGiven) emptyList() else (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
         val stretched = shown.filter { (it.layoutParams as LayoutParams).stretches() }
@@ -973,6 +1098,23 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
                 child.measure(exactly(measuredWidth - paddingLeft - paddingRight), exactly(child.measuredHeight))
             }
         }
+    }
+}
+
+/** A background with lines on single sides, which a GradientDrawable cannot draw. */
+private class SingleLines(shape: GradientDrawable, private val widths: List<Int>, color: Int, private val view: View) :
+    LayerDrawable(arrayOf(shape)) {
+    private val paint = Paint().apply { this.color = color }
+
+    override fun draw(canvas: Canvas) {
+        super.draw(canvas)
+        val (start, top, end, bottom) = widths.map { it.toFloat() }
+        val (left, right) = if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) end to start else start to end
+        val (width, height) = bounds.width().toFloat() to bounds.height().toFloat()
+        if (top > 0) canvas.drawRect(0f, 0f, width, top, paint)
+        if (bottom > 0) canvas.drawRect(0f, height - bottom, width, height, paint)
+        if (left > 0) canvas.drawRect(0f, 0f, left, height, paint)
+        if (right > 0) canvas.drawRect(width - right, 0f, width, height, paint)
     }
 }
 
