@@ -1721,6 +1721,11 @@ impl Platform for Web {
         }
     }
 
+    fn env(&self, name: &str) -> Option<String> {
+        let window = web_sys::window()?;
+        property(&property(&window, "uxideEnv"), name).as_string()
+    }
+
     fn hide_keyboard(&self) {
         if let Some(field) = document().active_element().and_then(|field| field.dyn_into::<HtmlElement>().ok()) {
             let _ = field.blur();

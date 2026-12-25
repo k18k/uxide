@@ -2,22 +2,27 @@
 //! opening Xcode, Android Studio or a web bundler.
 
 mod android;
+mod doctor;
 mod icons;
 mod ios;
 mod new;
 mod project;
+mod qr;
 mod template;
 mod util;
 mod web;
 
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};
 use std::process::{Command, ExitCode, Stdio};
+use std::sync::atomic::Ordering;
 
 const USAGE: &str = "\
 Usage: uxide <command>
 
   new <folder>
-        Create a new app.
+        Create a new app. `new .` creates it in the current folder, for example
+        in a fresh clone of an empty repository.
 
   run <platform> <platform>…   (or: run all)
         Run on several platforms at once, for example `run ios android web
@@ -38,12 +43,22 @@ Usage: uxide <command>
         --device  which one, by its serial in `adb devices`; needed when
                   several are connected
 
-  run web [--watch] [--port <number>] [--no-open]
+  run web [--watch] [--phone] [--port <number>] [--no-open]
         Build the app for the browser and serve it on a local address.
         --watch   rebuild and reload the page after every saved change
+        --phone   also serve it to other devices in your network, and show a
+                  QR code that opens it on a phone
+
+  With every `run`:
+        --env <NAME>=<value>   what `uxide::env(NAME)` returns in the app;
+                  may be repeated, and `[run.env]` in uxide.toml does the same
 
   build ios | android | web
         Make an optimized build to ship.
+
+  doctor
+        Check that everything the app's platforms need is installed, and say
+        how to get what is missing.
 
   check
         Compile the app for every platform in `app.platforms`, without
@@ -53,8 +68,8 @@ Usage: uxide <command>
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
 
-  --version
-        Print the version of this command.
+  --verbose   Show everything that Xcode and Gradle print.
+  --version   Print the version of this command.
 
 The app's name, id, version and icon come from uxide.toml. The platform
 projects are generated from it into `target/uxide/`; there is nothing to
@@ -83,7 +98,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         });
     }
     let mut words = Vec::new();
-    let (mut watch, mut hot, mut open) = (false, false, true);
+    let (mut watch, mut hot, mut open, mut phone) = (false, false, true, false);
+    let mut env = BTreeMap::new();
     let mut device = None;
     let mut port = 9000;
     let mut rest = arguments.iter();
@@ -92,6 +108,14 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--watch" | "-w" => watch = true,
             "--hot" => hot = true,
             "--no-open" => open = false,
+            "--phone" => phone = true,
+            "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
+            "--env" => {
+                let pair = rest.next().and_then(|pair| pair.split_once('='));
+                let (name, value) =
+                    pair.ok_or("`--env` needs a name and a value, like `--env API_URL=http://localhost:8008`")?;
+                env.insert(name.to_string(), value.to_string());
+            }
             "--device" => {
                 device = Some(
                     rest.next()
@@ -116,6 +140,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
     }
 
+    let options = Together { watch, hot, open, phone, port, device: device.as_deref(), env: env.clone() };
+    let _ = project::ENV.set(env);
+
     if let ["run", platforms @ ..] = words.as_slice()
         && (platforms.len() > 1 || platforms == ["all"])
     {
@@ -126,7 +153,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         } else {
             platforms
         };
-        return run_together(platforms, watch, hot, device.as_deref(), port, open);
+        return run_together(platforms, &options);
     }
 
     match words.as_slice() {
@@ -134,11 +161,12 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
         ["run", "ios"] => ios::run(device.as_deref(), watch),
         ["run", "android"] => android::run(device.as_deref(), watch),
-        ["run", "web"] => web::run(watch, port, open),
+        ["run", "web"] => web::run(watch, port, open, phone),
         ["build", "ios"] => ios::build(),
         ["build", "android"] => android::build(),
         ["build", "web"] => web::build(),
         ["check"] => check(),
+        ["doctor"] => doctor::run(),
         ["open", "ios"] => ios::open(),
         ["open", "android"] => android::open(),
         [] => {
@@ -180,16 +208,21 @@ fn check() -> Result<(), String> {
     }
 }
 
-/// Runs several platforms at once: one copy of this command per platform,
-/// with every line of their output marked with the platform's name.
-fn run_together(
-    platforms: &[&str],
+/// The options of `run` for several platforms.
+struct Together<'a> {
     watch: bool,
     hot: bool,
-    device: Option<&str>,
-    port: u16,
     open: bool,
-) -> Result<(), String> {
+    phone: bool,
+    port: u16,
+    device: Option<&'a str>,
+    env: BTreeMap<String, String>,
+}
+
+/// Runs several platforms at once: one copy of this command per platform,
+/// with every line of their output marked with the platform's name.
+fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
+    let Together { watch, hot, open, phone, port, device, ref env } = *options;
     if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web"].contains(platform)) {
         return Err(format!("unknown platform `{unknown}`: choose from ios, android, web"));
     }
@@ -200,6 +233,12 @@ fn run_together(
     for platform in platforms {
         let mut command = Command::new(&program);
         command.args(["run", platform]);
+        for (name, value) in env {
+            command.args(["--env", &format!("{name}={value}")]);
+        }
+        if util::VERBOSE.load(Ordering::Relaxed) {
+            command.arg("--verbose");
+        }
         match *platform {
             "ios" => {
                 // Hot reload exists on iOS only; the others restart instead.
@@ -218,6 +257,9 @@ fn run_together(
                 command.args(["--port", &port.to_string()]);
                 if !open {
                     command.arg("--no-open");
+                }
+                if phone {
+                    command.arg("--phone");
                 }
                 if watch || hot {
                     command.arg("--watch");

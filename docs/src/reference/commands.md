@@ -4,7 +4,8 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 
 | Command | What it does |
 |---|---|
-| `uxide new <folder>` | Creates an app |
+| `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay |
+| `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
 | `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md) |
 | `uxide check` | Compiles for every platform in `app.platforms`, without building |
@@ -20,10 +21,37 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `--hot` | iOS simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
 | `--device <name>` | iOS | The simulator to use; a running one by default |
 | `--device <serial>` | Android | The device to use, by its serial in `adb devices`. Needed when several are connected: one of them may be a phone with the released app. |
+| `--env NAME=value` | all | What `uxide::env("NAME")` returns in the app. May be repeated |
+| `--phone` | web | Also serves the app to other devices in your network, and shows a QR code that opens it on a phone |
 | `--port <number>` | web | The local port; 9000 by default |
 | `--no-open` | web | Does not open the browser |
 
-With several platforms, each line of output says which one it is about.
+With several platforms, each line of output says which one it is about. `--verbose` works with every command and shows all that Xcode and Gradle print.
+
+## Values for development
+
+A test server or an account to sign in with does not belong into the code. Give it to the running app:
+
+```bash
+uxide run ios --watch --env API_URL=http://localhost:8008
+```
+
+```rust
+use uxide::prelude::*;
+
+# let app = uxide::headless::Headless::mount(|| "");
+let server = env("API_URL").unwrap_or("https://api.example.com".into());
+```
+
+Values that everybody on the project uses go into [`uxide.toml`](config.md). `--env` wins over them. Only `uxide run` hands them over: in the app you ship `env` returns `None`. A test sets one with `app.set_env("API_URL", "…")`.
+
+## On a phone without a cable
+
+```bash
+uxide run web --watch --phone
+```
+
+Point the camera of a phone in the same network at the QR code. The web version of the app opens, and loads again after every saved change. Everyone in that network can open it while the command runs, so the option is off by default. The address has no HTTPS, so what browsers allow only there does not work, such as [`Secrets`](../guide/files.md#secrets).
 
 ## Files it writes
 

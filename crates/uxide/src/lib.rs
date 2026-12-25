@@ -89,8 +89,8 @@ pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
-    cache_dir, confirm, copy_to_clipboard, data_dir, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http,
-    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
+    cache_dir, confirm, copy_to_clipboard, data_dir, dismiss, env, every, fetch_json, fetch_json_with, guard, haptic,
+    http, locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
 pub use prop::IntoProp;
 pub use query::{
@@ -131,13 +131,13 @@ pub mod prelude {
         Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView,
         Secrets, Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time,
         View, Weight, after, alert, answer, app_active, background, batch, cache_dir, component, confirm,
-        copy_to_clipboard, data_dir, dismiss, effect, element_ref, every, fetch_json, fetch_json_with, focus_handle,
-        go, haptic, header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo,
-        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
-        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes,
-        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet,
-        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
-        wide, window_size,
+        copy_to_clipboard, data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with,
+        focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale,
+        main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
+        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with,
+        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context,
+        use_context, ux, wide, window_size,
     };
 }
 

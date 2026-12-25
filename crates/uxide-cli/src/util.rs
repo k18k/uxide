@@ -3,7 +3,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
+
+/// Whether to show what Xcode and Gradle print.
+pub static VERBOSE: AtomicBool = AtomicBool::new(false);
 
 /// Runs a command and returns what it printed, or its error output.
 pub fn output(command: &mut Command) -> Result<String, String> {

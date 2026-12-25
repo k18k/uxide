@@ -123,6 +123,25 @@ pub type HttpDone = Box<dyn FnOnce(Result<Response, String>)>;
 /// Builds the screen to show; runs once.
 pub type BuildScreen = Box<dyn FnOnce() -> Node>;
 
+/// A value given to `uxide run` with `--env NAME=VALUE` or under `[run.env]` in
+/// `uxide.toml`: the address of a test server, an account to sign in with.
+///
+/// Only `uxide run` hands them over, so it is `None` in the app you ship. Values
+/// for that one are built in with `option_env!("NAME")`.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # let app = uxide::headless::Headless::mount(|| "");
+/// let server = env("API_URL").unwrap_or("https://api.example.com".into());
+/// # assert_eq!(server, "https://api.example.com");
+/// # app.set_env("API_URL", "http://localhost:8008");
+/// # assert_eq!(env("API_URL").as_deref(), Some("http://localhost:8008"));
+/// ```
+pub fn env(name: &str) -> Option<String> {
+    platform().env(name)
+}
+
 /// Which folder [`Platform::folder`] is asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Folder {
@@ -201,6 +220,10 @@ pub trait Platform {
     fn storage_get(&self, key: &str) -> Option<String>;
     /// Stores `value` under `key`, or removes the key when `None`.
     fn storage_set(&self, key: &str, value: Option<&str>);
+    /// A value that `uxide run` was told to hand to the app.
+    fn env(&self, name: &str) -> Option<String> {
+        std::env::var(name).ok()
+    }
     /// The folder for the app's own files, or for files it can load again.
     /// `None` where there are no files.
     fn folder(&self, _kind: Folder) -> Option<PathBuf> {

@@ -94,3 +94,16 @@ head = '<meta name="description" content="…">'
 | `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
 | `head` | | Extra HTML for `<head>` |
+
+## [run]
+
+For `uxide run` only. Nothing of it is in the app you ship.
+
+```toml
+[run.env]
+API_URL = "http://localhost:8008"
+```
+
+| Key | Default | |
+|---|---|---|
+| `env` | | What `uxide::env("API_URL")` returns; see [values for development](commands.md#values-for-development) |

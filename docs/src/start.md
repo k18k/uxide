@@ -16,7 +16,7 @@ What else you need depends on the platform:
 | iOS | A Mac with Xcode and an iOS simulator |
 | Android | Android Studio with the NDK (SDK Tools > NDK), and an emulator or a connected device |
 
-Start with the web: it is the quickest to set up. Development happens on a Mac; other systems are untested beyond the unit tests.
+`uxide doctor` tells what is missing. Start with the web: it is the quickest to set up. Development happens on a Mac; other systems are untested beyond the unit tests.
 
 ## Create an app
 

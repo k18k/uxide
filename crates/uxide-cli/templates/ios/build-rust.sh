@@ -12,6 +12,9 @@ case "$PLATFORM_NAME" in
   *) echo "error: build-rust.sh: unsupported platform '$PLATFORM_NAME'" >&2; exit 1 ;;
 esac
 
+# `uxide` runs this script before Xcode does, and then says so.
+if [ "${UXIDE_RUST_IS_BUILT:-}" = YES ]; then exit 0; fi
+
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
   # The dynamic library is only for looking into it: in the static one the

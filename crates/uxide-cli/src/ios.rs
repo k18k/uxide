@@ -2,13 +2,14 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use crate::icons;
 use crate::project::{Orientation, Platform, Project};
 use crate::template::{self, Values, modules};
 use crate::util::{
-    ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+    VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
 };
 
 pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
@@ -19,8 +20,8 @@ pub struct Simulator {
     pub udid: String,
 }
 
-/// Picks the simulator to run on, booting it if needed.
-pub fn simulator(wanted: Option<&str>) -> Result<Simulator, String> {
+/// The available iOS simulators: name, id and whether it runs.
+pub fn simulators() -> Result<Vec<(String, String, bool)>, String> {
     let listing = output(Command::new("xcrun").args(["simctl", "list", "devices", "available", "--json"]))
         .map_err(|error| format!("could not list simulators ({error}). Is Xcode installed?"))?;
     let listing: serde_json::Value =
@@ -37,6 +38,12 @@ pub fn simulator(wanted: Option<&str>) -> Result<Simulator, String> {
         }
     }
 
+    Ok(devices)
+}
+
+/// Picks the simulator to run on, booting it if needed.
+pub fn simulator(wanted: Option<&str>) -> Result<Simulator, String> {
+    let devices = simulators()?;
     let chosen = match wanted {
         Some(wanted) => devices
             .iter()
@@ -195,6 +202,19 @@ fn derived(project: &Project) -> PathBuf {
     project.generated("ios-build")
 }
 
+/// Compiles the Rust code before Xcode does, with the same script: here cargo
+/// shows what it is doing, and an error is not lost between Xcode's messages.
+fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> bool {
+    succeeds(
+        Command::new("sh")
+            .arg(folder.join("build-rust.sh"))
+            .env("PLATFORM_NAME", platform)
+            .env("RUST_PROFILE", profile)
+            .env("SRCROOT", folder)
+            .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target),
+    )
+}
+
 /// Builds the app with Xcode. Returns whether it worked.
 fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination: &str, extra: &[&str]) -> bool {
     succeeds(
@@ -205,14 +225,17 @@ fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination
             .arg("-derivedDataPath")
             .arg(derived(project))
             .args(extra)
-            .args(["-quiet", "build"]),
+            .arg("UXIDE_RUST_IS_BUILT=YES")
+            .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
+            .arg("build"),
     )
 }
 
 fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
     ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(project)?;
-    let built = xcodebuild(project, &folder, "Debug", &format!("platform=iOS Simulator,id={}", simulator.udid), &[]);
+    let built = compile(project, &folder, "iphonesimulator", "debug")
+        && xcodebuild(project, &folder, "Debug", &format!("platform=iOS Simulator,id={}", simulator.udid), &[]);
     if !built {
         println!("Build failed (see above).");
     }
@@ -226,8 +249,11 @@ fn launch(project: &Project, simulator: &Simulator, hot_file: Option<&Path>) -> 
     output(Command::new("xcrun").args(["simctl", "install", &simulator.udid]).arg(&app))?;
     let mut start = Command::new("xcrun");
     start.args(["simctl", "launch", "--terminate-running-process", &simulator.udid, &project.config.app.id]);
+    // simctl passes variables with this prefix on to the app.
+    for (name, value) in project.env() {
+        start.env(format!("SIMCTL_CHILD_{name}"), value);
+    }
     if let Some(hot_file) = hot_file {
-        // simctl passes variables with this prefix on to the app.
         start.env("SIMCTL_CHILD_UXIDE_HOT", hot_file);
     }
     output(&mut start).map(|_| ())
@@ -347,7 +373,9 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
         let built = succeeds(
             Command::new("cargo")
                 .current_dir(&project.dir)
-                .args(["rustc", "--quiet", "-p", &project.package, "--lib", "--crate-type", "dylib"])
+                .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib"])
+                // The first time everything is compiled once more, which takes a while.
+                .args((*generation > 0).then_some("--quiet"))
                 .args(["--target", SIMULATOR_TARGET])
                 .env("CARGO_TARGET_DIR", &hot)
                 .env("RUSTFLAGS", flags)
@@ -388,7 +416,9 @@ pub fn build() -> Result<(), String> {
     println!("Building for a device (release)…");
     // Without a team the app cannot be signed; it still builds, for checking.
     let extra: &[&str] = if project.config.ios.team.is_some() { &[] } else { &["CODE_SIGNING_ALLOWED=NO"] };
-    if !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", extra) {
+    if !compile(&project, &folder, "iphoneos", "release")
+        || !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", extra)
+    {
         return Err("the build failed".to_string());
     }
     let app = derived(&project).join("Build/Products/Release-iphoneos/App.app");

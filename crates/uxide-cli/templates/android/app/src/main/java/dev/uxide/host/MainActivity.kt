@@ -2,11 +2,14 @@ package dev.uxide.host
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.system.Os
 import android.window.OnBackInvokedDispatcher
 import dev.uxide.Bridge
+import org.json.JSONObject
 
 /** Hosts the Rust app: everything on screen is built by it through [Bridge]. */
 class MainActivity : Activity() {
@@ -18,9 +21,17 @@ class MainActivity : Activity() {
                 goBack()
             }
         }
+        takeEnvironment()
         Bridge.start(this)
         // A recreated activity still has the link it was first opened with.
         if (savedInstanceState == null) Bridge.link(intent?.dataString)
+    }
+
+    /** What `uxide run --env` hands to the app; a released app takes nothing from others. */
+    private fun takeEnvironment() {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val values = JSONObject(intent?.getStringExtra("uxide.env") ?: return)
+        for (name in values.keys()) Os.setenv(name, values.getString(name), true)
     }
 
     override fun onResume() {

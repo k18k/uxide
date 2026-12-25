@@ -1,7 +1,7 @@
 //! Web: generate the page, compile to WebAssembly, serve it.
 
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead, BufReader, IsTerminal, Read, Write};
+use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -17,8 +17,7 @@ pub const TARGET: &str = "wasm32-unknown-unknown";
 
 /// Writes the page for this app and returns the modules of Uxide it needs.
 /// `compiled` is the app's code.
-fn generate(project: &Project, compiled: Vec<u8>) -> Result<Vec<modules::Source>, String> {
-    let folder = project.generated("web");
+fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<modules::Source>, String> {
     let config = &project.config;
     let theme = config.web.theme_color.clone().unwrap_or_else(|| "#ffffff".to_string());
 
@@ -60,7 +59,7 @@ fn generate(project: &Project, compiled: Vec<u8>) -> Result<Vec<modules::Source>
     let used = modules::used(modules::WEB, &[compiled]);
     let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
     values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
-    template::write(template::WEB, &folder, &values)?;
+    template::write(template::WEB, folder, &values)?;
 
     let icon = icons::load(project)?;
     for size in [32, 180, 192, 512] {
@@ -106,26 +105,88 @@ fn bindgen(project: &Project) -> Result<PathBuf, String> {
 /// WebAssembly has no such thing and rustc says so on every build; that one
 /// note is left out, everything else is shown.
 pub fn run_cargo(command: &mut Command) -> Result<bool, String> {
-    let result = command
+    if std::io::stderr().is_terminal() {
+        command.env("CARGO_TERM_COLOR", "always");
+    }
+    let mut cargo = command
         .stdin(Stdio::null())
         .stderr(Stdio::piped())
-        .output()
+        .spawn()
         .map_err(|error| format!("could not run cargo: {error}"))?;
-    for line in String::from_utf8_lossy(&result.stderr).lines() {
+    // Line by line: a first build takes minutes, and silence looks like an end.
+    let messages = cargo.stderr.take().map(BufReader::new);
+    for line in messages.into_iter().flat_map(|messages| messages.lines().map_while(Result::ok)) {
         let noise = line.contains("dropping unsupported crate type")
             || (line.contains("generated 1 warning") && line.contains("uxide"));
         if !noise && !line.trim().is_empty() {
             eprintln!("{line}");
         }
     }
-    Ok(result.status.success())
+    cargo.wait().map(|status| status.success()).map_err(|error| format!("lost track of cargo: {error}"))
+}
+
+/// Settings that make a release build small, as far as the app does not set
+/// them itself in its Cargo.toml.
+fn small(project: &Project) -> Vec<String> {
+    let manifest = std::fs::read_to_string(project.workspace_root.join("Cargo.toml")).unwrap_or_default();
+    let manifest: toml::Table = manifest.parse().unwrap_or_default();
+    let own = manifest.get("profile").and_then(|profile| profile.get("release")).and_then(|release| release.as_table());
+    [("opt-level", "'s'"), ("lto", "true"), ("codegen-units", "1"), ("strip", "true")]
+        .into_iter()
+        .filter(|(name, _)| own.is_none_or(|own| !own.contains_key(*name)))
+        .flat_map(|(name, value)| ["--config".to_string(), format!("profile.release.{name}={value}")])
+        .collect()
+}
+
+/// Runs `wasm-opt`, if it is there, and says how large the code became.
+fn shrink(module: &Path) -> Result<(), String> {
+    let size = || std::fs::metadata(module).map_or(0, |file| file.len());
+    let before = size();
+    let smaller = module.with_extension("opt.wasm");
+    // Rust uses these parts of WebAssembly, and wasm-opt wants to be told.
+    let features = [
+        "--enable-bulk-memory",
+        "--enable-nontrapping-float-to-int",
+        "--enable-sign-ext",
+        "--enable-mutable-globals",
+        "--enable-reference-types",
+        "--enable-multivalue",
+    ];
+    let optimized = Command::new("wasm-opt").args(features).arg("-Os").arg(module).arg("-o").arg(&smaller).output();
+    match optimized {
+        Ok(done) if done.status.success() => std::fs::rename(&smaller, module)
+            .map_err(|error| format!("could not write {}: {error}", module.display()))?,
+        Ok(done) => {
+            println!("wasm-opt failed, so the code stays as it is: {}", String::from_utf8_lossy(&done.stderr).trim())
+        }
+        Err(_) => println!("It gets smaller still with wasm-opt, a part of binaryen, if you install that."),
+    }
+    let megabytes = |bytes: u64| format!("{:.2} MB", bytes as f64 / 1e6);
+    let mut line = format!("The code has {}", megabytes(size()));
+    if before != size() {
+        line.push_str(&format!(" ({} before wasm-opt)", megabytes(before)));
+    }
+    // What is sent over the network.
+    if let Ok(packed) = Command::new("gzip").args(["-9", "-c"]).arg(module).output().map(|gzip| gzip.stdout.len())
+        && packed > 0
+    {
+        line.push_str(&format!(", {} with gzip", megabytes(packed as u64)));
+    }
+    println!("{line}.");
+    Ok(())
+}
+
+/// Where the page is. A release has a folder of its own, since `uxide run web`
+/// may be serving the other one.
+fn site(project: &Project, release: bool) -> PathBuf {
+    project.generated(if release { "web-release" } else { "web" })
 }
 
 /// Compiles the app to WebAssembly into the page's `pkg/`. Returns the code,
 /// or nothing if the compiler has complained.
 fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> {
     project.require(Platform::Web)?;
-    let folder = project.generated("web");
+    let folder = site(project, release);
     ensure_target(TARGET)?;
     let tool = bindgen(project)?;
 
@@ -141,7 +202,7 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
         TARGET,
     ]);
     if release {
-        build.arg("--release");
+        build.arg("--release").args(small(project));
     }
     if !run_cargo(&mut build)? {
         return Ok(None);
@@ -155,13 +216,17 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
             .arg(folder.join("pkg"))
             .arg(&module),
     )?;
+    if release {
+        shrink(&folder.join("pkg").join(format!("{}_bg.wasm", project.lib)))?;
+    }
     std::fs::read(&module).map(Some).map_err(|error| format!("could not read {}: {error}", module.display()))
 }
 
 fn build_now(project: &Project, release: bool) -> bool {
     let started = Instant::now();
     println!("Building…");
-    let result = compile(project, release).and_then(|code| code.map(|code| generate(project, code)).transpose());
+    let result = compile(project, release)
+        .and_then(|code| code.map(|code| generate(project, &site(project, release), code)).transpose());
     match result {
         Ok(Some(used)) => {
             println!("Built ({:.1} s).", started.elapsed().as_secs_f32());
@@ -183,7 +248,9 @@ fn build_now(project: &Project, release: bool) -> bool {
 
 /// `uxide run web`: build and serve on a local address; with `watch`, rebuild
 /// on every change and tell the open page to reload.
-pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
+///
+/// With `phone`, other devices in the network may open it too.
+pub fn run(watch: bool, port: u16, open: bool, phone: bool) -> Result<(), String> {
     let mut project = Project::find()?;
     let mut seen = snapshot(&project.workspace_root);
     if !build_now(&project, false) && !watch {
@@ -193,8 +260,9 @@ pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
     // `localhost` is both 127.0.0.1 and ::1, and a browser may try either.
     // Listening on exactly these two also works where something else takes
     // the port on every address, as AirPlay does with 5000 on a Mac.
+    let own = if phone { "0.0.0.0" } else { "127.0.0.1" };
     let listener =
-        TcpListener::bind(("127.0.0.1", port)).map_err(|error| format!("could not listen on port {port}: {error}"))?;
+        TcpListener::bind((own, port)).map_err(|error| format!("could not listen on port {port}: {error}"))?;
     let listeners = [Some(listener), TcpListener::bind(("::1", port)).ok()];
     let base = project.config.web.base.clone().unwrap_or_else(|| "/".to_string());
     let address = format!("http://localhost:{port}{base}");
@@ -202,16 +270,24 @@ pub fn run(watch: bool, port: u16, open: bool) -> Result<(), String> {
     let version = Arc::new(AtomicUsize::new(1));
     {
         for listener in listeners.into_iter().flatten() {
-            let (folder, base, version) = (project.generated("web"), base.clone(), version.clone());
+            let page = Arc::new(Page {
+                folder: site(&project, false),
+                base: base.clone(),
+                version: version.clone(),
+                extra: extra(&project, watch),
+            });
             std::thread::spawn(move || {
                 for connection in listener.incoming().flatten() {
-                    let (folder, base, version) = (folder.clone(), base.clone(), version.clone());
-                    std::thread::spawn(move || serve(connection, &folder, &base, &version, watch));
+                    let page = page.clone();
+                    std::thread::spawn(move || serve(connection, &page));
                 }
             });
         }
     }
     println!("Serving {address}");
+    if phone {
+        show_code(&format!("{port}{base}"));
+    }
     // `BROWSER=none` is the usual way to say "do not open a browser for me".
     if open && std::env::var("BROWSER").as_deref() != Ok("none") {
         let _ = Command::new("open").arg(&address).status();
@@ -250,12 +326,58 @@ pub fn build() -> Result<(), String> {
         return Err("the build failed".to_string());
     }
     // A host without a rule for unknown addresses shows this page for them.
-    let folder = project.generated("web");
+    let folder = site(&project, true);
     std::fs::copy(folder.join("index.html"), folder.join("404.html"))
         .map_err(|error| format!("could not write 404.html: {error}"))?;
     println!("The site is in {}", folder.display());
     println!("Upload that folder to any static host. It should answer every unknown address with index.html.");
     Ok(())
+}
+
+/// The address of this computer in its network. Nothing is sent: the system only
+/// says which of its addresses it would use.
+fn own_address() -> Option<IpAddr> {
+    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
+    socket.connect("192.0.2.1:9").ok()?;
+    socket.local_addr().ok().map(|address| address.ip()).filter(|address| !address.is_loopback())
+}
+
+/// Shows how to open the app on a phone.
+fn show_code(place: &str) {
+    let Some(address) = own_address() else {
+        return println!("This computer is in no network, so a phone cannot reach it.");
+    };
+    let address = format!("http://{address}:{place}");
+    println!("On a phone in the same network, open {address}");
+    for line in crate::qr::lines(&address).unwrap_or_default() {
+        println!("{line}");
+    }
+    println!("Everyone in this network can open it while this runs.");
+}
+
+/// What `uxide run` adds to the page: the values for `uxide::env`, and in
+/// `--watch` mode the script that loads it again.
+fn extra(project: &Project, watch: bool) -> String {
+    let mut extra = String::new();
+    let values = project.env();
+    if !values.is_empty() {
+        // A value must not end the script.
+        let values = serde_json::json!(values).to_string().replace("</", "<\\/");
+        extra.push_str(&format!("<script>globalThis.uxideEnv = {values};</script>"));
+    }
+    if watch {
+        extra.push_str(RELOAD_SCRIPT);
+    }
+    extra
+}
+
+/// What the server gives out.
+struct Page {
+    folder: PathBuf,
+    base: String,
+    /// Counts successful builds.
+    version: Arc<AtomicUsize>,
+    extra: String,
 }
 
 /// Added to the page in `--watch` mode: reloads it after a new build.
@@ -272,8 +394,9 @@ const RELOAD_SCRIPT: &str = "<script>
 })();
 </script>";
 
-/// Answers one HTTP request with a file from `folder`.
-fn serve(mut connection: TcpStream, folder: &Path, base: &str, version: &AtomicUsize, watch: bool) {
+/// Answers one HTTP request with a file of the page.
+fn serve(mut connection: TcpStream, page: &Page) {
+    let Page { folder, base, version, extra } = page;
     let mut request = [0_u8; 4096];
     let Ok(length) = connection.read(&mut request) else {
         return;
@@ -282,7 +405,7 @@ fn serve(mut connection: TcpStream, folder: &Path, base: &str, version: &AtomicU
     let path = request.split_whitespace().nth(1).unwrap_or("/");
     let path = path.split(['?', '#']).next().unwrap_or("/");
     // A page the browser navigates to, as opposed to a file the page loads.
-    let page = request.lines().any(|line| {
+    let is_page = request.lines().any(|line| {
         line.split_once(':')
             .is_some_and(|(name, value)| name.eq_ignore_ascii_case("accept") && value.contains("text/html"))
     });
@@ -293,7 +416,7 @@ fn serve(mut connection: TcpStream, folder: &Path, base: &str, version: &AtomicU
         ("200 OK", "text/plain", version.load(Ordering::SeqCst).to_string().into_bytes())
     } else {
         let mut relative = if path == "/" { "index.html" } else { path.trim_start_matches('/') };
-        if page && !folder.join(relative).is_file() {
+        if is_page && !folder.join(relative).is_file() {
             // An address of the app, such as /orders/7.
             relative = "index.html";
         }
@@ -314,8 +437,9 @@ fn serve(mut connection: TcpStream, folder: &Path, base: &str, version: &AtomicU
                     Some("otf") => "font/otf",
                     _ => "application/octet-stream",
                 };
-                if watch && relative.ends_with(".html") {
-                    body.extend_from_slice(RELOAD_SCRIPT.as_bytes());
+                if relative.ends_with(".html") {
+                    // A module starts only when the whole page is there.
+                    body.extend_from_slice(extra.as_bytes());
                 }
                 ("200 OK", kind, body)
             }

@@ -88,8 +88,16 @@ fn dependency() -> String {
     }
 }
 
+/// Whether a folder holds something that a new app would clash with.
+fn is_taken(dir: &Path) -> bool {
+    ["Cargo.toml", "uxide.toml", "src"].iter().any(|name| dir.join(name).exists())
+}
+
 pub fn run(folder: &str) -> Result<(), String> {
-    let dir = Path::new(folder);
+    let given = Path::new(folder);
+    // `.` has no name of its own.
+    let dir = given.canonicalize().unwrap_or_else(|_| given.to_path_buf());
+    let is_here = std::env::current_dir().is_ok_and(|here| here.canonicalize().is_ok_and(|here| here == dir));
     let package = dir
         .file_name()
         .and_then(|name| name.to_str())
@@ -103,8 +111,13 @@ pub fn run(folder: &str) -> Result<(), String> {
             "`{package}` cannot be a package name: use letters, digits and `-`, starting with a letter"
         ));
     }
-    if dir.exists() {
-        return Err(format!("`{folder}` already exists"));
+    if dir.is_file() {
+        return Err(format!("`{folder}` is a file"));
+    }
+    if is_taken(&dir) {
+        return Err(format!(
+            "there is a project in `{folder}` already: it has a Cargo.toml, a uxide.toml or a src folder"
+        ));
     }
 
     // "my-app" is shown as "My App".
@@ -133,12 +146,27 @@ pub fn run(folder: &str) -> Result<(), String> {
     for (path, contents) in files {
         let path = dir.join(path);
         let parent = path.parent().expect("every file is inside the new folder");
+        // A README, a LICENSE or notes for agents that are there stay as they are.
+        let mut contents = contents;
+        if let Ok(own) = std::fs::read(&path) {
+            let has_target = String::from_utf8_lossy(&own).lines().any(|line| line.trim_matches('/') == "target");
+            if !path.ends_with(".gitignore") || has_target {
+                println!("Kept your own {}", path.strip_prefix(&dir).unwrap_or(&path).display());
+                continue;
+            }
+            let end = if own.is_empty() || own.ends_with(b"\n") { "" } else { "\n" };
+            contents = [&own[..], end.as_bytes(), &contents].concat();
+        }
         std::fs::create_dir_all(parent).map_err(|error| format!("could not create {}: {error}", parent.display()))?;
         std::fs::write(&path, contents).map_err(|error| format!("could not write {}: {error}", path.display()))?;
     }
 
-    println!("Created {name} in {folder}/\n");
-    println!("  cd {folder}");
+    if is_here {
+        println!("Created {name} in this folder\n");
+    } else {
+        println!("Created {name} in {folder}/\n");
+        println!("  cd {folder}");
+    }
     println!("  uxide run web --watch        in the browser");
     println!("  uxide run ios --hot          in an iOS simulator");
     println!("  uxide run android --watch    on an Android emulator or device");
@@ -146,4 +174,26 @@ pub fn run(folder: &str) -> Result<(), String> {
     println!("The app is src/lib.rs; its name, id and icon are in uxide.toml.");
     println!("AGENTS.md tells coding agents where to find the documentation.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::run;
+
+    #[test]
+    fn a_new_app_fits_into_a_fresh_clone_but_not_into_a_project() {
+        let dir = std::env::temp_dir().join(format!("uxide-new-{}", std::process::id())).join("chat-app");
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        std::fs::write(dir.join(".gitignore"), "*.log").unwrap();
+        std::fs::write(dir.join("AGENTS.md"), "Be kind.").unwrap();
+        let folder = dir.to_str().unwrap();
+
+        run(folder).unwrap();
+        let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
+        assert!(read("Cargo.toml").contains("name = \"chat-app\""));
+        assert_eq!(read(".gitignore"), "*.log\n/target/\n");
+        assert_eq!(read("AGENTS.md"), "Be kind.");
+        assert!(run(folder).is_err_and(|error| error.contains("already")));
+        std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
 }

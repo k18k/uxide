@@ -3,13 +3,14 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::icons;
 use crate::project::{Orientation, Platform, Project};
 use crate::template::{self, Values, modules};
 use crate::util::{
-    ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+    VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
 };
 
 /// A CPU architecture Android runs on: the Rust target and Android's name for it.
@@ -34,7 +35,7 @@ fn local_abi() -> Abi {
 }
 
 /// The Android SDK folder.
-fn sdk() -> Result<PathBuf, String> {
+pub fn sdk() -> Result<PathBuf, String> {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     ["ANDROID_HOME", "ANDROID_SDK_ROOT"]
         .iter()
@@ -47,7 +48,7 @@ fn sdk() -> Result<PathBuf, String> {
 }
 
 /// The folder with the NDK's compilers.
-fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
+pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
     let missing = || {
         "the Android NDK was not found. Install it in Android Studio: Settings > Languages & Frameworks > \
          Android SDK > SDK Tools > NDK."
@@ -243,7 +244,8 @@ fn gradle(folder: &Path, sdk: &Path, task: &str) -> bool {
     succeeds(
         Command::new(folder.join("gradlew"))
             .current_dir(folder)
-            .args([task, "--quiet", "--console=plain"])
+            .args([task, "--console=plain"])
+            .args((!VERBOSE.load(Ordering::Relaxed)).then_some("--quiet"))
             .env("ANDROID_HOME", sdk),
     )
 }
@@ -272,6 +274,13 @@ fn pick_device(ready: &[String], wanted: Option<&str>) -> Result<Option<String>,
         (None, [only]) => Ok(Some(only.clone())),
         (None, _) => Err(format!("several devices are connected, choose one with `--device <serial>`:{}", list())),
     }
+}
+
+/// Whether there is something to run on: a device or an emulator.
+pub fn has_device(sdk: &Path) -> bool {
+    let is_connected = !ready_devices(&output(adb(sdk).arg("devices")).unwrap_or_default()).is_empty();
+    let emulators = || output(Command::new(sdk.join("emulator/emulator")).arg("-list-avds")).unwrap_or_default();
+    is_connected || !emulators().trim().is_empty()
 }
 
 /// The serial of a device that is ready, starting an emulator if none is.
@@ -338,15 +347,15 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
             "android.permission.ACCESS_LOCAL_NETWORK",
         ]));
         let _ = output(adb(sdk).args(["-s", serial, "shell", "am", "force-stop", id]));
-        output(adb(sdk).args([
-            "-s",
-            serial,
-            "shell",
-            "am",
-            "start",
-            "-n",
-            &format!("{id}/dev.uxide.host.MainActivity"),
-        ]))?;
+        let mut start = adb(sdk);
+        start.args(["-s", serial, "shell", "am", "start", "-n", &format!("{id}/dev.uxide.host.MainActivity")]);
+        let values = project.env();
+        if !values.is_empty() {
+            // A shell on the device reads this once more.
+            let values = serde_json::json!(values).to_string().replace('\'', r"'\''");
+            start.args(["--es", "uxide.env", &format!("'{values}'")]);
+        }
+        output(&mut start)?;
         Ok(true)
     })();
     match result {

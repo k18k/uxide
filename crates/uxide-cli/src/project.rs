@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Once, OnceLock};
 
 use serde::Deserialize;
 
@@ -22,7 +23,21 @@ pub struct Config {
     pub android: Android,
     #[serde(default)]
     pub web: Web,
+    #[serde(default)]
+    pub run: Run,
 }
+
+/// For `uxide run` only; nothing of it is in the app that ships.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Run {
+    /// What `uxide::env` returns.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+}
+
+/// The values given with `--env`; they win over those in `uxide.toml`.
+pub static ENV: OnceLock<BTreeMap<String, String>> = OnceLock::new();
 
 /// One font file: `[[font]]` in `uxide.toml`.
 #[derive(Debug, Deserialize)]
@@ -302,7 +317,7 @@ impl Project {
         config.check()?;
         let modules = module_packages(&dir, &package, &mut config)?;
 
-        Ok(Project {
+        let project = Project {
             dir,
             config,
             package,
@@ -310,7 +325,20 @@ impl Project {
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
             workspace_root: PathBuf::from(text(&metadata["workspace_root"])),
             modules,
-        })
+        };
+        // Said once, also when `--watch` reads everything again.
+        static SAID: Once = Once::new();
+        if let Err(warning) = crate::doctor::versions(&project) {
+            SAID.call_once(|| eprintln!("warning: {warning}"));
+        }
+        Ok(project)
+    }
+
+    /// The values that `uxide::env` returns in the running app.
+    pub fn env(&self) -> BTreeMap<String, String> {
+        let mut values = self.config.run.env.clone();
+        values.extend(ENV.get().cloned().unwrap_or_default());
+        values
     }
 
     /// Stops a command for a platform the app is not for.

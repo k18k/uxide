@@ -8,7 +8,7 @@ Before the first release, set `name`, `id`, `version` and `icon` in [`uxide.toml
 uxide build web
 ```
 
-The command prints a folder with a static site. Upload it to any static host. `uxide run web` is for development only.
+The command prints a folder with a static site, and how large the code is. It builds for a small size; settings under `[profile.release]` in your `Cargo.toml` win. If `wasm-opt` is installed (a part of [binaryen](https://github.com/WebAssembly/binaryen)), it makes the code smaller still. Upload it to any static host. `uxide run web` is for development only.
 
 ## iOS
 

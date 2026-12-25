@@ -63,6 +63,8 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `cargo test` | Runs the tests. No device needed. Do this first. |
 | `uxide build web` | Release build. Also `ios` and `android`. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
+| `uxide doctor` | Says what is missing for the platforms of the app |
+| `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
 | `uxide run ios --hot` | Loads changes into the running app and keeps its state (iOS simulator only) |
 | `uxide run android --watch` | Runs on an emulator or a connected device; `--device <serial>` chooses one |
 

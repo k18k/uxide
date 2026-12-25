@@ -46,6 +46,7 @@ struct State {
     sheets: RefCell<Vec<Screen>>,
     timers: RefCell<Vec<Timer>>,
     locale: RefCell<String>,
+    env: RefCell<HashMap<String, String>>,
     /// The app's own folder, which goes away with the test.
     folder: RefCell<Option<PathBuf>>,
     shared: RefCell<Vec<String>>,
@@ -312,6 +313,10 @@ impl Platform for State {
         move_focus(None);
     }
 
+    fn env(&self, name: &str) -> Option<String> {
+        self.env.borrow().get(name).cloned()
+    }
+
     fn folder(&self, kind: Folder) -> Option<PathBuf> {
         static LAST: AtomicU64 = AtomicU64::new(0);
         let own = self
@@ -439,6 +444,12 @@ impl Headless {
         if let Some(screen) = sheets.last().or(pushed.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
+    }
+
+    /// Sets what [`crate::env`] returns. Nothing is set at the start, so an app
+    /// that reads it at once does it in a component that is shown later.
+    pub fn set_env(&self, name: &str, value: &str) {
+        self.state.env.borrow_mut().insert(name.to_string(), value.to_string());
     }
 
     /// Opens a link as another app would hand it over: `https://…/orders/7` or

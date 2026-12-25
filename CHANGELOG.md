@@ -18,6 +18,11 @@ New:
 - See-through colors: `Color::Accent.alpha(0.15)`, `Color::rgba`, `Color::Clear`, and `custom_alpha` in a `Theme`. A `match` on `Color` without `_` needs new arms.
 - Gradients: `background: Gradient::vertical([Color::Accent, Color::Clear])`, also for the shapes of a `Canvas`.
 - A property takes a closure from a variable and a signal, `text: name`, and says what it wants when neither fits. `ux!` takes several elements side by side.
+- `uxide doctor` says what is missing before the first build fails, and `uxide` warns when the command and the framework have different versions.
+- `uxide run --env NAME=value`, and `[run.env]` in `uxide.toml`, for what `uxide::env` returns.
+- `uxide run web --phone` shows a QR code that opens the app on a phone in the same network.
+- `uxide new .` creates an app in a folder that exists.
+- `uxide build web` builds for a small size and says what it is. A new app has 0.3 MB of code instead of 1.5. The site is in `web-release` now, so it no longer replaces what `uxide run web` serves.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.
 - `data_dir()` and `cache_dir()` for crates that keep files of their own.
 - An app contains only the modules it calls. Without `take_photo` there is no code for the camera in it, and no permission for notifications without `Notifications`. `uxide build` says what it left out.
@@ -32,6 +37,7 @@ New:
 
 Fixed:
 
+- `uxide run` and `uxide build` show what cargo is compiling, on every platform. `--verbose` shows the rest.
 - iOS and Android place the children of containers by the same rules as a browser now. On iOS a column of texts in a `Row` is as wide as its longest text and its texts wrap, and a low child no longer cuts off a high one beside it. On Android a text after a long one in a `Row` is shown.
 - iOS: texts in a `Row` with the default `align` are at the top, as on the other platforms, and no longer in the middle. Rows of a `List` have the same space around them everywhere.
 - Web: `width` and `height` count for a container with a `ScrollView` or a `List` in it. Short texts in a `Row` are not broken within a word.
