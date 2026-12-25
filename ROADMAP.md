@@ -126,7 +126,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Later
 
-- [ ] Backend in Rust in the same project, sharing types with the app
+- [x] A server in Rust in the same project, sharing types with the app
 - [ ] A preview app for running a project on a phone
 
 ## Measurements

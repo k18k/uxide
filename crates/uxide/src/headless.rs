@@ -518,6 +518,24 @@ impl Drop for Headless {
     }
 }
 
+/// Runs async code to its end on this thread, for tests of a server.
+pub fn wait_for<T>(work: impl Future<Output = T>) -> T {
+    struct Unpark(std::thread::Thread);
+    impl std::task::Wake for Unpark {
+        fn wake(self: std::sync::Arc<Self>) {
+            self.0.unpark();
+        }
+    }
+    let waker = std::sync::Arc::new(Unpark(std::thread::current())).into();
+    let mut work = std::pin::pin!(work);
+    loop {
+        if let std::task::Poll::Ready(answer) = work.as_mut().poll(&mut std::task::Context::from_waker(&waker)) {
+            return answer;
+        }
+        std::thread::park();
+    }
+}
+
 impl Headless {
     /// Runs `component` once and mounts what it returns.
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
@@ -1304,6 +1322,22 @@ impl Headless {
     pub fn respond(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
         let answer = result.map(|(status, body)| Response::new(status).with_body(body)).map_err(str::to_string);
         self.answer_request(url, answer) || self.respond_to_transfer(url, result)
+    }
+
+    /// Lets a [`Service`](crate::Service) answer every waiting request, and those
+    /// that follow from the answers. Returns how many there were.
+    pub fn answer_from(&self, service: &crate::Service) -> usize {
+        let mut answered = 0;
+        // Enough for any app that comes to an end.
+        while answered < 1000 {
+            let next = self.state.requests.borrow().first().map(|(request, _)| request.clone());
+            let Some(request) = next else { break };
+            let url = request.url.clone();
+            let response = wait_for(service.answer(request));
+            self.answer_request(&url, Ok(response));
+            answered += 1;
+        }
+        answered
     }
 
     /// Like [`respond`](Headless::respond), with headers:

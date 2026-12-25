@@ -144,7 +144,7 @@ impl fmt::Display for Address {
 }
 
 /// Writes everything but plain letters, digits and `-._~` as `%41`.
-fn encode(text: &str) -> String {
+pub(crate) fn encode(text: &str) -> String {
     let mut encoded = String::new();
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {

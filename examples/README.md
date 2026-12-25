@@ -7,6 +7,7 @@ Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.
 | [`weather`](weather) | Six cities from one request: a query, a theme with custom colors, a detail screen, dark mode. The shortest one, so start here. |
 | [`cart`](cart) | English, Polish and Arabic: texts from files, plural forms, amounts and dates of the region, a layout from right to left. |
 | [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin and JavaScript. |
+| [`todos`](todos) | An app and its server in one crate, with one set of types. `cargo run -p todos` starts the server. |
 | [`tour`](tour) | Most of the framework in one app: posts with comments, a sign-in form, a counter, a long list, and a native slider. |
 
 Run one from its folder:

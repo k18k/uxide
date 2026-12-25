@@ -485,6 +485,11 @@ impl Request {
     }
 }
 
+/// Starts something with a callback now, for a future that ends with its answer.
+pub(crate) fn reply<T: 'static>(start: impl FnOnce(Box<dyn FnOnce(T)>)) -> Reply<T> {
+    Reply(answer(|done| start(Box::new(done))))
+}
+
 impl<M: WorksHere, T: 'static> IntoFuture for Call<M, T> {
     type Output = T;
     type IntoFuture = Reply<T>;

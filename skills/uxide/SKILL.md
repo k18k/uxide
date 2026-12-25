@@ -378,7 +378,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Device and storage
 
-`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time}` (written for the user's region: use these, not `format!`, for amounts and dates), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
+`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time}` (written for the user's region: use these, not `format!`, for amounts and dates), `#[endpoint(GET, "/todos/{id}")] pub fn todo(id: u32) -> Todo;` with `query_endpoint(move || todo(id))` and `Service` (types shared with a Rust server), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.

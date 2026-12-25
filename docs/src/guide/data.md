@@ -1,6 +1,6 @@
 # Data from a server
 
-Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md).
+Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is in Rust too, [share its types](server.md).
 
 ## Reading
 
@@ -137,7 +137,7 @@ let request = Request::get("/todos"); // https://api.example.com/v1/todos
 
 After signing out, remove the header with `http::set_header("Authorization", None)` and forget the answers with `uxide::clear_cache()`.
 
-On the web, the server must allow requests from your site (CORS), as with any web app. There are no WebSockets and no file uploads yet.
+On the web, the server must allow requests from your site (CORS), as with any web app. For WebSockets and uploads see [Live connections and large files](network.md).
 
 ## Headers of an answer
 

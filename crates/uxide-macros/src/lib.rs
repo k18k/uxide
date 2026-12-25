@@ -1,6 +1,7 @@
 //! Macros of the `uxide` framework. Use them through `uxide`, which
 //! re-exports them; the generated code refers to `::uxide`.
 
+mod endpoint;
 mod texts;
 
 use proc_macro::TokenStream;
@@ -621,6 +622,23 @@ pub fn native_module(platforms: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Describes one address of a server, for the app and for the server:
+///
+/// ```ignore
+/// #[endpoint(GET, "/todos/{id}")]
+/// pub fn todo(id: u32) -> Todo;
+/// ```
+///
+/// Arguments that are not in the address go into its query (`GET`, `DELETE`) or
+/// into a JSON body. See `uxide::endpoint`.
+#[proc_macro_attribute]
+pub fn endpoint(place: TokenStream, item: TokenStream) -> TokenStream {
+    let place = parse_macro_input!(place as endpoint::Place);
+    endpoint::expand(place, parse_macro_input!(item as endpoint::Description))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Whether an expression creates a signal: `signal(...)` or `memo(...)`.
 fn creates_signal(value: &Expr) -> bool {
     let Expr::Call(call) = value else { return false };
@@ -892,6 +910,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         #[cfg(target_os = "ios")]
         #[unsafe(no_mangle)]
         pub extern "C" fn uxide_main() -> *mut ::core::ffi::c_void {
+            ::uxide::ios::begin();
             __uxide_main();
             ::uxide::ios::mount_launched()
         }
@@ -911,6 +930,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             wasm_bindgen = ::uxide::web::wasm_bindgen
         )]
         pub fn __uxide_start() {
+            ::uxide::web::begin();
             __uxide_main();
             ::uxide::web::mount_launched();
         }

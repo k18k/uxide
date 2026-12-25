@@ -1265,9 +1265,9 @@ fn measure(app: &HtmlElement) {
     }
 }
 
-/// Runs the root component once and shows it in the page: inside the element
-/// with id `app` if there is one, otherwise in `<body>`.
-pub fn mount(build_root: impl FnOnce() -> Node) {
+/// Connects the browser, so that the app's `main` can already use it. Called by
+/// the code `#[uxide::main]` generates.
+pub fn begin() {
     std::panic::set_hook(Box::new(|info| {
         // A panic stops WebAssembly, so say why before it does.
         let message = info.to_string();
@@ -1278,6 +1278,12 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
         }
     }));
     set_platform(Rc::new(Web));
+}
+
+/// Runs the root component once and shows it in the page: inside the element
+/// with id `app` if there is one, otherwise in `<body>`.
+pub fn mount(build_root: impl FnOnce() -> Node) {
+    begin();
 
     let document = document();
     if let Some(page) = document.document_element().filter(|_| language::is_known()) {

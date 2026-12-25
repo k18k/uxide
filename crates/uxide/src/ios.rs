@@ -857,14 +857,21 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
     }
 }
 
-/// Runs the root component once and returns the controller that shows it.
-pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
+/// Connects the system, so that the app's `main` can already use it. Called by
+/// the code `#[uxide::main]` generates.
+pub fn begin() {
+    let Some(mtm) = MainThreadMarker::new() else { return };
     crate::tasks::set_call_home(|| {
         let go_on = RcBlock::new(crate::tasks::run_ready);
         // SAFETY: the block captures nothing, so any thread may run it.
         unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&go_on) };
     });
     set_platform(Rc::new(Ios { mtm }));
+}
+
+/// Runs the root component once and returns the controller that shows it.
+pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
+    begin();
     if language::is_known() {
         // The app may have other languages than the system.
         if let Some(modules) = AnyClass::get(c"UxideModules") {
