@@ -248,6 +248,17 @@ impl<T: 'static, M> Events<T, M> {
     }
 }
 
+impl<T: 'static, M: WorksHere> Events<T, M> {
+    /// Runs `receive` for every value until the returned function is called.
+    pub(crate) fn listen(self, receive: impl Fn(T) + 'static) -> Cancel {
+        if !self.prepared.available() {
+            return Box::new(|| {});
+        }
+        let context = Context::current();
+        self.prepared.start(true, move |value| context.run(|| receive(value)))
+    }
+}
+
 impl<T: 'static, M> Events<T, M> {
     /// Runs `receive` for every value, on the main thread, for as long as
     /// the screen (or `if` branch) that called this is shown.

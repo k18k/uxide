@@ -47,6 +47,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
 | `back()` | Presses the back button |
 | `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
+| `socket_open(url)`, `socket_receive(url, "…")`, `socket_lose(url)` | Plays the server of a [socket](network.md); `socket_sent(url)` shows what it got |
+| `progress(url, 50, Some(100))` | Moves a download or an upload forward; `respond` ends it |
 | `answer_dialog(true)` | Confirms a dialog |
 | `open_link("/orders/7")`, `address()` | Opens a link; where the user is |
 | `resize(1280, 800)` | Changes the window; an app starts as a phone, 390 by 844 |

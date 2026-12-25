@@ -38,6 +38,7 @@ pub const IOS: &[File] = &[
     file!("ios", "App/RustView.swift"),
     file!("ios", "App/UxideModules.swift"),
     file!("ios", "App/UxideDevice.swift"),
+    file!("ios", "App/UxideNetwork.swift"),
     file!("ios", "App/App-Bridging-Header.h"),
     file!("ios", "App/Assets.xcassets/Contents.json"),
     file!("ios", "App/Assets.xcassets/AccentColor.colorset/Contents.json"),
@@ -72,6 +73,7 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
     file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
     file!("android", "app/src/main/java/dev/uxide/Device.kt"),
+    file!("android", "app/src/main/java/dev/uxide/Network.kt"),
     file!("android", "app/src/main/java/dev/uxide/host/MainActivity.kt"),
 ];
 

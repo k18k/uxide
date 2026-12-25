@@ -82,7 +82,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Platform APIs
 
-- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files. No WebSockets, no progress and no large files.
+- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, downloads and uploads of large files with progress. No transfers in the background and no bytes over WebSockets.
 - [x] Local storage (`storage`), and `Secrets` in the Keychain and the Keystore
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [x] Photos, the camera and files; sharing and saving a file

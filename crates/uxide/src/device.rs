@@ -68,7 +68,7 @@ pub struct PickedFile {
 }
 
 impl PickedFile {
-    fn from_answer(answer: &Value) -> PickedFile {
+    pub(crate) fn from_answer(answer: &Value) -> PickedFile {
         let text = |name: &str| answer[name].as_str().unwrap_or_default().to_string();
         PickedFile {
             url: text("url"),
@@ -76,6 +76,22 @@ impl PickedFile {
             mime: text("mime"),
             size: answer["size"].as_f64().unwrap_or_default() as u64,
         }
+    }
+
+    /// Opens the system's share dialog with this file.
+    pub fn share(&self) {
+        let name = self.name.clone();
+        Exports::share_file(self.url.clone(), file_name(&self.name), self.mime.clone()).then(move |answer| {
+            if let Err(error) = answer {
+                platform().show_error(&format!("{name} could not be shared: {error}"));
+            }
+        });
+    }
+
+    /// Lets the user choose where to keep a copy; `done` gets `false` if
+    /// they do not.
+    pub fn save(&self, done: impl FnOnce(Result<bool, String>) + 'static) {
+        Exports::save_file(self.url.clone(), file_name(&self.name), self.mime.clone()).then(done);
     }
 
     /// Reads the whole file; `done` runs on the main thread with its bytes.
@@ -121,6 +137,8 @@ pub fn pick_file(done: impl FnOnce(PickedFile) + 'static) {
 trait Exports {
     fn share(name: String, mime: String, data: String) -> Result<(), String>;
     fn save(name: String, mime: String, data: String) -> Result<bool, String>;
+    fn share_file(url: String, name: String, mime: String) -> Result<(), String>;
+    fn save_file(url: String, name: String, mime: String) -> Result<bool, String>;
 }
 
 /// Bytes as text, for the way to the native side.
@@ -139,7 +157,7 @@ fn base64(bytes: &[u8]) -> String {
 }
 
 /// A name without folders in it.
-fn file_name(name: &str) -> String {
+pub(crate) fn file_name(name: &str) -> String {
     let name = name.replace(['/', '\\', '\0'], "-");
     if name.trim_matches('.').is_empty() { "file".to_string() } else { name }
 }

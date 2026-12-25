@@ -7,11 +7,15 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 New:
 
 - `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
+- `socket` and `socket_text`: WebSockets that connect again by themselves.
+- `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
+- `Request::put` and `Request::delete`.
 
 Fixed:
 
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.
 - Android: the buttons of dialogs keep the capitals you wrote.
+- Android 17: an app started with `uxide run` reaches a server on your computer. The system asks for a permission now.
 
 ## 0.1.1 (2026-12-25)
 

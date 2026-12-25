@@ -770,12 +770,78 @@ impl Headless {
     pub fn respond(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
         let position = self.state.requests.borrow().iter().position(|(own, _)| own.url == url);
         let Some(position) = position else {
-            return false;
+            return self.respond_to_transfer(url, result);
         };
         let (_, done) = self.state.requests.borrow_mut().remove(position);
         let result =
             result.map(|(status, body)| Response { status, body: body.as_bytes().to_vec() }).map_err(str::to_string);
         self.fire(|| done(result));
+        true
+    }
+
+    /// Ends the oldest upload or download of `url`. A downloaded file has the
+    /// size of the text, but does not exist.
+    fn respond_to_transfer(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
+        let event = |call: &NativeCall| match result {
+            Err(error) => serde_json::json!({ "error": error }),
+            Ok((status, body)) if call.function == "download" && (200..300).contains(&status) => {
+                let name = argument(call, "name");
+                let url = format!("file:///downloads/{}", name.as_str().unwrap_or_default());
+                serde_json::json!({ "file": { "url": url, "name": name, "mime": "", "size": body.len() } })
+            }
+            Ok((status, body)) => serde_json::json!({ "status": status, "body": body }),
+        };
+        self.send_event("Transfers", url, event)
+    }
+
+    /// Says how much of an upload or a download of `url` is done.
+    pub fn progress(&self, url: &str, bytes: u64, total: Option<u64>) -> bool {
+        self.send_event("Transfers", url, |_| serde_json::json!({ "bytes": bytes, "total": total }))
+    }
+
+    /// Lets the server of a [`crate::socket`] accept the connection.
+    pub fn socket_open(&self, url: &str) -> bool {
+        self.send_event("Sockets", url, |_| serde_json::json!({ "open": true }))
+    }
+
+    /// Sends a message to the app through a socket.
+    pub fn socket_receive(&self, url: &str, text: &str) -> bool {
+        self.send_event("Sockets", url, |_| serde_json::json!({ "text": text }))
+    }
+
+    /// Cuts the connection of a socket. The app connects again after a while,
+    /// see [`Headless::advance`].
+    pub fn socket_lose(&self, url: &str) -> bool {
+        self.send_event("Sockets", url, |_| serde_json::json!({ "closed": "lost" }))
+    }
+
+    /// What the app has sent through its sockets to `url`, oldest first.
+    pub fn socket_sent(&self, url: &str) -> Vec<String> {
+        let log = self.state.native_log.borrow();
+        let calls = |function: &'static str| {
+            log.iter().filter_map(move |line| {
+                let arguments = line.strip_prefix(function)?.strip_suffix(')')?;
+                serde_json::from_str::<serde_json::Value>(arguments).ok()
+            })
+        };
+        let ids: Vec<_> =
+            calls("Sockets.connect(").filter(|call| call["url"] == url).map(|call| call["id"].clone()).collect();
+        calls("Sockets.send(")
+            .filter(|call| ids.contains(&call["id"]))
+            .filter_map(|call| call["text"].as_str().map(str::to_string))
+            .collect()
+    }
+
+    /// Sends one value to the oldest open call of a module that has this `url`.
+    fn send_event(&self, module: &str, url: &str, event: impl Fn(&NativeCall) -> serde_json::Value) -> bool {
+        let found = self.state.native.borrow().iter().find_map(|(_, call)| {
+            (call.module == module && call.events && argument(call, "url") == url)
+                .then(|| (call.reply.clone(), serde_json::json!({ "Ok": event(call) }).to_string()))
+        });
+        let Some((reply, answer)) = found else {
+            return false;
+        };
+        self.fire(|| reply(&answer));
         true
     }
 
@@ -913,6 +979,12 @@ impl Mounted {
         });
         found
     }
+}
+
+fn argument(call: &NativeCall, name: &str) -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(&call.arguments)
+        .map(|arguments| arguments[name].clone())
+        .unwrap_or_default()
 }
 
 fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>) -> Mounted {

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only while developing: lets the app talk to a server on your computer, which rarely has HTTPS. -->
+<!-- Only while developing: lets the app talk to a server on your computer, which rarely has HTTPS.
+     Android 17 asks the user before an app may reach the local network; `uxide run` answers for them. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
     <application android:usesCleartextTraffic="true" />
 </manifest>

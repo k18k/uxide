@@ -305,9 +305,33 @@ class CameraFiles : ContentProvider() {
 class Exports {
     private fun bytes(call: Call) = Base64.decode(call.string("data"), Base64.DEFAULT)
 
-    fun share(call: Call) {
-        val folder = File(SharedFiles.folder(call.activity), UUID.randomUUID().toString()).apply { mkdirs() }
-        val file = File(folder, call.string("name")).apply { writeBytes(bytes(call)) }
+    /** The file that Rust names by its address. */
+    private fun source(call: Call): File {
+        val file = File(Uri.parse(call.string("url")).path ?: "")
+        if (!file.isFile) throw java.io.FileNotFoundException("${call.string("name")} is not there any more")
+        return file
+    }
+
+    fun share(call: Call) = share(call) { it.writeBytes(bytes(call)) }
+
+    fun shareFile(call: Call) = share(call) { source(call).copyTo(it) }
+
+    fun save(call: Call) = save(call) { it.write(bytes(call)) }
+
+    fun saveFile(call: Call) = save(call) { output -> source(call).inputStream().use { it.copyTo(output) } }
+
+    /** Writes the file off the main thread, since it may be large, and then opens the dialog. */
+    private fun share(call: Call, write: (File) -> Unit) = Thread {
+        try {
+            val folder = File(SharedFiles.folder(call.activity), UUID.randomUUID().toString()).apply { mkdirs() }
+            val file = File(folder, call.string("name")).also(write)
+            call.activity.runOnUiThread { open(call, file) }
+        } catch (error: Exception) {
+            call.fail(error.message ?: error.toString())
+        }
+    }.start()
+
+    private fun open(call: Call, file: File) {
         val address = SharedFiles.address(call.activity, file)
         val send = Intent(Intent.ACTION_SEND)
             .setType(call.string("mime").ifEmpty { "application/octet-stream" })
@@ -319,7 +343,7 @@ class Exports {
         call.reply()
     }
 
-    fun save(call: Call) {
+    private fun save(call: Call, write: (java.io.OutputStream) -> Unit) {
         val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(call.string("mime").ifEmpty { "application/octet-stream" })
@@ -329,7 +353,7 @@ class Exports {
             if (code != Activity.RESULT_OK || target == null) return@open call.reply(false)
             Thread {
                 try {
-                    call.activity.contentResolver.openOutputStream(target, "wt")!!.use { it.write(bytes(call)) }
+                    call.activity.contentResolver.openOutputStream(target, "wt")!!.use(write)
                     call.reply(true)
                 } catch (error: Exception) {
                     call.fail(error.message ?: error.toString())

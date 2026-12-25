@@ -34,7 +34,7 @@ globalThis.uxide = {
 
 // The web half of crates/uxide/src/device.rs. A page has no safe place for
 // secrets and shows no notifications while it is closed, so only
-// files and dates.
+// files and dates. Sockets and transfers are the web half of network.rs.
 uxide.modules.UxideFiles = {
   pick(accept, capture) {
     return new Promise((done) => {
@@ -66,8 +66,17 @@ uxide.modules.UxideExports = {
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
   },
-  async share(wanted) {
-    const file = this.file(wanted);
+  async fileAt({ url, name, mime }) {
+    const contents = await (await fetch(url)).blob();
+    return new File([contents], name, { type: mime });
+  },
+  share(wanted) { return this.hand(this.file(wanted)); },
+  async shareFile(wanted) { return this.hand(await this.fileAt(wanted)); },
+  async saveFile(wanted) {
+    this.download(await this.fileAt(wanted));
+    return true;
+  },
+  async hand(file) {
     if (!navigator.canShare?.({ files: [file] })) return this.download(file);
     // Closing the share dialog is not a mistake.
     await navigator.share({ files: [file] }).catch((error) => {
@@ -101,4 +110,59 @@ uxide.modules.UxideDates = {
   },
   pickDate({ start }) { return this.pick("date", start); },
   pickTime({ start }) { return this.pick("time", start); },
+};
+
+uxide.modules.UxideSockets = {
+  open: new Map(),
+  connect({ id, url }, call) {
+    const socket = new WebSocket(url);
+    this.open.set(id, socket);
+    socket.onopen = () => call.reply({ open: true });
+    socket.onmessage = ({ data }) => {
+      // Bytes have no way to Rust.
+      if (typeof data === "string") call.reply({ text: data });
+    };
+    socket.onclose = ({ reason }) => call.reply({ closed: reason || "the connection was lost" });
+    call.onCancel(() => {
+      socket.onopen = socket.onmessage = socket.onclose = null;
+      socket.close();
+      if (this.open.get(id) === socket) this.open.delete(id);
+    });
+  },
+  send({ id, text }) {
+    this.open.get(id)?.send(text);
+  },
+};
+
+uxide.modules.UxideTransfers = {
+  // XMLHttpRequest, since `fetch` does not tell how much it has sent.
+  request({ url, method, headers }, call, part) {
+    const request = new XMLHttpRequest();
+    request.open(method, url);
+    for (const [name, value] of headers) request.setRequestHeader(name, value);
+    let last = 0;
+    part(request).onprogress = ({ loaded, total, lengthComputable }) => {
+      if (performance.now() - last < 100 && loaded !== total) return;
+      last = performance.now();
+      call.reply({ bytes: loaded, total: lengthComputable ? total : null });
+    };
+    request.onerror = () => call.reply({ error: "The connection was lost" });
+    call.onCancel(() => request.abort());
+    return request;
+  },
+  download(wanted, call) {
+    const request = this.request(wanted, call, (request) => request);
+    request.responseType = "blob";
+    request.onload = () => {
+      if (request.status < 200 || request.status > 299) return call.reply({ status: request.status, body: "" });
+      const contents = request.response;
+      call.reply({ file: { url: URL.createObjectURL(contents), name: wanted.name, mime: contents.type, size: contents.size } });
+    };
+    request.send();
+  },
+  async upload(wanted, call) {
+    const request = this.request(wanted, call, (request) => request.upload);
+    request.onload = () => call.reply({ status: request.status, body: request.responseText });
+    request.send(await (await fetch(wanted.file)).blob());
+  },
 };

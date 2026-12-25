@@ -286,6 +286,16 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
         let package = folder.join("app/build/outputs/apk/debug/app-debug.apk");
         output(adb(sdk).args(["-s", serial, "install", "-r"]).arg(&package))?;
         let id = &project.config.app.id;
+        // Fails before Android 17, which does not know this permission.
+        let _ = output(adb(sdk).args([
+            "-s",
+            serial,
+            "shell",
+            "pm",
+            "grant",
+            id,
+            "android.permission.ACCESS_LOCAL_NETWORK",
+        ]));
         let _ = output(adb(sdk).args(["-s", serial, "shell", "am", "force-stop", id]));
         output(adb(sdk).args([
             "-s",

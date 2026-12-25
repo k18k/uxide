@@ -57,6 +57,14 @@ impl Request {
         Request::new("POST", url)
     }
 
+    pub fn put(url: impl Into<String>) -> Self {
+        Request::new("PUT", url)
+    }
+
+    pub fn delete(url: impl Into<String>) -> Self {
+        Request::new("DELETE", url)
+    }
+
     /// Adds a header, such as `("Authorization", "Bearer ...")`.
     pub fn header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.to_string(), value.to_string()));
@@ -72,11 +80,14 @@ impl Request {
     /// Sends the request; `done` runs on the main thread with the answer.
     /// The base address and headers set with [`http::set_base_url`] and
     /// [`http::set_header`] are applied first.
-    pub fn send(mut self, done: impl FnOnce(Result<Response, String>) + 'static) {
+    pub fn send(self, done: impl FnOnce(Result<Response, String>) + 'static) {
+        platform().http(self.with_defaults(), Box::new(done));
+    }
+
+    /// The request with the base address and the headers of the app.
+    pub(crate) fn with_defaults(mut self) -> Request {
+        self.url = absolute(self.url);
         DEFAULTS.with_borrow(|defaults| {
-            if !self.url.contains("://") {
-                self.url = format!("{}{}", defaults.base_url.trim_end_matches('/'), self.url);
-            }
             for (name, value) in &defaults.headers {
                 // A header set on the request itself wins.
                 if !self.headers.iter().any(|(own, _)| own.eq_ignore_ascii_case(name)) {
@@ -84,7 +95,7 @@ impl Request {
                 }
             }
         });
-        platform().http(self, Box::new(done));
+        self
     }
 
     /// Sends the request and decodes a successful JSON answer into `T`.
@@ -174,6 +185,14 @@ thread_local! {
     static DEFAULTS: RefCell<Defaults> = RefCell::new(Defaults::default());
     static PLATFORM: RefCell<Option<Rc<dyn Platform>>> = const { RefCell::new(None) };
     static LAST_PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// An address with the app's base address in front, unless it is complete.
+pub(crate) fn absolute(url: String) -> String {
+    if url.contains("://") {
+        return url;
+    }
+    DEFAULTS.with_borrow(|defaults| format!("{}{url}", defaults.base_url.trim_end_matches('/')))
 }
 
 /// Installs the backend. Called by a backend before it mounts the app.

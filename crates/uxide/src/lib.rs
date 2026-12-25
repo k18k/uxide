@@ -55,6 +55,7 @@ pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
 pub mod module;
+mod network;
 mod platform;
 mod query;
 mod reactive;
@@ -75,6 +76,7 @@ pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
 pub use module::Events;
+pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
     copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http, locale, now, open_url, pop,
@@ -105,8 +107,8 @@ pub mod prelude {
         copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate,
         locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time,
         pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes,
-        save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, storage, take_photo,
-        theme_mode, try_use_context, use_context, ux, wide, window_size,
+        save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, socket, storage,
+        take_photo, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -133,6 +135,7 @@ mod documentation {
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
+        Network: "docs/src/guide/network.md",
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
@@ -1699,6 +1702,81 @@ mod tests {
         assert_eq!(segments.len(), 10);
         // Again on a round one changes nothing.
         assert_eq!(bar.clone().corner_radius(3), bar);
+    }
+
+    #[test]
+    fn a_lost_socket_connects_again_and_says_hello_again() {
+        let url = "wss://example.com/chat";
+        let app = Headless::mount(|| {
+            crate::http::set_base_url("https://example.com/");
+            let shown = signal(true);
+            let last = signal(0);
+            ux! {
+                View {
+                    if shown {
+                        {
+                            let chat = crate::socket("/chat", move |number: i32| last.set(number));
+                            effect(move || if chat.is_open() { chat.send(&"hello"); });
+                            ux! { Text { "{last}" } }
+                        }
+                    }
+                    Button { on_click: move || shown.set(false), "Leave" }
+                }
+            }
+        });
+        assert!(app.socket_sent(url).is_empty(), "nothing is sent before the server answers");
+        assert!(app.socket_open(url));
+        app.socket_receive(url, "7");
+        assert_eq!(app.texts(), ["7"]);
+        // Lost twice in a row: a second, then two.
+        for wait in [1_000, 2_000] {
+            assert!(app.socket_lose(url));
+            app.advance(wait - 1);
+            assert!(!app.socket_lose(url), "it still waits");
+            app.advance(1);
+        }
+        app.socket_open(url);
+        assert_eq!(app.socket_sent(url), ["\"hello\"", "\"hello\""]);
+        // Coming back to the app does not wait.
+        app.socket_lose(url);
+        app.set_active(false);
+        app.set_active(true);
+        assert!(app.socket_open(url));
+        app.click("Leave");
+        assert!(!app.socket_receive(url, "8"), "it closes with its screen");
+        app.advance(60_000);
+        assert!(!app.socket_open(url));
+        assert!(app.errors().is_empty());
+        crate::http::set_base_url("");
+    }
+
+    #[test]
+    fn a_download_reports_its_progress_and_ends_as_a_file() {
+        let url = "https://example.com/film";
+        let app = Headless::mount(move || {
+            let state = signal(String::new());
+            let start = move || {
+                Request::get(url).download(
+                    "a/film.mp4",
+                    move |progress| state.set(format!("{:?}", progress.fraction())),
+                    move |file| {
+                        state.set(file.map_or_else(|error| error, |file| format!("{} {}", file.name, file.size)))
+                    },
+                );
+            };
+            ux! { View { Text { "{state}" } Button { on_click: start, "Load" } } }
+        });
+        app.click("Load");
+        app.progress(url, 25, Some(100));
+        assert_eq!(app.texts(), ["Some(0.25)"]);
+        app.progress(url, 30, None);
+        assert_eq!(app.texts(), ["None"]);
+        assert!(app.respond(url, Ok((200, "12345"))));
+        assert_eq!(app.texts(), ["a-film.mp4 5"]);
+        assert!(!app.respond(url, Ok((200, ""))), "it is over");
+        app.click("Load");
+        app.respond(url, Ok((404, "")));
+        assert_eq!(app.texts(), ["The server answered 404"]);
     }
 
     #[test]
