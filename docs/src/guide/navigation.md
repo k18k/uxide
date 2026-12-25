@@ -170,6 +170,39 @@ fn ask_to_delete(id: u32, gone: Signal<Option<u32>>) {
 
 `show()` instead of `ask(…)` shows one button, to say something. Without `action` and `cancel` the buttons are "OK" and "Cancel", in English on iOS; set them in an app in another language.
 
+## A lock over the app
+
+`cover` shows a screen over everything while something is true. Under it the app stays as it was: open screens, sheets, what was typed, how far a list was scrolled. The user cannot leave it, and screen readers do not find what is under it.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    let locked = signal(false);
+    // Not with `app_active()`: Control Center would lock the app too.
+    effect(move || if app_state() == AppState::Background { locked.set(true) });
+    cover(locked, move || ux! {
+        View {
+            grow: 1,
+            justify: Justify::Center,
+            padding: 24,
+            Text { "Welcome back" }
+            Button { on_click: move || locked.set(false), "Unlock" }
+        }
+    });
+    ux! { Tabs { Tab { title: "Notes", icon: icons::HOME, Stack { title: "Notes", Text { "My notes" } } } } }
+}
+
+let app = uxide::headless::Headless::mount(App);
+app.set_state(AppState::Background);
+assert_eq!(app.texts(), ["Welcome back"]);
+app.click("Unlock");
+assert_eq!(app.texts(), ["My notes"]);
+```
+
+A sheet that the app opens meanwhile waits under the cover; one opened from the cover itself goes over it. This also serves for a first-run guide or "please update". It protects the screen, not the data: secrets belong in [`Secrets`](files.md#secrets).
+
 ## Addresses
 
 An address, such as `/orders/7`, opens a screen from a link, from the browser's address bar and from your own code. List them in an enum, and connect it with `routes` in the root component:

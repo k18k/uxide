@@ -92,13 +92,15 @@ object Bridge {
 
     @JvmStatic external fun nativeStart()
     @JvmStatic external fun nativeEvent(id: Long, text: String?, number: Double)
-    @JvmStatic external fun nativeHttp(id: Long, status: Int, body: ByteArray?, error: String?)
+    /** [headers] has a line for each, like `Name: value`. */
+    @JvmStatic external fun nativeHttp(id: Long, status: Int, headers: String?, body: ByteArray?, error: String?)
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?
     @JvmStatic external fun nativeDark(dark: Boolean)
     @JvmStatic external fun nativeSize(width: Double, height: Double)
     @JvmStatic external fun nativeTextScale(scale: Double)
     @JvmStatic external fun nativeLink(link: String)
-    @JvmStatic external fun nativeActive(active: Boolean)
+    /** 0 in the background, 1 covered for a moment, 2 in front. */
+    @JvmStatic external fun nativeActive(state: Int)
     @JvmStatic external fun nativeKeyboard(visible: Boolean)
     @JvmStatic external fun nativeWake()
 
@@ -118,11 +120,20 @@ object Bridge {
             loaded = true
         }
         sheets.clear()
+        covers.clear()
+        waiting.clear()
         activeStack = null
         root = FrameLayout(activity)
         activity.setContentView(root)
         // Keep content clear of the status bar, the navigation bar and the keyboard.
-        root.setOnApplyWindowInsetsListener { view, insets ->
+        keepClear(root)
+        nativeDark(isDark(activity))
+        reportSize(activity)
+        nativeStart()
+    }
+
+    private fun keepClear(space: View) {
+        space.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 nativeKeyboard(insets.isVisible(WindowInsets.Type.ime()))
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
@@ -139,9 +150,6 @@ object Bridge {
             }
             insets
         }
-        nativeDark(isDark(activity))
-        reportSize(activity)
-        nativeStart()
     }
 
     /** Opens a link that started the app or arrived while it runs. */
@@ -151,7 +159,7 @@ object Bridge {
     }
 
     @JvmStatic
-    fun active(active: Boolean) = nativeActive(active)
+    fun active(state: Int) = nativeActive(state)
 
     @JvmStatic
     fun activityResult(request: Int, code: Int, data: Intent?) = Modules.onResult(request, code, data)
@@ -323,6 +331,8 @@ object Bridge {
             "hintColor" -> (view as TextView).setHintTextColor(number.toInt())
             "maxLines" -> (view as TextView).apply {
                 maxLines = if (number > 0) number.toInt() else Int.MAX_VALUE
+                // The only way to a "…" in a text that can be selected.
+                if (isTextSelectable && number == 1.0) isSingleLine = true
                 ellipsize = if (number > 0) TextUtils.TruncateAt.END else null
             }
             "lineHeight" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -354,6 +364,9 @@ object Bridge {
             "lineColor" -> { note.line = number.toInt(); (view as EditText).showLine(note) }
             "focusColor" -> { note.focus = number.toInt(); (view as EditText).showLine(note) }
             "autofill" -> if (text != null) view.setAutofillHints(text)
+            "usable" -> view.isEnabled = number != 0.0
+            "selectable" -> (view as TextView).setTextIsSelectable(true)
+            "markColor" -> (view as TextView).showMarks(number.toInt())
             "enabled" -> {
                 view.isEnabled = number != 0.0
                 view.alpha = note.opacity * if (number != 0.0) 1f else 0.4f
@@ -650,8 +663,24 @@ object Bridge {
             }
             "pop" -> activeStack?.pop()
             "popToRoot" -> while (activeStack?.pop() == true) Unit
-            "sheet" -> showSheet(activity, view!!, text!!.toLong(), number.toLong())
-            "dismiss" -> sheets[number.toLong()]?.dismiss()
+            "sheet" -> {
+                showSheet(activity, view!!, text!!.toLong(), number.toLong(), underCovers = true)
+            }
+            "coverSheet" -> showSheet(activity, view!!, text!!.toLong(), number.toLong())
+            "cover" -> showCover(activity, view!!, text!!.toLong(), number.toLong())
+            "uncover" -> {
+                covers.remove(number.toLong())?.dismiss()
+                if (covers.isEmpty()) {
+                    for (id in waiting.keys) sheets[id]?.show()
+                    waiting.clear()
+                }
+            }
+            "dismiss" -> {
+                val id = number.toLong()
+                val screen = waiting.remove(id)
+                if (screen == null) sheets[id]?.dismiss()
+                else { sheets.remove(id); nativeEvent(screen, "removed", 0.0) }
+            }
             "holdSheet" -> sheets[number.toLong()]?.setCancelable(text != "yes")
             "alert" -> {
                 val details = JSONObject(text!!)
@@ -753,15 +782,42 @@ object Bridge {
                 }
                 val status = connection.responseCode
                 val bytes = (if (status >= 400) connection.errorStream else connection.inputStream)?.use { it.readBytes() }
-                main.post { nativeHttp(id, status, bytes ?: ByteArray(0), null) }
+                val answered = connection.headerFields.entries.filter { it.key != null }
+                    .flatMap { (name, values) -> values.map { "$name: $it" } }.joinToString("\n")
+                main.post { nativeHttp(id, status, answered, bytes ?: ByteArray(0), null) }
             } catch (error: Throwable) {
-                main.post { nativeHttp(id, 0, null, error.message ?: "Could not reach the server") }
+                main.post { nativeHttp(id, 0, null, null, error.message ?: "Could not reach the server") }
             }
         }.start()
     }
 
+    /** The screens over everything. */
+    private val covers = LinkedHashMap<Long, Dialog>()
+
+    /**
+     * Sheets of the app that wait for the covers to go, since a new window is
+     * always on top, each with the screen in it.
+     */
+    private val waiting = LinkedHashMap<Long, Long>()
+
+    /** A window of its own, since sheets are windows too. */
+    private fun showCover(activity: Activity, content: View, id: Long, screen: Long) {
+        activity.currentFocus?.let(::hideKeyboard)
+        val dialog = Dialog(activity, dev.uxide.host.R.style.Theme_Uxide)
+        val space = FrameLayout(activity)
+        space.addView(column(content), ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        keepClear(space)
+        dialog.setContentView(space)
+        dialog.setCancelable(false)
+        dialog.setOnDismissListener { nativeEvent(screen, "removed", 0.0) }
+        dialog.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
+        covers[id] = dialog
+        dressWindow(dialog.window!!)
+        dialog.show()
+    }
+
     /** [id] names the sheet, [screen] what is in it. */
-    private fun showSheet(activity: Activity, content: View, id: Long, screen: Long) {
+    private fun showSheet(activity: Activity, content: View, id: Long, screen: Long, underCovers: Boolean = false) {
         val dialog = Dialog(activity)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val scroller = ScrollView(activity)
@@ -783,7 +839,7 @@ object Bridge {
             nativeEvent(screen, "removed", 0.0)
         }
         sheets[id] = dialog
-        dialog.show()
+        if (underCovers && covers.isNotEmpty()) waiting[id] = screen else dialog.show()
     }
 
     /** Whether the app shows its dark colors. */
@@ -795,14 +851,19 @@ object Bridge {
         val values = colors.split(",").map { it.toLong().toInt() }
         this.dark = dark
         palette = Palette(values[0], values[1], values[2], values[3], values[4])
-        activity.window.decorView.setBackgroundColor(palette.background)
         root.setBackgroundColor(palette.background)
+        for (window in listOf(activity.window) + covers.values.mapNotNull { it.window }) dressWindow(window)
+        for (cover in covers.values) cover.window?.decorView?.let(::restyleChrome)
+        restyleChrome(root)
+    }
+
+    private fun dressWindow(window: Window) {
+        window.decorView.setBackgroundColor(palette.background)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                 android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            activity.window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
         }
-        restyleChrome(root)
     }
 
     private fun restyleChrome(view: View) {
@@ -850,10 +911,15 @@ object Bridge {
 private fun EditText.showLine(note: Note) {
     val states = arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf())
     backgroundTintList = android.content.res.ColorStateList(states, intArrayOf(note.focus, note.line))
-    highlightColor = note.focus and 0x00FFFFFF or 0x55000000
+    showMarks(note.focus)
+}
+
+/** The cursor, the marked text and its handles. */
+private fun TextView.showMarks(accent: Int) {
+    highlightColor = accent and 0x00FFFFFF or 0x55000000
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
         for (mark in listOf(textCursorDrawable, textSelectHandle, textSelectHandleLeft, textSelectHandleRight)) {
-            mark?.mutate()?.setTint(note.focus)
+            mark?.mutate()?.setTint(accent)
         }
     }
 }

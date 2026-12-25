@@ -44,6 +44,7 @@ So:
 - `"Count: {count}"` updates by itself: name the signal in the text.
 - `name: move || value` makes a property reactive, and so do a closure in a variable and a signal: `text: title`. `name: value` sets it once.
 - `ux!` may hold several elements side by side at the top.
+- Each branch and handler is its own closure. A value that is not `Copy` and is used in two of them goes into `stored(value)`: `.with(|v| …)`, `.get()`.
 - These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `disabled`, `label`, `selected`, a list's `count`, a tab's `badge` and the `title` of a `Stack`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
 
 ## Project
@@ -386,7 +387,10 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
-- `app_active()` is reactive: false in the background.
+- `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
+- `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.
+- `timestamp()` is the time of day in milliseconds since 1970, on the web too; `app.set_time(ms)` in tests.
+- `Request::get(url).send(|answer| …)` gives `status`, `body` and `header("Retry-After")`; `app.respond_with(url, Response::new(429).with_header(…))` in tests.
 - `std::thread`, `std::fs` and `std::time::Instant` do not work on the web: use `background`, `storage` and `now()`. On phones, use `std::fs` only under `data_dir()` or `cache_dir()`. For time use `after` and `every`.
 
 ## Looks

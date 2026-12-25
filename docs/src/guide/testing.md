@@ -55,6 +55,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `advance(1_000)` | Lets time pass, so that timers fire |
 | `select_tab("Title")` | Taps a tab |
 | `swipe_away_sheet()` | Closes the top sheet as the user does |
+| `set_time(ms)`, `set_state(AppState::Background)` | The time of day; whether the app is in front |
+| `respond_with(url, Response::new(429).with_header(…))` | An answer with headers |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 
 Most of them return `false` when they find nothing, so wrap them in `assert!`.
@@ -64,7 +66,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | | |
 |---|---|
 | `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows: the top sheet, or the selected tab with the top screen of its stack |
-| `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button |
+| `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button or tappable container |
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
 | `labels()`, `is_selected("Text")` | What [screen readers](accessibility.md) get |
 | `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |

@@ -60,7 +60,7 @@ private final class FileTransfer: NSObject, URLSessionDownloadDelegate, URLSessi
 
     private struct Answer: Encodable {
         let status: Int
-        let body: String
+        let body: String; var headers: [[String]] = []
     }
 
     private let call: UxideCall
@@ -129,7 +129,8 @@ private final class FileTransfer: NSObject, URLSessionDownloadDelegate, URLSessi
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error { return finish(["error": error.localizedDescription]) }
-        let status = (task.response as? HTTPURLResponse)?.statusCode ?? 200
-        finish(Answer(status: status, body: String(decoding: body, as: UTF8.self)))
+        let answer = task.response as? HTTPURLResponse
+        let headers = answer?.allHeaderFields.map { ["\($0.key)", "\($0.value)"] } ?? []
+        finish(Answer(status: answer?.statusCode ?? 200, body: String(decoding: body, as: UTF8.self), headers: headers))
     }
 }

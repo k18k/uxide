@@ -27,7 +27,7 @@ use crate::platform::{
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
 use crate::view::{Drag, IntoView, KeyedRows, Node, Prop, Refresh, Scrolling};
-use crate::window::{set_app_active, set_keyboard_visible, set_window_size};
+use crate::window::{AppState, set_app_state, set_keyboard_visible, set_window_size};
 
 /// A mounted app.
 pub struct Headless {
@@ -37,6 +37,12 @@ pub struct Headless {
 /// A timer waiting to fire: the delay left, and what to run.
 type Timer = (u32, Box<dyn FnOnce()>);
 
+struct OpenSheet {
+    id: u64,
+    over_cover: bool,
+    screen: Screen,
+}
+
 #[derive(Default)]
 struct State {
     me: RefCell<Weak<State>>,
@@ -44,7 +50,9 @@ struct State {
     /// Screens of an app that pushes without a `Stack`.
     loose: Pile,
     /// Open sheets, topmost last.
-    sheets: RefCell<Vec<(u64, Screen)>>,
+    sheets: RefCell<Vec<OpenSheet>>,
+    /// Screens over everything, by their id.
+    covers: RefCell<Vec<(u64, Screen)>>,
     timers: RefCell<Vec<Timer>>,
     locale: RefCell<String>,
     env: RefCell<HashMap<String, String>>,
@@ -53,6 +61,8 @@ struct State {
     shared: RefCell<Vec<String>>,
     /// The time, in milliseconds; moved by `advance`.
     clock: Cell<f64>,
+    /// When `clock` was 0, in milliseconds since 1970.
+    epoch: Cell<f64>,
     /// HTTP requests waiting for an answer.
     requests: RefCell<Vec<(Request, HttpDone)>>,
     /// Every HTTP request the app has made.
@@ -110,6 +120,7 @@ enum Mounted {
     Container {
         children: Vec<Mounted>,
         on_click: Option<Rc<dyn Fn()>>,
+        disabled: Option<Bound<bool>>,
         gestures: Gestures,
     },
     /// A screen with a title bar. The first one of a `Stack` has the pile of
@@ -300,14 +311,27 @@ impl Platform for State {
         drop(old);
     }
 
-    fn sheet(&self, id: u64, build: BuildScreen) {
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
         let screen = Screen::new(build);
-        self.sheets.borrow_mut().push((id, screen));
+        self.sheets.borrow_mut().push(OpenSheet { id, over_cover, screen });
+    }
+
+    fn cover(&self, id: u64, build: BuildScreen) {
+        let screen = Screen::new(build);
+        self.covers.borrow_mut().push((id, screen));
+    }
+
+    fn uncover(&self, id: u64) {
+        let mut covers = self.covers.borrow_mut();
+        let position = covers.iter().position(|(own, _)| *own == id);
+        let gone = position.map(|position| covers.remove(position));
+        drop(covers);
+        drop(gone);
     }
 
     fn dismiss_sheet(&self, id: u64) {
         let mut sheets = self.sheets.borrow_mut();
-        let position = sheets.iter().position(|(own, _)| *own == id);
+        let position = sheets.iter().position(|sheet| sheet.id == id);
         let closed = position.map(|position| sheets.remove(position));
         drop(sheets);
         drop(closed);
@@ -371,9 +395,13 @@ impl Platform for State {
         Some(own.join(if kind == Folder::Data { "data" } else { "cache" }))
     }
 
+    fn timestamp(&self) -> f64 {
+        self.epoch.get() + self.clock.get()
+    }
+
     /// A test has no time zone, and its clock starts in 1970.
     fn local_time(&self, at: Option<f64>) -> String {
-        crate::dates::utc(at.unwrap_or(self.clock.get()))
+        crate::dates::utc(at.unwrap_or_else(|| self.timestamp()))
     }
 
     fn open_url(&self, url: &str) {
@@ -448,9 +476,10 @@ impl Drop for Headless {
         }
         let current = swap_platform(Some(self.state.clone()));
         let sheets = self.state.sheets.take();
+        let covers = self.state.covers.take();
         let loose = self.state.loose.screens.take();
         let root = self.state.root.take();
-        drop((sheets, loose, root));
+        drop((covers, sheets, loose, root));
         drop(swap_platform(current));
         if let Some(folder) = self.state.folder.take() {
             let _ = std::fs::remove_dir_all(folder);
@@ -497,8 +526,11 @@ impl Headless {
         let sheets = self.state.sheets.borrow();
         let loose = self.state.loose.screens.borrow();
         let root = self.state.root.borrow();
-        let sheet = sheets.last().map(|(_, screen)| screen);
-        if let Some(screen) = sheet.or(loose.last()).or(root.as_ref()) {
+        let covers = self.state.covers.borrow();
+        let cover = covers.last().map(|(_, screen)| screen);
+        // Those of the app are under the cover.
+        let sheet = sheets.iter().rev().find(|sheet| cover.is_none() || sheet.over_cover).map(|sheet| &sheet.screen);
+        if let Some(screen) = sheet.or(cover).or(loose.last()).or(root.as_ref()) {
             screen.content.visit(visitor);
         }
     }
@@ -564,7 +596,12 @@ impl Headless {
 
     /// Sends the app to the background, or brings it back.
     pub fn set_active(&self, active: bool) {
-        set_app_active(active);
+        set_app_state(if active { AppState::Active } else { AppState::Background });
+    }
+
+    /// Sets what `app_state()` returns, such as covered by Control Center.
+    pub fn set_state(&self, state: AppState) {
+        set_app_state(state);
     }
 
     /// Changes the size of the window, in points. An app starts with the size
@@ -576,7 +613,7 @@ impl Headless {
     /// Closes the topmost sheet the way a user does. Returns `false` if there
     /// is none, or if it is [`modal`](crate::Sheet::modal).
     pub fn swipe_away_sheet(&self) -> bool {
-        let top = self.state.sheets.borrow().last().map(|(id, _)| *id);
+        let top = self.state.sheets.borrow().last().map(|sheet| sheet.id);
         top.is_some_and(crate::sheets::close_by_user)
     }
 
@@ -615,6 +652,12 @@ impl Headless {
                 self.fire(run);
             }
         }
+    }
+
+    /// Sets the time of day, in milliseconds since 1970. `advance` moves it,
+    /// and `Date::today()` follows. A test starts in 1970.
+    pub fn set_time(&self, milliseconds: f64) {
+        self.state.epoch.set(milliseconds - self.state.clock.get());
     }
 
     /// Sets what `locale()` returns for this app.
@@ -732,7 +775,8 @@ impl Headless {
         found
     }
 
-    /// Whether the first button labelled `label` is disabled.
+    /// Whether the first button labelled `label` is disabled, or the first
+    /// container with `on_click` that shows this text.
     pub fn is_disabled(&self, label: &str) -> Option<bool> {
         let mut result = None;
         self.visit(&mut |node| {
@@ -741,6 +785,13 @@ impl Headless {
                 && bound.get() == label
             {
                 result = Some(disabled.get());
+            }
+            let named = node.named(label);
+            if let Mounted::Container { on_click: Some(_), disabled, .. } = named.unwrap_or(node)
+                && result.is_none()
+                && (named.is_some() || node.shows(label))
+            {
+                result = Some(disabled.as_ref().is_some_and(Bound::get));
             }
         });
         result
@@ -751,7 +802,8 @@ impl Headless {
         let mut handler = None;
         self.visit(&mut |node| {
             let named = node.named(text);
-            if let Mounted::Container { on_click: Some(on_click), .. } = named.unwrap_or(node)
+            if let Mounted::Container { on_click: Some(on_click), disabled, .. } = named.unwrap_or(node)
+                && !disabled.as_ref().is_some_and(Bound::get)
                 && handler.is_none()
                 && (named.is_some() || node.shows(text))
             {
@@ -1158,14 +1210,23 @@ impl Headless {
 
     /// Answers the oldest waiting request for `url`. Returns whether there was one.
     pub fn respond(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
+        let answer = result.map(|(status, body)| Response::new(status).with_body(body)).map_err(str::to_string);
+        self.answer_request(url, answer) || self.respond_to_transfer(url, result)
+    }
+
+    /// Like [`respond`](Headless::respond), with headers:
+    /// `app.respond_with(url, Response::new(429).with_header("Retry-After", "120"))`.
+    pub fn respond_with(&self, url: &str, response: Response) -> bool {
+        self.answer_request(url, Ok(response))
+    }
+
+    fn answer_request(&self, url: &str, answer: Result<Response, String>) -> bool {
         let position = self.state.requests.borrow().iter().position(|(own, _)| own.url == url);
         let Some(position) = position else {
-            return self.respond_to_transfer(url, result);
+            return false;
         };
         let (_, done) = self.state.requests.borrow_mut().remove(position);
-        let result =
-            result.map(|(status, body)| Response { status, body: body.as_bytes().to_vec() }).map_err(str::to_string);
-        self.fire(|| done(result));
+        self.fire(|| done(answer));
         true
     }
 
@@ -1417,8 +1478,18 @@ fn argument(call: &NativeCall, name: &str) -> serde_json::Value {
         .unwrap_or_default()
 }
 
-fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>, gestures: Gestures) -> Mounted {
-    Mounted::Container { children: children.iter().map(mount).collect(), on_click: on_click.clone(), gestures }
+fn container(
+    children: &[Node],
+    on_click: &Option<Rc<dyn Fn()>>,
+    disabled: &Option<Prop<bool>>,
+    gestures: Gestures,
+) -> Mounted {
+    Mounted::Container {
+        children: children.iter().map(mount).collect(),
+        on_click: on_click.clone(),
+        disabled: disabled.as_ref().map(Bound::new),
+        gestures,
+    }
 }
 
 macro_rules! container_of {
@@ -1426,6 +1497,7 @@ macro_rules! container_of {
         container(
             &$element.children,
             &$element.on_click,
+            &$element.disabled,
             Gestures {
                 on_long_press: $element.on_long_press.clone(),
                 on_drag: $element.on_drag.clone(),
@@ -1454,10 +1526,10 @@ fn mount_element(node: &Node) -> Mounted {
         Node::View(view) => container_of!(view),
         Node::Row(view) => container_of!(view),
         Node::ScrollView(view) => container_of!(view),
-        Node::Fragment(children) => container(children, &None, Gestures::default()),
+        Node::Fragment(children) => container(children, &None, &None, Gestures::default()),
         Node::Stack(stack) => Mounted::Titled {
             header: stack.header,
-            content: Box::new(container(&stack.children, &None, Gestures::default())),
+            content: Box::new(container(&stack.children, &None, &None, Gestures::default())),
             pile: Some(Pile::default()),
         },
         Node::Tabs(tabs) => Mounted::Tabs {
@@ -1467,7 +1539,7 @@ fn mount_element(node: &Node) -> Mounted {
         Node::Tab(tab) => Mounted::Tab {
             title: tab.title.clone(),
             badge: tab.badge.as_ref().map(Bound::new),
-            content: Box::new(container(&tab.children, &None, Gestures::default())),
+            content: Box::new(container(&tab.children, &None, &None, Gestures::default())),
         },
         Node::Icon(icon) => Mounted::Icon(icon.path.clone()),
         Node::Canvas(canvas) => {

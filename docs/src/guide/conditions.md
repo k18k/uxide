@@ -35,7 +35,26 @@ assert_eq!(app.texts(), ["All done"]);
 - A `for` creates all its rows again when the list changes, unless its rows have a [key](#keys).
 - A `Signal<bool>` is a condition by itself: `if open { … }`. A case with one element needs no braces: `1 => Text { "one" },`.
 
-These blocks can run many times. If the compiler says that a value was moved out, `clone()` it inside the block.
+These blocks can run many times, and each is a closure of its own. If the compiler says that a value was moved out, `clone()` it inside the block. When two blocks or handlers need the same value, make it `Copy` with `stored`, as signals are:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Details(lines: Vec<String>) -> impl IntoView {
+    let lines = stored(lines);
+    ux! {
+        View {
+            if lines.with(Vec::is_empty) { Text { "Nothing" } }
+            for line in lines.get() { Text { "{line}" } }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Details { lines: vec!["One".to_string()] } });
+# assert_eq!(app.texts(), ["One"]);
+```
+
+`stored` is for what does not change: data from a server, a client, a sender. What changes is a signal.
 
 ## Keys
 

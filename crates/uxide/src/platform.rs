@@ -25,9 +25,32 @@ use crate::view::{IntoView, Node};
 pub struct Response {
     pub status: u16,
     pub body: Vec<u8>,
+    /// As the server sent them. In a browser only those it lets a page see,
+    /// with `Access-Control-Expose-Headers`.
+    pub headers: Vec<(String, String)>,
 }
 
 impl Response {
+    /// An answer for a test; see [`Headless::respond_with`](crate::headless::Headless::respond_with).
+    pub fn new(status: u16) -> Self {
+        Response { status, body: Vec::new(), headers: Vec::new() }
+    }
+
+    pub fn with_header(mut self, name: &str, value: &str) -> Self {
+        self.headers.push((name.to_string(), value.to_string()));
+        self
+    }
+
+    pub fn with_body(mut self, body: impl Into<Vec<u8>>) -> Self {
+        self.body = body.into();
+        self
+    }
+
+    /// The value of a header, such as `Retry-After`, in any spelling.
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(own, _)| own.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
+    }
+
     pub fn text(&self) -> String {
         String::from_utf8_lossy(&self.body).into_owned()
     }
@@ -203,7 +226,12 @@ pub trait Platform {
     fn place_changed(&self, _place: &Place) {}
     /// Shows content in a sheet that slides up over the screen.
     /// The user closes it through [`crate::sheets::close_by_user`].
-    fn sheet(&self, id: u64, build: BuildScreen);
+    /// With `over_cover` it belongs to a [`cover`](crate::cover), and otherwise
+    /// to the app under it.
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen);
+    /// Shows a screen over everything, until [`Platform::uncover`].
+    fn cover(&self, id: u64, build: BuildScreen);
+    fn uncover(&self, id: u64);
     /// Closes a sheet, also one with others over it. It may be closed already.
     fn dismiss_sheet(&self, id: u64);
     /// Whether the user cannot close a sheet. For backends where the system
@@ -213,6 +241,11 @@ pub trait Platform {
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>);
     /// Milliseconds on a clock that only moves forward, for measuring ages.
     fn now(&self) -> f64;
+    /// Milliseconds since 1970.
+    fn timestamp(&self) -> f64 {
+        let passed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        passed.map_or(0.0, |passed| passed.as_secs_f64() * 1000.0)
+    }
     /// The user's preferred language, like `en-US` or `pl`.
     fn locale(&self) -> String;
     /// Opens the system's share sheet with `text`.
@@ -394,9 +427,27 @@ pub fn every(milliseconds: u32, run: impl Fn() + 'static) {
 }
 
 /// Milliseconds on a clock that only moves forward. The difference between
-/// two readings is how much time passed.
+/// two readings is how much time passed. For the time of day see [`timestamp`].
 pub fn now() -> f64 {
     platform().now()
+}
+
+/// This moment in milliseconds since 1970, the same on every platform. For
+/// `Date::at` and `Time::at`, or to compare with what a server says. The user
+/// can change the clock; to measure how long something takes use [`now`].
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # let app = uxide::headless::Headless::mount(|| "");
+/// # app.set_time(1_782_000_000_000.0);
+/// let expires = 1_781_000_000_000.0;
+/// let is_valid = timestamp() < expires;
+/// # assert!(!is_valid);
+/// # assert_eq!(Date::today(), Date::at(timestamp()));
+/// ```
+pub fn timestamp() -> f64 {
+    platform().timestamp()
 }
 
 /// The user's preferred language, like `en-US` or `pl`.

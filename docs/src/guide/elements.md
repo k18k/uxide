@@ -52,7 +52,7 @@ let button = ux! {
 };
 ```
 
-For a button of your own design, give any container an `on_click`. It dims while pressed.
+For a button of your own design, give any container an `on_click`. It dims while pressed. `disabled` works for it too: taps do nothing, the container is dimmed, and screen readers say it.
 
 ```rust
 use uxide::prelude::*;
@@ -71,6 +71,10 @@ fn PrimaryButton(label: String, action: fn()) -> impl IntoView {
     }
 }
 ```
+
+## Text to copy
+
+`Text { selectable: true, "{account}" }` lets people select the text, or a part of it, and copy it. On Android it shows a "…" only with `max_lines: 1`.
 
 ## Text fields and switches
 

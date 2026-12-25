@@ -127,6 +127,8 @@ assert_eq!(app.texts(), ["Signed in as Ada"]);
 
 Context also reaches pushed screens, sheets, list rows and handlers. `use_context` panics when nobody provided the type; `try_use_context` returns an `Option`.
 
+What a context holds has to be cloned for every handler, unless all of it is `Copy`. Signals are; put anything else, such as a client, in `stored`, and derive `Clone, Copy` for the struct.
+
 ## How long state lives
 
 A signal belongs to the screen, or the branch of an `if`, that created it, and goes away with it. Timers and effects end at the same moment, and an answer from the server that arrives too late is ignored.

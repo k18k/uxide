@@ -325,6 +325,7 @@ impl Request {
         Transfer::start(events, progress, move |event| {
             done(match event["status"].as_u64() {
                 Some(status) => Ok(Response {
+                    headers: serde_json::from_value(event["headers"].clone()).unwrap_or_default(),
                     status: status as u16,
                     body: event["body"].as_str().unwrap_or_default().as_bytes().to_vec(),
                 }),

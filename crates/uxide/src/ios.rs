@@ -72,7 +72,7 @@ use objc2_ui_kit::{
     UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
     UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
     UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions, UIViewAutoresizing,
-    UIViewContentMode, UIViewController,
+    UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert, UIWindowScene,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
@@ -92,7 +92,7 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Prop, Refresh,
     ReturnKey, Scrolling, Separators, SwipeAction, Weight,
 };
-use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
+use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -940,8 +940,10 @@ fn receive_events() {
     observe("UxideOpenLink", |link| {
         crate::router::open_link(&link);
     });
-    observe("UIApplicationDidBecomeActiveNotification", |_| set_app_active(true));
-    observe("UIApplicationWillResignActiveNotification", |_| set_app_active(false));
+    observe("UIApplicationDidBecomeActiveNotification", |_| set_app_state(AppState::Active));
+    observe("UIApplicationWillResignActiveNotification", |_| set_app_state(AppState::Covered));
+    observe("UIApplicationDidEnterBackgroundNotification", |_| set_app_state(AppState::Background));
+    observe("UIApplicationWillEnterForegroundNotification", |_| set_app_state(AppState::Covered));
     observe("UIKeyboardWillShowNotification", |_| set_keyboard_visible(true));
     observe("UIKeyboardWillHideNotification", |_| set_keyboard_visible(false));
     // From one field to the next the ones above come in any order.
@@ -971,14 +973,19 @@ struct Ios {
     mtm: MainThreadMarker,
 }
 
+type Cover = (u64, Retained<UIWindow>, Retained<UIViewController>);
+
 struct OpenSheet {
     id: u64,
+    over_cover: bool,
     controller: Retained<UIViewController>,
     screen: Retained<ScreenView>,
     watcher: Retained<SheetWatcher>,
 }
 
 thread_local! {
+    /// The screens over everything, each in a window of its own.
+    static COVERS: RefCell<Vec<Cover>> = const { RefCell::new(Vec::new()) };
     /// The open sheets, topmost last.
     static SHEETS: RefCell<Vec<Rc<OpenSheet>>> = const { RefCell::new(Vec::new()) };
 }
@@ -1006,6 +1013,11 @@ define_class!(
 
     unsafe impl UISheetPresentationControllerDelegate for SheetWatcher {}
 );
+
+/// The window with the app itself, below the covers.
+fn app_window() -> Option<Retained<UIWindow>> {
+    ROOT.with_borrow(Clone::clone)?.view()?.window()
+}
 
 impl OpenSheet {
     /// Says how high the sheet is. UIKit forgets it when the sheet closes.
@@ -1078,24 +1090,39 @@ impl Ios {
 
     /// The controller on top: the root, or whatever is presented over it.
     fn top(&self) -> Option<Retained<UIViewController>> {
-        let mut top = ROOT.with_borrow(Clone::clone)?;
+        self.top_of(true)
+    }
+
+    /// Keeps screen readers out of the app while something covers it.
+    fn shut_under_covers(&self) {
+        let is_covered = COVERS.with_borrow(|covers| !covers.is_empty());
+        if let Some(window) = app_window() {
+            window.setAccessibilityElementsHidden(is_covered, self.mtm);
+        }
+    }
+
+    /// The controller on top of a cover, or on top of the app under it.
+    fn top_of(&self, over_cover: bool) -> Option<Retained<UIViewController>> {
+        let cover = COVERS.with_borrow(|covers| covers.last().map(|(_, _, controller)| controller.clone()));
+        let mut top = cover.filter(|_| over_cover).or_else(|| ROOT.with_borrow(Clone::clone))?;
         while let Some(presented) = top.presentedViewController() {
             top = presented;
         }
         Some(top)
     }
 
-    /// Builds a screen that owns its signals and effects; a sheet without a
-    /// title.
+    /// Builds a screen that owns its signals and effects; a sheet or a cover
+    /// without a title. `fits` as for [`screen_of`].
     fn owned_screen(
         &self,
         title: Option<String>,
+        fits: bool,
         build: BuildScreen,
     ) -> (Retained<UIViewController>, Retained<ScreenView>) {
         let mtm = self.mtm;
         let ((controller, host), scope) = Scope::run(|| {
             let Some(title) = title else {
-                let (controller, host) = screen_of("", &[build()], true, mtm);
+                let (controller, host) = screen_of("", &[build()], fits, mtm);
                 follow_theme(&controller);
                 follow_theme_around(&controller);
                 return (controller, host);
@@ -1113,7 +1140,7 @@ impl Ios {
     /// Presents a sheet on top, once one that is on its way out is gone: UIKit
     /// ignores the call before that.
     fn present(&self, sheet: Rc<OpenSheet>, animated: bool) {
-        let Some(top) = self.top() else {
+        let Some(top) = self.top_of(sheet.over_cover) else {
             return;
         };
         let is_moving = top.isBeingDismissed() || top.isBeingPresented();
@@ -1141,7 +1168,7 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("push");
         };
-        navigation.pushViewController_animated(&self.owned_screen(Some(title), build).0, true);
+        navigation.pushViewController_animated(&self.owned_screen(Some(title), false, build).0, true);
     }
 
     fn pop(&self) {
@@ -1160,13 +1187,48 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("replace");
         };
-        let screens = NSArray::from_retained_slice(&[self.owned_screen(Some(title), build).0]);
+        let screens = NSArray::from_retained_slice(&[self.owned_screen(Some(title), false, build).0]);
         navigation.setViewControllers_animated(&screens, false);
     }
 
-    fn sheet(&self, id: u64, build: BuildScreen) {
-        let (controller, screen) = self.owned_screen(None, build);
-        let sheet = Rc::new(OpenSheet { id, controller, screen, watcher: SheetWatcher::new(id, self.mtm) });
+    fn cover(&self, id: u64, build: BuildScreen) {
+        let application = UIApplication::sharedApplication(self.mtm);
+        let scene = application.connectedScenes().iter().find_map(|scene| scene.downcast::<UIWindowScene>().ok());
+        let Some(scene) = scene else {
+            return;
+        };
+        self.hide_keyboard();
+        let (controller, _) = self.owned_screen(None, false, build);
+        // A window of its own is over everything, also over sheets.
+        let window = UIWindow::initWithWindowScene(UIWindow::alloc(self.mtm), &scene);
+        window.setRootViewController(Some(&controller));
+        // SAFETY: a constant exported by UIKit.
+        window.setWindowLevel(unsafe { UIWindowLevelAlert } - 1.0);
+        window.setAccessibilityViewIsModal(true, self.mtm);
+        window.makeKeyAndVisible();
+        COVERS.with_borrow_mut(|covers| covers.push((id, window, controller)));
+        self.shut_under_covers();
+    }
+
+    fn uncover(&self, id: u64) {
+        let gone = COVERS.with_borrow_mut(|covers| {
+            let position = covers.iter().position(|(own, ..)| *own == id)?;
+            Some(covers.remove(position))
+        });
+        let Some((_, window, _)) = gone else {
+            return;
+        };
+        window.setHidden(true);
+        let below = COVERS.with_borrow(|covers| covers.last().map(|(_, window, _)| window.clone()));
+        if let Some(below) = below.or_else(app_window) {
+            below.makeKeyWindow();
+        }
+        self.shut_under_covers();
+    }
+
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
+        let (controller, screen) = self.owned_screen(None, true, build);
+        let sheet = Rc::new(OpenSheet { id, over_cover, controller, screen, watcher: SheetWatcher::new(id, self.mtm) });
         SHEETS.with_borrow_mut(|sheets| sheets.push(sheet.clone()));
         self.present(sheet, true);
     }
@@ -1274,11 +1336,19 @@ impl Platform for Ios {
                 match (error.as_ref(), data.as_ref()) {
                     (Some(error), _) => Err(error.localizedDescription().to_string()),
                     (None, data) => {
-                        let status = response
-                            .as_ref()
-                            .and_then(|response| response.downcast_ref::<NSHTTPURLResponse>())
-                            .map_or(200, |response| response.statusCode() as u16);
-                        Ok(Response { status, body: data.map(NSData::to_vec).unwrap_or_default() })
+                        let answer = response.as_ref().and_then(|answer| answer.downcast_ref::<NSHTTPURLResponse>());
+                        let headers = answer.map(|answer| {
+                            let (names, values) = answer.allHeaderFields().to_vecs();
+                            let text = |value: Retained<AnyObject>| {
+                                value.downcast::<NSString>().map(|text| text.to_string()).unwrap_or_default()
+                            };
+                            names.into_iter().map(text).zip(values.into_iter().map(text)).collect()
+                        });
+                        Ok(Response {
+                            status: answer.map_or(200, |answer| answer.statusCode() as u16),
+                            body: data.map(NSData::to_vec).unwrap_or_default(),
+                            headers: headers.unwrap_or_default(),
+                        })
                     }
                 }
             };
@@ -2143,7 +2213,7 @@ fn natural_size(view: &UIView, space: Space) -> Extent {
     let extent = |size: CGSize| Extent { width: size.width.max(0.0), height: size.height.max(0.0) };
     if view.downcast_ref::<UILabel>().is_some() || view.downcast_ref::<UITextView>().is_some() {
         let mut size = extent(view.sizeThatFits(CGSize::new(limit, PLENTY)));
-        if let Some(field) = view.downcast_ref::<UITextView>() {
+        if let Some(field) = view.downcast_ref::<UITextView>().filter(|field| field.isEditable()) {
             // Three lines at least, as on the other platforms.
             let insets = field.textContainerInset();
             // SAFETY: a plain number of a valid font.
@@ -2754,6 +2824,7 @@ macro_rules! decorate {
                 on_click: &$element.on_click,
                 on_long_press: &$element.on_long_press,
                 on_drag: &$element.on_drag,
+                disabled: &$element.disabled,
                 animate: $element.frame.animate,
                 animate_layout: $element.animate_layout,
             },
@@ -2773,6 +2844,7 @@ struct Looks<'a> {
     on_click: &'a Option<Rc<dyn Fn()>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
+    disabled: &'a Option<Prop<bool>>,
     animate: Option<f64>,
     animate_layout: Option<f64>,
 }
@@ -2787,6 +2859,7 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
         on_click,
         on_long_press: held,
         on_drag: dragged,
+        disabled,
         animate,
         animate_layout,
     } = looks;
@@ -2850,6 +2923,10 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     }
     if let Some(on_click) = on_click {
         on_tap(view, mtm, on_click.clone());
+    }
+    if let (Some(disabled), Some(catcher)) = (disabled, TapCatcher::of(view)) {
+        // Screen readers say it, and nothing dims under a finger.
+        disabled.bind(move |disabled| catcher.setEnabled(!disabled));
     }
     if let Some(held) = held {
         on_long_press(view, held.clone(), mtm);
@@ -3183,6 +3260,54 @@ fn set_label_text(label: &UILabel, content: &str, line_height: Option<f64>) {
     label.setAttributedText(Some(&styled));
 }
 
+/// A text to select and copy from, which a label cannot do.
+fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIView> {
+    let view = UITextView::new(mtm);
+    view.setEditable(false);
+    view.setScrollEnabled(false);
+    view.setBackgroundColor(Some(&UIColor::clearColor()));
+    // It would keep a distance from its edges, unlike a label.
+    view.setTextContainerInset(objc2_ui_kit::UIEdgeInsets { top: 0.0, left: 0.0, bottom: 0.0, right: 0.0 });
+    let container = view.textContainer();
+    container.setLineFragmentPadding(0.0);
+    container.setMaximumNumberOfLines(element.max_lines as usize);
+    if element.max_lines > 0 {
+        container.setLineBreakMode(objc2_ui_kit::NSLineBreakMode::ByTruncatingTail);
+    }
+    let target = view.clone();
+    let crate::Text { font_size, weight, line_height, align, max_scale, .. } = *element;
+    let (content, own_font, own_color) = (element.content.clone(), element.font.clone(), element.color.clone());
+    effect(move || {
+        let theme = theme();
+        let scale = max_scale.map_or(text_scale(), |max| text_scale().min(max));
+        let size = font_size.unwrap_or(TEXT_SIZE) * scale / text_scale();
+        let paragraph = NSMutableParagraphStyle::new();
+        if let Some(height) = line_height {
+            paragraph.setMinimumLineHeight(height * scale);
+            paragraph.setMaximumLineHeight(height * scale);
+        }
+        paragraph.setAlignment(match align {
+            Align::Start | Align::Stretch => NSTextAlignment::Natural,
+            Align::Center => NSTextAlignment::Center,
+            Align::End => NSTextAlignment::Right,
+        });
+        let font = font(size, weight, own_font.as_deref().or(theme.font_family()));
+        let color = ui_color(own_color.as_ref().map_or(Color::Text, Prop::current), &theme);
+        // SAFETY: the keys are UIKit's constants, each with a value of its type.
+        let styled = unsafe {
+            let attributes = NSDictionary::<NSString, AnyObject>::from_slices(
+                &[NSParagraphStyleAttributeName, NSFontAttributeName, NSForegroundColorAttributeName],
+                &[&**paragraph, &*font, &*color],
+            );
+            let content = text(&content.current());
+            NSAttributedString::initWithString_attributes(NSAttributedString::alloc(), &content, Some(&attributes))
+        };
+        target.setAttributedText(Some(&styled));
+        changed(&target);
+    });
+    Retained::into_super(Retained::into_super(view))
+}
+
 /// Creates the native view for one element and, recursively, its children.
 fn build(node: &Node, mtm: MainThreadMarker) -> Rc<Item> {
     let view = build_element(node, mtm);
@@ -3304,6 +3429,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             });
             Retained::into_super(region)
         }
+        Node::Text(element) if element.selectable => selectable_text(element, mtm),
         Node::Text(element) => {
             let label = UILabel::new(mtm);
             label.setNumberOfLines(element.max_lines as NSInteger);

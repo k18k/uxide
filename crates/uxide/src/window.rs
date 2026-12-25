@@ -44,6 +44,7 @@ thread_local! {
     static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
     static TEXT_SCALE: OnceCell<Signal<f64>> = const { OnceCell::new() };
     static ACTIVE: OnceCell<Signal<bool>> = const { OnceCell::new() };
+    static STATE: OnceCell<Signal<AppState>> = const { OnceCell::new() };
     static KEYBOARD: OnceCell<Signal<bool>> = const { OnceCell::new() };
 }
 
@@ -57,6 +58,23 @@ fn wide_signal() -> Signal<bool> {
 
 fn text_scale_signal() -> Signal<f64> {
     TEXT_SCALE.with(|cell| *cell.get_or_init(|| permanent_signal(1.0)))
+}
+
+/// What the user sees of the app; see [`app_state`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppState {
+    /// In front.
+    Active,
+    /// Still there, but behind something for a moment: Control Center, a
+    /// question of the system such as the one for Face ID, or another app beside it.
+    Covered,
+    /// Not on the screen: the user went to another app, or a browser shows
+    /// another tab.
+    Background,
+}
+
+fn state_signal() -> Signal<AppState> {
+    STATE.with(|cell| *cell.get_or_init(|| permanent_signal(AppState::Active)))
 }
 
 fn active_signal() -> Signal<bool> {
@@ -96,10 +114,39 @@ pub fn app_active() -> bool {
     active_signal().get()
 }
 
-/// Reports that the app came to the front or left it. Called by a backend.
-pub fn set_app_active(active: bool) {
-    if active_signal().get_untracked() != active {
-        active_signal().set(active);
+/// Whether the app is in front, covered for a moment, or in the background.
+/// Reactive. An app that locks itself does it for `Background`: a question for
+/// Face ID covers the app, so [`app_active`] turns false for that too.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn App() -> impl IntoView {
+///     let locked = signal(false);
+///     effect(move || if app_state() == AppState::Background { locked.set(true) });
+///     ux! { if locked { Text { "Locked" } } else { Text { "Open" } } }
+/// }
+/// # let app = uxide::headless::Headless::mount(App);
+/// # app.set_state(AppState::Covered);
+/// # assert_eq!(app.texts(), ["Open"]);
+/// # app.set_state(AppState::Background);
+/// # assert_eq!(app.texts(), ["Locked"]);
+/// ```
+pub fn app_state() -> AppState {
+    state_signal().get()
+}
+
+/// Reports what the user sees of the app. Called by a backend.
+pub fn set_app_state(state: AppState) {
+    if state_signal().get_untracked() != state {
+        crate::reactive::batch(|| {
+            state_signal().set(state);
+            let active = state == AppState::Active;
+            if active_signal().get_untracked() != active {
+                active_signal().set(active);
+            }
+        });
     }
 }
 

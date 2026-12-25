@@ -48,7 +48,7 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
     Refresh, ReturnKey, Scrolling, Separators, TextInput,
 };
-use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, wide};
+use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -159,7 +159,11 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   inset-inline: var(--uxide-line-start, 0) 0; height: 1px; background: var(--separator); pointer-events: none; }
 .uxide-tappable { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .uxide-tappable:active { opacity: 0.55; }
+.uxide-tappable[aria-disabled='true'] { cursor: default; }
+.uxide-text.uxide-selectable { user-select: text; -webkit-user-select: text; cursor: text; pointer-events: auto; }
 .uxide-stack { position: relative; }
+.uxide-cover { position: absolute; inset: 0; z-index: 30; background: var(--background); }
+.uxide-over { z-index: 31; }
 .uxide-screen { position: absolute; inset: 0; background: var(--background); }
 .uxide-bar { display: grid; align-items: center; height: 48px; flex: 0 0 auto; padding: 0 4px; font-weight: 600;
   grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
@@ -288,6 +292,8 @@ thread_local! {
     static APP: RefCell<Option<HtmlElement>> = const { RefCell::new(None) };
     /// Open sheets with the scopes that own their signals; topmost last.
     static SHEETS: RefCell<Vec<(u64, HtmlElement, Scope)>> = const { RefCell::new(Vec::new()) };
+    /// The screens over everything, by their id.
+    static COVERS: RefCell<Vec<(u64, HtmlElement, Scope)>> = const { RefCell::new(Vec::new()) };
     /// The signals and effects of the screens created at launch.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
 }
@@ -1321,7 +1327,8 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
         }
         let (page, shown) = (document.clone(), document.clone());
         listen(&page, "visibilitychange", move |_| {
-            set_app_active(property(&shown, "visibilityState").as_string().as_deref() != Some("hidden"));
+            let hidden = property(&shown, "visibilityState").as_string().as_deref() == Some("hidden");
+            set_app_state(if hidden { AppState::Background } else { AppState::Active });
         });
         root(&build_root())
     });
@@ -1515,6 +1522,19 @@ pub fn mount_launched() {
 
 struct Web;
 
+/// Takes everything under a cover away from the keyboard and screen readers.
+fn shut_under_covers() {
+    let Some(app) = APP.with_borrow(Clone::clone) else {
+        return;
+    };
+    let top = COVERS.with_borrow(|covers| covers.last().map(|(_, cover, _)| cover.clone()));
+    let children = app.children();
+    for child in (0..children.length()).filter_map(|index| children.item(index)) {
+        let is_open = top.as_ref().is_none_or(|top| **top == child || child.class_list().contains("uxide-over"));
+        let _ = if is_open { child.remove_attribute("inert") } else { child.set_attribute("inert", "") };
+    }
+}
+
 impl Platform for Web {
     fn push(&self, title: String, build: BuildScreen) {
         let Some(stack) = ACTIVE_STACK.with_borrow(Clone::clone) else {
@@ -1545,11 +1565,35 @@ impl Platform for Web {
         drop(old);
     }
 
-    fn sheet(&self, id: u64, content: BuildScreen) {
+    fn cover(&self, id: u64, content: BuildScreen) {
+        // While the app is being built there is nothing to cover yet.
+        let Some(app) = APP.with_borrow(Clone::clone) else {
+            return self.timeout(0, Box::new(move || Web.cover(id, content)));
+        };
+        let (cover, scope) = Scope::run(|| screen(None, &[content()], false));
+        let _ = cover.class_list().add_1("uxide-cover");
+        let _ = app.append_child(&cover);
+        COVERS.with_borrow_mut(|covers| covers.push((id, cover, scope)));
+        shut_under_covers();
+    }
+
+    fn uncover(&self, id: u64) {
+        let gone = COVERS.with_borrow_mut(|covers| {
+            let position = covers.iter().position(|(own, ..)| *own == id)?;
+            Some(covers.remove(position))
+        });
+        if let Some((_, cover, scope)) = gone {
+            cover.remove();
+            drop(scope);
+            shut_under_covers();
+        }
+    }
+
+    fn sheet(&self, id: u64, over_cover: bool, content: BuildScreen) {
         let Some(app) = APP.with_borrow(Clone::clone) else {
             return;
         };
-        let scrim = element("div", "uxide-scrim");
+        let scrim = element("div", if over_cover { "uxide-scrim uxide-over" } else { "uxide-scrim" });
         let (panel, scope) = Scope::run(|| {
             let panel = element("div", "uxide-sheet");
             let _ = panel.append_child(&build(&content()));
@@ -1563,6 +1607,7 @@ impl Platform for Web {
         let _ = scrim.append_child(&panel);
         let _ = app.append_child(&scrim);
         SHEETS.with_borrow_mut(|sheets| sheets.push((id, scrim, scope)));
+        shut_under_covers();
     }
 
     fn dismiss_sheet(&self, id: u64) {
@@ -1587,6 +1632,10 @@ impl Platform for Web {
     }
 
     fn now(&self) -> f64 {
+        js_sys::Date::now()
+    }
+
+    fn timestamp(&self) -> f64 {
         js_sys::Date::now()
     }
 
@@ -1673,7 +1722,13 @@ impl Platform for Web {
         let loaded = Closure::once_into_js(move || {
             if let Some(done) = finished.take() {
                 let body = answer.response().map(|body| js_sys::Uint8Array::new(&body).to_vec()).unwrap_or_default();
-                done(Ok(Response { status: answer.status().unwrap_or(0), body }));
+                let headers = answer.get_all_response_headers().unwrap_or_default();
+                let headers = headers.lines().filter_map(|line| line.split_once(": "));
+                done(Ok(Response {
+                    status: answer.status().unwrap_or(0),
+                    body,
+                    headers: headers.map(|(name, value)| (name.to_string(), value.to_string())).collect(),
+                }));
             }
         });
         let failed = Closure::once_into_js(move || {
@@ -1868,6 +1923,7 @@ struct Surface<'a> {
     wrap: bool,
     animate_layout: Option<f64>,
     on_click: &'a Option<Rc<dyn Fn()>>,
+    disabled: &'a Option<Prop<bool>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     refresh: &'a Refresh,
@@ -1892,6 +1948,7 @@ macro_rules! container_of {
             animate_layout: $element.animate_layout,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
+            disabled: &$element.disabled,
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
             refresh: &$element.refresh,
@@ -1989,6 +2046,12 @@ fn container(settings: Surface) -> HtmlElement {
                 event.prevent_default();
                 on_click();
             }
+        });
+    }
+    if let Some(disabled) = settings.disabled {
+        let target = native.clone();
+        disabled.bind(move |disabled| {
+            let _ = target.set_attribute("aria-disabled", &disabled.to_string());
         });
     }
     if let Some(held) = settings.on_long_press.clone() {
@@ -2366,7 +2429,7 @@ fn build_element(node: &Node) -> HtmlElement {
             region
         }
         Node::Text(text) => {
-            let native = element("div", "uxide-text");
+            let native = element("div", if text.selectable { "uxide-text uxide-selectable" } else { "uxide-text" });
             if let Some(size) = text.font_size {
                 style(&native, "font-size", &text_length(size, text.max_scale));
             }

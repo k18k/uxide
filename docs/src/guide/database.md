@@ -38,4 +38,6 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 
 A browser has no SQLite, so an app that is also for the web [says what happens there](modules.md#platforms-without-the-module), such as asking a server.
 
+> The file is not encrypted beyond what the phone does for all apps. Encrypt sensitive values yourself and keep the key in [`Secrets`](files.md#secrets).
+
 In a test, `app.reply_native("Database.run", …)` gives the rows: a list with one list of rows for each statement.

@@ -53,7 +53,7 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
     Refresh, ReturnKey, Scrolling, Separators,
 };
-use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
+use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -307,13 +307,17 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
         let functions = [
             native(jni_str!("nativeStart"), jni_str!("()V"), native_start as *mut c_void),
             native(jni_str!("nativeEvent"), jni_str!("(JLjava/lang/String;D)V"), native_event as *mut c_void),
-            native(jni_str!("nativeHttp"), jni_str!("(JI[BLjava/lang/String;)V"), native_http as *mut c_void),
+            native(
+                jni_str!("nativeHttp"),
+                jni_str!("(JILjava/lang/String;[BLjava/lang/String;)V"),
+                native_http as *mut c_void,
+            ),
             native(jni_str!("nativeRow"), jni_str!("(JJI)Landroid/view/View;"), native_row as *mut c_void),
             native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),
             native(jni_str!("nativeSize"), jni_str!("(DD)V"), native_size as *mut c_void),
             native(jni_str!("nativeTextScale"), jni_str!("(D)V"), native_text_scale as *mut c_void),
             native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
-            native(jni_str!("nativeActive"), jni_str!("(Z)V"), native_active as *mut c_void),
+            native(jni_str!("nativeActive"), jni_str!("(I)V"), native_active as *mut c_void),
             native(jni_str!("nativeKeyboard"), jni_str!("(Z)V"), native_keyboard as *mut c_void),
             native(jni_str!("nativeWake"), jni_str!("()V"), native_wake as *mut c_void),
         ];
@@ -363,6 +367,7 @@ extern "system" fn native_http(
     _class: JClass,
     id: jlong,
     status: jint,
+    headers: JString,
     body: JByteArray,
     error: JString,
 ) {
@@ -371,10 +376,18 @@ extern "system" fn native_http(
     };
     let result = match read_text(&mut env, &error) {
         Some(error) => Err(error),
-        None if body.is_null() => Ok(Response { status: status as u16, body: Vec::new() }),
         None => {
-            let body = env.with_env(|env| env.convert_byte_array(&body)).resolve::<LogErrorAndDefault>();
-            Ok(Response { status: status as u16, body })
+            let headers = read_text(&mut env, &headers).unwrap_or_default();
+            let headers = headers.lines().filter_map(|line| line.split_once(": "));
+            let body = match body.is_null() {
+                true => Vec::new(),
+                false => env.with_env(|env| env.convert_byte_array(&body)).resolve::<LogErrorAndDefault>(),
+            };
+            Ok(Response {
+                status: status as u16,
+                body,
+                headers: headers.map(|(name, value)| (name.to_string(), value.to_string())).collect(),
+            })
         }
     };
     guard(|| done(result));
@@ -391,8 +404,13 @@ extern "system" fn native_link(mut env: EnvUnowned, _class: JClass, link: JStrin
     });
 }
 
-extern "system" fn native_active(_env: EnvUnowned, _class: JClass, active: jboolean) {
-    guard(|| set_app_active(active));
+extern "system" fn native_active(_env: EnvUnowned, _class: JClass, state: jint) {
+    let state = match state {
+        0 => AppState::Background,
+        1 => AppState::Covered,
+        _ => AppState::Active,
+    };
+    guard(|| set_app_state(state));
 }
 
 extern "system" fn native_keyboard(_env: EnvUnowned, _class: JClass, visible: jboolean) {
@@ -750,9 +768,18 @@ impl Platform for Android {
         act("replace", Some(&view), None, id as f64);
     }
 
-    fn sheet(&self, id: u64, build: BuildScreen) {
+    fn cover(&self, id: u64, build: BuildScreen) {
         let (view, screen) = owned_screen(None, build);
-        act("sheet", Some(&view), Some(&id.to_string()), screen as f64);
+        act("cover", Some(&view), Some(&id.to_string()), screen as f64);
+    }
+
+    fn uncover(&self, id: u64) {
+        act("uncover", None, None, id as f64);
+    }
+
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
+        let (view, screen) = owned_screen(None, build);
+        act(if over_cover { "coverSheet" } else { "sheet" }, Some(&view), Some(&id.to_string()), screen as f64);
     }
 
     fn dismiss_sheet(&self, id: u64) {
@@ -1021,6 +1048,7 @@ struct Surface<'a> {
     wrap: bool,
     animate_layout: Option<f64>,
     on_click: &'a Option<Rc<dyn Fn()>>,
+    disabled: &'a Option<Prop<bool>>,
     on_long_press: &'a Option<Rc<dyn Fn()>>,
     on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     refresh: &'a Refresh,
@@ -1045,6 +1073,7 @@ macro_rules! container_of {
             animate_layout: $element.animate_layout,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
+            disabled: &$element.disabled,
             on_long_press: &$element.on_long_press,
             on_drag: &$element.on_drag,
             refresh: &$element.refresh,
@@ -1138,6 +1167,10 @@ fn container(settings: Surface) -> View {
     }
     if let Some(on_click) = settings.on_click.clone() {
         listen(&native, "click", on_event(move |_, _| on_click()));
+    }
+    if let Some(disabled) = settings.disabled {
+        let target = native.clone();
+        disabled.bind(move |disabled| set(&target, "usable", None, if disabled { 0.0 } else { 1.0 }));
     }
     if let Some(held) = settings.on_long_press.clone() {
         listen(&native, "longPress", on_event(move |_, _| held()));
@@ -1233,6 +1266,10 @@ fn build_element(node: &Node) -> View {
                 Align::Center => set(&native, "align", None, 1.0),
                 Align::End => set(&native, "align", None, 2.0),
                 Align::Start | Align::Stretch => {}
+            }
+            if text.selectable {
+                set(&native, "selectable", None, 1.0);
+                bind_color(&native, "markColor", &Prop::Static(Color::Accent));
             }
             if text.max_lines > 0 {
                 set(&native, "maxLines", None, f64::from(text.max_lines));

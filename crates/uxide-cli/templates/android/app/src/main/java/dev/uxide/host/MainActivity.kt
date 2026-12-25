@@ -36,12 +36,22 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        Bridge.active(true)
+        Bridge.active(2)
     }
 
     override fun onPause() {
         super.onPause()
-        Bridge.active(false)
+        Bridge.active(1)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Bridge.active(0)
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        Bridge.active(1)
     }
 
     override fun onNewIntent(intent: Intent) {

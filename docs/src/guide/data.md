@@ -138,3 +138,36 @@ let request = Request::get("/todos"); // https://api.example.com/v1/todos
 After signing out, remove the header with `http::set_header("Authorization", None)` and forget the answers with `uxide::clear_cache()`.
 
 On the web, the server must allow requests from your site (CORS), as with any web app. There are no WebSockets and no file uploads yet.
+
+## Headers of an answer
+
+`Request::send` hands over the whole answer, with its status and headers. This one waits as long as the server asks for:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Sync() -> impl IntoView {
+    let status = signal(String::new());
+    let sync = move || {
+        Request::get("https://example.com/invoices").send(move |answer| {
+            status.set(match answer {
+                Ok(answer) if answer.status == 429 => {
+                    format!("Try again in {} s", answer.header("Retry-After").unwrap_or("60"))
+                }
+                Ok(_) => "Done".into(),
+                Err(error) => error,
+            });
+        });
+    };
+    ux! { View { Button { on_click: sync, "Load" } Text { text: status } } }
+}
+
+use uxide::headless::Headless;
+let app = Headless::mount(Sync);
+app.click("Load");
+app.respond_with("https://example.com/invoices", Response::new(429).with_header("Retry-After", "120"));
+assert_eq!(app.texts(), ["Try again in 120 s"]);
+```
+
+A browser shows a page only the headers that the server names in `Access-Control-Expose-Headers`.

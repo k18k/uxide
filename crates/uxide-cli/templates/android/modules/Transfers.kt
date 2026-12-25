@@ -91,7 +91,8 @@ class Transfers {
         file.inputStream().use { input -> connection.outputStream.use { copy(input, it, report) } }
         val status = connection.responseCode
         val body = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes() }
-        mapOf("status" to status, "body" to String(body ?: ByteArray(0)))
+        val headers = connection.headerFields.entries.filter { it.key != null }.flatMap { (name, values) -> values.map { listOf(name, it) } }
+        mapOf("status" to status, "body" to String(body ?: ByteArray(0)), "headers" to headers)
     }
 
     private fun copy(input: java.io.InputStream, output: java.io.OutputStream, report: Report) {

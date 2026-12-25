@@ -99,7 +99,7 @@ fn show(build: BuildScreen) -> Sheet {
         });
         build()
     });
-    platform().sheet(id, content);
+    platform().sheet(id, crate::covers::inside(), content);
     changes().update(|count| *count += 1);
     Sheet { id }
 }

@@ -148,7 +148,7 @@ fn remind(order: u32) {
 
 ## In front or in the background
 
-`app_active()` is `false` while the app is in the background or behind something else. It is reactive:
+`app_active()` is `false` while the app is in the background or behind something else, such as Control Center or the system's question for Face ID. `app_state()` tells these apart: `Active`, `Covered` or `Background`. Both are reactive:
 
 ```rust
 use uxide::prelude::*;

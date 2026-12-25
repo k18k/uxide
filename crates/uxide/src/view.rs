@@ -924,6 +924,7 @@ macro_rules! container {
             pub on_click: Option<Rc<dyn Fn()>>,
             pub on_long_press: Option<Rc<dyn Fn()>>,
             pub on_drag: Option<Rc<dyn Fn(Drag)>>,
+            pub disabled: Option<Prop<bool>>,
             /// Only a [`ScrollView`] can be pulled.
             pub refresh: Refresh,
             pub scrolling: Scrolling,
@@ -1081,6 +1082,18 @@ macro_rules! container {
                 self
             }
 
+            /// Whether `on_click` and the other gestures do nothing for now.
+            /// The container is dimmed like a [`Button`], and screen readers
+            /// say it. Controls inside it have a `disabled` of their own.
+            pub fn disabled<M>(mut self, disabled: impl IntoProp<bool, M>) -> Self {
+                self.disabled = Some(disabled.into_prop());
+                self
+            }
+
+            pub fn disabled_with(self, disabled: impl Fn() -> bool + 'static) -> Self {
+                self.disabled(disabled)
+            }
+
             /// Lets the children glide to their new places, in this many
             /// milliseconds, when an `if` or a `for` among them changes.
             pub fn animate_layout(mut self, milliseconds: impl Into<f64>) -> Self {
@@ -1120,12 +1133,37 @@ macro_rules! container {
         }
 
         impl IntoView for $name {
-            fn into_view(self) -> Node {
+            fn into_view(mut self) -> Node {
+                if let Some(disabled) = self.disabled.clone() {
+                    let works = move || !untrack(|| disabled.current());
+                    if let Some(run) = self.on_click.take() {
+                        let works = works.clone();
+                        self.on_click = Some(Rc::new(move || if works() { run() }));
+                    }
+                    if let Some(run) = self.on_long_press.take() {
+                        let works = works.clone();
+                        self.on_long_press = Some(Rc::new(move || if works() { run() }));
+                    }
+                    if let Some(run) = self.on_drag.take() {
+                        self.on_drag = Some(Rc::new(move |drag| if works() { run(drag) }));
+                    }
+                }
+                if let Some(disabled) = self.disabled.clone() {
+                    let own = self.frame.opacity.take();
+                    let dimmed = move || {
+                        let own = own.as_ref().map_or(1.0, Prop::current);
+                        if disabled.current() { own * DISABLED_OPACITY } else { own }
+                    };
+                    self.frame.opacity = Some(Prop::Dynamic(Rc::new(dimmed)));
+                }
                 Node::$name(self)
             }
         }
     };
 }
+
+/// How see-through something disabled is.
+const DISABLED_OPACITY: f64 = 0.4;
 
 container!(
     /// A container that stacks its children in a column.
@@ -1181,6 +1219,8 @@ pub struct Text {
     /// How many times larger than `font_size` the text may get with the
     /// size that people set in the system.
     pub max_scale: Option<f64>,
+    /// Whether people can select a part of it and copy that.
+    pub selectable: bool,
     pub frame: Frame,
 }
 
@@ -1234,6 +1274,13 @@ impl Text {
 
     pub fn max_lines(mut self, lines: u32) -> Self {
         self.max_lines = lines;
+        self
+    }
+
+    /// Lets people select the text, or a part of it, and copy it: for a
+    /// number or an address they need elsewhere.
+    pub fn selectable(mut self, selectable: bool) -> Self {
+        self.selectable = selectable;
         self
     }
 

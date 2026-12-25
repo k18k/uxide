@@ -26,6 +26,10 @@ New:
 - `Sheet::open` returns a handle: close that sheet, hear who closed it with `on_dismiss`, or keep it open with `modal`.
 - `languages` in `uxide.toml`, and `language()` for the one to use. Calendars and other screens of iOS follow it. "Back", "Cancel" and "OK" are in the language of the app; `set_words` changes them.
 - A component from another module needs one import, without its `…Props`. Its properties are a struct with its name, so rename a component that is called like one of your types.
+- `cover` shows a screen over the whole app, such as a lock, and keeps what is under it. `app_state()` tells the background from being covered for a moment.
+- `disabled` for containers with `on_click`, and `selectable` for a `Text`.
+- `stored` makes a value that is not `Copy` usable in several branches and handlers.
+- `Response::header`, and `timestamp()` for the time of day on every platform. Code that builds a `Response` itself uses `Response::new` now.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.
 - `data_dir()` and `cache_dir()` for crates that keep files of their own.
 - An app contains only the modules it calls. Without `take_photo` there is no code for the camera in it, and no permission for notifications without `Notifications`. `uxide build` says what it left out.

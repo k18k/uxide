@@ -27,7 +27,10 @@ uxide.modules.UxideTransfers = {
   },
   async upload(wanted, call) {
     const request = this.request(wanted, call, (request) => request.upload);
-    request.onload = () => call.reply({ status: request.status, body: request.responseText });
+    request.onload = () => {
+      const headers = request.getAllResponseHeaders().trim().split("\r\n").map((line) => line.split(/: (.*)/s).slice(0, 2));
+      call.reply({ status: request.status, body: request.responseText, headers });
+    };
     request.send(await (await fetch(wanted.file)).blob());
   },
 };

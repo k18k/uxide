@@ -46,6 +46,7 @@ extern crate self as uxide;
 pub mod android;
 pub mod canvas;
 pub mod context;
+mod covers;
 mod database;
 mod dates;
 mod device;
@@ -68,6 +69,7 @@ mod query;
 mod reactive;
 pub mod router;
 pub mod sheets;
+mod stored;
 pub mod tasks;
 mod theme;
 pub mod view;
@@ -79,6 +81,7 @@ use std::cell::RefCell;
 
 pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
+pub use covers::cover;
 pub use database::{Database, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file, take_photo};
@@ -93,7 +96,7 @@ pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
     cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
-    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
+    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage, timestamp,
 };
 pub use prop::IntoProp;
 pub use query::{
@@ -103,6 +106,7 @@ pub use query::{
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use router::{Route, RouteValue, address, go, routes};
 pub use sheets::{Dismissed, Sheet, dismiss};
+pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
@@ -112,8 +116,8 @@ pub use view::{
     Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
 pub use window::{
-    WindowSize, app_active, hide_keyboard, keyboard_visible, set_app_active, set_keyboard_visible, set_text_scale,
-    set_window_size, text_scale, wide, window_size,
+    AppState, WindowSize, app_active, app_state, hide_keyboard, keyboard_visible, set_app_state, set_keyboard_visible,
+    set_text_scale, set_window_size, text_scale, wide, window_size,
 };
 
 /// Called by `ux!` where an element has no name for screen readers. The
@@ -130,18 +134,19 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Dismissed, Drag,
+        Align, AppState, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Dismissed, Drag,
         ElementRef, Events, Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List,
-        Load, Mode, Native, Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, ReturnKey, Route,
-        Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
-        TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, background, batch, cache_dir,
-        component, confirm, copy_to_clipboard, data_dir, dismiss, effect, element_ref, env, every, fetch_json,
-        fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
-        keyboard_visible, language, locale, main_thread, memo, mutation, native_module, open_inspector, open_url,
-        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
-        query_data, query_options, query_with, replace, routes, save_file, scroll_handle, set_query_data, set_theme,
-        set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo,
-        text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Load, Mode, Native, Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, Response,
+        ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack,
+        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, app_state,
+        background, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
+        element_ref, env, every, fetch_json, fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard,
+        http, icons, invalidate, keyboard_visible, language, locale, main_thread, memo, mutation, native_module,
+        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
+        query, query_async, query_data, query_options, query_with, replace, routes, save_file, scroll_handle,
+        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
+        storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, use_context, ux, wide,
+        window_size,
     };
 }
 
@@ -2251,6 +2256,88 @@ mod tests {
         dismiss();
         assert!(!app.swipe_away_sheet(), "only the app closes a modal sheet");
         assert_eq!(app.texts(), ["Call"]);
+    }
+
+    #[test]
+    fn a_cover_hides_everything_and_leaves_it_as_it_was() {
+        let app = Headless::mount(|| {
+            let (locked, name) = (signal(true), signal(String::new()));
+            cover(locked, move || {
+                ux! {
+                    View {
+                        Text { "Locked" }
+                        Button { on_click: move || locked.set(false), "Unlock" }
+                        Button { on_click: || sheet(|| ux! { Text { "Ask for help" } }), "Help" }
+                    }
+                }
+            });
+            after(100, move || locked.set(true));
+            after(100, || sheet(|| ux! { Text { "A call" } }));
+            ux! {
+                Stack {
+                    title: "Notes",
+                    Button { on_click: move || push("Note", move || ux! { TextInput { value: name, placeholder: "Text" } }), "New" }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["Locked"]);
+        app.click("Unlock");
+        app.click("New");
+        app.type_text("Text", "Buy bread");
+        app.advance(100);
+        assert_eq!((app.texts(), app.sheets()), (vec!["Locked".to_string()], 1));
+        app.click("Help");
+        assert_eq!(app.texts(), ["Ask for help"]);
+        assert!(app.swipe_away_sheet());
+        app.click("Unlock");
+        assert_eq!(app.texts(), ["A call"]);
+        app.swipe_away_sheet();
+        assert_eq!(app.pushed_titles(), ["Note"]);
+        assert!(app.errors().is_empty());
+    }
+
+    #[test]
+    fn a_disabled_container_ignores_taps_and_says_so() {
+        let taps = Rc::new(Cell::new(0));
+        let count = taps.clone();
+        let app = Headless::mount(move || {
+            let ready = signal(false);
+            ux! {
+                View {
+                    Row {
+                        disabled: move || !ready.get(),
+                        on_click: move || count.set(count.get() + 1),
+                        Icon { path: icons::LOCK }
+                        Text { "Save" }
+                    }
+                    Button { on_click: move || ready.set(true), "Fill in" }
+                }
+            }
+        });
+        assert_eq!((app.tap("Save"), app.is_disabled("Save")), (false, Some(true)));
+        app.click("Fill in");
+        assert_eq!((app.tap("Save"), app.is_disabled("Save"), taps.get()), (true, Some(false), 1));
+    }
+
+    #[test]
+    fn an_answer_has_its_headers_and_the_clock_can_be_set() {
+        let url = "https://example.test/limits";
+        let app = Headless::mount(move || {
+            let (wait, at) = (signal(String::new()), signal(0.0));
+            let ask = move || {
+                Request::get(url).send(move |answer| {
+                    let answer = answer.unwrap();
+                    wait.set(format!("{} {:?}", answer.status, answer.header("retry-after")));
+                    at.set(timestamp());
+                })
+            };
+            ux! { View { Button { on_click: ask, "Ask" } Text { text: wait } Text { "{at}" } } }
+        });
+        app.set_time(1_000_000.0);
+        app.click("Ask");
+        app.advance(500);
+        assert!(app.respond_with(url, Response::new(429).with_header("Retry-After", "120")));
+        assert_eq!(app.texts(), ["429 Some(\"120\")", "1000500"]);
     }
 
     #[test]
