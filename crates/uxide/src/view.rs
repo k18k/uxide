@@ -443,7 +443,40 @@ pub enum Color {
     Custom(&'static str),
     /// A fixed color that does not change with the appearance.
     Rgb(u8, u8, u8),
+    /// Nothing: what is behind shows.
+    Clear,
+    /// Any of the others, see-through; made by [`Color::alpha`].
+    Translucent(Translucent),
 }
+
+/// A see-through color. Made by [`Color::alpha`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Translucent {
+    base: Base,
+    alpha: u8,
+}
+
+/// What a [`Translucent`] is made of. A `Color` cannot hold another one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum Base {
+    /// The position in `ROLES`.
+    Role(u8),
+    Custom(&'static str),
+    Rgb(u8, u8, u8),
+}
+
+const ROLES: [Color; 10] = [
+    Color::Text,
+    Color::SecondaryText,
+    Color::Background,
+    Color::Surface,
+    Color::Accent,
+    Color::OnAccent,
+    Color::Warning,
+    Color::Danger,
+    Color::Success,
+    Color::Separator,
+];
 
 impl Color {
     pub const WHITE: Color = Color::Rgb(255, 255, 255);
@@ -452,6 +485,56 @@ impl Color {
     /// A fixed color from a hex number, like `Color::hex(0xFF8800)`.
     pub const fn hex(rgb: u32) -> Color {
         Color::Rgb((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
+    }
+
+    /// A fixed, see-through color. `alpha` goes from 0 to 1.
+    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: f64) -> Color {
+        Color::Rgb(red, green, blue).alpha(alpha)
+    }
+
+    /// This color, see-through: `Color::Accent.alpha(0.15)`. 0 cannot be seen
+    /// and 1 is the color itself. It follows the theme and dark mode as before.
+    pub const fn alpha(self, alpha: f64) -> Color {
+        let (color, before) = self.parts();
+        let alpha = (alpha.clamp(0.0, 1.0) * before * 255.0 + 0.5) as u8;
+        let base = match color {
+            Color::Text => Base::Role(0),
+            Color::SecondaryText => Base::Role(1),
+            Color::Background => Base::Role(2),
+            Color::Surface => Base::Role(3),
+            Color::Accent => Base::Role(4),
+            Color::OnAccent => Base::Role(5),
+            Color::Warning => Base::Role(6),
+            Color::Danger => Base::Role(7),
+            Color::Success => Base::Role(8),
+            Color::Separator => Base::Role(9),
+            Color::Custom(name) => Base::Custom(name),
+            Color::Rgb(red, green, blue) => Base::Rgb(red, green, blue),
+            // `parts` returns neither.
+            Color::Clear | Color::Translucent(_) => return Color::Clear,
+        };
+        match alpha {
+            0 => Color::Clear,
+            255 => color,
+            alpha => Color::Translucent(Translucent { base, alpha }),
+        }
+    }
+
+    /// For backends: a color that is not see-through, and how much of it
+    /// there is, from 0 to 1.
+    pub const fn parts(self) -> (Color, f64) {
+        match self {
+            Color::Clear => (Color::BLACK, 0.0),
+            Color::Translucent(Translucent { base, alpha }) => {
+                let color = match base {
+                    Base::Role(index) => ROLES[index as usize],
+                    Base::Custom(name) => Color::Custom(name),
+                    Base::Rgb(red, green, blue) => Color::Rgb(red, green, blue),
+                };
+                (color, alpha as f64 / 255.0)
+            }
+            color => (color, 1.0),
+        }
     }
 }
 
@@ -1649,6 +1732,22 @@ impl IntoView for Spinner {
 /// The name of what swiping a row does, and its handler.
 pub type SwipeAction = (String, Rc<dyn Fn(usize)>);
 
+/// The lines between the rows of a `List`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Separators {
+    None,
+    /// The way the platform draws them.
+    Usual,
+    /// From so many points after the start of a row to its end.
+    Inset(f64),
+}
+
+impl From<bool> for Separators {
+    fn from(shown: bool) -> Separators {
+        if shown { Separators::Usual } else { Separators::None }
+    }
+}
+
 /// A long, scrolling list that only creates the rows that fit on screen and
 /// reuses them while scrolling. Each row is built once around a signal; to
 /// show another item the list just sets that signal.
@@ -1664,6 +1763,10 @@ pub struct List {
     pub on_select: Option<Rc<dyn Fn(usize)>>,
     /// What swiping a row to its start does: a name and a handler.
     pub on_swipe: Option<SwipeAction>,
+    pub separators: Option<Separators>,
+    /// The space around the content of each row, in points: 12 above and
+    /// below and 16 at the sides when `None`.
+    pub row_padding: Option<f64>,
     pub refresh: Refresh,
     pub scrolling: Scrolling,
     pub frame: Frame,
@@ -1705,6 +1808,25 @@ impl List {
     pub fn on_swipe<F: Fn(usize) + 'static>(mut self, (name, handler): (impl Into<String>, F)) -> Self {
         self.on_swipe = Some((name.into(), Rc::new(Context::bind_with(handler))));
         self
+    }
+
+    /// The lines between rows: `false` for none, or `Separators::Inset(68)` to
+    /// start them after a picture.
+    pub fn separators(mut self, separators: impl Into<Separators>) -> Self {
+        self.separators = Some(separators.into());
+        self
+    }
+
+    /// The space around the content of each row, in points. With 0 the
+    /// background of a row reaches both edges of the list.
+    pub fn row_padding(mut self, points: impl Into<f64>) -> Self {
+        self.row_padding = Some(points.into());
+        self
+    }
+
+    /// For backends: the space above and below, and at the sides.
+    pub fn row_space(&self) -> (f64, f64) {
+        self.row_padding.map_or((12.0, 16.0), |points| (points, points))
     }
 
     refresh_methods!();

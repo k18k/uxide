@@ -61,12 +61,13 @@ use objc2_ui_kit::{
     UIPanGestureRecognizer, UIPasteboard, UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen, UIScrollView,
     UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent,
     UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
-    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
-    UITableViewScrollPosition, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
-    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
-    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
-    UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
-    UIViewAutoresizing, UIViewContentMode, UIViewController,
+    UITabBarItem, UITableView, UITableViewCell, UITableViewCellSeparatorStyle, UITableViewCellStyle,
+    UITableViewDataSource, UITableViewDelegate, UITableViewScrollPosition, UITableViewSeparatorInsetReference,
+    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
+    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
+    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UITraitEnvironment,
+    UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions, UIViewAutoresizing,
+    UIViewContentMode, UIViewController,
 };
 
 use crate::canvas::{Mark, Point, Shape, Size};
@@ -79,7 +80,7 @@ use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, 
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Prop, Refresh,
-    ReturnKey, Scrolling, SwipeAction, Weight,
+    ReturnKey, Scrolling, Separators, SwipeAction, Weight,
 };
 use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
 
@@ -128,20 +129,22 @@ fn text(value: &str) -> Retained<NSString> {
 // Theme: colors, appearance, fonts
 // ---------------------------------------------------------------------------
 
-fn fixed_color((red, green, blue): Rgb) -> Retained<UIColor> {
+fn fixed_color((red, green, blue): Rgb, alpha: f64) -> Retained<UIColor> {
     UIColor::colorWithRed_green_blue_alpha(
         f64::from(red) / 255.0,
         f64::from(green) / 255.0,
         f64::from(blue) / 255.0,
-        1.0,
+        alpha,
     )
 }
 
 /// The UIKit color for a role: the theme's pair if it sets one (switching
 /// with the appearance by itself), otherwise the system's own color.
 fn ui_color(color: Color, theme: &Theme) -> Retained<UIColor> {
+    let (color, alpha) = color.parts();
     if let Some((light, dark)) = theme.colors_of(color) {
-        let (light, dark) = (fixed_color(light), fixed_color(dark));
+        let (in_light, in_dark) = theme.alphas_of(color);
+        let (light, dark) = (fixed_color(light, in_light * alpha), fixed_color(dark, in_dark * alpha));
         let provider = RcBlock::new(move |traits: NonNull<UITraitCollection>| -> NonNull<UIColor> {
             // SAFETY: UIKit passes a valid trait collection for the call.
             let dark_now = unsafe { traits.as_ref().userInterfaceStyle() } == UIUserInterfaceStyle::Dark;
@@ -151,7 +154,7 @@ fn ui_color(color: Color, theme: &Theme) -> Retained<UIColor> {
         // SAFETY: the block returns a color it keeps alive.
         return unsafe { UIColor::colorWithDynamicProvider(&provider) };
     }
-    match color {
+    let color = match color {
         Color::Text | Color::Custom(_) => UIColor::labelColor(),
         Color::SecondaryText => UIColor::secondaryLabelColor(),
         Color::Background => UIColor::systemBackgroundColor(),
@@ -162,8 +165,11 @@ fn ui_color(color: Color, theme: &Theme) -> Retained<UIColor> {
         Color::Success => UIColor::systemGreenColor(),
         Color::Warning => UIColor::systemOrangeColor(),
         Color::Separator => UIColor::separatorColor(),
-        Color::Rgb(red, green, blue) => fixed_color((red, green, blue)),
-    }
+        Color::Rgb(red, green, blue) => fixed_color((red, green, blue), 1.0),
+        // `parts` returns neither.
+        Color::Clear | Color::Translucent(_) => UIColor::clearColor(),
+    };
+    if alpha < 1.0 { color.colorWithAlphaComponent(alpha) } else { color }
 }
 
 /// Keeps `apply` in sync with a color: again when the signals it reads
@@ -1537,6 +1543,8 @@ struct ListState {
     row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
     on_select: Option<Rc<dyn Fn(usize)>>,
     on_swipe: Option<SwipeAction>,
+    /// The space above and below the content of a row, and at its sides.
+    row_space: (f64, f64),
 }
 
 define_class!(
@@ -1740,7 +1748,8 @@ impl ListSource {
         cell.setBackgroundColor(Some(&UIColor::clearColor()));
         guard(|| {
             let row = self.ivars().row.clone();
-            let padding = Edges { top: 12.0, bottom: 12.0, start: 16.0, end: 16.0 };
+            let (above, beside) = self.ivars().row_space;
+            let padding = Edges { top: above, bottom: above, start: beside, end: beside };
             let content = BoxView::new(Arrangement::Flow(Flow { padding, ..Flow::column() }), mtm);
             let (index, scope) = Scope::run(|| {
                 let index = signal(position);
@@ -1763,7 +1772,17 @@ fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
         row: list.row.clone(),
         on_select: list.on_select.clone(),
         on_swipe: list.on_swipe.clone(),
+        row_space: list.row_space(),
     };
+    match list.separators {
+        None | Some(Separators::Usual) => {}
+        Some(Separators::None) => table.setSeparatorStyle(UITableViewCellSeparatorStyle::None),
+        Some(Separators::Inset(start)) => {
+            // Mirrored by UIKit where text starts on the right.
+            table.setSeparatorInsetReference(UITableViewSeparatorInsetReference::FromCellEdges);
+            table.setSeparatorInset(objc2_ui_kit::UIEdgeInsets { top: 0.0, left: start, bottom: 0.0, right: 0.0 });
+        }
+    }
     on_refresh(&table, &list.refresh, mtm);
     // What is behind the list shows, as behind any other container.
     table.setBackgroundColor(Some(&UIColor::clearColor()));

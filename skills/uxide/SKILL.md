@@ -77,7 +77,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`; a closure in the rows of a `List`), `placeholder`, `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
-| `List` | `count`, `row`, `on_select` , `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
+| `List` | `count`, `row`, `on_select`, `row_padding: 0` and `separators: false` or `Separators::Inset(68)`, `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, `stick_to_end: true` for a chat, `scroll: handle` (from `scroll_handle()`, with `to_end()`, `to_row(index)`); all three also on `ScrollView` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
@@ -387,7 +387,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Looks
 
-Set colors once with `set_theme`, each with a light and a dark value, and name them by role. Avoid `Color::hex` in elements: it does not follow dark mode.
+Set colors once with `set_theme`, each with a light and a dark value, and name them by role. Avoid `Color::hex` in elements: it does not follow dark mode. `Color::Accent.alpha(0.15)` is see-through, `Color::Clear` is nothing.
 
 ```rust
 use uxide::prelude::*;

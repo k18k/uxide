@@ -47,6 +47,8 @@ fn rgb(hex: u32) -> Rgb {
 pub struct Theme {
     /// Role -> (light, dark).
     colors: HashMap<Color, (Rgb, Rgb)>,
+    /// How much of a color there is, where that is less than all of it.
+    alphas: HashMap<Color, (u8, u8)>,
     /// The font family for all text; the platform's font when `None`.
     font: Option<String>,
 }
@@ -60,12 +62,23 @@ impl Theme {
     /// like `0x1F5FBF`.
     pub fn color(mut self, role: Color, light: u32, dark: u32) -> Self {
         self.colors.insert(role, (rgb(light), rgb(dark)));
+        self.alphas.remove(&role);
         self
     }
 
     /// Adds a color of your own, used as `Color::Custom("name")`.
     pub fn custom(self, name: &'static str, light: u32, dark: u32) -> Self {
         self.color(Color::Custom(name), light, dark)
+    }
+
+    /// Adds a see-through color of your own. Each hex number is followed by how
+    /// much of the color there is, from 0 to 1:
+    /// `custom_alpha("scrim", 0x000000, 0.4, 0x000000, 0.6)`.
+    pub fn custom_alpha(self, name: &'static str, light: u32, light_alpha: f64, dark: u32, dark_alpha: f64) -> Self {
+        let mut theme = self.custom(name, light, dark);
+        let part = |alpha: f64| (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
+        theme.alphas.insert(Color::Custom(name), (part(light_alpha), part(dark_alpha)));
+        theme
     }
 
     /// Sets the font family for all text. The font's files are listed in
@@ -78,6 +91,13 @@ impl Theme {
     /// The themed (light, dark) colors of a role, if the theme sets it.
     pub fn colors_of(&self, role: Color) -> Option<(Rgb, Rgb)> {
         self.colors.get(&role).copied()
+    }
+
+    /// How much of a role's color there is in light and in dark appearance,
+    /// from 0 to 1.
+    pub fn alphas_of(&self, role: Color) -> (f64, f64) {
+        let (light, dark) = self.alphas.get(&role).copied().unwrap_or((255, 255));
+        (f64::from(light) / 255.0, f64::from(dark) / 255.0)
     }
 
     /// Every color the theme sets, for backends that publish them at once.

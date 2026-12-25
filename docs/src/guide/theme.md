@@ -30,6 +30,27 @@ Elements name colors by their role, so they follow the theme and dark mode. A ro
 
 `Color::hex(0xFF8800)` is a fixed color. It stays the same in dark mode.
 
+## See-through colors
+
+`Color::Clear` is no color at all, for a background that comes and goes. Any other color can be see-through and still follows the theme:
+
+```rust
+use uxide::prelude::*;
+
+const CHOSEN: Color = Color::Accent.alpha(0.15);
+
+#[component]
+fn Room(name: String, chosen: Signal<bool>) -> impl IntoView {
+    ux! {
+        View { padding: 12, background: move || if chosen.get() { CHOSEN } else { Color::Clear },
+            Text { "{name}" }
+        }
+    }
+}
+```
+
+`Color::rgba(0, 0, 0, 0.4)` is a fixed one. In a theme `.custom_alpha("scrim", 0x000000, 0.4, 0x000000, 0.6)` gives a color of your own a different strength in dark mode. `opacity` on an element is something else: its content fades too.
+
 ## Light and dark
 
 The app follows the device. To let the user choose:

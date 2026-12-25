@@ -43,7 +43,7 @@ use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh, ReturnKey, Scrolling, TextInput,
+    Refresh, ReturnKey, Scrolling, Separators, TextInput,
 };
 use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, wide};
 
@@ -142,7 +142,9 @@ textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
   border: 3px solid var(--separator); border-top-color: var(--accent);
   animation: uxide-spin 0.9s linear infinite; }
 @keyframes uxide-spin { to { transform: rotate(360deg); } }
-.uxide-list-row { padding: 12px 16px; border-bottom: 1px solid var(--separator); }
+.uxide-list-row { padding: var(--uxide-row-space, 12px 16px); position: relative; }
+.uxide-list-row::after { content: ''; display: var(--uxide-line, block); position: absolute; bottom: 0;
+  inset-inline: var(--uxide-line-start, 0) 0; height: 1px; background: var(--separator); pointer-events: none; }
 .uxide-tappable { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .uxide-tappable:active { opacity: 0.55; }
 .uxide-stack { position: relative; }
@@ -222,12 +224,13 @@ fn variable(color: Color) -> String {
         Color::Warning => "--warning".into(),
         Color::Separator => "--separator".into(),
         Color::Custom(name) => format!("--custom-{}", name.replace(|c: char| !c.is_ascii_alphanumeric(), "-")),
-        Color::Rgb(..) => String::new(),
+        Color::Rgb(..) | Color::Clear | Color::Translucent(_) => String::new(),
     }
 }
 
-fn hex((red, green, blue): Rgb) -> String {
-    format!("#{red:02x}{green:02x}{blue:02x}")
+fn hex((red, green, blue): Rgb, alpha: f64) -> String {
+    let alpha = if alpha < 1.0 { format!("{:02x}", (alpha * 255.0).round() as u8) } else { String::new() };
+    format!("#{red:02x}{green:02x}{blue:02x}{alpha}")
 }
 
 /// The stylesheet that publishes the theme: one variable per color role, in
@@ -237,15 +240,17 @@ fn theme_css() -> String {
     let theme = theme();
     let (mut light, mut dark) = (String::new(), String::new());
     for (role, default_light, default_dark) in DEFAULT_COLORS {
-        let (in_light, in_dark) = theme
-            .colors_of(role)
-            .map_or((default_light.to_string(), default_dark.to_string()), |(light, dark)| (hex(light), hex(dark)));
+        let (in_light, in_dark) =
+            theme.colors_of(role).map_or((default_light.to_string(), default_dark.to_string()), |(light, dark)| {
+                (hex(light, 1.0), hex(dark, 1.0))
+            });
         light.push_str(&format!("{}: {in_light}; ", variable(role)));
         dark.push_str(&format!("{}: {in_dark}; ", variable(role)));
     }
     for (role, in_light, in_dark) in theme.all_colors().filter(|(role, ..)| matches!(role, Color::Custom(_))) {
-        light.push_str(&format!("{}: {}; ", variable(role), hex(in_light)));
-        dark.push_str(&format!("{}: {}; ", variable(role), hex(in_dark)));
+        let (light_alpha, dark_alpha) = theme.alphas_of(role);
+        light.push_str(&format!("{}: {}; ", variable(role), hex(in_light, light_alpha)));
+        dark.push_str(&format!("{}: {}; ", variable(role), hex(in_dark, dark_alpha)));
     }
     if let Some(family) = theme.font_family() {
         light.push_str(&format!("--uxide-font: '{}', system-ui, sans-serif; ", family.replace('\'', "")));
@@ -300,11 +305,18 @@ fn text_length(points: f64, max: Option<f64>) -> String {
 }
 
 fn css_color(color: Color) -> String {
-    match color {
+    let (color, alpha) = color.parts();
+    let css = match color {
         Color::Rgb(red, green, blue) => format!("rgb({red} {green} {blue})"),
         // A custom color missing from the theme falls back to the text color.
         Color::Custom(_) => format!("var({}, var(--text))", variable(color)),
         role => format!("var({})", variable(role)),
+    };
+    match alpha {
+        1.0 => css,
+        0.0 => "transparent".into(),
+        // Works for variables too, and so follows the theme.
+        alpha => format!("color-mix(in srgb, {css} {:.1}%, transparent)", alpha * 100.0),
     }
 }
 
@@ -1890,6 +1902,14 @@ fn list(list: &List) -> HtmlElement {
         rows: Vec::new(),
         scopes: Vec::new(),
     }));
+    if let Some(points) = list.row_padding {
+        style(&holder, "--uxide-row-space", &pixels(points));
+    }
+    match list.separators {
+        None | Some(Separators::Usual) => {}
+        Some(Separators::None) => style(&holder, "--uxide-line", "none"),
+        Some(Separators::Inset(start)) => style(&holder, "--uxide-line-start", &pixels(start)),
+    }
     let (row, on_select, on_swipe) = (list.row.clone(), list.on_select.clone(), list.on_swipe.clone());
     add_refresh(&native, &list.refresh);
 

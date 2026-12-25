@@ -132,6 +132,8 @@ Shows that something is going on. It has no properties of its own.
 | `count` | Number of rows | yes |
 | `row` | `move \|index: Signal<usize>\| ux! { … }`; runs once per reused row | |
 | `on_select` | `move \|index: usize\| …` | |
+| `separators` | `false` for no lines between rows; `Separators::Inset(68)` starts them after a picture | |
+| `row_padding` | Points around the content of a row; 12 above and below and 16 at the sides by default. With `0` the background of a row reaches both edges | |
 | `on_swipe` | `("Delete", \|index\| …)`: [a row is swiped away](../guide/gestures.md) | |
 | `scroll`, `stick_to_end` | [Scrolling from code](../guide/scrolling.md) | |
 | `on_refresh`, `refreshing` | [Pulling down](../guide/gestures.md) loads again | `refreshing` |

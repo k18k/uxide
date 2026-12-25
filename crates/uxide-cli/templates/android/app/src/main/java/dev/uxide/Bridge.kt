@@ -225,7 +225,7 @@ object Bridge {
             "image" -> PictureView(context)
             "icon" -> IconView(context)
             "canvas" -> CanvasView(context).also { note(it).mayFill = true }
-            "list" -> RowsView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
+            "list" -> RowsView(context).apply { drawLines() }
             "tabs" -> TabsView(context)
             "tab" -> TabPage(context, text ?: "")
             "stack" -> StackView(context, text ?: "", number != 0.0)
@@ -414,6 +414,7 @@ object Bridge {
                 (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
             }
             "swipeName" -> (view as RowsView).swipeName = text
+            "separators" -> (view as RowsView).let { it.lineInset = if (number < 0) null else px(number); it.drawLines() }
             "selectable" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
             "rowId" -> note.rowId = number.toLong()
             "badge" -> (view as TabPage).setBadge(text ?: "")
@@ -777,6 +778,7 @@ object Bridge {
         when (view) {
             is StackView -> view.restyle()
             is TabsView -> view.restyle()
+            is RowsView -> view.drawLines()
         }
         if (view is ViewGroup) for (index in 0 until view.childCount) restyleChrome(view.getChildAt(index))
     }

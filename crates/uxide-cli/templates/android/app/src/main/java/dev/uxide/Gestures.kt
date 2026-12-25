@@ -5,6 +5,8 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -206,6 +208,21 @@ internal class RowsView(context: Context) : ListView(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         position.laidOut(bottom - top to count)
+    }
+
+    /** Where the lines between rows start; there are none without it. */
+    var lineInset: Int? = 0
+
+    fun drawLines() {
+        val inset = lineInset
+        val isMirrored = layoutDirection == LAYOUT_DIRECTION_RTL
+        divider = inset?.let { InsetDrawable(ColorDrawable(Bridge.palette.separator), if (isMirrored) 0 else it, 0, if (isMirrored) it else 0, 0) }
+        dividerHeight = if (inset == null) 0 else 1
+    }
+
+    override fun onRtlPropertiesChanged(direction: Int) {
+        super.onRtlPropertiesChanged(direction)
+        drawLines()
     }
 
     /** What swiping does; nothing without it. */

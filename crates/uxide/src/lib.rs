@@ -98,8 +98,8 @@ pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text,
-    TextInput, TextSource, View, Weight,
+    Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch, Tab,
+    Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
 pub use window::{
     WindowSize, app_active, hide_keyboard, keyboard_visible, set_app_active, set_keyboard_visible, set_text_scale,
@@ -122,15 +122,15 @@ pub mod prelude {
     pub use crate::{
         Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, Events, Form, Icon,
         Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point,
-        QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql,
-        Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active,
-        background, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with,
-        focus_handle, go, haptic, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo,
-        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
-        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes,
-        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, sleep,
-        socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide,
-        window_size,
+        QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Signal, Size,
+        Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer,
+        app_active, background, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json,
+        fetch_json_with, focus_handle, go, haptic, hide_keyboard, http, icons, invalidate, keyboard_visible, locale,
+        main_thread, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
+        pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with,
+        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, share, share_file, sheet,
+        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
+        wide, window_size,
     };
 }
 
@@ -2060,6 +2060,20 @@ mod tests {
         assert_eq!((app.focused().as_deref(), app.texts()[0].as_str()), (Some("Code"), "in,out false true"));
         app.click("Close");
         assert_eq!((app.focused(), app.texts()[0].as_str()), (None, "in,out false false"));
+    }
+
+    #[test]
+    fn a_color_keeps_what_it_is_when_it_becomes_see_through() {
+        const TINT: Color = Color::Accent.alpha(0.2);
+        assert_eq!(TINT.parts(), (Color::Accent, 0.2));
+        for color in [Color::Text, Color::Separator, Color::Success, Color::Custom("brand"), Color::hex(0x102030)] {
+            assert_eq!(color.alpha(0.4).parts(), (color, 0.4));
+            assert_eq!((color.alpha(1.0), color.alpha(0.0)), (color, Color::Clear));
+        }
+        assert_eq!(Color::rgba(1, 2, 3, 0.4).alpha(0.5).parts(), (Color::Rgb(1, 2, 3), 0.2));
+        let theme = Theme::new().custom_alpha("scrim", 0, 0.4, 0, 0.6);
+        assert_eq!(theme.alphas_of(Color::Custom("scrim")), (0.4, 0.6));
+        assert_eq!(theme.color(Color::Custom("scrim"), 0, 0).alphas_of(Color::Custom("scrim")), (1.0, 1.0));
     }
 
     #[test]

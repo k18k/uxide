@@ -70,7 +70,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] `padding` (also for single sides), `gap`, `align`, `justify`, `grow`, `width`, `height`, `min_width`, `max_width`. `Layers` for things on top of each other. `wrap` for rows that break into lines. No absolute positions.
 - [~] Background, corner radius (also for the top or the bottom alone), border (also on single sides), shadow, opacity. No gradients.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
-- [x] Theme: role colors and custom colors, light and dark, switched live
+- [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
 - [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS.
 - [~] Animations: opacity, offset, scale, rotation and background, three ways to appear and to go away, and children that glide to a new place. Sizes, the rows of a `List` and screens have no animation of your own.
 

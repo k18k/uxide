@@ -45,7 +45,7 @@ use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, 
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
-    Refresh, ReturnKey, Scrolling,
+    Refresh, ReturnKey, Scrolling, Separators,
 };
 use crate::window::{set_app_active, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
 
@@ -93,6 +93,8 @@ type Handler = Rc<dyn Fn(Option<String>, f64)>;
 
 struct Rows {
     build: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
+    /// The space above and below the content of a row, and at its sides.
+    space: (f64, f64),
     /// The reusable rows: the index each shows, and the scope that owns it.
     rows: HashMap<u64, (Signal<usize>, Scope)>,
 }
@@ -426,12 +428,14 @@ extern "system" fn native_row<'local>(
 
     let mut created = None;
     guard(|| {
-        let build = LISTS.with_borrow(|lists| lists.get(&list).and_then(|rows| rows.build.clone()));
+        let (build, (above, beside)) = LISTS
+            .with_borrow(|lists| lists.get(&list).map(|rows| (rows.build.clone(), rows.space)))
+            .unwrap_or_default();
         let id = fresh_id();
         let ((index, holder), scope) = Scope::run(|| {
             let index = signal(position);
             let holder = create("column", None, 0.0);
-            set(&holder, "padding", None, 14.0);
+            set(&holder, "sides", Some(&format!("{beside},{above},{beside},{above}")), 0.0);
             if let Some(build) = build {
                 add(&holder, &build_view(&build(index)));
             }
@@ -474,7 +478,11 @@ const DEFAULT_COLORS: [(Color, u32, u32); 10] = [
 /// appearance, so an effect that calls it follows both.
 fn argb(color: Color) -> f64 {
     let is_dark = dark();
-    let rgb = match (theme().colors_of(color), color) {
+    let (color, mut alpha) = color.parts();
+    let theme = theme();
+    let (in_light, in_dark) = theme.alphas_of(color);
+    alpha *= if is_dark { in_dark } else { in_light };
+    let rgb = match (theme.colors_of(color), color) {
         (Some(((r, g, b), _)), _) if !is_dark => (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b),
         (Some((_, (r, g, b))), _) => (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b),
         (None, Color::Rgb(r, g, b)) => (u32::from(r) << 16) | (u32::from(g) << 8) | u32::from(b),
@@ -488,7 +496,7 @@ fn argb(color: Color) -> f64 {
         }
     };
     // Android colors are signed 32-bit numbers with the alpha on top.
-    f64::from((0xFF00_0000_u32 | rgb) as i32)
+    f64::from((((alpha * 255.0).round() as u32) << 24 | rgb) as i32)
 }
 
 /// Keeps a text view in the theme's font, or in `own` when the element names one.
@@ -1382,7 +1390,7 @@ fn list(list: &List) -> View {
     let native = create("list", None, 0.0);
     let id = fresh_id();
     LISTS.with_borrow_mut(|lists| {
-        lists.insert(id, Rows { build: list.row.clone(), rows: HashMap::new() });
+        lists.insert(id, Rows { build: list.row.clone(), space: list.row_space(), rows: HashMap::new() });
     });
     // The rows' signals and effects go when the list's screen does.
     on_cleanup(move || {
@@ -1395,6 +1403,14 @@ fn list(list: &List) -> View {
             listen(&native, "select", on_event(move |_, position| on_select(position.max(0.0) as usize)))
         }
         None => set(&native, "selectable", None, 0.0),
+    }
+    let inset = match list.separators {
+        None | Some(Separators::Usual) => None,
+        Some(Separators::None) => Some(-1.0),
+        Some(Separators::Inset(start)) => Some(start.max(0.0)),
+    };
+    if let Some(inset) = inset {
+        set(&native, "separators", None, inset);
     }
     if let Some((name, handler)) = list.on_swipe.clone() {
         set(&native, "swipeName", Some(&name), 0.0);
