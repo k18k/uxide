@@ -38,7 +38,9 @@ use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Respo
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
 use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
-use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, TextInput};
+use crate::view::{
+    Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, TextInput,
+};
 use crate::window::{set_app_active, set_window_size, wide};
 
 // For custom native elements and the code `#[uxide::main]` generates.
@@ -77,6 +79,22 @@ body { background: var(--background); color: var(--text);
 .uxide-fill, .uxide-col:has(.uxide-fill), .uxide-row:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
 .uxide-scroll { overflow-y: auto; }
 .uxide-region { display: contents; }
+/* Layers share one cell; only what can be tapped or scrolled takes touches. */
+.uxide-layers { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); box-sizing: border-box; }
+.uxide-layers > *, .uxide-layers > .uxide-region > * { grid-area: 1 / 1; min-width: 0; min-height: 0;
+  position: relative; z-index: 0; }
+.uxide-layers:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
+.uxide-layers * { pointer-events: auto; }
+.uxide-layers .uxide-col, .uxide-layers .uxide-row, .uxide-layers .uxide-text,
+.uxide-layers .uxide-image, .uxide-layers .uxide-icon { pointer-events: none; }
+.uxide-layers .uxide-tappable, .uxide-layers .uxide-scroll { pointer-events: auto; }
+@keyframes uxide-fade { from { opacity: 0; } }
+@keyframes uxide-rise { from { opacity: 0; translate: 0 16px; } }
+@keyframes uxide-grow { from { opacity: 0; scale: 0.9; } }
+@media (prefers-reduced-motion: reduce) {
+  .uxide-app * { transition-duration: 0s !important; }
+  .uxide-app *:not(.uxide-spinner) { animation-duration: 0s !important; }
+}
 .uxide-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .uxide-button { font: inherit; color: var(--accent); background: none; border: 0;
   padding: 12px; cursor: pointer; }
@@ -249,6 +267,9 @@ fn icon_svg(path: &str, size: f64, stroke: f64) -> String {
 }
 
 /// Applies what every visible element has: growing, fixed size, opacity.
+/// How long an element takes to appear, unless it says otherwise.
+const APPEAR_TIME: f64 = 250.0;
+
 fn apply_frame(element: &HtmlElement, frame: &Frame) {
     if frame.grow > 0.0 {
         style(element, "flex", &format!("{} 1 0", frame.grow));
@@ -266,6 +287,39 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
     if let Some(opacity) = &frame.opacity {
         let target = element.clone();
         opacity.bind(move |opacity| style(&target, "opacity", &opacity.to_string()));
+    }
+    // The `transform` puts the parts together, so each can change alone.
+    let parts = [
+        ("--uxide-x", &frame.offset_x, "px"),
+        ("--uxide-y", &frame.offset_y, "px"),
+        ("--uxide-scale", &frame.scale, ""),
+        ("--uxide-turn", &frame.rotate, "deg"),
+    ];
+    if parts.iter().any(|(_, value, _)| value.is_some()) {
+        style(
+            element,
+            "transform",
+            "translate(var(--uxide-x, 0), var(--uxide-y, 0)) scale(var(--uxide-scale, 1)) rotate(var(--uxide-turn, 0deg))",
+        );
+        for (name, value, unit) in parts {
+            if let Some(value) = value {
+                let target = element.clone();
+                value.bind(move |value| style(&target, name, &format!("{value}{unit}")));
+            }
+        }
+    }
+    if let Some(time) = frame.animate {
+        let changes =
+            ["opacity", "transform", "background-color", "border-color"].map(|name| format!("{name} {time}ms"));
+        style(element, "transition", &changes.join(", "));
+    }
+    if let Some(appear) = frame.appear {
+        let motion = match appear {
+            Appear::Fade => "uxide-fade",
+            Appear::Rise => "uxide-rise",
+            Appear::Grow => "uxide-grow",
+        };
+        style(element, "animation", &format!("{motion} {}ms ease-out", frame.animate.unwrap_or(APPEAR_TIME)));
     }
 }
 
@@ -991,7 +1045,7 @@ fn container(settings: Surface) -> HtmlElement {
     );
     if let Some(background) = settings.background {
         let target = native.clone();
-        background.bind(move |color| style(&target, "background", &css_color(color)));
+        background.bind(move |color| style(&target, "background-color", &css_color(color)));
     }
     if settings.corner_radius > 0.0 {
         style(&native, "border-radius", &pixels(settings.corner_radius));
@@ -1251,6 +1305,30 @@ fn build_element(node: &Node) -> HtmlElement {
         Node::View(view) => container_of!("uxide-col", view),
         Node::Row(row) => container_of!("uxide-row", row),
         Node::ScrollView(view) => container_of!("uxide-col uxide-fill uxide-scroll", view),
+        Node::Layers(layers) => {
+            let native = container_of!("uxide-layers", layers);
+            // What a column does with its children means nothing here.
+            style(&native, "align-items", "stretch");
+            style(&native, "justify-content", "stretch");
+            native
+        }
+        Node::Keyed(keyed) => {
+            let region = element("div", "uxide-region");
+            let (target, keyed) = (region.clone(), keyed.clone());
+            let mut shown = KeyedRows::default();
+            effect(move || {
+                keyed.update(
+                    &mut shown,
+                    build,
+                    |row: &HtmlElement| row.remove(),
+                    |row, position| {
+                        let next = target.children().item(position as u32);
+                        let _ = target.insert_before(row, next.as_deref());
+                    },
+                );
+            });
+            region
+        }
         Node::Fragment(children) => {
             let region = element("div", "uxide-region");
             for child in children {

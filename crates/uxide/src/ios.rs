@@ -34,7 +34,7 @@ use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolOb
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
-use objc2_core_foundation::{CGPoint, CGSize};
+use objc2_core_foundation::{CGAffineTransform, CGPoint, CGSize};
 use objc2_core_graphics::{CGLineCap, CGLineJoin};
 use objc2_foundation::{
     NSArray, NSAttributedString, NSData, NSDictionary, NSError, NSHTTPURLResponse, NSIndexPath, NSInteger, NSLocale,
@@ -43,20 +43,20 @@ use objc2_foundation::{
 };
 use objc2_ui_kit::{
     NSDirectionalEdgeInsets, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
-    NSParagraphStyleAttributeName, NSTextAlignment, UIAction, UIActivityIndicatorView, UIActivityViewController,
-    UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIBezierPath,
-    UIButton, UIButtonType, UIColor, UIControl, UIControlEvents, UIControlState, UIFont, UIFontDescriptor,
-    UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium,
-    UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait, UIGraphicsImageRenderer,
-    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
-    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UINavigationController, UIPasteboard,
-    UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment, UIStackViewDistribution, UISwitch,
-    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
-    UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate, UITextAutocapitalizationType,
-    UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress, UITextContentTypeName,
-    UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword, UITextField,
-    UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
+    NSParagraphStyleAttributeName, NSTextAlignment, UIAccessibilityIsReduceMotionEnabled, UIAction,
+    UIActivityIndicatorView, UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController,
+    UIAlertControllerStyle, UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents,
+    UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold,
+    UIFontWeightTrait, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
+    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
+    UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
+    UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
+    UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
+    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
+    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
+    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection, UIUserInterfaceStyle, UIView,
     UIViewAutoresizing, UIViewContentMode, UIViewController,
 };
 
@@ -65,7 +65,9 @@ use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
-use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop, Weight};
+use crate::view::{
+    Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, Weight,
+};
 use crate::window::{set_app_active, set_window_size};
 
 // For custom native elements: the bindings they are written with.
@@ -900,11 +902,19 @@ fn on_tap(view: &UIView, mtm: MainThreadMarker, handler: Rc<dyn Fn()>) {
     catcher.leadingAnchor().constraintEqualToAnchor(&view.leadingAnchor()).setActive(true);
     catcher.trailingAnchor().constraintEqualToAnchor(&view.trailingAnchor()).setActive(true);
 
+    // The container may have an opacity of its own.
+    let before = Rc::new(Cell::new(1.0));
     let pressed = view.retain();
-    on_event(&catcher, UIControlEvents::TouchDown, mtm, move || pressed.setAlpha(PRESSED_ALPHA));
+    on_event(&catcher, UIControlEvents::TouchDown, mtm, {
+        let before = before.clone();
+        move || {
+            before.set(pressed.alpha());
+            pressed.setAlpha(before.get() * PRESSED_ALPHA);
+        }
+    });
     let released = view.retain();
     let lifted = UIControlEvents::TouchUpInside | UIControlEvents::TouchUpOutside | UIControlEvents::TouchCancel;
-    on_event(&catcher, lifted, mtm, move || released.setAlpha(1.0));
+    on_event(&catcher, lifted, mtm, move || released.setAlpha(before.get()));
     on_event(&catcher, UIControlEvents::TouchUpInside, mtm, move || handler());
 }
 
@@ -1123,6 +1133,10 @@ fn keep_natural_width(view: &UIView) {
         for child in inner.arrangedSubviews().iter() {
             keep_natural_width(&child);
         }
+    } else if let Some(layers) = view.downcast_ref::<LayersView>() {
+        for layer in layers.subviews().iter() {
+            keep_natural_width(&layer);
+        }
     }
 }
 
@@ -1241,10 +1255,166 @@ fn apply_frame(view: &UIView, frame: &Frame) {
     if let Some(height) = frame.height {
         view.heightAnchor().constraintEqualToConstant(height).setActive(true);
     }
-    if let Some(opacity) = &frame.opacity {
-        let target = view.retain();
-        opacity.bind(move |opacity| target.setAlpha(opacity));
+    let mtm = view.mtm();
+    let look = Rc::new(Look::default());
+    let shown = Rc::new(Cell::new(false));
+    type Set = fn(&Look, f64);
+    let parts: [(&Option<Prop<f64>>, Set); 5] = [
+        (&frame.opacity, |look, value| look.opacity.set(value)),
+        (&frame.offset_x, |look, value| look.x.set(value)),
+        (&frame.offset_y, |look, value| look.y.set(value)),
+        (&frame.scale, |look, value| look.scale.set(value)),
+        (&frame.rotate, |look, value| look.turn.set(value)),
+    ];
+    for (value, set) in parts {
+        if let Some(value) = value {
+            let (target, look, shown) = (view.retain(), look.clone(), shown.clone());
+            let animate = frame.animate;
+            value.bind(move |value| {
+                set(&look, value);
+                let (target, look) = (target.clone(), look.clone());
+                animated(animate.filter(|_| shown.get()), mtm, move || look.apply(&target));
+            });
+        }
     }
+    shown.set(true);
+    if let Some(appear) = frame.appear {
+        let before = Look::default();
+        before.opacity.set(0.0);
+        before.x.set(look.x.get());
+        before.y.set(look.y.get() + if appear == Appear::Rise { 16.0 } else { 0.0 });
+        before.scale.set(look.scale.get() * if appear == Appear::Grow { 0.9 } else { 1.0 });
+        before.turn.set(look.turn.get());
+        before.apply(view);
+        let (target, time) = (view.retain(), frame.animate.unwrap_or(APPEAR_TIME));
+        // Once the view is on screen; before that nothing moves.
+        Ios { mtm }.timeout(
+            0,
+            Box::new(move || {
+                let view = target.clone();
+                animated(Some(time), mtm, move || look.apply(&view));
+            }),
+        );
+    }
+}
+
+/// How long an element takes to appear, unless it says otherwise.
+const APPEAR_TIME: f64 = 250.0;
+
+/// Runs `change` so that what it sets on views moves there in `time`
+/// milliseconds, unless the user asked the system for less motion.
+fn animated(time: Option<f64>, mtm: MainThreadMarker, change: impl Fn() + 'static) {
+    match time {
+        Some(time) if !UIAccessibilityIsReduceMotionEnabled() => {
+            UIView::animateWithDuration_animations(time / 1000.0, &RcBlock::new(change), mtm);
+        }
+        _ => change(),
+    }
+}
+
+/// The parts of an element's look that can change while it is shown.
+struct Look {
+    opacity: Cell<f64>,
+    x: Cell<f64>,
+    y: Cell<f64>,
+    scale: Cell<f64>,
+    turn: Cell<f64>,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look {
+            opacity: Cell::new(1.0),
+            x: Cell::new(0.0),
+            y: Cell::new(0.0),
+            scale: Cell::new(1.0),
+            turn: Cell::new(0.0),
+        }
+    }
+}
+
+impl Look {
+    fn apply(&self, view: &UIView) {
+        let (sin, cos) = self.turn.get().to_radians().sin_cos();
+        let scale = self.scale.get();
+        view.setAlpha(self.opacity.get());
+        view.setTransform(CGAffineTransform {
+            a: scale * cos,
+            b: scale * sin,
+            c: -scale * sin,
+            d: scale * cos,
+            tx: self.x.get(),
+            ty: self.y.get(),
+        });
+    }
+}
+
+define_class!(
+    /// Views on top of each other. A touch goes to the highest layer that has
+    /// something to touch there; the empty parts of a layer let it through.
+    // SAFETY: UIView may be subclassed like this; no `Drop` impl.
+    #[unsafe(super(UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideLayersView"]
+    #[ivars = ()]
+    struct LayersView;
+
+    impl LayersView {
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit_test(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            self.touched(point, event)
+        }
+    }
+);
+
+impl LayersView {
+    fn touched(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+        if self.isHidden() || !self.isUserInteractionEnabled() || self.alpha() < 0.01 {
+            return None;
+        }
+        self.subviews().to_vec().into_iter().rev().find_map(|layer| {
+            let hit = layer.hitTest_withEvent(self.convertPoint_toView(point, Some(&layer)), event)?;
+            // Something between the view that was hit and the layer has to
+            // want the touch: a control, a scroll view, a view of the app.
+            let mut view = Some(hit.clone());
+            while let Some(now) = view {
+                if !only_shows(&now) {
+                    return Some(hit);
+                }
+                if now == layer {
+                    break;
+                }
+                view = now.superview();
+            }
+            None
+        })
+    }
+
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(());
+        // SAFETY: `init` is UIView's designated no-argument initializer.
+        unsafe { msg_send![super(this), init] }
+    }
+}
+
+/// Whether an element may want all the height there is, now or later.
+fn may_fill(node: &Node) -> bool {
+    match node {
+        Node::ScrollView(_) | Node::List(_) | Node::Native(_) | Node::Dynamic(_) | Node::Keyed(_) => true,
+        Node::View(view) => view.frame.grow > 0.0 || view.children.iter().any(may_fill),
+        Node::Row(row) => row.frame.grow > 0.0 || row.children.iter().any(may_fill),
+        Node::Layers(layers) => layers.frame.grow > 0.0 || layers.children.iter().any(may_fill),
+        Node::Fragment(children) => children.iter().any(may_fill),
+        other => other.frame().is_some_and(|frame| frame.grow > 0.0),
+    }
+}
+
+/// Whether a view is one of those that show or arrange something and do
+/// nothing with touches.
+fn only_shows(view: &UIView) -> bool {
+    let class = view.class();
+    [UIView::class(), UIStackView::class(), UILabel::class(), UIImageView::class(), LayersView::class()]
+        .contains(&class)
 }
 
 // ---------------------------------------------------------------------------
@@ -1252,19 +1422,40 @@ fn apply_frame(view: &UIView, frame: &Frame) {
 // ---------------------------------------------------------------------------
 
 /// Applies what all containers share: background, corners, border, taps.
+macro_rules! decorate {
+    ($view:expr, $element:expr, $mtm:expr) => {
+        decorate_view(
+            $view,
+            &$element.background,
+            $element.corner_radius,
+            $element.border,
+            &$element.border_color,
+            &$element.on_click,
+            $element.frame.animate,
+            $mtm,
+        )
+    };
+}
+
 #[allow(clippy::too_many_arguments)] // The fields of one container element, spread out.
-fn decorate(
+fn decorate_view(
     view: &UIView,
     background: &Option<Prop<Color>>,
     corner_radius: f64,
     border: f64,
     border_color: &Option<Prop<Color>>,
     on_click: &Option<Rc<dyn Fn()>>,
+    animate: Option<f64>,
     mtm: MainThreadMarker,
 ) {
     if let Some(background) = background {
         let target = view.retain();
-        bind_color(background, move |color| target.setBackgroundColor(Some(color)));
+        let shown = Cell::new(false);
+        bind_color(background, move |color| {
+            let (target, color) = (target.clone(), color.retain());
+            let time = animate.filter(|_| shown.replace(true));
+            animated(time, mtm, move || target.setBackgroundColor(Some(&color)));
+        });
     }
     if corner_radius > 0.0 {
         view.layer().setCornerRadius(corner_radius);
@@ -1319,22 +1510,14 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 justify: view.justify,
             };
             let native = Retained::into_super(stack(&view.children, view.padding, flow, mtm));
-            decorate(
-                &native,
-                &view.background,
-                view.corner_radius,
-                view.border,
-                &view.border_color,
-                &view.on_click,
-                mtm,
-            );
+            decorate!(&native, view, mtm);
             native
         }
         Node::Row(row) => {
             let flow =
                 Flow { axis: UILayoutConstraintAxis::Horizontal, gap: row.gap, align: row.align, justify: row.justify };
             let native = Retained::into_super(stack(&row.children, row.padding, flow, mtm));
-            decorate(&native, &row.background, row.corner_radius, row.border, &row.border_color, &row.on_click, mtm);
+            decorate!(&native, row, mtm);
             native
         }
         Node::Fragment(children) => Retained::into_super(stack(children, 0.0, Flow::column(0.0), mtm)),
@@ -1393,16 +1576,53 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             content.widthAnchor().constraintEqualToAnchor(&frame.widthAnchor()).setActive(true);
 
             let native = Retained::into_super(scroll);
-            decorate(
-                &native,
-                &view.background,
-                view.corner_radius,
-                view.border,
-                &view.border_color,
-                &view.on_click,
-                mtm,
-            );
+            decorate!(&native, view, mtm);
             native
+        }
+        Node::Layers(element) => {
+            let layers = LayersView::new(mtm);
+            for child in &element.children {
+                let view = build(child, mtm);
+                if let (Node::View(layer), Some(stack)) = (child, view.downcast_ref::<UIStackView>())
+                    && layer.justify == Justify::Start
+                    && !layer.children.iter().any(may_fill)
+                {
+                    // The layer is as tall as the others, its children are not.
+                    stack.addArrangedSubview(&spacer(UILayoutConstraintAxis::Vertical, mtm));
+                }
+                view.setTranslatesAutoresizingMaskIntoConstraints(false);
+                layers.addSubview(&view);
+                let inset = element.padding;
+                view.topAnchor().constraintEqualToAnchor_constant(&layers.topAnchor(), inset).setActive(true);
+                view.bottomAnchor().constraintEqualToAnchor_constant(&layers.bottomAnchor(), -inset).setActive(true);
+                view.leadingAnchor().constraintEqualToAnchor_constant(&layers.leadingAnchor(), inset).setActive(true);
+                view.trailingAnchor()
+                    .constraintEqualToAnchor_constant(&layers.trailingAnchor(), -inset)
+                    .setActive(true);
+            }
+            let native = Retained::into_super(layers);
+            decorate!(&native, element, mtm);
+            native
+        }
+        Node::Keyed(keyed) => {
+            let region = Flow::column(0.0).stack(mtm);
+            region.setTag(REGION);
+            let (target, keyed) = (region.clone(), keyed.clone());
+            let mut shown = KeyedRows::default();
+            effect(move || {
+                keyed.update(
+                    &mut shown,
+                    |node| build(node, mtm),
+                    |row: &Retained<UIView>| row.removeFromSuperview(),
+                    |row, position| {
+                        target.removeArrangedSubview(row);
+                        continue_arrangement(row, &target);
+                        target.insertArrangedSubview_atIndex(row, position);
+                    },
+                );
+                target.setHidden(shown.is_empty());
+            });
+            Retained::into_super(region)
         }
         Node::Text(element) => {
             let label = UILabel::new(mtm);

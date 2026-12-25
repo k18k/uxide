@@ -25,7 +25,23 @@ struct SignalSlot {
     type_name: &'static str,
     /// See [`permanent_signal`].
     permanent: bool,
+    /// Where in the code it was created.
+    place: &'static Location<'static>,
+    /// How often it was changed.
+    changes: usize,
+    /// What the app calls it, in debug builds.
+    name: Option<Name>,
 }
+
+/// A signal's name in the code, and how to write its value.
+struct Name {
+    signal: &'static str,
+    component: &'static str,
+    show: Show,
+}
+
+/// Writes the value of a signal, if its type can be written.
+type Show = Rc<dyn Fn(&dyn Any) -> Option<String>>;
 
 /// Identifies a signal across hot reloads: the source file that created it
 /// and its position among the signals created from that file. Line numbers
@@ -109,7 +125,8 @@ impl<T> Copy for Signal<T> {}
 /// with the value it had, instead of `value` (see [`hot`]).
 #[track_caller]
 pub fn signal<T: 'static>(value: T) -> Signal<T> {
-    let file = Location::caller().file();
+    let place = Location::caller();
+    let file = place.file();
     let mut unused = None;
     let signal = RUNTIME.with_borrow_mut(|runtime| {
         let id = runtime.fresh_id();
@@ -135,7 +152,16 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
             }
         };
 
-        let slot = SignalSlot { value: stored, subscribers: Vec::new(), origin, type_name, permanent: false };
+        let slot = SignalSlot {
+            value: stored,
+            subscribers: Vec::new(),
+            origin,
+            type_name,
+            permanent: false,
+            place,
+            changes: 0,
+            name: None,
+        };
         runtime.signals.insert(id, slot);
         runtime.own(Owned::Signal(id));
         Signal { id, marker: PhantomData }
@@ -250,23 +276,33 @@ impl<T: 'static> Signal<T> {
         })
     }
 
+    #[track_caller]
     fn live_cell(&self, track: bool) -> Rc<RefCell<T>> {
-        self.cell(track).expect("signal read after the screen that owned it was removed")
+        match self.cell(track) {
+            Some(cell) => cell,
+            None => panic!(
+                "a signal was read after the screen, or the `if` branch, that created it was removed: \
+                 create it further up, or check `is_alive()` first"
+            ),
+        }
     }
 
     /// Reads the value by reference. Inside an effect, this subscribes the
     /// effect to the signal.
+    #[track_caller]
     pub fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
         read(&self.live_cell(true).borrow())
     }
 
     /// Reads the value by reference without subscribing the running effect.
+    #[track_caller]
     pub fn with_untracked<R>(&self, read: impl FnOnce(&T) -> R) -> R {
         read(&self.live_cell(false).borrow())
     }
 
     /// Returns a copy of the value. Inside an effect, this subscribes the
     /// effect to the signal.
+    #[track_caller]
     pub fn get(&self) -> T
     where
         T: Clone,
@@ -275,6 +311,7 @@ impl<T: 'static> Signal<T> {
     }
 
     /// Returns a copy of the value without subscribing the running effect.
+    #[track_caller]
     pub fn get_untracked(&self) -> T
     where
         T: Clone,
@@ -301,8 +338,13 @@ impl<T: 'static> Signal<T> {
         };
         change(&mut cell.borrow_mut());
         let subscribers = RUNTIME.with_borrow_mut(|runtime| {
-            let subscribers =
-                runtime.signals.get_mut(&self.id).map(|slot| std::mem::take(&mut slot.subscribers)).unwrap_or_default();
+            let subscribers = match runtime.signals.get_mut(&self.id) {
+                Some(slot) => {
+                    slot.changes += 1;
+                    std::mem::take(&mut slot.subscribers)
+                }
+                None => Vec::new(),
+            };
             if runtime.batching == 0 {
                 return subscribers;
             }
@@ -454,4 +496,64 @@ impl Drop for Scope {
             cleanup();
         }
     }
+}
+
+/// What the inspector shows about a signal.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SignalInfo {
+    pub name: String,
+    pub component: String,
+    /// The value as `{:?}` writes it, or its type if it cannot be written.
+    pub value: String,
+    /// The file and line that created it.
+    pub place: String,
+    /// How often it was changed.
+    pub changes: usize,
+    /// How many texts, properties and effects follow it.
+    pub readers: usize,
+}
+
+/// Remembers what the app calls a signal. `#[component]` adds these calls in
+/// debug builds.
+pub(crate) fn name_signal<T: 'static>(
+    signal: Signal<T>,
+    name: &'static str,
+    component: &'static str,
+    show: Option<fn(&T) -> String>,
+) {
+    let show: Show = Rc::new(move |value| Some(show?(&*value.downcast_ref::<RefCell<T>>()?.try_borrow().ok()?)));
+    RUNTIME.with_borrow_mut(|runtime| {
+        if let Some(slot) = runtime.signals.get_mut(&signal.id) {
+            slot.name = Some(Name { signal: name, component, show });
+        }
+    });
+}
+
+/// Every named signal that is alive, oldest first.
+pub(crate) fn named_signals() -> Vec<SignalInfo> {
+    let mut found: Vec<_> = RUNTIME.with_borrow(|runtime| {
+        runtime
+            .signals
+            .iter()
+            .filter_map(|(id, slot)| {
+                let name = slot.name.as_ref()?;
+                let info = SignalInfo {
+                    name: name.signal.to_string(),
+                    component: name.component.to_string(),
+                    value: String::new(),
+                    place: format!("{}:{}", slot.place.file(), slot.place.line()),
+                    changes: slot.changes,
+                    readers: slot.subscribers.len(),
+                };
+                Some((*id, info, slot.value.clone(), name.show.clone(), slot.type_name))
+            })
+            .collect()
+    });
+    found.sort_by_key(|(id, ..)| *id);
+    // Writing a value may read other signals, so the runtime is free by now.
+    let write = |(_, info, value, show, type_name): (u64, SignalInfo, Rc<dyn Any>, Show, &str)| SignalInfo {
+        value: show(&*value).unwrap_or_else(|| format!("({type_name})")),
+        ..info
+    };
+    found.into_iter().map(write).collect()
 }

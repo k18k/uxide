@@ -11,10 +11,14 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `grow` | Share of the space left in the parent; 0 keeps the natural size | |
 | `width`, `height` | Points | |
 | `opacity` | 0 to 1 | yes |
+| `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
+| `scale`, `rotate` | 1 is the natural size; degrees | yes |
+| `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
+| `appear` | `Appear::Fade`, `Rise`, `Grow` | |
 
-## View, Row, ScrollView
+## View, Row, ScrollView, Layers
 
-A column, a row, and a column that scrolls.
+A column, a row, a column that scrolls, and children [on top of each other](../guide/motion.md#layers). `gap`, `align` and `justify` mean nothing for `Layers`.
 
 | Property | Value | Reactive |
 |---|---|---|

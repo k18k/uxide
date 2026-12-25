@@ -18,7 +18,7 @@ use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
-use crate::view::{IntoView, Node, Prop};
+use crate::view::{IntoView, KeyedRows, Node, Prop};
 use crate::window::{set_app_active, set_window_size};
 
 /// A mounted app.
@@ -72,6 +72,8 @@ enum Mounted {
     },
     /// The children of an `if`, `match` or `for`, replaced when it changes.
     Region(Rc<RefCell<Region>>),
+    /// The rows of a `for` with a `key`.
+    Rows(Rc<RefCell<KeyedRows<Mounted>>>),
     Text(Bound<String>),
     Button {
         label: Bound<String>,
@@ -753,6 +755,7 @@ impl Mounted {
             Mounted::Region(region) => {
                 region.borrow().children.iter().for_each(|child| child.visit(visitor));
             }
+            Mounted::Rows(rows) => rows.borrow().iter().for_each(|row| row.visit(visitor)),
             Mounted::List { count, rows, .. } => {
                 // Only rows that currently show an existing item are visible.
                 for (index, row) in rows {
@@ -814,6 +817,17 @@ fn mount(node: &Node) -> Mounted {
             on_submit: input.on_submit.clone(),
         },
         Node::Switch(switch) => Mounted::Switch(switch.value),
+        Node::Layers(layers) => container(&layers.children, &layers.on_click),
+        Node::Keyed(keyed) => {
+            let rows = Rc::new(RefCell::new(KeyedRows::default()));
+            let (target, keyed) = (rows.clone(), keyed.clone());
+            effect(move || {
+                let mut shown = target.take();
+                keyed.update(&mut shown, mount, |_| {}, |_, _| {});
+                target.replace(shown);
+            });
+            Mounted::Rows(rows)
+        }
         Node::Image(image) => Mounted::Image(image.source.clone()),
         Node::Spinner(_) => Mounted::Other,
         Node::Native(native) => Mounted::Native(native.name.clone()),

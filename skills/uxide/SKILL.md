@@ -43,7 +43,7 @@ So:
 - `let double = count.get() * 2;` in the body is computed once and never updates. Use `memo(move || count.get() * 2)` or read the signal in a closure.
 - `"Count: {count}"` updates by itself: name the signal in the text.
 - `name: move || value` makes a property reactive. `name: value` sets it once.
-- These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `disabled`, a list's `count` and a tab's `badge`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
+- These accept a closure: `text`, `color`, `background`, `border_color`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `disabled`, a list's `count` and a tab's `badge`. The others, such as `padding` or `font_size`, are fixed; use an `if` to change them.
 
 ## Project
 
@@ -69,7 +69,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 
 | Element | Properties |
 |---|---|
-| `View` (column), `Row`, `ScrollView` | `padding`, `gap`, `align`, `justify`, `background`, `corner_radius`, `border`, `border_color`, `on_click` |
+| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `gap`, `align`, `justify`, `background`, `corner_radius`, `border`, `border_color`, `on_click` |
 | `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
 | `Button` | `on_click`, `disabled`, `text` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `on_submit` |
@@ -81,11 +81,11 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height` and `opacity`. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) and `appear` (`Appear::{Fade, Rise, Grow}`). In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
-There are no margins, shadows, animations, wrapping or absolute positioning yet. Do not invent properties: if one is not listed here, check `cargo doc -p uxide --no-deps`.
+To put something in a corner, use `Layers` with a `View { align: Align::End, justify: Justify::End, … }`. There are no margins, shadows, wrapping or absolute positions, and nothing animates when it goes away. Do not invent properties: if one is not listed here, check `cargo doc -p uxide --no-deps`.
 
 ## Components
 
@@ -171,7 +171,7 @@ assert_eq!(app.texts(), ["People", "Ada", "Grace", "Linus"]);
 
 - These blocks can run many times, so `clone()` what a `for` or a nested component would otherwise move out.
 - A value matched with `match` or `if let` needs `Clone` and `PartialEq`.
-- `for` creates all its rows again on every change. For anything long use `List`, which reuses rows. A row is built once around a signal with the index it shows, so read that index in closures. `List` scrolls by itself: do not put it in a `ScrollView`.
+- `for` creates all its rows again on every change. When rows hold state or text fields, start the body with a key, `for (id, name) in people.get() { key: id, Person { name } }`: rows of unchanged items then stay. The items need `Clone` and `PartialEq`. For anything long use `List`, which reuses rows. A row is built once around a signal with the index it shows, so read that index in closures. `List` scrolls by itself: do not put it in a `ScrollView`.
 
 ```rust
 use uxide::prelude::*;
@@ -383,6 +383,8 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
+
+`uxide::inspect::signals()` lists the named signals with their values and how often they changed. In a running debug build, `open_inspector()` shows the same list.
 
 `click`, `tap`, `type_text` and `respond` return `false` when they find nothing, so wrap them in `assert!`.
 

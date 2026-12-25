@@ -14,10 +14,11 @@ mod route;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 14] = [
+const BUILT_IN: [&str; 15] = [
     "View",
     "Row",
     "ScrollView",
+    "Layers",
     "Text",
     "Button",
     "TextInput",
@@ -104,10 +105,16 @@ fn parse_match(input: ParseStream) -> syn::Result<Item> {
         let pattern = Pat::parse_multi_with_leading_vert(&content)?;
         let guard = if content.parse::<Option<Token![if]>>()?.is_some() { Some(content.parse()?) } else { None };
         content.parse::<Token![=>]>()?;
-        if !content.peek(syn::token::Brace) {
-            return Err(content.error("expected `{ ... }` with the elements to show for this case"));
-        }
-        let body = braced_items(&content)?;
+        // `1 => { ... }`, or `1 => Text { ... }` for a single element.
+        let body = if content.peek(syn::token::Brace) {
+            braced_items(&content)?
+        } else if content.peek(LitStr) {
+            vec![Item::Text(content.parse()?)]
+        } else if content.peek(Ident) {
+            vec![Item::Element(content.parse()?)]
+        } else {
+            return Err(content.error("expected the element to show for this case, or `{ ... }` with several"));
+        };
         let _ = content.parse::<Option<Token![,]>>()?;
         arms.push(Arm { pattern, guard, body });
     }
@@ -175,6 +182,14 @@ impl Parse for Element {
             return Err(syn::Error::new(
                 name.span(),
                 format!("expected `{{` after `{name}`: write `{name} {{ ... }}`"),
+            ));
+        }
+        let first = name.to_string();
+        if first.starts_with(|first: char| first.is_lowercase()) {
+            let capital = first[..1].to_uppercase() + &first[1..];
+            return Err(syn::Error::new(
+                name.span(),
+                format!("`{first}` is not an element: their names start with a capital letter, like `{capital}`"),
             ));
         }
         let items = braced_items(input)?;
@@ -286,9 +301,7 @@ fn node(item: &Item) -> TokenStream2 {
             // Signals are `Copy`, so each `move` closure gets its own handle.
             quote_spanned!(keyword.span=>
                 ::uxide::Node::when(
-                    // `identity` keeps Clippy from calling the closure redundant when
-                    // the condition is a plain function call.
-                    move || ::core::convert::identity::<bool>(#condition),
+                    move || ::uxide::view::Condition::holds(#condition),
                     move || #then,
                     move || #otherwise,
                 )
@@ -318,6 +331,34 @@ fn node(item: &Item) -> TokenStream2 {
             )
         }
         Item::For { keyword, pattern, list, body } => {
+            let is_key = |item: &&Item| matches!(item, Item::Prop(name, _) if name == "key");
+            let key = body.iter().find(is_key).map(|item| match item {
+                Item::Prop(_, key) => key,
+                _ => unreachable!("only a property is a key"),
+            });
+            let rest = body.iter().filter(|item| !is_key(item)).map(node);
+            if let Some(key) = key {
+                return quote_spanned!(keyword.span=>
+                    ::uxide::Node::each_keyed(
+                        move || {
+                            #[allow(clippy::clone_on_copy)]
+                            let list = ::core::clone::Clone::clone(&(#list));
+                            list
+                        },
+                        move |item| {
+                            #[allow(unused_variables, clippy::clone_on_copy)]
+                            let #pattern = ::core::clone::Clone::clone(item);
+                            #key
+                        },
+                        move |item| {
+                            // It may be there for the key alone.
+                            #[allow(unused_variables)]
+                            let #pattern = item;
+                            ::std::vec![#(#rest),*]
+                        },
+                    )
+                );
+            }
             let body = nodes(body);
             // The list is cloned for each run, so a plain `Vec` works as well
             // as a signal's `.get()`.
@@ -389,7 +430,7 @@ fn expand(element: &Element) -> TokenStream2 {
         fields.push(quote_spanned!(name.span()=> children: ::std::vec![#(#children),*]));
     }
     if fields.is_empty() {
-        quote_spanned!(name.span()=> #name())
+        quote_spanned!(name.span()=> ::uxide::view::NoProps::build(#name))
     } else {
         let props = format_ident!("{}Props", name);
         quote_spanned!(name.span()=> #name(#props { #(#fields),* }))
@@ -436,13 +477,15 @@ fn expand(element: &Element) -> TokenStream2 {
 ///
 /// An `if` swaps its children only when the condition flips, a `match` or
 /// `if let` when the value becomes different, and a `for` creates its rows
-/// again when the list changes. Nothing outside them is touched.
+/// again when the list changes. With a `key`, as in
+/// `for todo in todos.get() { key: todo.id, Row { ... } }`, it keeps the rows
+/// of items that did not change. Nothing outside them is touched.
 ///
 /// A property given as a closure without arguments is reactive:
 /// `disabled: move || name.get().is_empty()` keeps that one property in sync.
 /// Handlers (`on_click: move || ...`) are just called.
 ///
-/// The built-in elements are `View`, `Row`, `ScrollView`, `Text`, `Button`,
+/// The built-in elements are `View`, `Row`, `ScrollView`, `Layers`, `Text`, `Button`,
 /// `TextInput`, `Image`, `Switch`, `Spinner`, `Icon`, `List`, `Tabs`, `Tab`
 /// and `Stack`. Any other name is one of your `#[component]` functions; elements
 /// nested inside it arrive as its `children`.
@@ -501,6 +544,56 @@ pub fn native_module(platforms: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
+/// Whether an expression creates a signal: `signal(...)` or `memo(...)`.
+fn creates_signal(value: &Expr) -> bool {
+    let Expr::Call(call) = value else { return false };
+    matches!(&*call.func, Expr::Path(path)
+        if path.path.segments.last().is_some_and(|last| last.ident == "signal" || last.ident == "memo"))
+}
+
+/// Adds the names of the component's signals for the inspector, after each
+/// `let name = signal(...)`.
+fn name_signals(function: &mut ItemFn) {
+    let component = function.sig.ident.to_string();
+    let mut statements = Vec::new();
+    for statement in std::mem::take(&mut function.block.stmts) {
+        let mut names = Vec::new();
+        if let syn::Stmt::Local(local) = &statement
+            && let Some(start) = &local.init
+        {
+            let pattern = match &local.pat {
+                Pat::Type(typed) => &*typed.pat,
+                pattern => pattern,
+            };
+            match (pattern, &*start.expr) {
+                (Pat::Ident(name), value) if creates_signal(value) => names.push(name.ident.clone()),
+                (Pat::Tuple(patterns), Expr::Tuple(values)) if patterns.elems.len() == values.elems.len() => {
+                    for (pattern, value) in patterns.elems.iter().zip(&values.elems) {
+                        if let Pat::Ident(name) = pattern
+                            && creates_signal(value)
+                        {
+                            names.push(name.ident.clone());
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        statements.push(statement);
+        for name in names {
+            let text = name.to_string();
+            statements.push(syn::parse_quote! {
+                if ::core::cfg!(debug_assertions) {
+                    #[allow(unused_imports)]
+                    use ::uxide::inspect::{NotWritable as _, Writable as _};
+                    ::uxide::inspect::name(#name, #text, #component, (&::uxide::inspect::probe(#name)).show());
+                }
+            });
+        }
+    }
+    function.block.stmts = statements;
+}
+
 /// Marks a function as a component, so it can be used as an element in
 /// `ux!`. The function's parameters become the element's properties:
 ///
@@ -515,6 +608,7 @@ pub fn native_module(platforms: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let mut function = parse_macro_input!(item as ItemFn);
+    name_signals(&mut function);
     // What the component provides as context stays inside it.
     function.block.stmts.insert(0, syn::parse_quote!(let __uxide_context = ::uxide::context::enter();));
     if function.sig.inputs.is_empty() {

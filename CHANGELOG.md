@@ -14,6 +14,9 @@ The first release.
 - Native modules: `#[native_module]` calls Swift, Kotlin and JavaScript from Rust. The compiler asks for a fallback on platforms without the module, and `uxide check` compiles for every platform in `app.platforms`.
 - Photos, the camera and files (`pick_photo`, `take_photo`, `pick_file`), forms with files (`send_form`), `Secrets`, `Notifications` and `app_active`.
 - `Image` has `alt`, `on_load` and `on_error`.
+- `Layers` puts elements on top of each other. `offset_x`, `offset_y`, `scale`, `rotate`, `animate` and `appear` move them.
+- A `key` in a `for` keeps the rows of items that did not change.
+- `open_inspector()` shows the signals of a debug build.
 - `uxide-macros`: `ux!`, `#[component]` and `#[uxide::main]`.
 - `examples/`: `gallery`, `weather` and `tour`.
 - `uxide-cli`: `uxide new`, `run`, `build` and `open`; projects generated from `uxide.toml`; `--watch` on every platform and `--hot` in the iOS simulator.

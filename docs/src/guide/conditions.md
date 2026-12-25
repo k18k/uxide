@@ -32,9 +32,43 @@ assert_eq!(app.texts(), ["All done"]);
 
 - An `if` replaces its children when the condition flips, not every time a signal in it changes.
 - A `match` or `if let` does so when the value is different. The value needs `Clone` and `PartialEq`.
-- A `for` creates all its rows again when the list changes.
+- A `for` creates all its rows again when the list changes, unless its rows have a [key](#keys).
+- A `Signal<bool>` is a condition by itself: `if open { … }`. A case with one element needs no braces: `1 => Text { "one" },`.
 
 These blocks can run many times. If the compiler says that a value was moved out, `clone()` it inside the block.
+
+## Keys
+
+Give the rows of a `for` a `key` when they hold something the user would lose, such as a text field:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn People() -> impl IntoView {
+    let people = signal(vec![(1, "Ada"), (2, "Bob")]);
+    ux! {
+        View {
+            for (id, name) in people.get() {
+                key: id,
+                Person { name }
+            }
+            Button { on_click: move || people.update(|people| people.insert(0, (3, "Cy"))), "Add" }
+        }
+    }
+}
+
+#[component]
+fn Person(name: String) -> impl IntoView {
+    let note = signal(String::new());
+    ux! { TextInput { value: note, placeholder: format!("About {name}") } }
+}
+# let app = uxide::headless::Headless::mount(People);
+# app.click("Add");
+# assert!(app.type_text("About Cy", "new"));
+```
+
+Rows whose item is the same stay as they are and only move. An item that is different under the same key gets a new row. The items need `Clone` and `PartialEq`.
 
 ## Long lists
 
@@ -54,7 +88,7 @@ fn Cities() -> impl IntoView {
         List {
             count: move || cities.with(Vec::len),
             row: move |index: Signal<usize>| ux! {
-                Text { text: move || name(index.get()).to_string() }
+                Text { text: move || name(index.get()) }
             },
             on_select: move |index: usize| alert("You chose", name(index)),
         }

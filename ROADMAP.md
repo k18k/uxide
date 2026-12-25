@@ -10,6 +10,29 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 4. **Batteries included, few options.** One way to navigate, hold state, talk to a server and build.
 5. **Developer comfort decides** every API question.
 
+## What it is for
+
+Apps that people use after they sign in: at work, at home, on a phone and on a computer. For a marketing site or a blog, which has to be found by search engines and load at once, use a tool made for websites.
+
+## The first version (MVP)
+
+| | State |
+|---|---|
+| Addresses, links that open the app, the browser's back button | done |
+| Native modules, with a fallback where a platform has none | done |
+| Secrets, photos, files, notifications, the app in the background | done; no push messages |
+| Readable errors and an inspector for signals | done; the inspector does not show the element tree |
+| Keys in `for`, layers, animations, failed images | done; nothing animates when it goes away |
+| One real app on physical phones and in both stores | missing |
+
+## Not planned
+
+- **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
+- **Replacing compiled Rust code outside the stores.** Apple's rules do not allow it, and an app could stop working without a release to blame.
+- **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
+- **An element for everything.** A small set that works well everywhere comes first; native elements and modules cover the rest.
+- **PDF in the framework.** It fits better in a crate of its own, built on native modules.
+
 ## Status
 
 `[x]` done, `[~]` partly, `[ ]` missing. It holds for iOS, Android and the web unless a line says otherwise.
@@ -21,7 +44,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] Reactive properties (`disabled: move || ...`)
 - [x] State is cleaned up together with its screen
 - [x] Conditions: `if`, `if let`, `match`
-- [~] `for` rebuilds all its rows on a change; there are no keys. `List` is for long content.
+- [x] `for`, which keeps the rows of unchanged items when they have a `key`. `List` is for long content.
 - [x] Derived values (`memo`) and grouped changes (`batch`)
 - [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
 - [x] Context (`provide_context`, `use_context`)
@@ -29,7 +52,7 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 
 ### Elements
 
-- [x] `View`, `Row`, `ScrollView`, `Text`, `Button`, `Switch`, `Spinner`
+- [x] `View`, `Row`, `ScrollView`, `Layers`, `Text`, `Button`, `Switch`, `Spinner`
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, autofocus
 - [~] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`. No cache of its own.
@@ -40,12 +63,12 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 
 ### Layout and style
 
-- [~] `padding`, `gap`, `align`, `justify`, `grow`, `width`, `height`. No wrapping, absolute positioning or layers.
+- [~] `padding`, `gap`, `align`, `justify`, `grow`, `width`, `height`. `Layers` for things on top of each other. No wrapping and no absolute positions.
 - [~] Background, corner radius, border, opacity. No shadows, one-sided borders or separate corners.
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, light and dark, switched live
 - [~] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root. A `Stack` beside a sidebar of your own works on Android and the web, not yet on iOS. No `max_width` for a single element.
-- [ ] Animations
+- [~] Animations: opacity, offset, scale, rotation and background, and three ways to appear. Nothing animates when it goes away or when the layout changes.
 
 ### Navigation
 
@@ -76,8 +99,8 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 - [x] A skill for coding agents, with tested examples, and an `AGENTS.md` in new apps
 - [~] Hot reload that keeps state: a prototype in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android; not tried on Android). On the web it stops the app after showing the message.
-- [~] Readable macro errors for syntax. Type errors inside `ux!` can be hard to read.
-- [ ] Inspector: the element tree, signals, what caused an update
+- [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
+- [~] Inspector: signals with their values, changes and readers. Not the element tree, nor what caused an update.
 - [ ] Completion and formatting inside `ux!` in the editor
 - [ ] Tutorial
 
@@ -94,7 +117,6 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 
 - [ ] Backend in Rust in the same project, sharing types with the app
 - [ ] Builds in the cloud, without a Mac
-- [ ] Updates without a store release, within the stores' rules
 - [ ] A preview app for running a project on a phone
 
 ## Measurements

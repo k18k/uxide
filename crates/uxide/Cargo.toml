@@ -44,7 +44,7 @@ jni = "0.21"
 js-sys = "0.3"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
-    "Blob", "CssStyleDeclaration", "Document", "DomTokenList", "Element", "Event", "EventTarget",
+    "Blob", "CssStyleDeclaration", "Document", "DomTokenList", "Element", "Event", "EventTarget", "HtmlCollection",
     "History", "HtmlElement", "HtmlHeadElement", "HtmlInputElement", "HtmlTextAreaElement", "Location", "Node",
     "Storage", "Url", "Window", "XmlHttpRequest", "XmlHttpRequestResponseType", "console",
 ] }

@@ -108,7 +108,7 @@ use uxide::prelude::*;
 #[component]
 fn Columns() -> impl IntoView {
     let three = memo(|| window_size().width >= 1200.0);
-    ux! { Text { text: move || if three.get() { "Three columns" } else { "One column" }.to_string() } }
+    ux! { Text { text: move || if three.get() { "Three columns" } else { "One column" } } }
 }
 # let app = uxide::headless::Headless::mount(Columns);
 # assert_eq!(app.texts(), ["One column"]);

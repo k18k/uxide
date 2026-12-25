@@ -37,7 +37,7 @@ use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, HttpDone, Platform, Request, Response, guard, set_platform};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
-use crate::view::{Align, Color, ContentType, Frame, Justify, Keyboard, List, Native, Node, Prop};
+use crate::view::{Align, Appear, Color, ContentType, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop};
 use crate::window::{set_app_active, set_window_size, wide};
 
 /// A custom element on Android: the name of a `View` subclass in the app
@@ -778,6 +778,26 @@ fn apply_frame(view: &View, frame: &Frame) {
         let target = view.clone();
         opacity.bind(move |opacity| set(&target, "opacity", None, opacity));
     }
+    for (name, value) in
+        [("offsetX", &frame.offset_x), ("offsetY", &frame.offset_y), ("scale", &frame.scale), ("rotate", &frame.rotate)]
+    {
+        if let Some(value) = value {
+            let target = view.clone();
+            value.bind(move |value| set(&target, name, None, value));
+        }
+    }
+    // After the first values, which are simply there.
+    if let Some(time) = frame.animate {
+        set(view, "animate", None, time);
+    }
+    if let Some(appear) = frame.appear {
+        let motion = match appear {
+            Appear::Fade => "fade",
+            Appear::Rise => "rise",
+            Appear::Grow => "grow",
+        };
+        set(view, "appear", Some(motion), 0.0);
+    }
 }
 
 /// What a container element asks for, whichever kind it is.
@@ -877,6 +897,26 @@ fn build_element(node: &Node) -> View {
         Node::View(view) => container_of!("column", view),
         Node::Row(row) => container_of!("row", row),
         Node::ScrollView(view) => container_of!("scroll", view),
+        Node::Layers(layers) => container_of!("layers", layers),
+        Node::Keyed(keyed) => {
+            let region = create("region", None, 0.0);
+            let (target, keyed) = (region.clone(), keyed.clone());
+            let mut shown = KeyedRows::default();
+            effect(move || {
+                keyed.update(
+                    &mut shown,
+                    build_view,
+                    |row| act("remove", Some(row), None, 0.0),
+                    |row, position| {
+                        // The next `add` to this region goes to this position.
+                        act("position", Some(&target), None, position as f64);
+                        add(&target, row);
+                    },
+                );
+                act("relayout", Some(&target), None, 0.0);
+            });
+            region
+        }
         Node::Fragment(children) => {
             let column = create("column", None, 0.0);
             for child in children {

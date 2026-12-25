@@ -48,6 +48,7 @@ pub mod context;
 mod device;
 pub mod headless;
 mod icon;
+pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
 pub mod module;
@@ -56,7 +57,7 @@ mod query;
 mod reactive;
 pub mod router;
 mod theme;
-mod view;
+pub mod view;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 mod window;
@@ -66,6 +67,7 @@ use std::cell::RefCell;
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use device::{Form, Notifications, PickedFile, Secrets, pick_file, pick_photo, take_photo};
 pub use icon::{Segment, icons, parse_path};
+pub use inspect::open_inspector;
 pub use module::Events;
 pub use platform::{
     BuildScreen, Confirmed, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
@@ -81,22 +83,23 @@ pub use router::{Route, RouteValue, address, go, routes};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
-    Align, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard, List,
-    Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource, View, Weight,
+    Align, Appear, Button, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify, Keyboard,
+    Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, TextSource,
+    View, Weight,
 };
 pub use window::{WindowSize, app_active, set_app_active, set_window_size, wide, window_size};
 
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Button, Children, Color, ContentType, Events, Form, Icon, Image, IntoView, Justify, Keyboard, List,
-        Load, Mode, Native, Notifications, PickedFile, QueryOptions, Request, Resource, Route, Row, ScrollView,
-        Secrets, Signal, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after, alert,
-        app_active, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with,
-        go, haptic, http, icons, invalidate, locale, memo, mutation, native_module, open_url, pick_file, pick_photo,
-        pop, provide_context, push, query, query_data, query_options, query_with, replace, routes, set_query_data,
-        set_theme, set_theme_mode, share, sheet, signal, storage, take_photo, theme_mode, try_use_context, use_context,
-        ux, wide, window_size,
+        Align, Appear, Button, Children, Color, ContentType, Events, Form, Icon, Image, IntoView, Justify, Keyboard,
+        Layers, List, Load, Mode, Native, Notifications, PickedFile, QueryOptions, Request, Resource, Route, Row,
+        ScrollView, Secrets, Signal, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, View, Weight, after,
+        alert, app_active, batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json,
+        fetch_json_with, go, haptic, http, icons, invalidate, locale, memo, mutation, native_module, open_inspector,
+        open_url, pick_file, pick_photo, pop, provide_context, push, query, query_data, query_options, query_with,
+        replace, routes, set_query_data, set_theme, set_theme_mode, share, sheet, signal, storage, take_photo,
+        theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -116,6 +119,8 @@ mod documentation {
         Components: "docs/src/guide/components.md",
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
+        Motion: "docs/src/guide/motion.md",
+        Inspector: "docs/src/guide/inspector.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
@@ -1439,6 +1444,110 @@ mod tests {
         assert_eq!(app.texts(), ["away"]);
         app.set_active(true);
         assert_eq!(app.texts(), ["here"]);
+    }
+
+    #[test]
+    fn conditions_texts_and_cases_can_be_written_the_short_way() {
+        let app = Headless::mount(|| {
+            let on = signal(true);
+            let number = signal(1);
+            ux! {
+                View {
+                    if on { Text { "on" } }
+                    Text { text: move || if on.get() { "yes" } else { "no" } }
+                    match number.get() {
+                        1 => Text { "one" },
+                        2 => "two",
+                        _ => {}
+                    }
+                    Button { on_click: move || { on.set(false); number.set(2) }, "Change" }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["on", "yes", "one"]);
+        app.click("Change");
+        assert_eq!(app.texts(), ["no", "two"]);
+    }
+
+    #[test]
+    fn the_inspector_knows_the_signals_of_components_by_name() {
+        struct Opaque;
+        #[component]
+        fn Counter() -> impl IntoView {
+            let count = signal(0);
+            let (name, secret) = (signal("Ada".to_string()), signal(Opaque));
+            let double = memo(move || count.get() * 2);
+            ux! {
+                View {
+                    Text { "{count} {name} {double}" }
+                    Button { on_click: move || count.set(5), "Five" }
+                    Button { on_click: open_inspector, "Inspect" }
+                    if secret.is_alive() { Text { "alive" } }
+                }
+            }
+        }
+        let app = Headless::mount(Counter);
+        app.click("Five");
+        let signals = crate::inspect::signals();
+        let find = |name: &str| signals.iter().find(|info| info.name == name).expect("the signal has a name");
+        assert_eq!((find("count").value.as_str(), find("count").changes), ("5", 1));
+        assert_eq!((find("double").value.as_str(), find("name").value.as_str()), ("10", "\"Ada\""));
+        assert_eq!((find("count").component.as_str(), find("count").readers), ("Counter", 2));
+        assert!(find("secret").value.contains("Opaque"));
+        app.click("Inspect");
+        assert!(app.texts().contains(&"count = 5".to_string()));
+    }
+
+    #[test]
+    fn a_keyed_loop_keeps_the_rows_whose_items_did_not_change() {
+        #[component]
+        fn Entry(name: String, built: Signal<Vec<String>>) -> impl IntoView {
+            built.update(|built| built.push(name.clone()));
+            let taps = signal(0);
+            let label = format!("tap {name}");
+            ux! { View { Button { on_click: move || taps.update(|taps| *taps += 1), text: label.clone() } Text { "{name} {taps}" } } }
+        }
+        let items = crate::global_signal(vec![(1, "Ada"), (2, "Bob"), (3, "Cy")]);
+        let built = crate::global_signal(Vec::new());
+        let app = Headless::mount(move || {
+            ux! { View { for (id, name) in items.get() { key: id, Entry { name, built } } } }
+        });
+        app.click("tap Bob");
+        assert_eq!(app.texts(), ["Ada 0", "Bob 1", "Cy 0"]);
+
+        // Moved, removed and added; Bob keeps his state.
+        items.set(vec![(4, "Di"), (3, "Cy"), (2, "Bob")]);
+        assert_eq!(app.texts(), ["Di 0", "Cy 0", "Bob 1"]);
+        assert_eq!(built.get(), ["Ada", "Bob", "Cy", "Di"]);
+
+        // Another item under the same key is built again, and equal keys work.
+        items.set(vec![(2, "Rob"), (2, "Bob"), (3, "Cy")]);
+        assert_eq!(app.texts(), ["Rob 0", "Bob 0", "Cy 0"]);
+    }
+
+    #[test]
+    fn layers_and_motion_are_written_like_other_properties() {
+        let app = Headless::mount(|| {
+            let open = signal(false);
+            ux! {
+                Layers {
+                    Image { source: "map", height: 200 }
+                    View {
+                        align: Align::End,
+                        justify: Justify::End,
+                        opacity: move || if open.get() { 1.0 } else { 0.5 },
+                        offset_y: move || if open.get() { 0 } else { 40 },
+                        animate: 200,
+                        appear: Appear::Rise,
+                        Button { on_click: move || open.set(true), "Open" }
+                        if open { Text { "opened" } }
+                    }
+                }
+            }
+        });
+        app.click("Open");
+        assert_eq!(app.texts(), ["opened"]);
+        assert_eq!(app.images(), ["map"]);
     }
 
     #[test]

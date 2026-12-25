@@ -170,6 +170,7 @@ object Bridge {
             "column" -> BoxView(context, false)
             "region" -> BoxView(context, false).apply { region = true }
             "row" -> BoxView(context, true)
+            "layers" -> LayersView(context)
             "scroll" -> ScrollView(context).apply {
                 isFillViewport = false
                 addView(BoxView(context, false), ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -234,6 +235,7 @@ object Bridge {
                 if (child is StackView) parent.stack = child
                 parent.content.addChild(child)
             }
+            is LayersView -> parent.addLayer(child)
             else -> (holder(parent) as BoxView).addChild(child)
         }
     }
@@ -297,7 +299,7 @@ object Bridge {
             "autofill" -> if (text != null) view.setAutofillHints(text)
             "enabled" -> {
                 view.isEnabled = number != 0.0
-                view.alpha = if (number != 0.0) 1f else 0.4f
+                view.alpha = note.opacity * if (number != 0.0) 1f else 0.4f
             }
             "tint" -> (view as Switch).let {
                 val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
@@ -311,10 +313,10 @@ object Bridge {
 
             // Containers
             "padding" -> px(number).let { holder(view).setPadding(it, it, it, it) }
-            "gap" -> (holder(view) as BoxView).gap = px(number)
-            "alignItems" -> (holder(view) as BoxView).align = number.toInt()
-            "justify" -> (holder(view) as BoxView).justify = number.toInt()
-            "background" -> { note.background = number.toInt(); restyle(view, note) }
+            "gap" -> (holder(view) as? BoxView)?.gap = px(number)
+            "alignItems" -> (holder(view) as? BoxView)?.align = number.toInt()
+            "justify" -> (holder(view) as? BoxView)?.justify = number.toInt()
+            "background" -> setBackground(view, note, number.toInt())
             "corner" -> { note.radius = px(number).toFloat(); restyle(view, note) }
             "border" -> { note.border = px(number); restyle(view, note) }
             "borderColor" -> { note.borderColor = number.toInt(); restyle(view, note) }
@@ -323,7 +325,13 @@ object Bridge {
             "grow" -> note.grow = number.toFloat()
             "width" -> note.width = px(number)
             "height" -> note.height = px(number)
-            "opacity" -> view.alpha = number.toFloat()
+            "opacity" -> { note.opacity = number.toFloat(); move(view, note) }
+            "offsetX" -> { note.offsetX = px(number).toFloat(); move(view, note) }
+            "offsetY" -> { note.offsetY = px(number).toFloat(); move(view, note) }
+            "scale" -> { note.scale = number.toFloat(); move(view, note) }
+            "rotate" -> { note.turn = number.toFloat(); move(view, note) }
+            "animate" -> note.animate = number.toLong()
+            "appear" -> appear(view, note, text ?: "")
 
             // Images and icons
             "headers" -> note.headers = text
@@ -391,6 +399,50 @@ object Bridge {
     }
 
     /** Rebuilds a view's background from its color, corners and border. */
+    /** Brings a view to where its opacity, offset, scale and rotation say, at once or bit by bit. */
+    private fun move(view: View, note: Note) {
+        if (note.animate > 0 && view.isAttachedToWindow) {
+            view.animate().alpha(note.opacity).translationX(note.offsetX).translationY(note.offsetY)
+                .scaleX(note.scale).scaleY(note.scale).rotation(note.turn).setDuration(note.animate)
+            return
+        }
+        view.alpha = note.opacity
+        view.translationX = note.offsetX
+        view.translationY = note.offsetY
+        view.scaleX = note.scale
+        view.scaleY = note.scale
+        view.rotation = note.turn
+    }
+
+    private fun appear(view: View, note: Note, motion: String) {
+        view.alpha = 0f
+        if (motion == "rise") view.translationY = note.offsetY + px(16.0)
+        if (motion == "grow") { view.scaleX = note.scale * 0.9f; view.scaleY = note.scale * 0.9f }
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(attached: View) {
+                view.removeOnAttachStateChangeListener(this)
+                view.animate().alpha(note.opacity).translationY(note.offsetY).scaleX(note.scale).scaleY(note.scale)
+                    .setDuration(if (note.animate > 0) note.animate else 250)
+            }
+
+            override fun onViewDetachedFromWindow(detached: View) {}
+        })
+    }
+
+    private fun setBackground(view: View, note: Note, color: Int) {
+        val before = note.background
+        note.backgroundChange?.cancel()
+        if (note.animate <= 0 || before == null || !view.isAttachedToWindow) {
+            note.background = color
+            return restyle(view, note)
+        }
+        note.backgroundChange = android.animation.ValueAnimator.ofArgb(before, color).apply {
+            duration = note.animate
+            addUpdateListener { note.background = it.animatedValue as Int; restyle(view, note) }
+            start()
+        }
+    }
+
     private fun restyle(view: View, note: Note) {
         val shape = GradientDrawable()
         shape.setColor(note.background ?: Color.TRANSPARENT)
@@ -438,8 +490,8 @@ object Bridge {
                 // Dim while a finger is on it.
                 view.setOnTouchListener { touched, motion ->
                     if (touched.isEnabled) when (motion.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> touched.alpha = 0.55f
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.alpha = 1f
+                        MotionEvent.ACTION_DOWN -> touched.alpha = 0.55f * note(touched).opacity
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.alpha = note(touched).opacity
                     }
                     false
                 }
@@ -541,6 +593,11 @@ object Bridge {
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
             }, 250)
             "relayout" -> (view as? BoxView)?.refit()
+            "position" -> (view as BoxView).nextPosition = number.toInt()
+            "remove" -> {
+                release(view!!)
+                (view.parent as? ViewGroup)?.removeView(view)
+            }
             "activeStack" -> activeStack = view?.let { stackIn(it) }
             "removed" -> note(view!!).removedId = number.toLong()
             "palette" -> applyPalette(activity, text ?: "", number != 0.0)
@@ -629,6 +686,7 @@ object Bridge {
     internal fun fills(view: View): Boolean = when (view) {
         is ScrollView, is ListView, is StackView, is TabsView -> true
         is BoxView -> view.fills
+        is LayersView -> view.fills
         else -> false
     }
 
@@ -643,6 +701,13 @@ internal class Note {
     var radius = 0f
     var loadId = 0L
     var errorId = 0L
+    var opacity = 1f
+    var offsetX = 0f
+    var offsetY = 0f
+    var scale = 1f
+    var turn = 0f
+    var animate = 0L
+    var backgroundChange: android.animation.Animator? = null
     var border = 0
     var borderColor: Int? = null
     var grow = 0f
@@ -688,6 +753,9 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     var fills = false
         private set
 
+    /** Where the next child goes; at the end if negative. A child that is here already moves there. */
+    var nextPosition = -1
+
     /** The body of an `if` or `for`: it continues its parent's arrangement. */
     var region = false
 
@@ -712,7 +780,9 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
             child.gap = gap
             child.align = align
         }
-        addView(child, paramsFor(child))
+        (child.parent as? ViewGroup)?.removeView(child)
+        addView(child, nextPosition, paramsFor(child))
+        nextPosition = -1
         refit()
     }
 
@@ -759,6 +829,7 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
             fills = nowFills
             when (val above = parent) {
                 is BoxView -> above.refit()
+                is LayersView -> above.refit()
                 is FrameLayout -> if (above.layoutParams != null && layoutParams is FrameLayout.LayoutParams) {
                     layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, if (fills) MATCH_PARENT else WRAP_CONTENT)
                 }
@@ -769,6 +840,29 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     override fun removeAllViews() {
         super.removeAllViews()
         refit()
+    }
+}
+
+/** Children on top of each other, all as large as the largest: Uxide's `Layers`. */
+internal class LayersView(context: Context) : FrameLayout(context) {
+    var fills = false
+        private set
+
+    fun addLayer(child: View) {
+        val note = Bridge.note(child)
+        addView(child, LayoutParams(note.width ?: MATCH_PARENT, note.height ?: MATCH_PARENT))
+        refit()
+    }
+
+    fun refit() {
+        val now = (0 until childCount).any { Bridge.fills(getChildAt(it)) }
+        if (now == fills) return
+        fills = now
+        when (val above = parent) {
+            is BoxView -> above.refit()
+            is LayersView -> above.refit()
+            is FrameLayout -> layoutParams = LayoutParams(MATCH_PARENT, if (fills) MATCH_PARENT else WRAP_CONTENT)
+        }
     }
 }
 

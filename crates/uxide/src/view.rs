@@ -8,8 +8,10 @@
 //! `name: move || value` (a closure) becomes `.name_with(closure)`, which
 //! keeps that one property in sync with the signals the closure reads.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::fmt;
+use std::hash::Hash;
 use std::rc::Rc;
 
 use crate::context::Context;
@@ -20,6 +22,7 @@ pub enum Node {
     View(View),
     Row(Row),
     ScrollView(ScrollView),
+    Layers(Layers),
     Text(Text),
     Button(Button),
     TextInput(TextInput),
@@ -36,6 +39,8 @@ pub enum Node {
     Fragment(Vec<Node>),
     /// Children that come and go: an `if`, `match` or `for` in `ux!`.
     Dynamic(Dynamic),
+    /// The rows of a `for` with a `key`.
+    Keyed(Keyed),
 }
 
 impl Node {
@@ -45,6 +50,8 @@ impl Node {
             Node::View(_) => "View",
             Node::Row(_) => "Row",
             Node::ScrollView(_) => "ScrollView",
+            Node::Layers(_) => "Layers",
+            Node::Keyed(_) => "Keyed",
             Node::Text(_) => "Text",
             Node::Button(_) => "Button",
             Node::TextInput(_) => "TextInput",
@@ -68,6 +75,7 @@ impl Node {
             Node::View(element) => &element.frame,
             Node::Row(element) => &element.frame,
             Node::ScrollView(element) => &element.frame,
+            Node::Layers(element) => &element.frame,
             Node::Text(element) => &element.frame,
             Node::Button(element) => &element.frame,
             Node::TextInput(element) => &element.frame,
@@ -77,7 +85,9 @@ impl Node {
             Node::Icon(element) => &element.frame,
             Node::List(element) => &element.frame,
             Node::Native(element) => &element.frame,
-            Node::Tabs(_) | Node::Tab(_) | Node::Stack(_) | Node::Fragment(_) | Node::Dynamic(_) => return None,
+            Node::Tabs(_) | Node::Tab(_) | Node::Stack(_) | Node::Fragment(_) | Node::Dynamic(_) | Node::Keyed(_) => {
+                return None;
+            }
         })
     }
 
@@ -121,6 +131,59 @@ impl Node {
         Node::Dynamic(Dynamic(Rc::new(move || {
             let items = items();
             Some(Scope::run(|| context.run(|| untrack(|| items.into_iter().flat_map(&row).collect()))))
+        })))
+    }
+
+    /// Like [`Node::each`], but keeps the rows of items that did not change.
+    /// Rows are told apart by `key`; an item that is different under the same
+    /// key gets a new row.
+    pub fn each_keyed<I: IntoIterator, K: Eq + Hash + 'static>(
+        items: impl Fn() -> I + 'static,
+        key: impl Fn(&I::Item) -> K + 'static,
+        row: impl Fn(I::Item) -> Vec<Node> + 'static,
+    ) -> Node
+    where
+        I::Item: Clone + PartialEq + 'static,
+    {
+        let context = Context::current();
+        let row: Rc<dyn Fn(I::Item) -> Vec<Node>> = Rc::new(row);
+        let known: KnownRows<K, I::Item> = RefCell::default();
+        let last_id = Cell::new(0);
+        Node::Keyed(Keyed(Rc::new(move || {
+            let items = items();
+            let mut before = known.take();
+            let mut now = HashMap::new();
+            let mut rows = Vec::new();
+            for item in items {
+                // Two items with one key are the first and the second of it.
+                let mut place = (key(&item), 0);
+                while now.contains_key(&place) {
+                    place.1 += 1;
+                }
+                let kept = before.remove(&place).filter(|(old, _)| *old == item);
+                let (id, node) = match kept {
+                    Some((_, id)) => (id, None),
+                    None => {
+                        last_id.set(last_id.get() + 1);
+                        (last_id.get(), Some(Node::once(context.clone(), row.clone(), item.clone())))
+                    }
+                };
+                now.insert(place, (item, id));
+                rows.push(KeyedRow { id, node });
+            }
+            known.replace(now);
+            rows
+        })))
+    }
+
+    /// A place that is built once, when the backend gets to it.
+    fn once<T: Clone + 'static>(context: Context, row: Rc<dyn Fn(T) -> Vec<Node>>, item: T) -> Node {
+        let built = Cell::new(false);
+        Node::Dynamic(Dynamic(Rc::new(move || {
+            if built.replace(true) {
+                return None;
+            }
+            Some(Scope::run(|| context.run(|| untrack(|| row(item.clone())))))
         })))
     }
 }
@@ -187,6 +250,112 @@ impl Dynamic {
     /// backend drops it when it has removed them.
     pub fn render(&self) -> Option<(Vec<Node>, Scope)> {
         (self.0)()
+    }
+}
+
+/// The item and the row for each key, and for each repetition of a key.
+type KnownRows<K, T> = RefCell<HashMap<(K, usize), (T, u64)>>;
+
+/// The rows of a `for` with a `key`: rows whose item did not change stay as
+/// they are, with their focus, their state and their scroll position.
+#[derive(Clone)]
+pub struct Keyed(Rc<dyn Fn() -> Vec<KeyedRow>>);
+
+/// A row that should be shown.
+pub struct KeyedRow {
+    id: u64,
+    /// What to build, unless the row is there already.
+    node: Option<Node>,
+}
+
+/// The rows a backend shows, in order.
+pub struct KeyedRows<V>(Vec<(u64, V, Scope)>);
+
+impl<V> Default for KeyedRows<V> {
+    fn default() -> Self {
+        KeyedRows(Vec::new())
+    }
+}
+
+impl Keyed {
+    /// Brings `shown` up to date. Reads the signals the list depends on, so
+    /// call it in an effect. `remove` takes a view away and `place` puts one,
+    /// new or already shown, at a position.
+    pub fn update<V>(
+        &self,
+        shown: &mut KeyedRows<V>,
+        build: impl Fn(&Node) -> V,
+        remove: impl Fn(&V),
+        place: impl Fn(&V, usize),
+    ) {
+        let rows = (self.0)();
+        let gone: Vec<_> = shown.0.extract_if(.., |(id, ..)| !rows.iter().any(|row| row.id == *id)).collect();
+        for (_, view, scope) in gone {
+            remove(&view);
+            drop(scope);
+        }
+        for (index, row) in rows.into_iter().enumerate() {
+            let entry = match row.node {
+                Some(node) => {
+                    let (view, scope) = Scope::run(|| build(&node));
+                    (row.id, view, scope)
+                }
+                None => match shown.0.iter().position(|(id, ..)| *id == row.id) {
+                    Some(now) if now == index => continue,
+                    Some(now) => shown.0.remove(now),
+                    None => continue,
+                },
+            };
+            place(&entry.1, index);
+            shown.0.insert(index, entry);
+        }
+    }
+}
+
+impl<V> KeyedRows<V> {
+    pub fn iter(&self) -> impl Iterator<Item = &V> {
+        self.0.iter().map(|(_, view, _)| view)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// What an `if` in `ux!` can ask: a `bool`, or a `Signal<bool>`.
+#[diagnostic::on_unimplemented(
+    message = "an `if` needs a `bool` or a `Signal<bool>`, not `{Self}`",
+    label = "not a condition",
+    note = "to show something for an `Option` or a `Result`, write `if let Some(value) = signal.get() {{ ... }}`"
+)]
+pub trait Condition {
+    fn holds(self) -> bool;
+}
+
+impl Condition for bool {
+    fn holds(self) -> bool {
+        self
+    }
+}
+
+impl Condition for Signal<bool> {
+    fn holds(self) -> bool {
+        self.get()
+    }
+}
+
+/// A component that needs no properties, so `Name {}` is enough.
+#[diagnostic::on_unimplemented(
+    message = "this component has properties that are not set",
+    label = "set them here: `Name {{ property: value }}`"
+)]
+pub trait NoProps<V> {
+    fn build(self) -> V;
+}
+
+impl<V, F: FnOnce() -> V> NoProps<V> for F {
+    fn build(self) -> V {
+        self()
     }
 }
 
@@ -330,6 +499,43 @@ pub struct Frame {
     pub height: Option<f64>,
     /// 0 is invisible, 1 is solid.
     pub opacity: Option<Prop<f64>>,
+    /// Moves the element from its place without moving its neighbours.
+    pub offset_x: Option<Prop<f64>>,
+    pub offset_y: Option<Prop<f64>>,
+    /// 1 is the natural size.
+    pub scale: Option<Prop<f64>>,
+    /// In degrees, clockwise.
+    pub rotate: Option<Prop<f64>>,
+    /// How long a change of the look takes, in milliseconds.
+    pub animate: Option<f64>,
+    pub appear: Option<Appear>,
+}
+
+/// How an element comes on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Appear {
+    /// Becomes visible bit by bit.
+    Fade,
+    /// Fades in while it moves up a little.
+    Rise,
+    /// Fades in while it grows to its size.
+    Grow,
+}
+
+/// A number of the [`Frame`] that can be fixed or reactive.
+macro_rules! frame_number {
+    ($(#[$doc:meta])* $name:ident, $with:ident) => {
+        $(#[$doc])*
+        pub fn $name(mut self, value: impl Into<f64>) -> Self {
+            self.frame.$name = Some(Prop::Static(value.into()));
+            self
+        }
+
+        pub fn $with<N: Into<f64>>(mut self, value: impl Fn() -> N + 'static) -> Self {
+            self.frame.$name = Some(Prop::Dynamic(Rc::new(move || value().into())));
+            self
+        }
+    };
 }
 
 /// Adds the [`Frame`] builder methods to an element.
@@ -358,8 +564,42 @@ macro_rules! frame_methods {
             self
         }
 
-        pub fn opacity_with(mut self, opacity: impl Fn() -> f64 + 'static) -> Self {
-            self.frame.opacity = Some(Prop::Dynamic(Rc::new(opacity)));
+        pub fn opacity_with<N: Into<f64>>(mut self, opacity: impl Fn() -> N + 'static) -> Self {
+            self.frame.opacity = Some(Prop::Dynamic(Rc::new(move || opacity().into())));
+            self
+        }
+
+        frame_number!(
+            /// Moves the element sideways, in points; its neighbours stay.
+            offset_x,
+            offset_x_with
+        );
+        frame_number!(
+            /// Moves the element down, in points; its neighbours stay.
+            offset_y,
+            offset_y_with
+        );
+        frame_number!(
+            /// Draws the element larger or smaller; 1 is its natural size.
+            scale,
+            scale_with
+        );
+        frame_number!(
+            /// Turns the element clockwise, in degrees.
+            rotate,
+            rotate_with
+        );
+
+        /// Lets changes of the opacity, offset, scale, rotation and
+        /// background take this many milliseconds instead of jumping.
+        pub fn animate(mut self, milliseconds: impl Into<f64>) -> Self {
+            self.frame.animate = Some(milliseconds.into());
+            self
+        }
+
+        /// Says how the element comes on screen.
+        pub fn appear(mut self, appear: Appear) -> Self {
+            self.frame.appear = Some(appear);
             self
         }
     };
@@ -465,7 +705,7 @@ macro_rules! container {
             }
 
             /// Adds a text child computed from signals.
-            pub fn text_with(self, compute: impl Fn() -> String + 'static) -> Self {
+            pub fn text_with<S: Into<String>>(self, compute: impl Fn() -> S + 'static) -> Self {
                 self.child(Text::new().text_with(compute))
             }
         }
@@ -491,6 +731,13 @@ container!(
     /// Like [`View`], but scrolls vertically when its children do not fit.
     /// It takes all the height its parent has left.
     ScrollView
+);
+
+container!(
+    /// Puts its children on top of each other, the first at the bottom. All
+    /// are as large as the largest. To place a layer in a corner, make it a
+    /// `View` with `align` and `justify`; its empty parts let taps through.
+    Layers
 );
 
 /// A run of text.
@@ -571,8 +818,8 @@ impl Text {
     }
 
     /// Sets text that is recomputed when the signals it reads change.
-    pub fn text_with(mut self, compute: impl Fn() -> String + 'static) -> Self {
-        self.content = Prop::Dynamic(Rc::new(compute));
+    pub fn text_with<S: Into<String>>(mut self, compute: impl Fn() -> S + 'static) -> Self {
+        self.content = Prop::Dynamic(Rc::new(move || compute().into()));
         self
     }
 }
@@ -620,8 +867,8 @@ impl Button {
     }
 
     /// Sets a label that is recomputed when the signals it reads change.
-    pub fn text_with(mut self, compute: impl Fn() -> String + 'static) -> Self {
-        self.label = Prop::Dynamic(Rc::new(compute));
+    pub fn text_with<S: Into<String>>(mut self, compute: impl Fn() -> S + 'static) -> Self {
+        self.label = Prop::Dynamic(Rc::new(move || compute().into()));
         self
     }
 }
@@ -1019,8 +1266,8 @@ impl Tab {
         self
     }
 
-    pub fn badge_with(mut self, badge: impl Fn() -> String + 'static) -> Self {
-        self.badge = Some(Prop::Dynamic(Rc::new(badge)));
+    pub fn badge_with<S: Into<String>>(mut self, badge: impl Fn() -> S + 'static) -> Self {
+        self.badge = Some(Prop::Dynamic(Rc::new(move || badge().into())));
         self
     }
 
