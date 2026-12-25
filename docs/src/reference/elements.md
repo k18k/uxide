@@ -9,12 +9,13 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | Property | Value | Reactive |
 |---|---|---|
 | `grow` | Share of the space left in the parent; 0 keeps the natural size | |
-| `width`, `height` | Points | |
-| `min_width`, `max_width` | Points; between them the content decides | |
+| `width`, `height` | Points | yes |
+| `min_width`, `max_width` | Points; between them the content decides | yes |
 | `element_ref` | A name for [native modules](../guide/modules.md#act-on-an-element) | |
 | `opacity` | 0 to 1 | yes |
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
+| `flip` | Degrees around the line from top to bottom, like a card | yes |
 | `spin`, `pulse` | Milliseconds of one turn, or of fading and coming back, again and again; 0 stops | yes |
 | `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
 | `appear`, `disappear` | `Appear::Fade`, `Rise`, `Grow` | |

@@ -10,6 +10,8 @@ New:
 - `bare` on a `TextInput` leaves only the text, for a field with your own look, and `weight` makes it bold.
 - `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
 - `format::ago` writes "4 minutes ago", "yesterday" or "in 3 weeks" in the language of the app.
+- `flip` turns an element like a card.
+- `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`. In code that reads a `Frame` they are a `Prop` now.
 - `spin` and `pulse` turn an element, or let it fade and come back, without an end.
 - Tests: `click` presses whatever has the text, not only a `Button`, and `timestamp()` works without an app.
 

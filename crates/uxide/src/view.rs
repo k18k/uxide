@@ -608,10 +608,10 @@ pub struct Frame {
     /// The share of the parent's leftover space this element takes along the
     /// parent's direction; 0 keeps its natural size.
     pub grow: f64,
-    pub width: Option<f64>,
-    pub height: Option<f64>,
-    pub min_width: Option<f64>,
-    pub max_width: Option<f64>,
+    pub width: Option<Prop<f64>>,
+    pub height: Option<Prop<f64>>,
+    pub min_width: Option<Prop<f64>>,
+    pub max_width: Option<Prop<f64>>,
     /// The name under which native modules find it.
     pub element_ref: Option<ElementRef>,
     /// 0 is invisible, 1 is solid.
@@ -623,6 +623,8 @@ pub struct Frame {
     pub scale: Option<Prop<f64>>,
     /// In degrees, clockwise.
     pub rotate: Option<Prop<f64>>,
+    /// In degrees, around the line from top to bottom.
+    pub flip: Option<Prop<f64>>,
     /// Milliseconds for one turn, again and again. 0 stands still.
     pub spin: Option<Prop<f64>>,
     /// Milliseconds from full to low opacity and back, again and again.
@@ -736,31 +738,31 @@ macro_rules! frame_methods {
             self
         }
 
-        /// As wide as this, in points, instead of as its content or the space around it
-        /// asks for.
-        pub fn width(mut self, points: impl Into<f64>) -> Self {
-            self.frame.width = Some(points.into());
-            self
-        }
+        frame_number!(
+            /// As wide as this, in points, instead of as its content or the space around it
+            /// asks for.
+            width,
+            width_with
+        );
 
-        /// The element is as wide as its content, but never wider than this:
-        /// a text in it goes on in another line.
-        pub fn max_width(mut self, points: impl Into<f64>) -> Self {
-            self.frame.max_width = Some(points.into());
-            self
-        }
+        frame_number!(
+            /// The element is as wide as its content, but never wider than this:
+            /// a text in it goes on in another line.
+            max_width,
+            max_width_with
+        );
 
-        /// At least as wide as this, in points.
-        pub fn min_width(mut self, points: impl Into<f64>) -> Self {
-            self.frame.min_width = Some(points.into());
-            self
-        }
+        frame_number!(
+            /// At least as wide as this, in points.
+            min_width,
+            min_width_with
+        );
 
-        /// As high as this, in points.
-        pub fn height(mut self, points: impl Into<f64>) -> Self {
-            self.frame.height = Some(points.into());
-            self
-        }
+        frame_number!(
+            /// As high as this, in points.
+            height,
+            height_with
+        );
 
         /// 0 is invisible, 1 is solid.
         pub fn opacity<M>(mut self, opacity: impl IntoProp<f64, M>) -> Self {
@@ -794,6 +796,14 @@ macro_rules! frame_methods {
             /// Turns the element clockwise, in degrees.
             rotate,
             rotate_with
+        );
+        frame_number!(
+            /// Turns the element around the line from its top to its bottom, in
+            /// degrees, like a card: at 90 only its edge is seen, at 180 its
+            /// content is the wrong way round. Change the content at 90, and go
+            /// back to 0 to show another side.
+            flip,
+            flip_with
         );
         frame_number!(
             /// Turns the element round and round: the milliseconds of one turn,
@@ -1989,7 +1999,7 @@ impl Canvas {
 impl IntoView for Canvas {
     fn into_view(mut self) -> Node {
         if self.frame.height.is_none() && self.frame.grow == 0.0 {
-            self.frame.height = Some(Canvas::HEIGHT);
+            self.frame.height = Some(Prop::Static(Canvas::HEIGHT));
         }
         learn::<Canvas>();
         Node::Canvas(self)

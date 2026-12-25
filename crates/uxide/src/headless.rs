@@ -1780,8 +1780,8 @@ fn mount_element(node: &Node) -> Mounted {
         Node::Canvas(canvas) => {
             let window = crate::window_size();
             let size = signal(Size {
-                width: canvas.frame.width.unwrap_or(window.width),
-                height: canvas.frame.height.unwrap_or(window.height),
+                width: canvas.frame.width.as_ref().map_or(window.width, Prop::current),
+                height: canvas.frame.height.as_ref().map_or(window.height, Prop::current),
             });
             let shapes = Rc::new(RefCell::new(Vec::new()));
             let target = shapes.clone();

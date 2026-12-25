@@ -434,15 +434,21 @@ object Bridge {
 
             // Frame
             "grow" -> note.grow = number.toFloat()
-            "width" -> note.width = px(number)
-            "minWidth" -> note.minWidth = px(number)
-            "maxWidth" -> note.maxWidth = px(number)
-            "height" -> note.height = px(number)
+            "width" -> { note.width = px(number); view.requestLayout() }
+            "minWidth" -> { note.minWidth = px(number); view.requestLayout() }
+            "maxWidth" -> { note.maxWidth = px(number); view.requestLayout() }
+            "height" -> { note.height = px(number); view.requestLayout() }
             "opacity" -> { note.opacity = number.toFloat(); move(view, note) }
             "offsetX" -> { note.offsetX = px(number).toFloat(); move(view, note) }
             "offsetY" -> { note.offsetY = px(number).toFloat(); move(view, note) }
             "scale" -> { note.scale = number.toFloat(); move(view, note) }
             "rotate" -> { note.turn = number.toFloat(); move(view, note) }
+            "flip" -> {
+                note.flip = number.toFloat()
+                // The eye is 800 points away, as on the other platforms. Android counts in inches of 72 pixels.
+                view.cameraDistance = px(800.0) * view.resources.displayMetrics.densityDpi / 72f
+                move(view, note)
+            }
             "spin" -> { note.spin = number.toLong(); repeat(view, note) }
             "pulse" -> { note.pulse = number.toLong(); repeat(view, note) }
             "animate" -> note.animate = number.toLong()
@@ -561,7 +567,8 @@ object Bridge {
     private fun move(view: View, note: Note) {
         if (note.animate > 0 && view.isAttachedToWindow) {
             view.animate().alpha(note.opacity).translationX(note.offsetX).translationY(note.offsetY)
-                .scaleX(note.scale).scaleY(note.scale).rotation(note.turn).setDuration(note.animate)
+                .scaleX(note.scale).scaleY(note.scale).rotation(note.turn).rotationY(note.flip)
+                .setDuration(note.animate)
             return
         }
         view.alpha = note.opacity
@@ -570,6 +577,7 @@ object Bridge {
         view.scaleX = note.scale
         view.scaleY = note.scale
         view.rotation = note.turn
+        view.rotationY = note.flip
     }
 
     private fun appear(view: View, note: Note, motion: String) {
@@ -1050,6 +1058,7 @@ internal class Note {
     var scale = 1f
     var turn = 0f
     var animate = 0L
+    var flip = 0f
     var spin = 0L
     var pulse = 0L
     var repeats = false

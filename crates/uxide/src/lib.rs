@@ -1163,10 +1163,15 @@ mod tests {
         assert_eq!((text.frame.grow, text.weight, text.line_height), (1.0, Weight::Semibold, Some(22.0)));
         let Node::TextInput(input) = &row.children[2] else { panic!("an input") };
         assert_eq!(
-            (input.keyboard, input.content, input.plain, input.frame.width),
+            (input.keyboard, input.content, input.plain, input.frame.width.as_ref().map(Prop::current)),
             (Keyboard::Email, Some(ContentType::Email), true, Some(120.0))
         );
-        assert_eq!(row.children[3].frame().map(|frame| (frame.width, frame.height)), Some((Some(40.0), Some(40.0))));
+        assert_eq!(
+            row.children[3]
+                .frame()
+                .map(|frame| [&frame.width, &frame.height].map(|size| size.as_ref().map(Prop::current))),
+            Some([Some(40.0), Some(40.0)])
+        );
     }
 
     #[test]
@@ -2372,6 +2377,18 @@ mod tests {
         assert_eq!(app.header_actions(), ["Save", "Delete"]);
         assert!(app.click("Delete"));
         assert_eq!(app.title().as_deref(), Some("Notes"));
+    }
+
+    #[test]
+    fn a_size_can_follow_a_signal() {
+        let _app = Headless::mount(|| "");
+        let points = signal(80);
+        let node = ux! { View { width: points, height: move || points.get() / 2, max_width: 300 } }.into_view();
+        let frame = node.frame().unwrap();
+        let now = || [&frame.width, &frame.height, &frame.max_width].map(|size| size.as_ref().map(Prop::current));
+        assert_eq!(now(), [Some(80.0), Some(40.0), Some(300.0)]);
+        points.set(200);
+        assert_eq!(now(), [Some(200.0), Some(100.0), Some(300.0)]);
     }
 
     #[test]

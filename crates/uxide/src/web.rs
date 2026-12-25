@@ -1023,17 +1023,19 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
             let _ = element.class_list().add_1("uxide-grows");
         }
     }
-    if let Some(width) = frame.width {
-        style(element, "width", &pixels(width));
-        let _ = element.class_list().add_1("uxide-wide-fixed");
-    }
-    if let Some(height) = frame.height {
-        style(element, "height", &pixels(height));
-        let _ = element.class_list().add_1("uxide-high-fixed");
-    }
-    for (name, width) in [("min-width", frame.min_width), ("max-width", frame.max_width)] {
-        if let Some(width) = width {
-            style(element, name, &pixels(width));
+    let sizes = [
+        ("width", &frame.width, "uxide-wide-fixed"),
+        ("height", &frame.height, "uxide-high-fixed"),
+        ("min-width", &frame.min_width, ""),
+        ("max-width", &frame.max_width, ""),
+    ];
+    for (name, size, class) in sizes {
+        if let Some(size) = size {
+            let target = element.clone();
+            size.bind(move |size| style(&target, name, &pixels(size)));
+            if !class.is_empty() {
+                let _ = element.class_list().add_1(class);
+            }
         }
     }
     if let Some(opacity) = &frame.opacity {
@@ -1046,13 +1048,13 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
         ("--uxide-y", &frame.offset_y, "px"),
         ("--uxide-scale", &frame.scale, ""),
         ("--uxide-turn", &frame.rotate, "deg"),
+        ("--uxide-flip", &frame.flip, "deg"),
     ];
     if parts.iter().any(|(_, value, _)| value.is_some()) {
-        style(
-            element,
-            "transform",
-            "translate(var(--uxide-x, 0), var(--uxide-y, 0)) scale(var(--uxide-scale, 1)) rotate(var(--uxide-turn, 0deg))",
-        );
+        const FLAT: &str = "translate(var(--uxide-x, 0), var(--uxide-y, 0)) scale(var(--uxide-scale, 1)) rotate(var(--uxide-turn, 0deg))";
+        // Only where it is used: a browser draws such an element as a picture.
+        let deep = if frame.flip.is_some() { " perspective(800px) rotateY(var(--uxide-flip, 0deg))" } else { "" };
+        style(element, "transform", &format!("{FLAT}{deep}"));
         for (name, value, unit) in parts {
             if let Some(value) = value {
                 let target = element.clone();

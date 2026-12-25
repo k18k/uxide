@@ -47,6 +47,7 @@ These properties change how an element looks without moving its neighbours. All 
 | `offset_x`, `offset_y` | Points to the right, and down |
 | `scale` | 1 is the natural size |
 | `rotate` | Degrees, clockwise |
+| `flip` | Degrees around the line from top to bottom, like a card. At 90 only the edge is seen: change the content there, and go back to 0 |
 
 With `animate`, a change of them or of the `background` takes that many milliseconds instead of happening at once:
 

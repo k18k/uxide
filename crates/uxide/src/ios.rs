@@ -48,7 +48,7 @@ use objc2_foundation::{
 };
 use objc2_quartz_core::{
     CABasicAnimation, CACornerMask, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction, CATransaction,
-    kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
+    CATransform3D, kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
 };
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSFontAttributeName, NSForegroundColorAttributeName, NSIndexPathUIKitAdditions,
@@ -936,7 +936,10 @@ pub(crate) fn build_image(image: &crate::Image) -> Retained<UIView> {
     }
     let picture = Rc::new(Picture {
         view: native.clone(),
-        size: CGSize::new(image.frame.width.unwrap_or(0.0), image.frame.height.unwrap_or(0.0)),
+        size: {
+            let now = |size: &Option<Prop<f64>>| size.as_ref().map_or(0.0, Prop::current);
+            CGSize::new(now(&image.frame.width), now(&image.frame.height))
+        },
         headers: image.headers.clone(),
         fade: image.frame.appear.map(|_| image.frame.animate.unwrap_or(APPEAR_TIME)),
         on_load: image.on_load.clone(),
@@ -2664,7 +2667,7 @@ pub(crate) fn build_list(list: &List) -> Retained<UIView> {
 /// An element on screen, with what it asks of the container around it.
 struct Item {
     view: Retained<UIView>,
-    wish: Wish,
+    wish: Cell<Wish>,
     /// Whether it is an element of the app, which may have no size of its own.
     is_native: bool,
     /// What was measured since the last change.
@@ -2678,7 +2681,7 @@ impl Item {
 
     /// Whether it wants all the height there is.
     fn fills(&self) -> bool {
-        self.wish.height.is_none()
+        self.wish.get().height.is_none()
             && (fills(&self.view) || self.is_native && natural_size(&self.view, Space::Open).height <= 0.0)
     }
 }
@@ -2929,7 +2932,7 @@ impl BoxView {
     fn shown(&self) -> Shown {
         let mut items = Vec::new();
         self.each_item(&mut |item| items.push(item.clone()));
-        let wishes = items.iter().map(|item| Wish { fills: item.fills(), ..item.wish }).collect();
+        let wishes = items.iter().map(|item| Wish { fills: item.fills(), ..item.wish.get() }).collect();
         Shown { items, wishes }
     }
 
@@ -2940,7 +2943,7 @@ impl BoxView {
         let grows_up = !matches!(self.ivars().arrangement, Arrangement::Flow(flow) if flow.horizontal);
         let mut fills = false;
         self.each_item(&mut |item| {
-            fills |= item.fills() || grows_up && item.wish.height.is_none() && item.wish.grow > 0.0;
+            fills |= item.fills() || grows_up && item.wish.get().height.is_none() && item.wish.get().grow > 0.0;
         });
         self.ivars().fills.set(Some(fills));
         fills
@@ -3190,12 +3193,13 @@ fn apply_frame(view: &UIView, frame: &Frame) {
     let look = Rc::new(Look::default());
     let shown = Rc::new(Cell::new(false));
     type Set = fn(&Look, f64);
-    let parts: [(&Option<Prop<f64>>, Set); 5] = [
+    let parts: [(&Option<Prop<f64>>, Set); 6] = [
         (&frame.opacity, |look, value| look.opacity.set(value)),
         (&frame.offset_x, |look, value| look.x.set(value)),
         (&frame.offset_y, |look, value| look.y.set(value)),
         (&frame.scale, |look, value| look.scale.set(value)),
         (&frame.rotate, |look, value| look.turn.set(value)),
+        (&frame.flip, |look, value| look.flip.set(value)),
     ];
     for (value, set) in parts {
         if let Some(value) = value {
@@ -3228,6 +3232,7 @@ fn apply_frame(view: &UIView, frame: &Frame) {
         before.y.set(look.y.get() + if appear == Appear::Rise { 16.0 } else { 0.0 });
         before.scale.set(look.scale.get() * if appear == Appear::Grow { 0.9 } else { 1.0 });
         before.turn.set(look.turn.get());
+        before.flip.set(look.flip.get());
         before.apply(view);
         let (target, time) = (view.retain(), frame.animate.unwrap_or(APPEAR_TIME));
         // Once the view is on screen; before that nothing moves.
@@ -3308,6 +3313,7 @@ struct Look {
     y: Cell<f64>,
     scale: Cell<f64>,
     turn: Cell<f64>,
+    flip: Cell<f64>,
 }
 
 impl Default for Look {
@@ -3318,6 +3324,7 @@ impl Default for Look {
             y: Cell::new(0.0),
             scale: Cell::new(1.0),
             turn: Cell::new(0.0),
+            flip: Cell::new(0.0),
         }
     }
 }
@@ -3327,14 +3334,24 @@ impl Look {
         let (sin, cos) = self.turn.get().to_radians().sin_cos();
         let scale = self.scale.get();
         view.setAlpha(self.opacity.get());
-        view.setTransform(CGAffineTransform {
+        let flat = CGAffineTransform {
             a: scale * cos,
             b: scale * sin,
             c: -scale * sin,
             d: scale * cos,
             tx: self.x.get(),
             ty: self.y.get(),
-        });
+        };
+        if self.flip.get() == 0.0 {
+            return view.setTransform(flat);
+        }
+        /// How far the eye is from the screen, in points.
+        const DISTANCE: f64 = 800.0;
+        let mut deep =
+            CATransform3D::new_affine_transform(CGAffineTransform { a: 1.0, b: 0.0, c: 0.0, d: 1.0, tx: 0.0, ty: 0.0 });
+        deep.m34 = -1.0 / DISTANCE;
+        let turned = deep.rotate(self.flip.get().to_radians(), 0.0, 1.0, 0.0);
+        view.setTransform3D(turned.concat(CATransform3D::new_affine_transform(flat)));
     }
 }
 
@@ -3946,19 +3963,54 @@ fn build(node: &Node, mtm: MainThreadMarker) -> Rc<Item> {
         Wish { keeps_height: matches!(node, Node::Text(_) | Node::Switch(_) | Node::Spinner(_)), ..Wish::default() };
     if let Some(frame) = node.frame() {
         apply_frame(&view, frame);
-        let Frame { width, height, min_width, max_width, grow, .. } = *frame;
-        wish = Wish { width, height, min_width, max_width, grow, ..wish };
+        let now = |size: &Option<Prop<f64>>| size.as_ref().map(Prop::current);
+        wish = Wish {
+            width: now(&frame.width),
+            height: now(&frame.height),
+            min_width: now(&frame.min_width),
+            max_width: now(&frame.max_width),
+            grow: frame.grow,
+            ..wish
+        };
     }
     if let Node::Icon(icon) = node {
         wish.width = wish.width.or(Some(icon.size));
         wish.height = wish.height.or(Some(icon.size));
     }
-    Rc::new(Item {
+    let item = Rc::new(Item {
         view,
-        wish,
+        wish: Cell::new(wish),
         is_native: matches!(node, Node::Native(_) | Node::Canvas(_)),
         sizes: RefCell::default(),
-    })
+    });
+    if let Some(frame) = node.frame() {
+        follow_sizes(&item, frame);
+    }
+    item
+}
+
+/// Lets the container around an element know when a size follows a signal.
+fn follow_sizes(item: &Rc<Item>, frame: &Frame) {
+    type Set = fn(&mut Wish, f64);
+    let sizes: [(&Option<Prop<f64>>, Set); 4] = [
+        (&frame.width, |wish, size| wish.width = Some(size)),
+        (&frame.height, |wish, size| wish.height = Some(size)),
+        (&frame.min_width, |wish, size| wish.min_width = Some(size)),
+        (&frame.max_width, |wish, size| wish.max_width = Some(size)),
+    ];
+    for (size, set) in sizes {
+        if let Some(size) = size.as_ref().filter(|size| size.is_dynamic()) {
+            let item = item.clone();
+            size.bind(move |size| {
+                let mut wish = item.wish.get();
+                set(&mut wish, size);
+                if item.wish.replace(wish) != wish {
+                    item.sizes.borrow_mut().clear();
+                    changed(&item.view);
+                }
+            });
+        }
+    }
 }
 
 /// The view of a container with these children.

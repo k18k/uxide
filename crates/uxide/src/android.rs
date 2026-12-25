@@ -784,9 +784,9 @@ pub(crate) fn build_image(image: &crate::Image) -> View {
     }
     let target = native.clone();
     // The size must be known by then, so it is set here already.
-    for (name, size) in [("width", image.frame.width), ("height", image.frame.height)] {
+    for (name, size) in [("width", &image.frame.width), ("height", &image.frame.height)] {
         if let Some(size) = size {
-            set(&native, name, None, size);
+            set(&native, name, None, size.current());
         }
     }
     image.source.bind(move |source| set(&target, "src", Some(&source), 0.0));
@@ -1239,14 +1239,17 @@ fn apply_frame(view: &View, frame: &Frame) {
     if frame.grow > 0.0 {
         set(view, "grow", None, frame.grow);
     }
-    let widths = [("width", frame.width), ("minWidth", frame.min_width), ("maxWidth", frame.max_width)];
-    for (name, width) in widths {
-        if let Some(width) = width {
-            set(view, name, None, width);
+    let sizes = [
+        ("width", &frame.width),
+        ("minWidth", &frame.min_width),
+        ("maxWidth", &frame.max_width),
+        ("height", &frame.height),
+    ];
+    for (name, size) in sizes {
+        if let Some(size) = size {
+            let target = view.clone();
+            size.bind(move |size| set(&target, name, None, size));
         }
-    }
-    if let Some(height) = frame.height {
-        set(view, "height", None, height);
     }
     if let Some(opacity) = &frame.opacity {
         let target = view.clone();
@@ -1257,6 +1260,7 @@ fn apply_frame(view: &View, frame: &Frame) {
         ("offsetY", &frame.offset_y),
         ("scale", &frame.scale),
         ("rotate", &frame.rotate),
+        ("flip", &frame.flip),
         ("spin", &frame.spin),
         ("pulse", &frame.pulse),
     ] {
