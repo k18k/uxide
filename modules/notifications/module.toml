@@ -1,11 +1,15 @@
 # What the files of this module need, by their names.
 [android.permissions]
-"Notifications.kt" = "android.permission.POST_NOTIFICATIONS"
+"Notifications.kt" = ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"]
 
 [android.manifest]
 "Notifications.kt" = '''
-        <!-- Shows notifications planned for later. -->
+        <!-- Shows notifications planned for later, also after a restart of the phone. -->
         <receiver
             android:name="dev.uxide.NotificationReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 '''

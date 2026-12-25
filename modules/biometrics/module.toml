@@ -3,4 +3,4 @@
 "UxideBiometrics.swift" = "NSFaceIDUsageDescription"
 
 [android.permissions]
-"Biometrics.kt" = "android.permission.USE_BIOMETRIC"
+"Biometrics.kt" = ["android.permission.USE_BIOMETRIC"]

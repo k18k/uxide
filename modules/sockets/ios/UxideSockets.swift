@@ -1,5 +1,5 @@
 // For: UxideSockets
-// The native half of crates/uxide/src/network.rs.
+// The native half of ../mod.rs.
 import Foundation
 
 /// WebSockets, which stay open until Rust stops listening.

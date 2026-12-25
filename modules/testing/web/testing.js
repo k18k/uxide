@@ -1,5 +1,5 @@
 // For: UxideTesting
-// The native half of crates/uxide/src/testing.rs, only for `uxide test`.
+// The native half of ../mod.rs, only for `uxide test`.
 uxide.modules.UxideTesting = {
   clear() {
     localStorage.clear();

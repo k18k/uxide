@@ -1,5 +1,5 @@
 // For: UxideDates
-// The native half of crates/uxide/src/dates.rs.
+// The native half of ../mod.rs.
 import UIKit
 
 /// The calendar and the clock of the system, in a sheet.

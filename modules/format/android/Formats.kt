@@ -1,5 +1,5 @@
 // For: dev.uxide.Formats
-// The native half of crates/uxide/src/format.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.icu.number.Notation

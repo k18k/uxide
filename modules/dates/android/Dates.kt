@@ -1,5 +1,5 @@
 // For: dev.uxide.Dates
-// The native half of crates/uxide/src/dates.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.app.DatePickerDialog

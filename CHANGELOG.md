@@ -71,6 +71,7 @@ New:
 
 Fixed:
 
+- Android: notifications planned for later come also after the phone has restarted.
 - iOS: a screen or sheet that was closed ends. Its effects, timers, `every` and connections went on until the app was closed, and it stayed in memory.
 - Android: a `List` without `on_select` shows again. It broke together with `selectable` texts.
 - iOS: a page given to a `WebView` as `html` has the width of the phone also without a `viewport`.

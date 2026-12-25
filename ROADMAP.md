@@ -91,7 +91,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [x] Photos, the camera and files; sharing and saving a file
 - [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
-- [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
+- [~] Notifications the app plans itself, with a link. No push messages from a server.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
 - [x] The location, choosing a contact, and calls between two people, as crates in `modules/`; not on crates.io yet
 - [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`

@@ -1,5 +1,5 @@
 // For: UxideInspecting
-// The native half of crates/uxide/src/inspect.rs, for debug builds.
+// The native half of ../mod.rs, for debug builds.
 uxide.modules.UxideInspecting = {
   pick() {
     const glass = document.createElement("div");

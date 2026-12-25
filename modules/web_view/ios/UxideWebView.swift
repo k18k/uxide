@@ -1,5 +1,5 @@
 // For: UxideWebView
-// The native half of crates/uxide/src/web_view.rs.
+// The native half of ../mod.rs.
 import UIKit
 import WebKit
 

@@ -1,5 +1,5 @@
 // For: dev.uxide.Transfers
-// The native half of crates/uxide/src/network.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.net.Uri

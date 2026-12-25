@@ -1,5 +1,5 @@
 // For: dev.uxide.Exports
-// The native half of crates/uxide/src/device.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.app.Activity

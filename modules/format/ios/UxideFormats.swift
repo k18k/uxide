@@ -1,5 +1,5 @@
 // For: UxideFormats
-// The native half of crates/uxide/src/format.rs.
+// The native half of ../mod.rs.
 import Foundation
 
 @objc(UxideFormats)

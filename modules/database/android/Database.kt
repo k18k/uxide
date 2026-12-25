@@ -1,5 +1,5 @@
 // For: dev.uxide.Database
-// The native half of crates/uxide/src/database.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.content.Context

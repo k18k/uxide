@@ -163,7 +163,7 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
         .android_permissions
         .iter()
         .filter(|(file, _)| is_used(file))
-        .map(|(_, permission)| permission.as_str())
+        .flat_map(|(_, permissions)| permissions.iter().map(String::as_str))
         .chain(asked)
         .filter(|permission| !config.android.permissions.iter().any(|own| own == permission))
         .map(str::to_string)

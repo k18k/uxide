@@ -1,5 +1,5 @@
 // For: UxideSecrets
-// The native half of crates/uxide/src/device.rs.
+// The native half of ../mod.rs.
 import Foundation
 import Security
 

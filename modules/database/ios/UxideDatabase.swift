@@ -1,5 +1,5 @@
 // For: UxideDatabase
-// The native half of crates/uxide/src/database.rs.
+// The native half of ../mod.rs.
 import Foundation
 import SQLite3
 

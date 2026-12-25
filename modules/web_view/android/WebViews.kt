@@ -1,5 +1,5 @@
 // For: dev.uxide.WebViews dev.uxide.WebPageView
-// The native half of crates/uxide/src/web_view.rs.
+// The native half of ../mod.rs.
 package dev.uxide
 
 import android.Manifest

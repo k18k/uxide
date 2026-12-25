@@ -1,5 +1,5 @@
 // For: UxideFiles
-// The native half of crates/uxide/src/device.rs.
+// The native half of ../mod.rs.
 import UIKit
 import UniformTypeIdentifiers
 

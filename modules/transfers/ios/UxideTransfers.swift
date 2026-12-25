@@ -1,5 +1,5 @@
 // For: UxideTransfers
-// The native half of crates/uxide/src/network.rs.
+// The native half of ../mod.rs.
 import Foundation
 
 /// Downloads into a file and uploads from one, without holding it in memory.
