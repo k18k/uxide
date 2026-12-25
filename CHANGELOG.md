@@ -6,7 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
-- Async code without a runtime: `on_click: async move || { … }`, `spawn`, `sleep`, `background` for work on another thread, `query_async`, and `answer` for anything with a callback. Requests, dialogs and native calls can be awaited.
+- Async code without a runtime: `on_click: async move || { … }`, `spawn`, `sleep`, `background` for work on another thread, `query_async`, and `answer` for anything with a callback. `set_runtime` adds tokio or another runtime, and `main_thread()` brings values back from any thread. Requests, dialogs and native calls can be awaited.
 - `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
 - `socket` and `socket_text`: WebSockets that connect again by themselves.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
@@ -14,13 +14,16 @@ New:
 - Gestures: `on_long_press` and `on_drag` on containers, `on_swipe` on a `List`, `on_refresh` on a `List` and a `ScrollView`.
 - Pictures from the network are kept on the device as long as their server allows, shown without a connection, and decoded for their size on screen. `source` of an `Image` can follow a signal, and there is a `placeholder`. `clear_cache()` forgets pictures too.
 - `disappear` for elements that go away, and `animate_layout` for containers whose children glide to new places.
+- `min_width` and `max_width` on every element.
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
 - Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
 - The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.
 
 Fixed:
 
-- iOS: a column of texts in a `Row` is as wide as its longest text. In 0.1.1 it was as wide as the shortest.
+- iOS and Android place the children of containers by the same rules as a browser now. On iOS a column of texts in a `Row` is as wide as its longest text and its texts wrap, and a low child no longer cuts off a high one beside it. On Android a text after a long one in a `Row` is shown.
+- iOS: texts in a `Row` with the default `align` are at the top, as on the other platforms, and no longer in the middle. Rows of a `List` have the same space around them everywhere.
+- Web: `width` and `height` count for a container with a `ScrollView` or a `List` in it. Short texts in a `Row` are not broken within a word.
 - Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.
 - Android: the buttons of dialogs keep the capitals you wrote.
 - Android 17: an app started with `uxide run` reaches a server on your computer. The system asks for a permission now.

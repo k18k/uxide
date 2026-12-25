@@ -58,9 +58,12 @@ struct Task {
     context: Context,
 }
 
-/// The tasks that can go on. Wakers may come from any thread.
+type Job = Box<dyn FnOnce() + Send>;
+
+/// What the main thread has to do next. Any thread may add to it.
 struct Queue {
     woken: Mutex<Vec<u64>>,
+    jobs: Mutex<Vec<Job>>,
     home: ThreadId,
 }
 
@@ -68,7 +71,7 @@ thread_local! {
     static TASKS: RefCell<HashMap<u64, Task>> = RefCell::default();
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
     static QUEUE: Arc<Queue> =
-        Arc::new(Queue { woken: Mutex::default(), home: std::thread::current().id() });
+        Arc::new(Queue { woken: Mutex::default(), jobs: Mutex::default(), home: std::thread::current().id() });
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     /// Set by a future that will never have a value.
     static ENDED: Cell<bool> = const { Cell::new(false) };
@@ -93,12 +96,113 @@ struct TaskWaker {
 impl Wake for TaskWaker {
     fn wake(self: Arc<Self>) {
         self.queue.woken.lock().unwrap_or_else(PoisonError::into_inner).push(self.id);
-        if std::thread::current().id() == self.queue.home {
+        self.queue.call_home();
+    }
+}
+
+impl Queue {
+    fn call_home(&self) {
+        if std::thread::current().id() == self.home {
             run_ready();
         } else if let Some(call) = CALL_HOME.get() {
             call();
         }
     }
+}
+
+/// The way back to the main thread, where the signals are. Get it there with
+/// [`main_thread`], and take it to any thread.
+#[derive(Clone)]
+pub struct MainThread(Arc<Queue>);
+
+impl MainThread {
+    /// Runs `work` on the main thread as soon as it is free. Works in the
+    /// order in which it is called.
+    pub fn run(&self, work: impl FnOnce() + Send + 'static) {
+        self.0.jobs.lock().unwrap_or_else(PoisonError::into_inner).push(Box::new(work));
+        self.0.call_home();
+    }
+}
+
+/// For code that runs elsewhere, such as an SDK with threads of its own:
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Rooms() -> impl IntoView {
+///     let rooms = signal(Vec::<String>::new());
+///     let ui = main_thread();
+///     std::thread::spawn(move || {
+///         let loaded = vec!["General".to_string()];
+///         ui.run(move || rooms.set(loaded));
+///     });
+///     ux! { View { for room in rooms.get() { Text { "{room}" } } } }
+/// }
+/// # let app = uxide::headless::Headless::mount(Rooms);
+/// # while app.texts().is_empty() { std::thread::yield_now(); app.advance(1); }
+/// # assert_eq!(app.texts(), ["General"]);
+/// ```
+///
+/// In a test, [`Headless::advance`](crate::headless::Headless::advance) runs
+/// what has arrived.
+pub fn main_thread() -> MainThread {
+    MainThread(QUEUE.with(Arc::clone))
+}
+
+/// What another async runtime, such as tokio, does for this app. Without one
+/// nothing is missing: Uxide runs async code itself.
+///
+/// Code started with [`spawn`] always runs on the main thread, because signals
+/// live there. A runtime of your own adds its timers, its networking and its
+/// threads to it:
+///
+/// ```ignore
+/// struct Tokio(tokio::runtime::Runtime);
+///
+/// impl uxide::Runtime for Tokio {
+///     fn enter(&self, run: &mut dyn FnMut()) {
+///         let _inside = self.0.enter();
+///         run();
+///     }
+///
+///     fn background(&self, work: Box<dyn FnOnce() + Send>) {
+///         self.0.spawn_blocking(work);
+///     }
+/// }
+///
+/// #[uxide::main]
+/// fn main() {
+///     uxide::set_runtime(Tokio(tokio::runtime::Runtime::new().unwrap()));
+///     uxide::launch(App);
+/// }
+/// ```
+pub trait Runtime {
+    /// Calls `run`, which goes on with a task, where the runtime's own futures
+    /// work.
+    fn enter(&self, run: &mut dyn FnMut()) {
+        run();
+    }
+
+    /// Does the work of [`background`] away from the main thread. Not used in
+    /// a browser and in tests, where it is done at once.
+    fn background(&self, work: Box<dyn FnOnce() + Send>) {
+        std::thread::spawn(work);
+    }
+}
+
+/// Uxide's own: every computation in the background gets a thread.
+struct Plain;
+
+impl Runtime for Plain {}
+
+thread_local! {
+    static RUNTIME: RefCell<Rc<dyn Runtime>> = RefCell::new(Rc::new(Plain));
+}
+
+/// Lets async code use another runtime too. Call it before [`launch`](crate::launch).
+pub fn set_runtime(runtime: impl Runtime + 'static) {
+    RUNTIME.set(Rc::new(runtime));
 }
 
 /// Goes on with every task that was woken. Does nothing when called by one.
@@ -111,9 +215,13 @@ pub fn run_ready() {
     let queue = QUEUE.with(Arc::clone);
     let take = || std::mem::take(&mut *queue.woken.lock().unwrap_or_else(PoisonError::into_inner));
     for _ in 0..ROUNDS {
+        let jobs = std::mem::take(&mut *queue.jobs.lock().unwrap_or_else(PoisonError::into_inner));
         let woken = take();
-        if woken.is_empty() {
+        if woken.is_empty() && jobs.is_empty() {
             break;
+        }
+        for job in jobs {
+            guard(job);
         }
         woken.into_iter().for_each(go_on);
     }
@@ -139,7 +247,10 @@ fn go_on(id: u64) {
     // A panic shows its message and ends the task.
     guard(|| {
         let mut polling = Polling::from_waker(&waker);
-        waits = context.run(|| untrack(|| work.as_mut().poll(&mut polling))).is_pending();
+        // Taken out first: the task may set another one.
+        let runtime = RUNTIME.with_borrow(Rc::clone);
+        let mut poll = || waits = context.run(|| untrack(|| work.as_mut().poll(&mut polling))).is_pending();
+        runtime.enter(&mut poll);
     });
     let goes_on = waits && !ENDED.take();
     // Dropped after the borrow: what a task holds may stop other tasks.
@@ -425,7 +536,7 @@ pub struct Background<T> {
 }
 
 /// Computes something without stopping the user interface: on a thread of its
-/// own on iOS and Android. In a browser there are none, so the screen is
+/// own on iOS and Android, or where [`Runtime::background`] takes it. In a browser there are none, so the screen is
 /// drawn first and stands still while `work` runs. Signals stay on the main
 /// thread: read them before, and set them after the `await`.
 ///
@@ -453,7 +564,7 @@ pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
         return Background { desk, here: Some(Box::new(work)), waited: !cfg!(target_arch = "wasm32") };
     }
     let own = desk.clone();
-    std::thread::spawn(move || {
+    let work = move || {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
             .map_err(|_| take_panic_message().unwrap_or_else(|| "The work in the background failed".to_string()));
         let waker = {
@@ -464,7 +575,8 @@ pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
         if let Some(waker) = waker {
             waker.wake();
         }
-    });
+    };
+    RUNTIME.with_borrow(Rc::clone).background(Box::new(work));
     Background { desk, here: None, waited: true }
 }
 

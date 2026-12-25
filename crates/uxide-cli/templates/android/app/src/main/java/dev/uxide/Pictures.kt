@@ -34,6 +34,8 @@ internal class PictureView(context: Context) : ImageView(context) {
     private var wanted = ""
 
     init {
+        // With one side given, the other follows the shape of the picture.
+        adjustViewBounds = true
         scaleType = ScaleType.CENTER_CROP
         clipToOutline = true
     }

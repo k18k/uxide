@@ -47,7 +47,6 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.ScrollView
-import android.widget.Space
 import android.widget.Switch
 import android.widget.TextView
 import org.json.JSONArray
@@ -187,13 +186,13 @@ object Bridge {
     fun create(kind: String, text: String?, number: Double): View {
         val context = context()
         return when (kind) {
-            "column" -> BoxView(context, false)
-            "region" -> BoxView(context, false).apply { region = true }
-            "row" -> BoxView(context, true)
-            "layers" -> LayersView(context)
+            "column" -> BoxView(context, Kind.COLUMN)
+            "region" -> BoxView(context, Kind.REGION)
+            "row" -> BoxView(context, Kind.ROW)
+            "layers" -> BoxView(context, Kind.LAYERS)
             "scroll" -> Scroller(context).apply {
-                isFillViewport = false
-                addView(BoxView(context, false), ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                isFillViewport = true
+                addView(BoxView(context, Kind.COLUMN), ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             }
             "text" -> TextView(context).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
@@ -220,12 +219,12 @@ object Bridge {
             "spinner" -> ProgressBar(context).apply { isIndeterminate = true }
             "image" -> PictureView(context)
             "icon" -> IconView(context)
-            "canvas" -> CanvasView(context)
+            "canvas" -> CanvasView(context).also { note(it).mayFill = true }
             "list" -> RowsView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
             "tabs" -> TabsView(context)
             "tab" -> TabPage(context, text ?: "")
             "stack" -> StackView(context, text ?: "", number != 0.0)
-            "native" -> instantiate(text ?: "")
+            "native" -> instantiate(text ?: "").also { note(it).mayFill = true }
             else -> TextView(context).apply { this.text = "Uxide: unknown element `$kind`" }
         }
     }
@@ -236,6 +235,9 @@ object Bridge {
     } catch (error: Throwable) {
         TextView(context()).apply { text = "Uxide: could not create `$className`: ${error.message}" }
     }
+
+    /** A column as high as the screen with one child, which keeps its own height unless it wants more. */
+    internal fun column(child: View): View = BoxView(context(), Kind.COLUMN).apply { addChild(child) }
 
     /** The view that holds a container's children. */
     private fun holder(parent: View): ViewGroup = when (parent) {
@@ -253,7 +255,6 @@ object Bridge {
                 if (child is StackView) parent.stack = child
                 parent.content.addChild(child)
             }
-            is LayersView -> parent.addLayer(child)
             else -> (holder(parent) as BoxView).addChild(child)
         }
     }
@@ -355,6 +356,8 @@ object Bridge {
             // Frame
             "grow" -> note.grow = number.toFloat()
             "width" -> note.width = px(number)
+            "minWidth" -> note.minWidth = px(number)
+            "maxWidth" -> note.maxWidth = px(number)
             "height" -> note.height = px(number)
             "opacity" -> { note.opacity = number.toFloat(); move(view, note) }
             "offsetX" -> { note.offsetX = px(number).toFloat(); move(view, note) }
@@ -366,7 +369,6 @@ object Bridge {
                 note.glide = number.toLong()
                 // Children glide outside of the `if` or `for` they are in.
                 (view as? BoxView)?.clipChildren = false
-                (view as? BoxView)?.clipToPadding = false
             }
             "disappear" -> note.disappear = text
             // A picture appears when it is loaded.
@@ -553,10 +555,7 @@ object Bridge {
                 view.setOnLongClickListener { nativeEvent(id, null, 0.0); true }
                 describe(view)
             }
-            "drag" -> when (view) {
-                is BoxView -> view.drag = Dragging(view, id)
-                is LayersView -> view.drag = Dragging(view, id)
-            }
+            "drag" -> (view as? BoxView)?.drag = Dragging(view, id)
             "refresh" -> when (view) {
                 is Scroller -> view.refresh = PullToRefresh(view, id)
                 is RowsView -> view.refresh = PullToRefresh(view, id)
@@ -601,7 +600,7 @@ object Bridge {
                 release(root)
                 root.removeAllViews()
                 activeStack = stackIn(view!!)
-                root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, if (fills(view)) MATCH_PARENT else WRAP_CONTENT))
+                root.addView(column(view), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             }
             "push" -> activeStack?.push(view!!, text ?: "", number.toLong())
             "replace" -> activeStack?.replace(view!!, text ?: "", number.toLong())
@@ -657,7 +656,7 @@ object Bridge {
             }, 250)
             "forgetPictures" -> Pictures.forget()
             "places" -> Motion.before(view!!)
-            "relayout" -> (view as? BoxView)?.refit()
+            "relayout" -> view?.requestLayout()
             "refreshed" -> when (view) {
                 is Scroller -> view.refresh?.stop()
                 is RowsView -> view.refresh?.stop()
@@ -784,7 +783,6 @@ object Bridge {
     internal fun fills(view: View): Boolean = when (view) {
         is ScrollView, is ListView, is StackView, is TabsView -> true
         is BoxView -> view.fills
-        is LayersView -> view.fills
         else -> false
     }
 
@@ -822,6 +820,10 @@ internal class Note {
     var grow = 0f
     var width: Int? = null
     var height: Int? = null
+    var minWidth: Int? = null
+    var maxWidth: Int? = null
+    /** An element of the app: it takes the height there is if it has none of its own. */
+    var mayFill = false
     var family: String? = null
     var weight = 400
     var count = 0
@@ -837,293 +839,6 @@ internal class Palette(
     val accent: Int = Color.BLUE,
     val separator: Int = Color.LTGRAY,
 )
-
-/** A column or a row: Uxide's `View` and `Row`, and the body of `if`/`for`. */
-internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayout(context) {
-    private val horizontal get() = orientation == HORIZONTAL
-
-    /** 0 stretch, 1 start, 2 center, 3 end, across the direction. */
-    var align = 0
-        set(value) { field = value; refit() }
-
-    /** 0 start, 1 center, 2 end, 3 space between, along the direction. */
-    var justify = 0
-        set(value) { field = value; applyJustify() }
-
-    var gap = 0
-        set(value) {
-            field = value
-            dividerDrawable = GradientDrawable().apply { setSize(value, value) }
-            showDividers = if (value > 0) SHOW_DIVIDER_MIDDLE else SHOW_DIVIDER_NONE
-        }
-
-    /** Whether this box wants all the height its parent has left. */
-    var fills = false
-        private set
-
-    /** Where the next child goes; at the end if negative. A child that is here already moves there. */
-    var nextPosition = -1
-
-    /** For a container that can be dragged. */
-    var drag: Dragging? = null
-
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-        drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val isDragged = drag?.touched(event) == true
-        // A tap still belongs to a container that can be tapped too.
-        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged
-    }
-
-    /** Whether children that do not fit go on in another line. */
-    var wraps = false
-        set(value) { field = value; requestLayout() }
-
-    /** The body of an `if` or `for`: it continues its parent's arrangement. */
-    var region = false
-
-    init {
-        orientation = if (startsHorizontal) HORIZONTAL else VERTICAL
-    }
-
-    private fun applyJustify() {
-        val along = when (justify) {
-            1 -> if (horizontal) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
-            2 -> if (horizontal) Gravity.END else Gravity.BOTTOM
-            else -> if (horizontal) Gravity.START else Gravity.TOP
-        }
-        gravity = along
-    }
-
-    fun addChild(child: View) {
-        // "Space between": a stretchy gap before every child but the first.
-        if (justify == 3 && !wraps && childCount > 0) {
-            addView(Space(context), if (horizontal) LayoutParams(0, MATCH_PARENT, 1f) else LayoutParams(MATCH_PARENT, 0, 1f))
-        }
-        if (child is BoxView && child.region) {
-            child.orientation = orientation
-            child.clipChildren = clipChildren
-            child.gap = gap
-            child.align = align
-        }
-        val position = nextPosition
-        nextPosition = -1
-        if (child.parent === this) {
-            // Moved without leaving the window, so a text field keeps its focus and keyboard.
-            detachViewFromParent(child)
-            attachViewToParent(child, position, paramsFor(child))
-            requestLayout()
-            invalidate()
-        } else {
-            addView(child, position, paramsFor(child))
-        }
-        refit()
-    }
-
-    private fun paramsFor(child: View): LayoutParams {
-        val note = Bridge.note(child)
-        val share = shareOf(child)
-        val grows = share > 0f || Bridge.fills(child)
-        val weight = if (share > 0f) share else if (grows) 1f else 0f
-        val across = when (align) {
-            1 -> if (horizontal) Gravity.TOP else Gravity.START
-            2 -> if (horizontal) Gravity.CENTER_VERTICAL else Gravity.CENTER_HORIZONTAL
-            3 -> if (horizontal) Gravity.BOTTOM else Gravity.END
-            else -> Gravity.NO_GRAVITY
-        }
-        val stretch = align == 0
-        val params = if (horizontal) {
-            LayoutParams(note.width ?: if (grows) 0 else WRAP_CONTENT, note.height ?: if (stretch) MATCH_PARENT else WRAP_CONTENT, weight)
-        } else {
-            LayoutParams(note.width ?: if (stretch) MATCH_PARENT else WRAP_CONTENT, note.height ?: if (grows) 0 else WRAP_CONTENT, weight)
-        }
-        // A fixed size never stretches.
-        if (horizontal && note.width != null || !horizontal && note.height != null) params.weight = 0f
-        if (across != Gravity.NO_GRAVITY) params.gravity = across
-        return params
-    }
-
-    /** What a child takes of the leftover space: its own `grow`, or that of everything in an `if` or `for`. */
-    private fun shareOf(child: View): Float = if (child is BoxView && child.region) child.share else Bridge.note(child).grow
-
-    /** The shares of the children of an `if` or `for` together. */
-    private var share = 0f
-
-    /** Recomputes who takes the leftover space, here and in the boxes above. */
-    fun refit() {
-        var changed = false
-        var anyFills = false
-        for (index in 0 until childCount) {
-            val child = getChildAt(index)
-            if (child is Space) continue
-            if (!horizontal && Bridge.fills(child) || Bridge.note(child).grow > 0f) anyFills = anyFills || !horizontal
-            val wanted = paramsFor(child)
-            val current = child.layoutParams as LayoutParams
-            if (current.width != wanted.width || current.height != wanted.height || current.weight != wanted.weight || current.gravity != wanted.gravity) {
-                child.layoutParams = wanted
-                changed = true
-            }
-        }
-        // An `if` that shows nothing takes no gap in its parent.
-        if (region) {
-            val nowShare = (0 until childCount).map { shareOf(getChildAt(it)) }.sum()
-            if (share != nowShare) {
-                share = nowShare
-                changed = true
-            }
-            val wanted = if ((0 until childCount).any { getChildAt(it).visibility != GONE }) VISIBLE else GONE
-            if (visibility != wanted) {
-                visibility = wanted
-                changed = true
-            }
-        }
-        // A column fills when something in it does; a row when a child of it does.
-        val nowFills = (0 until childCount).any { Bridge.fills(getChildAt(it)) }
-        if (nowFills != fills || changed) {
-            fills = nowFills
-            when (val above = parent) {
-                is BoxView -> above.refit()
-                is LayersView -> above.refit()
-                is FrameLayout -> if (above.layoutParams != null && layoutParams is FrameLayout.LayoutParams) {
-                    layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, if (fills) MATCH_PARENT else WRAP_CONTENT)
-                }
-            }
-        }
-    }
-
-    override fun removeAllViews() {
-        super.removeAllViews()
-        refit()
-    }
-
-    // --- Lines ---
-
-    /** One child of a box that breaks into lines, with its place in the box. */
-    private class Item(val view: View) {
-        var x = 0
-        var y = 0
-    }
-
-    private var items = emptyList<Item>()
-
-    /** Whether this is the body of an `if` or `for` in a box that breaks into lines, which places its views. */
-    private fun isInLines(): Boolean = region && (parent as? BoxView)?.let { it.wraps || it.isInLines() } == true
-
-    /** Every child on screen, also those in an `if` or `for`. */
-    fun eachView(visit: (View) -> Unit) {
-        for (index in 0 until childCount) {
-            val child = getChildAt(index)
-            when {
-                child.visibility == GONE || child is Space -> {}
-                child is BoxView && child.region -> child.eachView(visit)
-                else -> visit(child)
-            }
-        }
-    }
-
-    private fun measureLines(widthSpec: Int, heightSpec: Int) {
-        items = ArrayList<Item>().also { found -> eachView { found += Item(it) } }
-        val isOpen = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
-        val space = if (isOpen) Int.MAX_VALUE / 2 else MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
-        val widest = MeasureSpec.makeMeasureSpec(space, if (isOpen) MeasureSpec.UNSPECIFIED else MeasureSpec.AT_MOST)
-        val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        for (item in items) {
-            val note = Bridge.note(item.view)
-            item.view.measure(getChildMeasureSpec(widest, 0, note.width ?: WRAP_CONTENT), getChildMeasureSpec(free, 0, note.height ?: WRAP_CONTENT))
-        }
-        val lines = ArrayList<List<Item>>()
-        var used = 0
-        for (item in items) {
-            val width = item.view.measuredWidth
-            if (lines.isNotEmpty() && used + gap + width <= space) {
-                (lines.last() as MutableList) += item
-                used += gap + width
-            } else {
-                lines += mutableListOf(item)
-                used = width
-            }
-        }
-        val longest = lines.maxOfOrNull { line -> line.sumOf { it.view.measuredWidth } + gap * (line.size - 1) } ?: 0
-        val width = resolveSize(longest + paddingLeft + paddingRight, widthSpec)
-        var y = paddingTop
-        for (line in lines) {
-            val height = line.maxOf { it.view.measuredHeight }
-            val leftOver = width - paddingLeft - paddingRight - line.sumOf { it.view.measuredWidth } - gap * (line.size - 1)
-            var x = paddingLeft + when (justify) { 1 -> leftOver / 2; 2 -> leftOver; else -> 0 }
-            for (item in line) {
-                val room = height - item.view.measuredHeight
-                item.x = x
-                item.y = y + when (align) { 2 -> room / 2; 3 -> room; else -> 0 }
-                x += item.view.measuredWidth + gap + if (justify == 3 && line.size > 1) leftOver / (line.size - 1) else 0
-            }
-            y += height + gap
-        }
-        val height = resolveSize(y - (if (lines.isEmpty()) 0 else gap) + paddingBottom, heightSpec)
-        setMeasuredDimension(width, height)
-        coverRegions(width, height)
-    }
-
-    /** The bodies of `if` and `for` are as large as the box, so that places in them are places in the box. */
-    private fun coverRegions(width: Int, height: Int) {
-        for (index in 0 until childCount) (getChildAt(index) as? BoxView)?.takeIf { it.region }?.let {
-            it.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
-            it.coverRegions(width, height)
-        }
-    }
-
-    private fun placeRegions(width: Int, height: Int) {
-        for (index in 0 until childCount) (getChildAt(index) as? BoxView)?.takeIf { it.region }?.let {
-            it.layout(0, 0, width, height)
-            it.placeRegions(width, height)
-        }
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        if (isInLines()) return
-        if (!wraps) return super.onLayout(changed, left, top, right, bottom)
-        placeRegions(right - left, bottom - top)
-        val isMirrored = layoutDirection == LAYOUT_DIRECTION_RTL
-        for (item in items) {
-            val width = item.view.measuredWidth
-            val x = if (isMirrored) right - left - item.x - width else item.x
-            item.view.layout(x, item.y, x + width, item.y + item.view.measuredHeight)
-        }
-    }
-
-    private fun LayoutParams.stretches() = (if (horizontal) height else width) == MATCH_PARENT
-
-    /**
-     * A box that is as high (in a column: as wide) as its content asks all its
-     * children how large they are. LinearLayout leaves out the stretched ones
-     * as soon as one child is not stretched, such as an image with a size, and
-     * cuts them off.
-     */
-    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        if (wraps) return measureLines(widthSpec, heightSpec)
-        if (isInLines()) return setMeasuredDimension(MeasureSpec.getSize(widthSpec), MeasureSpec.getSize(heightSpec))
-        val isGiven = MeasureSpec.getMode(if (horizontal) heightSpec else widthSpec) == MeasureSpec.EXACTLY
-        val shown = if (isGiven) emptyList() else (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
-        val stretched = shown.filter { (it.layoutParams as LayoutParams).stretches() }
-        if (stretched.isEmpty() || stretched.size == shown.size) return super.onMeasure(widthSpec, heightSpec)
-
-        fun across(size: Int) = stretched.forEach {
-            val params = it.layoutParams as LayoutParams
-            if (horizontal) params.height = size else params.width = size
-        }
-        across(WRAP_CONTENT)
-        super.onMeasure(widthSpec, heightSpec)
-        across(MATCH_PARENT)
-        for (child in stretched) {
-            val exactly = { size: Int -> MeasureSpec.makeMeasureSpec(maxOf(size, 0), MeasureSpec.EXACTLY) }
-            if (horizontal) {
-                child.measure(exactly(child.measuredWidth), exactly(measuredHeight - paddingTop - paddingBottom))
-            } else {
-                child.measure(exactly(measuredWidth - paddingLeft - paddingRight), exactly(child.measuredHeight))
-            }
-        }
-    }
-}
 
 /** A background with lines on single sides, which a GradientDrawable cannot draw. */
 private class SingleLines(shape: GradientDrawable, private val widths: List<Int>, color: Int, private val view: View) :
@@ -1149,41 +864,6 @@ private class DecimalKeys : NumberKeyListener() {
 
     companion object {
         const val TYPE = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-    }
-}
-
-/** Children on top of each other, all as large as the largest: Uxide's `Layers`. */
-internal class LayersView(context: Context) : FrameLayout(context) {
-    var fills = false
-        private set
-
-    /** For a container that can be dragged. */
-    var drag: Dragging? = null
-
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-        drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val isDragged = drag?.touched(event) == true
-        // A tap still belongs to a container that can be tapped too.
-        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged
-    }
-
-    fun addLayer(child: View) {
-        val note = Bridge.note(child)
-        addView(child, LayoutParams(note.width ?: MATCH_PARENT, note.height ?: MATCH_PARENT))
-        refit()
-    }
-
-    fun refit() {
-        val now = (0 until childCount).any { Bridge.fills(getChildAt(it)) }
-        if (now == fills) return
-        fills = now
-        when (val above = parent) {
-            is BoxView -> above.refit()
-            is LayersView -> above.refit()
-            is FrameLayout -> layoutParams = LayoutParams(MATCH_PARENT, if (fills) MATCH_PARENT else WRAP_CONTENT)
-        }
     }
 }
 
@@ -1348,7 +1028,7 @@ internal class StackView(context: Context, private val title: String, private va
     private class Screen(val view: View, val bar: TextView?, val back: TextView?, val id: Long)
 
     private val screens = ArrayList<Screen>()
-    val rootContent = BoxView(context, false)
+    val rootContent = BoxView(context, Kind.COLUMN)
 
     init {
         addScreen(rootContent, title, 0L, false)
@@ -1380,7 +1060,7 @@ internal class StackView(context: Context, private val title: String, private va
             column.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         val body = FrameLayout(context)
-        body.addView(content, LayoutParams(MATCH_PARENT, if (Bridge.fills(content)) MATCH_PARENT else WRAP_CONTENT))
+        body.addView(Bridge.column(content), LayoutParams(MATCH_PARENT, MATCH_PARENT))
         column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         addView(column, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         screens.add(Screen(column, bar, back, id))
@@ -1425,7 +1105,7 @@ internal class StackView(context: Context, private val title: String, private va
 
 /** One tab's page and what its button shows: Uxide's `Tab`. */
 internal class TabPage(context: Context, val title: String) : FrameLayout(context) {
-    val content = BoxView(context, false)
+    val content = BoxView(context, Kind.COLUMN)
     var stack: StackView? = null
     val icon = IconView(context)
     val badge = TextView(context)

@@ -866,8 +866,11 @@ fn apply_frame(view: &View, frame: &Frame) {
     if frame.grow > 0.0 {
         set(view, "grow", None, frame.grow);
     }
-    if let Some(width) = frame.width {
-        set(view, "width", None, width);
+    let widths = [("width", frame.width), ("minWidth", frame.min_width), ("maxWidth", frame.max_width)];
+    for (name, width) in widths {
+        if let Some(width) = width {
+            set(view, name, None, width);
+        }
     }
     if let Some(height) = frame.height {
         set(view, "height", None, height);

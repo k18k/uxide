@@ -10,6 +10,7 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 |---|---|---|
 | `grow` | Share of the space left in the parent; 0 keeps the natural size | |
 | `width`, `height` | Points | |
+| `min_width`, `max_width` | Points; between them the content decides | |
 | `opacity` | 0 to 1 | yes |
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |

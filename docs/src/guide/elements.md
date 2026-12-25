@@ -35,7 +35,8 @@ fn Contact() -> impl IntoView {
 
 - `padding` is the space inside, `gap` the space between children. There are no margins. For single sides there are `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start` and `padding_end`.
 - `align` places children across the direction of the container, `justify` along it.
-- In a row, a child is as wide as its content. `grow: 1` makes it take the space that is left.
+- In a row, a child is as wide as its content. `grow: 1` makes it take the space that is left. When there is too little space, the longest texts go on in another line first, and short ones stay whole.
+- `max_width: 280` keeps an element from getting wider: a text in it wraps there, and a short one stays narrow. With `align: Align::End` around it, that is a message bubble. There is `min_width` too.
 - Sizes are in points.
 
 ## Buttons

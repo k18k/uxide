@@ -12,6 +12,7 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 |---|---|
 | `crates/uxide/src/view.rs` | The elements and their properties |
 | `crates/uxide/src/{ios,android,web,headless}.rs` | One backend per platform; `headless` is for tests |
+| `crates/uxide/src/layout.rs` | Where children of a container go, used on iOS. `BoxView.kt` and the styles in `web.rs` follow the same rules |
 | `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |
 | `crates/uxide/src/{reactive,context,query,tasks,theme}.rs` | Signals and effects, context, server data, async code, theme |
 | `crates/uxide/src/lib.rs` | Public exports, the prelude and the framework's tests |

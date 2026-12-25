@@ -80,6 +80,13 @@ body { background: var(--background); color: var(--text);
 /* Scrolling parts take the height that is left, and so does every column
    around them; columns of plain content keep their natural height. */
 .uxide-fill, .uxide-col:has(.uxide-fill), .uxide-row:has(.uxide-fill) { flex: 1 1 0; min-height: 0; }
+/* A size that is given wins over filling and growing. */
+:is(.uxide-row, .uxide-row > .uxide-region, .uxide-row > .uxide-region > .uxide-region) > .uxide-wide-fixed,
+:is(.uxide-col, .uxide-col > .uxide-region, .uxide-col > .uxide-region > .uxide-region) > .uxide-high-fixed {
+  flex: 0 0 auto !important; }
+/* A text gives way in a row the more, the longer it is, but not within a word. */
+:is(.uxide-row, .uxide-row > .uxide-region, .uxide-row > .uxide-region > .uxide-region) > .uxide-text {
+  min-width: auto; max-width: 100%; overflow-wrap: break-word; flex-shrink: var(--uxide-length, 1); }
 .uxide-scroll { overflow-y: auto; }
 .uxide-region { display: contents; }
 /* Layers share one cell; only what can be tapped or scrolled takes touches. */
@@ -724,11 +731,16 @@ fn apply_frame(element: &HtmlElement, frame: &Frame) {
     }
     if let Some(width) = frame.width {
         style(element, "width", &pixels(width));
-        style(element, "flex-shrink", "0");
+        let _ = element.class_list().add_1("uxide-wide-fixed");
     }
     if let Some(height) = frame.height {
         style(element, "height", &pixels(height));
-        style(element, "flex-shrink", "0");
+        let _ = element.class_list().add_1("uxide-high-fixed");
+    }
+    for (name, width) in [("min-width", frame.min_width), ("max-width", frame.max_width)] {
+        if let Some(width) = width {
+            style(element, name, &pixels(width));
+        }
     }
     if let Some(opacity) = &frame.opacity {
         let target = element.clone();
@@ -2133,7 +2145,11 @@ fn build_element(node: &Node) -> HtmlElement {
                 color.bind(move |color| style(&target, "color", &css_color(color)));
             }
             let target = native.clone();
-            text.content.bind(move |content| target.set_text_content(Some(&content)));
+            text.content.bind(move |content| {
+                target.set_text_content(Some(&content));
+                let length = content.chars().count() as f64;
+                style(&target, "--uxide-length", &(length * length).max(1.0).to_string());
+            });
             native
         }
         Node::Button(button) => {

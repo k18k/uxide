@@ -54,6 +54,8 @@ mod icon;
 pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
+#[cfg(any(target_os = "ios", test))]
+mod layout;
 pub mod module;
 mod network;
 mod platform;
@@ -89,7 +91,7 @@ pub use query::{
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use router::{Route, RouteValue, address, go, routes};
-pub use tasks::{answer, background, sleep, spawn};
+pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
@@ -120,11 +122,11 @@ pub mod prelude {
         QueryOptions, Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack,
         Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, background,
         batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic,
-        http, icons, invalidate, locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file,
-        pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options,
-        query_with, replace, routes, save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet,
-        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
-        wide, window_size,
+        http, icons, invalidate, locale, main_thread, memo, mutation, native_module, open_inspector, open_url,
+        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
+        query_data, query_options, query_with, replace, routes, save_file, set_query_data, set_theme, set_theme_mode,
+        share, share_file, sheet, signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode,
+        try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -1951,6 +1953,50 @@ mod tests {
         assert_eq!(app.texts(), ["waiting"]);
         app.advance(0);
         assert_eq!(app.texts(), ["done"]);
+    }
+
+    #[test]
+    fn async_code_runs_inside_the_runtime_of_the_app() {
+        thread_local!(static INSIDE: Cell<bool> = const { Cell::new(false) });
+        struct Own;
+        impl crate::Runtime for Own {
+            fn enter(&self, run: &mut dyn FnMut()) {
+                INSIDE.set(true);
+                run();
+                INSIDE.set(false);
+            }
+        }
+        crate::set_runtime(Own);
+        let app = Headless::mount(|| {
+            let seen = signal(Vec::new());
+            spawn(async move {
+                seen.update(|seen| seen.push(INSIDE.get()));
+                sleep(5).await;
+                seen.update(|seen| seen.push(INSIDE.get()));
+            });
+            ux! { Text { text: move || format!("{:?}", seen.get()) } }
+        });
+        app.advance(5);
+        assert_eq!(app.texts(), ["[true, true]"]);
+        assert!(!INSIDE.get());
+    }
+
+    #[test]
+    fn work_from_other_threads_reaches_the_main_thread_in_order() {
+        let app = Headless::mount(|| {
+            let log = signal(String::new());
+            let ui = main_thread();
+            std::thread::spawn(move || {
+                for letter in ["a", "b", "c"] {
+                    ui.run(move || log.update(|log| log.push_str(letter)));
+                }
+            })
+            .join()
+            .unwrap();
+            ux! { Text { "{log}" } }
+        });
+        app.advance(0);
+        assert_eq!(app.texts(), ["abc"]);
     }
 
     #[test]

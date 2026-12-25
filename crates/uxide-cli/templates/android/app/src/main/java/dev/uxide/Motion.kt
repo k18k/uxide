@@ -57,13 +57,18 @@ internal object Motion {
     private fun showOutside(box: BoxView, time: Long) {
         val around = generateSequence(box.parent as? ViewGroup) { it.parent as? ViewGroup }
             .takeWhile { it !is ScrollView && it !is AbsListView && !it.clipToOutline }
-            .filter { it.clipChildren && it.clipToPadding }.toList()
-        fun clip(isOn: Boolean) = around.forEach {
-            it.clipChildren = isOn
-            it.clipToPadding = isOn
+            .map { Triple(it, it.clipChildren, it.clipToPadding) }
+            .filter { (_, children, padding) -> children || padding }.toList()
+        for ((view) in around) {
+            view.clipChildren = false
+            view.clipToPadding = false
         }
-        clip(false)
-        box.postDelayed({ clip(true) }, time)
+        box.postDelayed({
+            for ((view, children, padding) in around) {
+                view.clipChildren = children
+                view.clipToPadding = padding
+            }
+        }, time)
     }
 
     private fun glide(places: Places, time: Long) {

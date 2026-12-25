@@ -82,7 +82,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
@@ -287,7 +287,7 @@ Changing the layout rebuilds what is inside the `if`, so create shared state abo
 
 ## Data from a server
 
-Use `query` to read and `mutation` to write. Do not add `tokio` or `reqwest`: requests and timers can be awaited without them (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
+Use `query` to read and `mutation` to write. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -370,7 +370,7 @@ fn Remove(id: u32) -> impl IntoView {
 }
 ```
 
-In tests, `answer_dialog`, `respond` and `advance` let the code go on.
+In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other threads change signals through `let ui = main_thread(); ui.run(move || …)`. If an SDK needs tokio, implement `uxide::Runtime` for it and call `uxide::set_runtime` before `launch`.
 
 ## Device and storage
 
@@ -383,7 +383,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
 - `app_active()` is reactive: false in the background.
-- Do not use `std::thread`, `std::fs` or `std::time::Instant`: they do not work on the web. For time use `after` and `every`.
+- `std::thread`, `std::fs` and `std::time::Instant` do not work on the web: use `background`, `storage` and `now()`. For time use `after` and `every`.
 
 ## Looks
 

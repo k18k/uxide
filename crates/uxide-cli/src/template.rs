@@ -70,6 +70,7 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/main/res/values/themes.xml"),
     file!("android", "app/src/main/res/drawable/uxide_notification.xml"),
     file!("android", "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"),
+    file!("android", "app/src/main/java/dev/uxide/BoxView.kt"),
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
     file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
     file!("android", "app/src/main/java/dev/uxide/Device.kt"),

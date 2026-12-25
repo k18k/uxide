@@ -506,6 +506,8 @@ pub struct Frame {
     pub grow: f64,
     pub width: Option<f64>,
     pub height: Option<f64>,
+    pub min_width: Option<f64>,
+    pub max_width: Option<f64>,
     /// 0 is invisible, 1 is solid.
     pub opacity: Option<Prop<f64>>,
     /// Moves the element from its place without moving its neighbours.
@@ -598,6 +600,18 @@ macro_rules! frame_methods {
 
         pub fn width(mut self, points: impl Into<f64>) -> Self {
             self.frame.width = Some(points.into());
+            self
+        }
+
+        /// The element is as wide as its content, but never wider than this:
+        /// a text in it goes on in another line.
+        pub fn max_width(mut self, points: impl Into<f64>) -> Self {
+            self.frame.max_width = Some(points.into());
+            self
+        }
+
+        pub fn min_width(mut self, points: impl Into<f64>) -> Self {
+            self.frame.min_width = Some(points.into());
             self
         }
 

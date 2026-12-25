@@ -118,6 +118,65 @@ async fn find(words: Signal<Vec<String>>, text: String, found: Signal<usize>) {
 
 A browser gives an app only one thread. There the screen is drawn once more and then waits until the computation is done.
 
-## Crates with async code
+## Your own runtime
 
-Futures that only need to be woken work here, from any thread. Crates that bring their own runtime, such as `tokio` or `reqwest`, do not: use `Request` and `sleep`.
+Uxide needs no runtime, but it does not stand in the way of one. Futures from any crate can be awaited, and may be woken from any thread. Some crates also want to run *inside* their runtime: `reqwest`, `tokio::time` and most SDKs want tokio. Tell Uxide about it once:
+
+```rust,ignore
+struct Tokio(tokio::runtime::Runtime);
+
+impl uxide::Runtime for Tokio {
+    /// Every task of the app goes on in here.
+    fn enter(&self, run: &mut dyn FnMut()) {
+        let _inside = self.0.enter();
+        run();
+    }
+
+    /// `background` uses tokio's threads. Leave this out to keep Uxide's own.
+    fn background(&self, work: Box<dyn FnOnce() + Send>) {
+        self.0.spawn_blocking(work);
+    }
+}
+
+#[uxide::main]
+fn main() {
+    uxide::set_runtime(Tokio(tokio::runtime::Runtime::new().unwrap()));
+    uxide::launch(App);
+}
+```
+
+From then on, async handlers and `spawn` can use both worlds:
+
+```rust,ignore
+on_click: async move || {
+    let page = reqwest::get("https://example.com").await;
+    let rooms = tokio::spawn(client.rooms()).await;
+    …
+}
+```
+
+The code itself stays on the main thread, because signals live there. What should run elsewhere goes into `tokio::spawn` or `background`. In a browser there is no tokio runtime with threads: there, crates use the browser's own, and `spawn` runs their futures.
+
+## Back to the main thread
+
+An SDK with threads of its own can hand values over at any time. `main_thread()` gives a handle that goes to any thread:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Messages() -> impl IntoView {
+    let messages = signal(Vec::<String>::new());
+    let ui = main_thread();
+    std::thread::spawn(move || {
+        // …wait for a message…
+        let message = "Hello".to_string();
+        ui.run(move || messages.update(|messages| messages.push(message)));
+    });
+    ux! { View { for message in messages.get() { Text { "{message}" } } } }
+}
+# let app = uxide::headless::Headless::mount(Messages);
+# while app.texts().is_empty() { std::thread::yield_now(); app.advance(1); }
+```
+
+No timer has to look for news. In a test, `app.advance(0)` delivers what has arrived.
