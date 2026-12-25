@@ -13,17 +13,19 @@ use crate::platform::{HttpDone, Request, guard, platform};
 /// A small safe for secrets, such as the key a server gave the user: the
 /// Keychain on iOS, an encrypted file with its key in the Keystore on Android.
 ///
-/// A browser has nothing like it, so an app that is also for the web says
-/// what to do there. Best is a cookie the page cannot read (`HttpOnly`).
+/// In a browser they are encrypted with a key that cannot be read out. Files
+/// taken from the computer are useless then, but a foreign script in the page
+/// could still ask for them. A cookie the page cannot read (`HttpOnly`) is
+/// safer, if you have a server of your own.
 ///
 /// ```
 /// use uxide::prelude::*;
 ///
 /// fn sign_in_again(token: Signal<Option<String>>) {
-///     Secrets::get("token").or(|| storage::get("token")).then(move |saved| token.set(saved));
+///     Secrets::get("token").then(move |saved| token.set(saved));
 /// }
 /// ```
-#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets")]
+#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets", web = "UxideSecrets")]
 pub trait Secrets {
     fn get(key: String) -> Option<String>;
     fn set(key: String, value: String);

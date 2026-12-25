@@ -376,14 +376,15 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 `storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `locale`, `after(ms, …)`, `every(ms, …)`.
 
-- `storage` is not encrypted. Tokens go into `Secrets::set(key, value)`, `Secrets::get(key)`; the web has none, so add a fallback: `Secrets::get("token").or(|| None).then(move |token| …)`.
+- `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
+- `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
 - `app_active()` is reactive: false in the background.
-- `std::thread`, `std::fs` and `std::time::Instant` do not work on the web: use `background`, `storage` and `now()`. For time use `after` and `every`.
+- `std::thread`, `std::fs` and `std::time::Instant` do not work on the web: use `background`, `storage` and `now()`. On phones, use `std::fs` only under `data_dir()` or `cache_dir()`. For time use `after` and `every`.
 
 ## Looks
 

@@ -25,6 +25,7 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -42,7 +43,9 @@ use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::platform::{
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
+};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
@@ -787,6 +790,10 @@ impl Platform for Android {
             ],
             nothing,
         );
+    }
+
+    fn folder(&self, kind: Folder) -> Option<PathBuf> {
+        ask(if kind == Folder::Data { "dataFolder" } else { "cacheFolder" }, None).map(PathBuf::from)
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {

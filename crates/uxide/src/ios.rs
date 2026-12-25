@@ -25,6 +25,7 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::ffi::c_void;
+use std::path::PathBuf;
 use std::ptr::{NonNull, null_mut};
 use std::rc::Rc;
 
@@ -79,7 +80,9 @@ use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform};
+use crate::platform::{
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
+};
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal, untrack};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
@@ -1109,6 +1112,14 @@ impl Platform for Ios {
         // SAFETY: `handler` is a valid block with the signature the session expects.
         let task = unsafe { NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler) };
         task.resume();
+    }
+
+    fn folder(&self, kind: Folder) -> Option<PathBuf> {
+        let place = match kind {
+            Folder::Data => "Library/Application Support",
+            Folder::Cache => "Library/Caches",
+        };
+        Some(PathBuf::from(NSHomeDirectory().to_string()).join(place))
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {

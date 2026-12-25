@@ -6,6 +6,7 @@
 
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Once;
 
@@ -122,6 +123,45 @@ pub type HttpDone = Box<dyn FnOnce(Result<Response, String>)>;
 /// Builds the screen to show; runs once.
 pub type BuildScreen = Box<dyn FnOnce() -> Node>;
 
+/// Which folder [`Platform::folder`] is asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Folder {
+    Data,
+    Cache,
+}
+
+/// The folder where the app may keep files of its own with `std::fs`, for
+/// crates that ask for one: a database, a downloaded model, a log. It exists,
+/// is part of the phone's backup and goes away with the app.
+///
+/// `None` on the web, where there are no files: use `storage` there.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # let app = uxide::headless::Headless::mount(|| "");
+/// if let Some(folder) = data_dir() {
+///     std::fs::write(folder.join("notes.txt"), "Buy bread")?;
+/// }
+/// # Ok::<(), std::io::Error>(())
+/// ```
+pub fn data_dir() -> Option<PathBuf> {
+    made(Folder::Data)
+}
+
+/// Like [`data_dir`], for files the app can load or make again. The system may
+/// delete them when space is short, and does not back them up.
+pub fn cache_dir() -> Option<PathBuf> {
+    made(Folder::Cache)
+}
+
+fn made(kind: Folder) -> Option<PathBuf> {
+    let folder = platform().folder(kind)?;
+    // On iOS the first one does not exist in a new app.
+    std::fs::create_dir_all(&folder).ok()?;
+    Some(folder)
+}
+
 /// The services a backend provides.
 pub trait Platform {
     /// Closes the keyboard, whichever field has it.
@@ -161,6 +201,11 @@ pub trait Platform {
     fn storage_get(&self, key: &str) -> Option<String>;
     /// Stores `value` under `key`, or removes the key when `None`.
     fn storage_set(&self, key: &str, value: Option<&str>);
+    /// The folder for the app's own files, or for files it can load again.
+    /// `None` where there are no files.
+    fn folder(&self, _kind: Folder) -> Option<PathBuf> {
+        None
+    }
     /// The local date and time, `2026-12-25T10:05`, of a moment in
     /// milliseconds since 1970, or of now.
     fn local_time(&self, at: Option<f64>) -> String;

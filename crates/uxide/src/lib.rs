@@ -87,9 +87,9 @@ pub use inspect::open_inspector;
 pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use platform::{
-    BuildScreen, Confirmed, Dialog, HttpDone, Load, Platform, Request, Resource, Response, after, alert, confirm,
-    copy_to_clipboard, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http, locale, now, open_url, pop,
-    pop_to_root, push, replace, set_platform, share, sheet, storage,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
+    cache_dir, confirm, copy_to_clipboard, data_dir, dismiss, every, fetch_json, fetch_json_with, guard, haptic, http,
+    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
 pub use query::{
     Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_async, query_data, query_options,
@@ -128,13 +128,14 @@ pub mod prelude {
         Fill, Form, Gradient, Icon, Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
         Notifications, PickedFile, Point, QueryOptions, Request, Resource, ReturnKey, Route, Row, ScrollView, Secrets,
         Separators, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View,
-        Weight, after, alert, answer, app_active, background, batch, component, confirm, copy_to_clipboard, dismiss,
-        effect, element_ref, every, fetch_json, fetch_json_with, focus_handle, go, haptic, header_action,
-        hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo, mutation, native_module,
-        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
-        query, query_async, query_data, query_options, query_with, replace, routes, save_file, scroll_handle,
-        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
-        storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Weight, after, alert, answer, app_active, background, batch, cache_dir, component, confirm, copy_to_clipboard,
+        data_dir, dismiss, effect, element_ref, every, fetch_json, fetch_json_with, focus_handle, go, haptic,
+        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, locale, main_thread, memo, mutation,
+        native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root,
+        provide_context, push, query, query_async, query_data, query_options, query_with, replace, routes, save_file,
+        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
+        socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide,
+        window_size,
     };
 }
 
@@ -2117,6 +2118,19 @@ mod tests {
         assert_eq!(app.title(), None);
         dismiss();
         assert_eq!(app.title().as_deref(), Some("Chats (3)"));
+    }
+
+    #[test]
+    fn every_test_has_folders_of_its_own_that_go_away_with_it() {
+        let app = Headless::mount(|| "");
+        let (data, cache) = (data_dir().unwrap(), cache_dir().unwrap());
+        assert!(data.is_dir() && cache.is_dir() && data != cache);
+        std::fs::write(data.join("a.txt"), "a").unwrap();
+        assert_eq!(data_dir().as_ref(), Some(&data));
+        let other = Headless::mount(|| "");
+        assert_ne!(data_dir().as_ref(), Some(&data));
+        drop((app, other));
+        assert!(!data.exists());
     }
 
     #[test]

@@ -83,23 +83,45 @@ fn Export(report: String) -> impl IntoView {
 
 ## Secrets
 
-`storage` is a plain file. Keep tokens and passwords in `Secrets`: the Keychain on iOS, and on Android a file encrypted with a key from the Keystore.
+`storage` is a plain file. Keep tokens and passwords in `Secrets`.
 
 ```rust
 use uxide::prelude::*;
 
 fn restore_session(token: Signal<Option<String>>) {
-    Secrets::get("token").or(|| None).then(move |saved| token.set(saved));
+    Secrets::get("token").then(move |saved| token.set(saved));
 }
 
 fn sign_out() {
-    Secrets::remove("token").or(|| ()).run();
+    Secrets::remove("token").run();
 }
 # let app = uxide::headless::Headless::mount(|| { restore_session(signal(None)); sign_out(); "" });
 # assert_eq!(app.native_calls().len(), 2);
 ```
 
-A browser has no such place, so an app that is also for the web [says what happens there](modules.md#platforms-without-the-module). The safest is to keep nothing: let the server set an `HttpOnly` cookie.
+| Platform | Where a secret is |
+|---|---|
+| iOS | The Keychain, on this device only |
+| Android | A file, encrypted with a key that never leaves the Keystore |
+| Web | IndexedDB, encrypted with a key that no script can read out |
+
+In a browser this protects against stolen files, but not against a foreign script in your page: that could ask for the secret like your app does. If you have a server of your own, an `HttpOnly` cookie is safer there. Browsers do this only for pages with HTTPS, and on `localhost`.
+
+## A folder for your own files
+
+Some crates keep files themselves and ask for a folder: a database, a downloaded model, a log. `data_dir()` gives them one that exists, is backed up and goes away with the app; `cache_dir()` one the system may empty when space is short.
+
+```rust
+use uxide::prelude::*;
+
+fn open_log() -> Option<std::fs::File> {
+    std::fs::File::create(data_dir()?.join("log.txt")).ok()
+}
+# let app = uxide::headless::Headless::mount(|| "");
+# assert!(open_log().is_some());
+```
+
+Both are `None` on the web, where `std::fs` does not work: use [`storage`](device.md) there. In a test, every app has folders of its own that are deleted at the end.
 
 ## Notifications
 

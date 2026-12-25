@@ -718,6 +718,8 @@ object Bridge {
 
     @JvmStatic
     fun ask(name: String, text: String?): String? = when (name) {
+            "dataFolder" -> activity?.filesDir?.path
+            "cacheFolder" -> activity?.cacheDir?.path
         "storage" -> activity?.getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
         "locale" -> Locale.getDefault().toLanguageTag()
         "localTime" -> java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)

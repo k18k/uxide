@@ -12,14 +12,16 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::rc::{Rc, Weak};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::canvas::{Point, Shape, Size};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
-    BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform, swap_platform,
 };
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
@@ -44,6 +46,8 @@ struct State {
     sheets: RefCell<Vec<Screen>>,
     timers: RefCell<Vec<Timer>>,
     locale: RefCell<String>,
+    /// The app's own folder, which goes away with the test.
+    folder: RefCell<Option<PathBuf>>,
     shared: RefCell<Vec<String>>,
     /// The time, in milliseconds; moved by `advance`.
     clock: Cell<f64>,
@@ -308,6 +312,19 @@ impl Platform for State {
         move_focus(None);
     }
 
+    fn folder(&self, kind: Folder) -> Option<PathBuf> {
+        static LAST: AtomicU64 = AtomicU64::new(0);
+        let own = self
+            .folder
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let number = LAST.fetch_add(1, Ordering::Relaxed);
+                std::env::temp_dir().join(format!("uxide-test-{}-{number}", std::process::id()))
+            })
+            .clone();
+        Some(own.join(if kind == Folder::Data { "data" } else { "cache" }))
+    }
+
     /// A test has no time zone, and its clock starts in 1970.
     fn local_time(&self, at: Option<f64>) -> String {
         crate::dates::utc(at.unwrap_or(self.clock.get()))
@@ -374,6 +391,9 @@ impl Drop for Headless {
         let root = self.state.root.take();
         drop((sheets, pushed, root));
         drop(swap_platform(current));
+        if let Some(folder) = self.state.folder.take() {
+            let _ = std::fs::remove_dir_all(folder);
+        }
     }
 }
 

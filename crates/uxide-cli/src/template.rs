@@ -169,6 +169,7 @@ pub mod modules {
         "files.js",
         "photos.js",
         "picking.js",
+        "secrets.js",
         "sockets.js",
         "transfers.js",
     );
