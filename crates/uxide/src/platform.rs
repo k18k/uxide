@@ -215,6 +215,16 @@ pub(crate) fn swap_platform(platform: Option<Rc<dyn Platform>>) -> Option<Rc<dyn
     PLATFORM.replace(platform)
 }
 
+/// What the last panic on this thread said, with its place in the code.
+pub(crate) fn take_panic_message() -> Option<String> {
+    LAST_PANIC.take()
+}
+
+/// The backend, unless there is none yet or the app is about to end.
+pub(crate) fn try_platform() -> Option<Rc<dyn Platform>> {
+    PLATFORM.try_with(|platform| platform.try_borrow().ok()?.clone()).ok()?
+}
+
 pub(crate) fn platform() -> Rc<dyn Platform> {
     PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }

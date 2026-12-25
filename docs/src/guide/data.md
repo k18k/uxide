@@ -1,6 +1,6 @@
 # Data from a server
 
-Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate.
+Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md).
 
 ## Reading
 

@@ -17,6 +17,7 @@
 - [Screens](guide/navigation.md)
 - [Phones and computers](guide/wide.md)
 - [Data from a server](guide/data.md)
+- [Async code](guide/async.md)
 - [Live connections and large files](guide/network.md)
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)

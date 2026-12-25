@@ -287,7 +287,7 @@ Changing the layout rebuilds what is inside the `if`, so create shared state abo
 
 ## Data from a server
 
-Use `query` to read and `mutation` to write. There is no async runtime: do not add `tokio`, `reqwest` or `async` code. Add `serde` with the `derive` feature; it is not in the prelude.
+Use `query` to read and `mutation` to write. Do not add `tokio` or `reqwest`: requests and timers can be awaited without them (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -336,10 +336,41 @@ app.respond("https://example.com/todos", Ok((200, r#"[{"title": "Bread"}]"#)));
 assert_eq!(app.texts(), ["Bread"]);
 ```
 
+- `query_async(|| key, QueryOptions::new(), async || { … Ok(value) })` caches the result of several requests.
 - Queries with the same key share one request and one cached answer. Include what the request depends on in the key: `format!("todo/{id}")`.
 - `query_options` adds `stale_time`, `refetch_every` and `retries`.
 - `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
 - `http::set_base_url` and `http::set_header` apply to every request.
+
+## Async code
+
+Handlers in `ux!` can be async; elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, and `answer(|done| pick_photo(done))` for anything with a callback.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Remove(id: u32) -> impl IntoView {
+    let error = signal(String::new());
+    ux! {
+        View {
+            Button {
+                on_click: async move || {
+                    if Dialog::new("Remove it?").action("Remove").await
+                        && let Err(message) = Request::delete(format!("https://example.com/{id}")).await
+                    {
+                        error.set(message);
+                    }
+                },
+                "Remove"
+            }
+            Text { "{error}" }
+        }
+    }
+}
+```
+
+In tests, `answer_dialog`, `respond` and `advance` let the code go on.
 
 ## Device and storage
 

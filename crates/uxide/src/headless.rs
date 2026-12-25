@@ -440,6 +440,8 @@ impl Headless {
                     *delay -= left;
                 }
                 self.state.clock.set(self.state.clock.get() + f64::from(left));
+                self.activate();
+                crate::tasks::run_ready();
                 return;
             };
             self.state.clock.set(self.state.clock.get() + f64::from(next));
@@ -495,6 +497,8 @@ impl Headless {
     fn fire(&self, handler: impl FnOnce()) {
         self.activate();
         guard(handler);
+        // Code that another thread woke in the meantime.
+        crate::tasks::run_ready();
     }
 
     /// The current content of every text on the visible screen, in order.
@@ -1026,8 +1030,14 @@ impl Headless {
             return false;
         }
         let (_, confirmed) = self.state.dialogs.borrow_mut().remove(0);
-        if confirm && let Some(confirmed) = confirmed {
-            self.fire(confirmed);
+        match confirmed {
+            Some(confirmed) if confirm => self.fire(confirmed),
+            // Code that awaits the answer goes on without one.
+            closed => {
+                self.activate();
+                drop(closed);
+                crate::tasks::wake_let_down();
+            }
         }
         true
     }

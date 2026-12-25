@@ -87,6 +87,13 @@ object Bridge {
     @JvmStatic external fun nativeTextScale(scale: Double)
     @JvmStatic external fun nativeLink(link: String)
     @JvmStatic external fun nativeActive(active: Boolean)
+    @JvmStatic external fun nativeWake()
+
+    /** Rust calls this from any thread. */
+    @JvmStatic
+    fun wake() {
+        main.post { nativeWake() }
+    }
 
     // --- Called by the activity ----------------------------------------
 
@@ -616,6 +623,8 @@ object Bridge {
                 } else {
                     builder.setPositiveButton(action, null)
                 }
+                // After the action nobody listens any more.
+                if (number != 0.0) builder.setOnDismissListener { nativeEvent(number.toLong(), null, 1.0) }
                 val dialog = builder.show()
                 // The theme writes them in capitals, which is wrong in some languages.
                 for (which in listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) dialog.getButton(which)?.isAllCaps = false

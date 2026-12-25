@@ -736,6 +736,11 @@ fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> 
 
 /// Runs the root component once and returns the controller that shows it.
 pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
+    crate::tasks::set_call_home(|| {
+        let go_on = RcBlock::new(crate::tasks::run_ready);
+        // SAFETY: the block captures nothing, so any thread may run it.
+        unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&go_on) };
+    });
     set_platform(Rc::new(Ios { mtm }));
     // The first guess; `SizeView` corrects it when the app has only a part of
     // the screen.

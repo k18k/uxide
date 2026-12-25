@@ -231,6 +231,7 @@ pub mod hot {
     pub fn begin() {
         // Cached query answers are values of the app's types: see there.
         crate::query::forget_for_new_code();
+        crate::tasks::forget_for_new_code();
         RUNTIME.with_borrow_mut(|runtime| {
             let kept = runtime
                 .signals

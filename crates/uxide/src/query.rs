@@ -47,6 +47,9 @@ use crate::reactive::{Signal, effect, global_signal, signal};
 type User = (Signal<()>, Rc<dyn Fn()>);
 /// Turns a mutation's input into the request to send.
 type BuildRequest<I> = Rc<dyn Fn(&I) -> Request>;
+/// Gets a value and hands it over.
+type Source<T> = Rc<dyn Fn(Done<T>)>;
+type Done<T> = Box<dyn FnOnce(Result<T, String>)>;
 
 /// What is known about one key.
 struct Entry {
@@ -131,22 +134,22 @@ impl QueryOptions {
     }
 }
 
-/// Sends the request for `key` unless one is already on its way.
-fn fetch<T: DeserializeOwned + 'static>(key: &str, request: Rc<dyn Fn() -> Request>, retries: u32) {
+/// Asks the source for `key` unless one is already on its way.
+fn fetch<T: 'static>(key: &str, source: Source<T>, retries: u32) {
     if with_entry(key, |entry| std::mem::replace(&mut entry.fetching, true)) {
         return;
     }
     bump(key);
-    attempt::<T>(key.to_string(), request, retries, 1);
+    attempt(key.to_string(), source, retries, 1);
 }
 
 /// One try at fetching `key`; on failure, another after a growing pause
 /// while tries are left.
-fn attempt<T: DeserializeOwned + 'static>(key: String, request: Rc<dyn Fn() -> Request>, left: u32, number: u32) {
-    let build = request.clone();
-    build().send_json::<T>(move |result| {
+fn attempt<T: 'static>(key: String, source: Source<T>, left: u32, number: u32) {
+    let ask = source.clone();
+    ask(Box::new(move |result| {
         if result.is_err() && left > 0 {
-            after(1000 * number, move || attempt::<T>(key, request, left - 1, number + 1));
+            after(1000 * number, move || attempt(key, source, left - 1, number + 1));
             return;
         }
         let arrived = now();
@@ -162,7 +165,7 @@ fn attempt<T: DeserializeOwned + 'static>(key: String, request: Rc<dyn Fn() -> R
             }
         });
         bump(&key);
-    });
+    }));
 }
 
 /// Replaces the cached answer for `key` and updates every query showing it,
@@ -267,15 +270,83 @@ pub fn query_with<T: DeserializeOwned + 'static>(
     options: QueryOptions,
     request: impl Fn() -> Request + 'static,
 ) -> Query<T> {
+    start(key, options, Rc::new(move |done| request().send_json(done)))
+}
+
+/// Like [`query_with`], with async code in place of a single request: several
+/// requests, a database, or a computation in the [`background`](crate::background).
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Total() -> impl IntoView {
+///     let total = query_async(|| "total".to_string(), QueryOptions::new(), async || {
+///         let paid = Request::get("https://example.com/paid").fetch::<u32>();
+///         let open = Request::get("https://example.com/open").fetch::<u32>();
+///         Ok(paid.await? + open.await?)
+///     });
+///     ux! {
+///         Text {
+///             text: move || match total.get() {
+///                 Load::Ready(total) => total.to_string(),
+///                 Load::Failed(error) => error,
+///                 Load::Loading => "…".to_string(),
+///             }
+///         }
+///     }
+/// }
+///
+/// let app = uxide::headless::Headless::mount(Total);
+/// app.respond("https://example.com/open", Ok((200, "2")));
+/// app.respond("https://example.com/paid", Ok((200, "40")));
+/// assert_eq!(app.texts(), ["42"]);
+/// ```
+#[track_caller]
+pub fn query_async<T: 'static>(
+    key: impl Fn() -> String + 'static,
+    options: QueryOptions,
+    load: impl AsyncFn() -> Result<T, String> + 'static,
+) -> Query<T> {
+    let load = Rc::new(load);
+    let source = move |done: Done<T>| {
+        // Says so if the code ends without a result, after a panic.
+        let mut done = Unless(Some(done));
+        let load = load.clone();
+        // No screen owns it: others may wait for the same key.
+        crate::tasks::start(async move {
+            let result = load().await;
+            if let Some(done) = done.0.take() {
+                done(result);
+            }
+        });
+    };
+    start(key, options, Rc::new(source))
+}
+
+/// Reports an error when it is dropped with the callback still in it.
+struct Unless<T: 'static>(Option<Done<T>>);
+
+impl<T: 'static> Drop for Unless<T> {
+    fn drop(&mut self) {
+        if let Some(done) = self.0.take()
+            && crate::platform::try_platform().is_some()
+        {
+            after(0, move || done(Err("Loading ended without a result".to_string())));
+        }
+    }
+}
+
+#[track_caller]
+fn start<T: 'static>(key: impl Fn() -> String + 'static, options: QueryOptions, source: Source<T>) -> Query<T> {
     let current = signal(String::new());
     // Dies with the screen, which is how the cache knows this query is gone.
     let on_screen = signal(());
-    let request: Rc<dyn Fn() -> Request> = Rc::new(request);
     effect(move || {
         let key = key();
         let refetch: Rc<dyn Fn()> = {
-            let (key, request) = (key.clone(), request.clone());
-            Rc::new(move || fetch::<T>(&key, request.clone(), options.retries))
+            let (key, source) = (key.clone(), source.clone());
+            Rc::new(move || fetch(&key, source.clone(), options.retries))
         };
         let fresh = with_entry(&key, |entry| {
             entry.users.push((on_screen, refetch.clone()));

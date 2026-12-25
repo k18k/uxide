@@ -1,0 +1,499 @@
+//! Async code: `spawn`, and what can be awaited in it.
+//!
+//! ```
+//! use uxide::prelude::*;
+//!
+//! #[component]
+//! fn Save(name: Signal<String>) -> impl IntoView {
+//!     let status = signal(String::new());
+//!     ux! {
+//!         View {
+//!             Button {
+//!                 on_click: async move || {
+//!                     status.set("Saving".to_string());
+//!                     match Request::post("https://example.com/names").json(&name.get()).await {
+//!                         Ok(_) => status.set("Saved".to_string()),
+//!                         Err(error) => status.set(error),
+//!                     }
+//!                 },
+//!                 "Save"
+//!             }
+//!             Text { "{status}" }
+//!         }
+//!     }
+//! }
+//!
+//! let app = uxide::headless::Headless::mount(|| ux! { Save { name: signal("Ada".to_string()) } });
+//! app.click("Save");
+//! assert_eq!(app.texts(), ["Saving"]);
+//! app.respond("https://example.com/names", Ok((200, "")));
+//! assert_eq!(app.texts(), ["Saved"]);
+//! ```
+//!
+//! Everything runs on the thread of the user interface, between two events,
+//! so signals can be used as anywhere else. There is no runtime to start:
+//! timers, requests and native calls wake the code that waits for them.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::task::{Context as Polling, Poll, Wake, Waker};
+use std::thread::ThreadId;
+
+use serde::de::DeserializeOwned;
+
+use crate::context::Context;
+use crate::module::{Call, WorksHere};
+use crate::platform::{Dialog, Request, Response, after, guard, take_panic_message, try_platform};
+use crate::reactive::{on_cleanup, untrack};
+
+type Work = Pin<Box<dyn Future<Output = ()>>>;
+
+struct Task {
+    /// Taken out while it runs.
+    work: Option<Work>,
+    context: Context,
+}
+
+/// The tasks that can go on. Wakers may come from any thread.
+struct Queue {
+    woken: Mutex<Vec<u64>>,
+    home: ThreadId,
+}
+
+thread_local! {
+    static TASKS: RefCell<HashMap<u64, Task>> = RefCell::default();
+    static NEXT_ID: Cell<u64> = const { Cell::new(0) };
+    static QUEUE: Arc<Queue> =
+        Arc::new(Queue { woken: Mutex::default(), home: std::thread::current().id() });
+    static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// Set by a future that will never have a value.
+    static ENDED: Cell<bool> = const { Cell::new(false) };
+    /// What waits for values that nobody will send any more.
+    static LET_DOWN: RefCell<Vec<Waker>> = RefCell::default();
+}
+
+/// How another thread makes the main thread call [`run_ready`].
+static CALL_HOME: OnceLock<fn()> = OnceLock::new();
+
+/// For backends with threads: `call` runs on any thread, and lets the main
+/// thread call [`run_ready`].
+pub fn set_call_home(call: fn()) {
+    let _ = CALL_HOME.set(call);
+}
+
+struct TaskWaker {
+    id: u64,
+    queue: Arc<Queue>,
+}
+
+impl Wake for TaskWaker {
+    fn wake(self: Arc<Self>) {
+        self.queue.woken.lock().unwrap_or_else(PoisonError::into_inner).push(self.id);
+        if std::thread::current().id() == self.queue.home {
+            run_ready();
+        } else if let Some(call) = CALL_HOME.get() {
+            call();
+        }
+    }
+}
+
+/// Goes on with every task that was woken. Does nothing when called by one.
+pub fn run_ready() {
+    /// Rounds before the screen gets its turn, for tasks that wake themselves.
+    const ROUNDS: usize = 100;
+    if RUNNING.replace(true) {
+        return;
+    }
+    let queue = QUEUE.with(Arc::clone);
+    let take = || std::mem::take(&mut *queue.woken.lock().unwrap_or_else(PoisonError::into_inner));
+    for _ in 0..ROUNDS {
+        let woken = take();
+        if woken.is_empty() {
+            break;
+        }
+        woken.into_iter().for_each(go_on);
+    }
+    RUNNING.set(false);
+    if !queue.woken.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+        && let Some(platform) = try_platform()
+    {
+        platform.timeout(0, Box::new(run_ready));
+    }
+}
+
+fn go_on(id: u64) {
+    let work = TASKS.with_borrow_mut(|tasks| {
+        let task = tasks.get_mut(&id)?;
+        Some((task.work.take()?, task.context.clone()))
+    });
+    let Some((mut work, context)) = work else {
+        return; // Done or stopped.
+    };
+    let waker = Waker::from(Arc::new(TaskWaker { id, queue: QUEUE.with(Arc::clone) }));
+    let mut waits = false;
+    ENDED.set(false);
+    // A panic shows its message and ends the task.
+    guard(|| {
+        let mut polling = Polling::from_waker(&waker);
+        waits = context.run(|| untrack(|| work.as_mut().poll(&mut polling))).is_pending();
+    });
+    let goes_on = waits && !ENDED.take();
+    // Dropped after the borrow: what a task holds may stop other tasks.
+    let _ended = TASKS.with_borrow_mut(|tasks| {
+        if goes_on && let Some(task) = tasks.get_mut(&id) {
+            task.work = Some(work);
+            return None;
+        }
+        Some((tasks.remove(&id), work))
+    });
+}
+
+fn stop(id: u64) {
+    let _stopped = TASKS.try_with(|tasks| tasks.borrow_mut().remove(&id));
+}
+
+/// Stops everything before new code is loaded: the tasks are old code.
+pub(crate) fn forget_for_new_code() {
+    let _stopped = TASKS.with_borrow_mut(std::mem::take);
+}
+
+/// Starts a task that no screen owns, and returns its number.
+pub(crate) fn start(work: impl Future<Output = ()> + 'static) -> u64 {
+    let id = NEXT_ID.replace(NEXT_ID.get() + 1);
+    let task = Task { work: Some(Box::pin(work)), context: Context::current() };
+    TASKS.with_borrow_mut(|tasks| tasks.insert(id, task));
+    if RUNNING.get() {
+        // Started by a task: it begins at once all the same.
+        go_on(id);
+    } else {
+        RUNNING.set(true);
+        go_on(id);
+        RUNNING.set(false);
+        run_ready();
+    }
+    id
+}
+
+/// Runs async code, at once up to the first `await` that has to wait.
+///
+/// Started while a screen is being built, it stops when that screen (or `if`
+/// branch) is removed. Started by a handler, it runs to its end, like a
+/// request does. In `ux!` a handler can be async itself:
+/// `on_click: async move || { … }`.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Clock() -> impl IntoView {
+///     let seconds = signal(0);
+///     spawn(async move {
+///         loop {
+///             sleep(1_000).await;
+///             seconds.update(|seconds| *seconds += 1);
+///         }
+///     });
+///     ux! { Text { "{seconds} s" } }
+/// }
+///
+/// let app = uxide::headless::Headless::mount(Clock);
+/// app.advance(3_000);
+/// assert_eq!(app.texts(), ["3 s"]);
+/// ```
+pub fn spawn(work: impl Future<Output = ()> + 'static) {
+    let id = start(work);
+    on_cleanup(move || stop(id));
+}
+
+/// What `ux!` makes of `on_click: async move || { … }`.
+#[doc(hidden)]
+pub fn handler(run: impl AsyncFn() + 'static) -> impl Fn() + 'static {
+    let run = Rc::new(run);
+    move || {
+        let run = run.clone();
+        spawn(async move { run().await });
+    }
+}
+
+/// What `ux!` makes of `on_select: async move |index| { … }`.
+#[doc(hidden)]
+pub fn handler_with<A: 'static>(run: impl AsyncFn(A) + 'static) -> impl Fn(A) + 'static {
+    let run = Rc::new(run);
+    move |argument| {
+        let run = run.clone();
+        spawn(async move { run(argument).await });
+    }
+}
+
+// ---------------------------------------------------------------------------
+// From callbacks to futures
+// ---------------------------------------------------------------------------
+
+struct Slot<T> {
+    value: Option<T>,
+    /// Nobody can send a value any more.
+    closed: bool,
+    waker: Option<Waker>,
+}
+
+struct Sender<T>(Rc<RefCell<Slot<T>>>);
+
+impl<T> Sender<T> {
+    fn send(self, value: T) {
+        let waker = {
+            let mut slot = self.0.borrow_mut();
+            slot.value = Some(value);
+            slot.closed = true;
+            slot.waker.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+}
+
+impl<T> Drop for Sender<T> {
+    fn drop(&mut self) {
+        let waker = {
+            let mut slot = self.0.borrow_mut();
+            slot.closed = true;
+            slot.waker.take()
+        };
+        // Whoever drops this may be in the middle of something, so the task
+        // goes on a little later.
+        if let (Some(waker), Some(platform)) = (waker, try_platform()) {
+            let _ = LET_DOWN.try_with(|waiting| waiting.borrow_mut().push(waker));
+            platform.timeout(0, Box::new(wake_let_down));
+        }
+    }
+}
+
+/// Goes on with the tasks whose question was closed without an answer.
+pub(crate) fn wake_let_down() {
+    let waiting = LET_DOWN.take();
+    waiting.into_iter().for_each(Waker::wake);
+}
+
+/// The value given to a callback, or `None` if it was dropped instead: the
+/// user closed the dialog or chose nothing. Made by [`answer`].
+#[must_use = "an answer arrives with `.await`"]
+pub struct Answer<T>(Rc<RefCell<Slot<T>>>);
+
+impl<T> Future for Answer<T> {
+    type Output = Option<T>;
+
+    fn poll(self: Pin<&mut Self>, polling: &mut Polling<'_>) -> Poll<Option<T>> {
+        let mut slot = self.0.borrow_mut();
+        let value = slot.value.take();
+        if value.is_some() || slot.closed {
+            return Poll::Ready(value);
+        }
+        slot.waker = Some(polling.waker().clone());
+        Poll::Pending
+    }
+}
+
+/// Turns a function that takes a callback into something to await.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// async fn choose(day: Signal<Date>, photo: Signal<Option<PickedFile>>) {
+///     // `None` if the user closes the picker.
+///     if let Some(date) = answer(|done| pick_date(day.get(), done)).await {
+///         day.set(date);
+///     }
+///     photo.set(answer(|done| pick_photo(done)).await);
+/// }
+/// ```
+pub fn answer<T: 'static>(ask: impl FnOnce(Box<dyn FnOnce(T)>)) -> Answer<T> {
+    let slot = Rc::new(RefCell::new(Slot { value: None, closed: false, waker: None }));
+    let sender = Sender(slot.clone());
+    ask(Box::new(move |value| sender.send(value)));
+    Answer(slot)
+}
+
+/// A value that is on its way: the answer of a request or of native code, or
+/// the end of a pause.
+#[must_use = "a reply arrives with `.await`"]
+pub struct Reply<T>(Answer<T>);
+
+impl<T> Future for Reply<T> {
+    type Output = T;
+
+    fn poll(mut self: Pin<&mut Self>, polling: &mut Polling<'_>) -> Poll<T> {
+        match Pin::new(&mut self.0).poll(polling) {
+            Poll::Ready(Some(value)) => Poll::Ready(value),
+            // It never comes, as with `Call::otherwise`: the task ends here.
+            Poll::Ready(None) => {
+                ENDED.set(true);
+                Poll::Pending
+            }
+            Poll::Pending => Poll::Pending,
+        }
+    }
+}
+
+/// Waits, without stopping anything else.
+pub fn sleep(milliseconds: u32) -> Reply<()> {
+    Reply(answer(|done| after(milliseconds, move || done(()))))
+}
+
+impl IntoFuture for Request {
+    type Output = Result<Response, String>;
+    type IntoFuture = Reply<Self::Output>;
+
+    /// Sends the request, as [`Request::send`] does.
+    fn into_future(self) -> Self::IntoFuture {
+        Reply(answer(|done| self.send(done)))
+    }
+}
+
+impl Request {
+    /// Sends the request now and decodes a successful JSON answer into `T`.
+    /// Two of them started before the first `await` run at the same time.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// async fn total() -> Result<u32, String> {
+    ///     let paid = Request::get("https://example.com/paid").fetch::<u32>();
+    ///     let open = Request::get("https://example.com/open").fetch::<u32>();
+    ///     Ok(paid.await? + open.await?)
+    /// }
+    /// ```
+    pub fn fetch<T: DeserializeOwned + 'static>(self) -> Reply<Result<T, String>> {
+        Reply(answer(|done| self.send_json(done)))
+    }
+}
+
+impl<M: WorksHere, T: 'static> IntoFuture for Call<M, T> {
+    type Output = T;
+    type IntoFuture = Reply<T>;
+
+    /// Starts the call, as [`Call::then`] does. Where [`Call::otherwise`]
+    /// runs instead, the task ends.
+    fn into_future(self) -> Reply<T> {
+        Reply(answer(|done| self.then(done)))
+    }
+}
+
+/// Whether the user picked the action of a [`Dialog`].
+#[must_use = "a choice arrives with `.await`"]
+pub struct Choice(Answer<()>);
+
+impl Future for Choice {
+    type Output = bool;
+
+    fn poll(mut self: Pin<&mut Self>, polling: &mut Polling<'_>) -> Poll<bool> {
+        Pin::new(&mut self.0).poll(polling).map(|confirmed| confirmed.is_some())
+    }
+}
+
+impl IntoFuture for Dialog {
+    type Output = bool;
+    type IntoFuture = Choice;
+
+    /// Asks, as [`Dialog::ask`] does, and says whether the user confirmed.
+    fn into_future(self) -> Choice {
+        Choice(answer(|done| self.ask(move || done(()))))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Other threads
+// ---------------------------------------------------------------------------
+
+struct Desk<T> {
+    /// The result, or the message of a panic.
+    result: Option<Result<T, String>>,
+    waker: Option<Waker>,
+}
+
+/// The result of [`background`].
+#[must_use = "the result arrives with `.await`"]
+pub struct Background<T> {
+    desk: Arc<Mutex<Desk<T>>>,
+    /// Where there are no threads: what is still to be done.
+    here: Option<Box<dyn FnOnce() -> T>>,
+    /// Whether the screen had its turn before the work.
+    waited: bool,
+}
+
+/// Computes something without stopping the user interface: on a thread of its
+/// own on iOS and Android. In a browser there are none, so the screen is
+/// drawn first and stands still while `work` runs. Signals stay on the main
+/// thread: read them before, and set them after the `await`.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Sum() -> impl IntoView {
+///     let sum = signal(0_u64);
+///     ux! {
+///         View {
+///             Button { on_click: async move || sum.set(background(|| (1..=1_000).sum()).await), "Add up" }
+///             Text { "{sum}" }
+///         }
+///     }
+/// }
+///
+/// let app = uxide::headless::Headless::mount(Sum);
+/// app.click("Add up");
+/// assert_eq!(app.texts(), ["500500"]);
+/// ```
+pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Background<T> {
+    let desk = Arc::new(Mutex::new(Desk { result: None, waker: None }));
+    if !cfg!(any(target_os = "ios", target_os = "android")) {
+        return Background { desk, here: Some(Box::new(work)), waited: !cfg!(target_arch = "wasm32") };
+    }
+    let own = desk.clone();
+    std::thread::spawn(move || {
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+            .map_err(|_| take_panic_message().unwrap_or_else(|| "The work in the background failed".to_string()));
+        let waker = {
+            let mut desk = own.lock().unwrap_or_else(PoisonError::into_inner);
+            desk.result = Some(result);
+            desk.waker.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    });
+    Background { desk, here: None, waited: true }
+}
+
+// The work is never pinned: it is only called.
+impl<T> Unpin for Background<T> {}
+
+impl<T> Future for Background<T> {
+    type Output = T;
+
+    fn poll(mut self: Pin<&mut Self>, polling: &mut Polling<'_>) -> Poll<T> {
+        if !std::mem::replace(&mut self.waited, true) {
+            let waker = polling.waker().clone();
+            after(0, move || waker.wake());
+            return Poll::Pending;
+        }
+        if let Some(work) = self.here.take() {
+            return Poll::Ready(work());
+        }
+        let mut desk = self.desk.lock().unwrap_or_else(PoisonError::into_inner);
+        match desk.result.take() {
+            Some(Ok(value)) => Poll::Ready(value),
+            Some(Err(message)) => {
+                drop(desk);
+                panic!("{message}")
+            }
+            None => {
+                desk.waker = Some(polling.waker().clone());
+                Poll::Pending
+            }
+        }
+    }
+}

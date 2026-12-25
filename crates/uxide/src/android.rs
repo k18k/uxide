@@ -305,6 +305,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
             native(jni_str!("nativeTextScale"), jni_str!("(D)V"), native_text_scale as *mut c_void),
             native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
             native(jni_str!("nativeActive"), jni_str!("(Z)V"), native_active as *mut c_void),
+            native(jni_str!("nativeWake"), jni_str!("()V"), native_wake as *mut c_void),
         ];
         // SAFETY: in Kotlin all of them are static functions of the class.
         unsafe { env.register_native_methods(&class, &functions)? };
@@ -315,6 +316,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
         return jni::sys::JNI_ERR;
     }
     let _ = APP_MAIN.set(app_main);
+    crate::tasks::set_call_home(|| call(jni_str!("wake"), jni_sig!("()V"), &[], nothing));
     jni::sys::JNI_VERSION_1_6
 }
 
@@ -381,6 +383,11 @@ extern "system" fn native_link(mut env: EnvUnowned, _class: JClass, link: JStrin
 
 extern "system" fn native_active(_env: EnvUnowned, _class: JClass, active: jboolean) {
     guard(|| set_app_active(active));
+}
+
+/// Async code that another thread woke goes on.
+extern "system" fn native_wake(_env: EnvUnowned, _class: JClass) {
+    crate::tasks::run_ready();
 }
 
 extern "system" fn native_text_scale(_env: EnvUnowned, _class: JClass, scale: jdouble) {
@@ -750,7 +757,19 @@ impl Platform for Android {
     }
 
     fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
-        let id = confirmed.map_or(0, once);
+        let id = confirmed.map_or(0, |confirmed| {
+            let id = fresh_id();
+            let confirmed = Cell::new(Some(confirmed));
+            // The number tells that it was closed without the action.
+            let closed: Handler = Rc::new(move |_, dismissed| {
+                let _forgotten = HANDLERS.with_borrow_mut(|handlers| handlers.remove(&id));
+                if let Some(confirmed) = confirmed.take().filter(|_| dismissed == 0.0) {
+                    confirmed();
+                }
+            });
+            HANDLERS.with_borrow_mut(|handlers| handlers.insert(id, closed));
+            id
+        });
         let Dialog { title, message, action, cancel, destructive } = dialog;
         let details = serde_json::json!({
             "title": title, "message": message, "action": action, "cancel": cancel, "destructive": destructive,

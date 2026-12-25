@@ -60,6 +60,7 @@ mod platform;
 mod query;
 mod reactive;
 pub mod router;
+pub mod tasks;
 mod theme;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
@@ -83,11 +84,12 @@ pub use platform::{
     pop_to_root, push, replace, set_platform, share, sheet, storage,
 };
 pub use query::{
-    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_data, query_options, query_with,
-    set_query_data,
+    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_async, query_data, query_options,
+    query_with, set_query_data,
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use router::{Route, RouteValue, address, go, routes};
+pub use tasks::{answer, background, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
@@ -116,12 +118,13 @@ pub mod prelude {
         Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, Events, Form, Icon,
         Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point,
         QueryOptions, Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack,
-        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component,
-        confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons,
-        invalidate, locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
-        pick_time, pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace,
-        routes, save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, socket,
-        storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, background,
+        batch, component, confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic,
+        http, icons, invalidate, locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file,
+        pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options,
+        query_with, replace, routes, save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet,
+        signal, sleep, socket, spawn, storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux,
+        wide, window_size,
     };
 }
 
@@ -149,6 +152,7 @@ mod documentation {
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
+        Async: "docs/src/guide/async.md",
         Network: "docs/src/guide/network.md",
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
@@ -1826,6 +1830,144 @@ mod tests {
         assert!(app.is_refreshing(), "it lasts as long as the app says");
         app.click("Loaded");
         assert!(!app.is_refreshing());
+    }
+
+    #[test]
+    fn an_async_handler_waits_for_answers_of_the_user_and_the_server() {
+        let app = Headless::mount(|| {
+            let log = signal(Vec::<String>::new());
+            let address = "https://example.com/todo".to_string();
+            ux! {
+                View {
+                    // Captures a `String`, and can run more than once.
+                    Button {
+                        on_click: async move || {
+                            if !Dialog::new("Delete?").action("Delete").await {
+                                return log.update(|log| log.push("kept".into()));
+                            }
+                            let answer = Request::delete(&address).await;
+                            log.update(|log| log.push(answer.map_or_else(|error| error, |answer| answer.status.to_string())));
+                            sleep(500).await;
+                            log.update(|log| log.push("rested".into()));
+                        },
+                        "Delete"
+                    }
+                    Text { text: move || log.with(|log| log.join(", ")) }
+                }
+            }
+        });
+        app.click("Delete");
+        app.answer_dialog(false);
+        assert_eq!(app.texts(), ["kept"]);
+        app.click("Delete");
+        app.answer_dialog(true);
+        app.respond("https://example.com/todo", Ok((204, "")));
+        assert_eq!(app.texts(), ["kept, 204"]);
+        app.advance(499);
+        assert_eq!(app.texts(), ["kept, 204"]);
+        app.advance(1);
+        assert_eq!(app.texts(), ["kept, 204, rested"]);
+    }
+
+    #[test]
+    fn async_code_of_a_screen_stops_with_the_screen() {
+        let ticks = Rc::new(Cell::new(0));
+        let counted = ticks.clone();
+        let app = Headless::mount(move || {
+            let shown = signal(true);
+            let counted = counted.clone();
+            ux! {
+                View {
+                    if shown { Ticking { counted: counted.clone() } }
+                    Button { on_click: move || shown.set(false), "Hide" }
+                }
+            }
+        });
+        app.advance(2_500);
+        assert_eq!(ticks.get(), 2);
+        app.click("Hide");
+        app.advance(5_000);
+        assert_eq!(ticks.get(), 2);
+    }
+
+    #[component]
+    fn Ticking(counted: Rc<Cell<u32>>) -> impl IntoView {
+        spawn(async move {
+            loop {
+                sleep(1_000).await;
+                counted.set(counted.get() + 1);
+            }
+        });
+        ux! { Text { "on" } }
+    }
+
+    #[test]
+    fn a_panic_in_async_code_shows_its_message_and_ends_only_that_code() {
+        let app = Headless::mount(|| {
+            let clicks = signal(0);
+            ux! {
+                View {
+                    Button { on_click: async move || { sleep(10).await; panic!("no such thing") }, "Fail" }
+                    Button { on_click: async move || { sleep(10).await; clicks.update(|clicks| *clicks += 1) }, "Work" }
+                    Text { "{clicks}" }
+                }
+            }
+        });
+        app.click("Fail");
+        app.click("Work");
+        app.advance(10);
+        assert_eq!(app.texts(), ["1"]);
+        assert!(app.errors()[0].contains("no such thing"));
+    }
+
+    #[test]
+    fn code_woken_by_another_thread_goes_on_with_the_next_event() {
+        let (send, receive) = std::sync::mpsc::channel::<std::task::Waker>();
+        let ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let app = {
+            let ready = ready.clone();
+            Headless::mount(move || {
+                let state = signal("waiting");
+                let (send, ready) = (send.clone(), ready.clone());
+                spawn(async move {
+                    std::future::poll_fn(|polling| {
+                        if ready.load(std::sync::atomic::Ordering::SeqCst) {
+                            return std::task::Poll::Ready(());
+                        }
+                        let _ = send.send(polling.waker().clone());
+                        std::task::Poll::Pending
+                    })
+                    .await;
+                    state.set("done");
+                });
+                ux! { Text { "{state}" } }
+            })
+        };
+        let other = std::thread::spawn(move || {
+            ready.store(true, std::sync::atomic::Ordering::SeqCst);
+            receive.recv().unwrap().wake();
+        });
+        other.join().unwrap();
+        assert_eq!(app.texts(), ["waiting"]);
+        app.advance(0);
+        assert_eq!(app.texts(), ["done"]);
+    }
+
+    #[test]
+    fn an_async_query_that_fails_to_end_reports_it() {
+        let app = Headless::mount(|| {
+            let total = query_async(
+                || "total".into(),
+                QueryOptions::new(),
+                async || -> Result<u32, String> {
+                    sleep(5).await;
+                    panic!("lost")
+                },
+            );
+            ux! { Text { text: move || format!("{:?}", total.get()) } }
+        });
+        app.advance(10);
+        assert!(app.texts()[0].contains("without a result"), "{:?}", app.texts());
     }
 
     #[test]

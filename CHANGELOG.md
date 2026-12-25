@@ -6,6 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
+- Async code without a runtime: `on_click: async move || { … }`, `spawn`, `sleep`, `background` for work on another thread, `query_async`, and `answer` for anything with a callback. Requests, dialogs and native calls can be awaited.
 - `Canvas` for charts and drawings, drawn natively: Core Graphics, Android's `Canvas`, SVG. A component of your own with this name needs another one.
 - `socket` and `socket_text`: WebSockets that connect again by themselves.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.

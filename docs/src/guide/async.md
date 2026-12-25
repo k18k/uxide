@@ -1,0 +1,123 @@
+# Async code
+
+In `ux!` a handler can be async. The code reads from top to bottom, also when it waits for the user, the server or the phone:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Delete(id: u32) -> impl IntoView {
+    let status = signal(String::new());
+    ux! {
+        View {
+            Button {
+                on_click: async move || {
+                    if !Dialog::new("Delete it?").action("Delete").destructive().await {
+                        return;
+                    }
+                    match Request::delete(format!("https://example.com/things/{id}")).await {
+                        Ok(_) => pop(),
+                        Err(error) => status.set(error),
+                    }
+                },
+                "Delete"
+            }
+            Text { "{status}" }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(|| ux! { Delete { id: 7_u32 } });
+app.click("Delete");
+app.answer_dialog(true);
+app.respond("https://example.com/things/7", Err("No connection"));
+assert_eq!(app.texts(), ["No connection"]);
+```
+
+There is no runtime to add or to start. Everything runs on the main thread between two events, so signals work as anywhere else, and the screen never stands still while code waits. Everything that takes a callback still does; use what reads better.
+
+## What can be awaited
+
+| | Gives |
+|---|---|
+| `Request::get(url).await` | `Result<Response, String>` |
+| `Request::get(url).fetch::<Todo>().await` | `Result<Todo, String>`, from JSON |
+| `Dialog::new("Sure?").await` | `true` if the user confirms |
+| `sleep(500).await` | Nothing, after so many milliseconds |
+| `background(\|\| work()).await` | What `work` returns; see below |
+| `Secrets::get("token").or(\|\| None).await` | The answer of [native code](modules.md), also your own |
+| `answer(\|done\| pick_photo(done)).await` | What any function gives to its callback, or `None` if the user closes it |
+
+Outside of a handler, `spawn` starts async code. In the body of a component it stops when the component leaves the screen:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Countdown() -> impl IntoView {
+    let left = signal(3);
+    spawn(async move {
+        while left.get() > 0 {
+            sleep(1_000).await;
+            left.update(|left| *left -= 1);
+        }
+    });
+    ux! { Text { "{left}" } }
+}
+
+let app = uxide::headless::Headless::mount(Countdown);
+app.advance(2_000);
+assert_eq!(app.texts(), ["1"]);
+```
+
+- Started by a handler, code runs to its end even if the screen is gone by then, like a request with a callback.
+- The user can tap a button again while its handler still waits. Set a signal and use it for `disabled` where that matters.
+- An effect does not depend on the signals that async code in it reads. Read them before `spawn`.
+- Two requests run at the same time when both are started with `fetch` before the first `await`.
+
+## Queries
+
+`query_async` is a [query](data.md) with async code in place of one request. It has the same cache, refreshing and retries:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Balance() -> impl IntoView {
+    let balance = query_async(|| "balance".to_string(), QueryOptions::new(), async || {
+        let income = Request::get("https://example.com/income").fetch::<f64>();
+        let costs = Request::get("https://example.com/costs").fetch::<f64>();
+        Ok(income.await? - costs.await?)
+    });
+    ux! {
+        match balance.get() {
+            Load::Loading => { Spinner {} }
+            Load::Failed(error) => { Text { "{error}" } }
+            Load::Ready(balance) => { Text { "{balance:.2}" } }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Balance);
+# app.respond("https://example.com/income", Ok((200, "10")));
+# app.respond("https://example.com/costs", Ok((200, "4.5")));
+# assert_eq!(app.texts(), ["5.50"]);
+```
+
+## Long computations
+
+`background` runs a computation on a thread of its own on iOS and Android. Move values into it and out of it; signals stay on the main thread:
+
+```rust
+use uxide::prelude::*;
+
+async fn find(words: Signal<Vec<String>>, text: String, found: Signal<usize>) {
+    let words = words.get();
+    found.set(background(move || words.iter().filter(|word| word.contains(&text)).count()).await);
+}
+```
+
+A browser gives an app only one thread. There the screen is drawn once more and then waits until the computation is done.
+
+## Crates with async code
+
+Futures that only need to be woken work here, from any thread. Crates that bring their own runtime, such as `tokio` or `reqwest`, do not: use `Request` and `sleep`.

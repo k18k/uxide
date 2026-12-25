@@ -47,6 +47,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `for`, which keeps the rows of unchanged items when they have a `key`. `List` is for long content.
 - [x] Derived values (`memo`) and grouped changes (`batch`)
 - [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
+- [x] Async handlers, requests, dialogs and native calls to await, and computations on another thread. One thread in browsers.
 - [x] Context (`provide_context`, `use_context`)
 - [~] `app_active()` tells when the app goes to the background. No event for a screen that appears again.
 

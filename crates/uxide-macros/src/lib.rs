@@ -428,6 +428,16 @@ fn expand(element: &Element) -> TokenStream2 {
                     // `name: move || ...` keeps the property in sync with the
                     // signals the closure reads. Handlers (`on_...`) and
                     // closures that take arguments are passed as they are.
+                    if let Expr::Closure(closure) = value
+                        && closure.asyncness.is_some()
+                    {
+                        let handler = match closure.inputs.len() {
+                            0 => format_ident!("handler"),
+                            _ => format_ident!("handler_with"),
+                        };
+                        calls.extend(quote_spanned!(prop.span()=> .#prop(::uxide::tasks::#handler(#value))));
+                        continue;
+                    }
                     let reactive = matches!(value, Expr::Closure(closure) if closure.inputs.is_empty())
                         && !prop.to_string().starts_with("on_");
                     if reactive {
