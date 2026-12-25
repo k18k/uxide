@@ -47,6 +47,7 @@ fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<m
         }
         head.push_str("    </style>\n");
     }
+    project.copy_assets(&folder.join("assets"))?;
     // Scripts written for the app's own native elements.
     let scripts = project.copy_native(Platform::Web, &folder.join("native"), &["js", "css"])?;
     for script in scripts {
@@ -397,6 +398,20 @@ const RELOAD_SCRIPT: &str = "<script>
 })();
 </script>";
 
+/// Reads `%20` and the like in an address.
+fn decode(path: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = path;
+    while let Some(at) = rest.find('%') {
+        bytes.extend_from_slice(&rest.as_bytes()[..at]);
+        let code = rest.get(at + 1..at + 3).and_then(|digits| u8::from_str_radix(digits, 16).ok());
+        bytes.push(code.unwrap_or(b'%'));
+        rest = &rest[at + if code.is_some() { 3 } else { 1 }..];
+    }
+    bytes.extend_from_slice(rest.as_bytes());
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
 /// Answers one HTTP request with a file of the page.
 fn serve(mut connection: TcpStream, page: &Page) {
     let Page { folder, base, version, extra } = page;
@@ -423,6 +438,8 @@ fn serve(mut connection: TcpStream, page: &Page) {
             // An address of the app, such as /orders/7.
             relative = "index.html";
         }
+        let decoded = decode(relative);
+        let relative = decoded.as_str();
         // Only plain paths inside the folder: nothing that climbs out of it.
         let safe = !relative.split('/').any(|part| part == ".." || part.starts_with('.'));
         match std::fs::read(folder.join(relative)).ok().filter(|_| safe) {
@@ -434,6 +451,10 @@ fn serve(mut connection: TcpStream, page: &Page) {
                     Some("css") => "text/css; charset=utf-8",
                     Some("svg") => "image/svg+xml",
                     Some("png") => "image/png",
+                    Some("gif") => "image/gif",
+                    Some("webp") => "image/webp",
+                    Some("mp3") => "audio/mpeg",
+                    Some("mp4") => "video/mp4",
                     Some("jpg" | "jpeg") => "image/jpeg",
                     Some("json" | "webmanifest") => "application/json",
                     Some("ttf") => "font/ttf",

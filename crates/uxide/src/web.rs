@@ -1796,6 +1796,12 @@ impl Platform for Web {
         }
     }
 
+    fn asset(&self, path: &str) -> String {
+        let base = document().base_uri().ok().flatten().unwrap_or_default();
+        // The base is a folder, whatever address the app is at.
+        format!("{}/assets/{path}", base.rsplit_once('/').map_or("", |(folder, _)| folder))
+    }
+
     fn env(&self, name: &str) -> Option<String> {
         let window = web_sys::window()?;
         property(&property(&window, "uxideEnv"), name).as_string()
@@ -2594,6 +2600,12 @@ fn build_element(node: &Node) -> HtmlElement {
                     data.bind(move |data| {
                         let value = js_sys::JSON::parse(&data).unwrap_or(JsValue::NULL);
                         let _ = js_sys::Reflect::set(&target, &JsValue::from_str("data"), &value);
+                    });
+                }
+                if let Some(report) = native.on_event.clone() {
+                    listen(&created, "uxide", move |event| {
+                        let event = js_sys::JSON::stringify(&property(&event, "detail")).ok();
+                        report(&event.and_then(|event| event.as_string()).unwrap_or("null".into()));
                     });
                 }
                 created

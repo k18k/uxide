@@ -13,6 +13,7 @@ platforms = ["ios", "android", "web"]
 scheme = "myapp"               # links like myapp://orders/7
 domains = ["example.com"]      # links like https://example.com/orders/7
 languages = ["en", "pl"]       # of its texts, the usual one first
+assets = "assets"              # a folder whose files ship with the app
 orientation = "portrait"       # how a phone may be held
 
 [[font]]                       # one block for each file
@@ -57,6 +58,7 @@ head = '<meta name="description" content="…">'
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
 | `languages` | those of the user | The languages the app has texts in, such as `pl`. [`language()`](../guide/device.md) picks one of them for the user, and calendars and other screens of the system follow it on iOS. |
+| `assets` | none | A folder whose files [ship with the app](../guide/web-view.md#files-that-ship-with-the-app) |
 | `orientation` | `"any"` | `"portrait"` or `"landscape"` for phones. Tablets turn freely. |
 
 ## [[font]]
@@ -75,6 +77,36 @@ head = '<meta name="description" content="…">'
 | `team` | | Your Apple developer team id, needed for a device or a store |
 | `[ios.info]` | | Extra `Info.plist` entries, such as permission texts |
 | `[ios.build_settings]` | | Extra Xcode build settings |
+| `[ios.entitlements]` | | What the app may use of the system, such as Apple Pay. `domains` adds its own. |
+| `frameworks` | none | Frameworks of the system to link, like `["CallKit"]` |
+
+### [[ios.package]]
+
+A Swift package. Xcode is not needed for it.
+
+```toml
+[[ios.package]]
+url = "https://github.com/apple/swift-collections"
+version = "1.1.0"
+products = ["Collections"]
+```
+
+| Key | |
+|---|---|
+| `url` | The repository, with one of the next four |
+| `version` | This version or a later compatible one |
+| `exact`, `branch`, `revision` | Exactly this version, a branch, or a commit |
+| `path` | A package in your project, instead of `url` |
+| `products` | The libraries of it to link |
+
+The versions a build has used are in `Package.resolved` next to your `Cargo.lock`. Commit it for the same reason.
+
+### [[ios.xcframework]]
+
+| Key | Default | |
+|---|---|---|
+| `path` | required | A compiled framework, relative to `uxide.toml` |
+| `embed` | `true` | `false` for a static one, which becomes a part of the app itself |
 
 ## [android]
 

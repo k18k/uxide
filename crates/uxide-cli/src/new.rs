@@ -54,6 +54,8 @@ build = 1
 languages = ["en"]
 # One square image, at least 1024 pixels: every icon size is made from it.
 icon = "assets/icon.png"
+# Everything else in this folder ships with the app: asset("images/empty.png").
+assets = "assets"
 "#;
 
 /// What a coding agent should know. Uxide is too new for models to know it well.

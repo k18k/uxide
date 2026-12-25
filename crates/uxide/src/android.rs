@@ -828,6 +828,11 @@ impl Platform for Android {
         );
     }
 
+    fn asset(&self, path: &str) -> String {
+        // Web views know this address too.
+        format!("file:///android_asset/app/{path}")
+    }
+
     fn folder(&self, kind: Folder) -> Option<PathBuf> {
         ask(if kind == Folder::Data { "dataFolder" } else { "cacheFolder" }, None).map(PathBuf::from)
     }
@@ -1440,6 +1445,9 @@ fn build_element(node: &Node) -> View {
                 if let Some(data) = &native.data {
                     let target = view.clone();
                     data.bind(move |data| set(&target, "data", Some(&data), 0.0));
+                }
+                if let Some(report) = native.on_event.clone() {
+                    listen(&view, "event", on_event(move |event, _| report(event.as_deref().unwrap_or("null"))));
                 }
                 if let Some(value) = native.value {
                     let target = view.clone();

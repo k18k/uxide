@@ -44,6 +44,7 @@ extern crate self as uxide;
 
 #[cfg(target_os = "android")]
 pub mod android;
+mod assets;
 pub mod canvas;
 pub mod context;
 mod covers;
@@ -75,10 +76,12 @@ mod theme;
 pub mod view;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
+mod web_view;
 mod window;
 
 use std::cell::RefCell;
 
+pub use assets::{asset, read_asset};
 pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use covers::cover;
@@ -115,6 +118,7 @@ pub use view::{
     Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch, Tab,
     Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
+pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
     AppState, WindowSize, app_active, app_state, hide_keyboard, keyboard_visible, set_app_state, set_keyboard_visible,
     set_text_scale, set_window_size, text_scale, wide, window_size,
@@ -138,15 +142,15 @@ pub mod prelude {
         ElementRef, Events, Fill, Form, Gradient, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List,
         Load, Mode, Native, Notifications, PickedFile, Point, Prop, QueryOptions, Request, Resource, Response,
         ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack,
-        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, answer, app_active, app_state,
-        background, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
-        element_ref, env, every, fetch_json, fetch_json_with, focus_handle, go, haptic, header_action, hide_keyboard,
-        http, icons, invalidate, keyboard_visible, language, locale, main_thread, memo, mutation, native_module,
-        open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push,
-        query, query_async, query_data, query_options, query_with, replace, routes, save_file, scroll_handle,
-        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
-        storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, use_context, ux, wide,
-        window_size,
+        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer,
+        app_active, app_state, asset, background, batch, cache_dir, component, confirm, copy_to_clipboard, cover,
+        data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with, focus_handle, go, haptic,
+        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, language, locale, main_thread, memo,
+        mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
+        pop_to_root, provide_context, push, query, query_async, query_data, query_options, query_with, read_asset,
+        replace, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, signal, sleep, socket, spawn, storage, stored, take_photo, text_scale, theme_mode,
+        timestamp, try_use_context, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -180,6 +184,7 @@ mod documentation {
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
+        WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
         Database: "docs/src/guide/database.md",
         Accessibility: "docs/src/guide/accessibility.md",

@@ -38,11 +38,11 @@ use objc2::{
 use objc2_core_foundation::{CGAffineTransform, CGFloat, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGColorSpace, CGContext, CGGradient, CGGradientDrawingOptions, CGLineCap, CGLineJoin};
 use objc2_foundation::{
-    NSArray, NSAttributedString, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError, NSHTTPURLResponse,
-    NSHomeDirectory, NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification, NSNotificationCenter,
-    NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled,
-    NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask,
-    NSUserDefaults, NSValue,
+    NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
+    NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSLocale, NSMutableURLRequest, NSNotification,
+    NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL, NSURLCache,
+    NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration,
+    NSURLSessionDataTask, NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
     CABasicAnimation, CACornerMask, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction, CATransaction,
@@ -1365,6 +1365,11 @@ impl Platform for Ios {
         // SAFETY: `handler` is a valid block with the signature the session expects.
         let task = unsafe { NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler) };
         task.resume();
+    }
+
+    fn asset(&self, path: &str) -> String {
+        let bundle = NSBundle::mainBundle().bundleURL().absoluteString();
+        format!("{}assets/{path}", bundle.map(|url| url.to_string()).unwrap_or_default())
     }
 
     fn folder(&self, kind: Folder) -> Option<PathBuf> {
@@ -3695,6 +3700,19 @@ fn swift_view(name: &str, native: &Native, mtm: MainThreadMarker) -> Retained<UI
             }
             changed(&target);
         });
+    }
+    if let Some(report) = native.on_event.clone()
+        && view.respondsToSelector(sel!(setOnEvent:))
+    {
+        let report = RcBlock::new(move |event: NonNull<NSString>| {
+            // SAFETY: Swift passes a String, valid for the duration of the call.
+            let event = unsafe { event.as_ref() }.to_string();
+            guard(|| report(&event));
+        });
+        // SAFETY: the class declares `onEvent` as a closure taking a String.
+        unsafe {
+            let _: () = msg_send![&*view, setOnEvent: &*report];
+        }
     }
     let Some(value) = native.value else {
         return view;

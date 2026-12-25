@@ -11,6 +11,7 @@ mod qr;
 mod template;
 mod util;
 mod web;
+mod xcode;
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read};

@@ -262,6 +262,8 @@ pub trait Platform {
     fn env(&self, name: &str) -> Option<String> {
         std::env::var(name).ok()
     }
+    /// The address of a file that ships with the app, by its encoded path.
+    fn asset(&self, path: &str) -> String;
     /// The folder for the app's own files, or for files it can load again.
     /// `None` where there are no files.
     fn folder(&self, _kind: Folder) -> Option<PathBuf> {

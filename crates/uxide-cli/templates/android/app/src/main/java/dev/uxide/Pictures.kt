@@ -153,6 +153,7 @@ internal object Pictures {
 
     private fun fetch(source: String, headers: List<Pair<String, String>>): ByteArray {
         // Files the user picked have an address too: file://...
+        Bridge.openAsset(source)?.use { return it.readBytes() }
         val connection = URL(source).openConnection()
         for ((name, value) in headers) connection.setRequestProperty(name, value)
         if (connection is HttpURLConnection && connection.responseCode >= 400) throw FileNotFoundException(source)

@@ -30,6 +30,10 @@ New:
 - `disabled` for containers with `on_click`, and `selectable` for a `Text`.
 - `stored` makes a value that is not `Copy` usable in several branches and handlers.
 - `Response::header`, and `timestamp()` for the time of day on every platform. Code that builds a `Response` itself uses `Response::new` now.
+- `WebView` shows a page from the network, from a text or from the app, and talks with it.
+- `assets` in `uxide.toml` names a folder that ships with the app; `asset` and `read_asset` find its files.
+- `Native::on_event` gets anything a native element reports.
+- Swift packages, frameworks and entitlements for iOS in `uxide.toml`, and in crates with native code.
 - `Secrets` work in browsers too, encrypted with a key that cannot be read out. If your app kept the secret in `storage` there with `.or(…)`, its users sign in once more.
 - `data_dir()` and `cache_dir()` for crates that keep files of their own.
 - An app contains only the modules it calls. Without `take_photo` there is no code for the camera in it, and no permission for notifications without `Notifications`. `uxide build` says what it left out.

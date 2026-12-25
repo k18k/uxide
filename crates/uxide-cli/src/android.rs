@@ -209,6 +209,8 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
     }
     write_if_changed(&folder.join("app/src/main/assets/fonts/index.tsv"), index.as_bytes())?;
 
+    project.copy_assets(&folder.join("app/src/main/assets/app"))?;
+
     // Kotlin and Java written for the app's own native elements.
     project.copy_native(Platform::Android, &folder.join("app/src/main/java"), &["kt", "java"])?;
     Ok(folder)

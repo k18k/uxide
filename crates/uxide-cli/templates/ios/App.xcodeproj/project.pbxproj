@@ -6,6 +6,8 @@
 	objectVersion = 77;
 	objects = {
 
+/* What the app needs beside that. */
+{{ios_objects}}
 /* Begin PBXFileReference section */
 		A10000000000000000000001 /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,7 +25,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
+{{ios_linked}}			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -34,7 +36,7 @@
 			children = (
 				A10000000000000000000002 /* App */,
 				A10000000000000000000005 /* Products */,
-			);
+{{ios_files}}			);
 			sourceTree = "<group>";
 		};
 		A10000000000000000000005 /* Products */ = {
@@ -56,6 +58,7 @@
 				A10000000000000000000007 /* Sources */,
 				A10000000000000000000003 /* Frameworks */,
 				A10000000000000000000008 /* Resources */,
+				A10000000000000000000012 /* Embed Frameworks */,
 			);
 			buildRules = (
 			);
@@ -66,7 +69,7 @@
 			);
 			name = App;
 			packageProductDependencies = (
-			);
+{{ios_products}}			);
 			productName = App;
 			productReference = A10000000000000000000001 /* App.app */;
 			productType = "com.apple.product-type.application";
@@ -95,6 +98,8 @@
 			);
 			mainGroup = A10000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+{{ios_packages}}			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000005 /* Products */;
 			projectDirPath = "";
@@ -110,10 +115,23 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-			);
+{{ios_copied}}			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000012 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+{{ios_embedded}}			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		A10000000000000000000011 /* Build Rust */ = {
@@ -219,7 +237,7 @@
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_frameworks}}";
 				RUST_PROFILE = debug;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -256,7 +274,7 @@
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_frameworks}}";
 				RUST_PROFILE = release;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

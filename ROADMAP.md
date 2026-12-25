@@ -61,6 +61,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `List` with reused rows. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
+- [x] `WebView` for a page from the network or from the app, with messages both ways
+- [x] Files that ship with the app (`assets`)
 - [~] Touch: taps, long presses and dragging on any container, swiping rows away, pulling down to refresh. No pinching, and no sorting of a list by dragging.
 - [x] `ScrollView` and `List` scroll from code and can stay at the end, also while the keyboard opens.
 - [~] The keyboard does not cover content, and content avoids screen cutouts. No explicit control over safe areas.
@@ -91,7 +93,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] A database: SQLite on iOS and Android, with transactions. None on the web, no blobs and no migrations.
 - [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
 - [ ] Location, contacts, biometrics: possible with your own native modules
-- [x] Your own native elements (`Native`), with a number both ways or any data one way
+- [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`
 - [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code
 
 ### Developer experience

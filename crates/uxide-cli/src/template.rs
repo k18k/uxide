@@ -105,6 +105,7 @@ pub mod modules {
         "UxideSecrets.swift",
         "UxideSockets.swift",
         "UxideTransfers.swift",
+        "UxideWebView.swift",
     );
 
     pub const ANDROID: &[Source] = modules!(
@@ -120,6 +121,7 @@ pub mod modules {
         "Secrets.kt",
         "Sockets.kt",
         "Transfers.kt",
+        "WebViews.kt",
     );
 
     /// What a module of Android adds to the manifest, inside `<application>`.
@@ -172,6 +174,7 @@ pub mod modules {
         "secrets.js",
         "sockets.js",
         "transfers.js",
+        "web_view.js",
     );
 
     /// The modules that need a file, as its first line names them.

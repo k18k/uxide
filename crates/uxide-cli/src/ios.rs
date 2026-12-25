@@ -1,7 +1,8 @@
 //! iOS: generate the Xcode project, build, run in the simulator, hot reload.
 
+use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
@@ -11,6 +12,7 @@ use crate::template::{self, Values, modules};
 use crate::util::{
     VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
 };
+use crate::xcode;
 
 pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
@@ -111,20 +113,22 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
     }
+    let mut entitlements = config.ios.entitlements.clone();
     if !config.app.domains.is_empty() && config.ios.team.is_some() {
         // Apple checks this right when signing, so it needs a team.
+        let domains: Vec<String> = config.app.domains.iter().map(|domain| format!("applinks:{domain}")).collect();
+        entitlements.entry("com.apple.developer.associated-domains".to_string()).or_insert_with(|| domains.into());
+    }
+    if !entitlements.is_empty() {
         setting("CODE_SIGN_ENTITLEMENTS", "App.entitlements");
-        let domains: String = config
-            .app
-            .domains
+        let entries: String = entitlements
             .iter()
-            .map(|domain| format!("\t\t<string>applinks:{}</string>\n", xml(domain)))
+            .map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t")))
             .collect();
-        let entitlements = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n\
-             \t<key>com.apple.developer.associated-domains</key>\n\t<array>\n{domains}\t</array>\n</dict>\n</plist>\n"
+        let file = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n"
         );
-        write_if_changed(&folder.join("App.entitlements"), entitlements.as_bytes())?;
+        write_if_changed(&folder.join("App.entitlements"), file.as_bytes())?;
     }
     for (key, value) in &config.ios.build_settings {
         setting(key, value);
@@ -189,6 +193,11 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("package", project.package.clone());
     values.insert("project_dir", project.dir.display().to_string());
     values.insert("target_dir", project.target_dir.display().to_string());
+    values.extend(xcode::parts(&config.ios, config.app.assets.is_some()));
+    project.copy_assets(&folder.join("assets"))?;
+    if let Ok(lock) = std::fs::read(project.dir.join(PACKAGE_LOCK)) {
+        write_if_changed(&folder.join(XCODE_LOCK), &lock)?;
+    }
     template::write(template::IOS, &folder, &values)?;
     for (name, contents) in modules::IOS {
         write_if_changed(&folder.join("Modules").join(name), contents.as_bytes())?;
@@ -206,6 +215,11 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     icons::write_opaque(&icon, 1024, &folder.join("App/Assets.xcassets/AppIcon.appiconset/icon.png"))?;
     Ok(folder)
 }
+
+/// Which versions of Swift packages a build has used, next to `Cargo.lock` for
+/// the same reason.
+const PACKAGE_LOCK: &str = "Package.resolved";
+const XCODE_LOCK: &str = "App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
 
 fn derived(project: &Project) -> PathBuf {
     project.generated("ios-build")
@@ -226,18 +240,41 @@ fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> b
 
 /// Builds the app with Xcode. Returns whether it worked.
 fn xcodebuild(project: &Project, folder: &Path, configuration: &str, destination: &str, extra: &[&str]) -> bool {
-    succeeds(
-        Command::new("xcodebuild")
-            .current_dir(folder)
-            .args(["-project", "App.xcodeproj", "-scheme", "App", "-configuration", configuration])
-            .args(["-destination", destination])
-            .arg("-derivedDataPath")
-            .arg(derived(project))
-            .args(extra)
-            .arg("UXIDE_RUST_IS_BUILT=YES")
-            .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
-            .arg("build"),
-    )
+    let mut build = Command::new("xcodebuild");
+    build
+        .current_dir(folder)
+        .args(["-project", "App.xcodeproj", "-scheme", "App", "-configuration", configuration])
+        .args(["-destination", destination])
+        .arg("-derivedDataPath")
+        .arg(derived(project))
+        .args(extra)
+        .arg("UXIDE_RUST_IS_BUILT=YES")
+        .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
+        .arg("build");
+    let built = without_noise(&mut build);
+    if built
+        && !project.config.ios.packages.is_empty()
+        && let Ok(lock) = std::fs::read(folder.join(XCODE_LOCK))
+        && let Err(error) = write_if_changed(&project.dir.join(PACKAGE_LOCK), &lock)
+    {
+        println!("{error}");
+    }
+    built
+}
+
+/// Runs Xcode without a complaint that it has about every project of this kind.
+fn without_noise(command: &mut Command) -> bool {
+    let Ok(mut xcode) = command.stderr(Stdio::piped()).spawn() else {
+        println!("could not run xcodebuild");
+        return false;
+    };
+    let messages = xcode.stderr.take().map(BufReader::new);
+    for line in messages.into_iter().flat_map(|messages| messages.lines().map_while(Result::ok)) {
+        if !line.contains("IDERunDestination: Supported platforms") {
+            eprintln!("{line}");
+        }
+    }
+    xcode.wait().is_ok_and(|status| status.success())
 }
 
 fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {

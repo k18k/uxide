@@ -57,6 +57,45 @@ fn Chart(points: Signal<Vec<f64>>) -> impl IntoView {
 | Android | `fun setData(json: String)` |
 | Web | a `data` property, which gets the value itself |
 
+### Reports from the element
+
+`on_event` runs with anything the element reports, as a type that serde reads:
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Event {
+    Connected,
+    Failed(String),
+}
+
+#[component]
+fn Call(status: Signal<String>) -> impl IntoView {
+    Native::new("CallView").swift("CallView").kotlin("com.example.myapp.CallView").js("app-call").on_event(move |event| {
+        status.set(match event {
+            Event::Connected => "Connected".into(),
+            Event::Failed(reason) => reason,
+        })
+    })
+}
+
+let status = signal(String::new());
+let app = uxide::headless::Headless::mount(move || ux! { Call { status: status } });
+app.native_event("CallView", Event::Failed("Busy".into()));
+assert_eq!(status.get(), "Busy");
+```
+
+| Platform | To report something |
+|---|---|
+| iOS | call `@objc var onEvent: ((String) -> Void)?` with JSON |
+| Android | `Bridge.emit(this, json)` |
+| Web | `this.dispatchEvent(new CustomEvent("uxide", { detail: value }))` |
+
+To call a function on one element, give it an `element_ref` and pass that to a [native module](modules.md).
+
 `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery) has all three files.
 
 ## From Rust
@@ -80,4 +119,4 @@ let native = native.web(move |document| { /* create and return an Element */ });
 
 ## Platform settings
 
-A native element often needs a permission or a library. Add them in [`uxide.toml`](../reference/config.md): `[ios.info]`, and `permissions`, `dependencies` and `manifest` under `[android]`.
+A native element often needs a permission or a library. Add them in [`uxide.toml`](../reference/config.md): `[ios.info]`, `[[ios.package]]` and `frameworks` under `[ios]`, and `permissions`, `dependencies` and `manifest` under `[android]`.

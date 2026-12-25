@@ -384,6 +384,8 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
+- `assets = "assets"` in `uxide.toml` ships a folder: `Image { source: asset("images/empty.png") }`, `read_asset("defaults.json", |file| …)`.
+- `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
@@ -455,7 +457,7 @@ fn sign_in(open: Signal<bool>) {
 
 `.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Biometrics.unlock", true)`.
 
-When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
+When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
 ## Before you say it works
 

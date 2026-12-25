@@ -481,6 +481,19 @@ object Bridge {
         if (id != 0L) nativeEvent(id, null, value)
     }
 
+    /** Lets a custom element report anything to the Rust side, as JSON. */
+    @JvmStatic
+    fun emit(view: View, json: String) {
+        val id = note(view).eventId
+        if (id != 0L) nativeEvent(id, json, 0.0)
+    }
+
+    /** Opens a file of the app by the address that `asset` gives; null for any other address. */
+    internal fun openAsset(address: String): java.io.InputStream? {
+        val start = "file:///android_asset/"
+        return if (address.startsWith(start)) context().assets.open(android.net.Uri.decode(address.removePrefix(start))) else null
+    }
+
     /** The app's font files: family -> (weight -> typeface), read from the list the build wrote. */
     private val fonts: Map<String, Map<Int, Typeface>> by lazy {
         val families = HashMap<String, HashMap<Int, Typeface>>()
@@ -615,6 +628,7 @@ object Bridge {
                 nativeEvent(id, null, position.toDouble())
             }
             "value" -> note(view).valueId = id
+            "event" -> note(view).eventId = id
             "size" -> (view as CanvasView).sizeId = id
             "hold" -> (view as CanvasView).holdId = id
             "imageLoad" -> (view as PictureView).loadId = id
@@ -767,6 +781,11 @@ object Bridge {
     fun http(id: Long, method: String, url: String, headers: String, body: ByteArray?) {
         Thread {
             try {
+                openAsset(url)?.use { file ->
+                    val bytes = file.readBytes()
+                    main.post { nativeHttp(id, 200, null, bytes, null) }
+                    return@Thread
+                }
                 val connection = URL(url).openConnection() as HttpURLConnection
                 connection.useCaches = false
                 connection.requestMethod = method
@@ -967,6 +986,7 @@ internal class Note {
     var count = 0
     var rowId = 0L
     var valueId = 0L
+    var eventId = 0L
     var removedId = 0L
     /** What the bar over this screen of a stack shows. */
     var title = ""

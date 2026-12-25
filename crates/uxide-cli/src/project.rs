@@ -7,7 +7,7 @@ use std::sync::{Once, OnceLock};
 
 use serde::Deserialize;
 
-use crate::util::output;
+use crate::util::{mirror, output, remove_folder};
 
 /// `uxide.toml`: what the app is called and how it is packaged.
 #[derive(Debug, Deserialize)]
@@ -104,6 +104,8 @@ pub struct App {
     /// The languages the app has texts in, such as `pl`, the usual one first.
     #[serde(default)]
     pub languages: Vec<String>,
+    /// A folder whose files ship with the app, for `uxide::asset`.
+    pub assets: Option<PathBuf>,
     /// How a phone may be held.
     #[serde(default)]
     pub orientation: Orientation,
@@ -131,6 +133,48 @@ pub struct Ios {
     /// Extra Xcode build settings.
     #[serde(default)]
     pub build_settings: BTreeMap<String, String>,
+    /// What the app may use of the system, such as Apple Pay; Apple checks it.
+    #[serde(default)]
+    pub entitlements: BTreeMap<String, toml::Value>,
+    /// Frameworks of the system to link, like `CallKit`.
+    #[serde(default)]
+    pub frameworks: Vec<String>,
+    /// Swift packages.
+    #[serde(default, rename = "package")]
+    pub packages: Vec<SwiftPackage>,
+    /// Compiled frameworks that are in the project.
+    #[serde(default, rename = "xcframework")]
+    pub xcframeworks: Vec<Xcframework>,
+}
+
+/// A Swift package: `[[ios.package]]` in `uxide.toml`. It has a `url` with one
+/// of the four ways to choose a version, or a `path`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SwiftPackage {
+    pub url: Option<String>,
+    /// A package on this computer, relative to the file that names it.
+    pub path: Option<PathBuf>,
+    /// This version, or a later one that is compatible.
+    pub version: Option<String>,
+    /// Exactly this version.
+    pub exact: Option<String>,
+    pub branch: Option<String>,
+    pub revision: Option<String>,
+    /// The libraries of it that the app uses.
+    pub products: Vec<String>,
+}
+
+/// A compiled framework: `[[ios.xcframework]]` in `uxide.toml`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Xcframework {
+    /// Relative to the file that names it.
+    pub path: PathBuf,
+    /// Whether it goes into the app; not for a static one, which becomes a part
+    /// of the app itself.
+    #[serde(default = "yes")]
+    pub embed: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -196,6 +240,10 @@ impl Default for Ios {
             team: None,
             info: BTreeMap::new(),
             build_settings: BTreeMap::new(),
+            entitlements: BTreeMap::new(),
+            frameworks: Vec::new(),
+            packages: Vec::new(),
+            xcframeworks: Vec::new(),
         }
     }
 }
@@ -226,6 +274,14 @@ pub struct ModuleNeeds {
     /// `Info.plist` entries; the app's own win.
     #[serde(default)]
     pub ios_info: BTreeMap<String, toml::Value>,
+    #[serde(default)]
+    pub ios_entitlements: BTreeMap<String, toml::Value>,
+    #[serde(default)]
+    pub ios_frameworks: Vec<String>,
+    #[serde(default, rename = "ios-package")]
+    pub ios_packages: Vec<SwiftPackage>,
+    #[serde(default, rename = "ios-xcframework")]
+    pub ios_xcframeworks: Vec<Xcframework>,
 }
 
 /// A package the app depends on that brings native code, in the folders
@@ -318,6 +374,12 @@ impl Project {
         let mut config: Config =
             toml::from_str(&source).map_err(|error| format!("{}:\n{error}", config_path.display()))?;
         config.check()?;
+        for package in &mut config.ios.packages {
+            package.path = package.path.as_ref().map(|path| dir.join(path));
+        }
+        for framework in &mut config.ios.xcframeworks {
+            framework.path = dir.join(&framework.path);
+        }
         let modules = module_packages(&dir, &package, &mut config)?;
 
         let project = Project {
@@ -435,10 +497,56 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
         for (key, value) in needs.ios_info {
             config.ios.info.entry(key).or_insert(value);
         }
+        for (key, value) in needs.ios_entitlements {
+            config.ios.entitlements.entry(key).or_insert(value);
+        }
         let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
-        modules.push(ModulePackage { name, dir: manifest.parent().map(Path::to_path_buf).unwrap_or_default() });
+        let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
+        config.ios.frameworks.extend(needs.ios_frameworks);
+        for mut wanted in needs.ios_packages {
+            wanted.path = wanted.path.map(|path| own.join(path));
+            add_package(&mut config.ios.packages, wanted, &name)?;
+        }
+        for mut wanted in needs.ios_xcframeworks {
+            wanted.path = own.join(wanted.path);
+            config.ios.xcframeworks.push(wanted);
+        }
+        modules.push(ModulePackage { name, dir: own });
     }
     Ok(modules)
+}
+
+/// Adds a Swift package that a module needs. Two of them may use the same one,
+/// but in one version.
+fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
+    let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+    let same = |own: &&mut SwiftPackage| match (&own.url, &wanted.url) {
+        (Some(own), Some(wanted)) => name(own) == name(wanted),
+        _ => own.path.is_some() && own.path == wanted.path,
+    };
+    let Some(own) = packages.iter_mut().find(same) else {
+        packages.push(wanted);
+        return Ok(());
+    };
+    let version = |package: &SwiftPackage| {
+        let SwiftPackage { version, exact, branch, revision, .. } = package.clone();
+        (version, exact, branch, revision)
+    };
+    if version(own) != version(&wanted) {
+        return Err(format!(
+            "the module `{module}` wants the Swift package {} in another version than uxide.toml or another module: \
+             {:?} and {:?}",
+            wanted.url.clone().unwrap_or_default(),
+            version(&wanted),
+            version(own),
+        ));
+    }
+    for product in wanted.products {
+        if !own.products.contains(&product) {
+            own.products.push(product);
+        }
+    }
+    Ok(())
 }
 
 impl Config {
@@ -474,6 +582,17 @@ impl Config {
         {
             return Err(format!("uxide.toml: `web.base = \"{base}\"` must start and end with `/`, like `/app/`"));
         }
+        for package in &self.ios.packages {
+            let name = package.url.as_deref().unwrap_or("a Swift package");
+            let versions = [&package.version, &package.exact, &package.branch, &package.revision];
+            let chosen = versions.into_iter().flatten().count();
+            if package.url.is_some() == package.path.is_some() || package.url.is_some() != (chosen == 1) {
+                return Err(format!(
+                    "uxide.toml: {name} under [[ios.package]] needs a `url` with one of `version`, `exact`, `branch` or \
+                     `revision`, or a `path`"
+                ));
+            }
+        }
         if self.app.platforms.is_empty() {
             return Err("uxide.toml: `app.platforms` is empty; name at least one of ios, android, web".to_string());
         }
@@ -493,6 +612,21 @@ pub struct FontFile<'a> {
 }
 
 impl Project {
+    /// Makes `to` hold the files of `app.assets`, and nothing else. The icon and
+    /// the fonts are left out: they ship in a form of their own.
+    pub fn copy_assets(&self, to: &Path) -> Result<(), String> {
+        let Some(folder) = &self.config.app.assets else {
+            return remove_folder(to);
+        };
+        let from = self.dir.join(folder);
+        if !from.is_dir() {
+            return Err(format!("uxide.toml: there is no folder {} for `app.assets`", from.display()));
+        }
+        let mut left_out: Vec<PathBuf> = self.config.fonts.iter().map(|font| self.dir.join(&font.file)).collect();
+        left_out.extend(self.config.app.icon.iter().map(|icon| self.dir.join(icon)));
+        mirror(&from, to, &left_out)
+    }
+
     /// Reads the font files that `uxide.toml` lists.
     pub fn fonts(&self) -> Result<Vec<FontFile<'_>>, String> {
         self.config

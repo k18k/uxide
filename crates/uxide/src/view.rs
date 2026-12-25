@@ -15,6 +15,7 @@ use std::hash::Hash;
 use std::rc::Rc;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 use crate::canvas::{Point, Shape, Size};
 use crate::context::{Context, Restore};
@@ -795,6 +796,7 @@ macro_rules! frame_methods {
         }
     };
 }
+pub(crate) use {frame_methods, frame_number};
 
 /// How far something was dragged from where it was.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -2084,6 +2086,8 @@ pub struct Native {
     pub value: Option<Signal<f64>>,
     /// What the element shows, as JSON.
     pub data: Option<Prop<String>>,
+    /// Gets what the element reports, as JSON.
+    pub on_event: Option<OnEvent>,
     #[cfg(target_os = "ios")]
     pub ios: Option<crate::ios::NativeView>,
     #[cfg(target_os = "android")]
@@ -2138,6 +2142,22 @@ impl Native {
         self
     }
 
+    /// Runs with what the element reports: any type that serde reads. In Swift
+    /// give the view `@objc var onEvent: ((String) -> Void)?` and call it with
+    /// JSON, in Kotlin call `Bridge.emit(this, json)`, and in JavaScript
+    /// dispatch `new CustomEvent("uxide", { detail: value })`.
+    pub fn on_event<T: DeserializeOwned>(mut self, handler: impl Fn(T) + 'static) -> Self {
+        let name = self.name.clone();
+        let handler = Context::bind_with(handler);
+        self.on_event = Some(Rc::new(move |json| match serde_json::from_str(json) {
+            Ok(event) => handler(event),
+            Err(error) => {
+                panic!("`{name}` reported {json}, which is not a `{}`: {error}", std::any::type_name::<T>())
+            }
+        }));
+        self
+    }
+
     /// Like `data`, sent again when the signals it reads change.
     pub fn data_with<T: Serialize>(mut self, data: impl Fn() -> T + 'static) -> Self {
         self.data = Some(Prop::Dynamic(Rc::new(move || json(&data()))));
@@ -2146,6 +2166,9 @@ impl Native {
 
     frame_methods!();
 }
+
+/// Runs with what a native element reports, as JSON.
+pub type OnEvent = Rc<dyn Fn(&str)>;
 
 fn json(data: &impl Serialize) -> String {
     serde_json::to_string(data).expect("the data of a native element can be written as JSON")

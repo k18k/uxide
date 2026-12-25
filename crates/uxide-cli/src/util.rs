@@ -86,7 +86,24 @@ fn collect(folder: &Path, files: &mut BTreeMap<PathBuf, SystemTime>) {
         } else if matches!(
             path.extension().and_then(|extension| extension.to_str()),
             Some(
-                "rs" | "toml" | "png" | "jpg" | "jpeg" | "svg" | "ttf" | "otf" | "swift" | "kt" | "java" | "js" | "css"
+                "rs" | "toml"
+                    | "json"
+                    | "html"
+                    | "png"
+                    | "jpg"
+                    | "jpeg"
+                    | "gif"
+                    | "webp"
+                    | "mp3"
+                    | "wav"
+                    | "svg"
+                    | "ttf"
+                    | "otf"
+                    | "swift"
+                    | "kt"
+                    | "java"
+                    | "js"
+                    | "css"
             )
         ) && let Ok(modified) = entry.metadata().and_then(|metadata| metadata.modified())
         {
@@ -158,4 +175,40 @@ pub fn copy_sources(from: &Path, to: &Path, extensions: &[&str]) -> Result<Vec<S
         }
     }
     Ok(copied)
+}
+
+/// Makes `to` a copy of the folder `from`, without hidden files and those in
+/// `left_out`. Files that are not in `from` any more go away.
+pub fn mirror(from: &Path, to: &Path, left_out: &[PathBuf]) -> Result<(), String> {
+    let entries = |folder: &Path| std::fs::read_dir(folder).into_iter().flatten().flatten().collect::<Vec<_>>();
+    let mut kept = Vec::new();
+    for entry in entries(from) {
+        let (path, name) = (entry.path(), entry.file_name());
+        if name.to_string_lossy().starts_with('.') || left_out.contains(&path) {
+            continue;
+        }
+        let target = to.join(&name);
+        if path.is_dir() {
+            mirror(&path, &target, left_out)?;
+        } else {
+            let contents =
+                std::fs::read(&path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+            write_if_changed(&target, &contents)?;
+        }
+        kept.push(name);
+    }
+    for old in entries(to).into_iter().filter(|entry| !kept.contains(&entry.file_name())) {
+        if old.path().is_dir() { remove_folder(&old.path())? } else { remove(&old.path())? }
+    }
+    Ok(())
+}
+
+/// Deletes a folder of a generated project, if it is there.
+pub fn remove_folder(folder: &Path) -> Result<(), String> {
+    match std::fs::remove_dir_all(folder) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not delete {}: {error}", folder.display()))
+        }
+        _ => Ok(()),
+    }
 }

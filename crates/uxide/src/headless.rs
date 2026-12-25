@@ -176,6 +176,7 @@ enum Mounted {
     Native {
         name: String,
         data: Option<Bound<String>>,
+        on_event: Option<crate::view::OnEvent>,
     },
     /// An element with a name or a state for screen readers.
     Named {
@@ -354,7 +355,14 @@ impl Platform for State {
         self.shared.borrow_mut().push(text.to_string());
     }
 
+    fn asset(&self, path: &str) -> String {
+        format!("asset:{path}")
+    }
+
     fn http(&self, request: Request, done: HttpDone) {
+        if let Some(file) = crate::assets::read_for_test(&request.url) {
+            return done(file.map(|contents| Response::new(200).with_body(contents)));
+        }
         self.sent.borrow_mut().push(request.clone());
         self.requests.borrow_mut().push((request, done));
     }
@@ -1370,7 +1378,7 @@ impl Headless {
     pub fn native_data(&self, name: &str) -> Option<serde_json::Value> {
         let mut found = None;
         self.visit(&mut |node| {
-            if let Mounted::Native { name: own, data: Some(data) } = node
+            if let Mounted::Native { name: own, data: Some(data), .. } = node
                 && found.is_none()
                 && own == name
             {
@@ -1378,6 +1386,40 @@ impl Headless {
             }
         });
         found
+    }
+
+    /// Reports something the way the first custom native element with this name
+    /// does. Returns whether there is one with `on_event`.
+    pub fn native_event(&self, name: &str, event: impl serde::Serialize) -> bool {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Mounted::Native { name: own, on_event: Some(report), .. } = node
+                && found.is_none()
+                && own == name
+            {
+                found = Some(report.clone());
+            }
+        });
+        let Some(report) = found else {
+            return false;
+        };
+        let event = serde_json::to_string(&event).expect("the event can be written as JSON");
+        self.fire(|| report(&event));
+        true
+    }
+
+    /// Sends a text from the page in the first `WebView`, as `uxide.post` does.
+    pub fn web_message(&self, text: &str) -> bool {
+        self.native_event(crate::web_view::NAME, serde_json::json!({ "message": text }))
+    }
+
+    /// Lets the page in the first `WebView` go to an address. Returns what its
+    /// `on_navigate` decided, and `None` without a `WebView`.
+    pub fn web_navigate(&self, url: &str) -> Option<bool> {
+        let event = serde_json::json!({ "navigate": { "id": 0, "url": url } });
+        let asked = self.native_event(crate::web_view::NAME, event);
+        let answer = self.state.native_log.borrow().last().cloned().unwrap_or_default();
+        asked.then(|| !answer.contains("\"go\":false"))
     }
 
     /// The messages of the panics the app survived, oldest first.
@@ -1602,9 +1644,11 @@ fn mount_element(node: &Node) -> Mounted {
         }
         Node::Image(image) => Mounted::Image { source: Bound::new(&image.source), alt: image.alt.clone() },
         Node::Spinner(_) => Mounted::Other,
-        Node::Native(native) => {
-            Mounted::Native { name: native.name.clone(), data: native.data.as_ref().map(Bound::new) }
-        }
+        Node::Native(native) => Mounted::Native {
+            name: native.name.clone(),
+            data: native.data.as_ref().map(Bound::new),
+            on_event: native.on_event.clone(),
+        },
         Node::List(list) => {
             let rows = (0..VISIBLE_ROWS)
                 .map(|position| {
