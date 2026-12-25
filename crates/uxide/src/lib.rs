@@ -51,6 +51,7 @@ mod covers;
 mod database;
 mod dates;
 mod device;
+pub mod format;
 mod gradient;
 mod handles;
 mod header;
@@ -94,12 +95,15 @@ pub use device::{
     Biometrics, Form, GuardedSecrets, Notifications, PickedFile, Secrets, pick_file, pick_photo, save_file, share_file,
     take_photo,
 };
+pub use format::DateStyle;
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
-pub use language::{Words, language, set_languages, set_words};
+#[doc(hidden)]
+pub use language::chosen_language;
+pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
 pub use module::{ElementRef, Events, element_ref};
 pub use network::{Progress, Socket, Transfer, socket, socket_text};
 pub use permissions::{Access, Permission, open_app_settings};
@@ -124,7 +128,7 @@ pub use sheets::{Dismissed, Sheet, dismiss};
 pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
-pub use uxide_macros::{Route, component, main, native_module, tests, ux};
+pub use uxide_macros::{Route, component, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch, Tab,
@@ -151,20 +155,20 @@ pub mod advice {
 pub mod prelude {
     pub use crate::{
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Canvas, Children, Color, ContentType,
-        CrashReport, Database, Date, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient, GuardedSecrets,
-        Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications,
-        Permission, PickedFile, Point, Prop, QueryOptions, Request, Resource, Response, ReturnKey, Route, Row,
-        ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text,
-        TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer, app_active, app_info, app_state,
-        asset, background, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
-        element_ref, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, go, haptic,
-        header_action, hide_keyboard, http, icons, invalidate, keyboard_visible, language, load_flags, locale,
-        main_thread, memo, mutation, native_module, on_crash_report, open_app_settings, open_inspector, open_store,
-        open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query,
-        query_async, query_data, query_options, query_with, read_asset, replace, routes, save_file, scroll_handle,
-        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
-        storage, stored, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context,
-        ux, web_page, wide, window_size,
+        CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
+        GuardedSecrets, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
+        Notifications, Permission, PickedFile, Plural, Point, Prop, QueryOptions, Request, Resource, Response,
+        ReturnKey, Route, Row, ScrollView, Secrets, Separators, Shape, Sheet, Signal, Size, Spinner, Sql, Stack,
+        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, after, alert, answer,
+        app_active, app_info, app_state, asset, background, batch, cache_dir, component, confirm, copy_to_clipboard,
+        cover, data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with, flag, flag_value,
+        focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keyboard_visible,
+        language, load_flags, locale, main_thread, memo, mutation, native_module, on_crash_report, open_app_settings,
+        open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root,
+        provide_context, push, query, query_async, query_data, query_options, query_with, read_asset, replace,
+        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, signal, sleep, socket, spawn, storage, stored, t, take_photo, text_scale, theme_mode,
+        timestamp, try_use_context, update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -202,6 +206,7 @@ mod documentation {
         AfterRelease: "docs/src/guide/after-release.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
+        Languages: "docs/src/guide/languages.md",
         Database: "docs/src/guide/database.md",
         Accessibility: "docs/src/guide/accessibility.md",
         Native: "docs/src/guide/native.md",

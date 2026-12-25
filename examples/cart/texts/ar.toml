@@ -1,0 +1,19 @@
+title = "السوق"
+deliver = "التوصيل يوم {day}"
+order = "اطلب"
+thanks = "شكرًا لك، {name}!"
+name = "اسمك"
+
+[cart]
+items.zero = "سلتك فارغة"
+items.one = "منتج واحد في سلتك"
+items.two = "منتجان في سلتك"
+items.few = "{count} منتجات في سلتك"
+items.many = "{count} منتجًا في سلتك"
+items.other = "{count} منتج في سلتك"
+total = "المجموع {amount}"
+
+[goods]
+bread = "خبز"
+olives = "زيتون"
+tea = "شاي"

@@ -42,7 +42,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::{Segment, parse_path};
-use crate::language::words;
+use crate::language::{self, right_to_left, words};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, guard, set_platform,
@@ -585,6 +585,10 @@ fn mount(root: impl FnOnce() -> Node) {
     let reloading = APP_SCOPE.with_borrow(Option::is_some);
     if reloading {
         hot::begin();
+    }
+    if language::is_known() {
+        // The app may have other languages than the system.
+        act("direction", None, None, if right_to_left() { 1.0 } else { 0.0 });
     }
     let ((), scope) = Scope::run(|| {
         // The parts the Kotlin side draws itself follow the theme too.

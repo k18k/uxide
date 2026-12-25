@@ -43,8 +43,103 @@ pub fn language() -> String {
     })
 }
 
+/// The position of [`language`] among those of an app, for `t!`.
+#[doc(hidden)]
+pub fn chosen_language(languages: &[&str]) -> usize {
+    let own = language();
+    languages.iter().position(|language| *language == own).unwrap_or(0)
+}
+
+/// Whether the texts run from right to left. Uxide mirrors the layout itself;
+/// this is for pictures that point somewhere.
+pub fn right_to_left() -> bool {
+    let language = language();
+    ["ar", "ckb", "dv", "fa", "he", "ps", "sd", "ug", "ur", "yi"].contains(&main_part(&language))
+}
+
+/// The form that a word has after a number, such as "2 faktury" and "5 faktur" in
+/// Polish. `t!` uses it; without files of texts it helps too:
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// fn invoices(count: usize) -> String {
+///     let word = match Plural::of("pl", count) {
+///         Plural::One => "faktura",
+///         Plural::Few => "faktury",
+///         _ => "faktur",
+///     };
+///     format!("{count} {word}")
+/// }
+/// assert_eq!([1, 3, 5, 12, 22].map(invoices).join(", "), "1 faktura, 3 faktury, 5 faktur, 12 faktur, 22 faktury");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Plural {
+    Zero,
+    One,
+    Two,
+    Few,
+    Many,
+    Other,
+}
+
+/// A whole number that can be counted with.
+pub trait Count {
+    fn count(self) -> u64;
+}
+
+macro_rules! counts {
+    ($($number:ty)*) => {
+        $(impl Count for $number {
+            #[allow(unused_comparisons, clippy::cast_lossless)]
+            fn count(self) -> u64 {
+                // Two degrees below zero are two degrees.
+                if self < 0 { (self as i128).unsigned_abs() as u64 } else { self as u64 }
+            }
+        })*
+    };
+}
+
+counts!(i8 i16 i32 i64 isize u8 u16 u32 u64 usize);
+
+impl Plural {
+    /// The form for a whole number in a language, after the rules of Unicode.
+    pub fn of(language: &str, count: impl Count) -> Plural {
+        let count = count.count();
+        let (ten, hundred) = (count % 10, count % 100);
+        let few = (2..=4).contains(&ten) && !(12..=14).contains(&hundred);
+        let pick =
+            |rules: &[(bool, Plural)]| rules.iter().find(|(fits, _)| *fits).map_or(Plural::Other, |(_, form)| *form);
+        use Plural::{Few, Many, One, Other, Two, Zero};
+        match main_part(language) {
+            "ar" => pick(&[
+                (count == 0, Zero),
+                (count == 1, One),
+                (count == 2, Two),
+                ((3..=10).contains(&hundred), Few),
+                (hundred >= 11, Many),
+            ]),
+            "be" | "ru" | "uk" => pick(&[(ten == 1 && hundred != 11, One), (few, Few), (true, Many)]),
+            "bs" | "hr" | "sr" => pick(&[(ten == 1 && hundred != 11, One), (few, Few)]),
+            "cs" | "sk" => pick(&[(count == 1, One), ((2..=4).contains(&count), Few)]),
+            "fr" | "hi" | "fa" | "pt" => pick(&[(count <= 1, One)]),
+            "he" => pick(&[(count == 1, One), (count == 2, Two)]),
+            "id" | "ja" | "ko" | "ms" | "th" | "vi" | "zh" => Other,
+            "lt" => {
+                let teens = (11..=19).contains(&hundred);
+                pick(&[(ten == 1 && !teens, One), (ten >= 2 && !teens, Few)])
+            }
+            "lv" => pick(&[(ten == 0 || (11..=19).contains(&hundred), Zero), (ten == 1, One)]),
+            "pl" => pick(&[(count == 1, One), (few, Few), (true, Many)]),
+            "ro" => pick(&[(count == 1, One), (count == 0 || (1..=19).contains(&hundred), Few)]),
+            "sl" => pick(&[(hundred == 1, One), (hundred == 2, Two), (hundred == 3 || hundred == 4, Few)]),
+            _ => pick(&[(count == 1, One)]),
+        }
+    }
+}
+
 /// Whether the app said which languages it has.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
 pub(crate) fn is_known() -> bool {
     OFFERED.with_borrow(|offered| !offered.is_empty())
 }

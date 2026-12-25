@@ -38,7 +38,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::Segment;
-use crate::language::{self, language, words};
+use crate::language::{self, language, right_to_left, words};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
@@ -1282,6 +1282,7 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     let document = document();
     if let Some(page) = document.document_element().filter(|_| language::is_known()) {
         let _ = page.set_attribute("lang", &language());
+        let _ = page.set_attribute("dir", if right_to_left() { "rtl" } else { "ltr" });
     }
     let sheet = element("style", "");
     sheet.set_text_content(Some(STYLE));

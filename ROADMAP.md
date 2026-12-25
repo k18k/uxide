@@ -120,7 +120,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
 - [~] Accessibility: tappable containers are buttons with a name, `label` and `selected` say the rest, the compiler finds buttons without a name, and texts follow the size set in the system. No audit.
-- [ ] Translations and right-to-left layout
+- [x] Translations checked by the compiler, plural forms, amounts and dates of the region, layout from right to left
 - [x] Crash reports that name the functions and lines (`on_crash_report`, `uxide symbolicate`). Not for traps in Swift and unsafe code.
 - [x] A workflow that tests and ships an app without a Mac (`uxide ci github`), not run against the stores yet
 

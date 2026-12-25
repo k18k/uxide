@@ -82,6 +82,12 @@ final class UxideModules: NSObject {
     @objc(keep:view:)
     static func keep(_ id: Int, view: UIView) { elements.setObject(view, forKey: NSNumber(value: id)) }
 
+    /// Sets the direction of every view that is created from now on.
+    @objc(turn:)
+    static func turn(_ rightToLeft: Bool) {
+        UIView.appearance().semanticContentAttribute = rightToLeft ? .forceRightToLeft : .forceLeftToRight
+    }
+
     @objc(call:function:arguments:reply:)
     static func call(
         _ name: String, function: String, arguments: String, reply: @escaping @convention(block) (NSString) -> Void

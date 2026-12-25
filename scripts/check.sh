@@ -12,7 +12,7 @@ step() { printf '\n== %s\n' "$*"; "$@"; }
 step cargo fmt --all --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
-    step cargo clippy -p uxide -p tour -p gallery -p weather --target "$target" --locked -- -D warnings
+    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
 # The recording demo and examples/gallery hold the same app.

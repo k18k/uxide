@@ -26,6 +26,7 @@
 - [Permissions, Face ID and fingerprints](guide/permissions.md)
 - [Web pages and files in the app](guide/web-view.md)
 - [Dates and times](guide/dates.md)
+- [Languages, numbers and dates](guide/languages.md)
 - [A database on the phone](guide/database.md)
 - [Your own native elements](guide/native.md)
 - [Your own native code](guide/modules.md)

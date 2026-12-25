@@ -1,0 +1,16 @@
+title = "Targ"
+deliver = "Dostawa: {day}"
+order = "Zamów"
+thanks = "Dziękujemy, {name}!"
+name = "Twoje imię"
+
+[cart]
+items.one = "{count} rzecz w koszyku"
+items.few = "{count} rzeczy w koszyku"
+items.many = "{count} rzeczy w koszyku"
+total = "Razem {amount}"
+
+[goods]
+bread = "Chleb"
+olives = "Oliwki"
+tea = "Herbata"

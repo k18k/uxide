@@ -33,4 +33,4 @@ A `Date` has `year`, `month` and `day`, a `Time` has `hour` and `minute`. Both c
 | `Date::at(milliseconds)`, `Time::at(milliseconds)` | The user's local date and time of a moment, counted from 1970 |
 | `"2026-12-25".parse::<Date>()` | Reads one, and refuses a day that does not exist |
 
-Names of months and calculations, such as "in three weeks", are not included. The crates `jiff` and `chrono` have them.
+To write one for people, as in `25 gru 2026`, use [`format`](languages.md). Calculations, such as "in three weeks", are not included. The crates `jiff` and `chrono` have them.

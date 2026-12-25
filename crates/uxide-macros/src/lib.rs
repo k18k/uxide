@@ -1,6 +1,8 @@
 //! Macros of the `uxide` framework. Use them through `uxide`, which
 //! re-exports them; the generated code refers to `::uxide`.
 
+mod texts;
+
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::{format_ident, quote, quote_spanned};
@@ -45,6 +47,8 @@ enum Item {
     Prop(Ident, Expr),
     /// `"Hello"` or `"Count: {count}"`
     Text(LitStr),
+    /// `t!("key")`
+    Translated(syn::Macro),
     /// A nested `Name { ... }`
     Element(Element),
     /// `{ expression }` that evaluates to a view
@@ -129,6 +133,13 @@ fn parse_items(content: ParseStream) -> syn::Result<Items> {
     while !content.is_empty() {
         if content.peek(LitStr) {
             items.push(Item::Text(content.parse()?));
+        } else if content.peek(Ident) && content.peek2(Token![!]) {
+            let call: syn::Macro = content.parse()?;
+            if !call.path.is_ident("t") {
+                let message = "of the macros only `t!` can stand here; put braces around another one: `{ name!(…) }`";
+                return Err(syn::Error::new(call.path.span(), message));
+            }
+            items.push(Item::Translated(call));
         } else if content.peek(syn::token::Brace) {
             items.push(Item::Block(content.parse()?));
         } else if content.peek(Token![if]) {
@@ -242,6 +253,25 @@ fn text_call(text: &LitStr) -> TokenStream2 {
     }
 }
 
+/// `t!(…)` as the text of an element: it follows the signals it reads.
+fn translated_call(call: &syn::Macro) -> TokenStream2 {
+    let variables = match texts::parse(call.tokens.clone()) {
+        Ok(call) => call.variables(),
+        Err(error) => {
+            let error = error.to_compile_error();
+            return quote!(.text({ #error; "" }));
+        }
+    };
+    let tokens = &call.tokens;
+    quote_spanned!(call.span()=> .text_with({
+        #(
+            #[allow(clippy::clone_on_copy)]
+            let #variables = ::core::clone::Clone::clone(&#variables);
+        )*
+        move || ::uxide::t!(#tokens)
+    }))
+}
+
 /// `{ expression }` as tokens. A single expression loses its braces, so the
 /// generated code does not trip the "unnecessary braces" warning.
 fn block_value(block: &Block) -> TokenStream2 {
@@ -265,6 +295,10 @@ fn node(item: &Item) -> TokenStream2 {
         ),
         Item::Text(text) => {
             let call = text_call(text);
+            quote!(::uxide::IntoView::into_view(::uxide::Text::new() #call))
+        }
+        Item::Translated(call) => {
+            let call = translated_call(call);
             quote!(::uxide::IntoView::into_view(::uxide::Text::new() #call))
         }
         Item::Element(child) => {
@@ -366,7 +400,7 @@ impl Element {
 fn may_name(items: &Items) -> bool {
     items.iter().any(|item| match item {
         Item::Prop(name, _) => name == "text",
-        Item::Text(_) | Item::Block(_) => true,
+        Item::Text(_) | Item::Translated(_) | Item::Block(_) => true,
         Item::Element(child) => match child.name.to_string().as_str() {
             "View" | "Row" | "Layers" | "ScrollView" => child.has("label") || may_name(&child.items),
             "Icon" | "Spinner" | "Canvas" => child.has("label"),
@@ -426,6 +460,7 @@ fn expand(element: &Element) -> TokenStream2 {
                     }
                 }
                 Item::Text(text) => text_call(text),
+                Item::Translated(call) => translated_call(call),
                 Item::Element(child) => {
                     let child = expand(child);
                     quote!(.child(#child))
@@ -763,6 +798,39 @@ fn languages_in(source: &str) -> Vec<String> {
     let list = list.split(']').next().unwrap_or_default();
     // Every second part is between quotes.
     list.split(['"', '\'']).skip(1).step_by(2).map(str::to_string).collect()
+}
+
+/// A text in the language of the user, from the files `texts/en.toml`,
+/// `texts/pl.toml` and so on, one for each of the `languages` in `uxide.toml`:
+///
+/// ```toml
+/// # texts/en.toml
+/// hello = "Hello, {name}!"
+///
+/// [cart]
+/// items.one = "{count} item"
+/// items.other = "{count} items"
+/// ```
+///
+/// ```ignore
+/// ux! {
+///     Text { t!("hello", name: name) }
+///     Button { on_click: open_cart, t!("cart.items", count: items.get()) }
+/// }
+/// let title = t!("hello", name: "Ada"); // a `String`
+/// ```
+///
+/// The app does not compile if a language lacks the text, one of its plural
+/// forms or a value.
+#[proc_macro]
+pub fn t(input: TokenStream) -> TokenStream {
+    let call = parse_macro_input!(input as texts::Call);
+    let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let (languages, _, tracked) = app_config();
+    match texts::expand(&call, std::path::Path::new(&folder), &languages) {
+        Ok(text) => quote!({ #tracked #text }).into(),
+        Err(error) => error.into_compile_error().into(),
+    }
 }
 
 /// Marks the function that starts the app. It should call

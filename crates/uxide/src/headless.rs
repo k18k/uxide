@@ -437,6 +437,11 @@ impl Platform for State {
 
     fn native_call(&self, call: NativeCall) -> Cancel {
         let id = self.native_log.borrow().len() as u64;
+        if call.module == "Formats" {
+            let text = crate::format::plain(&argument(&call, "what"));
+            (call.reply)(&serde_json::json!({ "Ok": text }).to_string());
+            return Box::new(|| {});
+        }
         if let Some(name) = call.module.strip_prefix("Access").filter(|_| call.function == "access") {
             let asks = argument(&call, "ask") == true;
             let set = self.access.borrow().get(name).copied();
@@ -516,10 +521,17 @@ impl Drop for Headless {
 impl Headless {
     /// Runs `component` once and mounts what it returns.
     pub fn mount<V: IntoView>(component: impl FnOnce() -> V + 'static) -> Self {
+        Self::mount_in("en-US", component)
+    }
+
+    /// Like [`mount`](Headless::mount), on a phone in another language, such as
+    /// `pl-PL`.
+    pub fn mount_in<V: IntoView>(locale: &str, component: impl FnOnce() -> V + 'static) -> Self {
         crate::permissions::forget();
         crate::release::forget();
         let state = Rc::new(State::default());
         *state.me.borrow_mut() = Rc::downgrade(&state);
+        *state.locale.borrow_mut() = locale.to_string();
         set_platform(state.clone());
         // The size of a phone, until the test says otherwise.
         set_window_size(390.0, 844.0);

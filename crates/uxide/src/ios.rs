@@ -80,7 +80,7 @@ use crate::gradient::{Fill, Gradient};
 use crate::handles::{Focus, ScrollTo};
 use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
-use crate::language::words;
+use crate::language::{self, right_to_left, words};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
@@ -865,6 +865,13 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
         unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&go_on) };
     });
     set_platform(Rc::new(Ios { mtm }));
+    if language::is_known() {
+        // The app may have other languages than the system.
+        if let Some(modules) = AnyClass::get(c"UxideModules") {
+            // SAFETY: a class method of the generated project with this argument.
+            let () = unsafe { msg_send![modules, turn: right_to_left()] };
+        }
+    }
     // The first guess; `SizeView` corrects it when the app has only a part of
     // the screen.
     #[allow(deprecated)]
@@ -3303,6 +3310,7 @@ fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIV
         paragraph.setAlignment(match align {
             Align::Start | Align::Stretch => NSTextAlignment::Natural,
             Align::Center => NSTextAlignment::Center,
+            Align::End if right_to_left() => NSTextAlignment::Left,
             Align::End => NSTextAlignment::Right,
         });
         let font = font(size, weight, own_font.as_deref().or(theme.font_family()));
@@ -3451,6 +3459,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             label.setTextAlignment(match element.align {
                 Align::Start | Align::Stretch => NSTextAlignment::Natural,
                 Align::Center => NSTextAlignment::Center,
+                Align::End if right_to_left() => NSTextAlignment::Left,
                 Align::End => NSTextAlignment::Right,
             });
             // The font follows the theme, so it is set in an effect.

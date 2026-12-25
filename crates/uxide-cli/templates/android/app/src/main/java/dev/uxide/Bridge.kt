@@ -86,6 +86,9 @@ object Bridge {
     /** The views with an `element_ref`. */
     private val elements = HashMap<Long, WeakReference<View>>()
 
+    /** That of the app's language, which the system may not have. */
+    private var direction = View.LAYOUT_DIRECTION_LOCALE
+
     internal fun element(id: Long): View? = elements[id]?.get()
     internal fun elements(): Map<Long, View> = elements.mapNotNull { (id, view) -> view.get()?.let { id to it } }.toMap()
 
@@ -672,6 +675,10 @@ object Bridge {
             "replace" -> activeStack?.replace(view!!, number.toLong())
             "title" -> note(view!!).let { it.title = text ?: ""; it.screen?.show(it) }
             "actions" -> note(view!!).let { it.actions = JSONArray(text); it.screen?.show(it) }
+            "direction" -> {
+                direction = if (number == 1.0) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+                activity.window.decorView.layoutDirection = direction
+            }
             "keep" -> {
                 // Now and then: in a debug build every element is kept.
                 if (elements.size % 500 == 0) elements.values.removeAll { it.get() == null }
@@ -882,6 +889,7 @@ object Bridge {
     }
 
     private fun dressWindow(window: Window) {
+        window.decorView.layoutDirection = direction
         window.decorView.setBackgroundColor(palette.background)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or

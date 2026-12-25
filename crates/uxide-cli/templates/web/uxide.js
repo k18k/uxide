@@ -29,8 +29,15 @@ globalThis.uxide = {
     }
     const call = { reply: answer, fail, onCancel: (stop) => (cancelled = stop) };
     // Called at once, since a browser opens a file dialog only during a click.
-    new Promise((done) => done(module[functionName](JSON.parse(argumentsText, (_, value) => value?.$element ? this.elements.get(value.$element) : value), call)))
-      .then((value) => events || answer(value), fail);
+    const values = JSON.parse(argumentsText, (_, value) => value?.$element ? this.elements.get(value.$element) : value);
+    try {
+      const value = module[functionName](values, call);
+      // A plain answer comes at once, as from Swift and Kotlin.
+      if (typeof value?.then === "function") value.then((value) => events || answer(value), fail);
+      else if (!events) answer(value);
+    } catch (error) {
+      fail(error);
+    }
     return () => cancelled();
   },
 };

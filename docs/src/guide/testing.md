@@ -57,6 +57,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `swipe_away_sheet()` | Closes the top sheet as the user does |
 | `set_time(ms)`, `set_state(AppState::Background)` | The time of day; whether the app is in front |
 | `respond_with(url, Response::new(429).with_header(…))` | An answer with headers |
+| `Headless::mount_in("pl-PL", App)` | Mounts the app on a phone in another language |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 
 Most of them return `false` when they find nothing, so wrap them in `assert!`.

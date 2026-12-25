@@ -1,0 +1,11 @@
+[app]
+name = "Cart"
+id = "com.example.cart"
+version = "1.0.0"
+build = 1
+# Each has a file in texts/. The app does not compile if one lacks a text.
+languages = ["en", "pl", "ar"]
+
+[web]
+# Designed for a phone; centered in a wider window.
+max_width = 640

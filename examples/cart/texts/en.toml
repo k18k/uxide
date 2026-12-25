@@ -1,0 +1,15 @@
+title = "Market"
+deliver = "Delivery on {day}"
+order = "Order"
+thanks = "Thank you, {name}!"
+name = "Your name"
+
+[cart]
+items.one = "{count} thing in your cart"
+items.other = "{count} things in your cart"
+total = "Together {amount}"
+
+[goods]
+bread = "Bread"
+olives = "Olives"
+tea = "Tea"

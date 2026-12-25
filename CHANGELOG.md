@@ -24,6 +24,9 @@ New:
 - `uxide new .` creates an app in a folder that exists.
 - `uxide build web` builds for a small size and says what it is. A new app has 0.3 MB of code instead of 1.5. The site is in `web-release` now, so it no longer replaces what `uxide run web` serves.
 - `Sheet::open` returns a handle: close that sheet, hear who closed it with `on_dismiss`, or keep it open with `modal`.
+- `t!("cart.items", count: 3)` for texts in several languages, from files in `texts/`. A forgotten translation or plural form stops the build. `Plural::of` works without files.
+- `format::{number, currency, compact, percent, date, time, …}` write as the user is used to: `12 345,67 zł`, `25 gru 2026`.
+- An app in Arabic or Hebrew is laid out from right to left also when the phone is in another language. `Headless::mount_in` tests it.
 - `languages` in `uxide.toml`, and `language()` for the one to use. Calendars and other screens of iOS follow it. "Back", "Cancel" and "OK" are in the language of the app; `set_words` changes them.
 - A component from another module needs one import, without its `…Props`. Its properties are a struct with its name, so rename a component that is called like one of your types.
 - `cover` shows a screen over the whole app, such as a lock, and keeps what is under it. `app_state()` tells the background from being covered for a moment.
