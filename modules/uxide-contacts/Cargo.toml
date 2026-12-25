@@ -10,7 +10,7 @@ readme = "README.md"
 keywords = ["uxide", "ios", "android", "mobile"]
 
 [dependencies]
-uxide = { path = "../..", version = "0.1.1" }
+uxide = { path = "../..", version = "0.1.2" }
 serde = { version = "1", features = ["derive"] }
 
 [package.metadata.uxide]
