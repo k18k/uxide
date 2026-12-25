@@ -26,11 +26,15 @@ use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-use jni::objects::{GlobalRef, JByteArray, JClass, JObject, JString, JValue};
-use jni::sys::{jboolean, jdouble, jint, jlong, jobject};
-use jni::{JNIEnv, JavaVM, NativeMethod};
+use jni::errors::LogErrorAndDefault;
+use jni::objects::{JByteArray, JClass, JObject, JString, JValue, JValueOwned};
+use jni::refs::Global;
+use jni::signature::MethodSignature;
+use jni::strings::JNIStr;
+use jni::sys::{jboolean, jdouble, jint, jlong};
+use jni::{Env, EnvUnowned, JavaVM, NativeMethod, jni_sig, jni_str};
 
 use crate::icon::{Segment, parse_path};
 use crate::module::{Cancel, NativeCall};
@@ -64,7 +68,7 @@ impl Native {
 
 /// An Android view owned by the Rust side.
 #[derive(Clone)]
-pub struct View(GlobalRef);
+pub struct View(Arc<Global<JObject<'static>>>);
 
 /// Calls `setValue(double)` on a custom element.
 pub fn set_value(view: &View, value: f64) {
@@ -77,8 +81,7 @@ pub fn on_value(view: &View, handler: impl Fn(f64) + 'static) {
     listen(view, "value", on_event(move |_, value| handler(value)));
 }
 
-static VM: OnceLock<JavaVM> = OnceLock::new();
-static BRIDGE: OnceLock<GlobalRef> = OnceLock::new();
+static BRIDGE: OnceLock<Global<JClass<'static>>> = OnceLock::new();
 static APP_MAIN: OnceLock<fn()> = OnceLock::new();
 
 type Handler = Rc<dyn Fn(Option<String>, f64)>;
@@ -127,128 +130,126 @@ fn dark() -> bool {
 // Talking to the Kotlin side
 // ---------------------------------------------------------------------------
 
-fn env() -> JNIEnv<'static> {
-    VM.get()
-        .expect("the app's library is loaded by its activity")
-        .get_env()
-        .expect("Uxide's views are only used on Android's main thread")
+/// What a function of `dev.uxide.Bridge` is called with.
+enum Argument<'a> {
+    Text(Option<&'a str>),
+    View(Option<&'a View>),
+    Bytes(Option<&'a [u8]>),
+    Number(f64),
+    Id(u64),
 }
 
-/// Calls a static function of `dev.uxide.Bridge`.
-fn call<'a>(env: &mut JNIEnv<'a>, name: &str, signature: &str, arguments: &[JValue]) -> jni::objects::JValueOwned<'a> {
+/// Calls a static function of `dev.uxide.Bridge` and turns what it returns
+/// into a Rust value with `read`.
+fn call<T>(
+    name: &'static JNIStr,
+    signature: MethodSignature,
+    arguments: &[Argument],
+    read: impl FnOnce(&mut Env, JValueOwned) -> jni::errors::Result<T>,
+) -> T {
     let class = BRIDGE.get().expect("the bridge class is found at load");
-    let class: &JClass = class.as_obj().into();
-    let result = env.call_static_method(class, name, signature, arguments);
-    if env.exception_check().unwrap_or(false) {
-        // The details go to the device log.
-        let _ = env.exception_describe();
-        let _ = env.exception_clear();
-        panic!("the Android side failed in `Bridge.{name}` (see the device log for the Java exception)");
+    let vm = JavaVM::singleton().expect("the app's library is loaded by its activity");
+    // The Java references made in here are freed at its end.
+    let result = vm.attach_current_thread(|env| {
+        let objects = arguments
+            .iter()
+            .map(|argument| match argument {
+                Argument::Text(Some(text)) => env.new_string(text).map(JObject::from),
+                Argument::Bytes(Some(bytes)) => env.byte_array_from_slice(bytes).map(JObject::from),
+                _ => Ok(JObject::null()),
+            })
+            .collect::<jni::errors::Result<Vec<_>>>()?;
+        let values: Vec<_> = arguments
+            .iter()
+            .zip(&objects)
+            .map(|(argument, object)| match argument {
+                Argument::View(Some(view)) => JValue::Object(view.0.as_obj()),
+                Argument::Text(_) | Argument::Bytes(_) | Argument::View(None) => JValue::Object(object),
+                Argument::Number(number) => JValue::Double(*number),
+                Argument::Id(id) => JValue::Long(*id as jlong),
+            })
+            .collect();
+        let returned = env.call_static_method(class, name, signature, &values);
+        if env.exception_check() {
+            // The details go to the device log.
+            env.exception_describe();
+            env.exception_clear();
+        }
+        read(env, returned?)
+    });
+    match result {
+        Ok(value) => value,
+        Err(jni::errors::Error::JavaException) => {
+            panic!("the Android side failed in `Bridge.{name}` (see the device log for the Java exception)")
+        }
+        Err(error) => panic!("could not call `Bridge.{name}`: {error}"),
     }
-    result.unwrap_or_else(|error| panic!("could not call `Bridge.{name}`: {error}"))
 }
 
-/// A Java string for one call, or null.
-fn string<'a>(env: &mut JNIEnv<'a>, value: Option<&str>) -> JObject<'a> {
-    match value {
-        Some(value) => env.new_string(value).map(JObject::from).unwrap_or_default(),
-        None => JObject::null(),
-    }
+/// For the functions that return nothing.
+fn nothing(_: &mut Env, _: JValueOwned) -> jni::errors::Result<()> {
+    Ok(())
 }
 
 fn create(kind: &str, text: Option<&str>, number: f64) -> View {
-    let mut env = env();
-    let (kind, text) = (string(&mut env, Some(kind)), string(&mut env, text));
-    let created = call(
-        &mut env,
-        "create",
-        "(Ljava/lang/String;Ljava/lang/String;D)Landroid/view/View;",
-        &[JValue::Object(&kind), JValue::Object(&text), JValue::Double(number)],
+    call(
+        jni_str!("create"),
+        jni_sig!("(Ljava/lang/String;Ljava/lang/String;D)Landroid/view/View;"),
+        &[Argument::Text(Some(kind)), Argument::Text(text), Argument::Number(number)],
+        |env, view| Ok(View(Arc::new(env.new_global_ref(view.l()?)?))),
     )
-    .l()
-    .expect("`create` returns a view");
-    let view = View(env.new_global_ref(&created).expect("a global reference"));
-    for local in [kind, text, created] {
-        let _ = env.delete_local_ref(local);
-    }
-    view
 }
 
 fn set(view: &View, property: &str, text: Option<&str>, number: f64) {
-    let mut env = env();
-    let (property, text) = (string(&mut env, Some(property)), string(&mut env, text));
     call(
-        &mut env,
-        "set",
-        "(Landroid/view/View;Ljava/lang/String;Ljava/lang/String;D)V",
-        &[JValue::Object(view.0.as_obj()), JValue::Object(&property), JValue::Object(&text), JValue::Double(number)],
+        jni_str!("set"),
+        jni_sig!("(Landroid/view/View;Ljava/lang/String;Ljava/lang/String;D)V"),
+        &[Argument::View(Some(view)), Argument::Text(Some(property)), Argument::Text(text), Argument::Number(number)],
+        nothing,
     );
-    for local in [property, text] {
-        let _ = env.delete_local_ref(local);
-    }
 }
 
 fn add(parent: &View, child: &View) {
-    let mut env = env();
     call(
-        &mut env,
-        "add",
-        "(Landroid/view/View;Landroid/view/View;)V",
-        &[JValue::Object(parent.0.as_obj()), JValue::Object(child.0.as_obj())],
+        jni_str!("add"),
+        jni_sig!("(Landroid/view/View;Landroid/view/View;)V"),
+        &[Argument::View(Some(parent)), Argument::View(Some(child))],
+        nothing,
     );
 }
 
 fn clear(parent: &View) {
-    let mut env = env();
-    call(&mut env, "clear", "(Landroid/view/View;)V", &[JValue::Object(parent.0.as_obj())]);
+    call(jni_str!("clear"), jni_sig!("(Landroid/view/View;)V"), &[Argument::View(Some(parent))], nothing);
 }
 
 fn listen(view: &View, event: &str, id: u64) {
-    let mut env = env();
-    let event = string(&mut env, Some(event));
     call(
-        &mut env,
-        "listen",
-        "(Landroid/view/View;Ljava/lang/String;J)V",
-        &[JValue::Object(view.0.as_obj()), JValue::Object(&event), JValue::Long(id as jlong)],
+        jni_str!("listen"),
+        jni_sig!("(Landroid/view/View;Ljava/lang/String;J)V"),
+        &[Argument::View(Some(view)), Argument::Text(Some(event)), Argument::Id(id)],
+        nothing,
     );
-    let _ = env.delete_local_ref(event);
 }
 
 fn act(name: &str, view: Option<&View>, text: Option<&str>, number: f64) {
-    let mut env = env();
-    let (name, text) = (string(&mut env, Some(name)), string(&mut env, text));
-    let null = JObject::null();
-    let target = view.map_or(&null, |view| view.0.as_obj());
     call(
-        &mut env,
-        "act",
-        "(Ljava/lang/String;Landroid/view/View;Ljava/lang/String;D)V",
-        &[JValue::Object(&name), JValue::Object(target), JValue::Object(&text), JValue::Double(number)],
+        jni_str!("act"),
+        jni_sig!("(Ljava/lang/String;Landroid/view/View;Ljava/lang/String;D)V"),
+        &[Argument::Text(Some(name)), Argument::View(view), Argument::Text(text), Argument::Number(number)],
+        nothing,
     );
-    for local in [name, text] {
-        let _ = env.delete_local_ref(local);
-    }
 }
 
 fn ask(name: &str, text: Option<&str>) -> Option<String> {
-    let mut env = env();
-    let (name, text) = (string(&mut env, Some(name)), string(&mut env, text));
-    let answer = call(
-        &mut env,
-        "ask",
-        "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
-        &[JValue::Object(&name), JValue::Object(&text)],
+    call(
+        jni_str!("ask"),
+        jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;"),
+        &[Argument::Text(Some(name)), Argument::Text(text)],
+        |env, answer| {
+            let answer = env.cast_local::<JString>(answer.l()?)?;
+            if answer.is_null() { Ok(None) } else { answer.try_to_string(env).map(Some) }
+        },
     )
-    .l()
-    .ok()?;
-    if answer.is_null() {
-        return None;
-    }
-    let answer = JString::from(answer);
-    let value = env.get_string(&answer).ok().map(String::from);
-    let _ = env.delete_local_ref(answer);
-    value
 }
 
 /// Registers a handler for events from the Kotlin side and returns its id.
@@ -284,42 +285,43 @@ fn once(handler: impl FnOnce() + 'static) -> u64 {
 /// that `#[uxide::main]` generates; `app_main` is the app's `main`.
 pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
     // SAFETY: Android passes a valid JavaVM pointer to JNI_OnLoad.
-    let Ok(vm) = (unsafe { JavaVM::from_raw(vm.cast()) }) else {
-        return jni::sys::JNI_ERR;
-    };
-    let registered = (|| -> jni::errors::Result<()> {
-        let mut env = vm.get_env()?;
-        let class = env.find_class("dev/uxide/Bridge")?;
-        let native = |name: &str, signature: &str, function: *mut c_void| NativeMethod {
-            name: name.into(),
-            sig: signature.into(),
-            fn_ptr: function,
-        };
-        env.register_native_methods(
-            &class,
-            &[
-                native("nativeStart", "()V", native_start as *mut c_void),
-                native("nativeEvent", "(JLjava/lang/String;D)V", native_event as *mut c_void),
-                native("nativeHttp", "(JI[BLjava/lang/String;)V", native_http as *mut c_void),
-                native("nativeRow", "(JJI)Landroid/view/View;", native_row as *mut c_void),
-                native("nativeDark", "(Z)V", native_dark as *mut c_void),
-                native("nativeSize", "(DD)V", native_size as *mut c_void),
-                native("nativeLink", "(Ljava/lang/String;)V", native_link as *mut c_void),
-                native("nativeActive", "(Z)V", native_active as *mut c_void),
-            ],
-        )?;
+    let vm = unsafe { JavaVM::from_raw(vm.cast()) };
+    let registered = vm.attach_current_thread(|env| -> jni::errors::Result<()> {
+        let class = env.find_class(jni_str!("dev/uxide/Bridge"))?;
+        // SAFETY: the functions are the ones below, and take and return what
+        // the signatures say, after the environment and the class.
+        let native = |name, signature, function| unsafe { NativeMethod::from_raw_parts(name, signature, function) };
+        let functions = [
+            native(jni_str!("nativeStart"), jni_str!("()V"), native_start as *mut c_void),
+            native(jni_str!("nativeEvent"), jni_str!("(JLjava/lang/String;D)V"), native_event as *mut c_void),
+            native(jni_str!("nativeHttp"), jni_str!("(JI[BLjava/lang/String;)V"), native_http as *mut c_void),
+            native(jni_str!("nativeRow"), jni_str!("(JJI)Landroid/view/View;"), native_row as *mut c_void),
+            native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),
+            native(jni_str!("nativeSize"), jni_str!("(DD)V"), native_size as *mut c_void),
+            native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
+            native(jni_str!("nativeActive"), jni_str!("(Z)V"), native_active as *mut c_void),
+        ];
+        // SAFETY: in Kotlin all of them are static functions of the class.
+        unsafe { env.register_native_methods(&class, &functions)? };
         let _ = BRIDGE.set(env.new_global_ref(class)?);
         Ok(())
-    })();
+    });
     if registered.is_err() {
         return jni::sys::JNI_ERR;
     }
-    let _ = VM.set(vm);
     let _ = APP_MAIN.set(app_main);
     jni::sys::JNI_VERSION_1_6
 }
 
-extern "system" fn native_start(_env: JNIEnv, _class: JClass) {
+/// Reads a string that Kotlin passed; `None` for null.
+fn read_text(env: &mut EnvUnowned, text: &JString) -> Option<String> {
+    if text.is_null() {
+        return None;
+    }
+    env.with_env(|env| text.try_to_string(env).map(Some)).resolve::<LogErrorAndDefault>().or(Some(String::new()))
+}
+
+extern "system" fn native_start(_env: EnvUnowned, _class: JClass) {
     set_platform(Rc::new(Android));
     guard(|| {
         if let Some(app_main) = APP_MAIN.get() {
@@ -331,8 +333,8 @@ extern "system" fn native_start(_env: JNIEnv, _class: JClass) {
     });
 }
 
-extern "system" fn native_event(mut env: JNIEnv, _class: JClass, id: jlong, text: JString, number: jdouble) {
-    let text = (!text.is_null()).then(|| env.get_string(&text).map(String::from).unwrap_or_default());
+extern "system" fn native_event(mut env: EnvUnowned, _class: JClass, id: jlong, text: JString, number: jdouble) {
+    let text = read_text(&mut env, &text);
     let handler = HANDLERS.with_borrow(|handlers| handlers.get(&(id as u64)).cloned());
     if let Some(handler) = handler {
         guard(|| handler(text, number));
@@ -340,7 +342,7 @@ extern "system" fn native_event(mut env: JNIEnv, _class: JClass, id: jlong, text
 }
 
 extern "system" fn native_http(
-    mut env: JNIEnv,
+    mut env: EnvUnowned,
     _class: JClass,
     id: jlong,
     status: jint,
@@ -350,39 +352,45 @@ extern "system" fn native_http(
     let Some(done) = REQUESTS.with_borrow_mut(|requests| requests.remove(&(id as u64))) else {
         return;
     };
-    let result = if error.is_null() {
-        Ok(Response {
-            status: status as u16,
-            body: if body.is_null() { Vec::new() } else { env.convert_byte_array(&body).unwrap_or_default() },
-        })
-    } else {
-        Err(env.get_string(&error).map(String::from).unwrap_or_default())
+    let result = match read_text(&mut env, &error) {
+        Some(error) => Err(error),
+        None if body.is_null() => Ok(Response { status: status as u16, body: Vec::new() }),
+        None => {
+            let body = env.with_env(|env| env.convert_byte_array(&body)).resolve::<LogErrorAndDefault>();
+            Ok(Response { status: status as u16, body })
+        }
     };
     guard(|| done(result));
 }
 
-extern "system" fn native_dark(_env: JNIEnv, _class: JClass, is_dark: jboolean) {
-    guard(|| system_dark().set(is_dark != 0));
+extern "system" fn native_dark(_env: EnvUnowned, _class: JClass, is_dark: jboolean) {
+    guard(|| system_dark().set(is_dark));
 }
 
-extern "system" fn native_link(mut env: JNIEnv, _class: JClass, link: JString) {
-    let link = env.get_string(&link).map(String::from).unwrap_or_default();
+extern "system" fn native_link(mut env: EnvUnowned, _class: JClass, link: JString) {
+    let link = read_text(&mut env, &link).unwrap_or_default();
     guard(|| {
         crate::router::open_link(&link);
     });
 }
 
-extern "system" fn native_active(_env: JNIEnv, _class: JClass, active: jboolean) {
-    guard(|| set_app_active(active != 0));
+extern "system" fn native_active(_env: EnvUnowned, _class: JClass, active: jboolean) {
+    guard(|| set_app_active(active));
 }
 
-extern "system" fn native_size(_env: JNIEnv, _class: JClass, width: jdouble, height: jdouble) {
+extern "system" fn native_size(_env: EnvUnowned, _class: JClass, width: jdouble, height: jdouble) {
     guard(|| set_window_size(width, height));
 }
 
 /// Gives the list a row for `position`: a new one when `row` is 0, otherwise
 /// the reused row `row` is pointed at the new position and null is returned.
-extern "system" fn native_row(env: JNIEnv, _class: JClass, list: jlong, row: jlong, position: jint) -> jobject {
+extern "system" fn native_row<'local>(
+    mut env: EnvUnowned<'local>,
+    _class: JClass<'local>,
+    list: jlong,
+    row: jlong,
+    position: jint,
+) -> JObject<'local> {
     let (list, position) = (list as u64, position.max(0) as usize);
     if row != 0 {
         let index = LISTS.with_borrow(|lists| {
@@ -391,7 +399,7 @@ extern "system" fn native_row(env: JNIEnv, _class: JClass, list: jlong, row: jlo
         if let Some(index) = index {
             guard(|| index.set(position));
         }
-        return std::ptr::null_mut();
+        return JObject::null();
     }
 
     let mut created = None;
@@ -417,8 +425,8 @@ extern "system" fn native_row(env: JNIEnv, _class: JClass, list: jlong, row: jlo
     });
     match created {
         // A new local reference for Java; the row's own reference stays with the views.
-        Some(holder) => env.new_local_ref(holder.0.as_obj()).map(JObject::into_raw).unwrap_or(std::ptr::null_mut()),
-        None => std::ptr::null_mut(),
+        Some(holder) => env.with_env(|env| env.new_local_ref(holder.0.as_obj())).resolve::<LogErrorAndDefault>(),
+        None => JObject::null(),
     }
 }
 
@@ -666,31 +674,18 @@ impl Platform for Android {
         let id = fresh_id();
         REQUESTS.with_borrow_mut(|requests| requests.insert(id, done));
         let headers: String = request.headers.iter().map(|(name, value)| format!("{name}: {value}\n")).collect();
-        let mut env = env();
-        let (method, url, headers) = (
-            string(&mut env, Some(&request.method)),
-            string(&mut env, Some(&request.url)),
-            string(&mut env, Some(&headers)),
-        );
-        let body = match &request.body {
-            Some(body) => env.byte_array_from_slice(body).map(JObject::from).unwrap_or_default(),
-            None => JObject::null(),
-        };
         call(
-            &mut env,
-            "http",
-            "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)V",
+            jni_str!("http"),
+            jni_sig!("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)V"),
             &[
-                JValue::Long(id as jlong),
-                JValue::Object(&method),
-                JValue::Object(&url),
-                JValue::Object(&headers),
-                JValue::Object(&body),
+                Argument::Id(id),
+                Argument::Text(Some(&request.method)),
+                Argument::Text(Some(&request.url)),
+                Argument::Text(Some(&headers)),
+                Argument::Bytes(request.body.as_deref()),
             ],
+            nothing,
         );
-        for local in [method, url, headers, body] {
-            let _ = env.delete_local_ref(local);
-        }
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {
