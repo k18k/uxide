@@ -104,7 +104,9 @@ impl WebView {
     }
 
     /// Whether the page may use the camera and the microphone, and play sounds
-    /// by itself. The app needs the permissions for that too.
+    /// by itself. The app needs the permissions for that too. In a browser this
+    /// also lets a page given as `html` or as an asset read the app's data, so use
+    /// it only for pages you wrote.
     pub fn media(mut self, media: bool) -> Self {
         self.media = media;
         self

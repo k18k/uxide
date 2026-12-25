@@ -93,9 +93,9 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] A database: SQLite on iOS and Android, with transactions. None on the web, no blobs and no migrations.
 - [~] Notifications the app plans itself, with a link. No push messages from a server; on Android planned ones are lost when the phone restarts.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
-- [ ] Reading the location and contacts: possible with your own native modules
+- [x] The location, choosing a contact, and calls between two people, as crates in `modules/`; not on crates.io yet
 - [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`
-- [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code
+- [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code, and `uxide new --module` creates one
 
 ### Developer experience
 

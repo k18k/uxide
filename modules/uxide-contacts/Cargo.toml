@@ -1,0 +1,17 @@
+[package]
+name = "uxide-contacts"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Lets the user choose somebody from the phone's contacts, for Uxide apps."
+readme = "README.md"
+keywords = ["uxide", "ios", "android", "mobile"]
+
+[dependencies]
+uxide = { path = "../../crates/uxide", version = "0.1.1" }
+serde = { version = "1", features = ["derive"] }
+
+[package.metadata.uxide]
+ios-frameworks = ["Contacts", "ContactsUI"]

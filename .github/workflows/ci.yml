@@ -48,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
-      - run: cargo clippy -p uxide -p tour -p gallery -p weather --target ${{ matrix.target }} --locked -- -D warnings
+      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p uxide-location -p uxide-contacts -p uxide-calls --target ${{ matrix.target }} --locked -- -D warnings
 
   oldest-rust:
     runs-on: ubuntu-latest

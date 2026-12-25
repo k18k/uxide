@@ -1,0 +1,27 @@
+[package]
+name = "uxide-calls"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Voice and video calls between two people over WebRTC, for Uxide apps on iOS, Android and the web."
+readme = "README.md"
+keywords = ["uxide", "ios", "android", "mobile"]
+
+[dependencies]
+uxide = { path = "../../crates/uxide", version = "0.1.1" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[package.metadata.uxide]
+android-permissions = [
+    "android.permission.CAMERA",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+]
+
+# The app writes its own reasons in uxide.toml.
+[package.metadata.uxide.ios-info]
+NSCameraUsageDescription = "Shows you in a video call."
+NSMicrophoneUsageDescription = "Lets others hear you in a call."

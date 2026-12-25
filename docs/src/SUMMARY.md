@@ -31,6 +31,7 @@
 - [A database on the phone](guide/database.md)
 - [Your own native elements](guide/native.md)
 - [Your own native code](guide/modules.md)
+- [Crates with native code](guide/catalogue.md)
 - [Testing](guide/testing.md)
 - [Finding mistakes](guide/inspector.md)
 - [Hot reload](guide/hot-reload.md)

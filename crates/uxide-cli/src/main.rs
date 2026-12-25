@@ -30,6 +30,8 @@ Usage: uxide <command>
         Create a new app. `new .` creates it in the current folder, for example
         in a fresh clone of an empty repository.
         --ci github   with a workflow, as `ci` writes it
+        --module      a crate with native code of its own instead, and an app to
+                      try it: `uxide new --module uxide-pedometer`
 
   ci github
         Write a workflow that tests every push, and signs and uploads the app
@@ -133,6 +135,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut device = None;
     let mut only = None;
     let (mut for_store, mut track, mut ci) = (None, None, None);
+    let mut as_module = false;
     let mut port = 9000;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -143,6 +146,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--phone" => phone = true,
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
+            "--module" => as_module = true,
             "--ci" => ci = Some(rest.next().ok_or("`--ci` needs the name of a host: `github`")?.as_str()),
             "--track" => track = Some(rest.next().ok_or("`--track` needs a name, such as `internal`")?.as_str()),
             "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
@@ -205,6 +209,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let _ = project::ENV.set(env);
 
     match words.as_slice() {
+        ["new", folder] if as_module => new::run_module(folder),
         ["new", folder] => {
             new::run(folder)?;
             ci.map_or(Ok(()), |host| ci::write(host, std::path::Path::new(folder), None))

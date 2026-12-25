@@ -28,6 +28,7 @@ New:
 - `format::{number, currency, compact, percent, date, time, …}` write as the user is used to: `12 345,67 zł`, `25 gru 2026`.
 - An app in Arabic or Hebrew is laid out from right to left also when the phone is in another language. `Headless::mount_in` tests it.
 - `#[endpoint(GET, "/todos/{id}")]` describes an address of a server once, with its types, for `query_endpoint` in the app and a `Service` in a server written in Rust.
+- The first crates with native code: `uxide-location`, `uxide-contacts` and `uxide-calls` (voice and video over WebRTC). `uxide new --module` creates one of your own.
 - `languages` in `uxide.toml`, and `language()` for the one to use. Calendars and other screens of iOS follow it. "Back", "Cancel" and "OK" are in the language of the app; `set_words` changes them.
 - A component from another module needs one import, without its `…Props`. Its properties are a struct with its name, so rename a component that is called like one of your types.
 - `cover` shows a screen over the whole app, such as a lock, and keeps what is under it. `app_state()` tells the background from being covered for a moment.
@@ -59,6 +60,7 @@ New:
 
 Fixed:
 
+- Web: a `WebView` with `media` and a page of the app gets the camera and the microphone in Chromium.
 - `env`, `locale` and others work in `main`, before `launch`. On iOS and the web the app did not start.
 - `uxide run` and `uxide build` show what cargo is compiling, on every platform. `--verbose` shows the rest.
 - iOS and Android place the children of containers by the same rules as a browser now. On iOS a column of texts in a `Row` is as wide as its longest text and its texts wrap, and a low child no longer cuts off a high one beside it. On Android a text after a long one in a `Row` is shown.

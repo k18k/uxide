@@ -78,7 +78,7 @@ assert_eq!(app.web_navigate("https://example.com/done?code=42"), Some(false));
 | `on_navigate` | Whether the page may go to an address |
 | `on_message` | A text from the page |
 | `page` | A handle from `web_page()`: `run(script)`, `post(text)`, `back()`, `reload()` |
-| `media: true` | The page may use the camera and the microphone, and play sounds by itself. The app needs the permissions too: `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` under `[ios.info]`, `CAMERA` and `RECORD_AUDIO` under `[android]`. |
+| `media: true` | The page may use the camera and the microphone, and play sounds by itself. The app needs the permissions too: `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` under `[ios.info]`, `CAMERA` and `RECORD_AUDIO` under `[android]`. In a browser this also lets a page given as `html` or as an asset read the app's data, so use it only for pages you wrote. |
 
 Many providers of a sign-in refuse web views; open those in the browser with `open_url` and come back with a [link](navigation.md#links-on-phones).
 

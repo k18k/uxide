@@ -169,9 +169,9 @@ pub mod prelude {
         open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time, pop,
         pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with,
         query_options, query_with, read_asset, replace, right_to_left, routes, save_file, scroll_handle,
-        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket, spawn,
-        storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
-        use_context, ux, web_page, wide, window_size,
+        set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep, socket,
+        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
+        update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 

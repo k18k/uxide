@@ -60,10 +60,12 @@ customElements.define("uxide-web-view", class extends HTMLElement {
     );
   }
 
-  /** A page of the app. It gets an origin of its own, so it cannot read the app's data. */
+  /** A page of the app. Without `media` it has no origin, so it cannot read the app's data. */
   showOwn(html, base) {
     this.shown = true;
-    this.frame.sandbox = "allow-scripts allow-forms allow-popups allow-modals allow-downloads";
+    // Browsers give the camera only to a page with a real origin: that of the app.
+    const media = this.wanted.media ? " allow-same-origin" : "";
+    this.frame.sandbox = "allow-scripts allow-forms allow-popups allow-modals allow-downloads" + media;
     const start = base ? `<base href="${base.replaceAll('"', "%22")}">` : "";
     this.frame.srcdoc = `<!doctype html>${start}<script>${uxide.pageScript(this.wanted.asks)}</${"script"}>` + html;
   }

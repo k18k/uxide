@@ -1,0 +1,130 @@
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden }
+  video { object-fit: cover; visibility: hidden }
+  video.on { visibility: visible }
+  #other { width: 100%; height: 100%; display: block }
+  #own { position: absolute; right: 12px; bottom: 12px; width: 28%; max-width: 140px; border-radius: 12px; transform: scaleX(-1) }
+</style>
+<video id="other" autoplay playsinline></video>
+<video id="own" autoplay playsinline muted></video>
+<script>
+  const [other, own] = [document.getElementById("other"), document.getElementById("own")];
+  const tell = (event) => uxide.post(JSON.stringify(event));
+  let peer = null;
+  let stream = null;
+  // What the other side sent before this one was ready for it.
+  let early = [];
+
+  /** The microphone and the camera, or what there is of them. */
+  async function devices(video) {
+    for (const wanted of video ? [{ audio: true, video: true }, { audio: true }, { video: true }] : [{ audio: true }]) {
+      try { return await navigator.mediaDevices.getUserMedia(wanted); } catch {}
+    }
+    // Without any the other side can still be heard and seen.
+    return new MediaStream();
+  }
+
+  const has = (kind) => Boolean(stream?.getTracks().some((track) => track.kind === kind));
+
+  function show(video, source) {
+    video.srcObject = source;
+    video.classList.toggle("on", Boolean(source?.getVideoTracks().length));
+    video.play?.().catch(() => {});
+  }
+
+  function end(reason) {
+    if (!peer) return;
+    peer.close();
+    peer = null;
+    early = [];
+    stream?.getTracks().forEach((track) => track.stop());
+    stream = null;
+    show(other, null);
+    show(own, null);
+    tell({ Ended: reason });
+  }
+
+  function open(servers) {
+    const opened = new RTCPeerConnection({ iceServers: servers });
+    const heard = new MediaStream();
+    opened.onicecandidate = ({ candidate }) => candidate && opened === peer && tell({ Signal: { candidate: candidate.toJSON() } });
+    opened.ontrack = ({ track }) => {
+      heard.addTrack(track);
+      show(other, heard);
+      // A camera that is switched off sends black pictures or none.
+      track.onmute = () => track.kind === "video" && other.classList.remove("on");
+      track.onunmute = () => track.kind === "video" && other.classList.add("on");
+    };
+    opened.onconnectionstatechange = () => {
+      if (opened !== peer) return;
+      if (opened.connectionState === "connected") tell({ Connected: { microphone: has("audio"), camera: has("video") } });
+      if (opened.connectionState === "failed") end("Lost");
+    };
+    return opened;
+  }
+
+  async function take(signal) {
+    if (signal.bye) return peer ? end("ByOther") : (early = []);
+    if (!peer?.remoteDescription && !signal.description) return early.push(signal);
+    if (signal.description) {
+      await peer.setRemoteDescription(signal.description);
+      for (const kept of early.splice(0)) await take(kept);
+    } else {
+      await peer.addIceCandidate(signal.candidate);
+    }
+  }
+
+  const actions = {
+    async start({ servers, video }) {
+      end("HungUp");
+      early = [];
+      const opened = (peer = open(servers));
+      stream = await devices(video);
+      if (opened !== peer) return;
+      show(own, stream);
+      for (const kind of video ? ["audio", "video"] : ["audio"]) {
+        const track = stream.getTracks().find((track) => track.kind === kind);
+        if (track) opened.addTrack(track, stream);
+        else opened.addTransceiver(kind, { direction: "recvonly" });
+      }
+      await opened.setLocalDescription(await opened.createOffer());
+      tell({ Signal: { description: opened.localDescription.toJSON(), video } });
+    },
+    async answer({ servers, video, offer }) {
+      const kept = early;
+      end("HungUp");
+      const opened = (peer = open(servers));
+      early = kept;
+      stream = await devices(video);
+      if (opened !== peer) return;
+      show(own, stream);
+      await opened.setRemoteDescription(offer.description);
+      stream.getTracks().forEach((track) => opened.addTrack(track, stream));
+      await opened.setLocalDescription(await opened.createAnswer());
+      tell({ Signal: { description: opened.localDescription.toJSON() } });
+      for (const signal of early.splice(0)) await take(signal);
+    },
+    signal: take,
+    microphone(on) { stream?.getAudioTracks().forEach((track) => (track.enabled = on)); },
+    camera(on) {
+      stream?.getVideoTracks().forEach((track) => (track.enabled = on));
+      own.classList.toggle("on", on && has("video"));
+    },
+    hang_up() {
+      early = [];
+      if (peer) tell({ Signal: { bye: true } });
+      end("HungUp");
+    },
+  };
+
+  // One after the other: a candidate must not overtake the offer before it.
+  let last = Promise.resolve();
+  addEventListener("uxide", ({ detail }) => {
+    const [[name, argument]] = Object.entries(JSON.parse(detail));
+    const run = () => actions[name](argument);
+    // Hanging up does not wait for the camera.
+    if (name === "hang_up") return run();
+    last = last.then(run).catch((error) => { if (peer) end({ Failed: String(error?.message ?? error) }); });
+  });
+  tell("Ready");
+</script>

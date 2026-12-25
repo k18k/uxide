@@ -158,7 +158,9 @@ What is inside these views belongs to Uxide and may change.
 
 ## Share it as a crate
 
-A crate can bring its native code along. Put the `ios`, `android` and `web` folders next to its `Cargo.toml`, and list what the apps need:
+A crate can bring its native code along. `uxide new --module uxide-pedometer` creates one with an app to try it, and [this page](catalogue.md) lists those that exist.
+
+Put the `ios`, `android` and `web` folders next to its `Cargo.toml`, and list what the apps need:
 
 ```toml
 [package.metadata.uxide]

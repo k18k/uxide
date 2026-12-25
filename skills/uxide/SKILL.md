@@ -470,6 +470,7 @@ For something the device can do and Uxide lacks (Bluetooth, health data), declar
 ```rust
 use uxide::prelude::*;
 
+// Location, contacts and calls exist: crates uxide-location, uxide-contacts, uxide-calls.
 #[native_module(ios, android)] // the platforms with code: ios/Scanner.swift, android/modules/Scanner.kt, web/*.js
 trait Scanner {
     fn scan(reason: String) -> bool;      // or Result<T, String>, or Events<T>
