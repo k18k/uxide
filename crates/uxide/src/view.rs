@@ -677,6 +677,80 @@ macro_rules! frame_methods {
     };
 }
 
+/// How far something was dragged from where it was.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Drag {
+    /// Points to the right.
+    pub x: f64,
+    /// Points down.
+    pub y: f64,
+    /// Whether the finger has let go. This is the last call of a drag.
+    pub done: bool,
+}
+
+/// Pulling something that scrolls down at its top to load it again.
+#[derive(Default, Clone)]
+pub struct Refresh {
+    pub handler: Option<Rc<dyn Fn()>>,
+    /// Whether it still loads. Without it the wheel turns for a moment.
+    pub running: Option<Prop<bool>>,
+}
+
+/// How long the wheel turns when nobody says when it is over, in milliseconds.
+pub const REFRESH_TIME: u32 = 800;
+
+impl Refresh {
+    /// Starts loading, and keeps `stop` informed about its end. For
+    /// backends: call it once per element, in the scope that builds it. The
+    /// returned function runs when the user has pulled.
+    pub fn connect(&self, stop: impl Fn() + 'static) -> Option<impl Fn() + 'static> {
+        let handler = self.handler.clone()?;
+        let (running, stop) = (self.running.clone(), Rc::new(stop));
+        if let Some(running) = &running {
+            let stop = stop.clone();
+            running.bind(move |running| {
+                if !running {
+                    stop();
+                }
+            });
+        }
+        Some(move || {
+            handler();
+            let (running, stop) = (running.clone(), stop.clone());
+            crate::after(REFRESH_TIME, move || {
+                // It may have been over before anybody saw it.
+                if running.is_none_or(|running| !untrack(|| running.current())) {
+                    stop();
+                }
+            });
+        })
+    }
+}
+
+/// Adds pulling down to refresh to an element that scrolls.
+macro_rules! refresh_methods {
+    () => {
+        /// Runs when the user pulls the content down at its top. Say with
+        /// `refreshing` how long it takes. A mouse cannot pull, so offer a
+        /// button on a computer.
+        pub fn on_refresh(mut self, handler: impl Fn() + 'static) -> Self {
+            self.refresh.handler = Some(Rc::new(Context::bind(handler)));
+            self
+        }
+
+        pub fn refreshing(mut self, running: bool) -> Self {
+            self.refresh.running = Some(Prop::Static(running));
+            self
+        }
+
+        /// Whether it still loads, such as `move || todos.fetching()`.
+        pub fn refreshing_with(mut self, running: impl Fn() -> bool + 'static) -> Self {
+            self.refresh.running = Some(Prop::Dynamic(Rc::new(running)));
+            self
+        }
+    };
+}
+
 /// Defines a container element.
 macro_rules! container {
     ($(#[$doc:meta])* $name:ident) => {
@@ -707,6 +781,10 @@ macro_rules! container {
             /// Where children sit along the container's direction.
             pub justify: Justify,
             pub on_click: Option<Rc<dyn Fn()>>,
+            pub on_long_press: Option<Rc<dyn Fn()>>,
+            pub on_drag: Option<Rc<dyn Fn(Drag)>>,
+            /// Only a [`ScrollView`] can be pulled.
+            pub refresh: Refresh,
             pub children: Vec<Node>,
             pub frame: Frame,
         }
@@ -860,6 +938,21 @@ macro_rules! container {
                 self
             }
 
+            /// Runs when a finger rests on the container for half a second,
+            /// or for a click with the right mouse button. Offer what it does
+            /// in another way too: not everybody finds or manages it.
+            pub fn on_long_press(mut self, handler: impl Fn() + 'static) -> Self {
+                self.on_long_press = Some(Rc::new(Context::bind(handler)));
+                self
+            }
+
+            /// Runs while a finger or the mouse drags the container. In
+            /// something that scrolls only sideways movements are a drag.
+            pub fn on_drag(mut self, handler: impl Fn(Drag) + 'static) -> Self {
+                self.on_drag = Some(Rc::new(Context::bind_with(handler)));
+                self
+            }
+
             pub fn child(mut self, child: impl IntoView) -> Self {
                 push_child(&mut self.children, child.into_view());
                 self
@@ -907,6 +1000,10 @@ container!(
     /// It takes all the height its parent has left.
     ScrollView
 );
+
+impl ScrollView {
+    refresh_methods!();
+}
 
 container!(
     /// Puts its children on top of each other, the first at the bottom. All
@@ -1423,6 +1520,9 @@ impl IntoView for Spinner {
     }
 }
 
+/// The name of what swiping a row does, and its handler.
+pub type SwipeAction = (String, Rc<dyn Fn(usize)>);
+
 /// A long, scrolling list that only creates the rows that fit on screen and
 /// reuses them while scrolling. Each row is built once around a signal; to
 /// show another item the list just sets that signal.
@@ -1436,6 +1536,9 @@ pub struct List {
     pub row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
     /// Runs when a row is tapped, with its index.
     pub on_select: Option<Rc<dyn Fn(usize)>>,
+    /// What swiping a row to its start does: a name and a handler.
+    pub on_swipe: Option<SwipeAction>,
+    pub refresh: Refresh,
     pub frame: Frame,
 }
 
@@ -1468,6 +1571,16 @@ impl List {
         self.on_select = Some(Rc::new(Context::bind_with(handler)));
         self
     }
+
+    /// Lets the user swipe a row away, usually to delete it:
+    /// `on_swipe: ("Delete", move |index| remove(index))`. The name is shown
+    /// behind the row, and is how a screen reader offers it.
+    pub fn on_swipe<F: Fn(usize) + 'static>(mut self, (name, handler): (impl Into<String>, F)) -> Self {
+        self.on_swipe = Some((name.into(), Rc::new(Context::bind_with(handler))));
+        self
+    }
+
+    refresh_methods!();
 }
 
 impl IntoView for List {

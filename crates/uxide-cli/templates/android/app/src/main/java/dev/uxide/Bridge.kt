@@ -186,7 +186,7 @@ object Bridge {
             "region" -> BoxView(context, false).apply { region = true }
             "row" -> BoxView(context, true)
             "layers" -> LayersView(context)
-            "scroll" -> ScrollView(context).apply {
+            "scroll" -> Scroller(context).apply {
                 isFillViewport = false
                 addView(BoxView(context, false), ViewGroup.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             }
@@ -219,7 +219,7 @@ object Bridge {
             }
             "icon" -> IconView(context)
             "canvas" -> CanvasView(context)
-            "list" -> ListView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
+            "list" -> RowsView(context).apply { divider = ColorDrawable(palette.separator); dividerHeight = 1 }
             "tabs" -> TabsView(context)
             "tab" -> TabPage(context, text ?: "")
             "stack" -> StackView(context, text ?: "", number != 0.0)
@@ -382,6 +382,7 @@ object Bridge {
                 note.count = number.toInt()
                 (list.adapter as? BaseAdapter)?.notifyDataSetChanged()
             }
+            "swipeName" -> (view as RowsView).swipeName = text
             "selectable" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
             "rowId" -> note.rowId = number.toLong()
             "badge" -> (view as TabPage).setBadge(text ?: "")
@@ -560,7 +561,20 @@ object Bridge {
             "change" -> (view as Switch).setOnCheckedChangeListener { _, checked ->
                 nativeEvent(id, null, if (checked) 1.0 else 0.0)
             }
-            "rows" -> (view as ListView).adapter = RowAdapter(view, id)
+            "rows" -> (view as RowsView).adapter = RowAdapter(view, id)
+            "swipe" -> (view as RowsView).swipeId = id
+            "longPress" -> {
+                view.setOnLongClickListener { nativeEvent(id, null, 0.0); true }
+                describe(view)
+            }
+            "drag" -> when (view) {
+                is BoxView -> view.drag = Dragging(view, id)
+                is LayersView -> view.drag = Dragging(view, id)
+            }
+            "refresh" -> when (view) {
+                is Scroller -> view.refresh = PullToRefresh(view, id)
+                is RowsView -> view.refresh = PullToRefresh(view, id)
+            }
             "select" -> (view as ListView).setOnItemClickListener { _, _, position, _ ->
                 nativeEvent(id, null, position.toDouble())
             }
@@ -580,14 +594,14 @@ object Bridge {
     }
 
     /** Feeds a ListView from Rust, reusing the row views Android hands back. */
-    private class RowAdapter(private val list: ListView, private val listId: Long) : BaseAdapter() {
+    private class RowAdapter(private val list: RowsView, private val listId: Long) : BaseAdapter() {
         override fun getCount(): Int = note(list).count
         override fun getItem(position: Int): Any = position
         override fun getItemId(position: Int): Long = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val rowId = convertView?.let { note(it).rowId } ?: 0L
             // A new row is built by Rust; a reused one is only told its new position.
-            return nativeRow(listId, rowId, position) ?: convertView!!
+            return nativeRow(listId, rowId, position)?.also { list.describe(it) } ?: convertView!!
         }
     }
 
@@ -654,6 +668,10 @@ object Bridge {
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, 0)
             }, 250)
             "relayout" -> (view as? BoxView)?.refit()
+            "refreshed" -> when (view) {
+                is Scroller -> view.refresh?.stop()
+                is RowsView -> view.refresh?.stop()
+            }
             "position" -> (view as BoxView).nextPosition = number.toInt()
             "remove" -> {
                 release(view!!)
@@ -853,6 +871,18 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
 
     /** Where the next child goes; at the end if negative. A child that is here already moves there. */
     var nextPosition = -1
+
+    /** For a container that can be dragged. */
+    var drag: Dragging? = null
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
+        drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val isDragged = drag?.touched(event) == true
+        // A tap still belongs to a container that can be tapped too.
+        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged
+    }
 
     /** Whether children that do not fit go on in another line. */
     var wraps = false
@@ -1132,6 +1162,18 @@ private class DecimalKeys : NumberKeyListener() {
 internal class LayersView(context: Context) : FrameLayout(context) {
     var fills = false
         private set
+
+    /** For a container that can be dragged. */
+    var drag: Dragging? = null
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
+        drag?.intercepts(event) == true || super.onInterceptTouchEvent(event)
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val isDragged = drag?.touched(event) == true
+        // A tap still belongs to a container that can be tapped too.
+        return if (isDragged && event.actionMasked != MotionEvent.ACTION_DOWN) true else super.onTouchEvent(event) || isDragged
+    }
 
     fun addLayer(child: View) {
         val note = Bridge.note(child)

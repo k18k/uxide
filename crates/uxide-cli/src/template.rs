@@ -73,6 +73,7 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
     file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
     file!("android", "app/src/main/java/dev/uxide/Device.kt"),
+    file!("android", "app/src/main/java/dev/uxide/Gestures.kt"),
     file!("android", "app/src/main/java/dev/uxide/Network.kt"),
     file!("android", "app/src/main/java/dev/uxide/host/MainActivity.kt"),
 ];

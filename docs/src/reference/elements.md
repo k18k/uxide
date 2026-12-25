@@ -38,6 +38,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `border` | Width of the line, in points | |
 | `border_color` | `Color`; the separator color by default | yes |
 | `on_click` | Handler; makes the whole container tappable | |
+| `on_long_press`, `on_drag` | Handlers for [gestures](../guide/gestures.md) | |
+| `on_refresh`, `refreshing` | For a `ScrollView`: [pulling down](../guide/gestures.md) loads again | `refreshing` |
 
 ## Text
 
@@ -124,6 +126,8 @@ Shows that something is going on. It has no properties of its own.
 | `count` | Number of rows | yes |
 | `row` | `move \|index: Signal<usize>\| ux! { … }`; runs once per reused row | |
 | `on_select` | `move \|index: usize\| …` | |
+| `on_swipe` | `("Delete", \|index\| …)`: [a row is swiped away](../guide/gestures.md) | |
+| `on_refresh`, `refreshing` | [Pulling down](../guide/gestures.md) loads again | `refreshing` |
 
 See [Long lists](../guide/conditions.md#long-lists).
 

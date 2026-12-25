@@ -43,7 +43,8 @@ use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Reques
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal};
 use crate::theme::{Mode, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
+    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
+    Refresh,
 };
 use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale, wide};
 
@@ -898,6 +899,9 @@ struct Surface<'a> {
     shadow: f64,
     wrap: bool,
     on_click: &'a Option<Rc<dyn Fn()>>,
+    on_long_press: &'a Option<Rc<dyn Fn()>>,
+    on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
+    refresh: &'a Refresh,
 }
 
 /// Fills in a [`Surface`] from a `View`, `Row` or `ScrollView`.
@@ -917,8 +921,19 @@ macro_rules! container_of {
             wrap: $element.wrap,
             border_color: &$element.border_color,
             on_click: &$element.on_click,
+            on_long_press: &$element.on_long_press,
+            on_drag: &$element.on_drag,
+            refresh: &$element.refresh,
         })
     };
+}
+
+/// Adds a wheel for pulling down to something that scrolls.
+fn on_refresh(native: &View, refresh: &Refresh) {
+    let target = native.clone();
+    if let Some(pulled) = refresh.connect(move || act("refreshed", Some(&target), None, 0.0)) {
+        listen(native, "refresh", on_event(move |_, _| pulled()));
+    }
 }
 
 fn container(settings: Surface) -> View {
@@ -973,6 +988,18 @@ fn container(settings: Surface) -> View {
     if let Some(on_click) = settings.on_click.clone() {
         listen(&native, "click", on_event(move |_, _| on_click()));
     }
+    if let Some(held) = settings.on_long_press.clone() {
+        listen(&native, "longPress", on_event(move |_, _| held()));
+    }
+    if let Some(dragged) = settings.on_drag.clone() {
+        // The number tells whether the finger has let go.
+        let happened = move |place: Option<String>, done: f64| {
+            let Point { x, y } = place.as_deref().and_then(point).unwrap_or_default();
+            dragged(Drag { x, y, done: done != 0.0 });
+        };
+        listen(&native, "drag", on_event(happened));
+    }
+    on_refresh(&native, settings.refresh);
     for child in settings.children {
         add(&native, &build_view(child));
     }
@@ -1276,6 +1303,11 @@ fn list(list: &List) -> View {
         }
         None => set(&native, "selectable", None, 0.0),
     }
+    if let Some((name, handler)) = list.on_swipe.clone() {
+        set(&native, "swipeName", Some(&name), 0.0);
+        listen(&native, "swipe", on_event(move |_, position| handler(position.max(0.0) as usize)));
+    }
+    on_refresh(&native, &list.refresh);
     let target = native.clone();
     list.count.bind(move |count| set(&target, "count", None, count as f64));
     native

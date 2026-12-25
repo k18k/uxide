@@ -21,7 +21,7 @@ use crate::platform::{
 };
 use crate::reactive::{Scope, Signal, effect, hot, signal};
 use crate::router;
-use crate::view::{IntoView, KeyedRows, Node, Prop};
+use crate::view::{Drag, IntoView, KeyedRows, Node, Prop, Refresh};
 use crate::window::{set_app_active, set_window_size};
 
 /// A mounted app.
@@ -72,6 +72,7 @@ enum Mounted {
     Container {
         children: Vec<Mounted>,
         on_click: Option<Rc<dyn Fn()>>,
+        gestures: Gestures,
     },
     /// The children of an `if`, `match` or `for`, replaced when it changes.
     Region(Rc<RefCell<Region>>),
@@ -98,6 +99,7 @@ enum Mounted {
         count: Bound<usize>,
         rows: Vec<(Signal<usize>, Mounted)>,
         on_select: Option<Rc<dyn Fn(usize)>>,
+        gestures: Gestures,
     },
     Tab {
         title: String,
@@ -122,6 +124,32 @@ enum Mounted {
     },
     /// An element with nothing to inspect.
     Other,
+}
+
+/// Starts loading again, and tells whether the wheel turns.
+type Wheel = (Rc<dyn Fn()>, Rc<Cell<bool>>);
+
+/// What a finger can do besides tapping.
+#[derive(Default, Clone)]
+struct Gestures {
+    on_long_press: Option<Rc<dyn Fn()>>,
+    on_drag: Option<Rc<dyn Fn(Drag)>>,
+    on_swipe: Option<Rc<dyn Fn(usize)>>,
+    refresh: Option<Wheel>,
+}
+
+impl Gestures {
+    fn refresh(refresh: &Refresh) -> Option<Wheel> {
+        let turning = Rc::new(Cell::new(false));
+        let stopped = turning.clone();
+        let start = refresh.connect(move || stopped.set(false))?;
+        let started = turning.clone();
+        let pull = move || {
+            started.set(true);
+            start();
+        };
+        Some((Rc::new(pull), turning))
+    }
 }
 
 #[derive(Default)]
@@ -570,6 +598,89 @@ impl Headless {
             }
             None => false,
         }
+    }
+
+    /// The first `wanted` gesture of a container that shows `text` or has it as
+    /// its label.
+    fn gesture<T>(&self, text: &str, wanted: impl Fn(&Gestures) -> Option<T>) -> Option<T> {
+        let mut found = None;
+        self.visit(&mut |node| {
+            let named = node.named(text);
+            if let Mounted::Container { gestures, .. } = named.unwrap_or(node)
+                && found.is_none()
+                && (named.is_some() || node.shows(text))
+            {
+                found = wanted(gestures);
+            }
+        });
+        found
+    }
+
+    /// Rests a finger on the container with `on_long_press` that shows `text`.
+    pub fn long_press(&self, text: &str) -> bool {
+        let handler = self.gesture(text, |gestures| gestures.on_long_press.clone());
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            self.fire(|| handler());
+        }
+        found
+    }
+
+    /// Drags the container with `on_drag` that shows `text` this far, and
+    /// lets go.
+    pub fn drag(&self, text: &str, x: f64, y: f64) -> bool {
+        let handler = self.gesture(text, |gestures| gestures.on_drag.clone());
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            for done in [false, true] {
+                self.fire(|| handler(Drag { x, y, done }));
+            }
+        }
+        found
+    }
+
+    /// Swipes a row of the first `List` with `on_swipe` away.
+    pub fn swipe_row(&self, index: usize) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Mounted::List { count, gestures, .. } = node
+                && handler.is_none()
+                && index < count.get()
+            {
+                handler.clone_from(&gestures.on_swipe);
+            }
+        });
+        let found = handler.is_some();
+        if let Some(handler) = handler {
+            self.fire(|| handler(index));
+        }
+        found
+    }
+
+    fn refresh(&self) -> Option<Wheel> {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Mounted::List { gestures, .. } | Mounted::Container { gestures, .. } = node
+                && found.is_none()
+            {
+                found.clone_from(&gestures.refresh);
+            }
+        });
+        found
+    }
+
+    /// Pulls down the first element with `on_refresh`.
+    pub fn pull_to_refresh(&self) -> bool {
+        let refresh = self.refresh();
+        if let Some((pull, _)) = &refresh {
+            self.fire(|| pull());
+        }
+        refresh.is_some()
+    }
+
+    /// Whether the wheel of an element with `on_refresh` turns.
+    pub fn is_refreshing(&self) -> bool {
+        self.refresh().is_some_and(|(_, turning)| turning.get())
     }
 
     /// What the `Canvas` with this label draws; empty without one. It is as
@@ -1045,8 +1156,23 @@ fn argument(call: &NativeCall, name: &str) -> serde_json::Value {
         .unwrap_or_default()
 }
 
-fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>) -> Mounted {
-    Mounted::Container { children: children.iter().map(mount).collect(), on_click: on_click.clone() }
+fn container(children: &[Node], on_click: &Option<Rc<dyn Fn()>>, gestures: Gestures) -> Mounted {
+    Mounted::Container { children: children.iter().map(mount).collect(), on_click: on_click.clone(), gestures }
+}
+
+macro_rules! container_of {
+    ($element:expr) => {
+        container(
+            &$element.children,
+            &$element.on_click,
+            Gestures {
+                on_long_press: $element.on_long_press.clone(),
+                on_drag: $element.on_drag.clone(),
+                on_swipe: None,
+                refresh: Gestures::refresh(&$element.refresh),
+            },
+        )
+    };
 }
 
 fn mount(node: &Node) -> Mounted {
@@ -1063,16 +1189,16 @@ fn mount(node: &Node) -> Mounted {
 
 fn mount_element(node: &Node) -> Mounted {
     match node {
-        Node::View(view) => container(&view.children, &view.on_click),
-        Node::Row(view) => container(&view.children, &view.on_click),
-        Node::ScrollView(view) => container(&view.children, &view.on_click),
-        Node::Fragment(children) => container(children, &None),
-        Node::Stack(stack) => container(&stack.children, &None),
-        Node::Tabs(tabs) => container(&tabs.children, &None),
+        Node::View(view) => container_of!(view),
+        Node::Row(view) => container_of!(view),
+        Node::ScrollView(view) => container_of!(view),
+        Node::Fragment(children) => container(children, &None, Gestures::default()),
+        Node::Stack(stack) => container(&stack.children, &None, Gestures::default()),
+        Node::Tabs(tabs) => container(&tabs.children, &None, Gestures::default()),
         Node::Tab(tab) => Mounted::Tab {
             title: tab.title.clone(),
             badge: tab.badge.as_ref().map(Bound::new),
-            content: Box::new(container(&tab.children, &None)),
+            content: Box::new(container(&tab.children, &None, Gestures::default())),
         },
         Node::Icon(icon) => Mounted::Icon(icon.path.clone()),
         Node::Canvas(canvas) => {
@@ -1100,7 +1226,7 @@ fn mount_element(node: &Node) -> Mounted {
             on_submit: input.on_submit.clone(),
         },
         Node::Switch(switch) => Mounted::Switch(switch.value),
-        Node::Layers(layers) => container(&layers.children, &layers.on_click),
+        Node::Layers(layers) => container_of!(layers),
         Node::Keyed(keyed) => {
             let rows = Rc::new(RefCell::new(KeyedRows::default()));
             let (target, keyed) = (rows.clone(), keyed.clone());
@@ -1124,7 +1250,12 @@ fn mount_element(node: &Node) -> Mounted {
                     (index, row)
                 })
                 .collect();
-            Mounted::List { count: Bound::new(&list.count), rows, on_select: list.on_select.clone() }
+            let gestures = Gestures {
+                on_swipe: list.on_swipe.as_ref().map(|(_, handler)| handler.clone()),
+                refresh: Gestures::refresh(&list.refresh),
+                ..Gestures::default()
+            };
+            Mounted::List { count: Bound::new(&list.count), rows, on_select: list.on_select.clone(), gestures }
         }
         Node::Dynamic(dynamic) => {
             let region = Rc::new(RefCell::new(Region::default()));

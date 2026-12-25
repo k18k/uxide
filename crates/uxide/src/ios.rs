@@ -28,9 +28,9 @@ use std::ffi::c_void;
 use std::ptr::{NonNull, null_mut};
 use std::rc::Rc;
 
-use block2::RcBlock;
+use block2::{Block, RcBlock};
 use objc2::rc::{Retained, Weak};
-use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject, Sel};
+use objc2::runtime::{AnyClass, AnyObject, Bool, NSObject, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{
     AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, sel,
 };
@@ -48,15 +48,16 @@ use objc2_ui_kit::{
     NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSTextAlignment, UIAccessibilityContainerType,
     UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
     UIActivityViewController, UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle,
-    UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIControl, UIControlEvents, UIControlState, UIEvent,
-    UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute, UIFontMetrics,
-    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
-    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsImageRenderer,
-    UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator,
-    UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis, UILayoutFittingCompressedSize,
-    UILongPressGestureRecognizer, UINavigationController, UIPasteboard, UIResponder, UIScreen, UIScrollView,
-    UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView,
-    UIStackViewAlignment, UIStackViewDistribution, UISwitch, UITabBarController, UITabBarControllerDelegate,
+    UIApplication, UIBezierPath, UIButton, UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle,
+    UIControl, UIControlEvents, UIControlState, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
+    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
+    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
+    UIGestureRecognizerState, UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode,
+    UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILayoutConstraintAxis,
+    UILayoutFittingCompressedSize, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer,
+    UIPasteboard, UIRefreshControl, UIResponder, UIScreen, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDetent, UIStackView, UIStackViewAlignment,
+    UIStackViewDistribution, UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate,
     UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell, UITableViewCellStyle, UITableViewDataSource,
     UITableViewDelegate, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
     UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
@@ -71,7 +72,8 @@ use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Reques
 use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, signal, untrack};
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
-    Align, Appear, Color, ContentType, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop, Weight,
+    Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Prop,
+    Refresh, SwipeAction, Weight,
 };
 use crate::window::{set_app_active, set_text_scale, set_window_size, text_scale};
 
@@ -1292,6 +1294,112 @@ fn on_tap(view: &UIView, mtm: MainThreadMarker, handler: Rc<dyn Fn()>) {
     on_event(&catcher, UIControlEvents::TouchUpInside, mtm, move || handler());
 }
 
+struct GestureState {
+    happened: Box<dyn Fn(&UIGestureRecognizer)>,
+    /// Whether only sideways movements count in something that scrolls.
+    is_drag: bool,
+}
+
+define_class!(
+    /// Hands what a gesture recognizer sees to a closure.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideGesture"]
+    #[ivars = GestureState]
+    struct Gesture;
+
+    unsafe impl NSObjectProtocol for Gesture {}
+
+    impl Gesture {
+        #[unsafe(method(happened:))]
+        fn happened(&self, gesture: &UIGestureRecognizer) {
+            guard(|| (self.ivars().happened)(gesture));
+        }
+    }
+
+    unsafe impl UIGestureRecognizerDelegate for Gesture {
+        #[unsafe(method(gestureRecognizerShouldBegin:))]
+        fn should_begin(&self, gesture: &UIGestureRecognizer) -> bool {
+            !self.ivars().is_drag || may_drag(gesture)
+        }
+    }
+);
+
+/// Whether a movement is a drag: in something that scrolls only a sideways one.
+fn may_drag(gesture: &UIGestureRecognizer) -> bool {
+    let Some(pan) = gesture.downcast_ref::<UIPanGestureRecognizer>() else {
+        return true;
+    };
+    let mut around = gesture.view().and_then(|view| view.superview());
+    while let Some(view) = around {
+        if view.downcast_ref::<UIScrollView>().is_some() {
+            let speed = pan.velocityInView(Some(&view));
+            return speed.x.abs() > speed.y.abs();
+        }
+        around = view.superview();
+    }
+    true
+}
+
+/// Lets `gesture` on `view` call `happened`, for as long as the screen exists.
+fn add_gesture(
+    view: &UIView,
+    gesture: &UIGestureRecognizer,
+    is_drag: bool,
+    mtm: MainThreadMarker,
+    happened: impl Fn(&UIGestureRecognizer) + 'static,
+) {
+    let target = Gesture::alloc(mtm).set_ivars(GestureState { happened: Box::new(happened), is_drag });
+    // SAFETY: `init` is NSObject's initializer.
+    let target: Retained<Gesture> = unsafe { msg_send![super(target), init] };
+    // SAFETY: `happened:` takes the recognizer.
+    unsafe { gesture.addTarget_action(&target, sel!(happened:)) };
+    gesture.setDelegate(Some(ProtocolObject::from_ref(&*target)));
+    view.addGestureRecognizer(gesture);
+    // The recognizer retains neither: keep it as long as the screen.
+    on_cleanup(move || drop(target));
+}
+
+fn on_long_press(view: &UIView, handler: Rc<dyn Fn()>, mtm: MainThreadMarker) {
+    let press = UILongPressGestureRecognizer::new(mtm);
+    add_gesture(view, &press, false, mtm, move |gesture| {
+        if gesture.state() == UIGestureRecognizerState::Began {
+            Ios { mtm }.haptic();
+            handler();
+        }
+    });
+}
+
+fn on_drag(view: &UIView, handler: Rc<dyn Fn(Drag)>, mtm: MainThreadMarker) {
+    let pan = UIPanGestureRecognizer::new(mtm);
+    // The window stays where it is while the handler moves the view.
+    let own = view.retain();
+    add_gesture(view, &pan, true, mtm, move |gesture| {
+        let Some(pan) = gesture.downcast_ref::<UIPanGestureRecognizer>() else {
+            return;
+        };
+        let space = own.window();
+        let CGPoint { x, y } = pan.translationInView(space.as_deref().map(|window| &**window));
+        let state = pan.state();
+        handler(Drag {
+            x,
+            y,
+            done: ![UIGestureRecognizerState::Began, UIGestureRecognizerState::Changed].contains(&state),
+        });
+    });
+}
+
+/// Adds the system's wheel for pulling down to something that scrolls.
+fn on_refresh(scroll: &UIScrollView, refresh: &Refresh, mtm: MainThreadMarker) {
+    let wheel = UIRefreshControl::new(mtm);
+    let turning = wheel.clone();
+    if let Some(pulled) = refresh.connect(move || turning.endRefreshing()) {
+        on_event(&wheel, UIControlEvents::ValueChanged, mtm, pulled);
+        scroll.setRefreshControl(Some(&wheel));
+    }
+}
+
 define_class!(
     /// Tells a signal what a multi-line text field holds.
     // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
@@ -1323,6 +1431,7 @@ struct ListState {
     count: Cell<usize>,
     row: Option<Rc<dyn Fn(Signal<usize>) -> Node>>,
     on_select: Option<Rc<dyn Fn(usize)>>,
+    on_swipe: Option<SwipeAction>,
 }
 
 define_class!(
@@ -1362,6 +1471,15 @@ define_class!(
     unsafe impl UIScrollViewDelegate for ListSource {}
 
     unsafe impl UITableViewDelegate for ListSource {
+        #[unsafe(method_id(tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:))]
+        fn swipe_actions(
+            &self,
+            _table: &UITableView,
+            path: &NSIndexPath,
+        ) -> Option<Retained<UISwipeActionsConfiguration>> {
+            self.swipe_action_for(path.row() as usize)
+        }
+
         #[unsafe(method(tableView:didSelectRowAtIndexPath:))]
         fn selected(&self, table: &UITableView, path: &NSIndexPath) {
             table.deselectRowAtIndexPath_animated(path, true);
@@ -1374,6 +1492,28 @@ define_class!(
 );
 
 impl ListSource {
+    fn swipe_action_for(&self, position: usize) -> Option<Retained<UISwipeActionsConfiguration>> {
+        let (name, handler) = self.ivars().on_swipe.clone()?;
+        let mtm = self.mtm();
+        let run = RcBlock::new(
+            move |_action: NonNull<UIContextualAction>, _view: NonNull<UIView>, done: NonNull<Block<dyn Fn(Bool)>>| {
+                guard(|| handler(position));
+                // SAFETY: UIKit passes a valid block, to be called once.
+                unsafe { done.as_ref() }.call((Bool::YES,));
+            },
+        );
+        // SAFETY: `run` is a valid block with the signature UIKit expects; it copies it.
+        let action = unsafe {
+            UIContextualAction::contextualActionWithStyle_title_handler(
+                UIContextualActionStyle::Destructive,
+                Some(&text(&name)),
+                RcBlock::as_ptr(&run),
+                mtm,
+            )
+        };
+        Some(UISwipeActionsConfiguration::configurationWithActions(&NSArray::from_slice(&[&*action]), mtm))
+    }
+
     fn cell_for(&self, table: &UITableView, path: &NSIndexPath) -> Retained<UITableViewCell> {
         let mtm = self.mtm();
         let position = path.row() as usize;
@@ -1424,7 +1564,13 @@ impl ListSource {
 
 fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
     let table = UITableView::new(mtm);
-    let state = ListState { count: Cell::new(0), row: list.row.clone(), on_select: list.on_select.clone() };
+    let state = ListState {
+        count: Cell::new(0),
+        row: list.row.clone(),
+        on_select: list.on_select.clone(),
+        on_swipe: list.on_swipe.clone(),
+    };
+    on_refresh(&table, &list.refresh, mtm);
     table.setAllowsSelection(state.on_select.is_some());
     table.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
 
@@ -2187,6 +2333,8 @@ macro_rules! decorate {
                 border_color: &$element.border_color,
                 shadow: $element.shadow,
                 on_click: &$element.on_click,
+                on_long_press: &$element.on_long_press,
+                on_drag: &$element.on_drag,
                 animate: $element.frame.animate,
             },
             $mtm,
@@ -2203,11 +2351,23 @@ struct Looks<'a> {
     border_color: &'a Option<Prop<Color>>,
     shadow: f64,
     on_click: &'a Option<Rc<dyn Fn()>>,
+    on_long_press: &'a Option<Rc<dyn Fn()>>,
+    on_drag: &'a Option<Rc<dyn Fn(Drag)>>,
     animate: Option<f64>,
 }
 
 fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
-    let Looks { background, corners, borders, border_color, shadow, on_click, animate } = looks;
+    let Looks {
+        background,
+        corners,
+        borders,
+        border_color,
+        shadow,
+        on_click,
+        on_long_press: held,
+        on_drag: dragged,
+        animate,
+    } = looks;
     if let Some(background) = background {
         let target = view.retain();
         let shown = Cell::new(false);
@@ -2251,6 +2411,12 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     }
     if let Some(on_click) = on_click {
         on_tap(view, mtm, on_click.clone());
+    }
+    if let Some(held) = held {
+        on_long_press(view, held.clone(), mtm);
+    }
+    if let Some(dragged) = dragged {
+        on_drag(view, dragged.clone(), mtm);
     }
 }
 
@@ -2386,6 +2552,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
         Node::ScrollView(view) => {
             let scroll = Scroller::new(mtm);
             scroll.setKeyboardDismissMode(UIScrollViewKeyboardDismissMode::OnDrag);
+            on_refresh(&scroll, &view.refresh, mtm);
             let flow = Flow {
                 axis: UILayoutConstraintAxis::Vertical,
                 gap: view.gap,

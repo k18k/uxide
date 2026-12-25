@@ -10,6 +10,7 @@ New:
 - `socket` and `socket_text`: WebSockets that connect again by themselves.
 - `Request::download` and `Request::upload` for large files, with progress, and `PickedFile::share` and `save`.
 - `Request::put` and `Request::delete`.
+- Gestures: `on_long_press` and `on_drag` on containers, `on_swipe` on a `List`, `on_refresh` on a `List` and a `ScrollView`.
 - `Row { wrap: true }` breaks into lines. `shadow`, `border_top` and the other sides, `corner_radius_top` and `corner_radius_bottom`.
 - Texts follow the size set in the system on iOS and in browsers too, and everywhere at once when it changes. `text_scale()` tells it, `max_scale` limits it.
 - The compiler warns about buttons and text fields without a name for screen readers. `app.unnamed_controls()` finds them in tests.

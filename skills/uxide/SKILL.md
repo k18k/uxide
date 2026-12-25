@@ -69,7 +69,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 
 | Element | Properties |
 |---|---|
-| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click` |
+| `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …` |
 | `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
 | `Button` | `on_click`, `disabled`, `text` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `font_size`, `on_submit` |
@@ -77,7 +77,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`), `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
 | `Canvas` | Charts and drawings: `shapes: move \|size: Size\| vec![Shape::line(points, 2, Color::Accent), Shape::bar(x, y, width, height), Shape::text("Jan", x, y), …]`, also `area`, `dot`, `path`; `on_hold: move \|place: Option<Point>\| …`. Give it a `label` and a `height` |
-| `List` | `count`, `row`, `on_select` |
+| `List` | `count`, `row`, `on_select` , `on_swipe: ("Delete", move \|index\| …)`; `on_refresh` with `refreshing: move \|\| query.fetching()`, also on `ScrollView` |
 | `Tabs` with `Tab` | `selected` (a `Signal<usize>`) on `Tabs`; `title`, `icon`, `badge` on each `Tab` |
 | `Stack` | `title`, `hide_header` |
 | `Spinner` | |
@@ -86,7 +86,7 @@ Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `he
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
-To put something in a corner, use `Layers` with a `View { align: Align::End, justify: Justify::End, … }`. There are no margins, shadows, wrapping or absolute positions, and nothing animates when it goes away. Do not invent properties: if one is not listed here, check `cargo doc -p uxide --no-deps`.
+To put something in a corner, use `Layers` with a `View { align: Align::End, justify: Justify::End, … }`. There are no margins and no absolute positions. Do not invent properties: if one is not listed here, check `cargo doc -p uxide --no-deps`.
 
 ## Components
 
@@ -388,6 +388,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 | `toggle(0)`, `select_row(3)`, `back()` | `pending_requests()`, `sent_requests()` |
 | `respond(url, Ok((200, json)))` or `Err("offline")` | `errors()`: panics in handlers |
 | `answer_dialog(true)`, `advance(1_000)` for timers | |
+| `long_press("Text")`, `drag("Text", 40.0, 0.0)`, `swipe_row(1)`, `pull_to_refresh()` | `is_refreshing()`, `unnamed_controls()` |
 
 `uxide::inspect::signals()` lists the named signals with their values and how often they changed. In a running debug build, `open_inspector()` shows the same list.
 

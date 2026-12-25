@@ -91,7 +91,7 @@ pub use router::{Route, RouteValue, address, go, routes};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use uxide_macros::{Route, component, main, native_module, ux};
 pub use view::{
-    Align, Appear, Button, Canvas, Children, Color, ContentType, Dynamic, Frame, Icon, Image, IntoView, Justify,
+    Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Prop, Row, ScrollView, Spinner, Stack, Switch, Tab, Tabs, Text, TextInput,
     TextSource, View, Weight,
 };
@@ -113,15 +113,15 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Events, Form, Icon, Image,
-        IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point, QueryOptions,
-        Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack, Switch, Tab,
-        Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component, confirm,
-        copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons, invalidate,
-        locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo, pick_time,
-        pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace, routes,
-        save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, socket, storage,
-        take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
+        Align, Appear, Button, Canvas, Children, Color, ContentType, Database, Date, Dialog, Drag, Events, Form, Icon,
+        Image, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native, Notifications, PickedFile, Point,
+        QueryOptions, Request, Resource, Route, Row, ScrollView, Secrets, Shape, Signal, Size, Spinner, Sql, Stack,
+        Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, Weight, after, alert, app_active, batch, component,
+        confirm, copy_to_clipboard, dismiss, effect, every, fetch_json, fetch_json_with, go, haptic, http, icons,
+        invalidate, locale, memo, mutation, native_module, open_inspector, open_url, pick_date, pick_file, pick_photo,
+        pick_time, pop, pop_to_root, provide_context, push, query, query_data, query_options, query_with, replace,
+        routes, save_file, set_query_data, set_theme, set_theme_mode, share, share_file, sheet, signal, socket,
+        storage, take_photo, text_scale, theme_mode, try_use_context, use_context, ux, wide, window_size,
     };
 }
 
@@ -143,6 +143,7 @@ mod documentation {
         Elements: "docs/src/guide/elements.md",
         Motion: "docs/src/guide/motion.md",
         Canvas: "docs/src/guide/canvas.md",
+        Gestures: "docs/src/guide/gestures.md",
         Inspector: "docs/src/guide/inspector.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
@@ -1790,6 +1791,41 @@ mod tests {
         app.click("Load");
         app.respond(url, Ok((404, "")));
         assert_eq!(app.texts(), ["The server answered 404"]);
+    }
+
+    #[test]
+    fn a_list_is_pulled_and_its_rows_are_swiped_away() {
+        let app = Headless::mount(|| {
+            let names = signal(vec!["Ada", "Grace", "Edsger"]);
+            let loading = signal(false);
+            let menu = signal(String::new());
+            ux! {
+                View {
+                    Row { on_click: move || menu.set("tap".into()), on_long_press: move || menu.set("menu".into()), Text { "Hold me" } }
+                    View { on_drag: move |drag: Drag| menu.set(format!("{} {}", drag.x, drag.done)), Text { "Card" } }
+                    Text { "{menu}" }
+                    List {
+                        count: move || names.with(Vec::len),
+                        row: move |index| ux! { Text { text: move || names.with(|names| names.get(index.get()).copied().unwrap_or_default().to_string()) } },
+                        on_swipe: ("Delete", move |index| names.update(|names| { names.remove(index); })),
+                        on_refresh: move || loading.set(true),
+                        refreshing: move || loading.get(),
+                    }
+                    Button { on_click: move || loading.set(false), "Loaded" }
+                }
+            }
+        });
+        assert!(app.long_press("Hold me"));
+        assert_eq!(app.texts()[2], "menu");
+        assert!(app.drag("Card", 40.0, 0.0));
+        assert_eq!(app.texts()[2], "40 true");
+        assert!(app.swipe_row(1));
+        assert_eq!(app.texts()[3..], ["Ada", "Edsger"]);
+        assert!(app.pull_to_refresh());
+        app.advance(5_000);
+        assert!(app.is_refreshing(), "it lasts as long as the app says");
+        app.click("Loaded");
+        assert!(!app.is_refreshing());
     }
 
     #[test]
