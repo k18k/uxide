@@ -54,6 +54,16 @@ pub enum Node {
     Keyed(Keyed),
 }
 
+/// Tells the backend how to build an element of this kind; see `late.rs`.
+#[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+fn learn<E: crate::late::Late>() {
+    E::learn();
+}
+
+/// Tests know every element.
+#[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
+fn learn<E>() {}
+
 impl Node {
     /// The element's name, for error messages and debugging.
     pub fn name(&self) -> &'static str {
@@ -162,6 +172,7 @@ impl Node {
         let row: Rc<dyn Fn(I::Item) -> Vec<Node>> = Rc::new(row);
         let known: KnownRows<K, I::Item> = RefCell::default();
         let last_id = Cell::new(0);
+        learn::<Keyed>();
         Node::Keyed(Keyed(Rc::new(move || {
             let items = items();
             let mut before = known.take();
@@ -1450,6 +1461,7 @@ impl Button {
 
 impl IntoView for Button {
     fn into_view(self) -> Node {
+        learn::<Button>();
         Node::Button(self)
     }
 }
@@ -1632,6 +1644,7 @@ impl TextInput {
 
 impl IntoView for TextInput {
     fn into_view(self) -> Node {
+        learn::<TextInput>();
         Node::TextInput(self)
     }
 }
@@ -1723,6 +1736,7 @@ impl Image {
 
 impl IntoView for Image {
     fn into_view(self) -> Node {
+        learn::<Image>();
         Node::Image(self)
     }
 }
@@ -1753,6 +1767,7 @@ impl Switch {
 
 impl IntoView for Switch {
     fn into_view(self) -> Node {
+        learn::<Switch>();
         Node::Switch(self)
     }
 }
@@ -1832,6 +1847,7 @@ impl Icon {
 
 impl IntoView for Icon {
     fn into_view(self) -> Node {
+        learn::<Icon>();
         Node::Icon(self)
     }
 }
@@ -1919,12 +1935,14 @@ impl IntoView for Canvas {
         if self.frame.height.is_none() && self.frame.grow == 0.0 {
             self.frame.height = Some(Canvas::HEIGHT);
         }
+        learn::<Canvas>();
         Node::Canvas(self)
     }
 }
 
 impl IntoView for Spinner {
     fn into_view(self) -> Node {
+        learn::<Spinner>();
         Node::Spinner(self)
     }
 }
@@ -2042,6 +2060,7 @@ impl List {
 
 impl IntoView for List {
     fn into_view(self) -> Node {
+        learn::<List>();
         Node::List(self)
     }
 }
@@ -2078,6 +2097,7 @@ impl Tabs {
 
 impl IntoView for Tabs {
     fn into_view(self) -> Node {
+        learn::<Tabs>();
         Node::Tabs(self)
     }
 }
@@ -2211,6 +2231,7 @@ impl Stack {
 impl IntoView for Stack {
     fn into_view(mut self) -> Node {
         self.inside = None;
+        learn::<Stack>();
         Node::Stack(self)
     }
 }
@@ -2339,6 +2360,7 @@ fn json(data: &impl Serialize) -> String {
 
 impl IntoView for Native {
     fn into_view(self) -> Node {
+        learn::<Native>();
         Node::Native(self)
     }
 }

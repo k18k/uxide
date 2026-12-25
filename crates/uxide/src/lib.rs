@@ -62,6 +62,8 @@ pub mod inspect;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
+#[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;

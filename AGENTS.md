@@ -41,6 +41,7 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - A change to an element or a property covers all four backends, or says in `ROADMAP.md` where it is missing.
 - Never rebuild or diff views. A reactive property gets one effect that sets one native property.
 - Wrap every event handler and callback that runs app code in `platform::guard`, so that a panic shows a message instead of closing the app.
+- An app contains only what it uses. Code of an element is named only in `late.rs`; `scripts/size.sh` fails when the smallest app contains more.
 - Test behavior with `Headless` in `crates/uxide/src/lib.rs`. Test names are sentences: `a_click_updates_only_the_text_bound_to_the_signal`.
 - Give each new `unsafe` block a `// SAFETY:` comment.
 - Do not edit `target/uxide/`: it is generated. Change `crates/uxide-cli/templates/`.

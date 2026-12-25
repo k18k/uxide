@@ -115,7 +115,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Production
 
-- [x] An app contains only the native modules it calls, with their permissions.
+- [x] An app contains only the native modules it calls, with their permissions, and only the elements it uses. CI checks the second with the smallest app.
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.

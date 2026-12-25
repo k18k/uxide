@@ -21,4 +21,7 @@ step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"
 step cargo doc -p uxide -p uxide-macros --no-deps --locked
 
+# Nothing that the smallest app does not use may be in it.
+step scripts/size.sh
+
 printf '\nAll checks passed.\n'

@@ -463,7 +463,7 @@ object Bridge {
             }
             "swipeName" -> (view as RowsView).swipeName = text
             "separators" -> (view as RowsView).let { it.lineInset = if (number < 0) null else px(number); it.drawLines() }
-            "selectable" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
+            "selectableRows" -> (view as ListView).let { if (number == 0.0) it.selector = ColorDrawable(Color.TRANSPARENT) }
             "rowId" -> note.rowId = number.toLong()
             "badge" -> (view as TabPage).setBadge(text ?: "")
             "value" -> setValue(view, number)

@@ -1,0 +1,20 @@
+# The smallest app there is. scripts/size.sh measures it.
+[package]
+name = "smallest"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+uxide = { path = "../../crates/uxide" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

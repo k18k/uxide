@@ -73,7 +73,7 @@ The generated projects are not meant to be edited. What an app may need to chang
 1. `view.rs`: the type, its builder methods, `IntoView`, a `Node` variant, and its name and frame in `impl Node`.
 2. `crates/uxide-macros/src/lib.rs`: its name in the list of built-in elements. Without it, `ux!` takes the element for a component.
 3. `lib.rs`: export it and add it to the prelude.
-4. The four backends, and the table at the top of each.
+4. The four backends, and the table at the top of each. In `ios.rs`, `android.rs` and `web.rs` that is a function `build_…`, with a line in `late.rs`. Do not call it from anywhere else: that is what keeps it out of apps without the element, and `scripts/size.sh` checks it.
 
 **A new platform function**, such as the clipboard
 

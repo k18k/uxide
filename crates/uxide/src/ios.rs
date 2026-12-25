@@ -81,6 +81,12 @@ use crate::handles::{Focus, ScrollTo};
 use crate::header::{Header, HeaderAction};
 use crate::icon::{Segment, parse_path};
 use crate::language::{self, right_to_left, words};
+use crate::late;
+
+/// What an element becomes, and the app's root.
+pub(crate) type Built = Retained<UIView>;
+pub(crate) type BuiltRoot = Retained<UIViewController>;
+
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
@@ -764,62 +770,330 @@ fn keep_swipe_back(navigation: &UINavigationController, mtm: MainThreadMarker) {
     on_cleanup(move || drop(delegate));
 }
 
+/// Everything is built on the main thread.
+fn main_thread() -> MainThreadMarker {
+    MainThreadMarker::new().expect("views are built on the main thread")
+}
+
+/// Builds the rows of a `for` with a key.
+pub(crate) fn build_keyed(keyed: &crate::view::Keyed) -> Retained<UIView> {
+    let mtm = main_thread();
+    let region = BoxView::new(Arrangement::Region, mtm);
+    let (target, keyed) = (region.clone(), keyed.clone());
+    let mut shown = KeyedRows::default();
+    effect(move || {
+        let places = Places::before(&target);
+        keyed.update(
+            &mut shown,
+            |node| build(node, mtm),
+            |row: &Rc<Item>| take_away(&row.view),
+            |row, position| target.insert(row.clone(), Some(position)),
+        );
+        changed(&target);
+        if let Some(places) = places {
+            places.glide();
+        }
+    });
+    Retained::into_super(region)
+}
+
+/// Builds a `Button`.
+pub(crate) fn build_button(button: &crate::Button) -> Retained<UIView> {
+    let mtm = main_thread();
+    let native = UIButton::buttonWithType(UIButtonType::System, mtm);
+    // In the theme's font, like the rest of the text.
+    if let Some(label) = native.titleLabel() {
+        // A large text gets smaller before it is cut off.
+        label.setAdjustsFontSizeToFitWidth(true);
+        label.setMinimumScaleFactor(0.5);
+        effect(move || {
+            let font = font(TEXT_SIZE, Weight::Regular, theme().font_family());
+            // SAFETY: the label is alive (the button owns it) and takes any font.
+            unsafe { label.setFont(Some(&font)) };
+            changed(&label);
+        });
+    }
+    let target = native.clone();
+    button.label.bind(move |label| {
+        target.setTitle_forState(Some(&text(&label)), UIControlState::Normal);
+        changed(&target);
+    });
+    let target = native.clone();
+    button.disabled.bind(move |disabled| target.setEnabled(!disabled));
+    if let Some(on_click) = button.on_click.clone() {
+        on_event(&native, UIControlEvents::TouchUpInside, mtm, move || on_click());
+    }
+    Retained::into_super(Retained::into_super(native))
+}
+
+/// Builds a `Switch`.
+pub(crate) fn build_switch(switch: &crate::Switch) -> Retained<UIView> {
+    let mtm = main_thread();
+    let native = UISwitch::new(mtm);
+    if let Some(value) = switch.value {
+        let target = native.clone();
+        effect(move || target.setOn_animated(value.get(), true));
+        let source = native.clone();
+        on_event(&native, UIControlEvents::ValueChanged, mtm, move || {
+            value.set(source.isOn());
+        });
+    }
+    Retained::into_super(Retained::into_super(native))
+}
+
+/// Builds a `Spinner`.
+pub(crate) fn build_spinner(_: &crate::Spinner) -> Retained<UIView> {
+    let mtm = main_thread();
+    let spinner = UIActivityIndicatorView::new(mtm);
+    spinner.startAnimating();
+    Retained::into_super(spinner)
+}
+
+/// Builds an `Icon`.
+pub(crate) fn build_icon(icon: &crate::Icon) -> Retained<UIView> {
+    let mtm = main_thread();
+    let native = UIImageView::new(mtm);
+    native.setImage(Some(&icon_image(&icon.path, icon.size, icon.stroke)));
+    native.setContentMode(UIViewContentMode::Center);
+    let target = native.clone();
+    let color = icon.color.clone().unwrap_or(Prop::Static(Color::Text));
+    // SAFETY: the color is a valid, non-null UIColor.
+    bind_color(&color, move |color| unsafe { target.setTintColor(Some(color)) });
+    Retained::into_super(native)
+}
+
+/// Builds a `Canvas`.
+pub(crate) fn build_canvas(canvas: &crate::Canvas) -> Retained<UIView> {
+    let mtm = main_thread();
+    let native = CanvasView::new(canvas, mtm);
+    let target = native.clone();
+    canvas.bind(native.ivars().size, move |shapes| {
+        target.ivars().shapes.replace(shapes);
+        target.setNeedsDisplay();
+    });
+    let target = native.clone();
+    effect(move || {
+        // Colors and the font are settled while drawing.
+        let _ = (theme(), theme_mode(), text_scale());
+        target.setNeedsDisplay();
+    });
+    Retained::into_super(native)
+}
+
+/// Builds an `Image`.
+pub(crate) fn build_image(image: &crate::Image) -> Retained<UIView> {
+    let mtm = main_thread();
+    let native = UIImageView::new(mtm);
+    native.setContentMode(UIViewContentMode::ScaleAspectFill);
+    native.setClipsToBounds(true);
+    if !image.alt.is_empty() {
+        native.setIsAccessibilityElement(true, mtm);
+        native.setAccessibilityLabel(Some(&text(&image.alt)), mtm);
+    }
+    let background = native.clone();
+    let color = image.placeholder.unwrap_or(Color::Surface);
+    bind_color(&Prop::Static(color), move |color| background.setBackgroundColor(Some(color)));
+    if image.corner_radius > 0.0 {
+        native.layer().setCornerRadius(image.corner_radius);
+    }
+    let picture = Rc::new(Picture {
+        view: native.clone(),
+        size: CGSize::new(image.frame.width.unwrap_or(0.0), image.frame.height.unwrap_or(0.0)),
+        headers: image.headers.clone(),
+        fade: image.frame.appear.map(|_| image.frame.animate.unwrap_or(APPEAR_TIME)),
+        on_load: image.on_load.clone(),
+        on_error: image.on_error.clone(),
+        wanted: RefCell::new(String::new()),
+        loading: RefCell::new(None),
+    });
+    // An address that never changes does not keep it.
+    let kept = picture.clone();
+    on_cleanup(move || drop(kept));
+    image.source.bind(move |source| picture.show(source));
+    Retained::into_super(native)
+}
+
+/// Builds a `Native` element.
+pub(crate) fn build_native(native: &crate::Native) -> Retained<UIView> {
+    let mtm = main_thread();
+    match (&native.ios, &native.swift) {
+        (Some(build), _) => build(mtm),
+        (None, Some(class)) => swift_view(class, native, mtm),
+        (None, None) => missing(&format!("`{}` has no iOS implementation", native.name), mtm),
+    }
+}
+
+/// Builds a `TextInput`.
+pub(crate) fn build_text_input(input: &crate::TextInput) -> Retained<UIView> {
+    if input.multiline { text_area(input) } else { text_field(input) }
+}
+
+fn text_area(input: &crate::TextInput) -> Retained<UIView> {
+    let mtm = main_thread();
+    let field = UITextView::new(mtm);
+    // Grows with its text instead of scrolling inside itself.
+    field.setScrollEnabled(false);
+    let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+    effect(move || {
+        target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
+        changed(&target);
+    });
+    let layer = field.layer();
+    layer.setCornerRadius(8.0);
+    layer.setBorderWidth(1.0);
+    // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
+    bind_color(&Prop::Static(Color::Separator), move |color| {
+        layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
+    });
+    input_traits(&field, input);
+    if let Some(value) = input.value {
+        let target = field.clone();
+        effect(move || {
+            let wanted = value.get();
+            if target.text().to_string() != wanted {
+                target.setText(Some(&text(&wanted)));
+                changed(&target);
+            }
+        });
+
+        // A UITextView has no placeholder of its own.
+        let hint = UILabel::new(mtm);
+        hint.setText(Some(&text(&input.placeholder)));
+        // The field reads it; the hint is only for the eye.
+        field.setAccessibilityLabel(Some(&text(&input.placeholder)), mtm);
+        // SAFETY: the color is a valid, non-null UIColor.
+        unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
+        hint.setIsAccessibilityElement(false, mtm);
+        let (target, size) = (hint.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+        // SAFETY: the font is a valid, non-null UIFont.
+        effect(move || unsafe { target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))) });
+        hint.setTranslatesAutoresizingMaskIntoConstraints(false);
+        field.addSubview(&hint);
+        // Where the text begins: UITextView's own insets.
+        hint.topAnchor().constraintEqualToAnchor_constant(&field.topAnchor(), 8.0).setActive(true);
+        hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), 5.0).setActive(true);
+        effect(move || hint.setHidden(value.with(|value| !value.is_empty())));
+    }
+    let delegate = TextViewDelegate::alloc(mtm).set_ivars((input.value, Box::new(input.focus_changed())));
+    // SAFETY: `init` is NSObject's initializer.
+    let delegate: Retained<TextViewDelegate> = unsafe { msg_send![super(delegate), init] };
+    // SAFETY: the delegate implements the protocol and is kept below.
+    unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
+    // The field does not retain its delegate: keep it as long as the screen.
+    on_cleanup(move || drop(delegate));
+    follow_focus(&field, input.focus);
+    focus_soon(&field, input.autofocus, mtm);
+    Retained::into_super(Retained::into_super(field))
+}
+
+fn text_field(input: &crate::TextInput) -> Retained<UIView> {
+    let mtm = main_thread();
+    let field = UITextField::new(mtm);
+    field.setBorderStyle(UITextBorderStyle::RoundedRect);
+    field.setPlaceholder(Some(&text(&input.placeholder)));
+    field.setSecureTextEntry(input.secure);
+    let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
+    effect(move || {
+        target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
+        changed(&target);
+    });
+    input_traits(&field, input);
+    if let Some(value) = input.value {
+        // Signal -> field, unless the field already shows that text.
+        let target = field.clone();
+        effect(move || {
+            let wanted = value.get();
+            let shown = target.text().map(|shown| shown.to_string()).unwrap_or_default();
+            if shown != wanted {
+                target.setText(Some(&text(&wanted)));
+            }
+        });
+        // Field -> signal, on every keystroke.
+        let source = field.clone();
+        on_event(&field, UIControlEvents::EditingChanged, mtm, move || {
+            value.set(source.text().map(|shown| shown.to_string()).unwrap_or_default());
+        });
+    }
+    // Fires on return, and UIKit then closes the keyboard.
+    let on_submit = input.on_submit.clone();
+    on_event(&field, UIControlEvents::EditingDidEndOnExit, mtm, move || {
+        if let Some(on_submit) = &on_submit {
+            on_submit();
+        }
+    });
+    let changed = Rc::new(input.focus_changed());
+    for (events, has_it) in [(UIControlEvents::EditingDidBegin, true), (UIControlEvents::EditingDidEnd, false)] {
+        let changed = changed.clone();
+        on_event(&field, events, mtm, move || changed(has_it));
+    }
+    follow_focus(&field, input.focus);
+    focus_soon(&field, input.autofocus, mtm);
+    Retained::into_super(Retained::into_super(field))
+}
+
+/// Builds the `Tabs` of the app.
+pub(crate) fn build_tabs(tabs: &crate::Tabs) -> Retained<UIViewController> {
+    let mtm = main_thread();
+    let mut controllers = Vec::new();
+    for (position, child) in tabs.children.iter().enumerate() {
+        let Node::Tab(tab) = child else {
+            continue;
+        };
+        let content = match tab.children.as_slice() {
+            [stack @ Node::Stack(_)] => controller(stack, mtm),
+            children => screen(&tab.title, children, mtm).0,
+        };
+        let icon = (!tab.icon.is_empty()).then(|| icon_image(&tab.icon, 24.0, 2.0));
+        let item = UITabBarItem::initWithTitle_image_tag(
+            UITabBarItem::alloc(mtm),
+            Some(&text(&tab.title)),
+            icon.as_deref(),
+            position as NSInteger,
+        );
+        // SAFETY: `item` is a valid tab bar item.
+        unsafe { content.setTabBarItem(Some(&item)) };
+        if let Some(badge) = &tab.badge {
+            badge.bind(move |badge| {
+                item.setBadgeValue((!badge.is_empty()).then(|| text(&badge)).as_deref());
+            });
+        }
+        controllers.push(content);
+    }
+    let bar = UITabBarController::new(mtm);
+    bar.setViewControllers(Some(&NSArray::from_retained_slice(&controllers)));
+    // On an iPad the tabs can be a sidebar (iOS 18 and newer).
+    if bar.respondsToSelector(sel!(setMode:)) {
+        bar.setMode(UITabBarControllerMode::TabSidebar);
+    }
+    if let Some(selected) = tabs.selected {
+        let delegate = TabsDelegate::new(selected, mtm);
+        bar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+        // The controller does not keep its delegate alive.
+        on_cleanup(move || drop(delegate));
+        let (target, last) = (bar.clone(), controllers.len().saturating_sub(1));
+        effect(move || target.setSelectedIndex(selected.get().min(last)));
+    }
+    Retained::into_super(bar)
+}
+
+/// Builds a `Stack`.
+pub(crate) fn build_stack(stack: &crate::Stack) -> Retained<UIViewController> {
+    let mtm = main_thread();
+    let (first, _) = screen("", &stack.children, mtm);
+    follow_header(&first, stack.header, mtm);
+    let navigation = UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
+    if stack.hide_header {
+        navigation.setNavigationBarHidden_animated(true, false);
+        keep_swipe_back(&navigation, mtm);
+    }
+    Retained::into_super(navigation)
+}
+
 /// Turns the app's root element into the controller that shows it.
 fn controller(node: &Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
     match node {
-        Node::Tabs(tabs) => {
-            let mut controllers = Vec::new();
-            for (position, child) in tabs.children.iter().enumerate() {
-                let Node::Tab(tab) = child else {
-                    continue;
-                };
-                let content = match tab.children.as_slice() {
-                    [stack @ Node::Stack(_)] => controller(stack, mtm),
-                    children => screen(&tab.title, children, mtm).0,
-                };
-                let icon = (!tab.icon.is_empty()).then(|| icon_image(&tab.icon, 24.0, 2.0));
-                let item = UITabBarItem::initWithTitle_image_tag(
-                    UITabBarItem::alloc(mtm),
-                    Some(&text(&tab.title)),
-                    icon.as_deref(),
-                    position as NSInteger,
-                );
-                // SAFETY: `item` is a valid tab bar item.
-                unsafe { content.setTabBarItem(Some(&item)) };
-                if let Some(badge) = &tab.badge {
-                    badge.bind(move |badge| {
-                        item.setBadgeValue((!badge.is_empty()).then(|| text(&badge)).as_deref());
-                    });
-                }
-                controllers.push(content);
-            }
-            let bar = UITabBarController::new(mtm);
-            bar.setViewControllers(Some(&NSArray::from_retained_slice(&controllers)));
-            // On an iPad the tabs can be a sidebar (iOS 18 and newer).
-            if bar.respondsToSelector(sel!(setMode:)) {
-                bar.setMode(UITabBarControllerMode::TabSidebar);
-            }
-            if let Some(selected) = tabs.selected {
-                let delegate = TabsDelegate::new(selected, mtm);
-                bar.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-                // The controller does not keep its delegate alive.
-                on_cleanup(move || drop(delegate));
-                let (target, last) = (bar.clone(), controllers.len().saturating_sub(1));
-                effect(move || target.setSelectedIndex(selected.get().min(last)));
-            }
-            Retained::into_super(bar)
-        }
-        Node::Stack(stack) => {
-            let (first, _) = screen("", &stack.children, mtm);
-            follow_header(&first, stack.header, mtm);
-            let navigation =
-                UINavigationController::initWithRootViewController(UINavigationController::alloc(mtm), &first);
-            if stack.hide_header {
-                navigation.setNavigationBarHidden_animated(true, false);
-                keep_swipe_back(&navigation, mtm);
-            }
-            Retained::into_super(navigation)
-        }
+        Node::Tabs(tabs) => late::tabs(tabs),
+        Node::Stack(stack) => late::stack(stack),
         Node::Fragment(children) if children.len() == 1 => controller(&children[0], mtm),
         Node::Dynamic(dynamic) => {
             // Whole layouts that replace each other, such as one for phones
@@ -2142,7 +2416,8 @@ impl ListSource {
     }
 }
 
-fn list(list: &List, mtm: MainThreadMarker) -> Retained<UIView> {
+pub(crate) fn build_list(list: &List) -> Retained<UIView> {
+    let mtm = main_thread();
     let table = Table::new(&list.scrolling, mtm);
     let state = ListState {
         count: Cell::new(0),
@@ -3440,25 +3715,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             });
             Retained::into_super(region)
         }
-        Node::Keyed(keyed) => {
-            let region = BoxView::new(Arrangement::Region, mtm);
-            let (target, keyed) = (region.clone(), keyed.clone());
-            let mut shown = KeyedRows::default();
-            effect(move || {
-                let places = Places::before(&target);
-                keyed.update(
-                    &mut shown,
-                    |node| build(node, mtm),
-                    |row: &Rc<Item>| take_away(&row.view),
-                    |row, position| target.insert(row.clone(), Some(position)),
-                );
-                changed(&target);
-                if let Some(places) = places {
-                    places.glide();
-                }
-            });
-            Retained::into_super(region)
-        }
+        Node::Keyed(element) => late::keyed(element),
         Node::Text(element) if element.selectable => selectable_text(element, mtm),
         Node::Text(element) => {
             let label = UILabel::new(mtm);
@@ -3495,210 +3752,15 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             });
             Retained::into_super(label)
         }
-        Node::Button(button) => {
-            let native = UIButton::buttonWithType(UIButtonType::System, mtm);
-            // In the theme's font, like the rest of the text.
-            if let Some(label) = native.titleLabel() {
-                // A large text gets smaller before it is cut off.
-                label.setAdjustsFontSizeToFitWidth(true);
-                label.setMinimumScaleFactor(0.5);
-                effect(move || {
-                    let font = font(TEXT_SIZE, Weight::Regular, theme().font_family());
-                    // SAFETY: the label is alive (the button owns it) and takes any font.
-                    unsafe { label.setFont(Some(&font)) };
-                    changed(&label);
-                });
-            }
-            let target = native.clone();
-            button.label.bind(move |label| {
-                target.setTitle_forState(Some(&text(&label)), UIControlState::Normal);
-                changed(&target);
-            });
-            let target = native.clone();
-            button.disabled.bind(move |disabled| target.setEnabled(!disabled));
-            if let Some(on_click) = button.on_click.clone() {
-                on_event(&native, UIControlEvents::TouchUpInside, mtm, move || on_click());
-            }
-            Retained::into_super(Retained::into_super(native))
-        }
-        Node::TextInput(input) if input.multiline => {
-            let field = UITextView::new(mtm);
-            // Grows with its text instead of scrolling inside itself.
-            field.setScrollEnabled(false);
-            let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
-            effect(move || {
-                target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
-                changed(&target);
-            });
-            let layer = field.layer();
-            layer.setCornerRadius(8.0);
-            layer.setBorderWidth(1.0);
-            // SAFETY: the color is valid; a layer keeps its own copy of the CGColor.
-            bind_color(&Prop::Static(Color::Separator), move |color| {
-                layer.setBorderColor(Some(&*unsafe { resolved(color).CGColor() }))
-            });
-            input_traits(&field, input);
-            if let Some(value) = input.value {
-                let target = field.clone();
-                effect(move || {
-                    let wanted = value.get();
-                    if target.text().to_string() != wanted {
-                        target.setText(Some(&text(&wanted)));
-                        changed(&target);
-                    }
-                });
-
-                // A UITextView has no placeholder of its own.
-                let hint = UILabel::new(mtm);
-                hint.setText(Some(&text(&input.placeholder)));
-                // The field reads it; the hint is only for the eye.
-                field.setAccessibilityLabel(Some(&text(&input.placeholder)), mtm);
-                // SAFETY: the color is a valid, non-null UIColor.
-                unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
-                hint.setIsAccessibilityElement(false, mtm);
-                let (target, size) = (hint.clone(), input.font_size.unwrap_or(TEXT_SIZE));
-                // SAFETY: the font is a valid, non-null UIFont.
-                effect(move || unsafe { target.setFont(Some(&font(size, Weight::Regular, theme().font_family()))) });
-                hint.setTranslatesAutoresizingMaskIntoConstraints(false);
-                field.addSubview(&hint);
-                // Where the text begins: UITextView's own insets.
-                hint.topAnchor().constraintEqualToAnchor_constant(&field.topAnchor(), 8.0).setActive(true);
-                hint.leadingAnchor().constraintEqualToAnchor_constant(&field.leadingAnchor(), 5.0).setActive(true);
-                effect(move || hint.setHidden(value.with(|value| !value.is_empty())));
-            }
-            let delegate = TextViewDelegate::alloc(mtm).set_ivars((input.value, Box::new(input.focus_changed())));
-            // SAFETY: `init` is NSObject's initializer.
-            let delegate: Retained<TextViewDelegate> = unsafe { msg_send![super(delegate), init] };
-            // SAFETY: the delegate implements the protocol and is kept below.
-            unsafe { field.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
-            // The field does not retain its delegate: keep it as long as the screen.
-            on_cleanup(move || drop(delegate));
-            follow_focus(&field, input.focus);
-            focus_soon(&field, input.autofocus, mtm);
-            Retained::into_super(Retained::into_super(field))
-        }
-        Node::TextInput(input) => {
-            let field = UITextField::new(mtm);
-            field.setBorderStyle(UITextBorderStyle::RoundedRect);
-            field.setPlaceholder(Some(&text(&input.placeholder)));
-            field.setSecureTextEntry(input.secure);
-            let (target, size) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE));
-            effect(move || {
-                target.setFont(Some(&font(size, Weight::Regular, theme().font_family())));
-                changed(&target);
-            });
-            input_traits(&field, input);
-            if let Some(value) = input.value {
-                // Signal -> field, unless the field already shows that text.
-                let target = field.clone();
-                effect(move || {
-                    let wanted = value.get();
-                    let shown = target.text().map(|shown| shown.to_string()).unwrap_or_default();
-                    if shown != wanted {
-                        target.setText(Some(&text(&wanted)));
-                    }
-                });
-                // Field -> signal, on every keystroke.
-                let source = field.clone();
-                on_event(&field, UIControlEvents::EditingChanged, mtm, move || {
-                    value.set(source.text().map(|shown| shown.to_string()).unwrap_or_default());
-                });
-            }
-            // Fires on return, and UIKit then closes the keyboard.
-            let on_submit = input.on_submit.clone();
-            on_event(&field, UIControlEvents::EditingDidEndOnExit, mtm, move || {
-                if let Some(on_submit) = &on_submit {
-                    on_submit();
-                }
-            });
-            let changed = Rc::new(input.focus_changed());
-            for (events, has_it) in [(UIControlEvents::EditingDidBegin, true), (UIControlEvents::EditingDidEnd, false)]
-            {
-                let changed = changed.clone();
-                on_event(&field, events, mtm, move || changed(has_it));
-            }
-            follow_focus(&field, input.focus);
-            focus_soon(&field, input.autofocus, mtm);
-            Retained::into_super(Retained::into_super(field))
-        }
-        Node::Switch(switch) => {
-            let native = UISwitch::new(mtm);
-            if let Some(value) = switch.value {
-                let target = native.clone();
-                effect(move || target.setOn_animated(value.get(), true));
-                let source = native.clone();
-                on_event(&native, UIControlEvents::ValueChanged, mtm, move || {
-                    value.set(source.isOn());
-                });
-            }
-            Retained::into_super(Retained::into_super(native))
-        }
-        Node::Spinner(_) => {
-            let spinner = UIActivityIndicatorView::new(mtm);
-            spinner.startAnimating();
-            Retained::into_super(spinner)
-        }
-        Node::Icon(icon) => {
-            let native = UIImageView::new(mtm);
-            native.setImage(Some(&icon_image(&icon.path, icon.size, icon.stroke)));
-            native.setContentMode(UIViewContentMode::Center);
-            let target = native.clone();
-            let color = icon.color.clone().unwrap_or(Prop::Static(Color::Text));
-            // SAFETY: the color is a valid, non-null UIColor.
-            bind_color(&color, move |color| unsafe { target.setTintColor(Some(color)) });
-            Retained::into_super(native)
-        }
-        Node::Canvas(canvas) => {
-            let native = CanvasView::new(canvas, mtm);
-            let target = native.clone();
-            canvas.bind(native.ivars().size, move |shapes| {
-                target.ivars().shapes.replace(shapes);
-                target.setNeedsDisplay();
-            });
-            let target = native.clone();
-            effect(move || {
-                // Colors and the font are settled while drawing.
-                let _ = (theme(), theme_mode(), text_scale());
-                target.setNeedsDisplay();
-            });
-            Retained::into_super(native)
-        }
-        Node::Image(image) => {
-            let native = UIImageView::new(mtm);
-            native.setContentMode(UIViewContentMode::ScaleAspectFill);
-            native.setClipsToBounds(true);
-            if !image.alt.is_empty() {
-                native.setIsAccessibilityElement(true, mtm);
-                native.setAccessibilityLabel(Some(&text(&image.alt)), mtm);
-            }
-            let background = native.clone();
-            let color = image.placeholder.unwrap_or(Color::Surface);
-            bind_color(&Prop::Static(color), move |color| background.setBackgroundColor(Some(color)));
-            if image.corner_radius > 0.0 {
-                native.layer().setCornerRadius(image.corner_radius);
-            }
-            let picture = Rc::new(Picture {
-                view: native.clone(),
-                size: CGSize::new(image.frame.width.unwrap_or(0.0), image.frame.height.unwrap_or(0.0)),
-                headers: image.headers.clone(),
-                fade: image.frame.appear.map(|_| image.frame.animate.unwrap_or(APPEAR_TIME)),
-                on_load: image.on_load.clone(),
-                on_error: image.on_error.clone(),
-                wanted: RefCell::new(String::new()),
-                loading: RefCell::new(None),
-            });
-            // An address that never changes does not keep it.
-            let kept = picture.clone();
-            on_cleanup(move || drop(kept));
-            image.source.bind(move |source| picture.show(source));
-            Retained::into_super(native)
-        }
-        Node::List(element) => list(element, mtm),
-        Node::Native(native) => match (&native.ios, &native.swift) {
-            (Some(build), _) => build(mtm),
-            (None, Some(class)) => swift_view(class, native, mtm),
-            (None, None) => missing(&format!("`{}` has no iOS implementation", native.name), mtm),
-        },
+        Node::Button(element) => late::button(element),
+        Node::TextInput(element) => late::text_input(element),
+        Node::Switch(element) => late::switch_(element),
+        Node::Spinner(element) => late::spinner(element),
+        Node::Icon(element) => late::icon(element),
+        Node::Canvas(element) => late::canvas(element),
+        Node::Image(element) => late::image(element),
+        Node::List(element) => late::list(element),
+        Node::Native(element) => late::native(element),
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app", mtm),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`", mtm),
         Node::Stack(_) => missing("On iOS a `Stack` must be the root element or the only child of a `Tab`", mtm),

@@ -87,6 +87,20 @@ final class UxideWebView: UIView, WKNavigationDelegate, WKUIDelegate {
                 injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
+        if wanted.html != nil {
+            // Without this WebKit shows a page as if the phone was a computer.
+            settings.userContentController.addUserScript(WKUserScript(
+                source: """
+                if (!document.querySelector("meta[name=viewport]")) {
+                  const meta = document.createElement("meta");
+                  meta.name = "viewport";
+                  meta.content = "width=device-width, initial-scale=1";
+                  document.head.append(meta);
+                }
+                """,
+                injectionTime: .atDocumentEnd, forMainFrameOnly: true
+            ))
+        }
         let web = WKWebView(frame: bounds, configuration: settings)
         web.navigationDelegate = self
         web.uiDelegate = self

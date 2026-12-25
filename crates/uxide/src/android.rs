@@ -43,6 +43,12 @@ use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::{Segment, parse_path};
 use crate::language::{self, right_to_left, words};
+use crate::late;
+
+/// What an element becomes, and the app's root.
+pub(crate) type Built = View;
+pub(crate) type BuiltRoot = View;
+
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, Response, finish_reload, guard, set_platform,
@@ -663,55 +669,280 @@ fn follow_header(screen: &View, header: Header) {
     });
 }
 
+/// Builds the rows of a `for` with a key.
+pub(crate) fn build_keyed(keyed: &crate::view::Keyed) -> View {
+    let region = create("region", None, 0.0);
+    let (target, keyed) = (region.clone(), keyed.clone());
+    let mut shown = KeyedRows::default();
+    effect(move || {
+        act("places", Some(&target), None, 0.0);
+        keyed.update(
+            &mut shown,
+            build_view,
+            |row| act("remove", Some(row), None, 0.0),
+            |row, position| {
+                // The next `add` to this region goes to this position.
+                act("position", Some(&target), None, position as f64);
+                add(&target, row);
+            },
+        );
+        act("relayout", Some(&target), None, 0.0);
+    });
+    region
+}
+
+/// Builds a `Button`.
+pub(crate) fn build_button(button: &crate::Button) -> View {
+    let native = create("button", None, 0.0);
+    bind_text_size(&native, None, None, None);
+    bind_font(&native, None);
+    bind_color(&native, "color", &Prop::Static(Color::Accent));
+    let target = native.clone();
+    button.label.bind(move |label| set(&target, "text", Some(&label), 0.0));
+    let target = native.clone();
+    button.disabled.bind(move |disabled| set(&target, "enabled", None, if disabled { 0.0 } else { 1.0 }));
+    if let Some(on_click) = button.on_click.clone() {
+        listen(&native, "click", on_event(move |_, _| on_click()));
+    }
+    native
+}
+
+/// Builds a `Switch`.
+pub(crate) fn build_switch(switch: &crate::Switch) -> View {
+    let native = create("switch", None, 0.0);
+    bind_color(&native, "tint", &Prop::Static(Color::Accent));
+    if let Some(value) = switch.value {
+        let target = native.clone();
+        effect(move || set(&target, "checked", None, if value.get() { 1.0 } else { 0.0 }));
+        listen(
+            &native,
+            "change",
+            on_event(move |_, checked| {
+                if value.get_untracked() != (checked != 0.0) {
+                    value.set(checked != 0.0);
+                }
+            }),
+        );
+    }
+    native
+}
+
+/// Builds a `Spinner`.
+pub(crate) fn build_spinner(_: &crate::Spinner) -> View {
+    create("spinner", None, 0.0)
+}
+
+/// Builds an `Icon`.
+pub(crate) fn build_icon(icon: &crate::Icon) -> View {
+    let native = create("icon", None, 0.0);
+    set(&native, "iconSize", None, icon.size);
+    set(&native, "icon", Some(&outline(&icon.path)), icon.stroke);
+    bind_color(&native, "color", &icon.color.clone().unwrap_or(Prop::Static(Color::Text)));
+    native
+}
+
+/// Builds a `Canvas`.
+pub(crate) fn build_canvas(canvas: &crate::Canvas) -> View {
+    let native = create("canvas", None, 0.0);
+    let size = signal(Size::default());
+    listen(
+        &native,
+        "size",
+        on_event(move |place, _| {
+            let Point { x, y } = place.as_deref().and_then(point).unwrap_or_default();
+            size.set(Size { width: x, height: y });
+        }),
+    );
+    if let Some(on_hold) = canvas.on_hold.clone() {
+        listen(&native, "hold", on_event(move |place, _| on_hold(place.as_deref().and_then(point))));
+    }
+    let target = native.clone();
+    canvas.bind(size, move |shapes| set(&target, "shapes", Some(&drawing(&shapes)), 0.0));
+    native
+}
+
+/// Builds an `Image`.
+pub(crate) fn build_image(image: &crate::Image) -> View {
+    let native = create("image", None, 0.0);
+    bind_color(&native, "background", &Prop::Static(image.placeholder.unwrap_or(Color::Surface)));
+    if image.corner_radius > 0.0 {
+        set(&native, "corner", None, image.corner_radius);
+    }
+    if !image.headers.is_empty() {
+        let headers: String = image.headers.iter().map(|(name, value)| format!("{name}: {value}\n")).collect();
+        set(&native, "headers", Some(&headers), 0.0);
+    }
+    if !image.alt.is_empty() {
+        set(&native, "alt", Some(&image.alt), 0.0);
+    }
+    for (event, handler) in [("imageLoad", &image.on_load), ("imageError", &image.on_error)] {
+        if let Some(handler) = handler.clone() {
+            listen(&native, event, on_event(move |_, _| handler()));
+        }
+    }
+    let target = native.clone();
+    // The size must be known by then, so it is set here already.
+    for (name, size) in [("width", image.frame.width), ("height", image.frame.height)] {
+        if let Some(size) = size {
+            set(&native, name, None, size);
+        }
+    }
+    image.source.bind(move |source| set(&target, "src", Some(&source), 0.0));
+    native
+}
+
+/// Builds a `Native` element.
+pub(crate) fn build_native(native: &crate::Native) -> View {
+    match (&native.android, &native.kotlin) {
+        (Some(custom), _) => {
+            let view = create("native", Some(&custom.class), 0.0);
+            if let Some(setup) = &custom.setup {
+                setup(&view);
+            }
+            view
+        }
+        (None, Some(class)) => {
+            let view = create("native", Some(class), 0.0);
+            if let Some(data) = &native.data {
+                let target = view.clone();
+                data.bind(move |data| set(&target, "data", Some(&data), 0.0));
+            }
+            if let Some(report) = native.on_event.clone() {
+                listen(&view, "event", on_event(move |event, _| report(event.as_deref().unwrap_or("null"))));
+            }
+            if let Some(value) = native.value {
+                let target = view.clone();
+                effect(move || set_value(&target, value.get()));
+                on_value(&view, move |picked| {
+                    if value.get_untracked() != picked {
+                        value.set(picked);
+                    }
+                });
+            }
+            view
+        }
+        (None, None) => missing(&format!("`{}` has no Android implementation", native.name)),
+    }
+}
+
+/// Builds a `TextInput`.
+pub(crate) fn build_text_input(input: &crate::TextInput) -> View {
+    let native = create(if input.multiline { "textarea" } else { "input" }, None, 0.0);
+    set(&native, "hint", Some(&input.placeholder), 0.0);
+    bind_font(&native, None);
+    bind_text_size(&native, input.font_size, None, None);
+    set(&native, "inputType", None, f64::from(input_type(input)));
+    let hint = input.content.map(|content| match content {
+        ContentType::Name => "name",
+        ContentType::Email => "emailAddress",
+        ContentType::Password => "password",
+        ContentType::NewPassword => "newPassword",
+        ContentType::OneTimeCode => "smsOTPCode",
+    });
+    if let Some(hint) = hint {
+        set(&native, "autofill", Some(hint), 0.0);
+    }
+    bind_color(&native, "color", &Prop::Static(Color::Text));
+    bind_color(&native, "hintColor", &Prop::Static(Color::SecondaryText));
+    bind_color(&native, "lineColor", &Prop::Static(Color::SecondaryText));
+    bind_color(&native, "focusColor", &Prop::Static(Color::Accent));
+    if let Some(value) = input.value {
+        // Signal -> field; the Kotlin side skips text it already shows.
+        let target = native.clone();
+        effect(move || set(&target, "text", Some(&value.get()), 0.0));
+        // Field -> signal, on every keystroke.
+        listen(
+            &native,
+            "text",
+            on_event(move |typed, _| {
+                let typed = typed.unwrap_or_default();
+                if value.get_untracked() != typed {
+                    value.set(typed);
+                }
+            }),
+        );
+    }
+    if let Some(on_submit) = input.on_submit.clone() {
+        listen(&native, "submit", on_event(move |_, _| on_submit()));
+    }
+    if let Some(key) = input.return_key {
+        let key = match key {
+            ReturnKey::Done => "done",
+            ReturnKey::Go => "go",
+            ReturnKey::Next => "next",
+            ReturnKey::Search => "search",
+            ReturnKey::Send => "send",
+        };
+        set(&native, "returnKey", Some(key), 0.0);
+    }
+    let changed = input.focus_changed();
+    listen(&native, "focus", on_event(move |_, has_it| changed(has_it != 0.0)));
+    if let Some(focus) = input.focus {
+        let target = native.clone();
+        focus.bind(move |take| act(if take { "focus" } else { "blur" }, Some(&target), None, 0.0));
+    }
+    if input.autofocus {
+        // Once the screen has come in.
+        act("focus", Some(&native), None, 250.0);
+    }
+    native
+}
+
+/// Builds the `Tabs` of the app.
+pub(crate) fn build_tabs(tabs: &crate::Tabs) -> View {
+    let bar = create("tabs", None, 0.0);
+    for child in &tabs.children {
+        let Node::Tab(tab) = child else {
+            continue;
+        };
+        let page = create("tab", Some(&tab.title), 0.0);
+        if !tab.icon.is_empty() {
+            set(&page, "icon", Some(&outline(&tab.icon)), 2.0);
+        }
+        if let Some(badge) = &tab.badge {
+            let target = page.clone();
+            badge.bind(move |badge| set(&target, "badge", Some(&badge), 0.0));
+        }
+        for content in &tab.children {
+            let view = if matches!(content, Node::Stack(_)) { root_view(content) } else { build_view(content) };
+            add(&page, &view);
+        }
+        add(&bar, &page);
+    }
+    let target = bar.clone();
+    effect(move || set(&target, "wide", None, if wide() { 1.0 } else { 0.0 }));
+    if let Some(selected) = tabs.selected {
+        let target = bar.clone();
+        effect(move || set(&target, "selected", None, selected.get() as f64));
+        listen(
+            &bar,
+            "tab",
+            on_event(move |_, position| {
+                let position = position.max(0.0) as usize;
+                if selected.get_untracked() != position {
+                    selected.set(position);
+                }
+            }),
+        );
+    }
+    bar
+}
+
+/// Builds a `Stack`.
+pub(crate) fn build_stack(stack: &crate::Stack) -> View {
+    let native = create("stack", None, if stack.hide_header { 0.0 } else { 1.0 });
+    follow_header(&native, stack.header);
+    for child in &stack.children {
+        add(&native, &build_view(child));
+    }
+    native
+}
+
 /// Turns the app's root element into the view that shows it.
 fn root_view(node: &Node) -> View {
     match node {
-        Node::Tabs(tabs) => {
-            let bar = create("tabs", None, 0.0);
-            for child in &tabs.children {
-                let Node::Tab(tab) = child else {
-                    continue;
-                };
-                let page = create("tab", Some(&tab.title), 0.0);
-                if !tab.icon.is_empty() {
-                    set(&page, "icon", Some(&outline(&tab.icon)), 2.0);
-                }
-                if let Some(badge) = &tab.badge {
-                    let target = page.clone();
-                    badge.bind(move |badge| set(&target, "badge", Some(&badge), 0.0));
-                }
-                for content in &tab.children {
-                    let view = if matches!(content, Node::Stack(_)) { root_view(content) } else { build_view(content) };
-                    add(&page, &view);
-                }
-                add(&bar, &page);
-            }
-            let target = bar.clone();
-            effect(move || set(&target, "wide", None, if wide() { 1.0 } else { 0.0 }));
-            if let Some(selected) = tabs.selected {
-                let target = bar.clone();
-                effect(move || set(&target, "selected", None, selected.get() as f64));
-                listen(
-                    &bar,
-                    "tab",
-                    on_event(move |_, position| {
-                        let position = position.max(0.0) as usize;
-                        if selected.get_untracked() != position {
-                            selected.set(position);
-                        }
-                    }),
-                );
-            }
-            bar
-        }
-        Node::Stack(stack) => {
-            let native = create("stack", None, if stack.hide_header { 0.0 } else { 1.0 });
-            follow_header(&native, stack.header);
-            for child in &stack.children {
-                add(&native, &build_view(child));
-            }
-            native
-        }
+        Node::Tabs(tabs) => late::tabs(tabs),
+        Node::Stack(stack) => late::stack(stack),
         Node::Fragment(children) if children.len() == 1 => root_view(&children[0]),
         other => {
             let column = create("column", None, 0.0);
@@ -1225,26 +1456,7 @@ fn build_element(node: &Node) -> View {
         Node::Row(row) => container_of!("row", row),
         Node::ScrollView(view) => container_of!("scroll", view),
         Node::Layers(layers) => container_of!("layers", layers),
-        Node::Keyed(keyed) => {
-            let region = create("region", None, 0.0);
-            let (target, keyed) = (region.clone(), keyed.clone());
-            let mut shown = KeyedRows::default();
-            effect(move || {
-                act("places", Some(&target), None, 0.0);
-                keyed.update(
-                    &mut shown,
-                    build_view,
-                    |row| act("remove", Some(row), None, 0.0),
-                    |row, position| {
-                        // The next `add` to this region goes to this position.
-                        act("position", Some(&target), None, position as f64);
-                        add(&target, row);
-                    },
-                );
-                act("relayout", Some(&target), None, 0.0);
-            });
-            region
-        }
+        Node::Keyed(element) => late::keyed(element),
         Node::Fragment(children) => {
             let column = create("column", None, 0.0);
             for child in children {
@@ -1298,184 +1510,15 @@ fn build_element(node: &Node) -> View {
             text.content.bind(move |content| set(&target, "text", Some(&content), 0.0));
             native
         }
-        Node::Button(button) => {
-            let native = create("button", None, 0.0);
-            bind_text_size(&native, None, None, None);
-            bind_font(&native, None);
-            bind_color(&native, "color", &Prop::Static(Color::Accent));
-            let target = native.clone();
-            button.label.bind(move |label| set(&target, "text", Some(&label), 0.0));
-            let target = native.clone();
-            button.disabled.bind(move |disabled| set(&target, "enabled", None, if disabled { 0.0 } else { 1.0 }));
-            if let Some(on_click) = button.on_click.clone() {
-                listen(&native, "click", on_event(move |_, _| on_click()));
-            }
-            native
-        }
-        Node::TextInput(input) => {
-            let native = create(if input.multiline { "textarea" } else { "input" }, None, 0.0);
-            set(&native, "hint", Some(&input.placeholder), 0.0);
-            bind_font(&native, None);
-            bind_text_size(&native, input.font_size, None, None);
-            set(&native, "inputType", None, f64::from(input_type(input)));
-            let hint = input.content.map(|content| match content {
-                ContentType::Name => "name",
-                ContentType::Email => "emailAddress",
-                ContentType::Password => "password",
-                ContentType::NewPassword => "newPassword",
-                ContentType::OneTimeCode => "smsOTPCode",
-            });
-            if let Some(hint) = hint {
-                set(&native, "autofill", Some(hint), 0.0);
-            }
-            bind_color(&native, "color", &Prop::Static(Color::Text));
-            bind_color(&native, "hintColor", &Prop::Static(Color::SecondaryText));
-            bind_color(&native, "lineColor", &Prop::Static(Color::SecondaryText));
-            bind_color(&native, "focusColor", &Prop::Static(Color::Accent));
-            if let Some(value) = input.value {
-                // Signal -> field; the Kotlin side skips text it already shows.
-                let target = native.clone();
-                effect(move || set(&target, "text", Some(&value.get()), 0.0));
-                // Field -> signal, on every keystroke.
-                listen(
-                    &native,
-                    "text",
-                    on_event(move |typed, _| {
-                        let typed = typed.unwrap_or_default();
-                        if value.get_untracked() != typed {
-                            value.set(typed);
-                        }
-                    }),
-                );
-            }
-            if let Some(on_submit) = input.on_submit.clone() {
-                listen(&native, "submit", on_event(move |_, _| on_submit()));
-            }
-            if let Some(key) = input.return_key {
-                let key = match key {
-                    ReturnKey::Done => "done",
-                    ReturnKey::Go => "go",
-                    ReturnKey::Next => "next",
-                    ReturnKey::Search => "search",
-                    ReturnKey::Send => "send",
-                };
-                set(&native, "returnKey", Some(key), 0.0);
-            }
-            let changed = input.focus_changed();
-            listen(&native, "focus", on_event(move |_, has_it| changed(has_it != 0.0)));
-            if let Some(focus) = input.focus {
-                let target = native.clone();
-                focus.bind(move |take| act(if take { "focus" } else { "blur" }, Some(&target), None, 0.0));
-            }
-            if input.autofocus {
-                // Once the screen has come in.
-                act("focus", Some(&native), None, 250.0);
-            }
-            native
-        }
-        Node::Switch(switch) => {
-            let native = create("switch", None, 0.0);
-            bind_color(&native, "tint", &Prop::Static(Color::Accent));
-            if let Some(value) = switch.value {
-                let target = native.clone();
-                effect(move || set(&target, "checked", None, if value.get() { 1.0 } else { 0.0 }));
-                listen(
-                    &native,
-                    "change",
-                    on_event(move |_, checked| {
-                        if value.get_untracked() != (checked != 0.0) {
-                            value.set(checked != 0.0);
-                        }
-                    }),
-                );
-            }
-            native
-        }
-        Node::Spinner(_) => create("spinner", None, 0.0),
-        Node::Icon(icon) => {
-            let native = create("icon", None, 0.0);
-            set(&native, "iconSize", None, icon.size);
-            set(&native, "icon", Some(&outline(&icon.path)), icon.stroke);
-            bind_color(&native, "color", &icon.color.clone().unwrap_or(Prop::Static(Color::Text)));
-            native
-        }
-        Node::Canvas(canvas) => {
-            let native = create("canvas", None, 0.0);
-            let size = signal(Size::default());
-            listen(
-                &native,
-                "size",
-                on_event(move |place, _| {
-                    let Point { x, y } = place.as_deref().and_then(point).unwrap_or_default();
-                    size.set(Size { width: x, height: y });
-                }),
-            );
-            if let Some(on_hold) = canvas.on_hold.clone() {
-                listen(&native, "hold", on_event(move |place, _| on_hold(place.as_deref().and_then(point))));
-            }
-            let target = native.clone();
-            canvas.bind(size, move |shapes| set(&target, "shapes", Some(&drawing(&shapes)), 0.0));
-            native
-        }
-        Node::Image(image) => {
-            let native = create("image", None, 0.0);
-            bind_color(&native, "background", &Prop::Static(image.placeholder.unwrap_or(Color::Surface)));
-            if image.corner_radius > 0.0 {
-                set(&native, "corner", None, image.corner_radius);
-            }
-            if !image.headers.is_empty() {
-                let headers: String = image.headers.iter().map(|(name, value)| format!("{name}: {value}\n")).collect();
-                set(&native, "headers", Some(&headers), 0.0);
-            }
-            if !image.alt.is_empty() {
-                set(&native, "alt", Some(&image.alt), 0.0);
-            }
-            for (event, handler) in [("imageLoad", &image.on_load), ("imageError", &image.on_error)] {
-                if let Some(handler) = handler.clone() {
-                    listen(&native, event, on_event(move |_, _| handler()));
-                }
-            }
-            let target = native.clone();
-            // The size must be known by then, so it is set here already.
-            for (name, size) in [("width", image.frame.width), ("height", image.frame.height)] {
-                if let Some(size) = size {
-                    set(&native, name, None, size);
-                }
-            }
-            image.source.bind(move |source| set(&target, "src", Some(&source), 0.0));
-            native
-        }
-        Node::List(element) => list(element),
-        Node::Native(native) => match (&native.android, &native.kotlin) {
-            (Some(custom), _) => {
-                let view = create("native", Some(&custom.class), 0.0);
-                if let Some(setup) = &custom.setup {
-                    setup(&view);
-                }
-                view
-            }
-            (None, Some(class)) => {
-                let view = create("native", Some(class), 0.0);
-                if let Some(data) = &native.data {
-                    let target = view.clone();
-                    data.bind(move |data| set(&target, "data", Some(&data), 0.0));
-                }
-                if let Some(report) = native.on_event.clone() {
-                    listen(&view, "event", on_event(move |event, _| report(event.as_deref().unwrap_or("null"))));
-                }
-                if let Some(value) = native.value {
-                    let target = view.clone();
-                    effect(move || set_value(&target, value.get()));
-                    on_value(&view, move |picked| {
-                        if value.get_untracked() != picked {
-                            value.set(picked);
-                        }
-                    });
-                }
-                view
-            }
-            (None, None) => missing(&format!("`{}` has no Android implementation", native.name)),
-        },
+        Node::Button(element) => late::button(element),
+        Node::TextInput(element) => late::text_input(element),
+        Node::Switch(element) => late::switch_(element),
+        Node::Spinner(element) => late::spinner(element),
+        Node::Icon(element) => late::icon(element),
+        Node::Canvas(element) => late::canvas(element),
+        Node::Image(element) => late::image(element),
+        Node::List(element) => late::list(element),
+        Node::Native(element) => late::native(element),
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`"),
         Node::Stack(_) => {
@@ -1522,7 +1565,7 @@ fn input_type(input: &crate::TextInput) -> i32 {
     kind
 }
 
-fn list(list: &List) -> View {
+pub(crate) fn build_list(list: &List) -> View {
     let native = create("list", None, 0.0);
     let id = fresh_id();
     LISTS.with_borrow_mut(|lists| {
@@ -1538,7 +1581,7 @@ fn list(list: &List) -> View {
         Some(on_select) => {
             listen(&native, "select", on_event(move |_, position| on_select(position.max(0.0) as usize)))
         }
-        None => set(&native, "selectable", None, 0.0),
+        None => set(&native, "selectableRows", None, 0.0),
     }
     let inset = match list.separators {
         None | Some(Separators::Usual) => None,

@@ -39,6 +39,12 @@ use crate::handles::ScrollTo;
 use crate::header::Header;
 use crate::icon::Segment;
 use crate::language::{self, language, right_to_left, words};
+use crate::late;
+
+/// What an element becomes, and the app's root.
+pub(crate) type Built = HtmlElement;
+pub(crate) type BuiltRoot = HtmlElement;
+
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
@@ -478,7 +484,7 @@ fn svg_shape(shape: &Shape) -> Element {
     created
 }
 
-fn canvas(canvas: &crate::Canvas) -> HtmlElement {
+pub(crate) fn build_canvas(canvas: &crate::Canvas) -> HtmlElement {
     let native = element("div", "uxide-canvas");
     let drawing = svg_element("svg");
     // Without a `label` there is nothing to say; the texts alone make no sense.
@@ -1155,75 +1161,280 @@ fn stack(inner: &crate::Stack) -> Rc<StackState> {
     Rc::new(StackState { container, header, replaced: RefCell::new(None), pushed: RefCell::new(Vec::new()) })
 }
 
+/// Builds the rows of a `for` with a key.
+pub(crate) fn build_keyed(keyed: &crate::view::Keyed) -> HtmlElement {
+    let region = element("div", "uxide-region");
+    let (target, keyed) = (region.clone(), keyed.clone());
+    let mut shown = KeyedRows::default();
+    effect(move || {
+        let focused = document().active_element().filter(|focused| target.contains(Some(focused)));
+        let places = Places::before(&target);
+        keyed.update(
+            &mut shown,
+            build,
+            |row: &HtmlElement| take_away(row),
+            |row, position| {
+                let next = target.children().item(position as u32);
+                let _ = target.insert_before(row, next.as_deref());
+            },
+        );
+        if let Some(places) = places {
+            places.glide();
+        }
+        // A browser takes the focus from a field that moves with its row.
+        if let Some(field) = focused.and_then(|focused| focused.dyn_into::<HtmlElement>().ok())
+            && target.contains(Some(&field))
+            && document().active_element().as_ref() != Some(&field)
+        {
+            let _ = field.focus();
+        }
+    });
+    region
+}
+
+/// Builds a `Button`.
+pub(crate) fn build_button(button: &crate::Button) -> HtmlElement {
+    let native = element("button", "uxide-button");
+    let target = native.clone();
+    button.label.bind(move |label| target.set_text_content(Some(&label)));
+    let target = native.clone();
+    button.disabled.bind(move |disabled| {
+        let _ = if disabled { target.set_attribute("disabled", "") } else { target.remove_attribute("disabled") };
+    });
+    if let Some(on_click) = button.on_click.clone() {
+        listen(&native, "click", move |_| on_click());
+    }
+    native
+}
+
+/// Builds a `Switch`.
+pub(crate) fn build_switch(switch: &crate::Switch) -> HtmlElement {
+    let native: HtmlInputElement = element("input", "uxide-switch").unchecked_into();
+    native.set_type("checkbox");
+    if let Some(value) = switch.value {
+        let target = native.clone();
+        effect(move || target.set_checked(value.get()));
+        let source = native.clone();
+        listen(&native, "change", move |_| value.set(source.checked()));
+    }
+    native.unchecked_into()
+}
+
+/// Builds a `Spinner`.
+pub(crate) fn build_spinner(_: &crate::Spinner) -> HtmlElement {
+    element("div", "uxide-spinner")
+}
+
+/// Builds an `Icon`.
+pub(crate) fn build_icon(icon: &crate::Icon) -> HtmlElement {
+    let native = element("span", "");
+    native.set_inner_html(&icon_svg(&icon.path, icon.size, icon.stroke));
+    style(&native, "display", "flex");
+    style(&native, "flex", "0 0 auto");
+    if let Some(color) = &icon.color {
+        let target = native.clone();
+        // The drawing uses the current text color.
+        color.bind(move |color| style(&target, "color", &css_color(color)));
+    }
+    native
+}
+
+/// Builds an `Image`.
+pub(crate) fn build_image(image: &crate::Image) -> HtmlElement {
+    let native = element("img", "uxide-image");
+    let _ = native.set_attribute("alt", &image.alt);
+    for (event, handler) in [("load", &image.on_load), ("error", &image.on_error)] {
+        if let Some(handler) = handler.clone() {
+            listen(&native, event, move |_| handler());
+        }
+    }
+    if image.corner_radius > 0.0 {
+        style(&native, "border-radius", &pixels(image.corner_radius));
+    }
+    let _ = native.set_attribute("decoding", "async");
+    if let Some(color) = image.placeholder {
+        style(&native, "background-color", &css_color(color));
+    }
+    let fade = image.frame.appear.map(|appear| (motion_name(appear), image.frame.animate.unwrap_or(APPEAR_TIME)));
+    if let Some((motion, time)) = fade {
+        let target = native.clone();
+        listen(&native, "load", move |_| style(&target, "animation", &format!("{motion} {time}ms ease-out")));
+    }
+    let (target, headers) = (native.clone(), image.headers.clone());
+    image.source.bind(move |source| {
+        if fade.is_some() {
+            style(&target, "animation", "none");
+        }
+        if headers.is_empty() {
+            let _ = target.set_attribute("src", &source);
+        } else {
+            // An <img> cannot send headers: fetch the bytes, then show them.
+            fetch_image(&target, &source, &headers);
+        }
+    });
+    native
+}
+
+/// Builds a `Native` element.
+pub(crate) fn build_native(native: &crate::Native) -> HtmlElement {
+    match (&native.web, &native.js) {
+        (Some(build), _) => build(&document()).unchecked_into(),
+        (None, Some(tag)) => {
+            let created = custom_element(tag, native.value);
+            if let Some(data) = &native.data {
+                let target = created.clone();
+                data.bind(move |data| {
+                    let value = js_sys::JSON::parse(&data).unwrap_or(JsValue::NULL);
+                    let _ = js_sys::Reflect::set(&target, &JsValue::from_str("data"), &value);
+                });
+            }
+            if let Some(report) = native.on_event.clone() {
+                listen(&created, "uxide", move |event| {
+                    let event = js_sys::JSON::stringify(&property(&event, "detail")).ok();
+                    report(&event.and_then(|event| event.as_string()).unwrap_or("null".into()));
+                });
+            }
+            created
+        }
+        (None, None) => missing(&format!("`{}` has no web implementation", native.name)),
+    }
+}
+
+/// Builds a `TextInput`.
+pub(crate) fn build_text_input(input: &crate::TextInput) -> HtmlElement {
+    if input.multiline { text_area(input) } else { text_field(input) }
+}
+
+fn text_area(input: &crate::TextInput) -> HtmlElement {
+    let native: HtmlTextAreaElement = element("textarea", "uxide-input").unchecked_into();
+    native.set_placeholder(&input.placeholder);
+    input_hints(&native, input);
+    if let Some(value) = input.value {
+        let target = native.clone();
+        effect(move || {
+            let wanted = value.get();
+            if target.value() != wanted {
+                target.set_value(&wanted);
+            }
+        });
+        let source = native.clone();
+        listen(&native, "input", move |_| value.set(source.value()));
+    }
+    native.unchecked_into()
+}
+
+fn text_field(input: &crate::TextInput) -> HtmlElement {
+    let native: HtmlInputElement = element("input", "uxide-input").unchecked_into();
+    native.set_type(if input.secure { "password" } else { "text" });
+    native.set_placeholder(&input.placeholder);
+    input_hints(&native, input);
+    if let Some(value) = input.value {
+        // Signal -> field, unless the field already shows that text.
+        let target = native.clone();
+        effect(move || {
+            let wanted = value.get();
+            if target.value() != wanted {
+                target.set_value(&wanted);
+            }
+        });
+        // Field -> signal, on every keystroke.
+        let source = native.clone();
+        listen(&native, "input", move |_| value.set(source.value()));
+    }
+    if let Some(on_submit) = input.on_submit.clone() {
+        listen(&native, "keydown", move |event| {
+            if property(&event, "key").as_string().as_deref() == Some("Enter") {
+                on_submit();
+            }
+        });
+    }
+    native.unchecked_into()
+}
+
+/// Builds the `Tabs` of the app.
+pub(crate) fn build_tabs(tabs: &crate::Tabs) -> HtmlElement {
+    let holder = element("div", "uxide-col uxide-fill uxide-tabs");
+    let bar = element("div", "uxide-tabbar");
+    let mut pages: Vec<(HtmlElement, HtmlElement, Option<Rc<StackState>>)> = Vec::new();
+    for child in &tabs.children {
+        let Node::Tab(tab) = child else {
+            continue;
+        };
+        let (page, own_stack) = match tab.children.as_slice() {
+            [Node::Stack(inner)] => {
+                let state = stack(inner);
+                (state.container.clone(), Some(state))
+            }
+            children => (content(children), None),
+        };
+        let button = element("button", "uxide-tab");
+        // The icon with its badge, above the title.
+        let icon = element("span", "uxide-tab-icon");
+        if !tab.icon.is_empty() {
+            icon.set_inner_html(&icon_svg(&tab.icon, 24.0, 2.0));
+        }
+        if let Some(badge) = &tab.badge {
+            let mark = element("span", "uxide-badge");
+            let _ = icon.append_child(&mark);
+            badge.bind(move |badge| mark.set_text_content(Some(&badge)));
+        }
+        let title = element("span", "");
+        title.set_text_content(Some(&tab.title));
+        let _ = button.append_child(&icon);
+        let _ = button.append_child(&title);
+        let _ = holder.append_child(&page);
+        let _ = bar.append_child(&button);
+        pages.push((page, button, own_stack));
+    }
+    let pages = Rc::new(pages);
+    let select = {
+        let pages = pages.clone();
+        move |chosen: usize| {
+            let chosen = chosen.min(pages.len().saturating_sub(1));
+            for (position, (page, button, _)) in pages.iter().enumerate() {
+                let shown = position == chosen;
+                style(page, "display", if shown { "flex" } else { "none" });
+                let _ = button.set_attribute("aria-selected", if shown { "true" } else { "false" });
+            }
+            ACTIVE_STACK.set(pages.get(chosen).and_then(|(_, _, stack)| stack.clone()));
+        }
+    };
+    for (position, (_, button, _)) in pages.iter().enumerate() {
+        let (select, selected) = (select.clone(), tabs.selected);
+        listen(button, "click", move |_| match selected {
+            Some(selected) => selected.set(position),
+            None => select(position),
+        });
+    }
+    match tabs.selected {
+        Some(selected) => effect(move || select(selected.get())),
+        None => select(0),
+    }
+    let _ = holder.append_child(&bar);
+    holder
+}
+
+/// Builds a `Stack`.
+pub(crate) fn build_stack(inner: &crate::Stack) -> HtmlElement {
+    // A stack beside a sidebar, say: `push` goes to it.
+    let state = stack(inner);
+    let container = state.container.clone();
+    ACTIVE_STACK.set(Some(state.clone()));
+    on_cleanup(move || {
+        ACTIVE_STACK.with_borrow_mut(|active| {
+            if active.as_ref().is_some_and(|active| Rc::ptr_eq(active, &state)) {
+                *active = None;
+            }
+        });
+    });
+    container
+}
+
 /// Turns the app's root element into the DOM element that shows it.
 fn root(node: &Node) -> HtmlElement {
     match node {
-        Node::Tabs(tabs) => {
-            let holder = element("div", "uxide-col uxide-fill uxide-tabs");
-            let bar = element("div", "uxide-tabbar");
-            let mut pages: Vec<(HtmlElement, HtmlElement, Option<Rc<StackState>>)> = Vec::new();
-            for child in &tabs.children {
-                let Node::Tab(tab) = child else {
-                    continue;
-                };
-                let (page, own_stack) = match tab.children.as_slice() {
-                    [Node::Stack(inner)] => {
-                        let state = stack(inner);
-                        (state.container.clone(), Some(state))
-                    }
-                    children => (content(children), None),
-                };
-                let button = element("button", "uxide-tab");
-                // The icon with its badge, above the title.
-                let icon = element("span", "uxide-tab-icon");
-                if !tab.icon.is_empty() {
-                    icon.set_inner_html(&icon_svg(&tab.icon, 24.0, 2.0));
-                }
-                if let Some(badge) = &tab.badge {
-                    let mark = element("span", "uxide-badge");
-                    let _ = icon.append_child(&mark);
-                    badge.bind(move |badge| mark.set_text_content(Some(&badge)));
-                }
-                let title = element("span", "");
-                title.set_text_content(Some(&tab.title));
-                let _ = button.append_child(&icon);
-                let _ = button.append_child(&title);
-                let _ = holder.append_child(&page);
-                let _ = bar.append_child(&button);
-                pages.push((page, button, own_stack));
-            }
-            let pages = Rc::new(pages);
-            let select = {
-                let pages = pages.clone();
-                move |chosen: usize| {
-                    let chosen = chosen.min(pages.len().saturating_sub(1));
-                    for (position, (page, button, _)) in pages.iter().enumerate() {
-                        let shown = position == chosen;
-                        style(page, "display", if shown { "flex" } else { "none" });
-                        let _ = button.set_attribute("aria-selected", if shown { "true" } else { "false" });
-                    }
-                    ACTIVE_STACK.set(pages.get(chosen).and_then(|(_, _, stack)| stack.clone()));
-                }
-            };
-            for (position, (_, button, _)) in pages.iter().enumerate() {
-                let (select, selected) = (select.clone(), tabs.selected);
-                listen(button, "click", move |_| match selected {
-                    Some(selected) => selected.set(position),
-                    None => select(position),
-                });
-            }
-            match tabs.selected {
-                Some(selected) => effect(move || select(selected.get())),
-                None => select(0),
-            }
-            let _ = holder.append_child(&bar);
-            holder
-        }
-        Node::Stack(inner) => {
-            let state = stack(inner);
-            ACTIVE_STACK.set(Some(state.clone()));
-            state.container.clone()
-        }
+        Node::Tabs(tabs) => late::tabs(tabs),
+        Node::Stack(inner) => late::stack(inner),
         Node::Fragment(children) if children.len() == 1 => root(&children[0]),
         Node::Dynamic(dynamic) => {
             // Whole layouts that replace each other, such as one for phones
@@ -2116,7 +2327,7 @@ struct RowPool {
     scopes: Vec<Scope>,
 }
 
-fn list(list: &List) -> HtmlElement {
+pub(crate) fn build_list(list: &List) -> HtmlElement {
     let native = element("div", "uxide-col uxide-fill uxide-scroll");
     // Empty blocks above and below the rows stand in for the rows not shown.
     let above = element("div", "");
@@ -2386,35 +2597,7 @@ fn build_element(node: &Node) -> HtmlElement {
             style(&native, "justify-content", "stretch");
             native
         }
-        Node::Keyed(keyed) => {
-            let region = element("div", "uxide-region");
-            let (target, keyed) = (region.clone(), keyed.clone());
-            let mut shown = KeyedRows::default();
-            effect(move || {
-                let focused = document().active_element().filter(|focused| target.contains(Some(focused)));
-                let places = Places::before(&target);
-                keyed.update(
-                    &mut shown,
-                    build,
-                    |row: &HtmlElement| take_away(row),
-                    |row, position| {
-                        let next = target.children().item(position as u32);
-                        let _ = target.insert_before(row, next.as_deref());
-                    },
-                );
-                if let Some(places) = places {
-                    places.glide();
-                }
-                // A browser takes the focus from a field that moves with its row.
-                if let Some(field) = focused.and_then(|focused| focused.dyn_into::<HtmlElement>().ok())
-                    && target.contains(Some(&field))
-                    && document().active_element().as_ref() != Some(&field)
-                {
-                    let _ = field.focus();
-                }
-            });
-            region
-        }
+        Node::Keyed(element) => late::keyed(element),
         Node::Fragment(children) => {
             let region = element("div", "uxide-region");
             for child in children {
@@ -2487,161 +2670,17 @@ fn build_element(node: &Node) -> HtmlElement {
             });
             native
         }
-        Node::Button(button) => {
-            let native = element("button", "uxide-button");
-            let target = native.clone();
-            button.label.bind(move |label| target.set_text_content(Some(&label)));
-            let target = native.clone();
-            button.disabled.bind(move |disabled| {
-                let _ =
-                    if disabled { target.set_attribute("disabled", "") } else { target.remove_attribute("disabled") };
-            });
-            if let Some(on_click) = button.on_click.clone() {
-                listen(&native, "click", move |_| on_click());
-            }
-            native
-        }
-        Node::TextInput(input) if input.multiline => {
-            let native: HtmlTextAreaElement = element("textarea", "uxide-input").unchecked_into();
-            native.set_placeholder(&input.placeholder);
-            input_hints(&native, input);
-            if let Some(value) = input.value {
-                let target = native.clone();
-                effect(move || {
-                    let wanted = value.get();
-                    if target.value() != wanted {
-                        target.set_value(&wanted);
-                    }
-                });
-                let source = native.clone();
-                listen(&native, "input", move |_| value.set(source.value()));
-            }
-            native.unchecked_into()
-        }
-        Node::TextInput(input) => {
-            let native: HtmlInputElement = element("input", "uxide-input").unchecked_into();
-            native.set_type(if input.secure { "password" } else { "text" });
-            native.set_placeholder(&input.placeholder);
-            input_hints(&native, input);
-            if let Some(value) = input.value {
-                // Signal -> field, unless the field already shows that text.
-                let target = native.clone();
-                effect(move || {
-                    let wanted = value.get();
-                    if target.value() != wanted {
-                        target.set_value(&wanted);
-                    }
-                });
-                // Field -> signal, on every keystroke.
-                let source = native.clone();
-                listen(&native, "input", move |_| value.set(source.value()));
-            }
-            if let Some(on_submit) = input.on_submit.clone() {
-                listen(&native, "keydown", move |event| {
-                    if property(&event, "key").as_string().as_deref() == Some("Enter") {
-                        on_submit();
-                    }
-                });
-            }
-            native.unchecked_into()
-        }
-        Node::Switch(switch) => {
-            let native: HtmlInputElement = element("input", "uxide-switch").unchecked_into();
-            native.set_type("checkbox");
-            if let Some(value) = switch.value {
-                let target = native.clone();
-                effect(move || target.set_checked(value.get()));
-                let source = native.clone();
-                listen(&native, "change", move |_| value.set(source.checked()));
-            }
-            native.unchecked_into()
-        }
-        Node::Spinner(_) => element("div", "uxide-spinner"),
-        Node::Icon(icon) => {
-            let native = element("span", "");
-            native.set_inner_html(&icon_svg(&icon.path, icon.size, icon.stroke));
-            style(&native, "display", "flex");
-            style(&native, "flex", "0 0 auto");
-            if let Some(color) = &icon.color {
-                let target = native.clone();
-                // The drawing uses the current text color.
-                color.bind(move |color| style(&target, "color", &css_color(color)));
-            }
-            native
-        }
-        Node::Canvas(element) => canvas(element),
-        Node::Image(image) => {
-            let native = element("img", "uxide-image");
-            let _ = native.set_attribute("alt", &image.alt);
-            for (event, handler) in [("load", &image.on_load), ("error", &image.on_error)] {
-                if let Some(handler) = handler.clone() {
-                    listen(&native, event, move |_| handler());
-                }
-            }
-            if image.corner_radius > 0.0 {
-                style(&native, "border-radius", &pixels(image.corner_radius));
-            }
-            let _ = native.set_attribute("decoding", "async");
-            if let Some(color) = image.placeholder {
-                style(&native, "background-color", &css_color(color));
-            }
-            let fade =
-                image.frame.appear.map(|appear| (motion_name(appear), image.frame.animate.unwrap_or(APPEAR_TIME)));
-            if let Some((motion, time)) = fade {
-                let target = native.clone();
-                listen(&native, "load", move |_| style(&target, "animation", &format!("{motion} {time}ms ease-out")));
-            }
-            let (target, headers) = (native.clone(), image.headers.clone());
-            image.source.bind(move |source| {
-                if fade.is_some() {
-                    style(&target, "animation", "none");
-                }
-                if headers.is_empty() {
-                    let _ = target.set_attribute("src", &source);
-                } else {
-                    // An <img> cannot send headers: fetch the bytes, then show them.
-                    fetch_image(&target, &source, &headers);
-                }
-            });
-            native
-        }
-        Node::List(element) => list(element),
-        Node::Native(native) => match (&native.web, &native.js) {
-            (Some(build), _) => build(&document()).unchecked_into(),
-            (None, Some(tag)) => {
-                let created = custom_element(tag, native.value);
-                if let Some(data) = &native.data {
-                    let target = created.clone();
-                    data.bind(move |data| {
-                        let value = js_sys::JSON::parse(&data).unwrap_or(JsValue::NULL);
-                        let _ = js_sys::Reflect::set(&target, &JsValue::from_str("data"), &value);
-                    });
-                }
-                if let Some(report) = native.on_event.clone() {
-                    listen(&created, "uxide", move |event| {
-                        let event = js_sys::JSON::stringify(&property(&event, "detail")).ok();
-                        report(&event.and_then(|event| event.as_string()).unwrap_or("null".into()));
-                    });
-                }
-                created
-            }
-            (None, None) => missing(&format!("`{}` has no web implementation", native.name)),
-        },
+        Node::Button(element) => late::button(element),
+        Node::TextInput(element) => late::text_input(element),
+        Node::Switch(element) => late::switch_(element),
+        Node::Spinner(element) => late::spinner(element),
+        Node::Icon(element) => late::icon(element),
+        Node::Canvas(element) => late::canvas(element),
+        Node::Image(element) => late::image(element),
+        Node::List(element) => late::list(element),
+        Node::Native(element) => late::native(element),
         Node::Tabs(_) => missing("`Tabs` must be the root element of the app"),
         Node::Tab(_) => missing("`Tab` belongs directly inside `Tabs`"),
-        Node::Stack(inner) => {
-            // A stack beside a sidebar, say: `push` goes to it.
-            let state = stack(inner);
-            let container = state.container.clone();
-            ACTIVE_STACK.set(Some(state.clone()));
-            on_cleanup(move || {
-                ACTIVE_STACK.with_borrow_mut(|active| {
-                    if active.as_ref().is_some_and(|active| Rc::ptr_eq(active, &state)) {
-                        *active = None;
-                    }
-                });
-            });
-            container
-        }
+        Node::Stack(inner) => late::stack(inner),
     }
 }
