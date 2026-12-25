@@ -1,6 +1,7 @@
 package dev.uxide
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
@@ -66,6 +67,11 @@ class Call internal constructor(val activity: Activity, private val id: Long, va
 
 /** Finds the module a call from Rust is for: a class with functions like `fun unlock(call: Call)`. */
 internal object Modules {
+    /** Whether the app's manifest lists a permission. */
+    fun lists(context: Context, permission: String): Boolean =
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions?.contains(permission) == true
+
     private val modules = HashMap<String, Any>()
     private val running = HashMap<Long, Call>()
     private val results = HashMap<Int, (Int, Intent?) -> Unit>()

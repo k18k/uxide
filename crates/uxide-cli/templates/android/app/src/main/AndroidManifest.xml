@@ -20,22 +20,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 {{android_links}}        </activity>
-        <!-- Shows notifications planned for later. -->
-        <receiver
-            android:name="dev.uxide.NotificationReceiver"
-            android:exported="false" />
-        <!-- Lets the camera write a photo into the app's cache. -->
-        <provider
-            android:name="dev.uxide.CameraFiles"
-            android:authorities="${applicationId}.uxide.camera"
-            android:exported="false"
-            android:grantUriPermissions="true" />
-        <!-- Lets another app read a file that the user shares with it. -->
-        <provider
-            android:name="dev.uxide.SharedFiles"
-            android:authorities="${applicationId}.uxide.shared"
-            android:exported="false"
-            android:grantUriPermissions="true" />
-{{android_manifest}}    </application>
+{{android_modules}}{{android_manifest}}    </application>
 
 </manifest>

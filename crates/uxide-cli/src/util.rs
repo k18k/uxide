@@ -35,6 +35,16 @@ pub fn write_if_changed(path: &Path, contents: &[u8]) -> Result<(), String> {
     std::fs::write(path, contents).map_err(|error| format!("could not write {}: {error}", path.display()))
 }
 
+/// Removes a file that may not be there.
+pub fn remove(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not remove {}: {error}", path.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Installs a Rust target if it is missing.
 pub fn ensure_target(triple: &str) -> Result<(), String> {
     let installed = output(Command::new("rustup").args(["target", "list", "--installed"]))?;

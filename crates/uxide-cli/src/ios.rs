@@ -6,8 +6,10 @@ use std::time::Instant;
 
 use crate::icons;
 use crate::project::{Orientation, Platform, Project};
-use crate::template::{self, Values};
-use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
+use crate::template::{self, Values, modules};
+use crate::util::{
+    ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+};
 
 pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
@@ -172,6 +174,17 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("project_dir", project.dir.display().to_string());
     values.insert("target_dir", project.target_dir.display().to_string());
     template::write(template::IOS, &folder, &values)?;
+    for (name, contents) in modules::IOS {
+        write_if_changed(&folder.join("Modules").join(name), contents.as_bytes())?;
+        // `build-rust.sh` decides during a build which of them are needed.
+        let compiled = folder.join("App/Modules").join(name);
+        if !compiled.is_file() {
+            write_if_changed(&compiled, contents.as_bytes())?;
+        }
+    }
+    // Names from before 0.1.2; Xcode compiles everything in `App/`.
+    remove(&folder.join("App/UxideDevice.swift"))?;
+    remove(&folder.join("App/UxideNetwork.swift"))?;
 
     let icon = icons::load(project)?;
     icons::write_opaque(&icon, 1024, &folder.join("App/Assets.xcassets/AppIcon.appiconset/icon.png"))?;
@@ -380,6 +393,17 @@ pub fn build() -> Result<(), String> {
     }
     let app = derived(&project).join("Build/Products/Release-iphoneos/App.app");
     println!("Built {}", app.display());
+    let is_used = |(name, contents): &&modules::Source| {
+        std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
+    };
+    let used: Vec<_> = modules::IOS.iter().filter(is_used).copied().collect();
+    if let Some(names) = modules::left_out(modules::IOS, &used) {
+        println!("Not used by the app, so not in it: {names}");
+    }
+    let has_camera = used.iter().any(|(name, _)| *name == "UxideCamera.swift");
+    if has_camera && !project.config.ios.info.contains_key("NSCameraUsageDescription") {
+        println!("The app uses the camera: say why with NSCameraUsageDescription under [ios.info] in uxide.toml.");
+    }
     if project.config.ios.team.is_none() {
         println!("It is not signed: set `ios.team` in uxide.toml to sign it.");
     }

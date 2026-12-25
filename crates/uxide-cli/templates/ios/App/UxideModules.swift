@@ -101,3 +101,23 @@ final class UxideModules: NSObject {
         return call
     }
 }
+
+extension UxideCall {
+    /// Presents a screen of the system in the app's appearance.
+    func show(_ screen: UIViewController) {
+        let below = controller
+        let style = appearance(of: below)
+        screen.overrideUserInterfaceStyle = style
+        // The sheet around the screen has an appearance of its own.
+        if style != .unspecified { screen.presentationController?.traitOverrides.userInterfaceStyle = style }
+        below?.present(screen, animated: true)
+    }
+
+    /// The appearance the app chose. The app's own controller has it, and that
+    /// one is inside the controller of SwiftUI.
+    private func appearance(of controller: UIViewController?) -> UIUserInterfaceStyle {
+        guard let controller else { return .unspecified }
+        if controller.overrideUserInterfaceStyle != .unspecified { return controller.overrideUserInterfaceStyle }
+        return controller.children.lazy.map(appearance).first { $0 != .unspecified } ?? .unspecified
+    }
+}

@@ -21,6 +21,14 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
       - run: scripts/check.sh
+      - run: rustup target add aarch64-apple-ios && cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
+      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build ios
+        working-directory: ${{ runner.temp }}/my-app
+      # The app must hold its own code, not point at a library on this computer.
+      - run: |
+          app=$(find target/uxide -path "*Release-iphoneos/App.app/App")
+          otool -L "$app" | tail -n +2 | tee /dev/stderr | { ! grep -v -E "^\s+(/usr/lib|/System)/"; }
+        working-directory: ${{ runner.temp }}/my-app
 
   web-build:
     runs-on: ubuntu-latest

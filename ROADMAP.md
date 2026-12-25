@@ -111,6 +111,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Production
 
+- [x] An app contains only the native modules it calls, with their permissions.
 - [~] Release builds (`uxide build`), with signing through `ios.team`, Xcode or Android Studio. Uploading to a store has not been tried.
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
 - [~] Accessibility: tappable containers are buttons with a name, `label` and `selected` say the rest, the compiler finds buttons without a name, and texts follow the size set in the system. No audit.

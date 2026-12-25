@@ -37,8 +37,7 @@ pub const IOS: &[File] = &[
     file!("ios", "App/ContentView.swift"),
     file!("ios", "App/RustView.swift"),
     file!("ios", "App/UxideModules.swift"),
-    file!("ios", "App/UxideDevice.swift"),
-    file!("ios", "App/UxideNetwork.swift"),
+    file!("ios", "App/UxideStart.swift"),
     file!("ios", "App/App-Bridging-Header.h"),
     file!("ios", "App/Assets.xcassets/Contents.json"),
     file!("ios", "App/Assets.xcassets/AccentColor.colorset/Contents.json"),
@@ -68,18 +67,174 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/debug/AndroidManifest.xml"),
     file!("android", "app/src/main/res/values/strings.xml"),
     file!("android", "app/src/main/res/values/themes.xml"),
-    file!("android", "app/src/main/res/drawable/uxide_notification.xml"),
     file!("android", "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"),
     file!("android", "app/src/main/java/dev/uxide/BoxView.kt"),
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
     file!("android", "app/src/main/java/dev/uxide/Modules.kt"),
-    file!("android", "app/src/main/java/dev/uxide/Device.kt"),
     file!("android", "app/src/main/java/dev/uxide/Gestures.kt"),
     file!("android", "app/src/main/java/dev/uxide/Motion.kt"),
-    file!("android", "app/src/main/java/dev/uxide/Network.kt"),
     file!("android", "app/src/main/java/dev/uxide/Pictures.kt"),
     file!("android", "app/src/main/java/dev/uxide/host/MainActivity.kt"),
 ];
+
+/// The native half of the modules that come with Uxide: `Camera`, `Database`…
+///
+/// The first line of each file names the modules that need it. A module the
+/// app never calls stays out of the app, together with its permissions: the
+/// compiler has dropped the calls, so its name is not in the compiled code.
+pub mod modules {
+    macro_rules! modules {
+        ($folder:literal, $($name:literal),+ $(,)?) => {
+            &[$(($name, include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/", $folder, "/", $name)))),+]
+        };
+    }
+
+    /// The name of a file, and what is in it.
+    pub type Source = (&'static str, &'static str);
+
+    pub const IOS: &[Source] = modules!(
+        "ios/Modules",
+        "UxideCamera.swift",
+        "UxideDatabase.swift",
+        "UxideDates.swift",
+        "UxideExports.swift",
+        "UxideFiles.swift",
+        "UxideNotifications.swift",
+        "UxidePhotos.swift",
+        "UxidePicking.swift",
+        "UxideSecrets.swift",
+        "UxideSockets.swift",
+        "UxideTransfers.swift",
+    );
+
+    pub const ANDROID: &[Source] = modules!(
+        "android/modules",
+        "Camera.kt",
+        "Database.kt",
+        "Dates.kt",
+        "Exports.kt",
+        "Files.kt",
+        "Notifications.kt",
+        "Photos.kt",
+        "Picking.kt",
+        "Secrets.kt",
+        "Sockets.kt",
+        "Transfers.kt",
+    );
+
+    /// What a module of Android adds to the manifest, inside `<application>`.
+    pub const ANDROID_MANIFEST: &[(&str, &str)] = &[
+        (
+            "Notifications.kt",
+            r#"        <!-- Shows notifications planned for later. -->
+        <receiver
+            android:name="dev.uxide.NotificationReceiver"
+            android:exported="false" />
+"#,
+        ),
+        (
+            "Camera.kt",
+            r#"        <!-- Lets the camera write a photo into the app's cache. -->
+        <provider
+            android:name="dev.uxide.CameraFiles"
+            android:authorities="${applicationId}.uxide.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+"#,
+        ),
+        (
+            "Exports.kt",
+            r#"        <!-- Lets another app read a file that the user shares with it. -->
+        <provider
+            android:name="dev.uxide.SharedFiles"
+            android:authorities="${applicationId}.uxide.shared"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+"#,
+        ),
+    ];
+
+    /// The permissions a module of Android needs by itself.
+    pub const ANDROID_PERMISSIONS: &[(&str, &str)] = &[("Notifications.kt", "android.permission.POST_NOTIFICATIONS")];
+
+    /// The icon of notifications.
+    pub const ANDROID_NOTIFICATION_ICON: &[u8] =
+        include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/android/modules/uxide_notification.xml"));
+
+    pub const WEB: &[Source] = modules!(
+        "web/modules",
+        "camera.js",
+        "dates.js",
+        "exports.js",
+        "files.js",
+        "photos.js",
+        "picking.js",
+        "sockets.js",
+        "transfers.js",
+    );
+
+    /// The modules that need a file, as its first line names them.
+    fn needed_by(source: &Source) -> impl Iterator<Item = &'static str> {
+        let first = source.1.lines().next().unwrap_or_default();
+        first.trim_start_matches("// For:").split_whitespace()
+    }
+
+    /// The files an app needs, by the code the compiler has made of it.
+    pub fn used(all: &'static [Source], compiled: &[Vec<u8>]) -> Vec<Source> {
+        let mut missing: Vec<&str> = all.iter().flat_map(needed_by).collect();
+        let mut found = Vec::new();
+        for code in compiled {
+            // One way through: this may be 30 MB.
+            for (at, byte) in code.iter().enumerate() {
+                // All of them start with "dev.uxide." or "Uxide".
+                if (*byte == b'd' || *byte == b'U')
+                    && missing.iter().any(|name| code[at..].starts_with(name.as_bytes()))
+                {
+                    let (now, later) = missing.into_iter().partition(|name| code[at..].starts_with(name.as_bytes()));
+                    missing = later;
+                    found.extend::<Vec<_>>(now);
+                }
+            }
+        }
+        all.iter().copied().filter(|source| needed_by(source).any(|name| found.contains(&name))).collect()
+    }
+
+    /// The names of the modules that stay out, for telling the user.
+    pub fn left_out(all: &'static [Source], used: &[Source]) -> Option<String> {
+        let name = |file: &str| {
+            let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
+            (name != "picking").then_some(name)
+        };
+        let names: Vec<_> =
+            all.iter().filter(|source| !used.contains(source)).filter_map(|(file, _)| name(file)).collect();
+        (!names.is_empty()).then(|| names.join(", "))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn only_modules_named_in_the_code_are_used() {
+            let names = |code: &str| {
+                let used = used(ANDROID, &[code.as_bytes().to_vec()]);
+                used.iter().map(|(name, _)| *name).collect::<Vec<_>>()
+            };
+            assert!(names("Files, Camera and other words").is_empty());
+            // Strings lie next to each other in compiled code.
+            assert_eq!(names("..dev.uxide.Datesdev.uxide.Database.."), ["Database.kt", "Dates.kt"]);
+            assert_eq!(names("dev.uxide.Camera"), ["Camera.kt", "Photos.kt", "Picking.kt"]);
+            assert_eq!(names("dev.uxide.Files"), ["Files.kt", "Picking.kt"]);
+        }
+
+        #[test]
+        fn every_file_says_who_needs_it() {
+            for source in [IOS, ANDROID, WEB].into_iter().flatten() {
+                assert!(source.1.starts_with("// For: ") && needed_by(source).count() > 0, "{}", source.0);
+            }
+        }
+    }
+}
 
 /// The icon used when `uxide.toml` names none.
 pub const DEFAULT_ICON: &[u8] = include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/icon.png"));

@@ -121,7 +121,7 @@ fn remind(order: u32) {
 
 `show(id, title, text, seconds, link)` works also when the app is closed by then. A tap opens the app at `link`, one of its [addresses](navigation.md#addresses). `cancel(id)` removes it.
 
-- Android needs `permissions = ["android.permission.POST_NOTIFICATIONS"]` under `[android]`. It may show a notification some minutes late, and forgets planned ones when the phone restarts.
+- Android may show a notification some minutes late, and forgets planned ones when the phone restarts.
 - Messages that a server sends (push) are not supported yet.
 
 ## In front or in the background

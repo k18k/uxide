@@ -34,6 +34,18 @@ This makes an unsigned APK for three processor types. Google Play wants a signed
 uxide open android
 ```
 
+## Only what the app uses
+
+The camera, notifications, the database and the other [modules of Uxide](device.md) go into an app only if its code calls them. The rest stays out, with its permissions and system libraries, and needs no setting. A build says what it left out:
+
+```text
+Not used by the app, so not in it: camera, database, dates, exports, files, notifications, photos, secrets, sockets, transfers
+```
+
+Uxide compiles your Rust code first and looks into the result for the names of the modules. The compiler has removed the calls that can never happen, so a function you wrote but never use does not count either. In the simulator, iOS apps contain all modules, because that builds faster.
+
+Your own files in `ios/`, `android/` and `web/`, and those of a crate you add, are always included.
+
 ## Good to know
 
 - The generated projects are written again on every run. Keep lasting changes in `uxide.toml`, not in Xcode or Android Studio.

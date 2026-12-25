@@ -14,7 +14,25 @@ esac
 
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
-  cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple" --release
+  # The dynamic library is only for looking into it: in the static one the
+  # linker has not yet dropped what the app never calls. The app must not be
+  # linked to it, so the Xcode project names the static one by its full path.
+  cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release -- \
+    -C link-arg=-Wl,-undefined,dynamic_lookup
+  linked="{{target_dir}}/$triple/release/lib{{lib}}.dylib"
 else
   cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
+  linked=
 fi
+
+# The modules of Uxide, such as the camera, go into a released app only if it
+# calls them. The first line of each file says which names to look for.
+for source in "$SRCROOT"/Modules/*.swift; do
+  target="$SRCROOT/App/Modules/$(basename "$source")"
+  names=$(sed -n '1s|^// For: ||p' "$source" | tr ' ' '|')
+  if [ -z "$linked" ] || LC_ALL=C grep -Eaq "$names" "$linked"; then
+    cmp -s "$source" "$target" || cp "$source" "$target"
+  else
+    echo "// The app does not use it." | cmp -s - "$target" || echo "// The app does not use it." > "$target"
+  fi
+done

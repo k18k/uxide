@@ -10,14 +10,14 @@ use std::time::{Duration, Instant};
 
 use crate::icons;
 use crate::project::{Platform, Project};
-use crate::template::{self, Values};
+use crate::template::{self, Values, modules};
 use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
 pub const TARGET: &str = "wasm32-unknown-unknown";
 
-/// Writes the page for this app and returns its folder.
-pub fn generate(project: &Project) -> Result<PathBuf, String> {
-    project.require(Platform::Web)?;
+/// Writes the page for this app and returns the modules of Uxide it needs.
+/// `compiled` is the app's code.
+fn generate(project: &Project, compiled: Vec<u8>) -> Result<Vec<modules::Source>, String> {
     let folder = project.generated("web");
     let config = &project.config;
     let theme = config.web.theme_color.clone().unwrap_or_else(|| "#ffffff".to_string());
@@ -57,13 +57,16 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("web_head", head);
     values.insert("name_json", config.app.name.replace('\\', "\\\\").replace('"', "\\\""));
     values.insert("lib", project.lib.clone());
+    let used = modules::used(modules::WEB, &[compiled]);
+    let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
+    values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
     template::write(template::WEB, &folder, &values)?;
 
     let icon = icons::load(project)?;
     for size in [32, 180, 192, 512] {
         icons::write(&icon, size, &folder.join(format!("icons/icon-{size}.png")))?;
     }
-    Ok(folder)
+    Ok(used)
 }
 
 /// The `wasm-bindgen` tool in the version the project uses, installed on first use.
@@ -118,8 +121,11 @@ pub fn run_cargo(command: &mut Command) -> Result<bool, String> {
     Ok(result.status.success())
 }
 
-/// Compiles the app to WebAssembly into the page's `pkg/`. Returns whether it worked.
-fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, String> {
+/// Compiles the app to WebAssembly into the page's `pkg/`. Returns the code,
+/// or nothing if the compiler has complained.
+fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> {
+    project.require(Platform::Web)?;
+    let folder = project.generated("web");
     ensure_target(TARGET)?;
     let tool = bindgen(project)?;
 
@@ -138,7 +144,7 @@ fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, Stri
         build.arg("--release");
     }
     if !run_cargo(&mut build)? {
-        return Ok(false);
+        return Ok(None);
     }
 
     let profile = if release { "release" } else { "debug" };
@@ -149,18 +155,22 @@ fn compile(project: &Project, folder: &Path, release: bool) -> Result<bool, Stri
             .arg(folder.join("pkg"))
             .arg(&module),
     )?;
-    Ok(true)
+    std::fs::read(&module).map(Some).map_err(|error| format!("could not read {}: {error}", module.display()))
 }
 
 fn build_now(project: &Project, release: bool) -> bool {
     let started = Instant::now();
     println!("Building…");
-    match generate(project).and_then(|folder| compile(project, &folder, release)) {
-        Ok(true) => {
+    let result = compile(project, release).and_then(|code| code.map(|code| generate(project, code)).transpose());
+    match result {
+        Ok(Some(used)) => {
             println!("Built ({:.1} s).", started.elapsed().as_secs_f32());
+            if let Some(names) = modules::left_out(modules::WEB, &used).filter(|_| release) {
+                println!("Not used by the app, so not in it: {names}");
+            }
             true
         }
-        Ok(false) => {
+        Ok(None) => {
             println!("Build failed (see above).");
             false
         }

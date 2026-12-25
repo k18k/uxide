@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 
 use crate::icons;
 use crate::project::{Orientation, Platform, Project};
-use crate::template::{self, Values};
-use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
+use crate::template::{self, Values, modules};
+use crate::util::{
+    ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+};
 
 /// A CPU architecture Android runs on: the Rust target and Android's name for it.
 #[derive(Clone, Copy)]
@@ -82,10 +84,22 @@ fn link_filter(attributes: &str, data: &str) -> String {
     )
 }
 
+fn packed_library(folder: &Path, abi: &Abi) -> PathBuf {
+    folder.join("app/src/main/jniLibs").join(abi.name).join("libuxideapp.so")
+}
+
+/// The modules of Uxide that the compiled app calls; all of them before the
+/// first build.
+fn used_modules(folder: &Path, abis: &[Abi]) -> Vec<modules::Source> {
+    let compiled: Vec<_> = abis.iter().filter_map(|abi| std::fs::read(packed_library(folder, abi)).ok()).collect();
+    if compiled.is_empty() { modules::ANDROID.to_vec() } else { modules::used(modules::ANDROID, &compiled) }
+}
+
 /// Writes the Gradle project for this app and returns its folder.
+/// Compile the app first: that tells which modules it needs.
 fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, String> {
-    project.require(Platform::Android)?;
     let folder = project.generated("android");
+    let used = used_modules(&folder, abis);
     let config = &project.config;
     let icon = icons::load(project)?;
 
@@ -106,6 +120,12 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .collect(),
     );
     let internet = "android.permission.INTERNET".to_string();
+    let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
+    let own: Vec<_> = modules::ANDROID_PERMISSIONS
+        .iter()
+        .filter(|(file, permission)| is_used(file) && !config.android.permissions.iter().any(|own| own == permission))
+        .map(|(_, permission)| permission.to_string())
+        .collect();
     values.insert(
         "android_permissions",
         config
@@ -114,6 +134,7 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
             .then_some(&internet)
             .into_iter()
             .chain(config.android.permissions.iter().filter(|permission| **permission != internet))
+            .chain(&own)
             .map(|permission| format!("    <uses-permission android:name=\"{}\" />\n", xml(permission)))
             .collect(),
     );
@@ -137,8 +158,23 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
         ));
     }
     values.insert("android_links", links);
+    let entries = modules::ANDROID_MANIFEST.iter().filter(|(file, _)| is_used(file));
+    values.insert("android_modules", entries.map(|(_, entry)| *entry).collect());
     values.insert("android_icon_background", icons::corner_color(&icon));
     template::write(template::ANDROID, &folder, &values)?;
+    let code = folder.join("app/src/main/java/dev/uxide");
+    for (name, contents) in modules::ANDROID {
+        if is_used(name) { write_if_changed(&code.join(name), contents.as_bytes())? } else { remove(&code.join(name))? }
+    }
+    // Names from before 0.1.2.
+    remove(&code.join("Device.kt"))?;
+    remove(&code.join("Network.kt"))?;
+    let icon_of_notifications = folder.join("app/src/main/res/drawable/uxide_notification.xml");
+    if is_used("Notifications.kt") {
+        write_if_changed(&icon_of_notifications, modules::ANDROID_NOTIFICATION_ICON)?;
+    } else {
+        remove(&icon_of_notifications)?;
+    }
     write_if_changed(
         &folder.join("local.properties"),
         format!("sdk.dir={}\n", sdk.display().to_string().replace('\\', "\\\\")).as_bytes(),
@@ -169,7 +205,9 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi]) -> Result<PathBuf, Stri
 
 /// Compiles the app for each architecture into the project's `jniLibs`.
 /// Returns whether it worked.
-fn compile(project: &Project, folder: &Path, tools: &Path, abis: &[Abi], release: bool) -> Result<bool, String> {
+fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Result<bool, String> {
+    project.require(Platform::Android)?;
+    let folder = &project.generated("android");
     for abi in abis {
         ensure_target(abi.triple)?;
         let linker = tools.join(format!("{}{}-clang", abi.clang, project.config.android.min_sdk));
@@ -196,7 +234,7 @@ fn compile(project: &Project, folder: &Path, tools: &Path, abis: &[Abi], release
         let library = project.target_dir.join(abi.triple).join(profile).join(format!("lib{}.so", project.lib));
         let contents =
             std::fs::read(&library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
-        write_if_changed(&folder.join("app/src/main/jniLibs").join(abi.name).join("libuxideapp.so"), &contents)?;
+        write_if_changed(&packed_library(folder, abi), &contents)?;
     }
     Ok(true)
 }
@@ -279,8 +317,11 @@ fn build_and_launch(project: &Project, sdk: &Path, tools: &Path, serial: &str) {
     println!("Building…");
     let abis = [local_abi()];
     let result = (|| -> Result<bool, String> {
+        if !compile(project, tools, &abis, false)? {
+            return Ok(false);
+        }
         let folder = generate(project, sdk, &abis)?;
-        if !compile(project, &folder, tools, &abis, false)? || !gradle(&folder, sdk, ":app:assembleDebug") {
+        if !gradle(&folder, sdk, ":app:assembleDebug") {
             return Ok(false);
         }
         let package = folder.join("app/build/outputs/apk/debug/app-debug.apk");
@@ -352,9 +393,15 @@ pub fn build() -> Result<(), String> {
     let tools = ndk_tools(&sdk)?;
     let abis = [ARM64, ARM32, X86_64];
     println!("Building for Android (release)…");
-    let folder = generate(&project, &sdk, &abis)?;
-    if !compile(&project, &folder, &tools, &abis, true)? || !gradle(&folder, &sdk, ":app:assembleRelease") {
+    if !compile(&project, &tools, &abis, true)? {
         return Err("the build failed".to_string());
+    }
+    let folder = generate(&project, &sdk, &abis)?;
+    if !gradle(&folder, &sdk, ":app:assembleRelease") {
+        return Err("the build failed".to_string());
+    }
+    if let Some(names) = modules::left_out(modules::ANDROID, &used_modules(&folder, &abis)) {
+        println!("Not used by the app, so not in it: {names}");
     }
     println!("Built {}", folder.join("app/build/outputs/apk/release/app-release-unsigned.apk").display());
     println!("It is not signed yet: sign it with your upload key before publishing.");

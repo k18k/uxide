@@ -52,6 +52,8 @@ A backend is compiled only for its own target, so `cargo test` on a computer doe
 
 ## The command
 
+Modules that come with Uxide have their native half in `templates/ios/Modules`, `templates/android/modules` and `templates/web/modules`, one file each. The first line of a file, `// For: …`, names the modules that need it. A build includes a file if one of these names is in the compiled Rust code. On iOS `build-rust.sh` decides that, elsewhere `template::modules::used`.
+
 `uxide run` and `uxide build` read `uxide.toml` (`project.rs`), fill in the templates (`template.rs`, `templates/`), make the icons (`icons.rs`) and write a complete Xcode, Gradle or web project to `target/uxide/`. Then they call `cargo` and the platform's own tools (`ios.rs`, `android.rs`, `web.rs`).
 
 The generated projects are not meant to be edited. What an app may need to change belongs in `uxide.toml`.

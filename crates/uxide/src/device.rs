@@ -33,7 +33,7 @@ pub trait Secrets {
 /// Notifications the app shows by itself, now or later, also when it is closed.
 /// (Messages that a server sends are not supported yet.)
 ///
-/// Android needs `android.permission.POST_NOTIFICATIONS` in `uxide.toml`.
+/// The permission Android needs for it is added by itself.
 #[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications")]
 pub trait Notifications {
     /// Asks the user, unless they have answered before. Returns whether the
@@ -47,10 +47,28 @@ pub trait Notifications {
     fn cancel(id: String);
 }
 
+/// The camera and the photos are modules of their own, so that an app without
+/// them does not contain their code. Tests know all three as `Files`.
+mod photos {
+    use super::*;
+
+    #[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos")]
+    pub trait Files {
+        fn pick_photo() -> Option<Value>;
+    }
+}
+
+mod camera {
+    use super::*;
+
+    #[native_module(ios = "UxideCamera", android = "dev.uxide.Camera", web = "UxideCamera")]
+    pub trait Files {
+        fn take_photo() -> Option<Value>;
+    }
+}
+
 #[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles")]
 trait Files {
-    fn pick_photo() -> Option<Value>;
-    fn take_photo() -> Option<Value>;
     fn pick_file() -> Option<Value>;
 }
 
@@ -118,14 +136,14 @@ fn receive(done: impl FnOnce(PickedFile) + 'static) -> impl FnOnce(Option<Value>
 /// needed. On phones the photo arrives as an upright JPEG, at most 2560
 /// pixels long and without the place where it was taken.
 pub fn pick_photo(done: impl FnOnce(PickedFile) + 'static) {
-    Files::pick_photo().then(receive(done));
+    photos::Files::pick_photo().then(receive(done));
 }
 
 /// Lets the user take a photo with the camera; `done` runs if they do. iOS
 /// needs `NSCameraUsageDescription` in `uxide.toml`. Without a camera, the
 /// user chooses a photo instead.
 pub fn take_photo(done: impl FnOnce(PickedFile) + 'static) {
-    Files::take_photo().then(receive(done));
+    camera::Files::take_photo().then(receive(done));
 }
 
 /// Lets the user choose any file; `done` runs if they do.

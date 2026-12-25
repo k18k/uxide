@@ -217,9 +217,9 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "{{target_dir}}/aarch64-apple-ios/$(RUST_PROFILE)";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "{{target_dir}}/aarch64-apple-ios-sim/$(RUST_PROFILE)";
-				OTHER_LDFLAGS = "-l{{lib}}";
+				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
+				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"";
 				RUST_PROFILE = debug;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -254,9 +254,9 @@
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
-				"LIBRARY_SEARCH_PATHS[sdk=iphoneos*]" = "{{target_dir}}/aarch64-apple-ios/$(RUST_PROFILE)";
-				"LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]" = "{{target_dir}}/aarch64-apple-ios-sim/$(RUST_PROFILE)";
-				OTHER_LDFLAGS = "-l{{lib}}";
+				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
+				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"";
 				RUST_PROFILE = release;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -378,7 +378,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value)`, `Secrets::get(key)`; the web has none, so add a fallback: `Secrets::get("token").or(|| None).then(move |token| …)`.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
-- `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. Android needs `android.permission.POST_NOTIFICATIONS`. No push messages from a server yet.
+- `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples. The web has none, so add `.or(…)`.
