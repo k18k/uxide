@@ -600,6 +600,8 @@ object Bridge {
                     builder.setPositiveButton(action, null)
                 }
                 val dialog = builder.show()
+                // The theme writes them in capitals, which is wrong in some languages.
+                for (which in listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) dialog.getButton(which)?.isAllCaps = false
                 dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(palette.accent)
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                     ?.setTextColor(if (details.getBoolean("destructive")) Color.rgb(0xFF, 0x3B, 0x30) else palette.accent)
@@ -838,7 +840,9 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
 
     fun addChild(child: View) {
         // "Space between": a stretchy gap before every child but the first.
-        if (justify == 3 && childCount > 0) addView(Space(context), LayoutParams(0, 0, 1f))
+        if (justify == 3 && childCount > 0) {
+            addView(Space(context), if (horizontal) LayoutParams(0, MATCH_PARENT, 1f) else LayoutParams(MATCH_PARENT, 0, 1f))
+        }
         if (child is BoxView && child.region) {
             child.orientation = orientation
             child.gap = gap
@@ -932,6 +936,37 @@ internal class BoxView(context: Context, startsHorizontal: Boolean) : LinearLayo
     override fun removeAllViews() {
         super.removeAllViews()
         refit()
+    }
+
+    private fun LayoutParams.stretches() = (if (horizontal) height else width) == MATCH_PARENT
+
+    /**
+     * A box that is as high (in a column: as wide) as its content asks all its
+     * children how large they are. LinearLayout leaves out the stretched ones
+     * as soon as one child is not stretched, such as an image with a size, and
+     * cuts them off.
+     */
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val isGiven = MeasureSpec.getMode(if (horizontal) heightSpec else widthSpec) == MeasureSpec.EXACTLY
+        val shown = if (isGiven) emptyList() else (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        val stretched = shown.filter { (it.layoutParams as LayoutParams).stretches() }
+        if (stretched.isEmpty() || stretched.size == shown.size) return super.onMeasure(widthSpec, heightSpec)
+
+        fun across(size: Int) = stretched.forEach {
+            val params = it.layoutParams as LayoutParams
+            if (horizontal) params.height = size else params.width = size
+        }
+        across(WRAP_CONTENT)
+        super.onMeasure(widthSpec, heightSpec)
+        across(MATCH_PARENT)
+        for (child in stretched) {
+            val exactly = { size: Int -> MeasureSpec.makeMeasureSpec(maxOf(size, 0), MeasureSpec.EXACTLY) }
+            if (horizontal) {
+                child.measure(exactly(child.measuredWidth), exactly(measuredHeight - paddingTop - paddingBottom))
+            } else {
+                child.measure(exactly(measuredWidth - paddingLeft - paddingRight), exactly(child.measuredHeight))
+            }
+        }
     }
 }
 

@@ -2,6 +2,13 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+Fixed:
+
+- Android: a `Row` with `Justify::SpaceBetween` is shown, and a stretched child is no longer cut off beside one with a fixed height.
+- Android: the buttons of dialogs keep the capitals you wrote.
+
 ## 0.1.1 (2026-12-25)
 
 New:
