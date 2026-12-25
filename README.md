@@ -49,7 +49,7 @@ fn main() {
 With Rust 1.88 or newer:
 
 ```bash
-cargo install --git https://github.com/k18k/uxide uxide-cli
+cargo install uxide-cli
 ```
 
 ```bash

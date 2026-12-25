@@ -51,7 +51,7 @@ If publishing stops halfway, run the failed jobs again: crates that are already 
 
 crates.io can trust a workflow only for a crate that exists, so a new crate is published once by hand.
 
-1. Prepare as above. For the very first release, also replace the `cargo install --git …` command in `README.md` and `docs/src/start.md` with `cargo install uxide-cli`.
+1. Prepare as above.
 2. Log in with a short-lived token from [crates.io/settings/tokens](https://crates.io/settings/tokens):
 
    ```bash

@@ -5,7 +5,7 @@
 You need Rust 1.88 or newer, installed with [rustup](https://rustup.rs). Then install the `uxide` command:
 
 ```bash
-cargo install --git https://github.com/k18k/uxide uxide-cli
+cargo install uxide-cli
 ```
 
 What else you need depends on the platform:
