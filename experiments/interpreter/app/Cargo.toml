@@ -1,0 +1,19 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+uxide = { path = "../../.." }
+guest = { path = "../guest" }
+wasmi = "=2.0.6"
+
+[workspace]
+
+# Also what `uxide run` builds has to be fast: this app only measures.
+[profile.dev]
+opt-level = 3
+debug-assertions = false
+overflow-checks = false
+[profile.release]
+opt-level = 3

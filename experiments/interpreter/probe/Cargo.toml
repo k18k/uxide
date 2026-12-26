@@ -1,0 +1,15 @@
+[package]
+name = "probe"
+version = "0.0.0"
+edition = "2024"
+[lib]
+crate-type = ["cdylib"]
+[dependencies]
+uxide = { path = "../../.." }
+serde_json = "1"
+[workspace]
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
