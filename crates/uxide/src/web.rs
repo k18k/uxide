@@ -1648,6 +1648,17 @@ fn measure(app: &HtmlElement) {
     }
 }
 
+/// Whether this is a worker of [`background_job`](crate::background_job), which has
+/// done its work by now and shows nothing. Called by the code `#[uxide::main]`
+/// generates.
+pub fn is_worker() -> bool {
+    let job = crate::jobs::worker::job();
+    if let Some(job) = &job {
+        crate::jobs::worker::work(job);
+    }
+    job.is_some()
+}
+
 /// Connects the browser, so that the app's `main` can already use it. Called by
 /// the code `#[uxide::main]` generates.
 pub fn begin() {
@@ -2022,8 +2033,15 @@ impl Platform for Web {
         }
     }
 
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        if let Some(window) = web_sys::window() {
+            let _ = window.request_animation_frame(Closure::once_into_js(done).unchecked_ref());
+        }
+    }
+
     fn now(&self) -> f64 {
-        js_sys::Date::now()
+        // The user can change the clock of `Date`.
+        web_sys::window().and_then(|window| window.performance()).map_or_else(js_sys::Date::now, |clock| clock.now())
     }
 
     fn timestamp(&self) -> f64 {

@@ -1064,6 +1064,9 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             wasm_bindgen = ::uxide::web::wasm_bindgen
         )]
         pub fn __uxide_start() {
+            if ::uxide::web::is_worker() {
+                return;
+            }
             ::uxide::web::begin();
             __uxide_main();
             ::uxide::web::mount_launched();

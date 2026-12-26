@@ -47,7 +47,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `for`, which keeps the rows of unchanged items when they have a `key`. `List` is for long content.
 - [x] Derived values (`memo`) and grouped changes (`batch`)
 - [x] Queries: a cache by key, stale time, periodic refetching, retries, `invalidate` by key prefix, `set_query_data`, mutations
-- [x] Async handlers, requests, dialogs and native calls to await, and computations on another thread. One thread in browsers.
+- [x] Async handlers, requests, dialogs and native calls to await, and computations on another thread, with progress and a way to stop them, in browsers in a worker. The app itself is on one thread everywhere, on purpose: see [Threads](docs/src/contributing/architecture.md#threads).
 - [x] Context (`provide_context`, `use_context`)
 - [x] `app_active()` tells when the app goes to the background, and `on_return` when a screen is on top again.
 
@@ -74,7 +74,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
 - [x] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root, a `Stack` beside a sidebar of your own.
-- [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. Sizes, the rows of a `List` and screens have no animation of your own.
+- [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. `on_frame` for movements of your own. Sizes, the rows of a `List` and screens have no animation of your own.
 
 ### Navigation
 

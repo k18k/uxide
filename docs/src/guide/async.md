@@ -45,6 +45,8 @@ There is no runtime to add or to start. Everything runs on the main thread betwe
 | `Dialog::new("Sure?").await` | `true` if the user confirms |
 | `sleep(500).await` | Nothing, after so many milliseconds |
 | `background(\|\| work()).await` | What `work` returns; see below |
+| `background_job(work, input).await` | The same, with progress, also beside the page of a browser |
+| `next_frame().await` | The time of the next frame |
 | `Secrets::get("token").or(\|\| None).await` | The answer of [native code](modules.md), also your own |
 | `answer(\|done\| pick_photo(done)).await` | What any function gives to its callback, or `None` if the user closes it |
 
@@ -116,7 +118,52 @@ async fn find(words: Signal<Vec<String>>, text: String, found: Signal<usize>) {
 }
 ```
 
-A browser gives an app only one thread. There the screen is drawn once more and then waits until the computation is done.
+They share as many threads as the device has cores. A closure cannot leave the one thread that a browser gives an app: there the screen is drawn once more and then waits until the computation is done. `background_job` works in browsers too, in a [worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API). It also says how far it is, and ends with the screen that waits for it:
+
+```rust
+use uxide::prelude::*;
+
+fn count_words(job: &Job<usize>, pages: Vec<String>) -> usize {
+    let mut words = 0;
+    for (index, page) in pages.iter().enumerate() {
+        if job.is_cancelled() {
+            break;
+        }
+        words += page.split_whitespace().count();
+        job.report(index + 1);
+    }
+    words
+}
+
+#[component]
+fn Words(pages: Vec<String>) -> impl IntoView {
+    let (read, words) = (signal(0), signal(None));
+    let all = pages.len();
+    spawn(async move {
+        words.set(background_job(count_words, pages).on_report(move |pages| read.set(pages)).await);
+    });
+    ux! {
+        View {
+            Text { "{read} of {all} pages" }
+            if let Some(words) = words.get() { Text { "{words} words" } }
+        }
+    }
+}
+
+let pages = vec!["One two".to_string(), "three".to_string()];
+let app = uxide::headless::Headless::mount(move || ux! { Words { pages: pages } });
+assert_eq!(app.texts(), ["2 of 2 pages", "3 words"]);
+```
+
+- The work is a function, or a closure that captures nothing. What it needs is its second argument; a function without reports takes `&Job<()>`.
+- Input, reports and result need `Serialize` and `Deserialize`, because a browser's worker has a memory of its own and gets them as JSON. On iOS and Android nothing is copied. Hand over large data in one piece, not in thousands of reports.
+- Reports arrive on the main thread, together once for a frame, so a loop may report as often as it likes.
+- `.await` gives `None` if the work was stopped: by `job.stopper().stop()`, or because the code that waited for it has gone. In a browser the worker ends at once; on a phone the function has to look at `is_cancelled()`.
+- A page that forbids workers in its `Content-Security-Policy` (`worker-src` needs `blob:`) does the work on its one thread.
+
+## Once for each frame
+
+`on_frame` runs before each new frame for as long as its component is there: for physics, a game, a chart that moves. `next_frame().await` waits for one. See [motion](motion.md#frame-by-frame).
 
 ## Your own runtime
 

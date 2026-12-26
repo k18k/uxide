@@ -35,10 +35,11 @@
 //! timers, requests and native calls wake the code that waits for them.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context as Polling, Poll, Wake, Waker};
 use std::thread::ThreadId;
@@ -65,7 +66,9 @@ type Job = Box<dyn FnOnce() + Send>;
 /// What the main thread has to do next. Any thread may add to it.
 struct Queue {
     woken: Mutex<Vec<u64>>,
-    jobs: Mutex<Vec<Job>>,
+    jobs: Mutex<VecDeque<Job>>,
+    /// Whether another thread has called and nobody has looked yet.
+    called: AtomicBool,
     home: ThreadId,
 }
 
@@ -73,7 +76,12 @@ thread_local! {
     static TASKS: RefCell<HashMap<u64, Task>> = RefCell::default();
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
     static QUEUE: Arc<Queue> =
-        Arc::new(Queue { woken: Mutex::default(), jobs: Mutex::default(), home: std::thread::current().id() });
+        Arc::new(Queue {
+            woken: Mutex::default(),
+            jobs: Mutex::default(),
+            called: AtomicBool::new(false),
+            home: std::thread::current().id(),
+        });
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     /// Set by a future that will never have a value.
     static ENDED: Cell<bool> = const { Cell::new(false) };
@@ -106,7 +114,10 @@ impl Queue {
     fn call_home(&self) {
         if std::thread::current().id() == self.home {
             run_ready();
-        } else if let Some(call) = CALL_HOME.get() {
+        } else if let Some(call) = CALL_HOME.get()
+            // One call is enough for all that comes until somebody looks.
+            && !self.called.swap(true, Ordering::AcqRel)
+        {
             call();
         }
     }
@@ -119,9 +130,10 @@ pub struct MainThread(Arc<Queue>);
 
 impl MainThread {
     /// Runs `work` on the main thread as soon as it is free. Works in the
-    /// order in which it is called.
+    /// order in which it is called. A thread that calls it all the time does not
+    /// hold up the screen: what does not fit into a frame waits for the next one.
     pub fn run(&self, work: impl FnOnce() + Send + 'static) {
-        self.0.jobs.lock().unwrap_or_else(PoisonError::into_inner).push(Box::new(work));
+        self.0.jobs.lock().unwrap_or_else(PoisonError::into_inner).push_back(Box::new(work));
         self.0.call_home();
     }
 }
@@ -189,14 +201,104 @@ pub trait Runtime {
     /// Does the work of [`background`] away from the main thread. Not used in
     /// a browser and in tests, where it is done at once.
     fn background(&self, work: Box<dyn FnOnce() + Send>) {
-        std::thread::spawn(work);
+        if cfg!(not(target_arch = "wasm32")) {
+            pool::run(work);
+        }
     }
 }
 
-/// Uxide's own: every computation in the background gets a thread.
+/// Uxide's own.
 struct Plain;
 
 impl Runtime for Plain {}
+
+/// The threads for work in the background. As many as the device has cores, so
+/// a hundred computations do not get a hundred threads.
+mod pool {
+    use std::collections::VecDeque;
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::sync::{Condvar, Mutex, PoisonError};
+    use std::time::Duration;
+
+    use super::Job;
+
+    struct State {
+        jobs: VecDeque<Job>,
+        threads: usize,
+        idle: usize,
+    }
+
+    static STATE: Mutex<State> = Mutex::new(State { jobs: VecDeque::new(), threads: 0, idle: 0 });
+    static NEWS: Condvar = Condvar::new();
+
+    pub fn run(job: Job) {
+        // Some of the work waits for a file or for another thread.
+        let most = std::thread::available_parallelism().map_or(4, |cores| cores.get().max(4));
+        let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+        state.jobs.push_back(job);
+        if state.idle < state.jobs.len() && state.threads < most {
+            state.threads += 1;
+            std::thread::spawn(work);
+        } else {
+            NEWS.notify_one();
+        }
+    }
+
+    fn work() {
+        let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if let Some(job) = state.jobs.pop_front() {
+                drop(state);
+                // The work reports a panic itself; the thread goes on.
+                let _ = catch_unwind(AssertUnwindSafe(job));
+                state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+                continue;
+            }
+            state.idle += 1;
+            let (woken, wait) =
+                NEWS.wait_timeout(state, Duration::from_secs(10)).unwrap_or_else(PoisonError::into_inner);
+            state = woken;
+            state.idle -= 1;
+            if wait.timed_out() && state.jobs.is_empty() {
+                state.threads -= 1;
+                return;
+            }
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use std::collections::HashSet;
+        use std::sync::mpsc;
+
+        #[test]
+        fn many_computations_share_a_few_threads() {
+            let (send, receive) = mpsc::channel();
+            for number in 0..200 {
+                let send = send.clone();
+                super::run(Box::new(move || send.send((number, std::thread::current().id())).unwrap()));
+            }
+            drop(send);
+            let done: Vec<_> = receive.iter().collect();
+            let most = std::thread::available_parallelism().map_or(4, |cores| cores.get().max(4));
+            assert_eq!(done.iter().map(|(number, _)| number).collect::<HashSet<_>>().len(), 200);
+            assert!(done.iter().map(|(_, thread)| thread).collect::<HashSet<_>>().len() <= most);
+        }
+
+        #[test]
+        fn a_thread_survives_work_that_panics() {
+            super::run(Box::new(|| std::panic::resume_unwind(Box::new(()))));
+            let (send, receive) = mpsc::channel();
+            super::run(Box::new(move || send.send(()).unwrap()));
+            receive.recv().unwrap();
+        }
+    }
+}
+
+/// Does `work` on another thread, where there are some.
+pub(crate) fn elsewhere(work: Box<dyn FnOnce() + Send>) {
+    RUNTIME.with_borrow(Rc::clone).background(work);
+}
 
 thread_local! {
     static RUNTIME: RefCell<Rc<dyn Runtime>> = RefCell::new(Rc::new(Plain));
@@ -211,27 +313,44 @@ pub fn set_runtime(runtime: impl Runtime + 'static) {
 pub fn run_ready() {
     /// Rounds before the screen gets its turn, for tasks that wake themselves.
     const ROUNDS: usize = 100;
+    /// Milliseconds before the screen gets its turn, for threads that never stop
+    /// sending. Half of a frame, or a frame of a fast screen.
+    const TURN: u128 = 8;
+    let started = cfg!(any(target_os = "ios", target_os = "android")).then(std::time::Instant::now);
+    let is_late = || started.is_some_and(|started| started.elapsed().as_millis() >= TURN);
     if RUNNING.replace(true) {
         return;
     }
     let queue = QUEUE.with(Arc::clone);
     let take = || std::mem::take(&mut *queue.woken.lock().unwrap_or_else(PoisonError::into_inner));
     for _ in 0..ROUNDS {
-        let jobs = std::mem::take(&mut *queue.jobs.lock().unwrap_or_else(PoisonError::into_inner));
+        // Before looking: whoever adds something from now on calls again.
+        queue.called.store(false, Ordering::Release);
+        let mut jobs = std::mem::take(&mut *queue.jobs.lock().unwrap_or_else(PoisonError::into_inner));
         let woken = take();
         if woken.is_empty() && jobs.is_empty() {
             break;
         }
-        for job in jobs {
+        while !is_late()
+            && let Some(job) = jobs.pop_front()
+        {
             guard(job);
         }
         woken.into_iter().for_each(go_on);
+        if !jobs.is_empty() {
+            let mut all = queue.jobs.lock().unwrap_or_else(PoisonError::into_inner);
+            jobs.append(&mut all);
+            *all = jobs;
+        }
+        if is_late() {
+            break;
+        }
     }
     RUNNING.set(false);
-    if !queue.woken.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
-        && let Some(platform) = try_platform()
-    {
-        platform.timeout(0, Box::new(run_ready));
+    let has_more = !queue.woken.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+        || !queue.jobs.lock().unwrap_or_else(PoisonError::into_inner).is_empty();
+    if has_more && let Some(platform) = try_platform() {
+        platform.timeout(1, Box::new(run_ready));
     }
 }
 
@@ -543,10 +662,12 @@ pub struct Background<T> {
     waited: bool,
 }
 
-/// Computes something without stopping the user interface: on a thread of its
-/// own on iOS and Android, or where [`Runtime::background`] takes it. In a browser there are none, so the screen is
-/// drawn first and stands still while `work` runs. Signals stay on the main
-/// thread: read them before, and set them after the `await`.
+/// Computes something without stopping the user interface: on another thread on
+/// iOS and Android, or where [`Runtime::background`] takes it. In a browser a
+/// closure cannot leave the only thread, so the screen is drawn first and stands
+/// still while `work` runs. [`background_job`](crate::background_job) works there
+/// too, says how far it is and can be stopped. Signals stay on the main thread:
+/// read them before, and set them after the `await`.
 ///
 /// ```
 /// use uxide::prelude::*;
@@ -584,7 +705,7 @@ pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) 
             waker.wake();
         }
     };
-    RUNTIME.with_borrow(Rc::clone).background(Box::new(work));
+    elsewhere(Box::new(work));
     Background { desk, here: None, waited: true }
 }
 

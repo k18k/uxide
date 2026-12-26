@@ -86,7 +86,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `Stack` | `title` (can follow signals), `action: (icons::PLUS, "New", move \|\| …)`, `hide_header`. In a pushed screen call `set_title(move \|\| …)` and `header_action(icon, "Label", handler)`, with `.leading()` and `.destructive()` if wanted. Works in a sheet too |
 | `Spinner` | |
 
-Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `flip` (degrees, like a card), `spin` and `pulse` (milliseconds of one round, without an end; never use a timer for it), `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
+Everything from `View` to `List`, and `Spinner`, also takes `grow`, `width`, `height`, `min_width`, `max_width`, `opacity`, `offset_x`, `offset_y`, `scale`, `rotate`, `flip` (degrees, like a card), `spin` and `pulse` (milliseconds of one round, without an end; never use a timer for it; movements of your own go into `on_frame(move |time| …)`), `animate` (milliseconds for a change of these or of `background`) `appear` and `disappear` (`Appear::{Fade, Rise, Grow}`), and for screen readers `label` and `selected`. Give a `label` to buttons that are only an icon and to text fields; the compiler warns about a button without a name. Texts grow with the size set in the system, so do not give a `height` to containers with text. `animate_layout: 250` on a container lets its children glide when a `for` with keys or an `if` in it changes. `Row { wrap: true, … }` puts children that do not fit into another line. In a `Row`, a child is as wide as its content; `grow: 1` stretches it. Sizes are in points.
 
 Enums: `Align::{Start, Center, End, Stretch}`, `Justify::{Start, Center, End, SpaceBetween}`, `Weight::{Regular, Medium, Semibold, Bold}`, `Keyboard::{Text, Number, Decimal, Email, Phone, Url}`, `ContentType::{Name, Email, Password, NewPassword, OneTimeCode}`.
 
@@ -348,7 +348,7 @@ assert_eq!(app.texts(), ["Bread"]);
 
 ## Async code
 
-Handlers in `ux!` can be async; elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, and `answer(|done| pick_photo(done))` for anything with a callback.
+Handlers in `ux!` can be async; elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, `background_job(work, input).on_report(…)` for those with progress or in a browser (`fn work(job: &Job<P>, input: I) -> O`, serde types, gives `None` if stopped), and `answer(|done| pick_photo(done))` for anything with a callback.
 
 ```rust
 use uxide::prelude::*;

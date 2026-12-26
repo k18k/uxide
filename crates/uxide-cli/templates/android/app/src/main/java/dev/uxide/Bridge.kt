@@ -805,6 +805,11 @@ object Bridge {
                 Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${activity.packageName}")),
             )
             "timeout" -> main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong())
+            "frame" -> android.view.Choreographer.getInstance().postFrameCallback { began ->
+                // The clock of "now" goes on while the phone sleeps, that of frames does not.
+                val age = System.nanoTime() - began
+                nativeEvent(number.toLong(), null, (SystemClock.elapsedRealtimeNanos() - age) / 1_000_000.0)
+            }
             "store" -> {
                 val (key, value) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
                 val editor = activity.getSharedPreferences("uxide", Context.MODE_PRIVATE).edit()

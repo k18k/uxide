@@ -1042,6 +1042,19 @@ impl Platform for Android {
         act("timeout", None, Some(&milliseconds.to_string()), once(done) as f64);
     }
 
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        let id = fresh_id();
+        let done = Cell::new(Some(done));
+        let run: Handler = Rc::new(move |_, time| {
+            HANDLERS.with_borrow_mut(|handlers| handlers.remove(&id));
+            if let Some(done) = done.take() {
+                done(time);
+            }
+        });
+        HANDLERS.with_borrow_mut(|handlers| handlers.insert(id, run));
+        act("frame", None, None, id as f64);
+    }
+
     fn now(&self) -> f64 {
         ask("now", None).and_then(|now| now.parse().ok()).unwrap_or(0.0)
     }

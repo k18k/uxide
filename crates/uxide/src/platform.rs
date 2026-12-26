@@ -250,6 +250,11 @@ pub trait Platform {
     fn hold_sheet(&self, _id: u64, _held: bool) {}
     /// Calls `done` once, on the main thread, after `milliseconds`.
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>);
+    /// Calls `done` once, on the main thread, before the next frame, with the time
+    /// at which that began on the clock of [`Platform::now`].
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        self.timeout(16, Box::new(|| done(platform().now())));
+    }
     /// Milliseconds on a clock that only moves forward, for measuring ages.
     fn now(&self) -> f64;
     /// Milliseconds since 1970.

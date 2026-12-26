@@ -42,13 +42,13 @@ use objc2_core_graphics::{
 use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
     NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableURLRequest,
-    NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSString, NSTimer, NSURL,
-    NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration,
-    NSURLSessionDataTask, NSUserDefaults, NSValue,
+    NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes,
+    NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession,
+    NSURLSessionConfiguration, NSURLSessionDataTask, NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
-    CABasicAnimation, CACornerMask, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction, CATransaction,
-    CATransform3D, kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
+    CABasicAnimation, CACornerMask, CADisplayLink, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction,
+    CATransaction, CATransform3D, kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
 };
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSFontAttributeName, NSForegroundColorAttributeName, NSIndexPathUIKitAdditions,
@@ -487,6 +487,37 @@ fn follow_theme_around(controller: &UIViewController) {
         #[allow(deprecated)]
         sheet.setOverrideTraitCollection(style.as_deref());
     });
+}
+
+/// What waits for the next frame.
+type Frames = RefCell<Vec<Box<dyn FnOnce(f64)>>>;
+
+define_class!(
+    /// Hears of every frame, while somebody waits for one.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideFrames"]
+    #[ivars = Frames]
+    struct FrameTarget;
+
+    impl FrameTarget {
+        #[unsafe(method(frame:))]
+        fn frame(&self, link: &CADisplayLink) {
+            let waiting = self.ivars().take();
+            // Seconds on the clock of `systemUptime`.
+            let time = link.timestamp() * 1000.0;
+            for done in waiting {
+                guard(|| done(time));
+            }
+            link.setPaused(self.ivars().borrow().is_empty());
+        }
+    }
+);
+
+thread_local! {
+    /// Made for the first frame that somebody waits for, and kept.
+    static FRAMES: OnceCell<(Retained<FrameTarget>, Retained<CADisplayLink>)> = const { OnceCell::new() };
 }
 
 define_class!(
@@ -1677,6 +1708,23 @@ impl Platform for Ios {
         unsafe {
             NSTimer::scheduledTimerWithTimeInterval_repeats_block(f64::from(milliseconds) / 1000.0, false, &fire);
         }
+    }
+
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        FRAMES.with(|frames| {
+            let (target, link) = frames.get_or_init(|| {
+                let target = FrameTarget::alloc(self.mtm).set_ivars(Frames::default());
+                // SAFETY: `init` is NSObject's designated initializer.
+                let target: Retained<FrameTarget> = unsafe { msg_send![super(target), init] };
+                // SAFETY: the target has the method, with this argument.
+                let link = unsafe { CADisplayLink::displayLinkWithTarget_selector(&target, sel!(frame:)) };
+                // SAFETY: the mode is a constant. It also covers scrolling.
+                unsafe { link.addToRunLoop_forMode(&NSRunLoop::mainRunLoop(), NSRunLoopCommonModes) };
+                (target, link)
+            });
+            target.ivars().borrow_mut().push(done);
+            link.setPaused(false);
+        });
     }
 
     fn now(&self) -> f64 {

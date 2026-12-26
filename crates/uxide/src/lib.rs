@@ -50,6 +50,7 @@ pub mod canvas;
 pub mod context;
 mod covers;
 pub mod endpoint;
+mod frames;
 mod gradient;
 mod handles;
 mod header;
@@ -103,6 +104,8 @@ pub mod files;
 pub mod format;
 #[path = "../../../modules/inspect/mod.rs"]
 pub mod inspect;
+#[path = "../../../modules/jobs/mod.rs"]
+pub mod jobs;
 #[path = "../../../modules/location/mod.rs"]
 pub mod location;
 #[path = "../../../modules/notifications/mod.rs"]
@@ -138,11 +141,13 @@ pub use endpoint::{Refusal, Service, query_endpoint, query_endpoint_with};
 pub use exports::{save_file, share_file};
 pub use files::{Form, PickedFile, pick_file};
 pub use format::DateStyle;
+pub use frames::{next_frame, on_frame};
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, HeaderButton, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
+pub use jobs::{Job, background_job};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
@@ -201,20 +206,20 @@ pub mod prelude {
     pub use crate::{
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Children, Color, ContentType,
         CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
-        GuardedSecrets, Icon, Image, IntoProp, IntoView, Justify, Keyboard, Layers, List, Load, Mode, Native,
+        GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Keyboard, Layers, List, Load, Mode, Native,
         Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
         Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner,
         Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, Words, after,
-        alert, answer, app_active, app_info, app_state, asset, background, batch, cache_dir, component, confirm,
-        copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
+        alert, answer, app_active, app_info, app_state, asset, background, background_job, batch, cache_dir, component,
+        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
         fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
         invalidate, keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module,
-        on_crash_report, on_return, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
-        pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
-        query_endpoint_with, query_options, query_with, read_asset, replace, right_to_left, routes, save_file,
-        scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet, signal, sleep,
-        socket, socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp,
-        try_use_context, update_required, use_context, ux, web_page, wide, window_size,
+        next_frame, on_crash_report, on_frame, on_return, open_app_settings, open_inspector, open_store, open_url,
+        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
+        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, replace, right_to_left,
+        routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file,
+        sheet, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale,
+        theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -2213,6 +2218,57 @@ mod tests {
         });
         app.advance(0);
         assert_eq!(app.texts(), ["abc"]);
+    }
+
+    #[test]
+    fn frames_come_as_long_as_the_branch_that_wants_them_is_there() {
+        let (moving, frames) = (signal(true), signal(0));
+        let app = Headless::mount(move || {
+            ux! {
+                View {
+                    if moving.get() {
+                        {
+                            on_frame(move |_| frames.update(|frames| *frames += 1));
+                            "moving"
+                        }
+                    }
+                }
+            }
+        });
+        app.advance(160);
+        assert_eq!(frames.get(), 10);
+        // In the background nobody sees them.
+        app.set_active(false);
+        app.advance(160);
+        let paused = frames.get();
+        assert!(paused <= 11);
+        app.set_active(true);
+        app.advance(32);
+        assert!(frames.get() > paused);
+        moving.set(false);
+        let last = frames.get();
+        app.advance(160);
+        assert_eq!(frames.get(), last);
+    }
+
+    #[test]
+    fn changes_in_one_frame_update_a_text_once() {
+        let updates = Rc::new(Cell::new(0));
+        let seen = updates.clone();
+        let app = Headless::mount(move || {
+            let (a, b) = (signal(0), signal(0));
+            on_frame(move |_| {
+                a.update(|a| *a += 1);
+                b.update(|b| *b += 1);
+            });
+            effect(move || {
+                let _both = (a.get(), b.get());
+                seen.set(seen.get() + 1);
+            });
+            "still"
+        });
+        app.advance(16);
+        assert_eq!(updates.get(), 2);
     }
 
     #[test]

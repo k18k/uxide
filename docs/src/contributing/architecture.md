@@ -37,6 +37,18 @@ Button { on_click: move || count.update(|n| *n += 1), "Add one" }
 
 An `if`, `match` or `for` is a `Dynamic` node: a region whose children are replaced when it changes. What belongs to the old children, such as effects, timers and requests, ends with them.
 
+## Threads
+
+Components, signals and handlers always run on the main thread. Threads are for what an app sends there: `background`, `background_job`, or a runtime of its own.
+
+- UIKit, Android's views and the DOM may be touched only from the main thread, so a core on several threads would have to send everything back.
+- A browser gives an app one thread. With threads by default one of the three platforms would behave differently.
+- Handlers, values in signals and contexts stay plain values, without `Send + Sync` and `Arc<Mutex<_>>`, and signals cost less than atomics and locks.
+- An app waits for the network far more often than for the processor, and async code on one thread covers that.
+- Tests always go the same way.
+
+A signal changes its views at once, not at the end of a frame, so the next line of a handler can already rely on it. `batch` groups several changes, and `on_frame` and `on_report` do so by themselves. The platforms lay out and draw once for a frame in any case.
+
 ## The backends
 
 | File | Platform | How it reaches the views |

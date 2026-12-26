@@ -97,6 +97,39 @@ fn Recording(is_on: Signal<bool>) -> impl IntoView {
 
 The platform does this by itself. A timer that changes `rotate` would wake your app for every picture.
 
+## Frame by frame
+
+What no property describes can be calculated: `on_frame` runs before each new frame, for as long as its component is there. It gets the time when the frame began, in milliseconds.
+
+```rust
+use uxide::prelude::*;
+
+/// Moves like something heavy on a spring.
+#[component]
+fn Follower(target: Signal<f64>) -> impl IntoView {
+    let (place, speed, last) = (signal(0.0), signal(0.0), signal(None));
+    on_frame(move |time| {
+        let passed = ((time - last.get().unwrap_or(time)) / 1_000.0).min(0.05);
+        last.set(Some(time));
+        let force = (target.get() - place.get()) * 170.0 - speed.get() * 26.0;
+        speed.update(|speed| *speed += force * passed);
+        place.update(|place| *place += speed.get() * passed);
+    });
+    ux! { View { offset_x: move || place.get(), width: 40, height: 40, corner_radius: 20, background: Color::Accent } }
+}
+# let place = signal(80.0);
+# let app = uxide::headless::Headless::mount(move || ux! { Follower { target: place } });
+# app.advance(1_000);
+```
+
+- Calculate with the time that has passed, as above: some screens show 60 frames in a second, others 120.
+- Signals changed in it update each view once for the frame.
+- It stops while the app is in the background. Every frame costs battery, so put the component into an `if` that is there only while something moves.
+- In async code `next_frame().await` waits for one frame.
+- In a test `app.advance(100)` brings a frame every 16 milliseconds.
+
+This runs in your code, so work that takes long makes it stutter. Where `animate` is enough, it is the better choice. People who asked their system for less motion still see it.
+
 ## Making room
 
 With `animate_layout` on a container its children glide to their new places, in that many milliseconds, when an `if` or a `for` in it changes:

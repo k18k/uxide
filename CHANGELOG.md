@@ -14,6 +14,9 @@ New:
 - `flip` turns an element like a card.
 - `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`. In code that reads a `Frame` they are a `Prop` now.
 - `spin` and `pulse` turn an element, or let it fade and come back, without an end.
+- `background_job` does a long computation that says how far it is and can be stopped, in browsers too: there it runs in a worker, and the screen does not stand still.
+- `on_frame` and `next_frame` run code once for each frame the screen shows.
+- `background` shares a few threads instead of starting one for each computation. A thread that calls `main_thread().run(…)` all the time no longer holds up the screen.
 - Tests: `click` presses whatever has the text, not only a `Button`, and `timestamp()` works without an app.
 
 Fixed:
