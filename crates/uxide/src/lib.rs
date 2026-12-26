@@ -996,6 +996,28 @@ mod tests {
     }
 
     #[test]
+    fn the_headers_of_the_app_go_only_to_its_own_server() {
+        http::set_base_url("https://api.test/v1");
+        http::set_header("Authorization", Some("Bearer t0ken"));
+        let app = Headless::mount(|| {
+            for url in [
+                "/posts",
+                "https://API.test/other",
+                "https://api.test.evil.com/",
+                "http://api.test/",
+                "https://x.test?a=https://api.test",
+            ] {
+                http::get(url, |_| {});
+            }
+            ""
+        });
+        let has_token: Vec<_> = app.sent_requests().iter().map(|request| !request.headers.is_empty()).collect();
+        assert_eq!(has_token, [true, true, false, false, false]);
+        http::set_base_url("");
+        http::set_header("Authorization", None);
+    }
+
+    #[test]
     fn queries_with_one_key_share_a_request_and_its_cached_answer() {
         http::set_base_url("https://api.test");
         http::set_header("Authorization", Some("Bearer t0ken"));

@@ -350,7 +350,7 @@ assert_eq!(app.texts(), ["Bread"]);
 - Queries with the same key share one request and one cached answer. Include what the request depends on in the key: `format!("todo/{id}")`.
 - `query_options` adds `stale_time`, `refetch_every` and `retries`.
 - `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is; `socket_text` and `socket_bytes` for other formats. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
-- `http::set_base_url` and `http::set_header` apply to every request.
+- `http::set_base_url` applies to every request with a path like `/posts`, and `http::set_header` to every request to that server.
 
 ## Async code
 

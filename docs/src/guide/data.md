@@ -135,6 +135,8 @@ http::set_header("Authorization", Some(&format!("Bearer {token}")));
 let request = Request::get("/todos"); // https://api.example.com/v1/todos
 ```
 
+The headers go only to the server of the base address. A request to another one, such as a payment provider, is sent without them; give it its own with `.header(…)`. An app without a base address sends them everywhere.
+
 After signing out, remove the header with `http::set_header("Authorization", None)` and forget the answers with `uxide::clear_cache()`.
 
 On the web, the server must allow requests from your site (CORS), as with any web app. For WebSockets and uploads see [Live connections and large files](network.md).

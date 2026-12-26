@@ -35,6 +35,7 @@ New:
 
 Fixed:
 
+- Headers set with `http::set_header`, such as the token of the user, go only to the server of `http::set_base_url`. They were sent to every server. Without a base address they still are.
 - iOS: a `Stack` can be anywhere: in a sheet, beside a sidebar of your own. It showed an error message.
 - Web: a sheet with a `Stack` has a height. On Android and the web `push` still works after such a sheet has closed.
 - Android: the keyboard closes with the screen it was opened on. It stayed, for the first field of the screen below.

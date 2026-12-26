@@ -41,7 +41,7 @@ fn App() -> impl IntoView {
 # assert_eq!(app.pending_requests().len(), 1);
 ```
 
-Call `on_screen` in the root component, before `ux!`. Headers from `http::set_header` go to every address, so if your app sends its token that way, set it on the requests to your own server instead.
+Call `on_screen` in the root component, before `ux!`. Headers from `http::set_header` go only to the server of `http::set_base_url`. If your app has no base address, they go everywhere, so set the token on the requests to your own server instead.
 
 | | For `/orders/7?from=ad` | For a screen without an address |
 |---|---|---|

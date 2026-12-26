@@ -124,6 +124,11 @@ impl Request {
     pub(crate) fn with_defaults(mut self) -> Request {
         self.url = absolute(self.url);
         DEFAULTS.with_borrow(|defaults| {
+            // What signs the user in at the app's server is nobody else's business.
+            let base = &defaults.base_url;
+            if !base.is_empty() && self.url.contains("://") && origin(&self.url) != origin(base) {
+                return;
+            }
             for (name, value) in &defaults.headers {
                 // A header set on the request itself wins.
                 if !self.headers.iter().any(|(own, _)| own.eq_ignore_ascii_case(name)) {
@@ -138,6 +143,13 @@ impl Request {
     pub fn send_json<T: DeserializeOwned>(self, done: impl FnOnce(Result<T, String>) + 'static) {
         self.send(move |result| done(result.and_then(decode)));
     }
+}
+
+/// The part of an address that says which server it is: `https://example.com`.
+fn origin(url: &str) -> String {
+    let (scheme, rest) = url.split_once("://").unwrap_or(("", ""));
+    let server = rest.split(['/', '?', '#', '\\']).next().unwrap_or_default();
+    format!("{scheme}://{server}").to_ascii_lowercase()
 }
 
 /// Turns an answer into `T`, treating statuses outside 200..300 as errors.
@@ -651,7 +663,8 @@ pub mod http {
     }
 
     /// Sets a header for every request, such as `Authorization` after
-    /// signing in; `None` removes it.
+    /// signing in; `None` removes it. With a [base address](set_base_url) it goes
+    /// only to that server, and requests to others are sent without it.
     pub fn set_header(name: &str, value: Option<&str>) {
         DEFAULTS.with_borrow_mut(|defaults| {
             defaults.headers.retain(|(own, _)| !own.eq_ignore_ascii_case(name));
