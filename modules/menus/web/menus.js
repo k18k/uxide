@@ -59,7 +59,8 @@
         if (!view.matches("button, a")) Object.assign(view, { role: "button", tabIndex: 0 });
         view.ariaHasPopup = "menu";
         view.style.cursor = "pointer";
-        view.addEventListener("click", () => show(), { signal });
+        // A tap belongs to the innermost element that wants it, as on the phones.
+        view.addEventListener("click", (event) => { event.stopPropagation(); show(); }, { signal });
         view.addEventListener("keydown", (event) => {
           if (event.target !== view || view.matches("button, a") || !["Enter", " "].includes(event.key)) return;
           event.preventDefault();

@@ -8,6 +8,8 @@ uxide.Control = class extends HTMLElement {
     if (!this.made) {
       this.made = this.make();
       this.append(this.made);
+      // A tap on it is not one on a row or a container around it.
+      this.addEventListener("click", (event) => event.stopPropagation());
       this.attributeChangedCallback();
     }
     return this.made;
@@ -20,7 +22,8 @@ uxide.Control = class extends HTMLElement {
 
   set data(data) {
     this.show(this.inside, data);
-    this.style.opacity = data.disabled ? 0.4 : "";
+    // Inside, since the element itself has the `opacity` that the app gives it.
+    this.made.style.opacity = data.disabled ? 0.4 : "";
   }
 
   tell(event) { this.dispatchEvent(new CustomEvent("uxide", { detail: event })); }

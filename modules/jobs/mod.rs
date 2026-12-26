@@ -143,7 +143,8 @@ pub struct BackgroundJob<P, O> {
 /// types need serde. On iOS and Android nothing is copied. For something short,
 /// [`background`](crate::background) takes any closure.
 ///
-/// In a test the work is done at once.
+/// In a test with `Headless` the work is done at once, before the call returns. Work
+/// that ends only when it is stopped never ends there: test it with `uxide test`.
 pub fn background_job<P, I, O>(work: fn(&Job<P>, I) -> O, input: I) -> BackgroundJob<P, O>
 where
     P: Serialize + DeserializeOwned + Send + 'static,

@@ -460,8 +460,8 @@ fn bar_button(action: &HeaderAction, mtm: MainThreadMarker) -> Retained<UIBarBut
     }
     button.setAccessibilityLabel(Some(&text(&action.label)), mtm);
     if action.destructive {
-        let target = button.clone();
-        bind_color(&Prop::Static(Color::Danger), move |color| target.setTintColor(Some(color)));
+        // Read by the effect that makes the buttons, so they are made again with the theme.
+        button.setTintColor(Some(&ui_color(Color::Danger, &theme())));
     }
     button
 }
@@ -1511,12 +1511,18 @@ impl Ios {
 
     /// The navigation stack the user is looking at.
     fn navigation(&self) -> Option<Retained<UINavigationController>> {
-        let sheet = SHEETS.with_borrow(|sheets| {
-            let open = sheets.iter().rev().filter(|sheet| sheet.controller.presentingViewController().is_some());
-            open.map(|sheet| sheet.controller.clone()).find_map(|controller| stack_in(&controller))
-        });
-        let cover = || COVERS.with_borrow(|covers| covers.iter().rev().find_map(|(_, _, cover)| stack_in(cover)));
-        sheet.or_else(cover).or_else(|| stack_in(&*ROOT.with_borrow(Clone::clone)?))
+        let in_sheets = |over_cover: bool| {
+            SHEETS.with_borrow(|sheets| {
+                let open = sheets.iter().rev().filter(|sheet| sheet.over_cover == over_cover);
+                let open = open.filter(|sheet| sheet.controller.presentingViewController().is_some());
+                open.map(|sheet| sheet.controller.clone()).find_map(|controller| stack_in(&controller))
+            })
+        };
+        let in_covers = || COVERS.with_borrow(|covers| covers.iter().rev().find_map(|(_, _, cover)| stack_in(cover)));
+        in_sheets(true)
+            .or_else(in_covers)
+            .or_else(|| in_sheets(false))
+            .or_else(|| stack_in(&*ROOT.with_borrow(Clone::clone)?))
     }
 
     /// The controller on top: the root, or whatever is presented over it.
@@ -1650,6 +1656,8 @@ impl Platform for Ios {
             return;
         };
         window.setHidden(true);
+        // UIKit may keep the window for a while, and the screens in it would go on.
+        window.setRootViewController(None);
         let below = COVERS.with_borrow(|covers| covers.last().map(|(_, window, _)| window.clone()));
         if let Some(below) = below.or_else(app_window) {
             below.makeKeyWindow();

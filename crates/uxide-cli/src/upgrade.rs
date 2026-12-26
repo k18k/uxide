@@ -143,12 +143,13 @@ pub fn run(wanted: Option<&str>) -> Result<(), String> {
     // The command fits the framework of its own version, and only the new one
     // knows what has changed on the way there.
     if new != OWN && std::env::var_os(AGAIN).is_none() {
+        // Asked first: on Linux a program that was replaced does not find itself.
+        let program = std::env::current_exe().map_err(|error| format!("could not find this command: {error}"))?;
         println!("This command is {OWN}. Installing uxide-cli {new}…");
         let package = format!("uxide-cli@{new}");
         if !succeeds(Command::new("cargo").args(["install", "--locked", &package])) {
             return Err(format!("could not install uxide-cli {new}, so nothing was changed"));
         }
-        let program = std::env::current_exe().map_err(|error| format!("could not find this command: {error}"))?;
         let worked = succeeds(Command::new(program).args(["upgrade", &new]).env(AGAIN, "1"));
         return if worked { Ok(()) } else { Err("the upgrade stopped (see above)".to_string()) };
     }

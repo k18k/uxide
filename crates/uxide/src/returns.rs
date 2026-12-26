@@ -41,6 +41,7 @@ impl InTab {
 struct Open {
     path: Path,
     is_sheet: bool,
+    in_cover: bool,
     tab: Option<InTab>,
 }
 
@@ -78,7 +79,7 @@ pub(crate) fn begin_screen(kind: Kind) {
     provide_context(path.clone());
     let is_sheet = kind == Kind::Sheet;
     provide_context(InStack(!is_sheet));
-    let open = Open { path: path.clone(), is_sheet, tab: try_use_context() };
+    let open = Open { path: path.clone(), is_sheet, in_cover: crate::covers::inside(), tab: try_use_context() };
     OPEN.with_borrow_mut(|all| all.push(open));
     on_cleanup(move || {
         // The app may be closing, and its lists be gone.
@@ -158,6 +159,8 @@ impl Here {
         let is_over = |open: &Open| {
             let opened_from = open.path.0.split_last().map_or(&[][..], |(_, below)| below);
             opened_from.contains(&self.screen)
+                // What lies under a cover is not over it.
+                && open.in_cover == self.in_cover
                 && (self.in_stack || open.is_sheet)
                 && open.tab.as_ref().is_none_or(InTab::is_selected)
         };

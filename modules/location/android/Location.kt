@@ -22,7 +22,8 @@ class Location {
         // The system wants to be asked for both when the exact one is needed.
         val names = if (exact) arrayOf(coarse, Manifest.permission.ACCESS_FINE_LOCATION) else arrayOf(coarse)
         call.permissions(*names) {
-            // The user can allow only the approximate one.
+            // The user can allow only the approximate one, or be somewhere else by now.
+            if (call.isOver) return@permissions
             if (call.activity.checkSelfPermission(coarse) == PackageManager.PERMISSION_GRANTED) listen(call, once)
             else if (once) call.fail("The app may not see the location")
         }

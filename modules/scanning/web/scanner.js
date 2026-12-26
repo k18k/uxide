@@ -31,7 +31,9 @@ uxide.modules.UxideScanner = {
       screen.oncancel = () => (isOpen = false);
       while (isOpen) {
         const [code] = await detector.detect(video).catch(() => []);
-        if (code) return { text: code.rawValue, kind: code.format.replaceAll("_", "").replace("qrcode", "qr").replace("upca", "ean13") };
+        // The same code as an EAN with a 0 in front, which is what an iPhone reads.
+        const zero = code?.format === "upc_a" && code.rawValue.length === 12 ? "0" : "";
+        if (code) return { text: zero + code.rawValue, kind: code.format.replaceAll("_", "").replace("qrcode", "qr").replace("upca", "ean13") };
         await new Promise((next) => setTimeout(next, 120));
       }
       return null;

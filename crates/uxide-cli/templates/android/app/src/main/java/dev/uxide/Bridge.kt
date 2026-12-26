@@ -85,10 +85,17 @@ object Bridge {
     private val main = Handler(Looper.getMainLooper())
     private val notes = WeakHashMap<View, Note>()
     private val sheets = LinkedHashMap<Long, Dialog>()
-    /** The stack that `push` goes to: the one of the sheet or the cover on top, or that of the app. */
+    /** The sheets that belong to a cover, and are over it. */
+    private val sheetsOverCover = HashSet<Long>()
+
+    /** The stack that `push` goes to: the one of the window on top that has one, or that of the app. */
     private val activeStack: StackView?
-        get() = (sheets.filterKeys { it !in waiting }.values.reversed() + covers.values.reversed())
-            .firstNotNullOfOrNull { dialog -> dialog.window?.decorView?.let(::stackIn) } ?: stackIn(root)
+        get() {
+            val shown = sheets.filterKeys { it !in waiting }
+            val (over, under) = shown.entries.reversed().partition { it.key in sheetsOverCover }
+            return (over.map { it.value } + covers.values.reversed() + under.map { it.value })
+                .firstNotNullOfOrNull { dialog -> dialog.window?.decorView?.let(::stackIn) } ?: stackIn(root)
+        }
 
     internal var palette = Palette()
 
@@ -135,6 +142,7 @@ object Bridge {
         sheets.clear()
         covers.clear()
         waiting.clear()
+        sheetsOverCover.clear()
         root = FrameLayout(activity)
         activity.setContentView(root)
         // Keep content clear of the status bar, the navigation bar and the keyboard.
@@ -224,7 +232,7 @@ object Bridge {
         return activeStack?.pop() ?: false
     }
 
-    /** Leaves a screen that was pushed inside of a sheet. */
+    /** Leaves a screen that was pushed inside of a sheet or a cover. */
     private fun popIn(sheet: Dialog): Boolean = sheet.window?.decorView?.let(::stackIn)?.pop() ?: false
 
     private fun isDark(context: Context): Boolean =
@@ -410,7 +418,7 @@ object Bridge {
             "markColor" -> (view as TextView).showMarks(number.toInt())
             "enabled" -> {
                 view.isEnabled = number != 0.0
-                view.alpha = note.opacity * if (number != 0.0) 1f else 0.4f
+                dim(view, number == 0.0)
             }
             "tint" -> (view as Switch).let {
                 val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
@@ -573,15 +581,21 @@ object Bridge {
     }
 
     /** Rebuilds a view's background from its color, corners and border. */
+    /** Shows that a view cannot be used now. */
+    internal fun dim(view: View, isDim: Boolean) {
+        note(view).dim = if (isDim) 0.4f else 1f
+        view.alpha = note(view).shown
+    }
+
     /** Brings a view to where its opacity, offset, scale and rotation say, at once or bit by bit. */
     private fun move(view: View, note: Note) {
         if (note.animate > 0 && view.isAttachedToWindow) {
-            view.animate().alpha(note.opacity).translationX(note.offsetX).translationY(note.offsetY)
+            view.animate().alpha(note.shown).translationX(note.offsetX).translationY(note.offsetY)
                 .scaleX(note.scale).scaleY(note.scale).rotation(note.turn).rotationY(note.flip)
                 .setDuration(note.animate)
             return
         }
-        view.alpha = note.opacity
+        view.alpha = note.shown
         view.translationX = note.offsetX
         view.translationY = note.offsetY
         view.scaleX = note.scale
@@ -597,7 +611,7 @@ object Bridge {
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(attached: View) {
                 view.removeOnAttachStateChangeListener(this)
-                view.animate().alpha(note.opacity).translationY(note.offsetY).scaleX(note.scale).scaleY(note.scale)
+                view.animate().alpha(note.shown).translationY(note.offsetY).scaleX(note.scale).scaleY(note.scale)
                     .setDuration(if (note.animate > 0) note.animate else 250)
             }
 
@@ -674,8 +688,8 @@ object Bridge {
                 // Dim while a finger is on it.
                 view.setOnTouchListener { touched, motion ->
                     if (touched.isEnabled) when (motion.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> touched.alpha = 0.55f * note(touched).opacity
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.alpha = note(touched).opacity
+                        MotionEvent.ACTION_DOWN -> touched.alpha = 0.55f * note(touched).shown
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touched.alpha = note(touched).shown
                     }
                     false
                 }
@@ -784,8 +798,12 @@ object Bridge {
             "dismiss" -> {
                 val id = number.toLong()
                 val screen = waiting.remove(id)
-                if (screen == null) sheets[id]?.dismiss()
-                else { sheets.remove(id); nativeEvent(screen, "removed", 0.0) }
+                if (screen == null) {
+                    sheets[id]?.dismiss()
+                } else {
+                    sheets.remove(id)?.window?.decorView?.let(::release)
+                    nativeEvent(screen, "removed", 0.0)
+                }
             }
             "holdSheet" -> sheets[number.toLong()]?.setCancelable(text != "yes")
             "alert" -> {
@@ -921,13 +939,22 @@ object Bridge {
     /** A window of its own, since sheets are windows too. */
     private fun showCover(activity: Activity, content: View, id: Long, screen: Long) {
         activity.currentFocus?.let(::hideKeyboard)
-        val dialog = Dialog(activity, dev.uxide.host.R.style.Theme_Uxide)
+        val dialog = object : Dialog(activity, dev.uxide.host.R.style.Theme_Uxide) {
+            // Only the app takes a cover away, but a screen pushed in it can be left.
+            @Deprecated("Deprecated in Java")
+            override fun onBackPressed() {
+                popIn(this)
+            }
+        }
         val space = FrameLayout(activity)
         space.addView(column(content), ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         keepClear(space)
         dialog.setContentView(space)
         dialog.setCancelable(false)
-        dialog.setOnDismissListener { nativeEvent(screen, "removed", 0.0) }
+        dialog.setOnDismissListener {
+            release(content)
+            nativeEvent(screen, "removed", 0.0)
+        }
         dialog.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
         covers[id] = dialog
         dressWindow(dialog.window!!)
@@ -961,10 +988,12 @@ object Bridge {
         dialog.setOnCancelListener { nativeEvent(screen, "cancelled", id.toDouble()) }
         dialog.setOnDismissListener {
             sheets.remove(id)
+            sheetsOverCover.remove(id)
             release(content)
             nativeEvent(screen, "removed", 0.0)
         }
         sheets[id] = dialog
+        if (!underCovers) sheetsOverCover.add(id)
         dialog.window?.let { watchWindow?.invoke(it) }
         if (underCovers && covers.isNotEmpty()) waiting[id] = screen else dialog.show()
     }
@@ -1070,6 +1099,9 @@ internal class Note {
     }
 
     var opacity = 1f
+    /** Below 1 while it cannot be used. */
+    var dim = 1f
+    val shown get() = opacity * dim
     var offsetX = 0f
     var offsetY = 0f
     var scale = 1f
@@ -1468,6 +1500,8 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
         val body = FrameLayout(context)
         body.addView(Bridge.column(content), LayoutParams(MATCH_PARENT, MATCH_PARENT))
         column.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        // Android would give the one below every touch that this one does not want.
+        top()?.visibility = View.INVISIBLE
         addView(column, LayoutParams(MATCH_PARENT, MATCH_PARENT))
         val screen = Screen(column, bar, back, first, buttons, id)
         screens.add(screen)
@@ -1501,6 +1535,7 @@ internal class StackView(context: Context, private val header: Boolean) : FrameL
             keyboard.hideSoftInputFromWindow(typing.windowToken, 0)
         }
         removeView(top.view)
+        top()?.visibility = View.VISIBLE
         descendantFocusability = before
         Bridge.screenRemoved(top.id)
         return true

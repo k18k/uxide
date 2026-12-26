@@ -11,6 +11,7 @@ final class UxideCall: NSObject {
     private let json: Data
     private let answer: (String) -> Void
     private var cancelled: (() -> Void)?
+    private var isOver = false
 
     init(arguments: String, answer: @escaping (String) -> Void) {
         json = Data(arguments.utf8)
@@ -51,9 +52,13 @@ final class UxideCall: NSObject {
     }
 
     /// Runs when Rust stops listening: stop sensors, close connections.
-    func onCancel(_ stop: @escaping () -> Void) { cancelled = stop }
+    func onCancel(_ stop: @escaping () -> Void) {
+        // It may have ended while the user was asked for a permission.
+        if isOver { stop() } else { cancelled = stop }
+    }
 
     @objc func cancel() {
+        isOver = true
         cancelled?()
         cancelled = nil
     }

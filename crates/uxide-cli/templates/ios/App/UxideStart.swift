@@ -29,6 +29,11 @@ enum UxideLinks {
     static func cover(_ screen: UIView)
 }
 
+/// A module that plays, for others that use the sound of the phone too.
+@objc protocol UxidePlaysSound {
+    static var isHeard: Bool { get }
+}
+
 final class UxideAppDelegate: NSObject, UIApplicationDelegate {
     /// What a screen has asked for with `lock_orientation`, instead of what
     /// `uxide.toml` says.
@@ -39,6 +44,7 @@ final class UxideAppDelegate: NSObject, UIApplicationDelegate {
         let names = Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String] ?? []
         var mask: UIInterfaceOrientationMask = []
         if names.contains("UIInterfaceOrientationPortrait") { mask.insert(.portrait) }
+        if names.contains("UIInterfaceOrientationPortraitUpsideDown") { mask.insert(.portraitUpsideDown) }
         if names.contains("UIInterfaceOrientationLandscapeLeft") { mask.insert(.landscapeLeft) }
         if names.contains("UIInterfaceOrientationLandscapeRight") { mask.insert(.landscapeRight) }
         return mask.isEmpty ? .allButUpsideDown : mask

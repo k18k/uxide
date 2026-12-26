@@ -63,6 +63,17 @@ pub enum PlayerState {
 
 type Handler = Rc<dyn Fn()>;
 
+/// What the app has set, for the next source too.
+#[derive(Clone, Default)]
+struct Settings {
+    volume: Option<f64>,
+    speed: Option<f64>,
+    repeat: Option<bool>,
+    /// Tells the lock screen again. Only here is `NowPlaying` named, so that an app
+    /// without [`Player::keep_playing`] does not contain it.
+    keep_playing: Option<Handler>,
+}
+
 thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
     /// What stops each of them.
@@ -79,6 +90,7 @@ pub struct Player {
     ended: Signal<Vec<Handler>>,
     /// Changes with every source, so that a [`Video`] shows the new one.
     source: Signal<u32>,
+    settings: Signal<Settings>,
 }
 
 /// A player for a film or a sound: an address on the web, one from
@@ -100,6 +112,7 @@ pub fn player(source: impl Into<String>) -> Player {
         duration: signal(None),
         ended: signal(Vec::new()),
         source: signal(0),
+        settings: signal(Settings::default()),
     };
     player.load(source);
     on_cleanup(move || player.close());
@@ -107,7 +120,7 @@ pub fn player(source: impl Into<String>) -> Player {
 }
 
 impl Player {
-    /// Plays something else from now on.
+    /// Plays something else from now on, as loud and as fast as before.
     pub fn load(&self, source: impl Into<String>) {
         self.close();
         self.state.set(PlayerState::Loading);
@@ -116,6 +129,17 @@ impl Player {
         let player = *self;
         let cancel = Players::open(self.id, source.into()).listen(move |event| player.hear(&event));
         OPEN.with_borrow_mut(|open| open.push((self.id, cancel)));
+        let Settings { volume, speed, repeat, keep_playing } = self.settings.get_untracked();
+        let numbers =
+            [("volume", volume), ("rate", speed), ("repeat", repeat.map(|repeat| f64::from(u8::from(repeat))))];
+        for (what, value) in numbers {
+            if let Some(value) = value {
+                self.act(what, value);
+            }
+        }
+        if let Some(run) = keep_playing {
+            run();
+        }
         self.source.update(|count| *count += 1);
     }
 
@@ -187,16 +211,21 @@ impl Player {
     /// From 0 to 1, beside the volume that the user has set on the device. An iPhone
     /// ignores it in browsers.
     pub fn set_volume(&self, volume: f64) {
-        self.act("volume", volume.clamp(0.0, 1.0));
+        let volume = volume.clamp(0.0, 1.0);
+        self.settings.update(|own| own.volume = Some(volume));
+        self.act("volume", volume);
     }
 
     /// How fast it plays: 1 is the usual speed. Voices keep their height.
     pub fn set_speed(&self, speed: f64) {
-        self.act("rate", speed.clamp(0.25, 4.0));
+        let speed = speed.clamp(0.25, 4.0);
+        self.settings.update(|own| own.speed = Some(speed));
+        self.act("rate", speed);
     }
 
     /// Whether it starts again at the end.
     pub fn set_repeat(&self, repeat: bool) {
+        self.settings.update(|own| own.repeat = Some(repeat));
         self.act("repeat", f64::from(u8::from(repeat)));
     }
 
@@ -240,7 +269,10 @@ impl Player {
     /// `uxide.toml`. Android gets what it needs by itself, and Google Play asks you
     /// to declare the service that plays. Call it again when another title begins.
     pub fn keep_playing(&self, title: impl Into<String>, artist: impl Into<String>) {
-        NowPlaying::show(self.id, title.into(), artist.into()).run();
+        let (id, title, artist) = (self.id, title.into(), artist.into());
+        let show: Handler = Rc::new(move || NowPlaying::show(id, title.clone(), artist.clone()).run());
+        self.settings.update(|own| own.keep_playing = Some(show.clone()));
+        show();
     }
 }
 
@@ -389,6 +421,24 @@ mod tests {
     use super::*;
     use crate::headless::Headless;
     use crate::prelude::*;
+
+    #[test]
+    fn another_source_plays_as_loud_and_as_fast_as_the_one_before() {
+        let app = Headless::mount(|| {
+            let song = player("https://example.com/a.mp3");
+            song.set_volume(0.0);
+            song.set_speed(1.5);
+            song.set_repeat(true);
+            song.keep_playing("One", "Ada");
+            ux! { Button { on_click: move || song.load("https://example.com/b.mp3"), "Next" } }
+        });
+        let before = app.native_calls();
+        app.click("Next");
+        let after = app.native_calls().split_off(before.len());
+        // The same calls again, for the other address.
+        let expected: Vec<_> = before.iter().map(|call| call.replace("a.mp3", "b.mp3")).collect();
+        assert_eq!(after, expected);
+    }
 
     #[test]
     fn a_player_reports_where_it_is_and_stops_with_its_screen() {

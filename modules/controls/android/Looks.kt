@@ -38,7 +38,7 @@ internal fun TextView.usualText() = setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
 /** Whether it can be used now, also to the eye. */
 internal fun View.allow(data: JSONObject) {
     isEnabled = !data.getBoolean("disabled")
-    alpha = if (isEnabled) 1f else 0.4f
+    Bridge.dim(this, !isEnabled)
 }
 
 internal fun JSONObject.titles() = getJSONArray("titles").let { all -> List(all.length()) { all.getString(it) } }

@@ -8,7 +8,8 @@ import android.view.ViewTreeObserver
 class Splash {
     fun keep(call: Call) {
         call.reply()
-        if (held == null) held = Hold(call.activity)
+        // Once the app is on the screen it is too late, and this would freeze it.
+        if (held == null && !call.activity.window.decorView.isLaidOut) held = Hold(call.activity)
     }
 
     fun hide(call: Call) {

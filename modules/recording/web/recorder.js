@@ -1,13 +1,16 @@
 // For: UxideRecorder
 uxide.modules.UxideRecorder = {
   async start() {
-    if (this.running) throw new Error("A recording is running already");
+    if (this.running || this.isAsking) throw new Error("A recording is running already");
     if (!navigator.mediaDevices || !globalThis.MediaRecorder) throw new Error("This page cannot use the microphone");
     let stream;
+    this.isAsking = true;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch (error) {
       throw new Error(error.name === "NotAllowedError" ? "The app may not use the microphone" : `The microphone does not answer: ${error.message}`);
+    } finally {
+      this.isAsking = false;
     }
     const recorder = new MediaRecorder(stream);
     const parts = [];

@@ -16,6 +16,8 @@ final class UxidePlayback: NSObject {
     private var repeats = false
     /// Whether it goes on when the user leaves the app.
     var inBackground = false
+    /// Whether the film is in the small window over other apps.
+    var isInPicture = false
     /// For the lock screen.
     var onChange: (() -> Void)?
 
@@ -54,7 +56,7 @@ final class UxidePlayback: NSObject {
     func play() {
         if player.volume > 0 {
             // Heard also when the switch at the side is off, as music and films are.
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
+            UxidePlayers.use(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
         }
         if hasEnded { player.seek(to: .zero) }
@@ -96,7 +98,7 @@ final class UxidePlayback: NSObject {
     }
 
     @objc private func left() {
-        if !inBackground { pause() }
+        if !inBackground && !isInPicture { pause() }
     }
 
     private func report() {
@@ -119,10 +121,17 @@ final class UxidePlayback: NSObject {
 }
 
 @objc(UxidePlayers)
-final class UxidePlayers: NSObject {
+final class UxidePlayers: NSObject, UxidePlaysSound {
     private(set) static var all: [Int: UxidePlayback] = [:]
-    /// Short sounds, until they have ended.
-    private var sounds: [ObjectIdentifier: AVPlayer] = [:]
+    static var isHeard: Bool { all.values.contains { $0.isPlaying && $0.player.volume > 0 } }
+    /// Short sounds, until they have ended or could not be loaded.
+    private var sounds: [ObjectIdentifier: (AVPlayer, NSKeyValueObservation)] = [:]
+
+    /// Says how the app uses the sound, unless it records: that would end the recording.
+    static func use(_ category: AVAudioSession.Category) {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playAndRecord { try? session.setCategory(category) }
+    }
 
     @objc func open(_ call: UxideCall) {
         guard let url = URL(string: call.string("url")) else { return call.fail("not an address: \(call.string("url"))") }
@@ -151,27 +160,34 @@ final class UxidePlayers: NSObject {
         call.reply()
         guard let url = URL(string: call.string("url")) else { return }
         // Until something plays that needs more, sounds mix with the music of others.
-        if Self.all.isEmpty { try? AVAudioSession.sharedInstance().setCategory(.ambient) }
+        if Self.all.isEmpty { Self.use(.ambient) }
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
         let id = ObjectIdentifier(item)
-        sounds[id] = player
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(soundEnded), name: AVPlayerItem.didPlayToEndTimeNotification, object: item
-        )
+        let failed = item.observe(\.status) { [weak self] item, _ in
+            if item.status == .failed { DispatchQueue.main.async { self?.forget(item) } }
+        }
+        sounds[id] = (player, failed)
+        for name in [AVPlayerItem.didPlayToEndTimeNotification, AVPlayerItem.failedToPlayToEndTimeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(soundEnded), name: name, object: item)
+        }
         player.play()
     }
 
     @objc private func soundEnded(_ note: Notification) {
         guard let item = note.object as? AVPlayerItem else { return }
-        NotificationCenter.default.removeObserver(self, name: note.name, object: item)
+        DispatchQueue.main.async { self.forget(item) }
+    }
+
+    private func forget(_ item: AVPlayerItem) {
+        NotificationCenter.default.removeObserver(self, name: nil, object: item)
         sounds[ObjectIdentifier(item)] = nil
     }
 }
 
 /// Shows the film of a player.
 @objc(UxideVideoView)
-final class UxideVideoView: UIView {
+final class UxideVideoView: UIView, AVPlayerViewControllerDelegate {
     private struct Wanted: Decodable, Equatable { let player, source: Int; let controls, cover: Bool }
 
     private var wanted: Wanted?
@@ -196,6 +212,7 @@ final class UxideVideoView: UIView {
             if let old = screen, old.player !== player { remove(old) }
             let screen = self.screen ?? AVPlayerViewController()
             self.screen = screen
+            screen.delegate = self
             screen.player = player
             screen.videoGravity = gravity
             // `Player::keep_playing` tells the lock screen.
@@ -214,6 +231,11 @@ final class UxideVideoView: UIView {
             setNeedsLayout()
         }
     }
+
+    private var playback: UxidePlayback? { wanted.flatMap { UxidePlayers.all[$0.player] } }
+
+    func playerViewControllerWillStartPictureInPicture(_: AVPlayerViewController) { playback?.isInPicture = true }
+    func playerViewControllerDidStopPictureInPicture(_: AVPlayerViewController) { playback?.isInPicture = false }
 
     override func layoutSubviews() {
         super.layoutSubviews()

@@ -31,7 +31,12 @@ class NowPlaying {
             // Android lets a service start only while the app is in front, so it
             // begins with the first sound and stays until the player is gone.
             if (service != null) service.tell()
-            else if (playback.isPlaying) context.startForegroundService(Intent(context, PlayingService::class.java))
+            else if (playback.isPlaying) try {
+                context.startForegroundService(Intent(context, PlayingService::class.java))
+            } catch (_: IllegalStateException) {
+                // The user has left the app before it began to play: it goes on for as
+                // long as the system lets it, without a place in the notifications.
+            }
         }
         playback.onChange = changed
         changed()
@@ -95,8 +100,16 @@ class PlayingService : Service() {
         } else {
             startForeground(ID, shown)
         }
-        // The player went away with its screen.
-        if (playback == null || playback.isGone) {
+        // The player went away with its screen, or loads the next title: then
+        // another one takes its place at once, and the service could not start again
+        // while the screen is off.
+        clock.removeCallbacks(leave)
+        if (playback == null || playback.isGone) clock.postDelayed(leave, 2_000)
+    }
+
+    private val clock = android.os.Handler(android.os.Looper.getMainLooper())
+    private val leave = Runnable {
+        if (playback?.isGone != false) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -134,6 +147,7 @@ class PlayingService : Service() {
 
     override fun onDestroy() {
         running = null
+        clock.removeCallbacks(leave)
         session.release()
         super.onDestroy()
     }

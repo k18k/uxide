@@ -506,6 +506,16 @@ const RELOAD_SCRIPT: &str = "<script>
 </script>";
 
 /// Reads `%20` and the like in an address.
+/// Whether a path stays in the folder that it is joined to. Others in the network
+/// may ask too, so nothing climbs out of it: no `..`, no `/etc`, and no hidden files.
+fn is_inside(relative: &str) -> bool {
+    let is_plain = |part: std::path::Component| match part {
+        std::path::Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
+        _ => false,
+    };
+    !relative.contains('\\') && Path::new(relative).components().all(is_plain)
+}
+
 fn decode(path: &str) -> String {
     let mut bytes = Vec::new();
     let mut rest = path;
@@ -551,9 +561,7 @@ pub fn give_out(connection: &mut TcpStream, request: &str, page: &Page) {
         }
         let decoded = decode(relative);
         let relative = decoded.as_str();
-        // Only plain paths inside the folder: nothing that climbs out of it.
-        let safe = !relative.split('/').any(|part| part == ".." || part.starts_with('.'));
-        match std::fs::read(folder.join(relative)).ok().filter(|_| safe) {
+        match std::fs::read(folder.join(relative)).ok().filter(|_| is_inside(relative)) {
             Some(mut body) => {
                 let kind = match relative.rsplit('.').next() {
                     Some("html") => "text/html; charset=utf-8",
@@ -618,7 +626,18 @@ pub fn answer(connection: &mut TcpStream, status: &str, kind: &str, body: &[u8])
 
 #[cfg(test)]
 mod tests {
-    use super::wanted_part;
+    use super::{decode, is_inside, wanted_part};
+
+    #[test]
+    fn nothing_outside_of_the_folder_is_given_out() {
+        for path in ["index.html", "assets/a%20b.png", "pkg/app_bg.wasm", "a/../b"] {
+            assert_eq!(is_inside(&decode(path)), path != "a/../b", "{path}");
+        }
+        for path in ["%2Fetc%2Fhosts", "/etc/hosts", "..%2F..%2Fuxide.toml", ".env", "a/.git/config", "..%5Cuxide.toml"]
+        {
+            assert!(!is_inside(&decode(path)), "{path}");
+        }
+    }
 
     #[test]
     fn a_browser_gets_the_part_of_a_film_that_it_asks_for() {

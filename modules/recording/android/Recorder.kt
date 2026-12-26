@@ -10,10 +10,13 @@ import java.util.UUID
 class Recorder {
     private var recorder: MediaRecorder? = null
     private var file: File? = null
+    private var isAsking = false
 
     fun start(call: Call) {
-        if (recorder != null) return call.fail("A recording is running already")
+        if (recorder != null || isAsking) return call.fail("A recording is running already")
+        isAsking = true
         call.permissions(Manifest.permission.RECORD_AUDIO) { granted ->
+            isAsking = false
             if (granted) begin(call) else call.fail("The app may not use the microphone")
         }
     }

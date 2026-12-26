@@ -482,10 +482,13 @@ impl State {
             });
             found
         };
-        let sheet = self.sheets.borrow().iter().rev().find_map(|sheet| last_in(&sheet.screen));
+        let sheet = |over_cover: bool| {
+            let sheets = self.sheets.borrow();
+            sheets.iter().rev().filter(|sheet| sheet.over_cover == over_cover).find_map(|sheet| last_in(&sheet.screen))
+        };
         let cover = || self.covers.borrow().iter().rev().find_map(|(_, screen)| last_in(screen));
         let root = || self.root.borrow().as_ref().and_then(last_in);
-        sheet.or_else(cover).or_else(root).unwrap_or_else(|| self.loose.clone())
+        sheet(true).or_else(cover).or_else(|| sheet(false)).or_else(root).unwrap_or_else(|| self.loose.clone())
     }
 }
 
@@ -554,6 +557,7 @@ impl Headless {
         crate::permissions::forget();
         crate::screen::forget();
         crate::visits::forget();
+        crate::frames::forget();
         crate::release::forget();
         let state = Rc::new(State::default());
         *state.me.borrow_mut() = Rc::downgrade(&state);

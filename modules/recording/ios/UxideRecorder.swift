@@ -45,8 +45,9 @@ final class UxideRecorder: NSObject {
         guard let recorder else { return call.fail("Nothing is being recorded") }
         self.recorder = nil
         recorder.stop()
-        // The music of others goes on, and players are heard as before.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // Players of this app are heard as before, and without one the music of others goes on.
+        let isHeard = (NSClassFromString("UxidePlayers") as? UxidePlaysSound.Type)?.isHeard == true
+        if !isHeard { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         guard call.bool("keep") else {
             recorder.deleteRecording()

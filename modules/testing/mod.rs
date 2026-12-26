@@ -322,7 +322,11 @@ impl Driver {
                         self.fail(at, "there is no screen to go back to").await;
                     }
                 }
-                Way::Screen => touch(at, "back", (0.0, 0.0)).await,
+                Way::Screen => {
+                    touch(at, "back", (0.0, 0.0)).await;
+                    // Android sends it a longer way than a touch, which would overtake it.
+                    sleep(300).await;
+                }
             }
         }
     }

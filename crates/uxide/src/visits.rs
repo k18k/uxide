@@ -157,8 +157,10 @@ fn watch(tabs: &mut Tabs) {
         .collect();
     effect(move || {
         let tab = selected.get();
-        router::chose_tab(tab, titles.get(tab).cloned().unwrap_or_default());
+        router::chose_tab(Some((tab, titles.get(tab).cloned().unwrap_or_default())));
     });
+    // Another screen may take their place, such as one to sign in.
+    on_cleanup(|| router::chose_tab(None));
 }
 
 /// Runs for every screen that the user sees: the first one, a pushed one,
@@ -217,6 +219,32 @@ mod tests {
             let again = if visit.is_return() { " again" } else { "" };
             log.borrow_mut().push(format!("{}{kind}{again}", visit.name()));
         }
+    }
+
+    #[test]
+    fn what_takes_the_place_of_tabs_is_a_screen_of_its_own() {
+        let (log, signed_in) = (Log::default(), signal(true));
+        let run = note(&log);
+        let app = Headless::mount(move || {
+            on_screen(run);
+            ux! {
+                if signed_in.get() {
+                    Tabs { Tab { title: "News", Text { "News" } } Tab { title: "Profile", Text { "Me" } } }
+                } else {
+                    Stack { title: "Sign in", Button { on_click: || push("Forgot", || "Ask"), "Forgot" } }
+                }
+            }
+        });
+        app.advance(0);
+        app.select_tab("Profile");
+        app.advance(0);
+        signed_in.set(false);
+        app.advance(0);
+        app.click("Forgot");
+        app.advance(0);
+        app.back();
+        app.advance(0);
+        assert_eq!(*log.borrow(), ["News", "Profile", "Sign in", "Forgot", "Sign in again"]);
     }
 
     #[test]

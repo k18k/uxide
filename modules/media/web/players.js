@@ -67,11 +67,13 @@
       const back = () => {
         if (document.fullscreenElement === media) return;
         document.removeEventListener("fullscreenchange", back);
+        media.removeEventListener("webkitendfullscreen", back);
         media.controls = hadControls;
         if (isLoose) { media.style.position = ""; media.remove(); }
       };
       document.addEventListener("fullscreenchange", back);
-      // An iPhone has a way of its own.
+      // An iPhone has a way of its own, and an event of its own at the end.
+      media.addEventListener("webkitendfullscreen", back);
       if (media.requestFullscreen) media.requestFullscreen().catch(back);
       else media.webkitEnterFullscreen?.();
     },

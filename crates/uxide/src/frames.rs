@@ -88,6 +88,12 @@ pub fn next_frame() -> Reply<f64> {
     reply(|done| platform().frame(done))
 }
 
+/// Forgets the app of another test.
+pub(crate) fn forget() {
+    ASKED.set(false);
+    let _old = FRAMES.take();
+}
+
 fn ask() {
     if !ASKED.replace(true) {
         platform().frame(Box::new(draw));

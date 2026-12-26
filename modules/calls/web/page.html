@@ -33,16 +33,38 @@
     video.play?.().catch(() => {});
   }
 
-  function end(reason) {
-    if (!peer) return;
+  const release = (devices) => devices?.getTracks().forEach((track) => track.stop());
+
+  function close() {
     peer.close();
     peer = null;
     early = [];
-    stream?.getTracks().forEach((track) => track.stop());
+    release(stream);
     stream = null;
     show(other, null);
     show(own, null);
+  }
+
+  function end(reason) {
+    if (!peer) return;
+    close();
     tell({ Ended: reason });
+  }
+
+  /** Makes room for another call. The app hears of that one, and the other side that this one is over. */
+  function leave() {
+    if (!peer) return;
+    tell({ Signal: { bye: true } });
+    close();
+  }
+
+  /** Waits for the devices of a call; false if it is over by then. */
+  async function prepare(opened, video) {
+    const ready = await devices(video);
+    if (opened !== peer) return release(ready), false;
+    stream = ready;
+    show(own, stream);
+    return true;
   }
 
   function open(servers) {
@@ -77,12 +99,10 @@
 
   const actions = {
     async start({ servers, video }) {
-      end("HungUp");
+      leave();
       early = [];
       const opened = (peer = open(servers));
-      stream = await devices(video);
-      if (opened !== peer) return;
-      show(own, stream);
+      if (!(await prepare(opened, video))) return;
       for (const kind of video ? ["audio", "video"] : ["audio"]) {
         const track = stream.getTracks().find((track) => track.kind === kind);
         if (track) opened.addTrack(track, stream);
@@ -93,12 +113,10 @@
     },
     async answer({ servers, video, offer }) {
       const kept = early;
-      end("HungUp");
+      leave();
       const opened = (peer = open(servers));
       early = kept;
-      stream = await devices(video);
-      if (opened !== peer) return;
-      show(own, stream);
+      if (!(await prepare(opened, video))) return;
       await opened.setRemoteDescription(offer.description);
       stream.getTracks().forEach((track) => opened.addTrack(track, stream));
       await opened.setLocalDescription(await opened.createAnswer());

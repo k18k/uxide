@@ -13,6 +13,8 @@ uxide.modules.UxideTesting = {
     const own = (element) => [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.data).join("");
     const rows = [];
     this.elements = [];
+    // Under the splash screen nothing can be touched yet.
+    if (document.querySelector("#splash:not(.gone)")) return rows;
     for (const element of document.body.querySelectorAll("*")) {
       if (element.matches("script, style") || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const field = isField(element);

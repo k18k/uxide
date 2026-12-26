@@ -2286,6 +2286,39 @@ mod tests {
     }
 
     #[test]
+    fn a_cover_has_a_stack_and_keys_of_its_own_over_an_open_sheet() {
+        let (locked, keys) = (signal(false), signal(0));
+        let app = Headless::mount(move || {
+            cover(locked, move || {
+                on_key(move |_| keys.update(|keys| *keys += 1));
+                ux! { Stack { title: "Locked", Button { on_click: || push("Forgot", || "Ask Ada"), "Forgot" } } }
+            });
+            ux! { Button { on_click: || sheet(|| ux! { Stack { title: "Sheet", Text { "In the sheet" } } }), "Open" } }
+        });
+        app.click("Open");
+        locked.set(true);
+        app.press_key("1");
+        assert_eq!(keys.get(), 1);
+        app.click("Forgot");
+        assert_eq!(app.texts(), ["Ask Ada"]);
+        locked.set(false);
+        assert_eq!(app.texts(), ["In the sheet"]);
+    }
+
+    #[test]
+    fn a_second_app_on_the_same_thread_gets_frames_too() {
+        for _ in 0..2 {
+            let frames = signal(0);
+            let app = Headless::mount(move || {
+                on_frame(move |_| frames.update(|frames| *frames += 1));
+                ""
+            });
+            app.advance(160);
+            assert_eq!(frames.get(), 10);
+        }
+    }
+
+    #[test]
     fn frames_come_as_long_as_the_branch_that_wants_them_is_there() {
         let (moving, frames) = (signal(true), signal(0));
         let app = Headless::mount(move || {

@@ -313,9 +313,14 @@ pub(crate) fn pattern(address: &str) -> &'static str {
     found.and_then(|pattern| pattern.split('?').next()).unwrap_or_default()
 }
 
-/// Notes the tab on screen, for [`top`].
-pub(crate) fn chose_tab(tab: usize, title: String) {
-    ROUTER.with_borrow_mut(|router| router.tab = Some((tab, title)));
+/// Notes the tab on screen with its title, for [`top`]; `None` when the tabs are gone.
+pub(crate) fn chose_tab(tab: Option<(usize, String)>) {
+    // At the end of the app the router may be gone.
+    let _ = ROUTER.try_with(|router| {
+        if let Ok(mut router) = router.try_borrow_mut() {
+            router.tab = tab;
+        }
+    });
     crate::visits::moved();
 }
 
@@ -327,6 +332,7 @@ pub(crate) fn begin_stack(title: &str) {
         Some(_) => {}
         None => router.title = title.to_string(),
     });
+    crate::visits::moved();
 }
 
 /// Where the user is now.

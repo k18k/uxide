@@ -9,7 +9,7 @@ New:
 - `uxide::location`, `uxide::contacts` and `uxide::calls` are a part of `uxide`: where the user is, choosing somebody from the contacts, and voice and video calls. The crates `uxide-location`, `uxide-contacts` and `uxide-calls` are gone from the repository; they were never on crates.io.
 - `columns` and `gap` on a `List` show its items side by side.
 - `bare` on a `TextInput` leaves only the text, for a field with your own look, and `weight` makes it bold.
-- `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
+- `header_action` returns the button, so an `if` around it needs a semicolon after it. `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
 - `format::ago` writes "4 minutes ago", "yesterday" or "in 3 weeks" in the language of the app.
 - `flip` turns an element like a card.
 - `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`. In code that reads a `Frame` they are a `Prop` now.
@@ -31,10 +31,13 @@ New:
 - `keep_screen_on` and `lock_orientation` hold for as long as the component that calls them is shown. `ask_for_review` shows the system's window on iOS.
 - `on_screen` hears of every screen that the user sees, with its route, for analytics. `Permission::Tracking` asks the question of App Tracking Transparency on iOS. A `Route` you have written by hand may get a `pattern`.
 - `sign_in` signs the user in at any OAuth 2 provider, in the browser of the system, with PKCE and a checked state. `Tokens` can be exchanged, kept and renewed. `AppleSignIn` shows the window of iOS.
-- `Video` shows a film and `player` plays films and sounds, with position, speed, full screen, and `keep_playing` for the lock screen. `play_sound` is for short ones, `record_audio` records, and `Scanner` reads QR codes and barcodes on iOS and in browsers based on Chromium.
+- `Video` shows a film and `player` plays films and sounds, with position, speed, full screen, and `keep_playing` for the lock screen. `play_sound` is for short ones, `record_audio` records, and `Scanner` reads QR codes and barcodes on iOS and in browsers based on Chromium. A component of your own called `Video` needs another name.
 
 Fixed:
 
+- `push` from a `cover` goes to its own `Stack`, also when a sheet is open under it. The screens pushed in a cover end with it.
+- Android: the back button leaves a screen that was pushed in a `cover`, and a touch that a screen does not want no longer reaches the screen below it.
+- `uxide run web` gave out any file of the computer that it could read to who asked for its full path; with `--phone` to everyone in the network.
 - Headers set with `http::set_header`, such as the token of the user, go only to the server of `http::set_base_url`. They were sent to every server. Without a base address they still are.
 - iOS: a `Stack` can be anywhere: in a sheet, beside a sidebar of your own. It showed an error message.
 - Web: a sheet with a `Stack` has a height. On Android and the web `push` still works after such a sheet has closed.

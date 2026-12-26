@@ -20,6 +20,10 @@ import org.json.JSONObject
 class Call internal constructor(val activity: Activity, private val id: Long, val arguments: JSONObject) {
     private var cancelled: (() -> Unit)? = null
 
+    /** Whether nobody listens any more. */
+    internal var isOver = false
+        private set
+
     fun string(name: String): String = arguments.optString(name)
     fun int(name: String): Int = arguments.optInt(name)
     fun long(name: String): Long = arguments.optLong(name)
@@ -36,10 +40,12 @@ class Call internal constructor(val activity: Activity, private val id: Long, va
 
     /** Runs when Rust stops listening: stop sensors, close connections. */
     fun onCancel(stop: () -> Unit) {
-        cancelled = stop
+        // It may have ended while the user was asked for a permission.
+        if (isOver) stop() else cancelled = stop
     }
 
     internal fun cancel() {
+        isOver = true
         cancelled?.invoke()
         cancelled = null
     }
