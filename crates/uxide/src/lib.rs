@@ -295,6 +295,7 @@ mod documentation {
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
+        Push: "docs/src/guide/push.md",
         Permissions: "docs/src/guide/permissions.md",
         Location: "docs/src/guide/location.md",
         Splash: "docs/src/guide/splash.md",

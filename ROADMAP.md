@@ -21,7 +21,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 |---|---|
 | Addresses, links that open the app, the browser's back button | done |
 | Native modules, with a fallback where a platform has none | done |
-| Secrets, photos, files, notifications, the app in the background | done; no push messages |
+| Secrets, photos, files, notifications, the app in the background | done |
 | Readable errors and an inspector for signals | done |
 | Keys in `for`, layers, animations, failed images | done |
 | One real app on physical phones and in both stores | missing |
@@ -97,7 +97,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Scanning QR codes and barcodes on iOS, Android and in browsers based on Chromium. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file
 - [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations, also encrypted with SQLCipher. None on the web.
-- [~] Notifications the app plans itself, with a link. No push messages from a server.
+- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. Not tried with a real key of Apple and a Firebase project yet. No buttons in them, and none that wake the app without a notification.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
 - [x] The location, choosing a contact, and calls between two people

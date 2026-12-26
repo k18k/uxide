@@ -19,6 +19,9 @@ use crate::util::{
 
 pub const TARGET: &str = "wasm32-unknown-unknown";
 
+/// Takes messages of a server, for which the app needs a key.
+const PUSH_WORKER: &str = "uxide-push.worker.js";
+
 /// Tells one version of a file from every other (FNV-1a).
 fn fingerprint(contents: &[u8]) -> String {
     let hash = contents
@@ -139,7 +142,8 @@ fn generate(
     values.insert("web_head", head);
     values.insert("name_json", config.app.name.replace('\\', "\\\\").replace('"', "\\\""));
     values.insert("lib", project.lib.clone());
-    let used = modules::used(&modules::all().web, &[compiled]);
+    let compiled = [compiled];
+    let used = modules::used(&modules::all().web, &compiled);
     let files = files_beside(folder, &used, release)?;
     let own = |source: &str| {
         let code = source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
@@ -147,7 +151,23 @@ fn generate(
             .iter()
             .fold(code, |code, (name, address)| code.replace(&format!("\"file:{name}\""), &format!("\"{address}\"")))
     };
-    values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
+    let mut code: String = used.iter().map(|(_, source)| own(source)).collect();
+    let workers = modules::used(&modules::all().web_workers, &compiled);
+    for worker in &modules::all().web_workers {
+        let file = folder.join(&worker.0);
+        if workers.contains(&worker) { write_if_changed(&file, own(&worker.1).as_bytes())? } else { remove(&file)? }
+    }
+    if workers.iter().any(|(name, _)| name == PUSH_WORKER) {
+        match &config.web.push_key {
+            Some(key) => code.push_str(&format!("uxide.pushKey = \"{key}\";\n")),
+            None => println!(
+                "The app registers for messages of a server, but has no key for them, so in a browser it gets an error \
+                 instead of a token: set `push_key` under [web] in uxide.toml, see \
+                 https://k18k.github.io/uxide/guide/push.html#web"
+            ),
+        }
+    }
+    values.insert("web_modules", code);
 
     let splash = splash::load(project)?;
     values.insert("splash_background", splash.background.clone());

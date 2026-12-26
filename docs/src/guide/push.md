@@ -1,0 +1,153 @@
+# Messages from a server
+
+A server can reach a user whose app is closed: with a notification that opens the right screen. It sends through the service of each system, which are Apple's, Google's Firebase, and that of each browser. Uxide gives you the token for them and adds no service of its own.
+
+An app that only [plans notifications by itself](files.md#notifications) needs nothing of this page.
+
+```rust
+use uxide::notifications::{PushMessage, PushService, PushToken};
+use uxide::prelude::*;
+
+#[component]
+fn App() -> impl IntoView {
+    // The server needs every token: the first one, and those that replace it.
+    Notifications::on_token(|token| {
+        Request::post("https://example.com/devices").json(&token).send(|_| {});
+    });
+    let problem = signal(String::new());
+    ux! {
+        View {
+            Button {
+                on_click: async move || {
+                    if let Err(reason) = Notifications::register().await {
+                        problem.set(reason);
+                    }
+                },
+                "Tell me when my order arrives"
+            }
+            Text { text: problem }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(App);
+app.click("Tell me when my order arrives");
+app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"));
+app.reply_native("Push.tokens", PushToken::new(PushService::Firebase, "abc"));
+assert_eq!(app.pending_requests(), ["https://example.com/devices"]);
+```
+
+| | |
+|---|---|
+| `register()` | Asks the user and gives the token, or an error that says why there is none. Call it when the user can see what the messages are for, and in a browser from a handler of a tap. |
+| `on_token(\|token\| …)` | Runs after `register`, once at every later start, and when the token changes. It never asks the user. Call it in the root component. |
+| `on_message(\|message\| …)` | Runs with what comes [while the app is in front](#while-the-app-is-in-front) |
+| `unregister()` | Gives the token back, for example when the user signs out |
+
+After a no, only the settings help: `Permission::Notifications.access()` is `Denied` then, and [`open_app_settings`](permissions.md) leads there.
+
+As JSON a token is `{"service": "fcm", "token": "…"}`. The `service` is `apns`, `apns-sandbox` for apps that Xcode or `uxide run` has installed, `fcm` or `web`. Keep both parts, together with the user: one user has several devices.
+
+## Opening the right screen
+
+A message has a `link`, one of the [addresses](navigation.md#addresses) of your app, such as `/orders/7`. A tap opens it, also when the app was closed. There is nothing to write for it beyond your `routes`.
+
+## While the app is in front
+
+The system shows a message then too. `on_message` hears of it and says whether it should:
+
+```rust
+use uxide::notifications::PushMessage;
+use uxide::prelude::*;
+
+#[component]
+fn Chat() -> impl IntoView {
+    Notifications::on_message(|message| {
+        invalidate("chat"); // load what is new
+        message.link.as_deref() != Some("/chat") // the user is looking at it already
+    });
+    ux! { Text { "Chat" } }
+}
+
+let app = uxide::headless::Headless::mount(Chat);
+let message = PushMessage { title: "Ann".into(), link: Some("/chat".into()), ..PushMessage::default() };
+assert!(!app.receive_push(&message));
+```
+
+It listens for as long as the component that called it is there. A `PushMessage` has `title`, `text`, `link` and `data`, with whatever else your server has sent, as texts.
+
+Your code does not run for a message that comes while the app is behind or closed. Load what is new when the user [comes back](files.md#in-front-or-in-the-background).
+
+## iOS
+
+You need a paid membership in the Apple Developer Program.
+
+1. Set `team` under `[ios]` in `uxide.toml`. An app that calls `register` gets the entitlement `aps-environment` by itself. For the App Store and TestFlight, Xcode puts the value in that belongs there.
+2. In your account at Apple, under Identifiers, your app needs the capability Push Notifications. Xcode turns it on when it signs the app; look there if signing fails.
+3. Under Keys, make a key for the Apple Push Notifications service. The `.p8` file can be downloaded once, and belongs on your server only. Note its id, too.
+
+The iOS simulator gives a token for the sandbox. Without a server you can try a message with `xcrun simctl push booted com.example.myapp message.json`:
+
+```json
+{ "aps": { "alert": { "title": "Your order", "body": "It is here" }, "sound": "default" }, "link": "/orders/7" }
+```
+
+## Android
+
+1. In the [Firebase console](https://console.firebase.google.com), make a project and add an Android app with the `id` from your `uxide.toml`. Each [variant](variants.md) with an `id` of its own is another app in the same project. The code that the console shows is not needed.
+2. Download `google-services.json` and name it:
+
+   ```toml
+   [android]
+   google_services = "google-services.json"
+   ```
+
+   It holds no secrets and may be in your repository.
+3. For your server, make a key for a service account: Project settings → Service accounts. That file is a secret.
+
+Without the file, the app builds and works, the build says what is missing, and `register` answers with an error. `adb logcat -s FirebaseMessaging Firebase-Installations` shows why Firebase gives no token. An emulator needs an image with the Google Play services.
+
+Nothing is sent to Google before the first `register`, and there are no analytics in it. The token is the *Firebase installation ID*, which replaces the older registration tokens. If your native code uses other parts of Firebase, start them with `FirebaseApp.initializeApp(context)`.
+
+The app gets the library Firebase Cloud Messaging and becomes about 2.3 MB larger. The library is under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt): name it where your app lists the software of others, such as "Firebase Android SDK, © Google LLC, Apache License 2.0". The parts of Google Play services that come with it are under the [Android SDK License](https://developer.android.com/studio/terms.html). Google Play asks which data an app collects; this is an ID of the device.
+
+## Web
+
+1. Make a pair of keys (VAPID), once: `cargo run -- keys` in the [sender](#what-the-server-sends), or any tool for Web Push. A new pair makes all tokens worthless.
+2. The public one goes into `uxide.toml`, the private one only to your server:
+
+   ```toml
+   [web]
+   push_key = "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U"
+   ```
+
+The page has to come over HTTPS; `localhost` works too. On an iPhone it works only after the user has added the app to the home screen.
+
+The messages are taken by a service worker, the file `uxide-push.worker.js` in the site of an app that calls `register`. It has a scope of its own, `uxide-push/`, and does not touch requests, so your app can have another service worker.
+
+## What the server sends
+
+The repository has a [small sender in Rust](https://github.com/k18k/uxide/tree/main/docs/send-push) for all three, to try the way and to copy from. It needs the keys from above and a token:
+
+```bash
+cargo run -- token.json "Your order" "It is here" /orders/7
+```
+
+| Service | Where | What |
+|---|---|---|
+| `apns`, `apns-sandbox` | `https://api.push.apple.com/3/device/<token>`, or `api.sandbox.push.apple.com` | `{"aps": {"alert": {"title": "…", "body": "…"}, "sound": "default"}, "link": "/orders/7"}` |
+| `fcm` | `https://fcm.googleapis.com/v1/projects/<project>/messages:send` | `{"message": {"fid": "<token>", "notification": {"title": "…", "body": "…"}, "data": {"link": "/orders/7"}}}` |
+| `web` | the `endpoint` in the token, which is JSON | `{"title": "…", "body": "…", "link": "/orders/7", "data": {}}`, encrypted for this browser |
+
+- Any library for these services works with the same content. One for Firebase that knows only `token` takes the ID there too, for now.
+- Delete a token when a service says that nobody has it: 410 from Apple and from browsers, `UNREGISTERED` from Firebase. If the app is still there, `on_token` reports its token again at the next start.
+- A message for Firebase without `notification`, with `title` and `body` in `data`, is shown as well.
+- A user can have several devices, so tell the others when something is done.
+
+## What is missing
+
+- Messages without a notification, which wake the app to do something, and calls that ring.
+- Buttons, pictures and answers in a notification, except for what the services do by themselves.
+- Setting the number on the icon from the app. Leave `badge` out of your messages, or nobody takes it away.
+
+All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet.

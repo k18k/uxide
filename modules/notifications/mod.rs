@@ -1,9 +1,18 @@
-//! Notifications that the app shows by itself.
+//! Notifications: those that the app shows by itself, and messages that a server
+//! sends.
 
+use std::collections::BTreeMap;
+
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Value, json};
 use uxide_macros::native_module;
 
-/// Notifications the app shows by itself, now or later, also when it is closed.
-/// (Messages that a server sends are not supported yet.)
+use crate::module::Call;
+
+/// Notifications, also when the app is closed. The app plans them itself with
+/// [`show`](Self::show), or a server sends them after
+/// [`register`](Self::register).
 ///
 /// The permission Android needs for it is added by itself.
 #[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications")]
@@ -17,4 +26,325 @@ pub trait Notifications {
     fn show(id: String, title: String, text: String, seconds: u32, link: Option<String>);
     /// Removes a notification that is shown or still to come.
     fn cancel(id: String);
+}
+
+/// The native half of [`Notifications::register`] and what belongs to it, under
+/// the name that tests and messages show.
+#[native_module(ios = "UxidePush", android = "dev.uxide.Push", web = "UxidePush")]
+pub trait Push {
+    #[inline]
+    fn register() -> Result<PushToken, String>;
+    #[inline]
+    fn unregister() -> Result<(), String>;
+    #[inline]
+    fn tokens() -> Events<PushToken>;
+    #[inline]
+    fn messages() -> Events<PushMessage>;
+    /// The message that is being handed over is not shown.
+    #[inline]
+    fn quiet();
+    /// Addresses to open, in a browser: a page that is there already does not
+    /// load again for them.
+    #[inline]
+    fn links() -> Events<String>;
+}
+
+/// Opens what the user has tapped. On phones the app hears of it like of any
+/// other link.
+#[inline]
+fn follow_links() {
+    #[cfg(target_arch = "wasm32")]
+    Push::links().each(|link| {
+        crate::router::open_link(&link);
+    });
+}
+
+// All of these are `#[inline]`: a debug build for iOS sees from the compiled
+// code whether the app gets messages of a server, and must not find what nobody
+// calls.
+impl Notifications {
+    /// Asks the user, unless they have answered before, and gets the token with
+    /// which your server reaches this device. Call it when the user can see what
+    /// the messages are for, and in a browser from a handler of a tap.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn Order() -> impl IntoView {
+    ///     let status = signal(String::new());
+    ///     ux! {
+    ///         View {
+    ///             Button {
+    ///                 on_click: async move || match Notifications::register().await {
+    ///                     Ok(token) => status.set(format!("We will tell you, by {:?}", token.service)),
+    ///                     Err(reason) => status.set(reason),
+    ///                 },
+    ///                 "Tell me when it arrives"
+    ///             }
+    ///             Text { text: status }
+    ///         }
+    ///     }
+    /// }
+    /// # use uxide::notifications::{PushService, PushToken};
+    /// # let app = uxide::headless::Headless::mount(Order);
+    /// # app.click("Tell me when it arrives");
+    /// # app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"));
+    /// # assert_eq!(app.texts(), ["We will tell you, by Firebase"]);
+    /// ```
+    ///
+    /// Send the token to your server in [`on_token`](Self::on_token), which hears
+    /// of later ones too. The [guide] has the steps at Apple and in Firebase, and
+    /// what the server sends.
+    ///
+    /// [guide]: https://k18k.github.io/uxide/guide/push.html
+    #[inline]
+    pub fn register() -> Call<Push, Result<PushToken, String>> {
+        Push::register()
+    }
+
+    /// Runs with the token that the server needs: after
+    /// [`register`](Self::register), once at every later start of the app, and
+    /// when the system gives out another one. It never asks the user, and says
+    /// nothing before the first `register`. Call it in the root component.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn App() -> impl IntoView {
+    ///     Notifications::on_token(|token| {
+    ///         Request::post("https://example.com/devices").json(&token).send(|_| {});
+    ///     });
+    ///     ux! { Text { "My orders" } }
+    /// }
+    /// # use uxide::notifications::{PushService, PushToken};
+    /// # let app = uxide::headless::Headless::mount(App);
+    /// # app.reply_native("Push.tokens", PushToken::new(PushService::Apple, "abc"));
+    /// # assert_eq!(app.pending_requests(), ["https://example.com/devices"]);
+    /// ```
+    #[inline]
+    pub fn on_token(run: impl Fn(PushToken) + 'static) {
+        follow_links();
+        Push::tokens().each(run);
+    }
+
+    /// Runs with every message that comes while the app is in front, and says
+    /// whether the system shows it too, as it does without this. Of several
+    /// that listen, one `false` is enough to keep it quiet.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn Chat() -> impl IntoView {
+    ///     Notifications::on_message(|message| {
+    ///         invalidate("chat");
+    ///         // The user is looking at this chat already.
+    ///         message.link.as_deref() != Some("/chat")
+    ///     });
+    ///     ux! { Text { "Chat" } }
+    /// }
+    /// # use uxide::notifications::PushMessage;
+    /// # let app = uxide::headless::Headless::mount(Chat);
+    /// # assert!(!app.receive_push(&PushMessage { link: Some("/chat".into()), ..Default::default() }));
+    /// # assert!(app.receive_push(&PushMessage { title: "Your order".into(), ..Default::default() }));
+    /// ```
+    ///
+    /// It listens for as long as the screen that called it is there. Nothing runs
+    /// for a message that comes while the app is behind or closed: the system
+    /// shows it, and a tap opens the app at its `link`.
+    #[inline]
+    pub fn on_message(run: impl Fn(PushMessage) -> bool + 'static) {
+        follow_links();
+        Push::messages().each(move |message| {
+            // The native side looks at it as soon as this returns.
+            if !run(message) {
+                Push::quiet().run();
+            }
+        });
+    }
+
+    /// Gives the token back, as when the user signs out: messages to it do not
+    /// arrive any more, and [`on_token`](Self::on_token) stays silent until the
+    /// next [`register`](Self::register).
+    #[inline]
+    pub fn unregister() -> Call<Push, Result<(), String>> {
+        Push::unregister()
+    }
+}
+
+/// Who takes the message for a [`PushToken`] from your server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PushService {
+    /// The Apple Push Notification service, for apps from the App Store and
+    /// TestFlight: `api.push.apple.com`.
+    Apple,
+    /// The same for apps that Xcode or `uxide run` has put on a device:
+    /// `api.sandbox.push.apple.com`. The other one does not know their tokens.
+    AppleSandbox,
+    /// Firebase Cloud Messaging, on Android.
+    Firebase,
+    /// The Web Push service of the browser, whose address is in the token.
+    Web,
+}
+
+impl PushService {
+    const NAMES: [(PushService, &str); 4] = [
+        (PushService::Apple, "apns"),
+        (PushService::AppleSandbox, "apns-sandbox"),
+        (PushService::Firebase, "fcm"),
+        (PushService::Web, "web"),
+    ];
+
+    /// How it is written for a server: `apns`, `apns-sandbox`, `fcm` or `web`.
+    pub fn name(self) -> &'static str {
+        Self::NAMES.iter().find(|(service, _)| *service == self).map_or("", |(_, name)| name)
+    }
+}
+
+/// The address of this app on this device; see [`Notifications::register`].
+///
+/// As JSON it is `{"service": "fcm", "token": "…"}`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct PushToken {
+    pub service: PushService,
+    /// As the service itself writes it: hexadecimal digits from Apple, the id of
+    /// the installation from Firebase, and from a browser its subscription, which
+    /// is JSON with `endpoint` and `keys`.
+    pub token: String,
+}
+
+impl PushToken {
+    pub fn new(service: PushService, token: impl Into<String>) -> Self {
+        PushToken { service, token: token.into() }
+    }
+}
+
+impl Serialize for PushToken {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        json!({ "service": self.service.name(), "token": self.token }).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for PushToken {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        let service = PushService::NAMES.iter().find(|(_, name)| value["service"] == **name);
+        let (service, _) = service.ok_or_else(|| D::Error::custom("a push token without a known `service`"))?;
+        let token = value["token"].as_str().ok_or_else(|| D::Error::custom("a push token without `token`"))?;
+        Ok(PushToken::new(*service, token))
+    }
+}
+
+/// What a server has sent; see [`Notifications::on_message`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PushMessage {
+    pub title: String,
+    pub text: String,
+    /// Where a tap opens the app, such as `/orders/7`.
+    pub link: Option<String>,
+    /// What else the server has put beside `link`. All of it is text, since
+    /// Firebase sends nothing else; a number that Apple has passed on is written
+    /// as one.
+    pub data: BTreeMap<String, String>,
+}
+
+impl Serialize for PushMessage {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let PushMessage { title, text, link, data } = self;
+        json!({ "title": title, "text": text, "link": link, "data": data }).serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for PushMessage {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = Value::deserialize(deserializer)?;
+        let text = |name: &str| value[name].as_str().unwrap_or_default().to_string();
+        let written = |value: &Value| value.as_str().map_or_else(|| value.to_string(), str::to_string);
+        let data = value["data"].as_object().into_iter().flatten();
+        Ok(PushMessage {
+            title: text("title"),
+            text: text("text"),
+            link: Some(text("link")).filter(|link| !link.is_empty()),
+            data: data.map(|(name, value)| (name.clone(), written(value))).collect(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::headless::Headless;
+    use crate::prelude::*;
+
+    #[test]
+    fn a_token_reaches_whoever_asked_and_whoever_listens() {
+        let (seen, answer) = (signal(Vec::new()), signal(None));
+        let app = Headless::mount(move || {
+            Notifications::on_token(move |token| seen.update(|seen: &mut Vec<_>| seen.push(token.token)));
+            ux! { Button { on_click: move || Notifications::register().then(move |token| answer.set(Some(token))), "Tell me" } }
+        });
+        app.click("Tell me");
+        assert_eq!(app.native_calls(), ["Push.tokens({})", "Push.register({})"]);
+        app.reply_native("Push.register", PushToken::new(PushService::AppleSandbox, "ab12"));
+        assert_eq!(answer.get(), Some(Ok(PushToken::new(PushService::AppleSandbox, "ab12"))));
+        for token in ["ab12", "cd34"] {
+            app.reply_native("Push.tokens", PushToken::new(PushService::AppleSandbox, token));
+        }
+        assert_eq!(seen.get(), ["ab12", "cd34"]);
+    }
+
+    #[test]
+    fn a_refusal_is_an_error_to_show() {
+        let answer = signal(String::new());
+        let app = Headless::mount(move || {
+            Notifications::register().then(move |token| answer.set(token.unwrap_err()));
+            ""
+        });
+        app.fail_native("Push.register", "the user does not allow notifications");
+        assert_eq!(answer.get(), "the user does not allow notifications");
+        assert!(app.errors().is_empty());
+    }
+
+    #[test]
+    fn a_message_is_shown_unless_a_screen_wants_it_quiet() {
+        let quiet = signal(false);
+        let app = Headless::mount(move || {
+            Notifications::on_message(|_| true);
+            ux! {
+                if quiet.get() {
+                    Quiet {}
+                }
+            }
+        });
+        let message = PushMessage { title: "Your order".into(), ..PushMessage::default() };
+        assert!(app.receive_push(&message));
+        quiet.set(true);
+        assert!(!app.receive_push(&message));
+        quiet.set(false);
+        assert!(app.receive_push(&message));
+    }
+
+    #[component]
+    fn Quiet() -> impl IntoView {
+        Notifications::on_message(|_| false);
+        ux! { Text { "Chat" } }
+    }
+
+    #[test]
+    fn a_token_and_a_message_are_read_as_they_were_written() {
+        for (service, name) in PushService::NAMES {
+            let token = PushToken::new(service, "abc");
+            let text = serde_json::to_string(&token).unwrap();
+            assert_eq!(text, format!(r#"{{"service":"{name}","token":"abc"}}"#));
+            assert_eq!(serde_json::from_str::<PushToken>(&text).unwrap(), token);
+        }
+        assert!(serde_json::from_str::<PushToken>(r#"{"service":"pigeon","token":"abc"}"#).is_err());
+        let message: PushMessage =
+            serde_json::from_str(r#"{"title":"Hi","link":"","data":{"count":3,"kind":"order"}}"#).unwrap();
+        assert_eq!((message.title.as_str(), message.text.as_str(), message.link.as_deref()), ("Hi", "", None));
+        assert_eq!((message.data["count"].as_str(), message.data["kind"].as_str()), ("3", "order"));
+        assert_eq!(serde_json::from_str::<PushMessage>(&serde_json::to_string(&message).unwrap()).unwrap(), message);
+    }
 }

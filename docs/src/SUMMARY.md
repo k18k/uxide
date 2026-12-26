@@ -36,6 +36,7 @@
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
 - [Photos, files, secrets, notifications](guide/files.md)
+- [Messages from a server](guide/push.md)
 - [Signing in](guide/sign-in.md)
 - [Permissions, Face ID and fingerprints](guide/permissions.md)
 - [Films, sounds, recordings and codes](guide/media.md)

@@ -39,6 +39,7 @@ min_sdk = 26
 permissions = ["android.permission.CAMERA"]
 dependencies = ["androidx.camera:camera-core:1.4.0"]
 internet = true
+google_services = "google-services.json" # for messages from a server
 manifest = '<meta-data android:name="com.example.key" android:value="…" />'
 
 [web]
@@ -47,6 +48,7 @@ theme_color = "#ffffff"
 lang = "en"
 base = "/"
 max_width = 640
+push_key = "BEl62iUYg…"        # for messages from a server
 head = '<meta name="description" content="…">'
 ```
 
@@ -136,6 +138,7 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `dependencies` | none | Extra Gradle dependencies |
 | `internet` | `true` | `false` leaves out the permission for the network, so an app that works offline can prove it |
 | `[android.signing]` | | `keystore`, a file, and `alias`: the key for [releases](../guide/ship.md#android). The passwords come from the environment. |
+| `google_services` | none | The `google-services.json` of your Firebase project, for [messages from a server](../guide/push.md#android) |
 | `manifest` | none | XML for `<application>` in the manifest, such as a `<provider>` or a `<service>` |
 
 ## [web]
@@ -147,6 +150,7 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `lang` | the first of `languages`, or `en` | The page's language |
 | `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
+| `push_key` | none | The public key (VAPID) of the server that sends [messages](../guide/push.md#web) |
 | `head` | | Extra HTML for `<head>` |
 | `splash` | | A file with HTML to show [while the app loads](../guide/splash.md#on-the-web), instead of the picture from `[splash]` |
 

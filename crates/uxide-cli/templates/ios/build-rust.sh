@@ -37,15 +37,16 @@ for source in "$SRCROOT"/Modules/*.swift; do
   target="$SRCROOT/App/Modules/$name"
   names=$(sed -n '1s|^// For: ||p' "$source" | tr ' ' '|')
   code=$linked
-  # One that is built on a Swift package is looked for in every build, so that
-  # nobody waits for a download the app does not need. Its functions are generic
-  # or `#[inline]`: the static library has them only if the app calls them.
+  # One that is built on a Swift package or needs an entitlement is looked for in
+  # every build: nobody waits for a download, or needs a permission from Apple,
+  # for what the app does not use. Its functions are generic or `#[inline]`: the
+  # static library has them only if the app calls them.
   case " {{packaged_modules}} " in *" $name "*) code=${linked:-"$static"} ;; esac
   if [ -z "$code" ] || LC_ALL=C grep -Eaq "$names" "$code"; then
     cmp -s "$source" "$target" || cp "$source" "$target"
     case " {{packaged_modules}} " in *" $name "*)
       case "${UXIDE_ADDS_PACKAGES:-} {{linked_modules}} " in YES*|*" $name "*) ;; *)
-        echo "error: the app uses $name now, which needs a Swift package. Close the project and run \`uxide open ios\` again." >&2
+        echo "error: the app uses $name now, which changes the project. Close the project and run \`uxide open ios\` again." >&2
         exit 1 ;;
       esac ;;
     esac

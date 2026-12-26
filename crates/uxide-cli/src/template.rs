@@ -108,6 +108,8 @@ pub mod modules {
         pub ios: Vec<Source>,
         pub android: Vec<Source>,
         pub web: Vec<Source>,
+        /// Service workers, which a browser wants in files of their own.
+        pub web_workers: Vec<Source>,
         /// The module that a file belongs to.
         pub folder_of: BTreeMap<String, String>,
         /// The files for the resources of an Android app.
@@ -120,6 +122,8 @@ pub mod modules {
         pub ios_packages: Vec<(String, Vec<SwiftPackage>)>,
         /// Libraries of the system that are linked before those packages.
         pub ios_libraries: Vec<(String, Vec<String>)>,
+        /// What a file may use of the system only if the app is signed with it.
+        pub ios_entitlements: Vec<(String, BTreeMap<String, toml::Value>)>,
         /// The permissions a file needs by itself.
         pub android_permissions: Vec<(String, Vec<String>)>,
         /// What a file adds to the manifest, inside `<application>`.
@@ -149,6 +153,7 @@ pub mod modules {
         privacy: BTreeMap<String, Vec<Reason>>,
         packages: BTreeMap<String, Vec<SwiftPackage>>,
         libraries: BTreeMap<String, Vec<String>>,
+        entitlements: BTreeMap<String, BTreeMap<String, toml::Value>>,
     }
 
     #[derive(Default, Deserialize)]
@@ -166,6 +171,9 @@ pub mod modules {
         files: BTreeMap<String, Vec<String>>,
     }
 
+    /// How the name of a service worker ends.
+    const WORKER: &str = ".worker.js";
+
     static LOADED: OnceLock<Modules> = OnceLock::new();
 
     /// Reads the modules of the package `uxide` in this folder. Once is enough.
@@ -180,6 +188,15 @@ pub mod modules {
         LOADED.get_or_init(Modules::default)
     }
 
+    impl Modules {
+        /// Whether a Swift file changes the Xcode project, so that it is in one only
+        /// if the app is seen to call it, in a debug build too.
+        pub fn changes_project(&self, file: &str) -> bool {
+            self.ios_packages.iter().any(|(own, _)| own == file)
+                || self.ios_entitlements.iter().any(|(own, _)| own == file)
+        }
+    }
+
     fn read(folder: &Path) -> Result<Modules, String> {
         let mut all = Modules::default();
         for module in files(folder)? {
@@ -190,18 +207,22 @@ pub mod modules {
                 Needs::default()
             };
             for (platform, extension, sources) in [
-                ("ios", "swift", &mut all.ios),
-                ("android", "kt", &mut all.android),
-                ("android", "xml", &mut all.drawables),
-                ("web", "js", &mut all.web),
+                ("ios", ".swift", &mut all.ios),
+                ("android", ".kt", &mut all.android),
+                ("android", ".xml", &mut all.drawables),
+                ("web", WORKER, &mut all.web_workers),
+                ("web", ".js", &mut all.web),
             ] {
                 let own = module.join(platform);
                 if !module.join("mod.rs").is_file() || !own.is_dir() {
                     continue;
                 }
-                for file in files(&own)?.into_iter().filter(|file| file.extension().is_some_and(|own| own == extension))
-                {
+                for file in files(&own)? {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    let is_worker = name.ends_with(WORKER);
+                    if !name.ends_with(extension) || is_worker != (extension == WORKER) {
+                        continue;
+                    }
                     if platform == "web" && needs.web.files.values().flatten().any(|own| *own == name) {
                         continue;
                     }
@@ -218,12 +239,13 @@ pub mod modules {
             all.ios_privacy.extend(needs.ios.privacy);
             all.ios_packages.extend(needs.ios.packages);
             all.ios_libraries.extend(needs.ios.libraries);
+            all.ios_entitlements.extend(needs.ios.entitlements);
             all.android_permissions.extend(needs.android.permissions);
             all.android_manifest.extend(needs.android.manifest);
             all.android_dependencies.extend(needs.android.dependencies);
             all.asked_on_android.extend(needs.android.asked);
         }
-        for sources in [&mut all.ios, &mut all.android, &mut all.web] {
+        for sources in [&mut all.ios, &mut all.android, &mut all.web, &mut all.web_workers] {
             sources.sort();
         }
         Ok(all)
@@ -313,9 +335,28 @@ pub mod modules {
         }
 
         #[test]
+        fn an_app_that_plans_notifications_has_nothing_for_those_of_a_server() {
+            let own = own();
+            let names = |all: &[Source], code: &str| {
+                let used = used(all, &[code.as_bytes().to_vec()]);
+                used.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>()
+            };
+            assert_eq!(names(&own.android, "dev.uxide.Notifications"), ["Notifications.kt", "Shown.kt"]);
+            assert_eq!(names(&own.android, "dev.uxide.Push"), ["Push.kt", "Shown.kt"]);
+            assert_eq!(
+                names(&own.ios, "UxideNotifications"),
+                ["UxideNotificationCenter.swift", "UxideNotifications.swift"]
+            );
+            assert_eq!(names(&own.ios, "UxidePush"), ["UxideNotificationCenter.swift", "UxidePush.swift"]);
+            assert_eq!(names(&own.web, "UxidePush"), ["push.js"]);
+            assert_eq!(names(&own.web_workers, "UxidePush"), ["uxide-push.worker.js"]);
+            assert!(own.changes_project("UxidePush.swift") && !own.changes_project("UxideNotifications.swift"));
+        }
+
+        #[test]
         fn every_file_says_who_needs_it() {
-            let Modules { ios, android, web, .. } = own();
-            for source in ios.iter().chain(&android).chain(&web) {
+            let Modules { ios, android, web, web_workers, .. } = own();
+            for source in ios.iter().chain(&android).chain(&web).chain(&web_workers) {
                 assert!(source.1.starts_with("// For: ") && needed_by(source).count() > 0, "{}", source.0);
             }
         }
@@ -362,8 +403,9 @@ pub mod modules {
             assert!(own.android_manifest.iter().all(|(file, _)| has(&own.android, file)));
             assert!(own.ios_packages.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.ios_libraries.iter().all(|(file, _)| has(&own.ios, file)));
+            assert!(own.ios_entitlements.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_dependencies.iter().all(|(file, _)| has(&own.android, file)));
-            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 5, 7));
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 6, 7));
         }
     }
 }

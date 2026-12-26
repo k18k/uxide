@@ -669,6 +669,25 @@ impl Headless {
         self.reply_native("SignIn.open", answer)
     }
 
+    /// A message that a server has sent arrives while the app is in front. Returns
+    /// whether the system shows it: that is up to
+    /// [`Notifications::on_message`](crate::Notifications::on_message). A tap on it
+    /// is [`open_link`](Self::open_link) with its link.
+    pub fn receive_push(&self, message: &crate::notifications::PushMessage) -> bool {
+        let quiet = || self.state.native_log.borrow().iter().filter(|call| *call == "Push.quiet({})").count();
+        let before = quiet();
+        let listening: Vec<_> = {
+            let open = self.state.native.borrow();
+            let listening = open.iter().filter(|(_, call)| (call.module, call.function) == ("Push", "messages"));
+            listening.map(|(_, call)| call.reply.clone()).collect()
+        };
+        let message = serde_json::json!({ "Ok": message }).to_string();
+        for reply in listening {
+            self.fire(|| reply(&message));
+        }
+        quiet() == before
+    }
+
     /// Lets the oldest open call of a function fail with `message`.
     pub fn fail_native(&self, function: &str, message: &str) -> bool {
         self.finish_native(function, &serde_json::json!({ "Err": message }))

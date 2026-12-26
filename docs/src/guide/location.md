@@ -119,4 +119,4 @@ NSCameraUsageDescription = "Shows you to your friends in a call."
 NSMicrophoneUsageDescription = "Lets your friends hear you."
 ```
 
-What it does not do: ring while the app is closed (that needs push notifications), show calls in the phone's own list, connect more than two people, or go on in the background.
+What it does not do: ring while the app is closed (a [message from a server](push.md) can only show a notification), show calls in the phone's own list, connect more than two people, or go on in the background.

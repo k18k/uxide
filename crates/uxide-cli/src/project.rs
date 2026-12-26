@@ -242,6 +242,8 @@ pub struct Android {
     pub manifest: String,
     /// The key that signs a release.
     pub signing: Option<Signing>,
+    /// The `google-services.json` of a Firebase project, for messages of a server.
+    pub google_services: Option<PathBuf>,
 }
 
 /// `[android.signing]` in `uxide.toml`. The passwords stay out of the file.
@@ -275,6 +277,8 @@ pub struct Web {
     pub head: Option<String>,
     /// A file with HTML to show while the app loads, instead of `[splash]`.
     pub splash: Option<PathBuf>,
+    /// The public key of the server that sends messages (VAPID), in base64url.
+    pub push_key: Option<String>,
 }
 
 fn default_version() -> String {
@@ -320,6 +324,7 @@ impl Default for Android {
             internet: true,
             manifest: String::new(),
             signing: None,
+            google_services: None,
         }
     }
 }
@@ -812,6 +817,15 @@ impl Config {
         {
             return Err(format!("uxide.toml: `web.base = \"{base}\"` must start and end with `/`, like `/app/`"));
         }
+        if let Some(key) = &self.web.push_key {
+            // A point on the curve P-256: 65 bytes, of which the first is a 4.
+            let is_plain = key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !(is_plain && key.len() == 87 && key.starts_with('B')) {
+                return Err("uxide.toml: `web.push_key` is not a public key for Web Push (VAPID). It has 87 letters, \
+                            digits, `-` and `_`, and starts with a `B`. The private one belongs only on your server."
+                    .to_string());
+            }
+        }
         for package in &self.ios.packages {
             let name = package.url.as_deref().unwrap_or("a Swift package");
             let versions = [&package.version, &package.exact, &package.branch, &package.revision];
@@ -959,6 +973,13 @@ id = "com.example.shop.beta"
         let own = ["com.example:moves:2.0.0".to_string()];
         let wanted = ["com.example:moves:1.0.0@aar".to_string(), "com.example:moves-core:1.0.0".to_string()];
         assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
+    }
+
+    #[test]
+    fn only_a_public_key_is_taken_for_messages() {
+        let with = |key: &str| Config::read(&format!("{SOURCE}\n[web]\npush_key = \"{key}\""), None);
+        assert!(with(&format!("B{}", "a-_9".repeat(22).split_at(86).0)).is_ok());
+        assert!(with(&"a".repeat(43)).unwrap_err().contains("belongs only on your server"));
     }
 
     #[test]

@@ -116,7 +116,13 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
     }
+    let packaged = packaged(&folder);
     let mut entitlements = config.ios.entitlements.clone();
+    for (_, wanted) in modules::all().ios_entitlements.iter().filter(|(file, _)| packaged.contains(&file.as_str())) {
+        for (key, value) in wanted {
+            entitlements.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+    }
     if !config.app.domains.is_empty() && config.ios.team.is_some() {
         // Apple checks this right when signing, so it needs a team.
         let domains: Vec<String> = config.app.domains.iter().map(|domain| format!("applinks:{domain}")).collect();
@@ -207,15 +213,15 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("release_settings", settings);
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
-    let packaged = packaged(&folder);
     let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
     values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some()));
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
     values.insert("ios_libraries", of_system);
-    let with_packages: Vec<_> = modules::all().ios_packages.iter().map(|(file, _)| file.as_str()).collect();
-    values.insert("packaged_modules", with_packages.join(" "));
+    let sources = modules::all().ios.iter().map(|(file, _)| file.as_str());
+    let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file)).collect();
+    values.insert("packaged_modules", that_wait.join(" "));
     values.insert("linked_modules", packaged.join(" "));
     project.copy_assets(&folder.join("assets"))?;
     if let Ok(lock) = std::fs::read(project.dir.join(PACKAGE_LOCK)) {
@@ -229,8 +235,8 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         // `build-rust.sh` decides during a build which of them are needed.
         let compiled = folder.join("App/Modules").join(name);
         if !compiled.is_file() {
-            // One that is built on a package waits until the app is seen to call it.
-            let waits = with_packages.contains(&name.as_str());
+            // One that changes the project waits until the app is seen to call it.
+            let waits = that_wait.contains(&name.as_str());
             write_if_changed(&compiled, if waits { NOT_USED } else { contents }.as_bytes())?;
         }
     }
@@ -257,11 +263,11 @@ fn is_used((name, contents): &modules::Source, folder: &Path) -> bool {
     std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
 }
 
-/// The modules in the app that are built on Swift packages of others.
+/// The modules in the app that change the project: they are built on Swift
+/// packages of others, or need an entitlement.
 fn packaged(folder: &Path) -> Vec<&'static str> {
-    let modules::Modules { ios, ios_packages, .. } = modules::all();
-    let used = ios.iter().filter(|source| is_used(source, folder)).map(|(name, _)| name.as_str());
-    used.filter(|name| ios_packages.iter().any(|(file, _)| file == name)).collect()
+    let used = modules::all().ios.iter().filter(|source| is_used(source, folder)).map(|(name, _)| name.as_str());
+    used.filter(|name| modules::all().changes_project(name)).collect()
 }
 
 /// Why these modules use parts of the system that Apple wants a reason for.
@@ -276,7 +282,8 @@ pub fn derived(project: &Project) -> PathBuf {
 
 /// Compiles the Rust code before Xcode does, with the same script: here cargo
 /// shows what it is doing, and an error is not lost between Xcode's messages.
-/// The compiled code then tells which Swift packages belong into the project.
+/// The compiled code then tells which Swift packages and entitlements belong into
+/// the project.
 fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
     let before = packaged(folder);
     let compiled = succeeds(

@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::elf;
+use crate::firebase;
 use crate::icons;
 use crate::project::{INSPECT, Orientation, Platform, Project, with_dependencies};
 use crate::splash;
@@ -246,8 +247,9 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     // The only one so far is the icon of notifications.
     for (name, contents) in &modules::all().drawables {
         let file = folder.join("app/src/main/res/drawable").join(name);
-        if is_used("Notifications.kt") { write_if_changed(&file, contents.as_bytes())? } else { remove(&file)? }
+        if is_used("Shown.kt") { write_if_changed(&file, contents.as_bytes())? } else { remove(&file)? }
     }
+    firebase::write(project, &folder, is_used(firebase::MODULE))?;
     write_if_changed(
         &folder.join("local.properties"),
         format!("sdk.dir={}\n", sdk.display().to_string().replace('\\', "\\\\")).as_bytes(),
