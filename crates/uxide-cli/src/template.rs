@@ -308,6 +308,8 @@ pub mod modules {
             assert_eq!(names("dev.uxide.Camera"), ["Camera.kt", "Photos.kt", "Picking.kt"]);
             assert_eq!(names("dev.uxide.Files"), ["Files.kt", "Picking.kt"]);
             assert_eq!(names("dev.uxide.Scanner"), ["Codes.kt", "Scanner.kt"]);
+            // A film without controls has no small window.
+            assert_eq!(names("dev.uxide.Players"), ["Players.kt"]);
         }
 
         #[test]
@@ -361,7 +363,7 @@ pub mod modules {
             assert!(own.ios_packages.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.ios_libraries.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_dependencies.iter().all(|(file, _)| has(&own.android, file)));
-            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 4, 7));
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 5, 7));
         }
     }
 }

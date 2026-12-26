@@ -92,7 +92,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [~] Keeping the screen on, locking the orientation of a screen, asking for a review. The last one on iOS only: Android's window for it needs a library of Google.
-- [~] Films and sounds, also with the screen off, and recording from the microphone. No picture in picture on Android, no buttons for the next title on the lock screen.
+- [~] Films and sounds, also with the screen off, and recording from the microphone. Picture in picture, and buttons for the next title on the lock screen. No picture on the lock screen.
 - [x] Lottie animations, in JSON and as `.lottie`, with the libraries of Airbnb. Not tried on a phone yet.
 - [~] Scanning QR codes and barcodes on iOS, Android and in browsers based on Chromium. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file

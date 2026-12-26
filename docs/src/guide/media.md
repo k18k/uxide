@@ -18,13 +18,23 @@ fn Trailer() -> impl IntoView {
 |---|---|
 | `source` | An address, one from [`asset`](web-view.md), or the `url` of a [`PickedFile`](files.md) |
 | `player` | A [player](#a-player) of your own, instead of a `source` |
-| `controls` | Buttons to play, to move through the film and to fill the screen. Those of the system on iOS and in browsers, with picture in picture; plain ones of Uxide on Android, with names in English for screen readers. |
+| `controls` | Buttons to play, to move through the film, to fill the screen and for [picture in picture](#picture-in-picture). Those of the system on iOS and in browsers; plain ones of Uxide on Android, with names in English for screen readers. |
 | `autoplay`, `muted`, `repeat` | A browser starts a film by itself only if it is `muted` |
 | `cover` | Fills the space and loses the edges, instead of bars beside the picture |
 
 It fills the space it gets, so give it a `height` or `grow`. For round corners put it into a `View` with `corner_radius`. While a film plays, the screen stays on.
 
 Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts (HLS, `.m3u8`) works on iOS and Android, and in some browsers. Your server has to give out parts of a file (`Accept-Ranges`), as nearly all do: without that Safari plays nothing.
+
+### Picture in picture
+
+With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there.
+
+- Making the window large again brings the user back to your app, where the film goes on. So does a tap on the sign on Android.
+- Closing the window stops the film.
+- iOS offers it only to apps with `UIBackgroundModes = ["audio"]` under `[ios.info]` in `uxide.toml`.
+- On Android the small window has buttons to pause and to skip 15 seconds. The button is not there on devices without such windows, or if the user has forbidden them to your app. Only apps with `controls` or `full_screen()` contain the code and the entry in the manifest.
+- In browsers it is up to the browser: Chromium and Safari have it, and Firefox has a button of its own.
 
 ## A player
 
@@ -85,7 +95,35 @@ iOS needs an entry in `uxide.toml`:
 UIBackgroundModes = ["audio"]
 ```
 
-On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There are no buttons for the next and the previous title yet, and no picture.
+On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There is no picture yet.
+
+`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function:
+
+```rust
+use uxide::prelude::*;
+
+const SONGS: [&str; 3] = ["Morning", "Noon", "Evening"];
+
+#[component]
+fn Album() -> impl IntoView {
+    let (now, song) = (signal(0), player("https://example.com/Morning.mp3"));
+    let play = move |number: usize| {
+        now.set(number);
+        song.load(format!("https://example.com/{}.mp3", SONGS[number]));
+        song.keep_playing(SONGS[number], "Ada");
+        song.play();
+    };
+    song.on_next(move || play((now.get() + 1) % SONGS.len()));
+    song.on_previous(move || play((now.get() + SONGS.len() - 1) % SONGS.len()));
+    ux! { Button { on_click: move || play(now.get()), text: move || format!("Play {}", SONGS[now.get()]) } }
+}
+let app = uxide::headless::Headless::mount(Album);
+app.click("Play Morning");
+app.reply_native("NowPlaying.button", ()); // the first one: next
+assert_eq!(app.buttons(), ["Play Noon"]);
+```
+
+They stay when you `load` something else. An iPhone has room for one button on each side, so there `on_next` and `on_previous` take the places of those that skip 15 seconds.
 
 ## A short sound
 

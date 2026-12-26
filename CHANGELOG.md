@@ -15,6 +15,8 @@ New:
 - `Scanner` reads codes on Android too, with the library ZXing, whose license your app has to [mention](https://k18k.github.io/uxide/guide/media.html#scanning-codes). An `.or(…)` you wrote for Android still compiles. `Scanner::scan_only` looks for some kinds of codes only.
 - Android: `Permission::access` answers `Denied` also after the user has refused a module that asks by itself, such as `Scanner`. An app that uses the camera stays visible in Google Play for devices without one.
 - `Lottie` plays the animations that designers hand over, in JSON or as `.lottie`: once or again and again, faster or slower, or moved by the app with `progress`. The library for it is only in an app that uses the element.
+- Android: the controls of a `Video` have picture in picture, as on iOS and in browsers.
+- `on_next` and `on_previous` on a player show buttons for another title on the lock screen, in the notification and in browsers.
 
 Fixed:
 

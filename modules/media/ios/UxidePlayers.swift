@@ -20,6 +20,8 @@ final class UxidePlayback: NSObject {
     var isInPicture = false
     /// For the lock screen.
     var onChange: (() -> Void)?
+    /// What listens to the buttons there, `next` and `previous`.
+    var buttons: [String: [UxideCall]] = [:]
 
     init(_ url: URL, _ call: UxideCall) {
         self.call = call

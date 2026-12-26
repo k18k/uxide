@@ -35,6 +35,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -92,6 +93,9 @@ class Players {
     companion object {
         internal val all = HashMap<Long, Playback>()
 
+        /** Set by SmallWindow.kt, which not every app has. */
+        internal var smallWindows: SmallWindows? = null
+
         /** Shows the film over everything, until the user goes back. */
         internal fun fullScreen(context: Context, playback: Playback) {
             val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
@@ -110,6 +114,25 @@ class Players {
     }
 }
 
+/** Opens the small window over other apps: picture in picture. */
+internal interface SmallWindows {
+    /** Not every device can, and the user may have forbidden it. */
+    fun isAllowed(context: Context): Boolean
+
+    fun open(playback: Playback, from: View)
+}
+
+/** The small window that shows a film at the moment. */
+internal interface AwayWindow {
+    fun update()
+
+    /** Back to the app, where the film goes on. */
+    fun comeBack()
+
+    /** The film is gone. */
+    fun end()
+}
+
 private fun MediaPlayer.read(context: Context, url: String) {
     val asset = "file:///android_asset/"
     if (url.startsWith(asset)) {
@@ -121,7 +144,7 @@ private fun MediaPlayer.read(context: Context, url: String) {
 
 /** One film or sound that plays. */
 internal class Playback(private val call: Call) {
-    private val activity = call.activity
+    val activity = call.activity
     private val audio = activity.getSystemService(AudioManager::class.java)
     private val clock = Handler(Looper.getMainLooper())
     private val media = MediaPlayer()
@@ -140,6 +163,16 @@ internal class Playback(private val call: Call) {
 
     /** For the lock screen. */
     var onChange: (() -> Unit)? = null
+
+    /** What listens to the buttons there, `next` and `previous`. */
+    val buttons = HashMap<String, ArrayList<Call>>()
+
+    /** While the film is in the small window. */
+    var away: AwayWindow? = null
+        set(value) {
+            field = value
+            pictures.forEach { it.update() }
+        }
 
     /** The views that show it; the last one has the picture. */
     private val pictures = ArrayList<Picture>()
@@ -179,7 +212,7 @@ internal class Playback(private val call: Call) {
 
     private val leaving = object : Application.ActivityLifecycleCallbacks {
         override fun onActivityStopped(stopped: Activity) {
-            if (stopped === activity && !inBackground) pause()
+            if (stopped === activity && !inBackground && away == null) pause()
         }
 
         override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
@@ -187,7 +220,10 @@ internal class Playback(private val call: Call) {
         override fun onActivityResumed(activity: Activity) = Unit
         override fun onActivityPaused(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
-        override fun onActivityDestroyed(activity: Activity) = Unit
+        override fun onActivityDestroyed(destroyed: Activity) {
+            // The user has thrown the app out of the list of open ones.
+            if (destroyed === activity) away?.let { pause(); it.end() }
+        }
     }
 
     private val tick = object : Runnable {
@@ -296,6 +332,7 @@ internal class Playback(private val call: Call) {
         activity.application.unregisterActivityLifecycleCallbacks(leaving)
         activity.applicationContext.unregisterReceiver(unplugged)
         media.release()
+        away?.end()
         onChange?.invoke()
         onChange = null
     }
@@ -336,6 +373,7 @@ internal class Playback(private val call: Call) {
         last = now.toString()
         call.reply(now)
         pictures.forEach { it.update() }
+        away?.update()
         if (isOther) onChange?.invoke()
     }
 
@@ -383,10 +421,24 @@ internal class Picture(
         private set
     private var bar: Bar? = null
 
+    /** Whether this is the picture in the small window. */
+    var isSmall = false
+
+    /** What stands here while the film is in the small window. A tap brings it back. */
+    private val instead = ImageView(context).apply {
+        setBackgroundColor(Color.BLACK)
+        scaleType = ImageView.ScaleType.CENTER
+        setImageDrawable(Sign(context, Sign.AWAY))
+        contentDescription = "Picture in picture"
+        visibility = GONE
+        setOnClickListener { playback.away?.comeBack() }
+    }
+
     init {
         setBackgroundColor(if (cover) Color.TRANSPARENT else Color.BLACK)
         texture.surfaceTextureListener = this
         addView(texture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(instead, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         if (controls) {
             val bar = Bar(context, playback, close)
             this.bar = bar
@@ -397,6 +449,7 @@ internal class Picture(
 
     fun update() {
         keepScreenOn = playback.isPlaying && playback.width > 0
+        instead.visibility = if (playback.away != null && !isSmall) VISIBLE else GONE
         bar?.update()
     }
 
@@ -439,6 +492,14 @@ private class Bar(context: Context, private val playback: Playback, private val 
     private val play = button("Play", Sign.PLAY) { if (playback.isPlaying) playback.pause() else playback.play() }
     private val place = SeekBar(context)
     private val time = TextView(context)
+    private val small = button("Picture in picture", Sign.AWAY) {
+        val away = playback.away
+        if (away != null) away.comeBack() else {
+            Players.smallWindows?.open(playback, parent as View)
+            close?.invoke()
+        }
+    }
+    private val canBeSmall = Players.smallWindows?.isAllowed(context) == true
     private var isMoving = false
     private val leave = Runnable { if (playback.isPlaying) visibility = View.INVISIBLE }
 
@@ -453,6 +514,7 @@ private class Bar(context: Context, private val playback: Playback, private val 
         time.setTextColor(Color.WHITE)
         time.textSize = 13f
         addView(time)
+        addView(small)
         addView(button(if (close == null) "Full screen" else "Close", if (close == null) Sign.FULL else Sign.SMALL) {
             close?.invoke() ?: Players.fullScreen(context, playback)
         })
@@ -496,6 +558,8 @@ private class Bar(context: Context, private val playback: Playback, private val 
             play.contentDescription = if (isPlaying) "Pause" else "Play"
             stay()
         }
+        // A sound has nothing to show there.
+        small.visibility = if (canBeSmall && playback.width > 0) View.VISIBLE else View.GONE
         val duration = playback.duration
         place.isEnabled = duration != null
         if (!isMoving) place.progress = if (duration == null) 0 else (playback.position / duration * 1000).toInt()
@@ -536,6 +600,13 @@ private class Sign(context: Context, private val kind: Int) : Drawable() {
                 canvas.drawRect(7f, 5f, 10.5f, 19f, paint)
                 canvas.drawRect(13.5f, 5f, 17f, 19f, paint)
             }
+            AWAY -> {
+                canvas.drawRect(12f, 12f, 19f, 17f, paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f
+                canvas.drawRect(3f, 5f, 21f, 19f, paint)
+                paint.style = Paint.Style.FILL
+            }
             else -> {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f
@@ -566,5 +637,6 @@ private class Sign(context: Context, private val kind: Int) : Drawable() {
         const val PAUSE = 1
         const val FULL = 2
         const val SMALL = 3
+        const val AWAY = 4
     }
 }

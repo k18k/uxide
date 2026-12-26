@@ -46,6 +46,23 @@ trait Players {
 #[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying")]
 trait NowPlaying {
     fn show(id: u64, title: String, artist: String);
+    /// Shows the button `next` or `previous`, and reports each press.
+    fn button(id: u64, name: String) -> Events<()>;
+}
+
+/// Picture in picture. iOS and browsers have it in their own controls.
+#[cfg(target_os = "android")]
+#[native_module(android = "dev.uxide.SmallWindow")]
+trait SmallWindow {
+    /// Puts its button into the controls that are made from now on.
+    fn offer();
+}
+
+/// Only what shows controls calls this, so that an app without them has neither
+/// the code nor the entry in the manifest.
+fn offer_small_window() {
+    #[cfg(target_os = "android")]
+    SmallWindow::offer().run();
 }
 
 /// What a [`Player`] is doing.
@@ -72,11 +89,13 @@ struct Settings {
     /// Tells the lock screen again. Only here is `NowPlaying` named, so that an app
     /// without [`Player::keep_playing`] does not contain it.
     keep_playing: Option<Handler>,
+    /// Each asks for a button on the lock screen again.
+    buttons: Vec<Handler>,
 }
 
 thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
-    /// What stops each of them.
+    /// What stops each of them, and what listens to its buttons.
     static OPEN: RefCell<Vec<(u64, Cancel)>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -129,7 +148,7 @@ impl Player {
         let player = *self;
         let cancel = Players::open(self.id, source.into()).listen(move |event| player.hear(&event));
         OPEN.with_borrow_mut(|open| open.push((self.id, cancel)));
-        let Settings { volume, speed, repeat, keep_playing } = self.settings.get_untracked();
+        let Settings { volume, speed, repeat, keep_playing, buttons } = self.settings.get_untracked();
         let numbers =
             [("volume", volume), ("rate", speed), ("repeat", repeat.map(|repeat| f64::from(u8::from(repeat))))];
         for (what, value) in numbers {
@@ -137,22 +156,19 @@ impl Player {
                 self.act(what, value);
             }
         }
-        if let Some(run) = keep_playing {
-            run();
-        }
+        // The buttons first: then the lock screen has them from the start.
+        buttons.iter().chain(&keep_playing).for_each(|run| run());
         self.source.update(|count| *count += 1);
     }
 
     fn close(&self) {
         // The app may be closing, and its lists be gone.
         let closed = OPEN.try_with(|open| {
-            let mut open = open.borrow_mut();
-            let position = open.iter().position(|(id, _)| *id == self.id)?;
-            Some(open.remove(position).1)
+            let (own, others) = open.take().into_iter().partition::<Vec<_>, _>(|(id, _)| *id == self.id);
+            open.replace(others);
+            own
         });
-        if let Ok(Some(cancel)) = closed {
-            cancel();
-        }
+        closed.into_iter().flatten().for_each(|(_, cancel)| cancel());
     }
 
     fn hear(&self, event: &Value) {
@@ -231,6 +247,7 @@ impl Player {
 
     /// Shows the film on the whole screen, with controls, until the user closes it.
     pub fn full_screen(&self) {
+        offer_small_window();
         self.act("full", 0.0);
     }
 
@@ -273,6 +290,59 @@ impl Player {
         let show: Handler = Rc::new(move || NowPlaying::show(id, title.clone(), artist.clone()).run());
         self.settings.update(|own| own.keep_playing = Some(show.clone()));
         show();
+    }
+
+    /// Shows a button for the next title beside what [`Player::keep_playing`] shows,
+    /// and runs when the user presses it, there or on their headphones. On an iPhone
+    /// it takes the place of the button that skips 15 seconds.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// const SONGS: [&str; 2] = ["Morning", "Evening"];
+    ///
+    /// #[component]
+    /// fn Album() -> impl IntoView {
+    ///     let (now, song) = (signal(0), player("https://example.com/Morning.mp3"));
+    ///     let play = move |number: usize| {
+    ///         now.set(number);
+    ///         song.load(format!("https://example.com/{}.mp3", SONGS[number]));
+    ///         song.keep_playing(SONGS[number], "Ada");
+    ///         song.play();
+    ///     };
+    ///     song.on_next(move || play((now.get() + 1) % SONGS.len()));
+    ///     song.on_previous(move || play((now.get() + SONGS.len() - 1) % SONGS.len()));
+    ///     song.on_end(move || play((now.get() + 1) % SONGS.len()));
+    ///     ux! {
+    ///         View {
+    ///             Text { text: move || SONGS[now.get()] }
+    ///             Button { on_click: move || play(now.get()), "Play" }
+    ///         }
+    ///     }
+    /// }
+    /// # let app = uxide::headless::Headless::mount(Album);
+    /// # app.click("Play");
+    /// # app.reply_native("NowPlaying.button", serde_json::json!(null));
+    /// # assert_eq!(app.errors(), Vec::<String>::new());
+    /// ```
+    pub fn on_next(&self, run: impl Fn() + 'static) {
+        self.on_button("next", run);
+    }
+
+    /// Shows a button for the title before this one: see [`Player::on_next`].
+    pub fn on_previous(&self, run: impl Fn() + 'static) {
+        self.on_button("previous", run);
+    }
+
+    fn on_button(&self, name: &'static str, run: impl Fn() + 'static) {
+        let (id, run) = (self.id, Rc::new(Context::bind(run)));
+        let listen: Handler = Rc::new(move || {
+            let run = run.clone();
+            let cancel = NowPlaying::button(id, name).listen(move |()| run());
+            OPEN.with_borrow_mut(|open| open.push((id, cancel)));
+        });
+        self.settings.update(|own| own.buttons.push(listen.clone()));
+        listen();
     }
 }
 
@@ -358,10 +428,13 @@ impl Video {
         self
     }
 
-    /// Whether to show buttons to play, to move through the film and to fill the
-    /// screen. On iOS and in browsers they are those of the system, with picture in
-    /// picture.
+    /// Whether to show buttons to play, to move through the film, to fill the screen,
+    /// and for picture in picture: a small window over other apps. On iOS and in
+    /// browsers they are those of the system.
     pub fn controls(mut self, controls: bool) -> Self {
+        if controls {
+            offer_small_window();
+        }
         self.controls = controls;
         self
     }
@@ -438,6 +511,34 @@ mod tests {
         // The same calls again, for the other address.
         let expected: Vec<_> = before.iter().map(|call| call.replace("a.mp3", "b.mp3")).collect();
         assert_eq!(after, expected);
+    }
+
+    #[test]
+    fn a_button_on_the_lock_screen_plays_the_next_title_and_stays_for_the_one_after() {
+        let count = |app: &Headless, name: &str| app.native_calls().iter().filter(|call| call.contains(name)).count();
+        let app = Headless::mount(|| {
+            let (song, number) = (player("https://example.com/0.mp3"), signal(0));
+            let next = move || {
+                number.update(|number| *number += 1);
+                song.load(format!("https://example.com/{}.mp3", number.get()));
+                song.keep_playing(format!("Song {}", number.get()), "Ada");
+            };
+            ux! {
+                View {
+                    Button { on_click: move || song.on_next(next), "More songs" }
+                    Text { "{number}" }
+                }
+            }
+        });
+        assert_eq!(count(&app, "NowPlaying.button"), 0, "no button without a function for it");
+        app.click("More songs");
+        assert_eq!(app.native_calls().last().unwrap(), r#"NowPlaying.button({"id":1,"name":"next"})"#);
+        assert!(app.reply_native("NowPlaying.button", json!(null)));
+        assert!(app.reply_native("NowPlaying.button", json!(null)));
+        assert_eq!(app.texts(), ["2"]);
+        assert_eq!(count(&app, "Players.open"), 3);
+        assert_eq!(count(&app, "NowPlaying.button"), 3, "each source has its own");
+        assert_eq!(app.errors(), Vec::<String>::new());
     }
 
     #[test]
