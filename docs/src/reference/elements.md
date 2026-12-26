@@ -16,6 +16,7 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `offset_x`, `offset_y` | Points; the neighbours stay where they are | yes |
 | `scale`, `rotate` | 1 is the natural size; degrees | yes |
 | `flip` | Degrees around the line from top to bottom, like a card | yes |
+| `menu`, `context_menu` | `[MenuItem::new("Rename", \|\| …), …]`: a [menu](../guide/controls.md#menus) on a tap, or on a long press | yes |
 | `spin`, `pulse` | Milliseconds of one turn, or of fading and coming back, again and again; 0 stops | yes |
 | `animate` | Milliseconds a change of the look takes; see [motion](../guide/motion.md) | |
 | `appear`, `disappear` | `Appear::Fade`, `Rise`, `Grow` | |
@@ -92,6 +93,20 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | Property | Value |
 |---|---|
 | `value` | `Signal<bool>`, both ways |
+
+## Slider, Select, Segments, RadioGroup, Checkbox, ProgressBar
+
+[Forms, choices and menus](../guide/controls.md) shows them.
+
+| Element | Properties |
+|---|---|
+| `Slider` | `value` (`Signal<f64>`), `min`, `max`, `step`, `on_release: \|value: f64\| …`, `disabled` |
+| `Select` | `value` (a signal of any type), `options: [(value, "Text"), …]`, `placeholder`, `disabled` |
+| `Segments`, `RadioGroup` | `value`, `options`, `disabled` |
+| `Checkbox` | `value` (`Signal<bool>`), a string or `text`, `disabled` |
+| `ProgressBar` | `value` from 0 to 1; without it the end is unknown |
+
+`min`, `max`, `options`, `disabled`, `text` and the `value` of a `ProgressBar` can follow signals.
 
 ## Image
 

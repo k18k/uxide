@@ -33,6 +33,9 @@ trait Testing {
     fn type_text(text: String);
     /// A touch in a browser, where nobody touches from outside.
     fn touch(what: String, x: f64, y: f64);
+    /// Chooses an option if a `<select>` lies there, whose list nothing on the
+    /// page can touch. Says whether.
+    fn pick(x: f64, y: f64, option: String) -> bool;
     /// A key of a keyboard in a browser.
     fn press_key(key: String, ctrl: bool, shift: bool, alt: bool);
     /// Tells the command about a panic, which ends the app in a browser.
@@ -257,6 +260,30 @@ impl Driver {
                 Way::Screen => {
                     touch(at, "tap", self.find(at, field, true).await).await;
                     touch(at, "return", (0.0, 0.0)).await;
+                }
+            }
+        }
+    }
+
+    /// Opens a `Select` or something with a `menu` by its text or label, and
+    /// chooses an entry by its text.
+    #[track_caller]
+    pub fn choose(&self, control: &str, option: &str) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move {
+            match &self.0 {
+                Way::Headless(app) => {
+                    if !app.choose(option) {
+                        self.fail(at, &format!("nothing offers \"{option}\"")).await;
+                    }
+                }
+                Way::Screen => {
+                    let (x, y) = self.find(at, control, false).await;
+                    if cfg!(target_arch = "wasm32") && Testing::pick(x, y, option.to_string()).await {
+                        return;
+                    }
+                    touch(at, "tap", (x, y)).await;
+                    touch(at, "tap", self.find(at, option, false).await).await;
                 }
             }
         }

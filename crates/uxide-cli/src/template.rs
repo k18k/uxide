@@ -91,7 +91,7 @@ pub const ANDROID: &[File] = &[
 /// app never calls stays out of the app, together with its permissions: the
 /// compiler has dropped the calls, so its name is not in the compiled code.
 pub mod modules {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet};
     use std::path::{Path, PathBuf};
     use std::sync::OnceLock;
 
@@ -107,6 +107,8 @@ pub mod modules {
         pub ios: Vec<Source>,
         pub android: Vec<Source>,
         pub web: Vec<Source>,
+        /// The module that a file belongs to.
+        pub folder_of: BTreeMap<String, String>,
         /// The files for the resources of an Android app.
         pub drawables: Vec<Source>,
         /// The names of the texts for `Info.plist` that iOS wants for a file.
@@ -174,6 +176,8 @@ pub mod modules {
                 for file in files(&own)?.into_iter().filter(|file| file.extension().is_some_and(|own| own == extension))
                 {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    let folder = module.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    all.folder_of.insert(name.clone(), folder);
                     sources.push((name, text(&file)?));
                 }
             }
@@ -235,15 +239,13 @@ pub mod modules {
     }
 
     /// The names of the modules that stay out, for telling the user.
-    pub fn left_out(all: &[Source], used: &[&Source]) -> Option<String> {
-        let name = |file: &str| {
-            let name = file.split('.').next().unwrap_or(file).trim_start_matches("Uxide").to_lowercase();
-            (!["picking", "testing", "inspecting"].contains(&name.as_str()) && !name.starts_with("access"))
-                .then_some(name)
-        };
-        let names: Vec<_> =
-            all.iter().filter(|source| !used.contains(source)).filter_map(|(file, _)| name(file)).collect();
-        (!names.is_empty()).then(|| names.join(", "))
+    pub fn left_out(sources: &[Source], used: &[&Source]) -> Option<String> {
+        // These two are for development, and `permissions` is more than one.
+        const UNSAID: [&str; 3] = ["inspect", "permissions", "testing"];
+        let folder = |source: &Source| all().folder_of.get(&source.0).map(String::as_str);
+        let stays: BTreeSet<_> = used.iter().filter_map(|source| folder(source)).chain(UNSAID).collect();
+        let names: BTreeSet<_> = sources.iter().filter_map(folder).filter(|name| !stays.contains(name)).collect();
+        (!names.is_empty()).then(|| names.into_iter().collect::<Vec<_>>().join(", "))
     }
 
     #[cfg(test)]

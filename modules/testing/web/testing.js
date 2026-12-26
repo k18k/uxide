@@ -75,6 +75,15 @@ uxide.modules.UxideTesting = {
     else target.dispatchEvent(new MouseEvent("click", at));
   },
 
+  pick({ x, y, option }) {
+    const select = document.elementFromPoint(x, y)?.closest("select");
+    const found = [...(select?.options ?? [])].find(({ text }) => text === option);
+    if (!found) return false;
+    select.value = found.value;
+    for (const type of ["input", "change"]) select.dispatchEvent(new Event(type, { bubbles: true }));
+    return true;
+  },
+
   pressKey({ key, ctrl, shift, alt }) {
     const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
     const names = { Up: "ArrowUp", Down: "ArrowDown", Left: "ArrowLeft", Right: "ArrowRight" };

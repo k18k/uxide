@@ -19,6 +19,7 @@
 - [Components](guide/components.md)
 - [State](guide/state.md)
 - [Elements and layout](guide/elements.md)
+- [Forms, choices and menus](guide/controls.md)
 - [Screen readers](guide/accessibility.md)
 - [Layers and motion](guide/motion.md)
 - [Gestures](guide/gestures.md)

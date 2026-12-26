@@ -1,0 +1,108 @@
+# Forms, choices and menus
+
+Next to `TextInput`, `Switch` and the [pickers for dates](dates.md), these are the controls of a form or a settings screen. Each is the platform's own, tied to a signal both ways: the user changes the signal, and the signal changes the control.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Settings() -> impl IntoView {
+    let (volume, size) = (signal(0.5), signal(16));
+    let country = signal(None);
+    let (delivery, news) = (signal("By mail"), signal(false));
+    ux! {
+        ScrollView {
+            padding: 16, gap: 16,
+            Slider { value: volume, label: "Volume" }
+            Segments { value: size, options: [(14, "Small"), (16, "Medium"), (20, "Large")], label: "Text size" }
+            Select {
+                value: country,
+                options: [(Some("pl"), "Poland"), (Some("de"), "Germany")],
+                placeholder: "Choose a country",
+                label: "Country",
+            }
+            RadioGroup { value: delivery, options: ["By mail", "I collect it"], label: "Delivery" }
+            Checkbox { value: news, "Send me news" }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Settings);
+app.choose("Germany");
+assert_eq!(app.native_data("Select").unwrap()["picked"], 1);
+```
+
+| Element | For |
+|---|---|
+| `Slider` | A number between `min` and `max`, 0 and 1 by default, in whole `step`s if you want. `on_release` runs when the finger lets go: the place for a request |
+| `Segments` | Two to four short values, all of them in sight |
+| `Select` | One of many. It opens the menu of the system |
+| `RadioGroup` | One of a few with longer texts, under each other |
+| `Checkbox` | Yes or no in a form. For a setting that works at once use `Switch` |
+| `ProgressBar` | How much is done, from 0 to 1. Without a `value` it only says that something goes on |
+
+Give each a `label` for [screen readers](accessibility.md); the compiler reminds you. A `Checkbox` has its text. `disabled` works for all but `ProgressBar`, also with a closure.
+
+## Options
+
+An option is a pair: the value for your code, and the text for the user. The value can be anything with `Clone` and `PartialEq`, such as an enum. For texts the text alone is enough. With a closure the options follow signals:
+
+```rust
+use uxide::prelude::*;
+
+#[derive(Clone, PartialEq)]
+struct City { id: u32, name: String }
+
+#[component]
+fn Cities(cities: Signal<Vec<City>>, picked: Signal<Option<u32>>) -> impl IntoView {
+    let options = move || cities.get().into_iter().map(|city| (Some(city.id), city.name)).collect::<Vec<_>>();
+    ux! { Select { value: picked, options: options, placeholder: "Choose a city", label: "City" } }
+}
+# let (cities, picked) = (signal(vec![City { id: 7, name: "Kraków".into() }]), signal(None));
+# let app = uxide::headless::Headless::mount(move || ux! { Cities { cities: cities, picked: picked } });
+# app.choose("Kraków");
+# assert_eq!(picked.get(), Some(7));
+```
+
+## Menus
+
+`menu` lets a `Button` or a container open a menu of the system, and `context_menu` opens one on a long press or with the right button of a mouse. Every element has both:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Message(text: String, pinned: Signal<bool>) -> impl IntoView {
+    let status = signal(String::new());
+    let actions = move || [
+        MenuItem::new("Pin", move || pinned.set(!pinned.get())).checked(pinned.get()),
+        MenuItem::new("Delete", move || status.set("Deleted".to_string())).destructive(),
+    ];
+    ux! {
+        Row {
+            context_menu: actions,
+            gap: 8,
+            Text { grow: 1, "{text}" }
+            View { menu: actions, label: "More", padding: 8, Icon { path: icons::MORE } }
+        }
+        Text { text: status }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Message { text: "Hi".to_string(), pinned: signal(false) } });
+# app.choose("Delete");
+# assert_eq!(app.texts(), ["Hi", "Deleted"]);
+```
+
+- `MenuItem::new(text, action)`, with `.checked(…)`, `.disabled(…)` and `.destructive()`.
+- Nobody sees that a `context_menu` is there, so offer what is in it in another way too.
+- An element with a `menu` does not need `on_click`. One with a `context_menu` can have it, but not `on_long_press`.
+
+## In tests
+
+| | |
+|---|---|
+| `app.choose("Germany")` | An option of a `Select`, `Segments` or `RadioGroup`, or an item of a menu |
+| `app.slide("Volume", 0.8)` | A `Slider`, by its label |
+| `app.click("Send me news")` | A `Checkbox`, a part of `Segments` or a radio button |
+
+On a device it is `app.choose("Country", "Germany").await`: first what opens the list, then the entry.

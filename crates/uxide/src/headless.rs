@@ -855,10 +855,73 @@ impl Headless {
     }
 
     /// Presses the first thing with this text or label: a button, or else a
-    /// container with `on_click`, a tab or a row. Returns whether there was
+    /// container with `on_click`, a `Checkbox`, a part of `Segments` or of a
+    /// `RadioGroup`, a tab or a row. Returns whether there was
     /// one that is not disabled.
     pub fn click(&self, label: &str) -> bool {
-        self.click_button(label).unwrap_or_else(|| self.tap(label) || self.select_tab(label) || self.click_row(label))
+        self.click_button(label).unwrap_or_else(|| {
+            let pick = |name: &str, data: &serde_json::Value| {
+                (name != "Select").then(|| crate::controls::picks(name, data, label)).flatten()
+            };
+            self.tap(label)
+                || self.tick(label)
+                || self.control(None, pick)
+                || self.select_tab(label)
+                || self.click_row(label)
+        })
+    }
+
+    /// The event of the first control for which `event` has one, sent to it.
+    fn control(
+        &self,
+        wanted: Option<&str>,
+        event: impl Fn(&str, &serde_json::Value) -> Option<serde_json::Value>,
+    ) -> bool {
+        let mut found = None;
+        self.visit(&mut |node| {
+            let named = wanted.map_or(Some(node), |wanted| node.named(wanted));
+            if let Some(Mounted::Native { name, data: Some(data), on_event: Some(report) }) = named
+                && found.is_none()
+            {
+                let data = serde_json::from_str(&data.get()).unwrap_or_default();
+                found = event(name, &data).map(|event| (report.clone(), event.to_string()));
+            }
+        });
+        let Some((report, event)) = found else {
+            return false;
+        };
+        self.fire(|| report(&event));
+        true
+    }
+
+    /// Ticks a `Checkbox` with this text.
+    fn tick(&self, text: &str) -> bool {
+        self.control(None, |name, data| {
+            let is_it = name == "Checkbox" && data["title"] == text && data["disabled"] != true;
+            is_it.then(|| serde_json::json!({ "checked": data["checked"] != true }))
+        })
+    }
+
+    /// Chooses the option with this text in the first `Select`, `Segments` or
+    /// `RadioGroup` that has it, or an item of a `menu` or `context_menu`. Returns
+    /// whether there was one that is not disabled.
+    pub fn choose(&self, text: &str) -> bool {
+        if self.control(None, |name, data| crate::controls::picks(name, data, text)) {
+            return true;
+        }
+        let Some(run) = crate::menus::item(text) else {
+            return false;
+        };
+        self.fire(|| run());
+        true
+    }
+
+    /// Moves the `Slider` with this label and lets it go. Returns whether there is
+    /// one that is not disabled.
+    pub fn slide(&self, label: &str, value: f64) -> bool {
+        self.control(Some(label), |name, data| {
+            (name == "Slider" && data["disabled"] != true).then(|| serde_json::json!({ "released": value }))
+        })
     }
 
     /// `None` without a button of this name, `false` if it is disabled.

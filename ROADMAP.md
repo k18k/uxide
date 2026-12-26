@@ -60,6 +60,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. GIF, WebP and, except on Android, APNG move.
 - [x] `List` with reused rows, also in columns. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
+- [x] `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox`, `ProgressBar`, and menus of the system on a tap or a long press. No pictures in menus and no menus in menus.
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
 - [x] `WebView` for a page from the network or from the app, with messages both ways
 - [x] Files that ship with the app (`assets`)

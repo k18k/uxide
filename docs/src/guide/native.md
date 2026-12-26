@@ -103,19 +103,19 @@ To call a function on one element, give it an `element_ref` and pass that to a [
 For full control, build the platform's view in Rust:
 
 ```rust,ignore
-let native = Native::new("Slider");
+let native = Native::new("Dial");
 
 #[cfg(target_os = "ios")]
 let native = native.ios(move |mtm| { /* create and return a UIView */ });
 
 #[cfg(target_os = "android")]
-let native = native.android("com.example.myapp.Slider", move |view| { /* connect it to signals */ });
+let native = native.android("com.example.myapp.Dial", move |view| { /* connect it to signals */ });
 
 #[cfg(target_arch = "wasm32")]
 let native = native.web(move |document| { /* create and return an Element */ });
 ```
 
-`Slider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs) is written this way: a `UISlider`, a `SeekBar` and a range input, tied to one signal.
+`StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs) is written this way: a `UISlider`, a `SeekBar` and a range input, tied to one signal.
 
 ## Platform settings
 

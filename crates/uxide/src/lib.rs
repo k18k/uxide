@@ -91,6 +91,8 @@ pub mod calls;
 pub mod camera;
 #[path = "../../../modules/contacts/mod.rs"]
 pub mod contacts;
+#[path = "../../../modules/controls/mod.rs"]
+pub mod controls;
 #[path = "../../../modules/crashes/mod.rs"]
 pub mod crashes;
 #[path = "../../../modules/database/mod.rs"]
@@ -113,6 +115,8 @@ pub mod keys;
 pub mod location;
 #[path = "../../../modules/media/mod.rs"]
 pub mod media;
+#[path = "../../../modules/menus/mod.rs"]
+pub mod menus;
 #[path = "../../../modules/notifications/mod.rs"]
 pub mod notifications;
 #[path = "../../../modules/permissions/mod.rs"]
@@ -150,6 +154,7 @@ pub use bytes::Bytes;
 pub use camera::take_photo;
 pub use canvas::{Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
+pub use controls::{Checkbox, ProgressBar, RadioGroup, Segments, Select, Slider};
 pub use covers::cover;
 pub use crashes::{CrashReport, on_crash_report};
 pub use database::{Database, Rows, Sql};
@@ -170,6 +175,7 @@ pub use keys::{Key, on_key, shortcut};
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
 pub use media::{Player, PlayerState, Video, play_sound, player};
+pub use menus::MenuItem;
 pub use module::{ElementRef, Events, element_ref};
 pub use notifications::Notifications;
 pub use permissions::{Access, Permission, open_app_settings};
@@ -222,6 +228,9 @@ pub mod advice {
     #[deprecated(note = "this button has no name for people who use a screen reader: add `label: \"…\"`")]
     pub const fn button_without_a_name() {}
 
+    #[deprecated(note = "this control has no name for people who use a screen reader: add `label: \"…\"`")]
+    pub const fn control_without_a_name() {}
+
     #[deprecated(note = "this text field has no name for people who use a screen reader: add `label: \"…\"`")]
     pub const fn text_field_without_a_name() {}
 }
@@ -229,25 +238,25 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Children, Color, ContentType,
-        CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
-        GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load, Mode, Native,
-        Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, Prop,
-        QueryOptions, Refusal, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators,
-        Service, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time,
-        Video, View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value,
-        ask_for_review, asset, background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard,
-        cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag,
-        flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
-        keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale, lock_orientation,
-        main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return,
-        on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo,
-        pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async, query_data,
-        query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
-        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
-        t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
-        wide, window_size,
+        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children, Color,
+        ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form,
+        Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load,
+        MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState,
+        Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey,
+        Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size, Slider,
+        Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView, Weight,
+        Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset, background,
+        background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
+        element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go,
+        haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
+        keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo, mutation, native_module,
+        next_frame, on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector,
+        open_store, open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root,
+        provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with, query_options,
+        query_with, read_asset, record_audio, replace, right_to_left, routes, save_file, scroll_handle, set_query_data,
+        set_theme, set_theme_mode, set_title, share, share_file, sheet, shortcut, sign_in, signal, sleep, socket,
+        socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp,
+        try_use_context, update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -267,6 +276,7 @@ mod documentation {
         Components: "docs/src/guide/components.md",
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
+        Controls: "docs/src/guide/controls.md",
         Motion: "docs/src/guide/motion.md",
         Canvas: "docs/src/guide/canvas.md",
         Gestures: "docs/src/guide/gestures.md",

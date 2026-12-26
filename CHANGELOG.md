@@ -15,6 +15,8 @@ New:
 - `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`. In code that reads a `Frame` they are a `Prop` now.
 - `spin` and `pulse` turn an element, or let it fade and come back, without an end.
 - `background_job` does a long computation that says how far it is and can be stopped, in browsers too: there it runs in a worker, and the screen does not stand still.
+- `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox` and `ProgressBar`: the controls of each platform. A component of your own with one of these names needs another one.
+- `menu` and `context_menu` open a menu of the system on a tap, or on a long press or a right click.
 - `shortcut("Ctrl+S", "Save", …)` and `on_key` hear a real keyboard, in browsers, on an iPad and on Android. `press_key` presses one in tests.
 - `on_frame` and `next_frame` run code once for each frame the screen shows.
 - `background` shares a few threads instead of starting one for each computation. A thread that calls `main_thread().run(…)` all the time no longer holds up the screen.

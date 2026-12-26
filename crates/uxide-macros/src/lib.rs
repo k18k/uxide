@@ -21,7 +21,13 @@ mod route;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 18] = [
+const BUILT_IN: [&str; 24] = [
+    "Slider",
+    "Select",
+    "Segments",
+    "RadioGroup",
+    "Checkbox",
+    "ProgressBar",
     "Video",
     "WebView",
     "View",
@@ -524,10 +530,13 @@ fn missing_name(element: &Element) -> Option<Ident> {
         return None;
     }
     let advice = match element.name.to_string().as_str() {
-        "View" | "Row" | "Layers" | "ScrollView" if element.has("on_click") && !may_name(&element.items) => {
+        "View" | "Row" | "Layers" | "ScrollView"
+            if (element.has("on_click") || element.has("menu")) && !may_name(&element.items) =>
+        {
             "button_without_a_name"
         }
         "TextInput" if !element.has("placeholder") => "text_field_without_a_name",
+        "Slider" | "Select" | "Segments" | "RadioGroup" | "ProgressBar" => "control_without_a_name",
         _ => return None,
     };
     Some(Ident::new(advice, element.name.span()))

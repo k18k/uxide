@@ -638,6 +638,8 @@ pub struct Frame {
     pub label: Option<Prop<String>>,
     /// Whether a screen reader says that it is the chosen one.
     pub selected: Option<Prop<bool>>,
+    /// The element that a menu opens on, for the menus module.
+    pub(crate) menu: Option<Rc<Cell<ElementRef>>>,
     /// Where the code of the app creates it, and in which component. Only in
     /// debug builds.
     pub origin: Option<(&'static Location<'static>, Option<&'static str>)>,
@@ -647,7 +649,7 @@ impl Frame {
     /// The frame of an element that is created here. In debug builds the
     /// inspector finds each one, by the number that native modules use too.
     #[track_caller]
-    fn here() -> Frame {
+    pub(crate) fn here() -> Frame {
         if !cfg!(debug_assertions) {
             return Frame::default();
         }
@@ -729,7 +731,35 @@ macro_rules! frame_methods {
         /// Lets native modules act on this element; see [`element_ref`](crate::element_ref).
         pub fn element_ref(mut self, element: ElementRef) -> Self {
             self.frame.element_ref = Some(element);
+            if let Some(menu) = &self.frame.menu {
+                menu.set(element);
+            }
             self
+        }
+
+        /// A menu of the system that opens on a tap: `[MenuItem::new("Rename", …)]`. For
+        /// a `Button`, or a container with an `Icon` in it. With a closure it can
+        /// follow signals.
+        pub fn menu<M>(mut self, items: impl $crate::menus::IntoMenu<M>) -> Self {
+            $crate::menus::attach(&mut self.frame, true, items.into_menu());
+            self
+        }
+
+        #[doc(hidden)]
+        pub fn menu_with<M>(self, items: impl $crate::menus::IntoMenu<M>) -> Self {
+            self.menu(items)
+        }
+
+        /// A menu that opens on a long press, or with the right button of a mouse. What
+        /// is in it should be possible in another way too: nobody sees that it is there.
+        pub fn context_menu<M>(mut self, items: impl $crate::menus::IntoMenu<M>) -> Self {
+            $crate::menus::attach(&mut self.frame, false, items.into_menu());
+            self
+        }
+
+        #[doc(hidden)]
+        pub fn context_menu_with<M>(self, items: impl $crate::menus::IntoMenu<M>) -> Self {
+            self.context_menu(items)
         }
 
         /// Takes a share of the parent's leftover space along its direction.

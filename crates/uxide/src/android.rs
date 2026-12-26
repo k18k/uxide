@@ -508,7 +508,7 @@ const DEFAULT_COLORS: [(Color, u32, u32); 10] = [
 
 /// A color as the opaque ARGB number Android uses. Reads the theme and the
 /// appearance, so an effect that calls it follows both.
-fn argb(color: Color) -> f64 {
+pub(crate) fn argb(color: Color) -> f64 {
     let (color, alpha) = color.parts();
     faded(color, alpha)
 }

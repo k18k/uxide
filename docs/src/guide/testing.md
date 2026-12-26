@@ -45,6 +45,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `tap("Text")` | Taps only a container with `on_click`, also when a button in it has the same text |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it; the `label` works too |
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
+| `choose("Germany")`, `slide("Volume", 0.5)` | [Options, menus and sliders](controls.md#in-tests) |
 | `press_key("Ctrl+S")` | A key of a real keyboard, for [`on_key` and `shortcut`](keys.md) |
 | `back()` | Presses the back button |
 | `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
@@ -127,6 +128,7 @@ A test is an `async fn` that takes a `Driver`. It starts the whole app, finds th
 |---|---|
 | `tap("Text")`, `long_press("Text")` | A button, a row, a tab, the button of a dialog. Scrolls there first if needed. |
 | `type_into("Name", "…")`, `submit("Name")` | A field, by its placeholder or label |
+| `choose("Country", "Germany")` | Opens a `Select` or a menu, and takes an entry |
 | `press_key("Ctrl+S")` | A key of a real keyboard. Apple's tool cannot press all of them: Enter, Escape and Backspace do nothing on iOS |
 | `back()` | The screen before |
 | `see("part of a text")`, `see_no("…")` | Waits until it is there, or gone |

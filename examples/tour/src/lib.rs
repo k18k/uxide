@@ -274,7 +274,7 @@ fn Counter() -> impl IntoView {
             }
 
             Text { color: Color::SecondaryText, text: move || format!("Step: {:.0}", step.get()) }
-            Slider { value: step, min: 1.0, max: 1000000.0 }
+            StepSlider { value: step, min: 1.0, max: 1000000.0 }
             Button {
                 on_click: move || {
                     copy_to_clipboard(&count.get().to_string());
@@ -309,8 +309,8 @@ fn Counter() -> impl IntoView {
 /// (written in Kotlin in `android/`), the web a range input; each is bound
 /// both ways to a signal.
 #[component]
-fn Slider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
-    let native = Native::new("Slider");
+fn StepSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
+    let native = Native::new("StepSlider");
 
     #[cfg(target_os = "ios")]
     let native = native.ios(move |mtm| {
@@ -472,7 +472,7 @@ mod tests {
         assert!(app.toggle(1));
         assert_eq!(theme_mode(), Mode::Dark);
 
-        assert_eq!(app.natives(), ["Slider"]);
+        assert_eq!(app.natives(), ["StepSlider"]);
         app.click("Copy the count");
         assert_eq!(app.clipboard().as_deref(), Some("0"));
         assert_eq!(app.haptics(), 1);

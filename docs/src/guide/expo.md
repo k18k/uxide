@@ -137,6 +137,8 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-keep-awake`, `expo-screen-orientation`, `expo-store-review` | `keep_screen_on`, `lock_orientation`, `ask_for_review` (iOS) |
 | `expo-haptics`, `expo-clipboard`, `expo-linking` | `haptic`, `copy_to_clipboard`, `open_url` |
 | `expo-notifications` on the device | `Notifications` |
+| `@expo/ui`, `@react-native-community/slider`, `@react-native-picker/picker` | `Slider`, `Select`, `Segments`, `Checkbox`; see [Forms](controls.md) |
+| `zeego`, `react-native-ios-context-menu` | `menu`, `context_menu` |
 | `react-native-webview` | `WebView` |
 | `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
