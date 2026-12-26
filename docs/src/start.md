@@ -35,6 +35,18 @@ my-app/
 
 There are no `ios/`, `android/` or `web/` projects to maintain. Uxide generates them in `target/uxide/` on every run.
 
+### A start with more screens
+
+`uxide new my-app --template tabs` begins with more than a counter:
+
+| Template | |
+|---|---|
+| `tabs` | Two tabs. A list whose rows open, each with an address, and settings that stay |
+| `sign-in` | A form that asks your server, a token in `Secrets`, and tabs that are there only after it |
+| `server` | A list with search and details, and [its server in Rust](guide/server.md) in the same project: `cargo run` starts it |
+
+All of them have tests. They are yours from the first line on: change what you like.
+
 ## Run it
 
 Inside `my-app`:

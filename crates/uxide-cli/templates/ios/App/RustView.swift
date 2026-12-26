@@ -97,6 +97,7 @@ final class HostController: UIViewController {
         view.addSubview(next.view)
         next.didMove(toParent: self)
         shown = next
+        (NSClassFromString("UxideSplash") as? UxideCoversStart.Type)?.cover(view)
         UxideLinks.start()
     }
 }

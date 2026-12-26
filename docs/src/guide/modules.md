@@ -178,7 +178,7 @@ version = "125.0.0"
 products = ["WebRTC"]
 ```
 
-There are `ios-entitlements` and `ios-xcframework` too, with the keys of [`uxide.toml`](../reference/config.md#iospackage). Two crates may use the same Swift package in the same version; otherwise `uxide` names both and stops.
+There are `ios-entitlements`, `ios-xcframework` and `ios-privacy` too, with the keys of [`uxide.toml`](../reference/config.md#iospackage). Two crates may use the same Swift package in the same version; otherwise `uxide` names both and stops.
 
 An app only adds the crate with `cargo add`. Its own `uxide.toml` wins over the crate's `Info.plist` texts. In a crate, always set the Kotlin class with `android = "..."`, so that two crates cannot clash.
 

@@ -46,6 +46,7 @@ An update must be the same app for the store and for the phone, or the data is g
 | `scheme`, associated domains | `scheme`, `domains` |
 | `ios.infoPlist` | `[ios.info]` |
 | `android.permissions` | `permissions` under `[android]` |
+| `app.config.js`, build profiles in `eas.json` | [`[variant.staging]`](variants.md) and `--variant staging` |
 | the keystore of EAS | `eas credentials` downloads it; see [Shipping](ship.md) |
 
 ### 3. Take the data over
@@ -137,6 +138,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
 | `expo-localization` | `language()`, `format` |
+| `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
 | push messages, purchases, maps, background tasks | nothing yet |
 
 Go through your `package.json` before you begin. Write down what has no counterpart, and what it takes: usually a [native module](modules.md) of a hundred lines. Better to know that on the first day.

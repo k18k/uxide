@@ -42,6 +42,31 @@ globalThis.uxide = {
   },
 };
 
+// What is seen until the app is there.
+uxide.splash = {
+  element: () => document.getElementById("splash"),
+  /** Whether the app wants it to stay, see `keep_splash_while`. */
+  isKept: false,
+  progress(part) {
+    this.element()?.style.setProperty("--progress", Math.min(part, 1));
+    this.element()?.setAttribute("aria-valuenow", Math.round(Math.min(part, 1) * 100));
+  },
+  appIsThere() { if (!this.isKept) this.end(); },
+  end() {
+    const splash = this.element();
+    if (!splash) return;
+    splash.classList.add("gone");
+    setTimeout(() => splash.remove(), 200);
+  },
+  offerAnotherTry() {
+    const button = document.createElement("button");
+    button.textContent = "↻";
+    button.ariaLabel = "Reload";
+    button.onclick = () => location.reload();
+    this.element()?.replaceChildren(button);
+  },
+};
+
 // Where something scrolls to: for `stick_to_end` and `scroll_handle`.
 uxide.scrolling = {
   atEnd: (element) => element.scrollTop + element.clientHeight >= element.scrollHeight - 2,

@@ -10,6 +10,7 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 
 1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`.
 2. In `CHANGELOG.md`, date the entry: `## 0.2.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
+   If a name has changed that apps use, add it to `RENAMED` in `crates/uxide-cli/src/upgrade.rs`, with this version: `uxide upgrade` writes the new one into their code.
 3. Run the checks, commit, push, and wait for CI to pass:
 
    ```bash

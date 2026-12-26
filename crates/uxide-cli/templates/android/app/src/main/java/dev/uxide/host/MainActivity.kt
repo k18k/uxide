@@ -15,6 +15,8 @@ import org.json.JSONObject
 /** Hosts the Rust app: everything on screen is built by it through [Bridge]. */
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // From the splash screen to the app.
+        setTheme(R.style.Theme_Uxide)
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Newer Android versions deliver "back" here instead of onBackPressed.

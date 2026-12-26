@@ -5,7 +5,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | Command | What it does |
 |---|---|
 | `uxide new --module <folder>` | Creates a crate with native code of its own, and an app to try it |
-| `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay |
+| `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay. `--template` starts with [more than one screen](../start.md#a-start-with-more-screens) |
 | `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
 | `uxide test <platform>…` | Runs the tests in `#[uxide::tests]` on [real views](../guide/testing.md#the-same-test-on-real-views); `--only <text>` picks some |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
@@ -13,6 +13,7 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `uxide submit ios`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal` |
 | `uxide ci github` | Writes a [workflow](../guide/ci.md) that tests every push and ships every tag |
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
+| `uxide upgrade`, `uxide upgrade <version>` | Takes the [newest version](#a-newer-version) of Uxide, or this one |
 | `uxide check` | Compiles for every platform in `app.platforms`, without building |
 | `uxide fmt` | Formats Rust like `cargo fmt`, and the inside of `ux!` too. `--check` only says what is not formatted; `--stdin` is for [editors](../guide/editor.md#formatting) |
 | `uxide open ios`, `uxide open android` | Opens the generated project in Xcode or Android Studio |
@@ -32,6 +33,8 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `--phone` | web | Also serves the app to other devices in your network, and shows a QR code that opens it on a phone |
 | `--port <number>` | web | The local port; 9000 by default |
 | `--no-open` | web | Does not open the browser |
+
+`--variant <name>` works with every command that builds or uploads: [another build of the app](../guide/variants.md), as `uxide.toml` describes it.
 
 With several platforms, each line of output says which one it is about. `--verbose` works with every command and shows all that Xcode and Gradle print.
 
@@ -59,6 +62,16 @@ uxide run web --watch --phone
 ```
 
 Point the camera of a phone in the same network at the QR code. The web version of the app opens, and loads again after every saved change. Everyone in that network can open it while the command runs, so the option is off by default. The address has no HTTPS, so what browsers allow only there does not work, such as [`Secrets`](../guide/files.md#secrets).
+
+## A newer version
+
+```bash
+uxide upgrade
+```
+
+The command and the framework belong together, so this changes both: it installs the newest `uxide-cli`, raises `uxide` in every `Cargo.toml` of the workspace and in the workflow of `uxide ci github`, and updates `Cargo.lock` for it. Names that a version has changed are written anew in your code. A `uxide` from a path or a repository stays as it is.
+
+Commit before, so that `git diff` shows what it did. Run `cargo test` and `uxide check` after it: what needs a decision is left to you and the compiler, and the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) says why. Before 1.0 a new minor version (0.x) may change the API.
 
 ## Files it writes
 

@@ -7,6 +7,7 @@ use std::sync::{Once, OnceLock};
 
 use serde::Deserialize;
 
+use crate::privacy::Privacy;
 use crate::util::{mirror, output, remove_folder};
 
 /// `uxide.toml`: what the app is called and how it is packaged.
@@ -18,6 +19,8 @@ pub struct Config {
     #[serde(default, rename = "font")]
     pub fonts: Vec<Font>,
     #[serde(default)]
+    pub splash: Splash,
+    #[serde(default)]
     pub ios: Ios,
     #[serde(default)]
     pub android: Android,
@@ -25,7 +28,20 @@ pub struct Config {
     pub web: Web,
     #[serde(default)]
     pub run: Run,
+    /// What `app_value!` gives the app: texts, numbers and `true`.
+    #[serde(default)]
+    pub values: toml::Table,
+    /// What is different in another build of the app: `[variant.staging]`.
+    #[serde(default, rename = "variant")]
+    pub variants: BTreeMap<String, toml::Table>,
 }
+
+/// The sections that a variant can change; everything else in it is a key of
+/// `[app]`.
+const SECTIONS: [&str; 8] = ["app", "font", "splash", "ios", "android", "web", "run", "values"];
+
+/// The variant given with `--variant`, or in the environment.
+pub static VARIANT: OnceLock<String> = OnceLock::new();
 
 /// For `uxide run` only; nothing of it is in the app that ships.
 #[derive(Debug, Default, Deserialize)]
@@ -123,6 +139,26 @@ pub enum Orientation {
     Landscape,
 }
 
+/// `[splash]` in `uxide.toml`: what is seen until the first screen is there.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Splash {
+    /// The app's icon without one.
+    pub image: Option<PathBuf>,
+    pub dark_image: Option<PathBuf>,
+    /// Colors like `#1a73e8`.
+    pub background: Option<String>,
+    pub dark_background: Option<String>,
+    /// The longer side of the picture, in points.
+    pub size: u32,
+}
+
+impl Default for Splash {
+    fn default() -> Self {
+        Splash { image: None, dark_image: None, background: None, dark_background: None, size: 128 }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ios {
@@ -144,6 +180,9 @@ pub struct Ios {
     /// Frameworks of the system to link, like `CallKit`.
     #[serde(default)]
     pub frameworks: Vec<String>,
+    /// What Apple wants to know about the app.
+    #[serde(default)]
+    pub privacy: Privacy,
     /// Swift packages.
     #[serde(default, rename = "package")]
     pub packages: Vec<SwiftPackage>,
@@ -234,6 +273,8 @@ pub struct Web {
     pub max_width: Option<u32>,
     /// Extra HTML for `<head>`, such as analytics or meta tags.
     pub head: Option<String>,
+    /// A file with HTML to show while the app loads, instead of `[splash]`.
+    pub splash: Option<PathBuf>,
 }
 
 fn default_version() -> String {
@@ -262,6 +303,7 @@ impl Default for Ios {
             build_settings: BTreeMap::new(),
             entitlements: BTreeMap::new(),
             frameworks: Vec::new(),
+            privacy: Privacy::default(),
             packages: Vec::new(),
             xcframeworks: Vec::new(),
         }
@@ -300,6 +342,8 @@ pub struct ModuleNeeds {
     pub ios_entitlements: BTreeMap<String, toml::Value>,
     #[serde(default)]
     pub ios_frameworks: Vec<String>,
+    #[serde(default)]
+    pub ios_privacy: Privacy,
     #[serde(default, rename = "ios-package")]
     pub ios_packages: Vec<SwiftPackage>,
     #[serde(default, rename = "ios-xcframework")]
@@ -326,6 +370,8 @@ pub struct Project {
     pub workspace_root: PathBuf,
     /// Dependencies with native code of their own.
     pub modules: Vec<ModulePackage>,
+    /// The variant that is built, if it is not the usual app.
+    pub variant: Option<String>,
     /// Whether the app is built with its tests, for `uxide test`.
     pub is_test: bool,
 }
@@ -395,9 +441,9 @@ impl Project {
         let config_path = dir.join("uxide.toml");
         let source = std::fs::read_to_string(&config_path)
             .map_err(|error| format!("could not read {}: {error}", config_path.display()))?;
-        let mut config: Config =
-            toml::from_str(&source).map_err(|error| format!("{}:\n{error}", config_path.display()))?;
-        config.check()?;
+        let variant = VARIANT.get().cloned();
+        let mut config = Config::read(&source, variant.as_deref())
+            .map_err(|error| format!("{}:\n{error}", config_path.display()))?;
         for package in &mut config.ios.packages {
             package.path = package.path.as_ref().map(|path| dir.join(path));
         }
@@ -414,6 +460,7 @@ impl Project {
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
             workspace_root: PathBuf::from(text(&metadata["workspace_root"])),
             modules,
+            variant,
             is_test: false,
         };
         // Said once, also when `--watch` reads everything again.
@@ -442,8 +489,10 @@ impl Project {
     }
 
     /// What the compiler is told about this kind of build.
-    pub fn build_env(&self) -> Option<(&'static str, &'static str)> {
-        self.is_test.then_some(("UXIDE_TESTS", "1"))
+    pub fn build_env(&self) -> Vec<(&'static str, String)> {
+        // Always there: the one of the shell must not decide it by itself.
+        let variant = ("UXIDE_VARIANT", self.variant.clone().unwrap_or_default());
+        self.is_test.then(|| ("UXIDE_TESTS", "1".to_string())).into_iter().chain([variant]).collect()
     }
 
     /// Where the names and lines of a release are kept, for `uxide symbolicate`.
@@ -491,7 +540,10 @@ impl Project {
     /// Where the generated project for a platform lives. It is rebuilt from
     /// `uxide.toml` whenever needed, so nothing in it is edited by hand.
     pub fn generated(&self, platform: &str) -> PathBuf {
-        let package = if self.is_test { format!("{}-test", self.package) } else { self.package.clone() };
+        let mut package = self.package.clone();
+        for part in self.variant.as_deref().into_iter().chain(self.is_test.then_some("test")) {
+            package.push_str(&format!("-{part}"));
+        }
         self.target_dir.join("uxide").join(package).join(platform)
     }
 
@@ -566,6 +618,7 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
             config.ios.entitlements.entry(key).or_insert(value);
         }
         config.ios.frameworks.extend(needs.ios_frameworks);
+        config.ios.privacy.add(needs.ios_privacy);
         for mut wanted in needs.ios_packages {
             wanted.path = wanted.path.map(|path| own.join(path));
             add_package(&mut config.ios.packages, wanted, &name)?;
@@ -612,7 +665,65 @@ fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &
     Ok(())
 }
 
+/// Puts the values of one table over those of another.
+fn cover(base: &mut toml::Table, changes: &toml::Table) {
+    for (key, change) in changes {
+        match (base.get_mut(key), change) {
+            (Some(toml::Value::Table(base)), toml::Value::Table(change)) => cover(base, change),
+            _ => {
+                base.insert(key.clone(), change.clone());
+            }
+        }
+    }
+}
+
 impl Config {
+    /// Reads `uxide.toml`, as it is for a variant if one is wanted. All of them
+    /// are looked at, so that a mistake does not wait for the day of a release.
+    fn read(source: &str, wanted: Option<&str>) -> Result<Config, String> {
+        let base: Config = toml::from_str(source).map_err(|error| error.to_string())?;
+        base.check()?;
+        let mut chosen = None;
+        for (name, changes) in &base.variants {
+            if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                return Err(format!("the variant `{name}` needs a name of letters, digits, `-` and `_`"));
+            }
+            let mut table: toml::Table = source.parse().map_err(|error: toml::de::Error| error.to_string())?;
+            table.remove("variant");
+            if changes.contains_key("id") {
+                // It is for every platform, unless the variant has others too.
+                for platform in ["ios", "android"] {
+                    if let Some(toml::Value::Table(own)) = table.get_mut(platform) {
+                        own.remove("id");
+                    }
+                }
+            }
+            let mut sections = toml::Table::new();
+            let mut app = toml::Table::new();
+            for (key, change) in changes {
+                let target = if SECTIONS.contains(&key.as_str()) { &mut sections } else { &mut app };
+                target.insert(key.clone(), change.clone());
+            }
+            cover(&mut table, &toml::Table::from_iter([("app".to_string(), app.into())]));
+            cover(&mut table, &sections);
+            let config = Config::deserialize(table)
+                .map_err(|error| error.to_string())
+                .and_then(|config| config.check().map(|()| config))
+                .map_err(|error| format!("in [variant.{name}]: {}", error.trim_start_matches("uxide.toml: ")))?;
+            if Some(name.as_str()) == wanted {
+                chosen = Some(config);
+            }
+        }
+        match wanted {
+            None => Ok(base),
+            Some(wanted) => chosen.ok_or_else(|| {
+                let names: Vec<_> = base.variants.keys().map(String::as_str).collect();
+                let known = if names.is_empty() { "has none".to_string() } else { format!("has {}", names.join(", ")) };
+                format!("there is no variant `{wanted}`: uxide.toml {known}. Add it as [variant.{wanted}].")
+            }),
+        }
+    }
+
     /// What the App Store knows the app by.
     pub fn ios_id(&self) -> &str {
         self.ios.id.as_deref().unwrap_or(&self.app.id)
@@ -675,6 +786,22 @@ impl Config {
                 ));
             }
         }
+        if let Some((name, _)) =
+            self.values.iter().find(|(_, value)| value.is_table() || value.is_array() || value.is_datetime())
+        {
+            return Err(format!("uxide.toml: `{name}` in [values] must be a text, a number, `true` or `false`"));
+        }
+        let splash = &self.splash;
+        let colors = [("splash.background", &splash.background), ("splash.dark_background", &splash.dark_background)];
+        for (key, color) in colors {
+            if let Some(color) = color.as_ref().filter(|color| !crate::splash::is_color(color)) {
+                return Err(format!("uxide.toml: `{key} = \"{color}\"` is not a color like `#1a73e8`"));
+            }
+        }
+        // Android shows a circle of 192 points and nothing around it.
+        if !(16..=192).contains(&splash.size) {
+            return Err(format!("uxide.toml: `splash.size = {}` must be between 16 and 192", splash.size));
+        }
         if self.app.platforms.is_empty() {
             return Err("uxide.toml: `app.platforms` is empty; name at least one of ios, android, web".to_string());
         }
@@ -727,5 +854,60 @@ impl Project {
                 Ok(FontFile { font, name, contents })
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Config;
+
+    const SOURCE: &str = r##"
+[app]
+name = "Shop"
+id = "com.example.shop"
+icon = "icon.png"
+
+[android]
+id = "com.example.shop.old"
+min_sdk = 28
+
+[values]
+server = "https://example.com"
+retries = 3
+
+[variant.staging]
+id = "com.example.shop.staging"
+name = "Shop (staging)"
+values = { server = "https://staging.example.com" }
+
+[variant.beta.android]
+id = "com.example.shop.beta"
+"##;
+
+    #[test]
+    fn a_variant_changes_what_it_names_and_keeps_the_rest() {
+        let usual = Config::read(SOURCE, None).unwrap();
+        assert_eq!((usual.ios_id(), usual.android_id()), ("com.example.shop", "com.example.shop.old"));
+
+        let staging = Config::read(SOURCE, Some("staging")).unwrap();
+        assert_eq!(staging.app.name, "Shop (staging)");
+        assert_eq!((staging.ios_id(), staging.android_id()), ("com.example.shop.staging", "com.example.shop.staging"));
+        assert_eq!(staging.android.min_sdk, 28);
+        assert_eq!(staging.values["server"].as_str(), Some("https://staging.example.com"));
+        assert_eq!(staging.values["retries"].as_integer(), Some(3));
+        assert!(staging.app.icon.is_some());
+
+        let beta = Config::read(SOURCE, Some("beta")).unwrap();
+        assert_eq!((beta.ios_id(), beta.android_id()), ("com.example.shop", "com.example.shop.beta"));
+    }
+
+    #[test]
+    fn a_mistake_in_a_variant_is_found_in_every_build() {
+        let wrong = format!("{SOURCE}\n[variant.dev]\nnmae = \"Dev\"");
+        assert!(Config::read(&wrong, None).unwrap_err().contains("in [variant.dev]"));
+        let wrong = format!("{SOURCE}\n[variant.dev]\nid = \"dev\"");
+        assert!(Config::read(&wrong, None).unwrap_err().contains("in [variant.dev]: `app.id = \"dev\"`"));
+        let unknown = Config::read(SOURCE, Some("stagin")).unwrap_err();
+        assert!(unknown.contains("no variant `stagin`") && unknown.contains("beta, staging"), "{unknown}");
     }
 }

@@ -30,6 +30,8 @@ jobs:
       # The app must hold its own code, not point at a library on this computer.
       - run: |
           app=$(find target/uxide -path "*Release-iphoneos/App.app/App")
+          # What the App Store wants to know about it.
+          plutil -lint "$(dirname "$app")/PrivacyInfo.xcprivacy"
           otool -L "$app" | tail -n +2 | tee /dev/stderr | { ! grep -v -E "^\s+(/usr/lib|/System)/"; }
         working-directory: ${{ runner.temp }}/my-app
 
@@ -47,4 +49,23 @@ jobs:
         working-directory: ${{ runner.temp }}/my-app
       # The runner has Chrome.
       - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- test web
+        working-directory: ${{ runner.temp }}/my-app
+
+  # The command itself fails if the app's library is not laid out for memory
+  # pages of 16 KB, as Google Play wants; this looks at the whole package.
+  android-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE"
+        working-directory: ${{ runner.temp }}/my-app
+      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build android
+        working-directory: ${{ runner.temp }}/my-app
+      - run: |
+          zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)
+          "$zipalign" -c -P 16 4 target/uxide/my-app/android/app/build/outputs/apk/release/app-release-unsigned.apk
         working-directory: ${{ runner.temp }}/my-app

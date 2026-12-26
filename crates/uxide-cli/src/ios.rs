@@ -8,7 +8,9 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use crate::icons;
+use crate::privacy::Reason;
 use crate::project::{Orientation, Platform, Project};
+use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
     VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
@@ -77,7 +79,7 @@ fn show_simulator() {
 }
 
 /// One `Info.plist` value.
-fn plist_value(value: &toml::Value, indent: &str) -> String {
+pub fn plist_value(value: &toml::Value, indent: &str) -> String {
     match value {
         toml::Value::String(text) => format!("{indent}<string>{}</string>\n", xml(text)),
         toml::Value::Boolean(true) => format!("{indent}<true/>\n"),
@@ -160,6 +162,12 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         // Unknown, so they are in the language of the user.
         entries.entry("CFBundleAllowMixedLocalizations".to_string()).or_insert_with(|| true.into());
     }
+    if !entries.contains_key("UILaunchScreen") && !entries.contains_key("UILaunchStoryboardName") {
+        let mut screen = toml::Table::new();
+        screen.insert("UIColorName".into(), "SplashBackground".into());
+        screen.insert("UIImageName".into(), "Splash".into());
+        entries.insert("UILaunchScreen".to_string(), screen.into());
+    }
     let mut info: String =
         entries.iter().map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t"))).collect();
     // Fonts: files in `App/` are copied into the app; iOS loads the listed ones.
@@ -197,12 +205,16 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let settings = project.release_settings();
     let settings = settings.iter().map(|(name, value)| format!("  export {name}={value}\n")).collect();
     values.insert("release_settings", settings);
+    // For a build that Xcode starts by itself.
+    values.insert("variant", project.variant.clone().unwrap_or_default());
     values.extend(xcode::parts(&config.ios, config.app.assets.is_some()));
     project.copy_assets(&folder.join("assets"))?;
     if let Ok(lock) = std::fs::read(project.dir.join(PACKAGE_LOCK)) {
         write_if_changed(&folder.join(XCODE_LOCK), &lock)?;
     }
     template::write(template::IOS, &folder, &values)?;
+    let sources: Vec<_> = modules::all().ios.iter().collect();
+    write_if_changed(&folder.join(PRIVACY), config.ios.privacy.manifest(&reasons(&sources)).as_bytes())?;
     for (name, contents) in &modules::all().ios {
         write_if_changed(&folder.join("Modules").join(name), contents.as_bytes())?;
         // `build-rust.sh` decides during a build which of them are needed.
@@ -216,6 +228,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     remove(&folder.join("App/UxideNetwork.swift"))?;
 
     let icon = icons::load(project)?;
+    splash::load(project)?.write_ios(&folder.join("App/Assets.xcassets"))?;
     icons::write_opaque(&icon, 1024, &folder.join("App/Assets.xcassets/AppIcon.appiconset/icon.png"))?;
     Ok(folder)
 }
@@ -223,7 +236,14 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 /// Which versions of Swift packages a build has used, next to `Cargo.lock` for
 /// the same reason.
 const PACKAGE_LOCK: &str = "Package.resolved";
+const PRIVACY: &str = "App/PrivacyInfo.xcprivacy";
 const XCODE_LOCK: &str = "App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+
+/// Why these modules use parts of the system that Apple wants a reason for.
+fn reasons(used: &[&modules::Source]) -> Vec<&'static Reason> {
+    let of_used = modules::all().ios_privacy.iter().filter(|(file, _)| used.iter().any(|(name, _)| name == file));
+    of_used.flat_map(|(_, reasons)| reasons).collect()
+}
 
 pub fn derived(project: &Project) -> PathBuf {
     project.generated("ios-build")
@@ -450,7 +470,8 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
                 .args(["--target", SIMULATOR_TARGET])
                 .env("CARGO_TARGET_DIR", &hot)
                 .env("RUSTFLAGS", flags)
-                .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target),
+                .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
+                .envs(project.build_env()),
         );
         if !built {
             return Err("the build failed (see above)".to_string());
@@ -542,6 +563,12 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     if !compile(&project, &folder, "iphoneos", "release") {
         return Err("the build failed".to_string());
     }
+    let is_used = |(name, contents): &&modules::Source| {
+        std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
+    };
+    let used: Vec<_> = modules::all().ios.iter().filter(is_used).collect();
+    let privacy = &project.config.ios.privacy;
+    write_if_changed(&folder.join(PRIVACY), privacy.manifest(&reasons(&used)).as_bytes())?;
     // Without a team the app cannot be signed; it still builds, for checking.
     let mut extra: Vec<&str> = Vec::new();
     if team.is_none() {
@@ -557,10 +584,6 @@ pub fn build(as_archive: bool) -> Result<(), String> {
         return Err("the build failed".to_string());
     }
     let products = derived(&project).join("Build/Products/Release-iphoneos");
-    let is_used = |(name, contents): &&modules::Source| {
-        std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
-    };
-    let used: Vec<_> = modules::all().ios.iter().filter(is_used).collect();
     if let Some(names) = modules::left_out(&modules::all().ios, &used) {
         println!("Not used by the app, so not in it: {names}");
     }
@@ -569,6 +592,16 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     let missing: BTreeSet<_> = texts.filter(|text| !project.config.ios.info.contains_key(*text)).collect();
     for text in missing {
         println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
+    }
+    let built =
+        if as_archive { Path::new(&archive).join("Products/Applications/App.app") } else { products.join("App.app") };
+    let code = std::fs::read(built.join("App")).unwrap_or_default();
+    for (api, name) in privacy.missing(&reasons(&used), &code) {
+        println!(
+            "The app uses {} ({api}). The App Store wants the reason: say it with {api} under [ios.privacy.reasons] \
+             in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know",
+            name.trim_start_matches("_OBJC_CLASS_$_").trim_start_matches('_')
+        );
     }
     if as_archive {
         keep_symbols(&project, &Path::new(&archive).join("dSYMs"))?;

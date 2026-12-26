@@ -11,14 +11,67 @@ use std::time::{Duration, Instant};
 
 use crate::icons;
 use crate::project::{Platform, Project};
+use crate::splash;
 use crate::template::{self, Values, modules};
-use crate::util::{ensure_target, output, relative, snapshot, succeeds, wait_for_change, write_if_changed, xml};
+use crate::util::{
+    ensure_target, output, relative, remove, remove_folder, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+};
 
 pub const TARGET: &str = "wasm32-unknown-unknown";
 
+/// Tells one version of a file from every other (FNV-1a).
+fn fingerprint(contents: &[u8]) -> String {
+    let hash = contents
+        .iter()
+        .fold(0xcbf2_9ce4_8422_2325, |hash: u64, byte| (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3));
+    format!("{hash:016x}")
+}
+
+/// Gives a file in `pkg/` a name that changes with what is in it, so that a
+/// browser may keep it for ever. Returns the name.
+fn rename(folder: &Path, from: &str, stem: &str, extension: &str) -> Result<String, String> {
+    let old = folder.join(from);
+    let contents = std::fs::read(&old).map_err(|error| format!("could not read {}: {error}", old.display()))?;
+    let name = format!("{stem}.{}.{extension}", fingerprint(&contents));
+    let _ = std::fs::create_dir_all(folder.join("pkg"));
+    std::fs::rename(&old, folder.join("pkg").join(&name))
+        .map_err(|error| format!("could not write {}: {error}", folder.join("pkg").join(&name).display()))?;
+    Ok(name)
+}
+
+/// Writes `.br` files next to the code, for hosts that give them out, if the
+/// tool for it is there.
+fn pack(folder: &Path) {
+    let files = std::fs::read_dir(folder.join("pkg")).into_iter().flatten().flatten().map(|entry| entry.path());
+    for file in files.filter(|file| file.extension().is_some_and(|kind| kind == "js" || kind == "wasm")) {
+        if output(Command::new("brotli").args(["-q", "11", "-k", "-f"]).arg(&file)).is_err() {
+            return;
+        }
+        let size = std::fs::metadata(format!("{}.br", file.display())).map_or(0, |packed| packed.len());
+        if file.extension().is_some_and(|kind| kind == "wasm") {
+            println!("With Brotli it is {:.2} MB, in the .br file next to it.", size as f64 / 1e6);
+        }
+    }
+}
+
+/// What a host should say about the files, in the form that Netlify and
+/// Cloudflare Pages read. Others can be told the same, see the guide.
+fn headers(base: &str, lib: &str) -> String {
+    format!(
+        "# Everything in pkg/ gets another name when it changes.\n{base}pkg/*\n  Cache-Control: public, \
+         max-age=31536000, immutable\n\n# The next version can be sent as the difference from this one.\n\
+         {base}pkg/{lib}_bg.*\n  Use-As-Dictionary: match=\"{base}pkg/{lib}_bg.*\"\n"
+    )
+}
+
 /// Writes the page for this app and returns the modules of Uxide it needs.
 /// `compiled` is the app's code.
-fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<&'static modules::Source>, String> {
+fn generate(
+    project: &Project,
+    folder: &Path,
+    compiled: Vec<u8>,
+    release: bool,
+) -> Result<Vec<&'static modules::Source>, String> {
     let config = &project.config;
     let theme = config.web.theme_color.clone().unwrap_or_else(|| "#ffffff".to_string());
 
@@ -64,7 +117,49 @@ fn generate(project: &Project, folder: &Path, compiled: Vec<u8>) -> Result<Vec<&
     let used = modules::used(&modules::all().web, &[compiled]);
     let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
     values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
-    template::write(template::WEB, folder, &values)?;
+
+    let splash = splash::load(project)?;
+    values.insert("splash_background", splash.background.clone());
+    values.insert("splash_dark_background", splash.dark_background.clone());
+    values.insert(
+        "web_splash",
+        match &config.web.splash {
+            Some(path) => {
+                let path = project.dir.join(path);
+                let own = std::fs::read_to_string(&path);
+                own.map_err(|error| format!("uxide.toml: could not read `web.splash`, {}: {error}", path.display()))?
+            }
+            None => splash.web(&folder.join("icons"))?,
+        },
+    );
+
+    let lib = &project.lib;
+    let code = format!("pkg/{lib}_bg.wasm");
+    let size = std::fs::metadata(folder.join(&code)).map_err(|error| format!("could not find {code}: {error}"))?.len();
+    values.insert("web_size", size.to_string());
+    let mut names = [format!("pkg/{lib}.js"), code.clone(), "uxide.js".to_string(), "app.js".to_string()];
+    let write = |only: &[&str], values: &Values| {
+        template::write_some(template::WEB, folder, values, |path| only.contains(&path))
+    };
+    if release {
+        // From the inside out, since each one has the names of the others in it.
+        write(&["uxide.js"], &values)?;
+        names[0] = rename(folder, &names[0], lib, "js")?;
+        names[1] = rename(folder, &names[1], &format!("{lib}_bg"), "wasm")?;
+        names[2] = format!("pkg/{}", rename(folder, "uxide.js", "uxide", "js")?);
+    }
+    for (name, value) in ["web_glue", "web_code", "web_uxide", "web_app"].into_iter().zip(&names) {
+        values.insert(name, value.clone());
+    }
+    if release {
+        write(&["app.js"], &values)?;
+        values.insert("web_app", format!("pkg/{}", rename(folder, "app.js", "app", "js")?));
+        write(&["index.html", "manifest.webmanifest"], &values)?;
+        write_if_changed(&folder.join("_headers"), headers(config.web.base.as_deref().unwrap_or("/"), lib).as_bytes())?;
+        pack(folder);
+    } else {
+        template::write(template::WEB, folder, &values)?;
+    }
 
     let icon = icons::load(project)?;
     for size in [32, 180, 192, 512] {
@@ -214,6 +309,12 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
         return Ok(None);
     }
 
+    if release {
+        // What an earlier build has left there has other names.
+        remove_folder(&folder.join("pkg"))?;
+        remove(&folder.join("app.js"))?;
+        remove(&folder.join("uxide.js"))?;
+    }
     let profile = if release { "release" } else { "debug" };
     let module = project.target_dir.join(TARGET).join(profile).join(format!("{}.wasm", project.lib));
     output(
@@ -232,7 +333,7 @@ pub fn build_now(project: &Project, release: bool) -> bool {
     let started = Instant::now();
     println!("Building…");
     let result = compile(project, release)
-        .and_then(|code| code.map(|code| generate(project, &site(project, release), code)).transpose());
+        .and_then(|code| code.map(|code| generate(project, &site(project, release), code, release)).transpose());
     match result {
         Ok(Some(used)) => {
             println!("Built ({:.1} s).", started.elapsed().as_secs_f32());

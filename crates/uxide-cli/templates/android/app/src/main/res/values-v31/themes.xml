@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Uxide.Start">
+        <item name="android:windowBackground">@drawable/uxide_start</item>
+        <item name="android:windowSplashScreenBackground">@color/uxide_splash</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/uxide_splash</item>
+    </style>
+</resources>

@@ -2,7 +2,7 @@
 uxide.modules.UxideJobs = {
   // Runs a function of the app in a worker, which has the same code and a memory of its own.
   run(work, call) {
-    const { init, url } = uxide.app ?? {};
+    const { url, code } = uxide.app ?? {};
     const source = `import init from ${JSON.stringify(url)};
       onmessage = ({ data }) => {
         postMessage({ ready: true });
@@ -40,6 +40,6 @@ uxide.modules.UxideJobs = {
       call.reply({ error: event.message ?? "The work in the background failed" });
     };
     // The compiled code goes along, so it is not loaded again and always the same.
-    worker.postMessage({ ...work, code: init.__wbindgen_wasm_module });
+    worker.postMessage({ ...work, code });
   },
 };

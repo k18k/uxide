@@ -21,6 +21,11 @@ family = "Inter"
 weight = 400
 file = "assets/fonts/Inter-Regular.ttf"
 
+[splash]                       # until the first screen is there
+image = "assets/splash.png"
+background = "#ffffff"
+dark_background = "#111111"
+
 [ios]
 deployment_target = "18.0"
 team = "ABCDE12345"
@@ -69,6 +74,17 @@ head = '<meta name="description" content="…">'
 | `file` | required | A `.ttf` or `.otf` file, relative to `uxide.toml` |
 | `weight` | `400` | 400 regular, 500 medium, 600 semibold, 700 bold |
 
+## [splash]
+
+What is seen [until the first screen is there](../guide/splash.md), on every platform.
+
+| Key | Default | |
+|---|---|---|
+| `image`, `dark_image` | the icon | A picture, relative to `uxide.toml` |
+| `background` | `web.theme_color`, or white | A color like `#1a73e8` |
+| `dark_background` | `background` if you set it, else black | The same in dark mode |
+| `size` | `128` | The longer side of the picture in points, up to 192 |
+
 ## [ios]
 
 | Key | Default | |
@@ -80,6 +96,7 @@ head = '<meta name="description" content="…">'
 | `[ios.build_settings]` | | Extra Xcode build settings |
 | `[ios.entitlements]` | | What the app may use of the system, such as Apple Pay. `domains` adds its own. |
 | `frameworks` | none | Frameworks of the system to link, like `["CallKit"]` |
+| `[ios.privacy]` | | [What Apple wants to know](../guide/ship.md#what-apple-wants-to-know): `reasons` by the part of the system, `[[ios.privacy.collected]]`, and `tracking` with `tracking_domains`. Uxide adds its own reasons. |
 
 ### [[ios.package]]
 
@@ -131,6 +148,15 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
 | `head` | | Extra HTML for `<head>` |
+| `splash` | | A file with HTML to show [while the app loads](../guide/splash.md#on-the-web), instead of the picture from `[splash]` |
+
+## [values]
+
+Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/variants.md#values-for-the-code) builds into the app. No secrets: everybody who has the app can read them.
+
+## [variant.…]
+
+[Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is.
 
 ## [run]
 

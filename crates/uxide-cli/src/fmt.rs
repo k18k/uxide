@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use crate::util::output;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Kind {
+pub enum Kind {
     Name,
     Text,
     /// Numbers, letters in quotes and lifetimes.
@@ -22,15 +22,15 @@ enum Kind {
 }
 
 #[derive(Debug, Clone)]
-struct Token {
-    kind: Kind,
-    at: Range<usize>,
+pub struct Token {
+    pub kind: Kind,
+    pub at: Range<usize>,
     /// How many lines end before it, after the token before.
     lines: usize,
 }
 
 /// Splits Rust into tokens. A text or a comment that does not end takes the rest.
-fn tokens(source: &str) -> Vec<Token> {
+pub fn tokens(source: &str) -> Vec<Token> {
     let bytes = source.as_bytes();
     let at = |index: usize| bytes.get(index).copied().unwrap_or(0);
     let is_name = |byte: u8| byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80;
@@ -774,7 +774,7 @@ fn macros(source: &str, tokens: &[Token], level: usize) -> Vec<Range<usize>> {
 }
 
 /// The Rust files of the crates in this folder's workspace.
-fn files() -> Result<Vec<PathBuf>, String> {
+pub fn files() -> Result<Vec<PathBuf>, String> {
     let metadata = output(Command::new("cargo").args(["metadata", "--no-deps", "--format-version", "1"]))?;
     let metadata: serde_json::Value = serde_json::from_str(&metadata).map_err(|error| error.to_string())?;
     let mut waiting: Vec<PathBuf> = metadata["packages"]

@@ -7,8 +7,10 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use crate::elf;
 use crate::icons;
 use crate::project::{INSPECT, Orientation, Platform, Project};
+use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
     VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
@@ -48,8 +50,8 @@ pub fn sdk() -> Result<PathBuf, String> {
         })
 }
 
-/// The folder with the NDK's compilers.
-pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
+/// The newest NDK that is installed.
+pub fn ndk(sdk: &Path) -> Result<PathBuf, String> {
     let missing = || {
         "the Android NDK was not found. Install it in Android Studio: Settings > Languages & Frameworks > \
          Android SDK > SDK Tools > NDK."
@@ -58,7 +60,11 @@ pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
     let mut versions: Vec<PathBuf> =
         std::fs::read_dir(sdk.join("ndk")).map_err(|_| missing())?.flatten().map(|entry| entry.path()).collect();
     versions.sort();
-    let newest = versions.pop().ok_or_else(missing)?;
+    versions.pop().ok_or_else(missing)
+}
+
+/// The folder with the NDK's compilers.
+pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
     let host = if cfg!(target_os = "macos") {
         "darwin-x86_64"
     } else if cfg!(target_os = "windows") {
@@ -66,7 +72,7 @@ pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
     } else {
         "linux-x86_64"
     };
-    Ok(newest.join("toolchains/llvm/prebuilt").join(host).join("bin"))
+    Ok(ndk(sdk)?.join("toolchains/llvm/prebuilt").join(host).join("bin"))
 }
 
 /// The NDK's tool that finds the line of an address.
@@ -245,6 +251,8 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
         icons::write_padded(&icon, (108.0 * scale) as u32, 0.62, &folder.join("ic_launcher_foreground.png"))?;
     }
 
+    splash::load(project)?.write_android(&resources)?;
+
     // Fonts, and a list that says which file is which family and weight.
     let fonts = project.fonts()?;
     let mut index = String::new();
@@ -284,6 +292,10 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
             .env(variable, &linker);
         if release {
             build.arg("--release").envs(project.release_settings());
+        }
+        // Phones with 32 bits have small pages only.
+        if abi.name != ARM32.name {
+            build.arg("--").args(elf::LINK_ARGS.iter().flat_map(|flag| ["-C".to_string(), format!("link-arg={flag}")]));
         }
         build.envs(project.build_env());
         if !succeeds(&mut build) {
@@ -333,7 +345,10 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
         // The first time everything is compiled once more, which takes a while.
         .args((!is_first).then_some("--quiet"))
         .env("CARGO_TARGET_DIR", &hot)
-        .env("RUSTFLAGS", "-C prefer-dynamic")
+        .env("RUSTFLAGS", {
+            let flags = elf::LINK_ARGS.iter().map(|flag| format!(" -C link-arg={flag}")).collect::<String>();
+            format!("-C prefer-dynamic{flags}")
+        })
         .env(format!("CARGO_TARGET_{}_LINKER", abi.triple.to_uppercase().replace('-', "_")), linker)
         .envs(project.build_env());
     if !succeeds(&mut build) {
@@ -702,6 +717,7 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
     if let Some(names) = modules::left_out(&modules::all().android, &used_modules(&compiled(&folder, &RELEASE_ABIS))) {
         println!("Not used by the app, so not in it: {names}");
     }
+    check_pages(&folder)?;
     if as_bundle {
         // For `uxide submit`, which must not send an old one.
         write_if_changed(&bundle(&project).with_extension("build"), project.config.app.build.to_string().as_bytes())?;
@@ -715,6 +731,40 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
         println!("It is not signed: name your key under [android.signing] in uxide.toml.");
     }
     println!("For Google Play make a bundle: `uxide build android --bundle`.");
+    Ok(())
+}
+
+/// Looks at every library in the app, also those of its Gradle dependencies:
+/// Google Play refuses an app if one of them does not work with pages of 16 KB.
+fn check_pages(folder: &Path) -> Result<(), String> {
+    let mut waiting = vec![folder.join("app/build/intermediates/merged_native_libs/release")];
+    while let Some(folder) = waiting.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                waiting.push(path);
+                continue;
+            }
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let library =
+                std::fs::read(&path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
+            match elf::problem(&library) {
+                Some(problem) if name == "libuxideapp.so" => {
+                    return Err(format!(
+                        "the app's code would not start on phones with memory pages of 16 KB, because {problem}. Does \
+                         your Cargo configuration set `max-page-size`?"
+                    ));
+                }
+                // From somebody else: only a newer version of it helps.
+                Some(problem) => println!(
+                    "{name} does not work on phones with memory pages of 16 KB, because {problem}. Google Play refuses \
+                     updates like that from February 2027. It comes from one of your Gradle dependencies: look for a \
+                     newer version."
+                ),
+                None => {}
+            }
+        }
+    }
     Ok(())
 }
 

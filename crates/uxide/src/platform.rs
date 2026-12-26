@@ -162,7 +162,7 @@ pub type BuildScreen = Box<dyn FnOnce() -> Node>;
 /// `uxide.toml`: the address of a test server, an account to sign in with.
 ///
 /// Only `uxide run` hands them over, so it is `None` in the app you ship. Values
-/// for that one are built in with `option_env!("NAME")`.
+/// for that one are built in with [`app_value!`](crate::app_value).
 ///
 /// ```
 /// use uxide::prelude::*;

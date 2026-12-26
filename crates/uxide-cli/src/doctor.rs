@@ -1,10 +1,11 @@
 //! `uxide doctor`: is everything there that the app's platforms need?
 
+use std::path::Path;
 use std::process::Command;
 
 use crate::project::{Platform, Project};
 use crate::util::output;
-use crate::{android, icons, ios, web};
+use crate::{android, elf, icons, ios, web};
 
 /// The version of Rust that Uxide needs, as in its Cargo.toml.
 const RUST: &str = env!("CARGO_PKG_RUST_VERSION");
@@ -41,7 +42,7 @@ impl Report {
 }
 
 /// The numbers of a version, such as `1.88` in `rustc 1.88.0 (…)`.
-fn version(text: &str) -> Vec<u32> {
+pub fn version(text: &str) -> Vec<u32> {
     let starts = |word: &&str| word.starts_with(|first: char| first.is_ascii_digit());
     let word = text.split([' ', '"', '\n']).find(starts).unwrap_or_default();
     word.split(['.', '-', '+', '_']).map_while(|part| part.parse().ok()).collect()
@@ -103,19 +104,45 @@ fn java() -> Result<String, String> {
     Ok(format!("Java {found}"))
 }
 
+/// Whether the NDK can make libraries for memory pages of 16 KB, which Google
+/// Play asks for: it links an empty one and looks.
+fn pages(ndk: &Path, tools: &Path) -> Result<String, String> {
+    let name = ndk.file_name().unwrap_or_default().to_string_lossy();
+    let library = std::env::temp_dir().join(format!("uxide-pages-{}.so", std::process::id()));
+    let linked = output(
+        Command::new(tools.join("aarch64-linux-android26-clang"))
+            .args(["-shared", "-nostdlib", "-x", "c", "/dev/null", "-o"])
+            .arg(&library)
+            .args(elf::LINK_ARGS),
+    );
+    let contents = std::fs::read(&library).unwrap_or_default();
+    let _ = std::fs::remove_file(&library);
+    linked.map_err(|error| format!("The Android NDK {name} does not work: {error}"))?;
+    match elf::problem(&contents) {
+        Some(_) => Err(format!(
+            "The Android NDK {name} cannot build for memory pages of 16 KB, which Google Play asks for: install a newer \
+             one in Android Studio"
+        )),
+        None => Ok(format!("Android NDK {name}, for memory pages of 4 and 16 KB")),
+    }
+}
+
+/// The version of `uxide` in a Cargo.lock.
+pub fn locked(lock: &str) -> Option<String> {
+    lock.split("[[package]]")
+        .find(|package| package.contains("name = \"uxide\"\n"))
+        .and_then(|package| package.lines().find_map(|line| line.strip_prefix("version = \"")))
+        .map(|version| version.trim_end_matches('"').to_string())
+}
+
 /// Compares this command with the framework in the app. They are made for each
 /// other: the native half of the framework comes with the command.
 pub fn versions(project: &Project) -> Result<String, String> {
     let own = env!("CARGO_PKG_VERSION");
     let lock = std::fs::read_to_string(project.workspace_root.join("Cargo.lock")).unwrap_or_default();
-    let used = lock
-        .split("[[package]]")
-        .find(|package| package.contains("name = \"uxide\"\n"))
-        .and_then(|package| package.lines().find_map(|line| line.strip_prefix("version = \"")))
-        .map(|version| version.trim_end_matches('"'));
-    match used {
+    match locked(&lock) {
         Some(used) if used != own => {
-            let how = if version(used) > version(own) {
+            let how = if version(&used) > version(own) {
                 format!("cargo install uxide-cli@{used}")
             } else {
                 format!("cargo update -p uxide --precise {own}")
@@ -168,7 +195,7 @@ pub fn run() -> Result<(), String> {
         match android::sdk() {
             Ok(sdk) => {
                 report.good(&format!("Android SDK in {}", sdk.display()));
-                report.check(android::ndk_tools(&sdk).map(|_| "Android NDK".to_string()));
+                report.check(android::ndk_tools(&sdk).and_then(|tools| pages(&android::ndk(&sdk)?, &tools)));
                 if !android::has_device(&sdk) {
                     report.note("No Android device is connected and no emulator exists: create one in Android Studio");
                 }

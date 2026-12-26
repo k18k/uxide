@@ -71,6 +71,8 @@ pub const ANDROID: &[File] = &[
     file!("android", "app/src/debug/AndroidManifest.xml"),
     file!("android", "app/src/main/res/values/strings.xml"),
     file!("android", "app/src/main/res/values/themes.xml"),
+    file!("android", "app/src/main/res/values-v31/themes.xml"),
+    file!("android", "app/src/main/res/drawable/uxide_start.xml"),
     file!("android", "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"),
     file!("android", "app/src/main/java/dev/uxide/BoxView.kt"),
     file!("android", "app/src/main/java/dev/uxide/Bridge.kt"),
@@ -95,6 +97,8 @@ pub mod modules {
 
     use serde::Deserialize;
 
+    use crate::privacy::Reason;
+
     /// The name of a file, and what is in it.
     pub type Source = (String, String);
 
@@ -107,6 +111,8 @@ pub mod modules {
         pub drawables: Vec<Source>,
         /// The names of the texts for `Info.plist` that iOS wants for a file.
         pub ios_info: Vec<(String, Vec<String>)>,
+        /// Why a file uses parts of the system that Apple wants a reason for.
+        pub ios_privacy: Vec<(String, Vec<Reason>)>,
         /// The permissions a file needs by itself.
         pub android_permissions: Vec<(String, Vec<String>)>,
         /// What a file adds to the manifest, inside `<application>`.
@@ -127,6 +133,7 @@ pub mod modules {
     #[serde(deny_unknown_fields, default)]
     struct Ios {
         info: BTreeMap<String, Vec<String>>,
+        privacy: BTreeMap<String, Vec<Reason>>,
     }
 
     #[derive(Default, Deserialize)]
@@ -175,6 +182,7 @@ pub mod modules {
                 let needs: Needs =
                     toml::from_str(&text(&needs)?).map_err(|error| format!("{}:\n{error}", needs.display()))?;
                 all.ios_info.extend(needs.ios.info);
+                all.ios_privacy.extend(needs.ios.privacy);
                 all.android_permissions.extend(needs.android.permissions);
                 all.android_manifest.extend(needs.android.manifest);
                 all.asked_on_android.extend(needs.android.asked);
@@ -273,6 +281,7 @@ pub mod modules {
             let own = own();
             let has = |sources: &[Source], file: &str| sources.iter().any(|(name, _)| name == file);
             assert!(own.ios_info.iter().all(|(file, _)| has(&own.ios, file)));
+            assert!(own.ios_privacy.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_permissions.iter().all(|(file, _)| has(&own.android, file)));
             assert!(own.android_manifest.iter().all(|(file, _)| has(&own.android, file)));
             assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (10, 3, 7));
@@ -287,7 +296,12 @@ pub type Values = BTreeMap<&'static str, String>;
 
 /// Writes `files` into `folder`, filling in the placeholders.
 pub fn write(files: &[File], folder: &Path, values: &Values) -> Result<(), String> {
-    for file in files {
+    write_some(files, folder, values, |_| true)
+}
+
+/// Writes those of the `files` that are `wanted`, by their path.
+pub fn write_some(files: &[File], folder: &Path, values: &Values, wanted: impl Fn(&str) -> bool) -> Result<(), String> {
+    for file in files.iter().filter(|file| wanted(file.path)) {
         let path = folder.join(file.path);
         if file.text {
             let mut text = String::from_utf8_lossy(file.contents).into_owned();

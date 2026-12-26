@@ -4,17 +4,21 @@
 mod android;
 mod ci;
 mod doctor;
+mod elf;
 mod fmt;
 mod icons;
 mod inspector;
 mod ios;
 mod new;
+mod privacy;
 mod project;
 mod qr;
+mod splash;
 mod submit;
 mod symbolicate;
 mod template;
 mod test;
+mod upgrade;
 mod util;
 mod web;
 mod xcode;
@@ -30,6 +34,9 @@ Usage: uxide <command>
   new <folder>
         Create a new app. `new .` creates it in the current folder, for example
         in a fresh clone of an empty repository.
+        --template    with more than one screen: `tabs`, `sign-in` for an area
+                      that opens after signing in, or `server` for a list with
+                      details and its server in Rust
         --ci github   with a workflow, as `ci` writes it
         --module      a crate with native code of its own instead, and an app to
                       try it: `uxide new --module uxide-pedometer`
@@ -93,6 +100,11 @@ Usage: uxide <command>
         Check that everything the app's platforms need is installed, and say
         how to get what is missing.
 
+  upgrade [<version>]
+        Take the newest version of Uxide, or this one: installs this command in
+        it, raises it in the project, and writes code anew where names have
+        changed.
+
   check
         Compile the app for every platform in `app.platforms`, without
         building it. The quickest way to see that all of them work.
@@ -106,6 +118,10 @@ Usage: uxide <command>
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
 
+  --variant <name>
+              Another build of the app, as `[variant.<name>]` in uxide.toml
+              describes it: with run, build, submit, test, check, open and
+              symbolicate.
   --verbose   Show everything that Xcode and Gradle print.
   --version   Print the version of this command.
 
@@ -140,7 +156,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut env = BTreeMap::new();
     let mut device = None;
     let mut only = None;
-    let (mut for_store, mut track, mut ci) = (None, None, None);
+    let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
     let (mut as_module, mut only_check, mut from_stdin) = (false, false, false);
     let mut port = 9000;
     let mut rest = arguments.iter();
@@ -153,6 +169,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
             "--module" => as_module = true,
+            "--template" => {
+                template = Some(rest.next().ok_or("`--template` needs a name: tabs, sign-in or server")?.as_str());
+            }
             "--check" => only_check = true,
             "--stdin" => from_stdin = true,
             "--ci" => ci = Some(rest.next().ok_or("`--ci` needs the name of a host: `github`")?.as_str()),
@@ -171,6 +190,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
                         .clone(),
                 )
             }
+            "--variant" => {
+                let name = rest.next().ok_or("`--variant` needs the name of one in uxide.toml, such as `staging`")?;
+                let _ = project::VARIANT.set(name.clone());
+            }
             "--only" => only = Some(rest.next().ok_or("`--only` needs a part of a test's name")?.clone()),
             "--port" => {
                 let value = rest.next().ok_or("`--port` needs a number")?;
@@ -187,6 +210,11 @@ fn run(arguments: &[String]) -> Result<(), String> {
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),
             word => words.push(word),
         }
+    }
+
+    // The command line wins over the environment, which a CI may prefer.
+    if let Some(name) = std::env::var("UXIDE_VARIANT").ok().filter(|name| !name.is_empty()) {
+        let _ = project::VARIANT.set(name);
     }
 
     let options = Together { watch, hot, open, phone, inspect, port, device: device.as_deref(), env: env.clone() };
@@ -219,7 +247,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     match words.as_slice() {
         ["new", folder] if as_module => new::run_module(folder),
         ["new", folder] => {
-            new::run(folder)?;
+            new::run(folder, template)?;
             ci.map_or(Ok(()), |host| ci::write(host, std::path::Path::new(folder), None))
         }
         ["ci", host] => ci::run(host),
@@ -240,6 +268,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["fmt"] if from_stdin => fmt::stdin(),
         ["fmt", paths @ ..] => fmt::run(paths, only_check),
         ["doctor"] => doctor::run(),
+        ["upgrade"] => upgrade::run(None),
+        ["upgrade", version] => upgrade::run(Some(version)),
         ["open", "ios"] => ios::open(),
         ["open", "android"] => android::open(),
         [] => {
@@ -275,6 +305,7 @@ fn check() -> Result<(), String> {
         println!("Checking {}…", platform.name());
         let mut check = Command::new("cargo");
         check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib", "--target", target]);
+        check.envs(project.build_env());
         let compiles = match platform {
             project::Platform::Web => web::run_cargo(&mut check)?,
             _ => util::succeeds(&mut check),
@@ -317,6 +348,9 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
     for platform in platforms {
         let mut command = Command::new(&program);
         command.args(["run", platform]);
+        if let Some(variant) = project::VARIANT.get() {
+            command.args(["--variant", variant]);
+        }
         for (name, value) in env {
             command.args(["--env", &format!("{name}={value}")]);
         }

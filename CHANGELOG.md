@@ -19,6 +19,13 @@ New:
 - `on_frame` and `next_frame` run code once for each frame the screen shows.
 - `background` shares a few threads instead of starting one for each computation. A thread that calls `main_thread().run(…)` all the time no longer holds up the screen.
 - Tests: `click` presses whatever has the text, not only a `Button`, and `timestamp()` works without an app.
+- iOS: every app has a privacy manifest with the reasons Apple asks for, made from what Uxide and the modules in the app use. `[ios.privacy]` in `uxide.toml` adds yours, and a release build says which ones are missing.
+- `[splash]` in `uxide.toml`: a picture and a color until the first screen is there, on iOS, Android and the web, also for dark mode. Without it, the icon. `keep_splash_while` keeps it until the first data has arrived.
+- `uxide build web` puts a fingerprint into the names in `pkg/`, so that browsers can keep the files for ever, and writes the headers for Netlify and Cloudflare Pages. The page shows how much of the app has arrived. If you have `brotli`, there are `.br` files. `app.js` and `uxide.js` are in `pkg/` now.
+- Variants: `[variant.staging]` in `uxide.toml` gives another build of the app its own id, name, icon and server, and `--variant staging` runs, builds and submits it. The workflow of `uxide ci github` builds the variant that a tag like `v1.2.0-staging` names.
+- `app_value!("server")` builds a value from `[values]` in `uxide.toml` into the app. `app_info()` knows the `variant`.
+- `uxide new --template tabs`, `sign-in` or `server` starts with more than one screen: tabs with addresses, an area that opens after signing in, or a list with details and its server in Rust.
+- `uxide upgrade` takes the newest version: of the command, in `Cargo.toml` and in the workflow. It writes new names into your code where a version has changed them.
 
 Fixed:
 
@@ -28,6 +35,7 @@ Fixed:
 - Web: a `List` whose rows differ in height keeps its place while it scrolls, and `to_row` finds the row.
 - Web: a child with `grow` and round corners is no longer lower than what is in it.
 - The documentation of `plain` on a `TextInput` says what it does.
+- Android: the app's library works on phones with memory pages of 16 KB, which Google Play wants, also with NDK 27 and older. With those, updates would have been refused from February 2027. A release build names libraries of others that do not.
 
 ## 0.1.2 (2026-12-25)
 

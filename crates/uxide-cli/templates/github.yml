@@ -1,8 +1,9 @@
 # Made by `uxide ci github`. It is yours: change what you like.
 #
 # Every push is tested. A tag such as v1.2.0 builds the app, signs it and uploads
-# it to the stores. What that needs is explained at
-# https://k18k.github.io/uxide/guide/ci.html
+# it to the stores; v1.2.0-staging does the same with [variant.staging] of
+# uxide.toml. `Run workflow` on GitHub ships a branch. What that needs is
+# explained at https://k18k.github.io/uxide/guide/ci.html
 name: App
 
 on:
@@ -10,6 +11,10 @@ on:
     branches: ["**"]
     tags: ["v*"]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "The variant in uxide.toml; empty for the app itself"
 
 permissions:
   contents: read
@@ -49,7 +54,7 @@ jobs:
       - run: "! grep -rq 'uxide::tests' src || uxide test web"
 
   android:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
     environment: stores
@@ -63,6 +68,13 @@ jobs:
           java-version: "17"
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo install uxide-cli --locked --version "$UXIDE_VERSION"
+      - name: Choose the variant
+        # The part after the first "-" of the tag, or what was asked for by hand.
+        run: |
+          case "$GITHUB_REF_TYPE $GITHUB_REF_NAME" in "tag "*-*) VARIANT="${GITHUB_REF_NAME#*-}" ;; esac
+          echo "UXIDE_VARIANT=$VARIANT" >> "$GITHUB_ENV"
+        env:
+          VARIANT: ${{ inputs.variant }}
       - name: Write the keys to files
         run: |
           printf '%s' "$KEYSTORE" | base64 --decode > "{{keystore}}"
@@ -84,7 +96,7 @@ jobs:
           retention-days: 90
 
   ios:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: macos-latest
     environment: stores
@@ -94,6 +106,13 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo install uxide-cli --locked --version "$UXIDE_VERSION"
+      - name: Choose the variant
+        # The part after the first "-" of the tag, or what was asked for by hand.
+        run: |
+          case "$GITHUB_REF_TYPE $GITHUB_REF_NAME" in "tag "*-*) VARIANT="${GITHUB_REF_NAME#*-}" ;; esac
+          echo "UXIDE_VARIANT=$VARIANT" >> "$GITHUB_ENV"
+        env:
+          VARIANT: ${{ inputs.variant }}
       - name: Write the key to a file
         run: printf '%s' "$KEY" > "$RUNNER_TEMP/apple.p8"
         env:

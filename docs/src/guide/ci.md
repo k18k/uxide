@@ -10,7 +10,8 @@ uxide new my-app --ci github # with a new app
 This writes `.github/workflows/app.yml`. It is yours from then on.
 
 - **Every push** is formatted, linted and tested, compiled for all platforms with `uxide check`, and tested in a browser.
-- **A tag** such as `v1.2.0` builds for both stores, signs, and uploads to TestFlight and to the internal track of Google Play. Raise `version` and `build` in `uxide.toml` first.
+- **A tag** such as `v1.2.0` builds for both stores, signs, and uploads to TestFlight and to the internal track of Google Play. Raise `version` and `build` in `uxide.toml` first. `v1.2.0-staging` does it for the [variant](variants.md) `staging`.
+- **By hand**, with *Run workflow* on GitHub, it ships a branch, in the variant you name.
 
 It uses the keys of an environment called `stores` (Settings → Environments). Let that environment wait for an approval, and only people you name can ship.
 
@@ -51,4 +52,4 @@ It uses the keys of an environment called `stores` (Settings → Environments). 
 
 ## Names for crash reports
 
-The workflow keeps the folder `symbols` of each release for 90 days. Put it back into `target/uxide/<package>/` to use [`uxide symbolicate`](after-release.md#crash-reports).
+The workflow keeps the folder `symbols` of each release for 90 days. Put it back into `target/uxide/<package>/`, or `target/uxide/<package>-<variant>/`, to use [`uxide symbolicate`](after-release.md#crash-reports).

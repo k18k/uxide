@@ -15,6 +15,7 @@ esac
 # `uxide` runs this script before Xcode does, and then says so.
 if [ "${UXIDE_RUST_IS_BUILT:-}" = YES ]; then exit 0; fi
 
+export UXIDE_VARIANT="{{variant}}"
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
 {{release_settings}}  # The dynamic library is only for looking into it: in the static one the

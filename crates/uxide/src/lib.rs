@@ -120,6 +120,8 @@ pub mod photos;
 pub mod secrets;
 #[path = "../../../modules/sockets/mod.rs"]
 pub mod sockets;
+#[path = "../../../modules/splash/mod.rs"]
+pub mod splash;
 #[path = "../../../modules/testing/mod.rs"]
 pub mod testing;
 #[path = "../../../modules/transfers/mod.rs"]
@@ -177,11 +179,12 @@ pub use router::{Route, RouteValue, address, go, routes};
 pub use secrets::{GuardedSecrets, Secrets};
 pub use sheets::{Dismissed, Sheet, dismiss};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
+pub use splash::keep_splash_while;
 pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
-pub use uxide_macros::{Route, component, endpoint, main, native_module, t, tests, ux};
+pub use uxide_macros::{Route, app_value, component, endpoint, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch,
@@ -213,17 +216,17 @@ pub mod prelude {
         Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
         Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner,
         Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, Words, after,
-        alert, answer, app_active, app_info, app_state, asset, background, background_job, batch, cache_dir, component,
-        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
-        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
-        invalidate, keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module,
-        next_frame, on_crash_report, on_frame, on_key, on_return, open_app_settings, open_inspector, open_store,
-        open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query,
-        query_async, query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, replace,
-        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, shortcut, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, t,
-        take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
-        wide, window_size,
+        alert, answer, app_active, app_info, app_state, app_value, asset, background, background_job, batch, cache_dir,
+        component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every,
+        fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard,
+        http, icons, invalidate, keep_splash_while, keyboard_visible, language, load_flags, locale, main_thread, memo,
+        mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return, open_app_settings,
+        open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root,
+        provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with, query_options,
+        query_with, read_asset, replace, right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme,
+        set_theme_mode, set_title, share, share_file, sheet, shortcut, signal, sleep, socket, socket_bytes,
+        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
+        update_required, use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -260,6 +263,7 @@ mod documentation {
         Files: "docs/src/guide/files.md",
         Permissions: "docs/src/guide/permissions.md",
         Location: "docs/src/guide/location.md",
+        Splash: "docs/src/guide/splash.md",
         AfterRelease: "docs/src/guide/after-release.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",

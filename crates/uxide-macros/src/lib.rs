@@ -1,6 +1,7 @@
 //! Macros of the `uxide` framework. Use them through `uxide`, which
 //! re-exports them; the generated code refers to `::uxide`.
 
+mod config;
 mod endpoint;
 mod texts;
 
@@ -11,6 +12,8 @@ use syn::parse::ParseStream;
 use syn::parse::discouraged::Speculative;
 use syn::spanned::Spanned;
 use syn::{Block, Expr, FnArg, Ident, ItemFn, LitStr, Pat, Token, braced, parse_macro_input};
+
+use config::Config;
 
 mod module;
 mod route;
@@ -903,11 +906,15 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
         return (Vec::new(), TokenStream2::new(), TokenStream2::new());
     };
     let path = path.to_string_lossy();
-    let value = |key: &str, usual: &str| value_in(&source, "app", key).unwrap_or_else(|| usual.to_string());
+    let config = Config::read(&source, config::variant());
+    let of = |section: &str, key: &str| config.get(section, key).map(|value| value.text().to_string());
+    let value = |key: &str, usual: &str| of("app", key).unwrap_or_else(|| usual.to_string());
     let (name, id, version) = (value("name", ""), value("id", ""), value("version", "1.0.0"));
     let build = value("build", "1").parse::<u32>().unwrap_or(1);
-    let id_of = |platform: &str| value_in(&source, platform, "id").unwrap_or_else(|| id.clone());
+    let id_of = |platform: &str| of(platform, "id").unwrap_or_else(|| id.clone());
     let (ios_id, android_id) = (id_of("ios"), id_of("android"));
+    let variant = config::variant().unwrap_or_default();
+    let tracked = config::tracked();
     (
         languages_in(&source),
         quote! {
@@ -918,24 +925,13 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
             } else {
                 #id
             };
-            ::uxide::set_app(#name, id, #version, #build);
+            ::uxide::set_app(#name, id, #version, #build, #variant);
         },
         quote!(
             const _: &[u8] = ::core::include_bytes!(#path);
+            #tracked
         ),
     )
-}
-
-/// A single value in a section, without its quotes.
-fn value_in(source: &str, section: &str, key: &str) -> Option<String> {
-    let values = source.split_once(&format!("[{section}]"))?.1;
-    let mut lines = values.lines().take_while(|line| !line.trim_start().starts_with('['));
-    let value = lines.find_map(|line| line.split_once('=').filter(|(own, _)| own.trim() == key))?.1.trim();
-    match value.chars().next()? {
-        // Up to the same quote: a comment may follow.
-        quote @ ('"' | '\'') => value[1..].split(quote).next().map(str::to_string),
-        _ => value.split(['#', ' ']).next().map(str::to_string),
-    }
 }
 
 /// The strings of the list `languages` in the section `[app]`. The command
@@ -950,6 +946,41 @@ fn languages_in(source: &str) -> Vec<String> {
     let list = list.split(']').next().unwrap_or_default();
     // Every second part is between quotes.
     list.split(['"', '\'']).skip(1).step_by(2).map(str::to_string).collect()
+}
+
+/// A value from `uxide.toml`, built into the app: the address of its server, a
+/// public key.
+///
+/// ```toml
+/// [values]
+/// server = "https://example.com"
+/// retries = 3
+///
+/// [variant.staging]
+/// id = "com.example.app.staging"
+/// values = { server = "https://staging.example.com" }
+/// ```
+///
+/// ```ignore
+/// let server: &str = app_value!("server");
+/// let retries: u32 = app_value!("retries");
+/// ```
+///
+/// `uxide run ios --variant staging` builds the app with the other server. A
+/// text is a `&'static str`; numbers and `true` are what they look like. The app
+/// does not compile without the value.
+///
+/// Everyone who has the app can read them, so no secrets.
+#[proc_macro]
+pub fn app_value(input: TokenStream) -> TokenStream {
+    let name = parse_macro_input!(input as LitStr);
+    let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let source = std::fs::read_to_string(std::path::Path::new(&folder).join("uxide.toml")).unwrap_or_default();
+    let (_, _, tracked) = app_config();
+    match config::expand(&name, &Config::read(&source, config::variant())) {
+        Ok(value) => quote!({ #tracked #value }).into(),
+        Err(error) => error.into_compile_error().into(),
+    }
 }
 
 /// A text in the language of the user, from the files `texts/en.toml`,
@@ -1168,7 +1199,7 @@ fn is_test(function: &ItemFn) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{languages_in, value_in};
+    use super::languages_in;
 
     /// What is left of code with mistakes, and the first of them.
     fn read(source: &str) -> (String, Option<String>) {
@@ -1187,14 +1218,6 @@ mod tests {
         let (code, mistake) = read(r#"Button { on_click: move || { let x = ; go() }, "Go" } Vie"#);
         assert!(code.contains(".on_click(move||{letx=;go()})") && code.contains("into_view(Vie)"), "{code}");
         assert!(mistake.is_some());
-    }
-
-    #[test]
-    fn a_value_is_found_without_its_quotes_and_comment() {
-        let source = "[app]\nname = \"It's # one\" # the name\nbuild = 12 # raised\n[run]\nid = \"no\"\n";
-        assert_eq!(value_in(source, "app", "name").as_deref(), Some("It's # one"));
-        assert_eq!(value_in(source, "app", "build").as_deref(), Some("12"));
-        assert_eq!(value_in(source, "app", "id"), None);
     }
 
     #[test]

@@ -24,14 +24,17 @@ pub struct AppInfo {
     pub version: String,
     /// The number that grows with every upload.
     pub build: u32,
+    /// The variant that was built, such as `staging` for `--variant staging`.
+    pub variant: Option<String>,
 }
 
 static INFO: OnceLock<AppInfo> = OnceLock::new();
 
 /// `#[uxide::main]` calls this with what is in `uxide.toml`.
 #[doc(hidden)]
-pub fn set_app(name: &str, id: &str, version: &str, build: u32) {
-    let _ = INFO.set(AppInfo { name: name.into(), id: id.into(), version: version.into(), build });
+pub fn set_app(name: &str, id: &str, version: &str, build: u32, variant: &str) {
+    let variant = (!variant.is_empty()).then(|| variant.to_string());
+    let _ = INFO.set(AppInfo { name: name.into(), id: id.into(), version: version.into(), build, variant });
 }
 
 /// The name, the id, the version and the build of the app, from `uxide.toml`:
@@ -48,7 +51,8 @@ pub fn set_app(name: &str, id: &str, version: &str, build: u32) {
 /// # assert_eq!(app.texts(), ["Version 1.0.0 (1)"]);
 /// ```
 pub fn app_info() -> AppInfo {
-    let unknown = || AppInfo { name: String::new(), id: String::new(), version: "1.0.0".into(), build: 1 };
+    let unknown =
+        || AppInfo { name: String::new(), id: String::new(), version: "1.0.0".into(), build: 1, variant: None };
     INFO.get().cloned().unwrap_or_else(unknown)
 }
 

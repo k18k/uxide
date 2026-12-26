@@ -103,6 +103,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Tests without a screen (`headless`), and the same tests on real views (`uxide test`)
 - [ ] Comparing screenshots with stored ones; pictures of a browser
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
+- [x] Starts with several screens (`uxide new --template`), and `uxide upgrade` for the next version
+- [ ] A playground in the browser
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
 - [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
@@ -119,6 +121,10 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] An app contains only the native modules it calls, with their permissions, and only the elements it uses. CI checks the second with the smallest app.
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
+- [x] A splash screen of your own, which can wait for the first data
+- [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them
+- [x] Several builds of one app side by side, such as staging and production (`--variant`)
+- [x] What the stores ask for: a privacy manifest on iOS, memory pages of 16 KB on Android
 - [~] Tried in simulators, emulators and browsers, not yet on physical phones.
 - [~] Accessibility: tappable containers are buttons with a name, `label` and `selected` say the rest, the compiler finds buttons without a name, and texts follow the size set in the system. No audit.
 - [x] Translations checked by the compiler, plural forms, amounts and dates of the region, layout from right to left

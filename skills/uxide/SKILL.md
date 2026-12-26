@@ -57,6 +57,8 @@ my-app/
   assets/icon.png
 ```
 
+`uxide new my-app --template tabs` (or `sign-in`, `server`) starts with several screens and tests. `uxide upgrade` takes the newest version of Uxide.
+
 The Xcode, Gradle and web projects are generated in `target/uxide/` on every run. Never edit them; change `uxide.toml`.
 
 | Command | What it does |
@@ -387,6 +389,8 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `Permission::Microphone.ask(|granted| …)` and the reactive `.access()` (`Granted`, `Denied`, `NotAsked`…), also for `Camera`, `Location`, `Contacts`, `Photos`, `Notifications`; `open_app_settings()` after a no. iOS needs its text under `[ios.info]`. Tests: `app.deny(Permission::Camera)`. Do not ask before `pick_photo` and `take_photo`, they do it.
 - `Biometrics::unlock("Reason", "Use the PIN").then(|ok| …)` for Face ID and fingerprints; `GuardedSecrets::{set, get, has, remove}` for a value that needs them, with `.or(…)` on the web.
 - `load_flags(url)` in the root component, then `flag("name", true)`, `flag_value("size", 20)`, `update_required()` and `open_store()`; `app_info().version`; `on_crash_report(|report| …)` hands over the last crash as `report.json`.
+- `[values]` in `uxide.toml` holds what the app reads with `app_value!("server")` (checked by the compiler, no secrets); `[variant.staging]` changes `id`, `name`, `icon`, `values` and other keys for `uxide run ios --variant staging`.
+- `[splash]` in `uxide.toml` sets the splash screen (`image`, `background`, `dark_background`); `keep_splash_while(move || matches!(data.get(), Load::Loading))` in the first screen keeps it until the data is there.
 - `assets = "assets"` in `uxide.toml` ships a folder: `Image { source: asset("images/empty.png") }`, `read_asset("defaults.json", |file| …)`.
 - `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.

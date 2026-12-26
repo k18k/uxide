@@ -233,7 +233,8 @@ pub fn run_module(folder: &str) -> Result<(), String> {
     );
     let class = words(&package).concat();
     // The names decide what fits on a line.
-    let rules = crate::fmt::Rules::of(Path::new("."));
+    std::fs::create_dir_all(&dir).map_err(|error| format!("could not create {}: {error}", dir.display()))?;
+    let rules = crate::fmt::Rules::of(&dir);
     let tidy = |text: &str| {
         let text = String::from_utf8(fill(text)).unwrap_or_default();
         rules.format(&text).unwrap_or(text).into_bytes()
@@ -273,9 +274,11 @@ pub fn run_module(folder: &str) -> Result<(), String> {
 /// The framework dependency: this checkout while Uxide is developed from
 /// source, the published version otherwise.
 fn dependency() -> String {
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../uxide");
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     match checkout.canonicalize() {
-        Ok(path) if path.join("Cargo.toml").is_file() => format!("{{ path = {:?} }}", path.display().to_string()),
+        Ok(path) if path.join("crates/uxide/src/lib.rs").is_file() => {
+            format!("{{ path = {:?} }}", path.display().to_string())
+        }
         _ => format!("\"{}\"", env!("CARGO_PKG_VERSION")),
     }
 }
@@ -336,7 +339,65 @@ fn place(folder: &str) -> Result<(PathBuf, String), String> {
     Ok((dir, package))
 }
 
-pub fn run(folder: &str) -> Result<(), String> {
+/// A start with more than one screen: `uxide new --template`.
+struct Template {
+    name: &'static str,
+    /// Said after it was created.
+    about: &'static str,
+    files: &'static [(&'static str, &'static str)],
+    /// What it adds to `uxide.toml` and to `Cargo.toml`.
+    config: &'static str,
+    manifest: &'static str,
+}
+
+macro_rules! sources {
+    ($folder:literal: $($file:literal),*) => {
+        &[$((
+            concat!("src/", $file),
+            include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/templates/new/", $folder, "/src/", $file)),
+        )),*]
+    };
+}
+
+const TEMPLATES: [Template; 3] = [
+    Template {
+        name: "tabs",
+        about: "Two tabs: a list whose rows open, with an address each, and settings that stay.",
+        files: sources!("tabs": "lib.rs", "home.rs", "settings.rs"),
+        config: "",
+        manifest: "",
+    },
+    Template {
+        name: "sign-in",
+        about: "Signing in, and tabs that are there only after it. Set the address of your server under [values] in\n\
+                uxide.toml; src/sign_in.rs says what it is asked.",
+        files: sources!("sign-in": "lib.rs", "session.rs", "sign_in.rs", "account.rs"),
+        config: "\n# What the app reads with app_value!.\n[values]\nserver = \"https://api.example.com\"\n",
+        manifest: "",
+    },
+    Template {
+        name: "server",
+        about: "A list with details, and its server in Rust. Start the server first, in another terminal: cargo run\n\
+                For an Android emulator, add --env API_URL=http://10.0.2.2:8080 to the command.",
+        files: sources!("server": "lib.rs", "api.rs", "list.rs", "details.rs", "server.rs", "main.rs"),
+        config: "\n# What the app reads with app_value!: the server of the app you ship.\n[values]\nserver = \
+                 \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \
+                 \"http://127.0.0.1:8080\"\n",
+        manifest: "\n# What only the server needs, so that it stays out of the app.\n\
+                   [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\")))'.dependencies]\n\
+                   axum = \"0.8\"\ntokio = { version = \"1\", features = [\"macros\", \"net\", \"rt-multi-thread\"] }\n",
+    },
+];
+
+fn template(name: &str) -> Result<&'static Template, String> {
+    TEMPLATES.iter().find(|template| template.name == name).ok_or_else(|| {
+        let names: Vec<_> = TEMPLATES.iter().map(|template| template.name).collect();
+        format!("there is no template `{name}`: choose from {}", names.join(", "))
+    })
+}
+
+pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
+    let wanted = wanted.map(template).transpose()?;
     let (dir, package) = place(folder)?;
     let is_here = std::env::current_dir().is_ok_and(|here| here.canonicalize().is_ok_and(|here| here == dir));
 
@@ -348,21 +409,35 @@ pub fn run(folder: &str) -> Result<(), String> {
         .collect::<Vec<_>>()
         .join(" ");
     let id = package.replace('-', "");
-    let fill = |text: &str| text.replace("{{name}}", &name).replace("{{id}}", &id);
+    let fill = |text: &str| {
+        text.replace("{{name}}", &name).replace("{{id}}", &id).replace("{{lib}}", &package.replace('-', "_"))
+    };
+    // The names decide what fits on a line.
+    std::fs::create_dir_all(&dir).map_err(|error| format!("could not create {}: {error}", dir.display()))?;
+    let rules = crate::fmt::Rules::of(&dir);
+    let tidy = |text: &str| {
+        let text = fill(text);
+        rules.format(&text).unwrap_or(text).into_bytes()
+    };
 
     let manifest = format!(
-        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n\n\
+        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
-        dependency()
+        dependency(),
+        wanted.map_or("", |template| template.manifest),
     );
-    let files = vec![
+    let config = fill(CONFIG) + wanted.map_or("", |template| template.config);
+    let mut files: Vec<(String, Vec<u8>)> = vec![
         ("Cargo.toml".into(), manifest.into_bytes()),
-        ("uxide.toml".into(), fill(CONFIG).into_bytes()),
-        ("src/lib.rs".into(), fill(LIB).into_bytes()),
+        ("uxide.toml".into(), config.into_bytes()),
         ("assets/icon.png".into(), DEFAULT_ICON.to_vec()),
         ("AGENTS.md".into(), fill(AGENTS).into_bytes()),
         (".gitignore".into(), b"/target/\n".to_vec()),
     ];
+    match wanted {
+        Some(template) => files.extend(template.files.iter().map(|(path, text)| (path.to_string(), tidy(text)))),
+        None => files.push(("src/lib.rs".into(), fill(LIB).into_bytes())),
+    }
     write_all(&dir, files)?;
 
     if is_here {
@@ -375,6 +450,9 @@ pub fn run(folder: &str) -> Result<(), String> {
     println!("  uxide run ios --hot          in an iOS simulator");
     println!("  uxide run android --hot      on an Android emulator or device");
     println!("  uxide run ios android web    everywhere at once\n");
+    if let Some(template) = wanted {
+        println!("{}\n", template.about);
+    }
     println!("The app is src/lib.rs; its name, id and icon are in uxide.toml.");
     println!("AGENTS.md tells coding agents where to find the documentation.");
     Ok(())
@@ -389,11 +467,31 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("uxide-module-{}", std::process::id())).join("uxide-step-counter");
         run_module(dir.to_str().unwrap()).unwrap();
         let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
-        assert!(read("src/lib.rs").contains(r#"ios = "UxideStepCounter", android = "uxide.step.counter.StepCounter""#));
+        let code = read("src/lib.rs");
+        assert!(code.contains(r#"ios = "UxideStepCounter""#), "{code}");
+        assert!(code.contains(r#"android = "uxide.step.counter.StepCounter""#), "{code}");
         assert!(read("ios/UxideStepCounter.swift").contains("@objc(UxideStepCounter)"));
         assert!(read("android/StepCounter.kt").contains("package uxide.step.counter"));
         assert!(read("example/src/lib.rs").contains("use uxide_step_counter::StepCounter;"));
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_template_brings_its_screens_and_what_they_need() {
+        let base = std::env::temp_dir().join(format!("uxide-template-{}", std::process::id()));
+        for template in &super::TEMPLATES {
+            let dir = base.join(format!("{}-app", template.name));
+            run(dir.to_str().unwrap(), Some(template.name)).unwrap();
+            for (path, _) in template.files {
+                let code = std::fs::read_to_string(dir.join(path)).unwrap();
+                assert!(!code.contains("{{lib}}") && !code.contains("{{name}}"), "{path}");
+            }
+            let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
+            assert!(read("Cargo.toml").parse::<toml::Table>().is_ok());
+            assert!(read("uxide.toml").parse::<toml::Table>().is_ok());
+        }
+        assert!(run(base.join("x").to_str().unwrap(), Some("tab")).is_err_and(|error| error.contains("tabs, sign-in")));
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     #[test]
@@ -404,12 +502,12 @@ mod tests {
         std::fs::write(dir.join("AGENTS.md"), "Be kind.").unwrap();
         let folder = dir.to_str().unwrap();
 
-        run(folder).unwrap();
+        run(folder, None).unwrap();
         let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
         assert!(read("Cargo.toml").contains("name = \"chat-app\""));
         assert_eq!(read(".gitignore"), "*.log\n/target/\n");
         assert_eq!(read("AGENTS.md"), "Be kind.");
-        assert!(run(folder).is_err_and(|error| error.contains("already")));
+        assert!(run(folder, None).is_err_and(|error| error.contains("already")));
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
     }
 }

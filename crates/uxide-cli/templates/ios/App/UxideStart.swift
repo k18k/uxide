@@ -24,6 +24,11 @@ enum UxideLinks {
     static func appStarted()
 }
 
+/// A module that keeps something on top of the first screen.
+@objc protocol UxideCoversStart {
+    static func cover(_ screen: UIView)
+}
+
 final class UxideAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?

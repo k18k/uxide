@@ -8,7 +8,7 @@ Before the first release, set `name`, `id`, `version` and `icon` in [`uxide.toml
 uxide build web
 ```
 
-The command prints a folder with a static site, and how large the code is. It builds for a small size; settings under `[profile.release]` in your `Cargo.toml` win. If `wasm-opt` is installed (a part of [binaryen](https://github.com/WebAssembly/binaryen)), it makes the code smaller still. Upload it to any static host. `uxide run web` is for development only.
+The command prints a folder with a static site, and how large the code is. It builds for a small size; settings under `[profile.release]` in your `Cargo.toml` win. If `wasm-opt` is installed (a part of [binaryen](https://github.com/WebAssembly/binaryen)), it makes the code smaller still. Upload it to any static host; [Hosting a web app](hosting.md) says what to set there. `uxide run web` is for development only.
 
 ## iOS
 
@@ -25,6 +25,24 @@ Set `team` under `[ios]` to the id of your team in the [Apple Developer Program]
 | `UXIDE_APPLE_KEY_ID`, `UXIDE_APPLE_ISSUER` | The id of the key and of its issuer |
 
 `uxide build ios` alone makes a release build for looking at it, also without a team. `uxide open ios` opens the project in Xcode for everything else.
+
+### What Apple wants to know
+
+An app in the App Store has a *privacy manifest*, `PrivacyInfo.xcprivacy`. It names the parts of the system that could tell devices apart, and why the app uses them. Uxide writes it for you: with what it uses itself, such as the storage and the clock, and with what the modules use that your app calls.
+
+A release build also looks into the finished app. If your own Swift code or a crate uses something on Apple's list, it says so, and you add [Apple's code for the reason](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype):
+
+```toml
+[ios.privacy.reasons]
+DiskSpace = ["E174.1"]       # looks whether there is space for a download
+
+[[ios.privacy.collected]]    # what the app learns about people and sends to you
+type = "EmailAddress"
+purposes = ["AppFunctionality"]
+linked = true                # kept together with who they are
+```
+
+Only you know what your app sends to a server, so `collected` is empty until you fill it. App Store Connect asks for the same on a form.
 
 ## Android
 
@@ -48,6 +66,8 @@ uxide submit android            # to the internal track; --track production
 | `UXIDE_GOOGLE_ACCOUNT` | The path of the JSON file of a [service account](ci.md#keys-for-google-play), for `submit` |
 
 `uxide build android` alone makes an APK for three processor types, signed if there is a key. The first bundle of a new app has to be uploaded by hand in the Play Console.
+
+Newer phones have memory pages of 16 KB instead of 4, and from February 2027 [Google Play refuses](https://developer.android.com/guide/practices/page-sizes) updates that do not work there. Uxide links your code for both, with every NDK it works with. A build also looks at the libraries that come with your Gradle dependencies and names those that are too old.
 
 Every upload needs a higher `build`. `uxide submit` says so before it uploads anything.
 

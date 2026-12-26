@@ -1,0 +1,4 @@
+# What the files of this module need, by their names.
+[ios.privacy]
+# The size of a file that the user has chosen.
+"UxideFiles.swift" = [{ api = "FileTimestamp", reason = "3B52.1" }]
