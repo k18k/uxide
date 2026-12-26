@@ -2,20 +2,27 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.2.0 (2026-12-26)
+
+To change in your app (`uxide upgrade` takes the new version):
+
+- `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox`, `ProgressBar` and `Video` are elements now. A component of your own with one of these names needs another one.
+- `header_action` returns the button, so an `if` around it needs a semicolon after it.
+- In code that reads a `Frame`, `width`, `height`, `min_width` and `max_width` are a `Prop`.
+- Headers set with `http::set_header` go only to the server of `http::set_base_url`. A request to another server that needs them sets them with `.header(…)`.
 
 New:
 
 - `uxide::location`, `uxide::contacts` and `uxide::calls` are a part of `uxide`: where the user is, choosing somebody from the contacts, and voice and video calls. The crates `uxide-location`, `uxide-contacts` and `uxide-calls` are gone from the repository; they were never on crates.io.
 - `columns` and `gap` on a `List` show its items side by side.
 - `bare` on a `TextInput` leaves only the text, for a field with your own look, and `weight` makes it bold.
-- `header_action` returns the button, so an `if` around it needs a semicolon after it. `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
+- `header_action(…).leading()` puts a button at the start of the title bar, and `.destructive()` shows it in red.
 - `format::ago` writes "4 minutes ago", "yesterday" or "in 3 weeks" in the language of the app.
 - `flip` turns an element like a card.
-- `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`. In code that reads a `Frame` they are a `Prop` now.
+- `width`, `height`, `min_width` and `max_width` can follow signals: `width: move || window_size().width / 2.0`.
 - `spin` and `pulse` turn an element, or let it fade and come back, without an end.
 - `background_job` does a long computation that says how far it is and can be stopped, in browsers too: there it runs in a worker, and the screen does not stand still.
-- `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox` and `ProgressBar`: the controls of each platform. A component of your own with one of these names needs another one.
+- `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox` and `ProgressBar`: the controls of each platform.
 - `menu` and `context_menu` open a menu of the system on a tap, or on a long press or a right click.
 - `shortcut("Ctrl+S", "Save", …)` and `on_key` hear a real keyboard, in browsers, on an iPad and on Android. `press_key` presses one in tests.
 - `on_frame` and `next_frame` run code once for each frame the screen shows.
@@ -31,7 +38,7 @@ New:
 - `keep_screen_on` and `lock_orientation` hold for as long as the component that calls them is shown. `ask_for_review` shows the system's window on iOS.
 - `on_screen` hears of every screen that the user sees, with its route, for analytics. `Permission::Tracking` asks the question of App Tracking Transparency on iOS. A `Route` you have written by hand may get a `pattern`.
 - `sign_in` signs the user in at any OAuth 2 provider, in the browser of the system, with PKCE and a checked state. `Tokens` can be exchanged, kept and renewed. `AppleSignIn` shows the window of iOS.
-- `Video` shows a film and `player` plays films and sounds, with position, speed, full screen, and `keep_playing` for the lock screen. `play_sound` is for short ones, `record_audio` records, and `Scanner` reads QR codes and barcodes on iOS and in browsers based on Chromium. A component of your own called `Video` needs another name.
+- `Video` shows a film and `player` plays films and sounds, with position, speed, full screen, and `keep_playing` for the lock screen. `play_sound` is for short ones, `record_audio` records, and `Scanner` reads QR codes and barcodes on iOS and in browsers based on Chromium.
 
 Fixed:
 

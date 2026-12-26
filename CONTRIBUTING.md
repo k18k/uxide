@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for looking at Uxide. It is at version 0.1, so the API still moves and early feedback counts.
+Thank you for looking at Uxide. It is at version 0.2, so the API still moves and early feedback counts.
 
 - **A bug or an idea:** open an [issue](https://github.com/k18k/uxide/issues).
 - **A small fix:** open a pull request directly.

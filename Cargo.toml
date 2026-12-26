@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/uxide-macros", "crates/uxide-cli", "examples/*"]
 
 [workspace.package]
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -37,7 +37,7 @@ crate-type = ["rlib", "dylib"]
 path = "crates/uxide/src/lib.rs"
 
 [dependencies]
-uxide-macros = { path = "crates/uxide-macros", version = "=0.1.2" }
+uxide-macros = { path = "crates/uxide-macros", version = "=0.2.0" }
 serde = "1"
 serde_json = "1"
 

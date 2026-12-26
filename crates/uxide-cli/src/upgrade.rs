@@ -25,9 +25,9 @@ struct Renamed {
 /// Add a line for every name that a release changes, and people will follow.
 const RENAMED: [Renamed; 3] = [
     // They became a part of `uxide`.
-    Renamed { since: "0.1.3", from: "uxide_location", to: "uxide::location", drops: Some("uxide-location") },
-    Renamed { since: "0.1.3", from: "uxide_contacts", to: "uxide::contacts", drops: Some("uxide-contacts") },
-    Renamed { since: "0.1.3", from: "uxide_calls", to: "uxide::calls", drops: Some("uxide-calls") },
+    Renamed { since: "0.2.0", from: "uxide_location", to: "uxide::location", drops: Some("uxide-location") },
+    Renamed { since: "0.2.0", from: "uxide_contacts", to: "uxide::contacts", drops: Some("uxide-contacts") },
+    Renamed { since: "0.2.0", from: "uxide_calls", to: "uxide::calls", drops: Some("uxide-calls") },
 ];
 
 /// What applies on the way from one version to another.
@@ -249,13 +249,13 @@ version = "0.1.2"
 
     #[test]
     fn code_gets_new_names_but_not_inside_of_texts() {
-        let rules: Vec<_> = between("0.1.2", "0.1.3").collect();
+        let rules: Vec<_> = between("0.1.2", "0.2.0").collect();
         let source =
             "use uxide_location::Location; // uxide_location\nlet a = \"uxide_location\"; my_uxide_location();\n";
         let new =
             "use uxide::location::Location; // uxide_location\nlet a = \"uxide_location\"; my_uxide_location();\n";
         assert_eq!(change_code(source, &rules), new);
-        assert_eq!(between("0.1.3", "0.2.0").count(), 0);
+        assert_eq!(between("0.2.0", "0.3.0").count(), 0);
         assert_eq!(between("0.1.1", "0.1.2").count(), 0);
     }
 

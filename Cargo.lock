@@ -746,7 +746,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uxide"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "block2",
  "jni",
@@ -766,7 +766,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-cli"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "image",
  "serde",
@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-macros"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -44,6 +44,6 @@ State lives in signals. `"Count: {count}"` is tied to that one label: when `coun
 
 ## Is it ready?
 
-Uxide is at version 0.1. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
+Uxide is at version 0.2. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
 
 Next: [get started](start.md).
