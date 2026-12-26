@@ -16,6 +16,10 @@ for target in "${targets[@]}"; do
     step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
+# The playground is a program of its own and not in the workspace.
+step cargo fmt --manifest-path playground/Cargo.toml --check
+step cargo clippy --manifest-path playground/Cargo.toml --all-targets --locked -- -D warnings
+step cargo test --manifest-path playground/Cargo.toml --locked
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"

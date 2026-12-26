@@ -1718,6 +1718,18 @@ mod tests {
     }
 
     #[test]
+    fn a_constant_can_be_shown_in_a_text() {
+        const MOST: u32 = 5;
+        static UNIT: &str = "kg";
+        let count = signal(2);
+        let app = Headless::mount(move || {
+            ux! { View { Text { "{count} of {MOST} {UNIT}" } } }
+        });
+        count.set(3);
+        assert_eq!(app.texts(), ["3 of 5 kg"]);
+    }
+
+    #[test]
     fn conditions_texts_and_cases_can_be_written_the_short_way() {
         let app = Headless::mount(|| {
             let on = signal(true);

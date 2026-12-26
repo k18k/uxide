@@ -1,0 +1,12 @@
+# Only what the build needs.
+*
+!Cargo.toml
+!Cargo.lock
+!README.md
+!crates
+!modules
+!examples
+!assets
+!playground
+**/target
+playground/Dockerfile*

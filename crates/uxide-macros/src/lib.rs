@@ -338,13 +338,20 @@ fn interpolated_names(text: &str) -> Vec<String> {
     names
 }
 
+/// `MAX` is a constant, which needs no copy. It could not have one either: in
+/// `let MAX = …` it would be a value to compare with and not a new name.
+fn is_constant(name: &str) -> bool {
+    name.contains(|c: char| c.is_uppercase()) && !name.contains(|c: char| c.is_lowercase())
+}
+
 fn text_call(text: &LitStr) -> TokenStream2 {
     if interpolates(&text.value()) {
         // The text gets its own copy of each value it shows, so it can be
         // written anywhere, including inside `if`, `match` and `for`. For a
         // signal the copy is just the handle; formatting it reads the signal,
         // which subscribes this text to it.
-        let names = interpolated_names(&text.value()).into_iter().map(|name| Ident::new(&name, text.span()));
+        let names = interpolated_names(&text.value()).into_iter().filter(|name| !is_constant(name));
+        let names = names.map(|name| Ident::new(&name, text.span()));
         quote_spanned!(text.span()=> .text_with({
             #(
                 #[allow(clippy::clone_on_copy)]
@@ -363,8 +370,8 @@ fn text_call(text: &LitStr) -> TokenStream2 {
 
 /// `t!(…)` as the text of an element: it follows the signals it reads.
 fn translated_call(call: &syn::Macro) -> TokenStream2 {
-    let variables = match texts::parse(call.tokens.clone()) {
-        Ok(call) => call.variables(),
+    let variables: Vec<_> = match texts::parse(call.tokens.clone()) {
+        Ok(call) => call.variables().into_iter().filter(|name| !is_constant(&name.to_string())).collect(),
         Err(error) => {
             let error = error.to_compile_error();
             return quote!(.text({ #error; "" }));

@@ -8,6 +8,10 @@ New:
 
 - The project has a [logo](assets/logo/README.md). An app that names no icon gets a plain gray one instead of a `U`.
 
+Fixed:
+
+- A constant can be shown in a text: `"{count} of {MOST}"`. The compiler complained about a pattern.
+
 ## 0.2.0 (2026-12-26)
 
 To change in your app (`uxide upgrade` takes the new version):

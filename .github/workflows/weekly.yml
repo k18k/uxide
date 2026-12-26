@@ -96,3 +96,19 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: only-for-this-run
         working-directory: ${{ runner.temp }}/my-app
+
+  # Building the image compiles every example of the playground.
+  playground:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f playground/Dockerfile -t playground .
+      - name: Build an app in it, with the limits of the README
+        run: |
+          docker run -d --name playground -p 8080:8080 --memory 3g --cpus 2 --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges playground
+          for _ in $(seq 60); do curl -sf localhost:8080/health && break; sleep 2; done
+          app=$(curl -sSf --data-binary @playground/examples/counter.rs localhost:8080/build) || { docker logs playground; exit 1; }
+          curl -sSf "localhost:8080$app" | grep '<div id="app">'
+          curl -s --data-binary 'fn main() { oops }' localhost:8080/build | grep 'cannot find value'
