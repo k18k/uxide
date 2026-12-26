@@ -58,7 +58,7 @@ head = '<meta name="description" content="…">'
 | `id` | required | At least two parts of letters, digits and underscores, each starting with a letter. It cannot change after publishing. |
 | `version` | `"1.0.0"` | The version people see |
 | `build` | `1` | A number that must grow with every upload |
-| `icon` | a default icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
+| `icon` | a plain gray icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
 | `platforms` | all three | What the app is for. [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |

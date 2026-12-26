@@ -57,8 +57,8 @@ A panic in a handler shows its message with the file and the line, and the app g
 
 | It says | Do this |
 |---|---|
-| `expected \`String\`, found integer` | Use `"{number}"`, or `number.to_string()` |
+| ``expected `String`, found integer`` | Use `"{number}"`, or `number.to_string()` |
 | `borrow of moved value` | `clone()` the value before the closure that uses it |
-| `an \`if\` needs a \`bool\` or a \`Signal<bool>\`` | Compare it, or use `if let` for an `Option` |
+| ``an `if` needs a `bool` or a `Signal<bool>` `` | Compare it, or use `if let` for an `Option` |
 | `function is expected to take 0 arguments` | The component has properties that are not set |
 | `does not work on the platform this is compiled for` | Add a [fallback](modules.md#platforms-without-the-module) |

@@ -1,7 +1,7 @@
-# Uxide
+# <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/k18k/uxide/main/assets/logo/uxide-logo-color-on-dark.svg"><img src="https://raw.githubusercontent.com/k18k/uxide/main/assets/logo/uxide-logo-color-on-light.svg" alt="Uxide" height="64"></picture>
 
 [![CI](https://github.com/k18k/uxide/actions/workflows/ci.yml/badge.svg)](https://github.com/k18k/uxide/actions/workflows/ci.yml)
-[![Documentation](https://img.shields.io/badge/docs-k18k.github.io%2Fuxide-c2410c)](https://k18k.github.io/uxide/)
+[![Documentation](https://img.shields.io/badge/docs-k18k.github.io%2Fuxide-d9480f)](https://k18k.github.io/uxide/)
 
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
 

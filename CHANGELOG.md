@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New:
+
+- The project has a [logo](assets/logo/README.md). An app that names no icon gets a plain gray one instead of a `U`.
+
 ## 0.2.0 (2026-12-26)
 
 To change in your app (`uxide upgrade` takes the new version):

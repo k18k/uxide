@@ -12,3 +12,13 @@
   max-width: 100%;
   border-radius: 12px;
 }
+/* The logo in place of the title; the text stays for screen readers. */
+.menu-title {
+  color: transparent;
+  background: url("../images/uxide-logo-color-on-light.svg") center / auto 32px no-repeat;
+}
+.coal .menu-title,
+.navy .menu-title,
+.ayu .menu-title {
+  background-image: url("../images/uxide-logo-color-on-dark.svg");
+}
