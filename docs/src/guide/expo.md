@@ -143,7 +143,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
 | `expo-video`, `expo-audio` | [`Video`, `player`, `play_sound`, `record_audio`](media.md) |
-| scanning in `expo-camera` | [`Scanner`](media.md#scanning-codes), not on Android |
+| scanning in `expo-camera` | [`Scanner`](media.md#scanning-codes) |
 | `expo-localization` | `language()`, `format` |
 | `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
 | push messages, purchases, maps, background tasks | nothing yet |

@@ -191,7 +191,15 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
                 let entry = format!("    <uses-permission android:name=\"{}\" />\n", xml(permission));
                 // What it was called before Android 13.
                 let before = "    <uses-permission android:name=\"android.permission.READ_EXTERNAL_STORAGE\" android:maxSdkVersion=\"32\" />\n";
-                if permission == "android.permission.READ_MEDIA_IMAGES" { entry + before } else { entry }
+                // Otherwise Google Play hides the app from devices without a camera.
+                let optional = ["camera", "camera.autofocus"].map(|part| {
+                    format!("    <uses-feature android:name=\"android.hardware.{part}\" android:required=\"false\" />\n")
+                });
+                match permission.as_str() {
+                    "android.permission.READ_MEDIA_IMAGES" => entry + before,
+                    "android.permission.CAMERA" => entry + &optional.concat(),
+                    _ => entry,
+                }
             })
             .collect(),
     );

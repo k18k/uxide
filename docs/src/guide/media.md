@@ -146,7 +146,7 @@ use uxide::prelude::*;
 use uxide::scanning::Scanner;
 
 async fn scan(ticket: Signal<String>) {
-    match Scanner::scan("Point at the code on the ticket").or(|| Err("Type the number".into())).await {
+    match Scanner::scan("Point at the code on the ticket").await {
         Ok(Some(code)) => ticket.set(code.text),
         Ok(None) => {} // the user closed it
         Err(reason) => alert("No scanner", &reason),
@@ -160,8 +160,13 @@ async fn scan(ticket: Signal<String>) {
 NSCameraUsageDescription = "Reads the code on your ticket."
 ```
 
-- **iOS** reads all the usual kinds.
+- **iOS** and **Android** read all the usual kinds, at any angle: `qr`, `ean13`, `ean8`, `code128`, `code39`, `code93`, `itf`, `upce`, `codabar`, `datamatrix`, `pdf417` and `aztec`.
 - **Browsers:** those based on Chromium do on Android and on a Mac. Others answer with a reason.
-- **Android** has no reader of its own, and Uxide adds no library. So the compiler asks for a [fallback](modules.md#platforms-without-the-module). For a real one there, write a [module](modules.md) of a few lines with Google's [code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), which needs neither a camera screen nor the permission.
+
+`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind.
+
+The scanner asks for the camera itself. On Android the permission is added by itself too; to ask earlier, or to see what the user has answered, there is [`Permission::Camera`](permissions.md).
+
+Android has no reader of codes of its own. An app that calls `Scanner` gets the library [ZXing](https://github.com/zxing/zxing) for it, which makes it about 0.5 MB larger. Its license is Apache 2.0: name it where your app lists the software of others, such as "ZXing, © ZXing authors, Apache License 2.0", with the [text of the license](https://www.apache.org/licenses/LICENSE-2.0.txt).
 
 Always leave a way to type the code.

@@ -122,6 +122,10 @@ internal object Modules {
 
     fun permissions(activity: Activity, names: Array<out String>, result: (Boolean) -> Unit) {
         if (names.all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return result(true)
+        // `Permission::access` tells a "no" from a question that was never asked.
+        activity.getSharedPreferences("uxide.asked", Context.MODE_PRIVATE).edit().also { asked ->
+            names.forEach { asked.putBoolean(it, true) }
+        }.apply()
         val request = ++lastRequest
         permissions[request] = result
         activity.requestPermissions(names, request)

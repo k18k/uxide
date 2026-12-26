@@ -5,8 +5,19 @@ import UIKit
 @objc(UxideScanner)
 final class UxideScanner: NSObject {
     fileprivate struct Code: Encodable { let text, kind: String }
+    private struct Wanted: Decodable { let kinds: [String] }
 
-    @objc func scan(_ call: UxideCall) {
+    @objc func scan(_ call: UxideCall) { open(call, Set(Screen.kinds.values)) }
+
+    @objc func scanOnly(_ call: UxideCall) {
+        let kinds = Set((try? call.decode(Wanted.self))?.kinds ?? [])
+        if let unknown = kinds.first(where: { !Screen.kinds.values.contains($0) }) {
+            return call.fail("there is no kind of code called `\(unknown)`")
+        }
+        open(call, kinds)
+    }
+
+    private func open(_ call: UxideCall, _ kinds: Set<String>) {
         // Without this text iOS closes the app.
         guard Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil else {
             return call.fail("add NSCameraUsageDescription under [ios.info] in uxide.toml")
@@ -14,7 +25,7 @@ final class UxideScanner: NSObject {
         AVCaptureDevice.requestAccess(for: .video) { granted in
             DispatchQueue.main.async {
                 guard granted else { return call.fail("The app may not use the camera") }
-                guard let screen = Screen(call) else { return call.fail("This device has no camera") }
+                guard let screen = Screen(call, kinds) else { return call.fail("This device has no camera") }
                 screen.modalPresentationStyle = .fullScreen
                 call.controller?.present(screen, animated: true)
             }
@@ -23,7 +34,7 @@ final class UxideScanner: NSObject {
 }
 
 private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
-    private static let kinds: [AVMetadataObject.ObjectType: String] = [
+    static let kinds: [AVMetadataObject.ObjectType: String] = [
         .qr: "qr", .ean13: "ean13", .ean8: "ean8", .code128: "code128", .code39: "code39", .code93: "code93",
         .itf14: "itf", .interleaved2of5: "itf", .upce: "upce", .codabar: "codabar", .dataMatrix: "datamatrix",
         .pdf417: "pdf417", .aztec: "aztec",
@@ -35,7 +46,7 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
     private var turning: AVCaptureDevice.RotationCoordinator?
     private var call: UxideCall?
 
-    init?(_ call: UxideCall) {
+    init?(_ call: UxideCall, _ wanted: Set<String>) {
         guard let camera = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: camera),
               session.canAddInput(input) else { return nil }
         self.call = call
@@ -46,7 +57,7 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
         let output = AVCaptureMetadataOutput()
         session.addOutput(output)
         output.setMetadataObjectsDelegate(self, queue: .main)
-        output.metadataObjectTypes = output.availableMetadataObjectTypes.filter { Self.kinds[$0] != nil }
+        output.metadataObjectTypes = output.availableMetadataObjectTypes.filter { Self.kinds[$0].map(wanted.contains) == true }
     }
 
     @available(*, unavailable)

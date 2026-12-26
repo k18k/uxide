@@ -281,6 +281,7 @@ pub mod modules {
             assert_eq!(names("..dev.uxide.Datesdev.uxide.Database.."), ["Database.kt", "Dates.kt", "Sqlite.kt"]);
             assert_eq!(names("dev.uxide.Camera"), ["Camera.kt", "Photos.kt", "Picking.kt"]);
             assert_eq!(names("dev.uxide.Files"), ["Files.kt", "Picking.kt"]);
+            assert_eq!(names("dev.uxide.Scanner"), ["Codes.kt", "Scanner.kt"]);
         }
 
         #[test]
