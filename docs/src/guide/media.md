@@ -1,0 +1,167 @@
+# Films, sounds, recordings and codes
+
+Native code and permissions of each part are in an app only if it uses that part.
+
+## Show a film
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Trailer() -> impl IntoView {
+    ux! { Video { source: "https://example.com/film.mp4", controls: true, height: 220 } }
+}
+# uxide::headless::Headless::mount(Trailer);
+```
+
+| Property | |
+|---|---|
+| `source` | An address, one from [`asset`](web-view.md), or the `url` of a [`PickedFile`](files.md) |
+| `player` | A [player](#a-player) of your own, instead of a `source` |
+| `controls` | Buttons to play, to move through the film and to fill the screen. Those of the system on iOS and in browsers, with picture in picture; plain ones of Uxide on Android, with names in English for screen readers. |
+| `autoplay`, `muted`, `repeat` | A browser starts a film by itself only if it is `muted` |
+| `cover` | Fills the space and loses the edges, instead of bars beside the picture |
+
+It fills the space it gets, so give it a `height` or `grow`. For round corners put it into a `View` with `corner_radius`. While a film plays, the screen stays on.
+
+Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts (HLS, `.m3u8`) works on iOS and Android, and in some browsers. Your server has to give out parts of a file (`Accept-Ranges`), as nearly all do: without that Safari plays nothing.
+
+## A player
+
+`player` plays a film or a sound, tells where it is, and does what you say:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Lesson() -> impl IntoView {
+    let film = player("https://example.com/lesson.mp4");
+    let left = move || film.duration().map_or(0.0, |all| all - film.position());
+    film.on_end(|| push("Quiz", || ux! { Text { "The first question" } }));
+    ux! {
+        View {
+            Video { player: film, height: 220 }
+            Button { on_click: move || film.toggle(), text: move || if film.is_playing() { "Pause" } else { "Play" } }
+            Text { text: move || format!("{:.0} seconds left", left()) }
+            if let PlayerState::Failed(reason) = film.state() {
+                Text { color: Color::Danger, "{reason}" }
+            }
+        }
+    }
+}
+
+let app = uxide::headless::Headless::mount(Lesson);
+app.reply_native("Players.open", serde_json::json!({ "state": "playing", "position": 10, "duration": 60 }));
+assert_eq!(app.texts(), ["50 seconds left"]);
+```
+
+- `play`, `pause`, `toggle`, `seek(seconds)`, `set_speed(1.5)`, `set_volume(0.5)`, `set_repeat(true)`, and `full_screen()` for a film.
+- `load(address)` plays something else, such as the next song in `on_end`.
+- Without a `Video` it is for sounds alone.
+- It lives as long as the component that called `player`. For music that goes on while the user walks through the app, make it in the root component and hand it out with [`provide_context`](state.md).
+
+A player is heard also when the switch at the side of an iPhone is on silent, and stops the music of other apps. In a browser it needs a tap before the first sound.
+
+### With the screen off
+
+A player pauses when the user leaves the app. `keep_playing` lets it go on, and shows what plays on the lock screen, with buttons to pause and to skip 15 seconds:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Episode() -> impl IntoView {
+    let talk = player("https://example.com/episode-7.mp3");
+    talk.keep_playing("Episode 7", "The Rust talk");
+    ux! { Button { on_click: move || talk.toggle(), "Play" } }
+}
+# uxide::headless::Headless::mount(Episode);
+```
+
+iOS needs an entry in `uxide.toml`:
+
+```toml
+[ios.info]
+UIBackgroundModes = ["audio"]
+```
+
+On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There are no buttons for the next and the previous title yet, and no picture.
+
+## A short sound
+
+`play_sound(asset("sent.mp3"))` plays once, over whatever else is playing.
+
+## Record
+
+`record_audio()` asks for the microphone and starts. `stop()` gives a [`PickedFile`](files.md): play it, or send it in a `Form`.
+
+```rust
+use uxide::prelude::*;
+use uxide::recording::Recording;
+
+#[component]
+fn Memo() -> impl IntoView {
+    let running = signal(None::<Recording>);
+    let failed = |reason: String| alert("No recording", &reason);
+    ux! {
+        if running.with(|running| running.is_none()) {
+            Button {
+                on_click: async move || match record_audio().await {
+                    Ok(recording) => running.set(Some(recording)),
+                    Err(reason) => failed(reason),
+                },
+                "Record"
+            }
+        } else {
+            Button {
+                on_click: async move || {
+                    let Some(recording) = running.get() else { return };
+                    running.set(None);
+                    match recording.stop().await {
+                        Ok(memo) => Request::post("https://example.com/memos").send_form(Form::new().file("memo", memo), |_| {}),
+                        Err(reason) => failed(reason),
+                    }
+                },
+                "Send"
+            }
+        }
+    }
+}
+# uxide::headless::Headless::mount(Memo);
+```
+
+```toml
+[ios.info]
+NSMicrophoneUsageDescription = "Records your memos."
+```
+
+Phones write M4A, browsers WebM or MP4: look at `memo.mime`. A recording that nothing holds any more, such as after its screen has closed, stops and is thrown away. It runs only while the app is in front.
+
+## Scanning codes
+
+`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode:
+
+```rust
+use uxide::prelude::*;
+use uxide::scanning::Scanner;
+
+async fn scan(ticket: Signal<String>) {
+    match Scanner::scan("Point at the code on the ticket").or(|| Err("Type the number".into())).await {
+        Ok(Some(code)) => ticket.set(code.text),
+        Ok(None) => {} // the user closed it
+        Err(reason) => alert("No scanner", &reason),
+    }
+}
+# uxide::headless::Headless::mount(|| { spawn(scan(signal(String::new()))); "" });
+```
+
+```toml
+[ios.info]
+NSCameraUsageDescription = "Reads the code on your ticket."
+```
+
+- **iOS** reads all the usual kinds.
+- **Browsers:** those based on Chromium do on Android and on a Mac. Others answer with a reason.
+- **Android** has no reader of its own, and Uxide adds no library. So the compiler asks for a [fallback](modules.md#platforms-without-the-module). For a real one there, write a [module](modules.md) of a few lines with Google's [code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), which needs neither a camera screen nor the permission.
+
+Always leave a way to type the code.

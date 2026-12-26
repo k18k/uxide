@@ -53,6 +53,10 @@ pub trait Route: Sized + 'static {
     fn from_address(address: &str) -> Option<Self>;
     /// The address of this route, starting with `/`.
     fn address(&self) -> String;
+    /// The address without the values in it, like `/orders/{id}`.
+    fn pattern(&self) -> &'static str {
+        ""
+    }
 }
 
 /// A value that can be a part of an address.
@@ -205,11 +209,26 @@ struct Open {
     /// The address under it when it was opened.
     base: String,
     address: Option<String>,
+    title: String,
+    /// The tab that was chosen when it was opened.
+    tab: usize,
+}
+
+/// The screen that the user sees.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Top {
+    /// 0 for one that was not opened over another.
+    pub id: u64,
+    pub address: String,
+    pub title: String,
+    pub is_sheet: bool,
+    pub tab: usize,
 }
 
 /// Opens an address and returns it as the app writes it; `None` if the app
 /// has no such address.
 type OpenAddress = Rc<dyn Fn(&str) -> Option<String>>;
+type PatternOf = fn(&str) -> Option<&'static str>;
 
 #[derive(Default)]
 struct Router {
@@ -218,6 +237,11 @@ struct Router {
     base: String,
     /// The app's own function, and an id that tells whose it is.
     open: Option<(u64, OpenAddress)>,
+    pattern: Option<PatternOf>,
+    /// The tab on screen, and the name of what is under all opened screens. Known
+    /// only if somebody asked for it with [`on_screen`](crate::on_screen).
+    tab: Option<(usize, String)>,
+    title: String,
     /// Above zero while several steps make up one move.
     paused: usize,
 }
@@ -252,6 +276,57 @@ impl Router {
                 .collect(),
         }
     }
+}
+
+/// The screen that the user sees.
+pub(crate) fn top() -> Top {
+    ROUTER.with_borrow(|router| {
+        let tab = router.tab.as_ref().map_or(0, |(tab, _)| *tab);
+        let here = |screen: &&Open| screen.kind == Kind::Sheet || (screen.base == router.base && screen.tab == tab);
+        match router.screens.iter().rev().find(here) {
+            Some(open) => Top {
+                id: open.id,
+                address: open.address.clone().unwrap_or_default(),
+                title: open.title.clone(),
+                is_sheet: open.kind == Kind::Sheet,
+                tab,
+            },
+            None => Top {
+                id: 0,
+                address: router.base.clone(),
+                title: router.tab.as_ref().map_or(&router.title, |(_, title)| title).clone(),
+                is_sheet: false,
+                tab,
+            },
+        }
+    })
+}
+
+pub(crate) fn is_open(id: u64) -> bool {
+    ROUTER.with_borrow(|router| router.screens.iter().any(|screen| screen.id == id))
+}
+
+/// The route of an address, as the app wrote it on its enum. Without the part
+/// after the `?`, which says nothing about the kind of the screen.
+pub(crate) fn pattern(address: &str) -> &'static str {
+    let found = ROUTER.with_borrow(|router| router.pattern).and_then(|pattern| pattern(address));
+    found.and_then(|pattern| pattern.split('?').next()).unwrap_or_default()
+}
+
+/// Notes the tab on screen, for [`top`].
+pub(crate) fn chose_tab(tab: usize, title: String) {
+    ROUTER.with_borrow_mut(|router| router.tab = Some((tab, title)));
+    crate::visits::moved();
+}
+
+/// Notes the title of a `Stack`: the name of what is under all opened screens, or
+/// of the sheet that it is in.
+pub(crate) fn begin_stack(title: &str) {
+    ROUTER.with_borrow_mut(|router| match router.screens.last_mut() {
+        Some(open) if open.title.is_empty() => open.title = title.to_string(),
+        Some(_) => {}
+        None => router.title = title.to_string(),
+    });
 }
 
 /// Where the user is now.
@@ -325,6 +400,7 @@ fn changed() {
     }
     if !paused {
         platform().place_changed(&place);
+        crate::visits::moved();
     }
 }
 
@@ -346,10 +422,11 @@ fn as_one_move<R>(run: impl FnOnce() -> R) -> R {
 }
 
 /// Notes that the screen being built is open, until it is removed.
-pub(crate) fn opened(kind: Kind) {
+pub(crate) fn opened(kind: Kind, title: String) {
     let id = ROUTER.with_borrow_mut(|router| {
         let id = router.fresh_id();
-        router.screens.push(Open { id, kind, base: router.base.clone(), address: None });
+        let tab = router.tab.as_ref().map_or(0, |(tab, _)| *tab);
+        router.screens.push(Open { id, kind, base: router.base.clone(), address: None, title, tab });
         id
     });
     on_cleanup(move || {
@@ -377,6 +454,7 @@ pub fn routes<R: Route>(current: impl Fn() -> R + 'static, open: impl Fn(R) + 's
     let owner = ROUTER.with_borrow_mut(|router| {
         let owner = router.fresh_id();
         router.open = Some((owner, open));
+        router.pattern = Some(|address| R::from_address(address).map(|route| route.pattern()));
         owner
     });
     on_cleanup(move || {

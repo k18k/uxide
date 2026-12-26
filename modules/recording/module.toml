@@ -1,0 +1,6 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideRecorder.swift" = ["NSMicrophoneUsageDescription"]
+
+[android.permissions]
+"Recorder.kt" = ["android.permission.RECORD_AUDIO"]

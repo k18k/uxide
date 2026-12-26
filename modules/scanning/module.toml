@@ -1,0 +1,3 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideScanner.swift" = ["NSCameraUsageDescription"]

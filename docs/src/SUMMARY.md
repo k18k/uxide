@@ -35,7 +35,9 @@
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
 - [Photos, files, secrets, notifications](guide/files.md)
+- [Signing in](guide/sign-in.md)
 - [Permissions, Face ID and fingerprints](guide/permissions.md)
+- [Films, sounds, recordings and codes](guide/media.md)
 - [Location, contacts and calls](guide/location.md)
 - [Web pages and files in the app](guide/web-view.md)
 - [Dates and times](guide/dates.md)
@@ -53,6 +55,7 @@
 - [Shipping](guide/ship.md)
 - [Hosting a web app](guide/hosting.md)
 - [Building in GitHub Actions](guide/ci.md)
+- [Which screens are used](guide/analytics.md)
 - [A bug is live, what now?](guide/after-release.md)
 - [Working with coding agents](guide/agents.md)
 

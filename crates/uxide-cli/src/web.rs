@@ -565,7 +565,10 @@ pub fn give_out(connection: &mut TcpStream, request: &str, page: &Page) {
                     Some("gif") => "image/gif",
                     Some("webp") => "image/webp",
                     Some("mp3") => "audio/mpeg",
+                    Some("m4a") => "audio/mp4",
+                    Some("wav") => "audio/wav",
                     Some("mp4") => "video/mp4",
+                    Some("webm") => "video/webm",
                     Some("jpg" | "jpeg") => "image/jpeg",
                     Some("json" | "webmanifest") => "application/json",
                     Some("ttf") => "font/ttf",
@@ -581,14 +584,50 @@ pub fn give_out(connection: &mut TcpStream, request: &str, page: &Page) {
             None => ("404 Not Found", "text/plain", b"Not found".to_vec()),
         }
     };
+    // Safari plays no film from a server that cannot give out parts of it, and
+    // other browsers cannot move through it.
+    if let Some((from, to)) = wanted_part(request, body.len()).filter(|_| status.starts_with("200")) {
+        let place = format!("206 Partial Content\r\nContent-Range: bytes {from}-{to}/{}", body.len());
+        return answer(connection, &place, kind, &body[from..=to]);
+    }
     answer(connection, status, kind, &body);
+}
+
+/// The first and the last byte that the header `Range` asks for.
+fn wanted_part(request: &str, length: usize) -> Option<(usize, usize)> {
+    let ranges = request.lines().filter_map(|line| line.split_once(':'));
+    let (_, value) = ranges.into_iter().find(|(name, _)| name.eq_ignore_ascii_case("range"))?;
+    let (from, to) = value.trim().strip_prefix("bytes=")?.split_once('-')?;
+    let last = length.checked_sub(1)?;
+    match (from.parse::<usize>(), to.parse::<usize>()) {
+        (Ok(from), to) if from <= last => Some((from, to.unwrap_or(last).clamp(from, last))),
+        // The last bytes, however many.
+        (Err(_), Ok(count)) if count > 0 => Some((length.saturating_sub(count), last)),
+        _ => None,
+    }
 }
 
 pub fn answer(connection: &mut TcpStream, status: &str, kind: &str, body: &[u8]) {
     let head = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
         body.len()
     );
     let _ = connection.write_all(head.as_bytes());
     let _ = connection.write_all(body);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wanted_part;
+
+    #[test]
+    fn a_browser_gets_the_part_of_a_film_that_it_asks_for() {
+        let part = |range: &str| wanted_part(&format!("GET /film.mp4 HTTP/1.1\r\nRange: {range}\r\n"), 100);
+        assert_eq!(part("bytes=0-1"), Some((0, 1)));
+        assert_eq!(part("bytes=40-"), Some((40, 99)));
+        assert_eq!(part("bytes=90-500"), Some((90, 99)));
+        assert_eq!(part("bytes=-10"), Some((90, 99)));
+        assert_eq!(part("bytes=100-"), None);
+        assert_eq!(wanted_part("GET / HTTP/1.1\r\n", 100), None);
+    }
 }

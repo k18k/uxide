@@ -1,0 +1,437 @@
+//! Films and sounds: a [`Player`], the element [`Video`] that shows one, and
+//! [`play_sound`] for short ones.
+//!
+//! ```
+//! use uxide::prelude::*;
+//!
+//! #[component]
+//! fn Episode() -> impl IntoView {
+//!     let talk = player("https://example.com/episode-7.mp3");
+//!     talk.keep_playing("Episode 7", "The Rust talk"); // also with the screen off
+//!     ux! {
+//!         View {
+//!             Button { on_click: move || talk.toggle(), text: move || if talk.is_playing() { "Pause" } else { "Play" } }
+//!             Button { on_click: move || talk.seek(talk.position() + 30.0), "30 seconds on" }
+//!             Text { text: move || format!("{:.0} s", talk.position()) }
+//!         }
+//!     }
+//! }
+//! # let app = uxide::headless::Headless::mount(Episode);
+//! # app.reply_native("Players.open", serde_json::json!({ "state": "playing", "position": 12.4, "duration": 60 }));
+//! # assert_eq!(app.texts(), ["12 s"]);
+//! ```
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use serde_json::{Value, json};
+use uxide_macros::native_module;
+
+use crate::context::Context;
+use crate::module::{Cancel, ElementRef};
+use crate::prop::IntoProp;
+use crate::reactive::{Signal, on_cleanup, signal, untrack};
+use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
+
+#[native_module(ios = "UxidePlayers", android = "dev.uxide.Players", web = "UxidePlayers")]
+trait Players {
+    /// Loads a film or a sound, and reports `{"state", "position", "duration"}`
+    /// or `{"error"}` until it is cancelled, which also stops it.
+    fn open(id: u64, url: String) -> Events<Value>;
+    /// `what` is play, pause, seek, volume, rate, repeat or full.
+    fn act(id: u64, what: String, value: f64);
+    fn sound(url: String);
+}
+
+#[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying")]
+trait NowPlaying {
+    fn show(id: u64, title: String, artist: String);
+}
+
+/// What a [`Player`] is doing.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum PlayerState {
+    /// Waiting for the network, before the start or in the middle.
+    #[default]
+    Loading,
+    Paused,
+    Playing,
+    /// It has come to its end. `play` starts it again.
+    Ended,
+    Failed(String),
+}
+
+type Handler = Rc<dyn Fn()>;
+
+thread_local! {
+    static NEXT: Cell<u64> = const { Cell::new(1) };
+    /// What stops each of them.
+    static OPEN: RefCell<Vec<(u64, Cancel)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Plays one film or sound. Made by [`player`]. Copy it freely.
+#[derive(Clone, Copy)]
+pub struct Player {
+    id: u64,
+    state: Signal<PlayerState>,
+    position: Signal<f64>,
+    duration: Signal<Option<f64>>,
+    ended: Signal<Vec<Handler>>,
+    /// Changes with every source, so that a [`Video`] shows the new one.
+    source: Signal<u32>,
+}
+
+/// A player for a film or a sound: an address on the web, one from
+/// [`asset`](crate::asset), or the `url` of a [`PickedFile`](crate::PickedFile).
+/// It starts to load, and plays when you say so.
+///
+/// It lives as long as the component that calls this. For music that goes on
+/// while the user walks through the app, make it in the root component and hand it
+/// out with `provide_context`.
+///
+/// Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts
+/// (HLS, `.m3u8`) works on iOS and Android and in some browsers.
+#[track_caller]
+pub fn player(source: impl Into<String>) -> Player {
+    let player = Player {
+        id: NEXT.replace(NEXT.get() + 1),
+        state: signal(PlayerState::Loading),
+        position: signal(0.0),
+        duration: signal(None),
+        ended: signal(Vec::new()),
+        source: signal(0),
+    };
+    player.load(source);
+    on_cleanup(move || player.close());
+    player
+}
+
+impl Player {
+    /// Plays something else from now on.
+    pub fn load(&self, source: impl Into<String>) {
+        self.close();
+        self.state.set(PlayerState::Loading);
+        self.position.set(0.0);
+        self.duration.set(None);
+        let player = *self;
+        let cancel = Players::open(self.id, source.into()).listen(move |event| player.hear(&event));
+        OPEN.with_borrow_mut(|open| open.push((self.id, cancel)));
+        self.source.update(|count| *count += 1);
+    }
+
+    fn close(&self) {
+        // The app may be closing, and its lists be gone.
+        let closed = OPEN.try_with(|open| {
+            let mut open = open.borrow_mut();
+            let position = open.iter().position(|(id, _)| *id == self.id)?;
+            Some(open.remove(position).1)
+        });
+        if let Ok(Some(cancel)) = closed {
+            cancel();
+        }
+    }
+
+    fn hear(&self, event: &Value) {
+        if !self.state.is_alive() {
+            return;
+        }
+        let state = match (event["error"].as_str(), event["state"].as_str()) {
+            (Some(reason), _) => PlayerState::Failed(reason.to_string()),
+            (_, Some("playing")) => PlayerState::Playing,
+            (_, Some("paused")) => PlayerState::Paused,
+            (_, Some("ended")) => PlayerState::Ended,
+            _ => PlayerState::Loading,
+        };
+        if let Some(position) = event["position"].as_f64()
+            && self.position.get_untracked() != position
+        {
+            self.position.set(position);
+        }
+        let duration = event["duration"].as_f64().filter(|duration| *duration > 0.0);
+        if duration.is_some() && self.duration.get_untracked() != duration {
+            self.duration.set(duration);
+        }
+        if self.state.get_untracked() != state {
+            let has_ended = state == PlayerState::Ended;
+            self.state.set(state);
+            if has_ended {
+                self.ended.get_untracked().iter().for_each(|run| run());
+            }
+        }
+    }
+
+    fn act(&self, what: &str, value: f64) {
+        Players::act(self.id, what, value).run();
+    }
+
+    /// Plays, from the start if it has ended. In a browser it needs a tap first,
+    /// unless the volume is 0.
+    pub fn play(&self) {
+        self.act("play", 0.0);
+    }
+
+    pub fn pause(&self) {
+        self.act("pause", 0.0);
+    }
+
+    /// Plays or pauses.
+    pub fn toggle(&self) {
+        if untrack(|| self.is_playing()) { self.pause() } else { self.play() }
+    }
+
+    /// Goes to a place, in seconds from the start.
+    pub fn seek(&self, seconds: f64) {
+        self.act("seek", seconds.max(0.0));
+    }
+
+    /// From 0 to 1, beside the volume that the user has set on the device. An iPhone
+    /// ignores it in browsers.
+    pub fn set_volume(&self, volume: f64) {
+        self.act("volume", volume.clamp(0.0, 1.0));
+    }
+
+    /// How fast it plays: 1 is the usual speed. Voices keep their height.
+    pub fn set_speed(&self, speed: f64) {
+        self.act("rate", speed.clamp(0.25, 4.0));
+    }
+
+    /// Whether it starts again at the end.
+    pub fn set_repeat(&self, repeat: bool) {
+        self.act("repeat", f64::from(u8::from(repeat)));
+    }
+
+    /// Shows the film on the whole screen, with controls, until the user closes it.
+    pub fn full_screen(&self) {
+        self.act("full", 0.0);
+    }
+
+    /// What it is doing. Reactive.
+    pub fn state(&self) -> PlayerState {
+        self.state.get()
+    }
+
+    /// Whether it plays, or will as soon as enough is loaded. Reactive.
+    pub fn is_playing(&self) -> bool {
+        self.state.with(|state| *state == PlayerState::Playing)
+    }
+
+    /// The place in seconds from the start. Reactive: it changes about four times
+    /// a second.
+    pub fn position(&self) -> f64 {
+        self.position.get()
+    }
+
+    /// The length in seconds, once it is known. Reactive. A live stream has none.
+    pub fn duration(&self) -> Option<f64> {
+        self.duration.get()
+    }
+
+    /// Runs each time it comes to its end.
+    pub fn on_end(&self, run: impl Fn() + 'static) {
+        let run: Handler = Rc::new(Context::bind(run));
+        self.ended.update(|all| all.push(run));
+    }
+
+    /// Goes on while the screen is off or another app is in front, and shows what
+    /// is playing on the lock screen, with buttons to pause and to skip. Without this
+    /// it pauses when the user leaves the app.
+    ///
+    /// iOS needs `UIBackgroundModes = ["audio"]` under `[ios.info]` in
+    /// `uxide.toml`. Android gets what it needs by itself, and Google Play asks you
+    /// to declare the service that plays. Call it again when another title begins.
+    pub fn keep_playing(&self, title: impl Into<String>, artist: impl Into<String>) {
+        NowPlaying::show(self.id, title.into(), artist.into()).run();
+    }
+}
+
+/// Plays a short sound once, such as a click or a chime, over whatever else is
+/// playing. On an iPhone it is silent when the switch at its side says so. For
+/// everything longer use a [`player`].
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Send() -> impl IntoView {
+///     ux! { Button { on_click: || play_sound(asset("sent.mp3")), "Send" } }
+/// }
+/// # let app = uxide::headless::Headless::mount(Send);
+/// # app.click("Send");
+/// # assert_eq!(app.native_calls(), [r#"Players.sound({"url":"asset:sent.mp3"})"#]);
+/// ```
+pub fn play_sound(source: impl Into<String>) {
+    Players::sound(source.into()).run();
+}
+
+/// Shows a film. It fills the space it gets, so give it a `height` or `grow`.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Trailer() -> impl IntoView {
+///     ux! { Video { source: "https://example.com/film.mp4", controls: true, height: 220 } }
+/// }
+/// # uxide::headless::Headless::mount(Trailer);
+/// ```
+///
+/// With a [`player`] of your own you control it, and know where it is:
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Lesson(done: Signal<bool>) -> impl IntoView {
+///     let film = player(asset("lesson.mp4"));
+///     film.on_end(move || done.set(true));
+///     ux! {
+///         View {
+///             Video { player: film, height: 220 }
+///             Button { on_click: move || film.toggle(), text: move || if film.is_playing() { "Pause" } else { "Play" } }
+///         }
+///     }
+/// }
+/// # let done = signal(false);
+/// # let app = uxide::headless::Headless::mount(move || ux! { Lesson { done: done } });
+/// # app.reply_native("Players.open", serde_json::json!({ "state": "ended" }));
+/// # assert!(done.get());
+/// ```
+#[derive(Default)]
+pub struct Video {
+    source: String,
+    player: Option<Player>,
+    controls: bool,
+    autoplay: bool,
+    muted: bool,
+    repeat: bool,
+    cover: bool,
+    frame: Frame,
+}
+
+impl Video {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The film: see [`player`] for the addresses. For one that changes use
+    /// [`Player::load`].
+    pub fn source(mut self, source: impl Into<String>) -> Self {
+        self.source = source.into();
+        self
+    }
+
+    /// A player of your own, instead of a `source`.
+    pub fn player(mut self, player: Player) -> Self {
+        self.player = Some(player);
+        self
+    }
+
+    /// Whether to show buttons to play, to move through the film and to fill the
+    /// screen. On iOS and in browsers they are those of the system, with picture in
+    /// picture.
+    pub fn controls(mut self, controls: bool) -> Self {
+        self.controls = controls;
+        self
+    }
+
+    /// Whether it starts by itself. Browsers allow that only with `muted`.
+    pub fn autoplay(mut self, autoplay: bool) -> Self {
+        self.autoplay = autoplay;
+        self
+    }
+
+    pub fn muted(mut self, muted: bool) -> Self {
+        self.muted = muted;
+        self
+    }
+
+    /// Whether it starts again at the end.
+    pub fn repeat(mut self, repeat: bool) -> Self {
+        self.repeat = repeat;
+        self
+    }
+
+    /// Whether the film fills the whole space and loses its edges. Without it the
+    /// whole picture is there, with bars beside it.
+    pub fn cover(mut self, cover: bool) -> Self {
+        self.cover = cover;
+        self
+    }
+
+    frame_methods!();
+}
+
+impl IntoView for Video {
+    fn into_view(self) -> Node {
+        let Video { source, player: own, controls, autoplay, muted, repeat, cover, frame } = self;
+        let film = own.unwrap_or_else(|| player(source));
+        if muted {
+            film.set_volume(0.0);
+        }
+        if repeat {
+            film.set_repeat(true);
+        }
+        let mut native =
+            Native::new("Video").swift("UxideVideoView").kotlin("dev.uxide.VideoView").js("uxide-video").data_with(
+                move || json!({ "player": film.id, "source": film.source.get(), "controls": controls, "cover": cover }),
+            );
+        native.frame = frame;
+        let view = native.into_view();
+        if autoplay {
+            film.play();
+        }
+        view
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::headless::Headless;
+    use crate::prelude::*;
+
+    #[test]
+    fn a_player_reports_where_it_is_and_stops_with_its_screen() {
+        let app = Headless::mount(|| {
+            let open = || {
+                push("Song", || {
+                    let song = player("https://example.com/a.mp3");
+                    ux! {
+                        View {
+                            Button { on_click: move || song.toggle(), "Play" }
+                            Text { text: move || format!("{:?} {:?} {:?}", song.state(), song.position(), song.duration()) }
+                        }
+                    }
+                })
+            };
+            ux! { Stack { title: "Songs", Button { on_click: open, "Open" } } }
+        });
+        app.click("Open");
+        assert_eq!(app.texts(), ["Loading 0.0 None"]);
+        app.click("Play");
+        app.reply_native("Players.open", json!({ "state": "playing", "position": 1.5, "duration": 60 }));
+        assert_eq!(app.texts(), ["Playing 1.5 Some(60.0)"]);
+        app.click("Play");
+        assert!(app.native_calls().last().unwrap().contains("pause"));
+        app.reply_native("Players.open", json!({ "error": "not found" }));
+        assert_eq!(app.texts(), ["Failed(\"not found\") 1.5 Some(60.0)"]);
+        app.back();
+        assert!(!app.reply_native("Players.open", json!({ "state": "playing" })), "nobody listens any more");
+    }
+
+    #[test]
+    fn a_film_that_starts_by_itself_is_silent_before_it_plays() {
+        let app = Headless::mount(
+            || ux! { Video { source: "a.mp4", autoplay: true, muted: true, repeat: true, height: 200 } },
+        );
+        let what: Vec<_> = app
+            .native_calls()
+            .iter()
+            .map(|call| {
+                call.contains("Players.act")
+                    .then(|| ["volume", "repeat", "play"].into_iter().find(|what| call.contains(what)).unwrap_or("?"))
+            })
+            .collect();
+        assert_eq!(what, [None, Some("volume"), Some("repeat"), Some("play")]);
+    }
+}

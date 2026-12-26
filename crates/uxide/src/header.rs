@@ -76,6 +76,11 @@ impl Header {
         Header { title: signal(title), actions: signal(Vec::new()) }
     }
 
+    /// The title it has now.
+    pub(crate) fn first_title(&self) -> String {
+        self.title.get_untracked()
+    }
+
     /// Builds a screen that knows its header. Call it in the scope of the screen.
     pub fn build(title: String, build: BuildScreen) -> (Header, Node) {
         let header = Header::new(title);

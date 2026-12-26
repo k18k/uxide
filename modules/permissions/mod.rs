@@ -198,4 +198,10 @@ permissions! {
     Photos, AccessPhotos, "UxideAccessPhotos", "photos", ["android.permission.READ_MEDIA_IMAGES"];
     Notifications, AccessNotifications, "UxideAccessNotifications", "notifications",
         ["android.permission.POST_NOTIFICATIONS"];
+    /// Following the user through apps and websites of other companies, for
+    /// advertising: App Tracking Transparency of iOS, with
+    /// `NSUserTrackingUsageDescription`. Analytics of your own app need no
+    /// question. Android and browsers have no such question and answer `Granted`,
+    /// which says nothing about the laws where the user lives.
+    Tracking, AccessTracking, "UxideAccessTracking", "tracking", [];
 }

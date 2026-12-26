@@ -3,6 +3,8 @@ uxide.modules.UxideAccess = {
   async access({ ask, name }) {
     // Choosing a photo is the permission; a browser has no contacts.
     if (name === "photos") return "granted";
+    // No browser asks this.
+    if (name === "tracking") return "granted";
     if (name === "contacts") return "restricted";
     if (ask) await this.ask(name);
     if (name === "notifications") {

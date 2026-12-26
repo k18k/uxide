@@ -131,7 +131,7 @@ pub(crate) fn leave() {
 impl Sheet {
     /// Shows content in a sheet, like [`sheet`](crate::sheet).
     pub fn open<V: IntoView>(build: impl FnOnce() -> V + 'static) -> Sheet {
-        show(screen(Kind::Sheet, Context::current(), build))
+        show(screen(Kind::Sheet, String::new(), Context::current(), build))
     }
 
     /// Closes this sheet, wherever it is among others. Does nothing if it is

@@ -90,9 +90,13 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, downloads and uploads of large files with progress. No transfers in the background.
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
+- [~] Keeping the screen on, locking the orientation of a screen, asking for a review. The last one on iOS only: Android's window for it needs a library of Google.
+- [~] Films and sounds, also with the screen off, and recording from the microphone. No picture in picture on Android, no buttons for the next title on the lock screen. Lottie animations need libraries and are not there.
+- [~] Scanning QR codes and barcodes on iOS and in some browsers. Android has no reader without a library.
 - [x] Photos, the camera and files; sharing and saving a file
 - [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
 - [~] Notifications the app plans itself, with a link. No push messages from a server.
+- [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
 - [x] The location, choosing a contact, and calls between two people
 - [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`
@@ -120,6 +124,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 - [x] An app contains only the native modules it calls, with their permissions, and only the elements it uses. CI checks the second with the smallest app.
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
+- [x] Which screens are used, for any analytics service (`on_screen`), and the question of App Tracking Transparency
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
 - [x] A splash screen of your own, which can wait for the first data
 - [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them

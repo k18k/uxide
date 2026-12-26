@@ -46,6 +46,7 @@ The system asks the user once. Later `ask` answers at once with what they said, 
 | `Contacts`, not in browsers | `NSContactsUsageDescription` |
 | `Photos`, all of them | `NSPhotoLibraryUsageDescription` |
 | `Notifications` | none |
+| `Tracking`, only for [advertising across apps](analytics.md#app-tracking-transparency) | `NSUserTrackingUsageDescription` |
 
 Android's manifest gets the entries for the permissions your code asks for, and no others. `uxide build ios` says which texts are missing.
 

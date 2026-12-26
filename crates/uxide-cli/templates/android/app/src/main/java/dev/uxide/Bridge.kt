@@ -189,7 +189,7 @@ object Bridge {
     /** Opens a link that started the app or arrived while it runs. */
     @JvmStatic
     fun link(link: String?) {
-        if (!link.isNullOrEmpty()) nativeLink(link)
+        if (!link.isNullOrEmpty() && Modules.catchLink?.invoke(link) != true) nativeLink(link)
     }
 
     @JvmStatic

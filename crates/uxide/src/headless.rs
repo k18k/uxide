@@ -552,6 +552,8 @@ impl Headless {
     /// `pl-PL`.
     pub fn mount_in<V: IntoView>(locale: &str, component: impl FnOnce() -> V + 'static) -> Self {
         crate::permissions::forget();
+        crate::screen::forget();
+        crate::visits::forget();
         crate::release::forget();
         let state = Rc::new(State::default());
         *state.me.borrow_mut() = Rc::downgrade(&state);
@@ -561,6 +563,7 @@ impl Headless {
         set_window_size(390.0, 844.0);
         let root = Screen::new(Box::new(move || component().into_view()));
         *state.root.borrow_mut() = Some(root);
+        crate::visits::settle();
         Headless { state }
     }
 
@@ -627,7 +630,9 @@ impl Headless {
     /// Opens a link as another app would hand it over: `https://…/orders/7` or
     /// `myapp://orders/7`. Returns whether the app has that address.
     pub fn open_link(&self, link: &str) -> bool {
-        router::open_link(link)
+        let is_open = router::open_link(link);
+        crate::visits::settle();
+        is_open
     }
 
     /// The address of the screen shown now; empty without [`crate::routes`].
@@ -644,6 +649,20 @@ impl Headless {
     /// For events, every reply is one more value. Returns whether there was one.
     pub fn reply_native(&self, function: &str, value: impl serde::Serialize) -> bool {
         self.finish_native(function, &serde_json::json!({ "Ok": value }))
+    }
+
+    /// Ends the page that [`sign_in`](crate::sign_in()) opened at this address,
+    /// such as `notes://signed-in?code=abc`; the right `state` is added unless it
+    /// has one. An empty address means that the user closed the page.
+    pub fn sign_in(&self, url: &str) -> bool {
+        if url.is_empty() {
+            return self.reply_native("SignIn.open", serde_json::Value::Null);
+        }
+        let sign = if url.contains('?') { '&' } else { '?' };
+        let url = if url.contains("state=") { url.to_string() } else { format!("{url}{sign}state=test") };
+        let redirect = url.split('?').next().unwrap_or_default();
+        let answer = serde_json::json!({ "url": url, "redirect": redirect, "state": "test", "verifier": "test" });
+        self.reply_native("SignIn.open", answer)
     }
 
     /// Lets the oldest open call of a function fail with `message`.
@@ -699,6 +718,7 @@ impl Headless {
         let top = self.state.sheets.borrow().last().map(|sheet| sheet.id);
         let closed = top.is_some_and(crate::sheets::close_by_user);
         crate::returns::settle();
+        crate::visits::settle();
         closed
     }
 
@@ -784,6 +804,7 @@ impl Headless {
         // Code that another thread woke in the meantime.
         crate::tasks::run_ready();
         crate::returns::settle();
+        crate::visits::settle();
     }
 
     /// The current content of every text on the visible screen, in order.
@@ -1381,6 +1402,7 @@ impl Headless {
     pub fn back(&self) -> bool {
         let is_back = self.state.pile().pop();
         crate::returns::settle();
+        crate::visits::settle();
         is_back
     }
 

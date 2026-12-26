@@ -2279,6 +2279,7 @@ impl IntoView for Tabs {
         for (position, tab) in tabs.enumerate() {
             tab.place.placed(selected, position);
         }
+        crate::visits::tabs(&mut self);
         Node::Tabs(self)
     }
 }
@@ -2426,6 +2427,7 @@ impl IntoView for Stack {
     fn into_view(mut self) -> Node {
         self.inside = None;
         learn::<Stack>();
+        crate::router::begin_stack(&self.header.first_title());
         Node::Stack(self)
     }
 }

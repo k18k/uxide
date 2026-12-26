@@ -523,6 +523,9 @@ impl Target {
             return Ok(false);
         }
         let package = folder.join("app/build/outputs/apk/debug/app-debug.apk");
+        // Android 17 opens an app again that was replaced while it was in front, at
+        // the same time as `launch` and without its `--env`.
+        let _ = output(self.adb().args(["shell", "am", "force-stop", project.config.android_id()]));
         output(self.adb().args(["install", "-r"]).arg(&package))?;
         Ok(true)
     }

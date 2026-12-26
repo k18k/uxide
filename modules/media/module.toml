@@ -1,0 +1,16 @@
+# What the files of this module need, by their names.
+[android.permissions]
+"NowPlaying.kt" = [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+    "android.permission.WAKE_LOCK",
+]
+
+[android.manifest]
+"NowPlaying.kt" = '''
+        <!-- Lets a player go on while the screen is off. -->
+        <service
+            android:name="dev.uxide.PlayingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+'''

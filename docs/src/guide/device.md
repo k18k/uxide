@@ -15,6 +15,9 @@ These functions work the same on every platform. Call them from handlers and eff
 | `right_to_left()` | Whether that language is written from right to left |
 | `set_words(…)` | Replaces "Back", "Cancel", "OK" and others that come from Uxide. It knows them in 27 languages. |
 | `app_active()` | [Whether the app is in front](files.md#in-front-or-in-the-background) |
+| `keep_screen_on(true)` | Keeps the screen from switching off while the component that calls it is shown; also with a signal |
+| `lock_orientation(Orientation::Landscape)` | Turns the app and keeps it so while the component that calls it is shown. On phones; a browser turns only a page that fills the screen |
+| `ask_for_review()` | The system's window for rating the app, on iOS. Returns `false` elsewhere: offer a button with [`open_store`](after-release.md) there |
 | `after(500, \|\| …)` | Runs once, after so many milliseconds |
 | `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |
 
@@ -55,4 +58,4 @@ assert_eq!(app.stored("settings").as_deref(), Some(r#"{"units":"imperial"}"#));
 
 `std::thread`, `std::fs` and `std::time::Instant` do not work in a browser. For timing use `after`, `every` and `uxide::now()`.
 
-For the camera, photos, files, secrets and notifications see [the next page](files.md). Anything else, such as the location, you can reach from [your own native code](modules.md).
+For the camera, photos, files, secrets and notifications see [the next page](files.md). The location, contacts and calls have [a page](location.md) too. Anything else you can reach from [your own native code](modules.md).

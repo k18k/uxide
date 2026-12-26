@@ -76,6 +76,7 @@ mod stored;
 pub mod tasks;
 mod theme;
 pub mod view;
+mod visits;
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 mod window;
@@ -110,14 +111,26 @@ pub mod jobs;
 pub mod keys;
 #[path = "../../../modules/location/mod.rs"]
 pub mod location;
+#[path = "../../../modules/media/mod.rs"]
+pub mod media;
 #[path = "../../../modules/notifications/mod.rs"]
 pub mod notifications;
 #[path = "../../../modules/permissions/mod.rs"]
 pub mod permissions;
 #[path = "../../../modules/photos/mod.rs"]
 pub mod photos;
+#[path = "../../../modules/recording/mod.rs"]
+pub mod recording;
+#[path = "../../../modules/reviews/mod.rs"]
+pub mod reviews;
+#[path = "../../../modules/scanning/mod.rs"]
+pub mod scanning;
+#[path = "../../../modules/screen/mod.rs"]
+pub mod screen;
 #[path = "../../../modules/secrets/mod.rs"]
 pub mod secrets;
+#[path = "../../../modules/sign_in/mod.rs"]
+pub mod sign_in;
 #[path = "../../../modules/sockets/mod.rs"]
 pub mod sockets;
 #[path = "../../../modules/splash/mod.rs"]
@@ -156,6 +169,7 @@ pub use keys::{Key, on_key, shortcut};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
+pub use media::{Player, PlayerState, Video, play_sound, player};
 pub use module::{ElementRef, Events, element_ref};
 pub use notifications::Notifications;
 pub use permissions::{Access, Permission, open_app_settings};
@@ -171,13 +185,17 @@ pub use query::{
     query_with, set_query_data,
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
+pub use recording::{Recording, record_audio};
 #[doc(hidden)]
 pub use release::set_app;
 pub use release::{AppInfo, app_info, flag, flag_value, load_flags, open_store, update_required};
 pub use returns::on_return;
+pub use reviews::ask_for_review;
 pub use router::{Route, RouteValue, address, go, routes};
+pub use screen::{Orientation, keep_screen_on, lock_orientation};
 pub use secrets::{GuardedSecrets, Secrets};
 pub use sheets::{Dismissed, Sheet, dismiss};
+pub use sign_in::{OAuth, sign_in};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use splash::keep_splash_while;
 pub use stored::{Stored, stored};
@@ -190,6 +208,7 @@ pub use view::{
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch,
     Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
+pub use visits::{Visit, on_screen};
 pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
     AppState, WindowSize, app_active, app_state, hide_keyboard, keyboard_visible, set_app_state, set_keyboard_visible,
@@ -213,20 +232,22 @@ pub mod prelude {
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Children, Color, ContentType,
         CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
         GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load, Mode, Native,
-        Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
-        Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner,
-        Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, Words, after,
-        alert, answer, app_active, app_info, app_state, app_value, asset, background, background_job, batch, cache_dir,
-        component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every,
-        fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard,
-        http, icons, invalidate, keep_splash_while, keyboard_visible, language, load_flags, locale, main_thread, memo,
-        mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return, open_app_settings,
-        open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root,
-        provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with, query_options,
-        query_with, read_asset, replace, right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme,
-        set_theme_mode, set_title, share, share_file, sheet, shortcut, signal, sleep, socket, socket_bytes,
-        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
-        update_required, use_context, ux, web_page, wide, window_size,
+        Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, Prop,
+        QueryOptions, Refusal, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators,
+        Service, Shape, Sheet, Signal, Size, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time,
+        Video, View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value,
+        ask_for_review, asset, background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard,
+        cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag,
+        flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate,
+        keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale, lock_orientation,
+        main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return,
+        on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo,
+        pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async, query_data,
+        query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
+        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
+        t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
+        wide, window_size,
     };
 }
 
@@ -264,6 +285,9 @@ mod documentation {
         Permissions: "docs/src/guide/permissions.md",
         Location: "docs/src/guide/location.md",
         Splash: "docs/src/guide/splash.md",
+        Analytics: "docs/src/guide/analytics.md",
+        SignIn: "docs/src/guide/sign-in.md",
+        Media: "docs/src/guide/media.md",
         AfterRelease: "docs/src/guide/after-release.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",

@@ -103,6 +103,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `router.push("/orders/7")`, `<Link>` | `go(Page::Order { id: 7 })` |
 | `router.back()` | `pop()` |
 | `useFocusEffect` | `on_return`, when the user comes back to a screen |
+| `usePathname` for analytics | [`on_screen`](analytics.md) |
 | `presentation: "modal"` | `sheet(…)`, with a `Stack` in it for a title bar |
 | `headerRight`, `headerLeft` | `header_action(…)`, and `.leading()` |
 | `View`, `Text`, `Pressable` | `View`, `Text`, `View` with `on_click` |
@@ -130,13 +131,17 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-document-picker`, `expo-sharing` | `pick_file`, `share_file`, `save_file` |
 | `expo-file-system` | `std::fs` under `data_dir()`, `Request::download` |
 | `expo-local-authentication` | `Biometrics` |
+| `expo-auth-session`, `expo-apple-authentication` | [`sign_in`, `AppleSignIn`](sign-in.md) |
 | `expo-location` | [`uxide::location`](location.md) |
 | `expo-contacts` | [`uxide::contacts`](location.md#somebody-from-the-contacts), to choose one |
+| `expo-keep-awake`, `expo-screen-orientation`, `expo-store-review` | `keep_screen_on`, `lock_orientation`, `ask_for_review` (iOS) |
 | `expo-haptics`, `expo-clipboard`, `expo-linking` | `haptic`, `copy_to_clipboard`, `open_url` |
 | `expo-notifications` on the device | `Notifications` |
 | `react-native-webview` | `WebView` |
 | `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
+| `expo-video`, `expo-audio` | [`Video`, `player`, `play_sound`, `record_audio`](media.md) |
+| scanning in `expo-camera` | [`Scanner`](media.md#scanning-codes), not on Android |
 | `expo-localization` | `language()`, `format` |
 | `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
 | push messages, purchases, maps, background tasks | nothing yet |

@@ -5,6 +5,7 @@
 "UxideAccessLocation.swift" = ["NSLocationWhenInUseUsageDescription"]
 "UxideAccessContacts.swift" = ["NSContactsUsageDescription"]
 "UxideAccessPhotos.swift" = ["NSPhotoLibraryUsageDescription"]
+"UxideAccessTracking.swift" = ["NSUserTrackingUsageDescription"]
 
 [android]
 # In the manifest of an app that names them in its compiled code.

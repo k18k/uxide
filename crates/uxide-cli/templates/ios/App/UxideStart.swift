@@ -30,6 +30,24 @@ enum UxideLinks {
 }
 
 final class UxideAppDelegate: NSObject, UIApplicationDelegate {
+    /// What a screen has asked for with `lock_orientation`, instead of what
+    /// `uxide.toml` says.
+    static var orientations: UIInterfaceOrientationMask?
+
+    static var allowed: UIInterfaceOrientationMask {
+        if let orientations { return orientations }
+        let names = Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String] ?? []
+        var mask: UIInterfaceOrientationMask = []
+        if names.contains("UIInterfaceOrientationPortrait") { mask.insert(.portrait) }
+        if names.contains("UIInterfaceOrientationLandscapeLeft") { mask.insert(.landscapeLeft) }
+        if names.contains("UIInterfaceOrientationLandscapeRight") { mask.insert(.landscapeRight) }
+        return mask.isEmpty ? .allButUpsideDown : mask
+    }
+
+    func application(
+        _ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask { Self.allowed }
+
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {

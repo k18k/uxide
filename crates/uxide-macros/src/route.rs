@@ -58,6 +58,8 @@ struct Expanded {
     order: Vec<bool>,
     read: TokenStream,
     write: TokenStream,
+    /// The arm that tells the address as it was written.
+    pattern: TokenStream,
 }
 
 fn expand(variant: &Variant) -> syn::Result<(Expanded, String, LitStr)> {
@@ -137,6 +139,7 @@ fn expand(variant: &Variant) -> syn::Result<(Expanded, String, LitStr)> {
                 }
             }
         },
+        pattern: quote!(Self::#variant { .. } => #address),
         write: quote!(Self::#variant { #(#names),* } => ::uxide::router::Address::default() #(#writes)*.to_string()),
     };
     Ok((expanded, key, address))
@@ -156,6 +159,7 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
         variants.push(expanded);
     }
     let writes: Vec<_> = variants.iter().map(|variant| variant.write.clone()).collect();
+    let patterns: Vec<_> = variants.iter().map(|variant| variant.pattern.clone()).collect();
     // `/orders/new` before `/orders/{id}`.
     variants.sort_by(|a, b| a.order.cmp(&b.order));
     let reads = variants.iter().map(|variant| &variant.read);
@@ -171,6 +175,10 @@ pub fn derive(input: DeriveInput) -> syn::Result<TokenStream> {
 
             fn address(&self) -> ::std::string::String {
                 match self { #(#writes),* }
+            }
+
+            fn pattern(&self) -> &'static str {
+                match self { #(#patterns),* }
             }
         }
     })

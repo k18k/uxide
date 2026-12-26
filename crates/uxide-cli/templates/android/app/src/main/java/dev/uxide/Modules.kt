@@ -72,6 +72,9 @@ internal object Modules {
         context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.contains(permission) == true
 
+    /** Takes a link that a module waits for; the app does not see it then. */
+    var catchLink: ((String) -> Boolean)? = null
+
     private val modules = HashMap<String, Any>()
     private val running = HashMap<Long, Call>()
     private val results = HashMap<Int, (Int, Intent?) -> Unit>()

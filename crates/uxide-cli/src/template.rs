@@ -284,7 +284,7 @@ pub mod modules {
             assert!(own.ios_privacy.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_permissions.iter().all(|(file, _)| has(&own.android, file)));
             assert!(own.android_manifest.iter().all(|(file, _)| has(&own.android, file)));
-            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (10, 3, 7));
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 4, 7));
         }
     }
 }

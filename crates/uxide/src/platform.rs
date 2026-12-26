@@ -405,9 +405,14 @@ pub fn guard(run: impl FnOnce()) {
     }
 }
 
-pub(crate) fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOnce() -> V + 'static) -> BuildScreen {
+pub(crate) fn screen<V: IntoView>(
+    kind: Kind,
+    title: String,
+    context: Context,
+    build: impl FnOnce() -> V + 'static,
+) -> BuildScreen {
     Box::new(move || {
-        router::opened(kind);
+        router::opened(kind, title);
         context.run(|| {
             crate::header::begin_screen();
             crate::returns::begin_screen(kind);
@@ -420,7 +425,8 @@ pub(crate) fn screen<V: IntoView>(kind: Kind, context: Context, build: impl FnOn
 /// button. `build` runs once, when the screen appears.
 pub fn push<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
     let context = Context::current();
-    platform().push(title.into(), screen(Kind::Pushed, context, build));
+    let title = title.into();
+    platform().push(title.clone(), screen(Kind::Pushed, title, context, build));
 }
 
 /// Goes back to the previous screen.
@@ -438,7 +444,8 @@ pub fn pop_to_root() {
 /// no way back: for moving from sign-in to the app, or the other way.
 pub fn replace<V: IntoView>(title: impl Into<String>, build: impl FnOnce() -> V + 'static) {
     let context = Context::current();
-    platform().replace(title.into(), screen(Kind::Replaced, context, build));
+    let title = title.into();
+    platform().replace(title.clone(), screen(Kind::Replaced, title, context, build));
 }
 
 /// Shows content in a sheet that slides up from the bottom, over the current

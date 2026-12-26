@@ -26,6 +26,10 @@ New:
 - `app_value!("server")` builds a value from `[values]` in `uxide.toml` into the app. `app_info()` knows the `variant`.
 - `uxide new --template tabs`, `sign-in` or `server` starts with more than one screen: tabs with addresses, an area that opens after signing in, or a list with details and its server in Rust.
 - `uxide upgrade` takes the newest version: of the command, in `Cargo.toml` and in the workflow. It writes new names into your code where a version has changed them.
+- `keep_screen_on` and `lock_orientation` hold for as long as the component that calls them is shown. `ask_for_review` shows the system's window on iOS.
+- `on_screen` hears of every screen that the user sees, with its route, for analytics. `Permission::Tracking` asks the question of App Tracking Transparency on iOS. A `Route` you have written by hand may get a `pattern`.
+- `sign_in` signs the user in at any OAuth 2 provider, in the browser of the system, with PKCE and a checked state. `Tokens` can be exchanged, kept and renewed. `AppleSignIn` shows the window of iOS.
+- `Video` shows a film and `player` plays films and sounds, with position, speed, full screen, and `keep_playing` for the lock screen. `play_sound` is for short ones, `record_audio` records, and `Scanner` reads QR codes and barcodes on iOS and in browsers based on Chromium.
 
 Fixed:
 
@@ -36,6 +40,8 @@ Fixed:
 - Web: a child with `grow` and round corners is no longer lower than what is in it.
 - The documentation of `plain` on a `TextInput` says what it does.
 - Android: the app's library works on phones with memory pages of 16 KB, which Google Play wants, also with NDK 27 and older. With those, updates would have been refused from February 2027. A release build names libraries of others that do not.
+- `uxide run web` gives out parts of a file, without which a browser cannot move through a film and Safari does not play it.
+- `uxide run android --env` works on Android 17 also when the app was open before.
 
 ## 0.1.2 (2026-12-25)
 
