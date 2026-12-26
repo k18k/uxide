@@ -4,12 +4,17 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 ## Unreleased
 
+To change in your app:
+
+- `Lottie` is an element now. A component of your own with this name needs another one.
+
 New:
 
 - The project has a [logo](assets/logo/README.md). An app that names no icon gets a plain gray one instead of a `U`.
 - `Database::encrypted("records.db")` is a database that nobody can read from a copy of the app's files: SQLCipher encrypts it, with a key that the Keychain or the Keystore keeps. `encrypt_from` moves a plain database into it. Only an app that calls it contains SQLCipher.
 - `Scanner` reads codes on Android too, with the library ZXing, whose license your app has to [mention](https://k18k.github.io/uxide/guide/media.html#scanning-codes). An `.or(…)` you wrote for Android still compiles. `Scanner::scan_only` looks for some kinds of codes only.
 - Android: `Permission::access` answers `Denied` also after the user has refused a module that asks by itself, such as `Scanner`. An app that uses the camera stays visible in Google Play for devices without one.
+- `Lottie` plays the animations that designers hand over, in JSON or as `.lottie`: once or again and again, faster or slower, or moved by the app with `progress`. The library for it is only in an app that uses the element.
 
 Fixed:
 

@@ -113,6 +113,8 @@ pub mod jobs;
 pub mod keys;
 #[path = "../../../modules/location/mod.rs"]
 pub mod location;
+#[path = "../../../modules/lottie/mod.rs"]
+pub mod lottie;
 #[path = "../../../modules/media/mod.rs"]
 pub mod media;
 #[path = "../../../modules/menus/mod.rs"]
@@ -174,6 +176,7 @@ pub use keys::{Key, on_key, shortcut};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
+pub use lottie::Lottie;
 pub use media::{Player, PlayerState, Video, play_sound, player};
 pub use menus::MenuItem;
 pub use module::{ElementRef, Events, element_ref};
@@ -241,14 +244,14 @@ pub mod prelude {
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children, Color,
         ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form,
         Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load,
-        MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState,
-        Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey,
-        Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size, Slider,
-        Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView, Weight,
-        Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset, background,
-        background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
-        element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go,
-        haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
+        Lottie, MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player,
+        PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response,
+        ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size,
+        Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView,
+        Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset,
+        background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss,
+        effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format,
+        go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
         keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo, mutation, native_module,
         next_frame, on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector,
         open_store, open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root,

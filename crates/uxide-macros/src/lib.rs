@@ -21,13 +21,14 @@ mod route;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 24] = [
+const BUILT_IN: [&str; 25] = [
     "Slider",
     "Select",
     "Segments",
     "RadioGroup",
     "Checkbox",
     "ProgressBar",
+    "Lottie",
     "Video",
     "WebView",
     "View",

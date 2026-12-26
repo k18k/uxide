@@ -140,6 +140,21 @@ Built in: `HOME`, `USER`, `USERS`, `SETTINGS`, `SEARCH`, `PLUS`, `MINUS`, `CHECK
 | `shapes` | `\|size: Size\| vec![…]`: what to draw; runs again when the size or a signal in it changes |
 | `on_hold` | `\|place: Option<Point>\| …`: a finger rests on the canvas, moves over it, or leaves |
 
+## Lottie
+
+[Animations from a designer](../guide/media.md#lottie-animations).
+
+| Property | Value | Reactive |
+|---|---|---|
+| `source` | The address of a Lottie file, in JSON or as `.lottie` | yes |
+| `playing`, `speed` | `true` and 1 without them | yes |
+| `progress` | 0 to 1; goes there whenever it changes | yes |
+| `repeat`, `cover` | `bool` | |
+| `still`, `ignore_reduced_motion` | What people see who want [less motion](../guide/media.md#less-motion); play anyway | |
+| `on_end`, `on_error` | Handlers; the second gets the reason | |
+
+Give it a `height`.
+
 ## Spinner
 
 Shows that something is going on. It has no properties of its own.

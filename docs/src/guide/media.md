@@ -1,6 +1,6 @@
 # Films, sounds, recordings and codes
 
-Native code and permissions of each part are in an app only if it uses that part.
+[Films](#show-a-film), [sounds](#a-player), [recording](#record), [QR codes](#scanning-codes) and [Lottie animations](#lottie-animations). Native code and permissions of each part are in an app only if it uses that part.
 
 ## Show a film
 
@@ -170,3 +170,83 @@ The scanner asks for the camera itself. On Android the permission is added by it
 Android has no reader of codes of its own. An app that calls `Scanner` gets the library [ZXing](https://github.com/zxing/zxing) for it, which makes it about 0.5 MB larger. Its license is Apache 2.0: name it where your app lists the software of others, such as "ZXing, © ZXing authors, Apache License 2.0", with the [text of the license](https://www.apache.org/licenses/LICENSE-2.0.txt).
 
 Always leave a way to type the code.
+
+## Lottie animations
+
+Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Paid(orders: Signal<bool>) -> impl IntoView {
+    ux! {
+        Lottie {
+            source: asset("success.json"),
+            height: 160,
+            label: "Paid",
+            on_end: move || orders.set(true),
+        }
+    }
+}
+
+let orders = signal(false);
+let app = uxide::headless::Headless::mount(move || ux! { Paid { orders: orders } });
+// A test has no player, so it says itself what happens.
+app.native_event("Lottie", serde_json::json!({ "ended": true }));
+assert!(orders.get());
+```
+
+| Property | | Reactive |
+|---|---|---|
+| `source` | An address, or one from [`asset`](web-view.md): a Lottie file in JSON, or a `.lottie` file. An empty one shows nothing | yes |
+| `playing` | `true` without it. `false` pauses, and `true` goes on, or starts again after the end | yes |
+| `speed` | 1 is the speed of the file | yes |
+| `progress` | From 0 to 1: goes to this place whenever it changes | yes |
+| `repeat` | Starts again at the end | |
+| `cover` | Fills the space and loses the edges, instead of showing all of it in the middle | |
+| `label` | What a screen reader says. Without it the animation is decoration, and is left out | yes |
+| `still`, `ignore_reduced_motion` | For [people who want less motion](#less-motion) | |
+| `on_end` | Runs at the end, not with `repeat` | |
+| `on_error` | `\|reason\| …`: the file cannot be loaded or shown. Without it a message over the app says so | |
+
+It fills the space it gets, so give it a `height` or `grow`.
+
+With `playing: false` your app moves the picture, such as for a download:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Download(done: Signal<f64>) -> impl IntoView {
+    ux! { Lottie { source: asset("download.json"), playing: false, progress: done, height: 120 } }
+}
+# uxide::headless::Headless::mount(|| ux! { Download { done: signal(0.5) } });
+```
+
+### Less motion
+
+People can ask their system for less motion. For them the animation does not move: they see its end, and `on_end` runs at once, so what comes next does not wait. One that repeats shows its middle. `still: 0.3` picks another place, and `ignore_reduced_motion: true` plays anyway, for an animation that explains something by moving.
+
+### What the file may contain
+
+- **Pictures** must be in the file: let the designer export them inside the JSON, or as `.lottie`. A picture that is missing is an error with its name.
+- **`.lottie` files** work on every platform. Of several animations in one file the active one plays, or the first. Their themes and state machines mean nothing here. In browsers this needs Safari 16.4, Firefox 113 or Chrome 103.
+- **Texts** use the [fonts of your app](theme.md) by the name in the file, and otherwise a font of the system, which differs. Shapes instead of texts look the same everywhere.
+- **Expressions** of After Effects do not run. Let the designer bake them into keyframes.
+
+The three players are not the same code, so look at a new file on each platform. [This table](https://github.com/airbnb/lottie/blob/master/supported-features.md) lists what each can draw.
+
+### What it adds to your app
+
+The element brings a library of others, and only into an app that uses it:
+
+| | Library | Size | License |
+|---|---|---|---|
+| iOS | [lottie-ios](https://github.com/airbnb/lottie-ios) 4.6.1 | 2.3 MB, 0.9 MB compressed | Apache 2.0, with parts under MIT (ZIPFoundation, LRUCache) |
+| Android | [lottie-android](https://github.com/airbnb/lottie-android) 6.7.1, Okio 1.17.6, AndroidX Core 1.9.0 and what that needs | 0.8 MB in the APK | Apache 2.0 |
+| Web | [lottie-web](https://github.com/airbnb/lottie-web) 5.13.0 | 41 KB with Brotli, loaded with the first animation | MIT |
+
+Name the libraries for iOS and Android with their licenses where your app lists such things. The file for the web contains its license.
+
+The first build for iOS downloads 55 MB. AndroidX Core adds a permission to the manifest that only the app itself can use, `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. If your app needs another version of a library, name it under [`[[ios.package]]` or `dependencies`](../reference/config.md) in `uxide.toml`, and that one is taken. After you add the first `Lottie`, start `uxide run --hot` again: hot reload cannot bring a library along.
