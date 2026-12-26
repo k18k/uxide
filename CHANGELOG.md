@@ -22,6 +22,7 @@ New:
 Fixed:
 
 - A constant can be shown in a text: `"{count} of {MOST}"`. The compiler complained about a pattern.
+- When the `uxide` command and the app have different versions, an error that comes from that says so.
 
 ## 0.2.0 (2026-12-26)
 

@@ -568,6 +568,19 @@ impl Project {
     }
 }
 
+/// A command that is older than the app's `uxide` does not know everything that is
+/// in it. What it says then is about the difference and not about a mistake.
+fn with_versions(error: String, of_app: &str) -> String {
+    let own = env!("CARGO_PKG_VERSION");
+    if of_app == own {
+        return error;
+    }
+    format!(
+        "{error}\n\nThe app has `uxide` {of_app}, but this command is {own}. Install the same version: `cargo install \
+         uxide-cli --version {of_app}`, or let `uxide upgrade` raise both."
+    )
+}
+
 /// Finds the packages with native modules among the app's dependencies, and
 /// adds what they need to the app's configuration.
 fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<ModulePackage>, String> {
@@ -597,7 +610,8 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
         let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
         let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
         if package["name"] == "uxide" {
-            crate::template::modules::load(&own)?;
+            let version = package["version"].as_str().unwrap_or_default();
+            crate::template::modules::load(&own).map_err(|error| with_versions(error, version))?;
         }
         let needs = &package["metadata"]["uxide"];
         if needs.is_null() {
@@ -973,6 +987,12 @@ id = "com.example.shop.beta"
         let own = ["com.example:moves:2.0.0".to_string()];
         let wanted = ["com.example:moves:1.0.0@aar".to_string(), "com.example:moves-core:1.0.0".to_string()];
         assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
+    }
+
+    #[test]
+    fn an_error_that_comes_from_another_version_says_so() {
+        assert_eq!(super::with_versions("unknown field".into(), env!("CARGO_PKG_VERSION")), "unknown field");
+        assert!(super::with_versions("unknown field".into(), "9.1.0").contains("--version 9.1.0"));
     }
 
     #[test]

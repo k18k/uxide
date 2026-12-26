@@ -34,7 +34,8 @@ shared = {name: fill(value) for name, value in workflow.get("env", {}).items()}
 ran = 0
 for step in workflow["jobs"][job]["steps"]:
     command = step.get("run")
-    if command is None:
+    # The command from this repository is there already, and is what is tried.
+    if command is None or command.startswith("cargo install uxide-cli"):
         continue
     if until and until[0] in command:
         break
