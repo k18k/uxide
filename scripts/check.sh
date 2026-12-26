@@ -20,6 +20,10 @@ step cargo test --workspace --locked
 step cargo fmt --manifest-path playground/Cargo.toml --check
 step cargo clippy --manifest-path playground/Cargo.toml --all-targets --locked -- -D warnings
 step cargo test --manifest-path playground/Cargo.toml --locked
+# So is the sender for messages of a server.
+step cargo fmt --manifest-path docs/send-push/Cargo.toml --check
+step cargo clippy --manifest-path docs/send-push/Cargo.toml --all-targets --locked -- -D warnings
+step cargo test --manifest-path docs/send-push/Cargo.toml --locked
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"
