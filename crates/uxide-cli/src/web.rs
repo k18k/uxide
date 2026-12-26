@@ -64,6 +64,31 @@ fn headers(base: &str, lib: &str) -> String {
     )
 }
 
+/// Puts the scripts that modules load by themselves into `pkg/`, and returns the
+/// address of each. A module writes it as `"file:name.js"`.
+fn files_beside(folder: &Path, used: &[&modules::Source], release: bool) -> Result<Vec<(String, String)>, String> {
+    let mut addresses = Vec::new();
+    for (script, files) in &modules::all().web_files {
+        let is_used = used.iter().any(|(name, _)| name == script);
+        for (name, contents) in files {
+            // One that never changes its name is for `uxide run`, where nothing is kept.
+            let plain = folder.join("pkg").join(name);
+            if !is_used {
+                remove(&plain)?;
+                continue;
+            }
+            let own = if release {
+                format!("{}.{}.js", name.trim_end_matches(".js"), fingerprint(contents.as_bytes()))
+            } else {
+                name.clone()
+            };
+            write_if_changed(&folder.join("pkg").join(&own), contents.as_bytes())?;
+            addresses.push((name.clone(), format!("pkg/{own}")));
+        }
+    }
+    Ok(addresses)
+}
+
 /// Writes the page for this app and returns the modules of Uxide it needs.
 /// `compiled` is the app's code.
 fn generate(
@@ -115,7 +140,13 @@ fn generate(
     values.insert("name_json", config.app.name.replace('\\', "\\\\").replace('"', "\\\""));
     values.insert("lib", project.lib.clone());
     let used = modules::used(&modules::all().web, &[compiled]);
-    let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
+    let files = files_beside(folder, &used, release)?;
+    let own = |source: &str| {
+        let code = source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
+        files
+            .iter()
+            .fold(code, |code, (name, address)| code.replace(&format!("\"file:{name}\""), &format!("\"{address}\"")))
+    };
     values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
 
     let splash = splash::load(project)?;

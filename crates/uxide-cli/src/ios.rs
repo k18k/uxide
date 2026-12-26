@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crate::icons;
 use crate::privacy::Reason;
-use crate::project::{self, Orientation, Platform, Project};
+use crate::project::{Orientation, Platform, Project, with_packages};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -208,13 +208,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
     let packaged = packaged(&folder);
-    let mut ios = config.ios.clone();
-    for (file, packages) in modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str())) {
-        for package in packages {
-            project::add_package(&mut ios.packages, package.clone(), &modules::all().folder_of[file])?;
-        }
-    }
-    values.extend(xcode::parts(&ios, config.app.assets.is_some()));
+    let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
+    let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
+    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some()));
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
     values.insert("ios_libraries", of_system);
@@ -709,7 +705,11 @@ pub fn submit(project: &Project) -> Result<(), String> {
 /// and anything the configuration does not cover.
 pub fn open() -> Result<(), String> {
     let project = Project::find()?;
+    ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(&project)?;
+    // That shows which Swift packages belong into the project. With a mistake in
+    // the code it opens as well, and Xcode shows it too.
+    compile(&project, &folder, "iphonesimulator", "debug")?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").arg(folder.join("App.xcodeproj"))).map(|_| ())

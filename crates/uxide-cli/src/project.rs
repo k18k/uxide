@@ -159,7 +159,7 @@ impl Default for Splash {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ios {
     /// The bundle id, if it is not `app.id`: for an app that is in the store.
@@ -632,15 +632,52 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
     Ok(modules)
 }
 
+impl SwiftPackage {
+    fn is_same(&self, other: &SwiftPackage) -> bool {
+        let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+        match (&self.url, &other.url) {
+            (Some(own), Some(other)) => name(own) == name(other),
+            _ => self.path.is_some() && self.path == other.path,
+        }
+    }
+}
+
+/// The Swift packages of the app with those that modules of Uxide are written for.
+/// The app may have one of them already: then its version is taken.
+pub fn with_packages<'a>(
+    own: &[SwiftPackage],
+    wanted: impl IntoIterator<Item = &'a SwiftPackage>,
+) -> Vec<SwiftPackage> {
+    let mut packages = own.to_vec();
+    for wanted in wanted {
+        match packages.iter_mut().find(|own| own.is_same(wanted)) {
+            Some(own) => {
+                let missing = wanted.products.iter().filter(|product| !own.products.contains(product));
+                let missing: Vec<_> = missing.cloned().collect();
+                own.products.extend(missing);
+            }
+            None => packages.push(wanted.clone()),
+        }
+    }
+    packages
+}
+
+/// The same for Gradle dependencies, like `com.squareup.okio:okio:1.17.6`.
+pub fn with_dependencies<'a>(own: &[String], wanted: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let library = |name: &str| name.split(':').take(2).map(str::to_string).collect::<Vec<_>>();
+    let mut dependencies = own.to_vec();
+    for wanted in wanted {
+        if !dependencies.iter().any(|own| library(own) == library(wanted)) {
+            dependencies.push(wanted.clone());
+        }
+    }
+    dependencies
+}
+
 /// Adds a Swift package that a module needs. Two of them may use the same one,
 /// but in one version.
-pub fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
-    let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
-    let same = |own: &&mut SwiftPackage| match (&own.url, &wanted.url) {
-        (Some(own), Some(wanted)) => name(own) == name(wanted),
-        _ => own.path.is_some() && own.path == wanted.path,
-    };
-    let Some(own) = packages.iter_mut().find(same) else {
+fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
+    let Some(own) = packages.iter_mut().find(|own| own.is_same(&wanted)) else {
         packages.push(wanted);
         return Ok(());
     };
@@ -859,7 +896,7 @@ impl Project {
 
 #[cfg(test)]
 mod tests {
-    use super::Config;
+    use super::{Config, SwiftPackage, with_dependencies, with_packages};
 
     const SOURCE: &str = r##"
 [app]
@@ -899,6 +936,29 @@ id = "com.example.shop.beta"
 
         let beta = Config::read(SOURCE, Some("beta")).unwrap();
         assert_eq!((beta.ios_id(), beta.android_id()), ("com.example.shop", "com.example.shop.beta"));
+    }
+
+    #[test]
+    fn the_app_decides_the_version_of_a_library_that_a_module_needs_too() {
+        let package = |url: &str, exact: &str, product: &str| SwiftPackage {
+            url: Some(url.to_string()),
+            path: None,
+            version: None,
+            exact: Some(exact.to_string()),
+            branch: None,
+            revision: None,
+            products: vec![product.to_string()],
+        };
+        let own = [package("https://example.com/moves.git", "2.0.0", "MovesUI")];
+        let wanted =
+            [package("https://example.com/Moves", "1.0.0", "Moves"), package("https://example.com/b", "1.0.0", "B")];
+        let all = with_packages(&own, &wanted);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[0].exact.as_deref(), all[0].products.join(" ")), (Some("2.0.0"), "MovesUI Moves".to_string()));
+
+        let own = ["com.example:moves:2.0.0".to_string()];
+        let wanted = ["com.example:moves:1.0.0@aar".to_string(), "com.example:moves-core:1.0.0".to_string()];
+        assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
     }
 
     #[test]

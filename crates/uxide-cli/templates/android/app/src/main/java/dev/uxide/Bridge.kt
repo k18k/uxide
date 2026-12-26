@@ -303,6 +303,12 @@ object Bridge {
     /** Creates a custom element: a View subclass of the app with a `(Context)` constructor. */
     private fun instantiate(className: String): View = try {
         Class.forName(className).getConstructor(Context::class.java).newInstance(context()) as View
+    } catch (_: ClassNotFoundException) {
+        // One that is built on a library of others is only in an app that used it when it was built.
+        TextView(context()).apply {
+            text = if (className.startsWith("dev.uxide.")) "the app did not use `${className.substringAfterLast('.')}` when it was built: stop `uxide run` and start it again"
+            else "there is no Kotlin class `$className`. Its file belongs in the android folder."
+        }
     } catch (error: Throwable) {
         TextView(context()).apply { text = "Uxide: could not create `$className`: ${error.message}" }
     }

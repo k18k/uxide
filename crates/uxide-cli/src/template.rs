@@ -126,6 +126,9 @@ pub mod modules {
         pub android_manifest: Vec<(String, String)>,
         /// The Gradle dependencies that a file is built on.
         pub android_dependencies: Vec<(String, Vec<String>)>,
+        /// Scripts that a file loads by itself when it needs them. They lie next to
+        /// the page, and are not a part of what every visitor loads first.
+        pub web_files: Vec<(String, Vec<Source>)>,
         /// What `Permission` asks for, by the names in the compiled code.
         pub asked_on_android: Vec<String>,
     }
@@ -136,6 +139,7 @@ pub mod modules {
     struct Needs {
         ios: Ios,
         android: Android,
+        web: Web,
     }
 
     #[derive(Default, Deserialize)]
@@ -156,6 +160,12 @@ pub mod modules {
         asked: Vec<String>,
     }
 
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Web {
+        files: BTreeMap<String, Vec<String>>,
+    }
+
     static LOADED: OnceLock<Modules> = OnceLock::new();
 
     /// Reads the modules of the package `uxide` in this folder. Once is enough.
@@ -173,6 +183,12 @@ pub mod modules {
     fn read(folder: &Path) -> Result<Modules, String> {
         let mut all = Modules::default();
         for module in files(folder)? {
+            let needs = module.join("module.toml");
+            let needs: Needs = if needs.is_file() {
+                toml::from_str(&text(&needs)?).map_err(|error| format!("{}:\n{error}", needs.display()))?
+            } else {
+                Needs::default()
+            };
             for (platform, extension, sources) in [
                 ("ios", "swift", &mut all.ios),
                 ("android", "kt", &mut all.android),
@@ -186,24 +202,26 @@ pub mod modules {
                 for file in files(&own)?.into_iter().filter(|file| file.extension().is_some_and(|own| own == extension))
                 {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                    if platform == "web" && needs.web.files.values().flatten().any(|own| *own == name) {
+                        continue;
+                    }
                     let folder = module.file_name().unwrap_or_default().to_string_lossy().into_owned();
                     all.folder_of.insert(name.clone(), folder);
                     sources.push((name, text(&file)?));
                 }
             }
-            let needs = module.join("module.toml");
-            if needs.is_file() {
-                let needs: Needs =
-                    toml::from_str(&text(&needs)?).map_err(|error| format!("{}:\n{error}", needs.display()))?;
-                all.ios_info.extend(needs.ios.info);
-                all.ios_privacy.extend(needs.ios.privacy);
-                all.ios_packages.extend(needs.ios.packages);
-                all.ios_libraries.extend(needs.ios.libraries);
-                all.android_permissions.extend(needs.android.permissions);
-                all.android_manifest.extend(needs.android.manifest);
-                all.android_dependencies.extend(needs.android.dependencies);
-                all.asked_on_android.extend(needs.android.asked);
+            for (script, names) in needs.web.files {
+                let read = |name: String| text(&module.join("web").join(&name)).map(|contents| (name, contents));
+                all.web_files.push((script, names.into_iter().map(read).collect::<Result<_, _>>()?));
             }
+            all.ios_info.extend(needs.ios.info);
+            all.ios_privacy.extend(needs.ios.privacy);
+            all.ios_packages.extend(needs.ios.packages);
+            all.ios_libraries.extend(needs.ios.libraries);
+            all.android_permissions.extend(needs.android.permissions);
+            all.android_manifest.extend(needs.android.manifest);
+            all.android_dependencies.extend(needs.android.dependencies);
+            all.asked_on_android.extend(needs.android.asked);
         }
         for sources in [&mut all.ios, &mut all.android, &mut all.web] {
             sources.sort();
@@ -251,6 +269,14 @@ pub mod modules {
         all.iter().filter(|source| needed_by(source).any(|name| found.contains(&name))).collect()
     }
 
+    /// The files that work without a library of others. A file beside one with a
+    /// library, for the same module, does not: it calls that one.
+    pub fn without_library<'a>(all: &'a [Source], libraries: &[(String, Vec<String>)]) -> Vec<&'a Source> {
+        let has_library = |source: &&Source| libraries.iter().any(|(file, _)| *file == source.0);
+        let heavy: BTreeSet<&str> = all.iter().filter(has_library).flat_map(needed_by).collect();
+        all.iter().filter(|source| needed_by(source).any(|name| !heavy.contains(name))).collect()
+    }
+
     /// The names of the modules that stay out, for telling the user.
     pub fn left_out(sources: &[Source], used: &[&Source]) -> Option<String> {
         // These two are for development, and `permissions` is more than one.
@@ -293,6 +319,15 @@ pub mod modules {
         }
 
         #[test]
+        fn a_file_that_calls_one_with_a_library_waits_together_with_it() {
+            let own = own();
+            let light = without_library(&own.android, &own.android_dependencies);
+            let has = |file: &str| light.iter().any(|(name, _)| name == file);
+            assert!(["Codes.kt", "Scanner.kt", "EncryptedDatabase.kt"].iter().all(|file| !has(file)));
+            assert!(["Database.kt", "Sqlite.kt", "Camera.kt"].iter().all(|file| has(file)));
+        }
+
+        #[test]
         fn a_library_of_others_comes_in_one_exact_version() {
             let own = own();
             assert!(own.ios_packages.iter().flat_map(|(_, all)| all).all(|package| package.exact.is_some()));
@@ -301,6 +336,18 @@ pub mod modules {
                 version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(['+', '[', ','])
             };
             assert!(own.android_dependencies.iter().flat_map(|(_, all)| all).all(is_exact));
+        }
+
+        #[test]
+        fn a_script_that_is_loaded_late_is_not_a_part_of_the_first_one() {
+            let own = own();
+            for (script, files) in &own.web_files {
+                let (_, code) = own.web.iter().find(|(name, _)| name == script).unwrap();
+                for (name, _) in files {
+                    assert!(own.web.iter().all(|(other, _)| other != name), "{name} is in what every visitor loads");
+                    assert!(code.contains(&format!("\"file:{name}\"")), "{script} does not say where it loads {name}");
+                }
+            }
         }
 
         #[test]

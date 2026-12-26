@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use crate::elf;
 use crate::icons;
-use crate::project::{INSPECT, Orientation, Platform, Project};
+use crate::project::{INSPECT, Orientation, Platform, Project, with_dependencies};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -110,8 +110,8 @@ fn used_modules(compiled: &[Vec<u8>], hot: bool) -> Vec<&'static modules::Source
     if !hot && !compiled.is_empty() {
         return called;
     }
-    let is_light = |name: &str| !android_dependencies.iter().any(|(file, _)| file == name);
-    android.iter().filter(|source| is_light(&source.0) || called.contains(source)).collect()
+    let light = modules::without_library(android, android_dependencies);
+    android.iter().filter(|source| light.contains(source) || called.contains(source)).collect()
 }
 
 fn compiled(folder: &Path, abis: &[Abi]) -> Vec<Vec<u8>> {
@@ -145,12 +145,11 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     values.insert("android_min_sdk", config.android.min_sdk.to_string());
     values.insert("android_abis", abis.iter().map(|abi| format!("\"{}\"", abi.name)).collect::<Vec<_>>().join(", "));
     let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
-    let own = &config.android.dependencies;
     let of_modules = modules::all().android_dependencies.iter().filter(|(file, _)| is_used(file));
-    let of_modules = of_modules.flat_map(|(_, all)| all).filter(|dependency| !own.contains(dependency));
+    let dependencies = with_dependencies(&config.android.dependencies, of_modules.flat_map(|(_, all)| all));
     values.insert(
         "android_dependencies",
-        own.iter().chain(of_modules).map(|dependency| format!("    implementation(\"{dependency}\")\n")).collect(),
+        dependencies.iter().map(|dependency| format!("    implementation(\"{dependency}\")\n")).collect(),
     );
     let signing = config.android.signing.as_ref();
     // The passwords are read during the build and are written nowhere.
