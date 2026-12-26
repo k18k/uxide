@@ -33,6 +33,8 @@ trait Testing {
     fn type_text(text: String);
     /// A touch in a browser, where nobody touches from outside.
     fn touch(what: String, x: f64, y: f64);
+    /// A key of a keyboard in a browser.
+    fn press_key(key: String, ctrl: bool, shift: bool, alt: bool);
     /// Tells the command about a panic, which ends the app in a browser.
     fn failed(message: String);
 }
@@ -255,6 +257,28 @@ impl Driver {
                 Way::Screen => {
                     touch(at, "tap", self.find(at, field, true).await).await;
                     touch(at, "return", (0.0, 0.0)).await;
+                }
+            }
+        }
+    }
+
+    /// Presses a key of a real keyboard, for [`on_key`](crate::on_key) and
+    /// [`shortcut`](crate::shortcut): `a`, `Enter`, `Ctrl+S`.
+    #[track_caller]
+    pub fn press_key(&self, keys: &str) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move {
+            match &self.0 {
+                Way::Headless(app) => {
+                    app.press_key(keys);
+                }
+                Way::Screen => {
+                    let (key, ctrl, shift, alt) = crate::keys::parts(keys);
+                    if cfg!(target_arch = "wasm32") {
+                        Testing::press_key(key, ctrl, shift, alt).await;
+                    } else {
+                        act(at, json!({ "act": "key", "key": key, "ctrl": ctrl, "shift": shift, "alt": alt })).await;
+                    }
                 }
             }
         }

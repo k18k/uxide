@@ -106,6 +106,8 @@ pub mod format;
 pub mod inspect;
 #[path = "../../../modules/jobs/mod.rs"]
 pub mod jobs;
+#[path = "../../../modules/keys/mod.rs"]
+pub mod keys;
 #[path = "../../../modules/location/mod.rs"]
 pub mod location;
 #[path = "../../../modules/notifications/mod.rs"]
@@ -148,6 +150,7 @@ pub use header::{Header, HeaderAction, HeaderButton, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
 pub use inspect::open_inspector;
 pub use jobs::{Job, background_job};
+pub use keys::{Key, on_key, shortcut};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
@@ -206,7 +209,7 @@ pub mod prelude {
     pub use crate::{
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Children, Color, ContentType,
         CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form, Gradient,
-        GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Keyboard, Layers, List, Load, Mode, Native,
+        GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load, Mode, Native,
         Notifications, Permission, PickedFile, Pinch, Plural, Point, Prop, QueryOptions, Refusal, Request, Resource,
         Response, ReturnKey, Route, Row, ScrollView, Secrets, Separators, Service, Shape, Sheet, Signal, Size, Spinner,
         Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, View, WebPage, WebView, Weight, Words, after,
@@ -214,12 +217,13 @@ pub mod prelude {
         confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
         fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
         invalidate, keyboard_visible, language, load_flags, locale, main_thread, memo, mutation, native_module,
-        next_frame, on_crash_report, on_frame, on_return, open_app_settings, open_inspector, open_store, open_url,
-        pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query, query_async,
-        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, replace, right_to_left,
-        routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file,
-        sheet, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale,
-        theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page, wide, window_size,
+        next_frame, on_crash_report, on_frame, on_key, on_return, open_app_settings, open_inspector, open_store,
+        open_url, pick_date, pick_file, pick_photo, pick_time, pop, pop_to_root, provide_context, push, query,
+        query_async, query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, replace,
+        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, shortcut, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, t,
+        take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
+        wide, window_size,
     };
 }
 
@@ -243,6 +247,7 @@ mod documentation {
         Canvas: "docs/src/guide/canvas.md",
         Gestures: "docs/src/guide/gestures.md",
         Scrolling: "docs/src/guide/scrolling.md",
+        Keys: "docs/src/guide/keys.md",
         Inspector: "docs/src/guide/inspector.md",
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",

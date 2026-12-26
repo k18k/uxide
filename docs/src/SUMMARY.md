@@ -23,6 +23,7 @@
 - [Layers and motion](guide/motion.md)
 - [Gestures](guide/gestures.md)
 - [Scrolling and the keyboard](guide/scrolling.md)
+- [Keys and shortcuts](guide/keys.md)
 - [Charts and drawings](guide/canvas.md)
 - [Conditions and lists](guide/conditions.md)
 - [Screens](guide/navigation.md)

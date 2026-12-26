@@ -63,6 +63,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] The system's pickers for dates and times. No names of months and no calculations with dates.
 - [x] `WebView` for a page from the network or from the app, with messages both ways
 - [x] Files that ship with the app (`assets`)
+- [x] Keys of a real keyboard (`on_key`) and shortcuts, listed by an iPad and by Android
 - [x] Touch: taps, long presses, dragging and pinching on any container, swiping rows away, moving them to another place, pulling down to refresh.
 - [x] `ScrollView` and `List` scroll from code and can stay at the end, also while the keyboard opens.
 - [~] The keyboard does not cover content, and content avoids screen cutouts. No explicit control over safe areas.

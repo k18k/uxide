@@ -37,6 +37,19 @@ final class Touch: XCTestCase {
             // An empty text deletes what is selected.
             app.typeText(text("text").isEmpty ? XCUIKeyboardKey.delete.rawValue : text("text"))
         case "return": app.typeText("\n")
+        case "key":
+            func held(_ name: String) -> Bool { (order[name] as? NSNumber)?.boolValue ?? false }
+            var flags: XCUIElement.KeyModifierFlags = []
+            if held("ctrl") { flags.insert(.command) }
+            if held("shift") { flags.insert(.shift) }
+            if held("alt") { flags.insert(.option) }
+            let names: [String: XCUIKeyboardKey] = [
+                "Enter": .return, "Backspace": .delete, "Delete": .forwardDelete, "Escape": .escape, "Tab": .tab,
+                "Up": .upArrow, "Down": .downArrow, "Left": .leftArrow, "Right": .rightArrow,
+                "Home": .home, "End": .end, "PageUp": .pageUp, "PageDown": .pageDown,
+            ]
+            if let key = names[text("key")] { app.typeKey(key, modifierFlags: flags) }
+            else { app.typeKey(text("key").lowercased(), modifierFlags: flags) }
         case "back":
             let button = app.navigationBars.buttons.element(boundBy: 0)
             guard button.exists else { return "there is no back button" }

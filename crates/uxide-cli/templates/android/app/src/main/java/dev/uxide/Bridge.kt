@@ -141,7 +141,17 @@ object Bridge {
         keepClear(root)
         nativeDark(isDark(activity))
         reportSize(activity)
+        watchWindow?.invoke(activity.window)
         nativeStart()
+    }
+
+    private var watchWindow: ((Window) -> Unit)? = null
+
+    /** Runs [watch] with each window of the app: its own, and those of sheets and covers. */
+    internal fun watchWindows(watch: (Window) -> Unit) {
+        watchWindow = watch
+        activity?.window?.let(watch)
+        for (dialog in sheets.values + covers.values) dialog.window?.let(watch)
     }
 
     /** Replaces the app's code while it runs, for `uxide run android --hot`. */
@@ -921,6 +931,7 @@ object Bridge {
         dialog.window?.setLayout(MATCH_PARENT, MATCH_PARENT)
         covers[id] = dialog
         dressWindow(dialog.window!!)
+        watchWindow?.invoke(dialog.window!!)
         dialog.show()
     }
 
@@ -954,6 +965,7 @@ object Bridge {
             nativeEvent(screen, "removed", 0.0)
         }
         sheets[id] = dialog
+        dialog.window?.let { watchWindow?.invoke(it) }
         if (underCovers && covers.isNotEmpty()) waiting[id] = screen else dialog.show()
     }
 

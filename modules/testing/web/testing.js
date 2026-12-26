@@ -75,6 +75,18 @@ uxide.modules.UxideTesting = {
     else target.dispatchEvent(new MouseEvent("click", at));
   },
 
+  pressKey({ key, ctrl, shift, alt }) {
+    const isApple = /Mac|iPhone|iPad/.test(navigator.platform);
+    const names = { Up: "ArrowUp", Down: "ArrowDown", Left: "ArrowLeft", Right: "ArrowRight" };
+    const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : /^[0-9]$/.test(key) ? `Digit${key}` : key;
+    const event = {
+      key: names[key] ?? (key.length === 1 && shift ? key.toUpperCase() : key), code, shiftKey: shift, altKey: alt,
+      ctrlKey: ctrl && !isApple, metaKey: ctrl && isApple, bubbles: true, cancelable: true,
+    };
+    const target = document.activeElement ?? document.body;
+    for (const type of ["keydown", "keyup"]) target.dispatchEvent(new KeyboardEvent(type, event));
+  },
+
   failed({ message }) {
     fetch(uxideEnv.UXIDE_TEST_SERVER, { method: "POST", body: JSON.stringify({ failed: message }), keepalive: true });
   },

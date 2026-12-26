@@ -134,6 +134,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-haptics`, `expo-clipboard`, `expo-linking` | `haptic`, `copy_to_clipboard`, `open_url` |
 | `expo-notifications` on the device | `Notifications` |
 | `react-native-webview` | `WebView` |
+| `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
 | `expo-localization` | `language()`, `format` |
 | push messages, purchases, maps, background tasks | nothing yet |

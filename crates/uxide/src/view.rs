@@ -25,7 +25,8 @@ use crate::handles::{Focus, Scroll, ScrollTo, bound};
 use crate::header::Header;
 use crate::module::ElementRef;
 use crate::prop::IntoProp;
-use crate::reactive::{Scope, Signal, effect, memo, untrack};
+use crate::reactive::{Scope, Signal, effect, memo, signal, untrack};
+use crate::returns::{NewTab, begin_stack, begin_tab};
 
 /// One element of the UI tree.
 pub enum Node {
@@ -2271,14 +2272,18 @@ impl Tabs {
 }
 
 impl IntoView for Tabs {
-    fn into_view(self) -> Node {
+    fn into_view(mut self) -> Node {
         learn::<Tabs>();
+        let selected = *self.selected.get_or_insert_with(|| signal(0));
+        let tabs = self.children.iter().filter_map(|child| if let Node::Tab(tab) = child { Some(tab) } else { None });
+        for (position, tab) in tabs.enumerate() {
+            tab.place.placed(selected, position);
+        }
         Node::Tabs(self)
     }
 }
 
 /// One tab of [`Tabs`]: a title, an icon and the screen it shows.
-#[derive(Default)]
 pub struct Tab {
     pub title: String,
     /// The tab's icon: SVG path data, such as one of [`crate::icons`].
@@ -2286,10 +2291,22 @@ pub struct Tab {
     /// A short note on the icon, like a count; none when empty.
     pub badge: Option<Prop<String>>,
     pub children: Vec<Node>,
+    /// Lets the children know in which tab they are.
+    place: NewTab,
+    /// Ends the context in which they do.
+    inside: Option<Restore>,
+}
+
+impl Default for Tab {
+    fn default() -> Self {
+        let inside = Some(Restore::later());
+        let (title, icon) = (String::new(), String::new());
+        Tab { title, icon, badge: None, children: Vec::new(), place: begin_tab(), inside }
+    }
 }
 
 impl Tab {
-    /// An empty one. `ux!` calls this.
+    /// The children are to be built between this and `into_view`.
     pub fn new() -> Self {
         Self::default()
     }
@@ -2328,7 +2345,8 @@ impl Tab {
 }
 
 impl IntoView for Tab {
-    fn into_view(self) -> Node {
+    fn into_view(mut self) -> Node {
+        self.inside = None;
         Node::Tab(self)
     }
 }
@@ -2354,6 +2372,7 @@ impl Default for Stack {
         let inside = Some(Restore::later());
         let header = Header::new(String::new());
         header.provide();
+        begin_stack();
         Stack { header, hide_header: false, children: Vec::new(), inside }
     }
 }

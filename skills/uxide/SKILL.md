@@ -392,6 +392,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
+- A real keyboard: `shortcut("Ctrl+S", "Save", || …)` (Ctrl is ⌘ on Apple devices) and `on_key(move |key| match key { Key::Char('a') => …, Key::Enter => …, _ => {} })` in a component, for as long as it is there. Return `true` for a key you have used. Tests: `app.press_key("Ctrl+S")`.
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
 - `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.
 - `timestamp()` is the time of day in milliseconds since 1970, on the web too; `app.set_time(ms)` in tests.

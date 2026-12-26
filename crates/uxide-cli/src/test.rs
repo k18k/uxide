@@ -376,6 +376,16 @@ impl Device for Android {
             "press" => self.input(&["swipe", &x, &y, &x, &y, "900"]),
             "back" => self.input(&["keyevent", "KEYCODE_BACK"]),
             "return" => self.input(&["keyevent", "KEYCODE_ENTER"]),
+            "key" => {
+                let key = android_key(order["key"].as_str().unwrap_or_default());
+                let held = [("ctrl", "CTRL_LEFT"), ("shift", "SHIFT_LEFT"), ("alt", "ALT_LEFT")];
+                let held =
+                    held.iter().filter(|(name, _)| order[*name] == true).map(|(_, key)| format!("KEYCODE_{key}"));
+                let keys: Vec<String> = held.chain([key]).collect();
+                let mut arguments = vec![if keys.len() > 1 { "keycombination" } else { "keyevent" }];
+                arguments.extend(keys.iter().map(String::as_str));
+                self.input(&arguments)
+            }
             "screenshot" => {
                 let shot = self.target.adb().args(["exec-out", "screencap", "-p"]).output();
                 let shot = shot.map_err(|error| format!("could not run adb: {error}"))?;
@@ -384,6 +394,30 @@ impl Device for Android {
             other => Err(format!("unknown order {other}")),
         }
     }
+}
+
+/// What Android calls a key.
+fn android_key(name: &str) -> String {
+    let name = match name {
+        "Backspace" => "DEL",
+        "Delete" => "FORWARD_DEL",
+        "Up" => "DPAD_UP",
+        "Down" => "DPAD_DOWN",
+        "Left" => "DPAD_LEFT",
+        "Right" => "DPAD_RIGHT",
+        "Home" => "MOVE_HOME",
+        "End" => "MOVE_END",
+        "PageUp" => "PAGE_UP",
+        "PageDown" => "PAGE_DOWN",
+        " " => "SPACE",
+        "." => "PERIOD",
+        "," => "COMMA",
+        "/" => "SLASH",
+        "+" => "PLUS",
+        "-" => "MINUS",
+        other => &other.to_uppercase(),
+    };
+    format!("KEYCODE_{name}")
 }
 
 // ---------------------------------------------------------------------------

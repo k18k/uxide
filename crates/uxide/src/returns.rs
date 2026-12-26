@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use crate::context::{provide_context, try_use_context};
 use crate::platform::platform;
-use crate::reactive::on_cleanup;
+use crate::reactive::{Signal, on_cleanup};
 use crate::router::Kind;
 
 /// The screen of the running code, in the context of all it shows: its number
@@ -14,13 +14,43 @@ use crate::router::Kind;
 #[derive(Clone)]
 struct Path(Rc<[u64]>);
 
+/// Whether the running code is a screen of a `Stack`, and not around one.
+#[derive(Clone, Copy)]
+struct InStack(bool);
+
+/// The tab that the running code is in, and the tabs around that one.
+#[derive(Clone)]
+struct InTab(Rc<TabPlace>);
+
+struct TabPlace {
+    /// Known once the `Tabs` have all their tabs: which is selected, and the
+    /// position of this one.
+    position: Cell<Option<(Signal<usize>, usize)>>,
+    around: Option<InTab>,
+}
+
+impl InTab {
+    fn is_selected(&self) -> bool {
+        let selected = |(selected, position): (Signal<usize>, usize)| selected.get_untracked() == position;
+        self.0.position.get().is_none_or(selected) && self.0.around.as_ref().is_none_or(InTab::is_selected)
+    }
+}
+
+/// A screen or a sheet that was opened.
+#[derive(Clone)]
+struct Open {
+    path: Path,
+    is_sheet: bool,
+    tab: Option<InTab>,
+}
+
 const FIRST: u64 = 0;
 
 type Handler = Rc<dyn Fn()>;
 
 thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
-    static OPEN: RefCell<Vec<Path>> = const { RefCell::new(Vec::new()) };
+    static OPEN: RefCell<Vec<Open>> = const { RefCell::new(Vec::new()) };
     /// The screens that have closed since the last [`settle`].
     static CLOSED: RefCell<Vec<Path>> = const { RefCell::new(Vec::new()) };
     /// What to run, by the number of the screen and one of its own.
@@ -32,7 +62,7 @@ fn number() -> u64 {
 }
 
 fn is_open(screen: u64) -> bool {
-    screen == FIRST || OPEN.with_borrow(|open| open.iter().any(|path| path.0.last() == Some(&screen)))
+    screen == FIRST || OPEN.with_borrow(|open| open.iter().any(|open| open.path.0.last() == Some(&screen)))
 }
 
 /// Called where a screen or a sheet is built, before its content is.
@@ -40,16 +70,19 @@ pub(crate) fn begin_screen(kind: Kind) {
     let below = match kind {
         // There is no way back from it.
         Kind::Replaced => None,
-        _ => try_use_context::<Path>().or_else(|| OPEN.with_borrow(|open| open.last().cloned())),
+        _ => try_use_context::<Path>().or_else(|| OPEN.with_borrow(|open| open.last().map(|open| open.path.clone()))),
     };
     let mut screens = below.map_or_else(|| vec![FIRST], |path| path.0.to_vec());
     screens.push(number());
     let path = Path(screens.into());
     provide_context(path.clone());
-    OPEN.with_borrow_mut(|open| open.push(path.clone()));
+    let is_sheet = kind == Kind::Sheet;
+    provide_context(InStack(!is_sheet));
+    let open = Open { path: path.clone(), is_sheet, tab: try_use_context() };
+    OPEN.with_borrow_mut(|all| all.push(open));
     on_cleanup(move || {
         // The app may be closing, and its lists be gone.
-        let _ = OPEN.try_with(|open| open.borrow_mut().retain(|other| !Rc::ptr_eq(&other.0, &path.0)));
+        let _ = OPEN.try_with(|open| open.borrow_mut().retain(|other| !Rc::ptr_eq(&other.path.0, &path.0)));
         let _ = CLOSED.try_with(|closed| closed.borrow_mut().push(path.clone()));
         // Not now: others may be closing with it.
         platform().timeout(0, Box::new(settle));
@@ -65,7 +98,7 @@ pub(crate) fn settle() {
         let Some(screen) = below.filter(|screen| !told.contains(screen)) else {
             continue;
         };
-        let is_covered = |path: &Path| path.0.contains(&screen) && path.0.last() != Some(&screen);
+        let is_covered = |open: &Open| open.path.0.contains(&screen) && open.path.0.last() != Some(&screen);
         if OPEN.with_borrow(|open| open.iter().any(is_covered)) {
             continue;
         }
@@ -74,6 +107,63 @@ pub(crate) fn settle() {
         for (_, _, run) in handlers.iter().filter(|(own, ..)| *own == screen) {
             crate::platform::guard(|| run());
         }
+    }
+}
+
+/// Called where a `Stack` begins: what follows is its first screen.
+pub(crate) fn begin_stack() {
+    provide_context(InStack(true));
+}
+
+/// A tab whose content is being built.
+pub(crate) struct NewTab(InTab);
+
+/// Called where a `Tab` begins, before its content is built.
+pub(crate) fn begin_tab() -> NewTab {
+    let tab = InTab(Rc::new(TabPlace { position: Cell::new(None), around: try_use_context() }));
+    provide_context(tab.clone());
+    NewTab(tab)
+}
+
+impl NewTab {
+    /// Says where it has ended up.
+    pub(crate) fn placed(&self, selected: Signal<usize>, position: usize) {
+        self.0.0.position.set(Some((selected, position)));
+    }
+}
+
+/// A place in the app, to ask later whether the user sees it.
+pub(crate) struct Here {
+    screen: u64,
+    in_stack: bool,
+    in_cover: bool,
+    tab: Option<InTab>,
+}
+
+/// The place of the running code.
+pub(crate) fn here() -> Here {
+    Here {
+        screen: try_use_context::<Path>().and_then(|path| path.0.last().copied()).unwrap_or(FIRST),
+        in_stack: try_use_context::<InStack>().is_some_and(|InStack(is_in)| is_in),
+        in_cover: crate::covers::inside(),
+        tab: try_use_context(),
+    }
+}
+
+impl Here {
+    /// Whether nothing lies over it. A sheet covers everything, a pushed screen
+    /// only what is in the `Stack` under it.
+    pub(crate) fn is_on_top(&self) -> bool {
+        // Each screen between this one and the top is in the list.
+        let is_over = |open: &Open| {
+            let opened_from = open.path.0.split_last().map_or(&[][..], |(_, below)| below);
+            opened_from.contains(&self.screen)
+                && (self.in_stack || open.is_sheet)
+                && open.tab.as_ref().is_none_or(InTab::is_selected)
+        };
+        self.in_cover == crate::covers::any()
+            && self.tab.as_ref().is_none_or(InTab::is_selected)
+            && !OPEN.with_borrow(|open| open.iter().any(is_over))
     }
 }
 

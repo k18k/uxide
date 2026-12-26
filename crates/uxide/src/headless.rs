@@ -1203,6 +1203,20 @@ impl Headless {
         found
     }
 
+    /// Presses a key of a real keyboard, for [`on_key`](crate::on_key) and
+    /// [`shortcut`](crate::shortcut): `a`, `Enter`, `Ctrl+S`. A field that has the
+    /// focus keeps letters to itself, but use `type_text` to write in it. Returns whether
+    /// the app used the key.
+    ///
+    /// # Panics
+    ///
+    /// If there is no such key.
+    pub fn press_key(&self, keys: &str) -> bool {
+        let (in_field, used) = (self.focused().is_some(), Cell::new(false));
+        self.fire(|| used.set(crate::keys::press(keys, in_field)));
+        used.get()
+    }
+
     /// The placeholder, or without one the label, of the text field that has
     /// the focus.
     pub fn focused(&self) -> Option<String> {

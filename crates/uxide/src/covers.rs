@@ -19,6 +19,16 @@ pub(crate) fn inside() -> bool {
     try_use_context::<Inside>().is_some()
 }
 
+thread_local! {
+    /// How many are shown.
+    static SHOWN: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Whether one is shown.
+pub(crate) fn any() -> bool {
+    SHOWN.get() > 0
+}
+
 /// Shows a screen over everything, also over tabs, pushed screens and sheets,
 /// for as long as `when` is true. The user cannot leave it, and screen readers
 /// do not find what is under it. That stays as it is: the open screens, what
@@ -59,6 +69,7 @@ pub fn cover<V: IntoView, M>(when: impl IntoProp<bool, M>, build: impl Fn() -> V
         (true, None) => {
             let id = NEXT.replace(NEXT.get() + 1);
             open.set(Some(id));
+            SHOWN.set(SHOWN.get() + 1);
             let (context, build) = (context.clone(), build.clone());
             let content = move || {
                 context.run(|| {
@@ -71,12 +82,14 @@ pub fn cover<V: IntoView, M>(when: impl IntoProp<bool, M>, build: impl Fn() -> V
         }
         (false, Some(id)) => {
             open.set(None);
+            SHOWN.set(SHOWN.get().saturating_sub(1));
             untrack(|| platform().uncover(id));
         }
         _ => {}
     });
     on_cleanup(move || {
         if let Some(id) = shown.take() {
+            let _ = SHOWN.try_with(|shown| shown.set(shown.get().saturating_sub(1)));
             platform().uncover(id);
         }
     });
