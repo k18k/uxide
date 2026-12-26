@@ -157,7 +157,7 @@ pub use context::{Context, provide_context, try_use_context, use_context};
 pub use controls::{Checkbox, ProgressBar, RadioGroup, Segments, Select, Slider};
 pub use covers::cover;
 pub use crashes::{CrashReport, on_crash_report};
-pub use database::{Database, Rows, Sql};
+pub use database::{Database, EncryptedDatabase, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use endpoint::{Refusal, Service, query_endpoint, query_endpoint_with};
 pub use exports::{save_file, share_file};

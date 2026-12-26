@@ -7,6 +7,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 New:
 
 - The project has a [logo](assets/logo/README.md). An app that names no icon gets a plain gray one instead of a `U`.
+- `Database::encrypted("records.db")` is a database that nobody can read from a copy of the app's files: SQLCipher encrypts it, with a key that the Keychain or the Keystore keeps. `encrypt_from` moves a plain database into it. Only an app that calls it contains SQLCipher.
 
 Fixed:
 

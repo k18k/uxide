@@ -1,0 +1,14 @@
+# What the files of this module need, by their names.
+[ios.packages]
+# SQLCipher Community Edition; its license wants to be named in the app.
+"UxideEncryptedDatabase.swift" = [
+    { url = "https://github.com/sqlcipher/SQLCipher.swift", exact = "4.22.0", products = ["SQLCipher"] },
+]
+
+[ios.libraries]
+# SQLCipher has the same names. The first one linked is what `Database` calls,
+# and that stays the system's; the encrypted one looks for its own by hand.
+"UxideEncryptedDatabase.swift" = ["sqlite3"]
+
+[android.dependencies]
+"EncryptedDatabase.kt" = ["net.zetetic:sqlcipher-android:4.22.0", "androidx.sqlite:sqlite:2.7.0"]

@@ -278,7 +278,7 @@ pub mod modules {
             };
             assert!(names("Files, Camera and other words").is_empty());
             // Strings lie next to each other in compiled code.
-            assert_eq!(names("..dev.uxide.Datesdev.uxide.Database.."), ["Database.kt", "Dates.kt"]);
+            assert_eq!(names("..dev.uxide.Datesdev.uxide.Database.."), ["Database.kt", "Dates.kt", "Sqlite.kt"]);
             assert_eq!(names("dev.uxide.Camera"), ["Camera.kt", "Photos.kt", "Picking.kt"]);
             assert_eq!(names("dev.uxide.Files"), ["Files.kt", "Picking.kt"]);
         }

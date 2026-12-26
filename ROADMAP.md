@@ -95,7 +95,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Films and sounds, also with the screen off, and recording from the microphone. No picture in picture on Android, no buttons for the next title on the lock screen. Lottie animations need libraries and are not there.
 - [~] Scanning QR codes and barcodes on iOS and in some browsers. Android has no reader without a library.
 - [x] Photos, the camera and files; sharing and saving a file
-- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
+- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations, also encrypted with SQLCipher. None on the web.
 - [~] Notifications the app plans itself, with a link. No push messages from a server.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
