@@ -69,3 +69,30 @@ jobs:
           zipalign=$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)
           "$zipalign" -c -P 16 4 target/uxide/my-app/android/app/build/outputs/apk/release/app-release-unsigned.apk
         working-directory: ${{ runner.temp }}/my-app
+
+  # The workflow that `uxide ci github` writes for apps, as far as it goes
+  # without accounts at the stores: the tests, and a signed bundle for Android.
+  app-workflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # The steps find this command and do not install the last version.
+      - run: cargo install --path crates/uxide-cli --locked && uxide new "$RUNNER_TEMP/my-app" --ci github
+      - run: cargo add uxide --path "$GITHUB_WORKSPACE"
+        working-directory: ${{ runner.temp }}/my-app
+      - run: python3 "$GITHUB_WORKSPACE/scripts/run-workflow.py" .github/workflows/app.yml test
+        working-directory: ${{ runner.temp }}/my-app
+      - name: Build a bundle signed with a key made for this run
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/try.jks" -alias upload -keyalg RSA -validity 1 \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -keypass "$ANDROID_KEYSTORE_PASSWORD" -dname "CN=Try"
+          printf '\n[android.signing]\nkeystore = "release.jks"\nalias = "upload"\n' >> uxide.toml
+          ANDROID_KEYSTORE=$(base64 -w 0 "$RUNNER_TEMP/try.jks") GOOGLE_ACCOUNT='{}' \
+            python3 "$GITHUB_WORKSPACE/scripts/run-workflow.py" .github/workflows/app.yml android "uxide submit"
+          jarsigner -verify "$(find target/uxide -name '*.aab' | head -n 1)" | grep "jar verified"
+        env:
+          ANDROID_KEYSTORE_PASSWORD: only-for-this-run
+        working-directory: ${{ runner.temp }}/my-app
