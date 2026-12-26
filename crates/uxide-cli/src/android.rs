@@ -101,11 +101,17 @@ fn packed_library(folder: &Path, abi: &Abi) -> PathBuf {
     folder.join("app/src/main/jniLibs").join(abi.name).join("libuxideapp.so")
 }
 
-/// The modules of Uxide that the compiled app calls; all of them before the
-/// first build.
-fn used_modules(compiled: &[Vec<u8>]) -> Vec<&'static modules::Source> {
-    let all = &modules::all().android;
-    if compiled.is_empty() { all.iter().collect() } else { modules::used(all, compiled) }
+/// The modules of Uxide that the compiled app calls. Before the first build,
+/// and for code that will be replaced while the app runs, all of them, but not
+/// those that would bring a library of others along for nothing.
+fn used_modules(compiled: &[Vec<u8>], hot: bool) -> Vec<&'static modules::Source> {
+    let modules::Modules { android, android_dependencies, .. } = modules::all();
+    let called = modules::used(android, compiled);
+    if !hot && !compiled.is_empty() {
+        return called;
+    }
+    let is_light = |name: &str| !android_dependencies.iter().any(|(file, _)| file == name);
+    android.iter().filter(|source| is_light(&source.0) || called.contains(source)).collect()
 }
 
 fn compiled(folder: &Path, abis: &[Abi]) -> Vec<Vec<u8>> {
@@ -127,7 +133,7 @@ fn asked_for(compiled: &[Vec<u8>]) -> impl Iterator<Item = &'static str> {
 fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<PathBuf, String> {
     let folder = project.generated("android");
     let compiled = compiled(&folder, abis);
-    let used = used_modules(if hot { &[] } else { &compiled });
+    let used = used_modules(&compiled, hot);
     let config = &project.config;
     let icon = icons::load(project)?;
 
@@ -138,14 +144,13 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     values.insert("name_xml", xml(&config.app.name).replace('\'', "\\'"));
     values.insert("android_min_sdk", config.android.min_sdk.to_string());
     values.insert("android_abis", abis.iter().map(|abi| format!("\"{}\"", abi.name)).collect::<Vec<_>>().join(", "));
+    let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
+    let own = &config.android.dependencies;
+    let of_modules = modules::all().android_dependencies.iter().filter(|(file, _)| is_used(file));
+    let of_modules = of_modules.flat_map(|(_, all)| all).filter(|dependency| !own.contains(dependency));
     values.insert(
         "android_dependencies",
-        config
-            .android
-            .dependencies
-            .iter()
-            .map(|dependency| format!("    implementation(\"{dependency}\")\n"))
-            .collect(),
+        own.iter().chain(of_modules).map(|dependency| format!("    implementation(\"{dependency}\")\n")).collect(),
     );
     let signing = config.android.signing.as_ref();
     // The passwords are read during the build and are written nowhere.
@@ -163,7 +168,6 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     let uses_key = signing.map(|_| "            signingConfig = signingConfigs.getByName(\"release\")\n".to_string());
     values.insert("android_release", uses_key.unwrap_or_default());
     let internet = "android.permission.INTERNET".to_string();
-    let is_used = |file: &str| used.iter().any(|(name, _)| *name == file);
     let asked = asked_for(&compiled).filter(|_| is_used("Access.kt"));
     let own: BTreeSet<_> = modules::all()
         .android_permissions
@@ -717,7 +721,9 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
     if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
-    if let Some(names) = modules::left_out(&modules::all().android, &used_modules(&compiled(&folder, &RELEASE_ABIS))) {
+    if let Some(names) =
+        modules::left_out(&modules::all().android, &used_modules(&compiled(&folder, &RELEASE_ABIS), false))
+    {
         println!("Not used by the app, so not in it: {names}");
     }
     check_pages(&folder)?;

@@ -27,15 +27,28 @@ if [ "$RUST_PROFILE" = release ]; then
 else
   cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
   linked=
+  static="{{target_dir}}/$triple/debug/lib{{lib}}.a"
 fi
 
 # The modules of Uxide, such as the camera, go into a released app only if it
 # calls them. The first line of each file says which names to look for.
 for source in "$SRCROOT"/Modules/*.swift; do
-  target="$SRCROOT/App/Modules/$(basename "$source")"
+  name=$(basename "$source")
+  target="$SRCROOT/App/Modules/$name"
   names=$(sed -n '1s|^// For: ||p' "$source" | tr ' ' '|')
-  if [ -z "$linked" ] || LC_ALL=C grep -Eaq "$names" "$linked"; then
+  code=$linked
+  # One that is built on a Swift package is looked for in every build, so that
+  # nobody waits for a download the app does not need. Its functions are generic
+  # or `#[inline]`: the static library has them only if the app calls them.
+  case " {{packaged_modules}} " in *" $name "*) code=${linked:-"$static"} ;; esac
+  if [ -z "$code" ] || LC_ALL=C grep -Eaq "$names" "$code"; then
     cmp -s "$source" "$target" || cp "$source" "$target"
+    case " {{packaged_modules}} " in *" $name "*)
+      case "${UXIDE_ADDS_PACKAGES:-} {{linked_modules}} " in YES*|*" $name "*) ;; *)
+        echo "error: the app uses $name now, which needs a Swift package. Close the project and run \`uxide open ios\` again." >&2
+        exit 1 ;;
+      esac ;;
+    esac
   else
     echo "// The app does not use it." | cmp -s - "$target" || echo "// The app does not use it." > "$target"
   fi

@@ -98,6 +98,7 @@ pub mod modules {
     use serde::Deserialize;
 
     use crate::privacy::Reason;
+    use crate::project::SwiftPackage;
 
     /// The name of a file, and what is in it.
     pub type Source = (String, String);
@@ -115,10 +116,16 @@ pub mod modules {
         pub ios_info: Vec<(String, Vec<String>)>,
         /// Why a file uses parts of the system that Apple wants a reason for.
         pub ios_privacy: Vec<(String, Vec<Reason>)>,
+        /// The Swift packages of others that a file is built on.
+        pub ios_packages: Vec<(String, Vec<SwiftPackage>)>,
+        /// Libraries of the system that are linked before those packages.
+        pub ios_libraries: Vec<(String, Vec<String>)>,
         /// The permissions a file needs by itself.
         pub android_permissions: Vec<(String, Vec<String>)>,
         /// What a file adds to the manifest, inside `<application>`.
         pub android_manifest: Vec<(String, String)>,
+        /// The Gradle dependencies that a file is built on.
+        pub android_dependencies: Vec<(String, Vec<String>)>,
         /// What `Permission` asks for, by the names in the compiled code.
         pub asked_on_android: Vec<String>,
     }
@@ -136,6 +143,8 @@ pub mod modules {
     struct Ios {
         info: BTreeMap<String, Vec<String>>,
         privacy: BTreeMap<String, Vec<Reason>>,
+        packages: BTreeMap<String, Vec<SwiftPackage>>,
+        libraries: BTreeMap<String, Vec<String>>,
     }
 
     #[derive(Default, Deserialize)]
@@ -143,6 +152,7 @@ pub mod modules {
     struct Android {
         permissions: BTreeMap<String, Vec<String>>,
         manifest: BTreeMap<String, String>,
+        dependencies: BTreeMap<String, Vec<String>>,
         asked: Vec<String>,
     }
 
@@ -187,8 +197,11 @@ pub mod modules {
                     toml::from_str(&text(&needs)?).map_err(|error| format!("{}:\n{error}", needs.display()))?;
                 all.ios_info.extend(needs.ios.info);
                 all.ios_privacy.extend(needs.ios.privacy);
+                all.ios_packages.extend(needs.ios.packages);
+                all.ios_libraries.extend(needs.ios.libraries);
                 all.android_permissions.extend(needs.android.permissions);
                 all.android_manifest.extend(needs.android.manifest);
+                all.android_dependencies.extend(needs.android.dependencies);
                 all.asked_on_android.extend(needs.android.asked);
             }
         }
@@ -279,6 +292,17 @@ pub mod modules {
         }
 
         #[test]
+        fn a_library_of_others_comes_in_one_exact_version() {
+            let own = own();
+            assert!(own.ios_packages.iter().flat_map(|(_, all)| all).all(|package| package.exact.is_some()));
+            let is_exact = |dependency: &String| {
+                let version = dependency.split(':').nth(2).unwrap_or_default();
+                version.starts_with(|c: char| c.is_ascii_digit()) && !version.contains(['+', '[', ','])
+            };
+            assert!(own.android_dependencies.iter().flat_map(|(_, all)| all).all(is_exact));
+        }
+
+        #[test]
         fn a_module_asks_only_for_files_it_has() {
             let own = own();
             let has = |sources: &[Source], file: &str| sources.iter().any(|(name, _)| name == file);
@@ -286,6 +310,9 @@ pub mod modules {
             assert!(own.ios_privacy.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_permissions.iter().all(|(file, _)| has(&own.android, file)));
             assert!(own.android_manifest.iter().all(|(file, _)| has(&own.android, file)));
+            assert!(own.ios_packages.iter().all(|(file, _)| has(&own.ios, file)));
+            assert!(own.ios_libraries.iter().all(|(file, _)| has(&own.ios, file)));
+            assert!(own.android_dependencies.iter().all(|(file, _)| has(&own.android, file)));
             assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (13, 4, 7));
         }
     }

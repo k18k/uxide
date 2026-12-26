@@ -159,7 +159,7 @@ impl Default for Splash {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Ios {
     /// The bundle id, if it is not `app.id`: for an app that is in the store.
@@ -634,7 +634,7 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
 
 /// Adds a Swift package that a module needs. Two of them may use the same one,
 /// but in one version.
-fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
+pub fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
     let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
     let same = |own: &&mut SwiftPackage| match (&own.url, &wanted.url) {
         (Some(own), Some(wanted)) => name(own) == name(wanted),
