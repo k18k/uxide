@@ -1736,6 +1736,30 @@ mod tests {
     }
 
     #[test]
+    fn changing_a_signal_while_it_is_read_says_what_is_wrong_and_where() {
+        let count = signal(1);
+        let said = |run: &dyn Fn()| {
+            let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_err();
+            panic.downcast::<&str>().unwrap().to_string()
+        };
+        assert!(said(&|| count.with(|_| count.set(2))).starts_with("a signal was changed inside of `with`"));
+        assert!(said(&|| count.update(|n| *n += count.get())).starts_with("a signal was read inside of `update`"));
+        count.set(3);
+        assert_eq!(count.get(), 3, "it works again after that");
+
+        let on_another = |run: fn(Signal<i32>)| {
+            let panic = std::thread::spawn(move || {
+                let _own = signal(7);
+                run(count)
+            });
+            let panic = panic.join().unwrap_err();
+            panic.downcast::<&str>().unwrap().starts_with("a signal was used on another thread")
+        };
+        assert!(on_another(|count| count.set(4)) && on_another(|count| assert_eq!(count.get(), 3)));
+        assert_eq!(count.get(), 3);
+    }
+
+    #[test]
     fn a_constant_can_be_shown_in_a_text() {
         const MOST: u32 = 5;
         static UNIT: &str = "kg";

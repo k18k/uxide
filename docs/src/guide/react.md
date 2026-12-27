@@ -13,7 +13,7 @@ There is no virtual DOM, no list of dependencies, and nothing to memoize.
 | `const [n, setN] = useState(0)` | `let n = signal(0);` then `n.get()`, `n.set(1)`, `n.update(\|n\| *n += 1)` |
 | `useMemo(() => …, [a, b])` | `memo(move \|\| …)`, which finds out by itself what it depends on |
 | `useEffect(() => …, [a])` | `effect(move \|\| …)`, only for things outside the screen |
-| the function that an effect returns | `on_cleanup(…)` |
+| the function that an effect returns | `uxide::on_cleanup(…)` |
 | `useCallback`, `React.memo` | not needed |
 | `useRef` for a value | a plain variable, or `stored(…)` |
 | `useContext`, a provider | `use_context::<T>()`, `provide_context(value)` |

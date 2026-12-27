@@ -13,6 +13,7 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::panic::Location;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::inspect;
 
@@ -93,6 +94,9 @@ struct Runtime {
 
 impl Runtime {
     fn fresh_id(&mut self) -> u64 {
+        if cfg!(not(target_arch = "wasm32")) && self.next_id == 0 {
+            self.next_id = THREAD.with(|thread| *thread) << THREAD_BITS;
+        }
         self.next_id += 1;
         self.next_id
     }
@@ -104,12 +108,63 @@ impl Runtime {
     }
 }
 
+/// Each thread has signals of its own. The upper part of an id is the number of
+/// its thread, so that a signal in the wrong one is noticed and not taken for
+/// another. Below 2^53, so that the inspector can write ids as numbers.
+const THREAD_BITS: u32 = 40;
+
 thread_local! {
     static RUNTIME: RefCell<Runtime> = RefCell::new(Runtime::default());
+    static THREAD: u64 = {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    };
+}
+
+// What a mistake says is kept out of the methods: those are compiled once for
+// each type of a value.
+
+/// A signal that is not there: of a screen that is gone, or of another thread.
+#[cold]
+#[inline(never)]
+#[track_caller]
+fn check_thread(id: u64) {
+    // In a browser every thread has a memory of its own, so no signal gets there.
+    if cfg!(not(target_arch = "wasm32")) && id >> THREAD_BITS != THREAD.with(|thread| *thread) {
+        panic!(
+            "a signal was used on another thread: read its value before the work starts, and come back with \
+             `main_thread().run(…)` to change it"
+        );
+    }
+}
+
+#[cold]
+#[inline(never)]
+#[track_caller]
+fn is_gone(id: u64) -> ! {
+    check_thread(id);
+    panic!(
+        "a signal was read after the screen, or the `if` branch, that created it was removed: \
+         create it further up, or check `is_alive()` first"
+    )
+}
+
+#[cold]
+#[inline(never)]
+#[track_caller]
+fn is_in_use(changed: bool) -> ! {
+    if changed {
+        panic!("a signal was changed inside of `with` or `update` of the same signal: do it after that");
+    }
+    panic!("a signal was read inside of `update` of the same signal: use the value that `update` gives you")
 }
 
 /// A reactive value. The handle is `Copy`, so closures can capture it without
 /// cloning; all copies refer to the same value.
+///
+/// A signal belongs to the thread of the screen. Another thread can pass the
+/// handle on, as with [`crate::main_thread`], but not use it: read the value
+/// before you start [`background`](crate::background).
 pub struct Signal<T> {
     id: u64,
     marker: PhantomData<fn() -> T>,
@@ -264,6 +319,15 @@ pub mod hot {
     }
 }
 
+/// The value, unless the app is in the middle of changing it.
+#[track_caller]
+fn readable<T>(cell: &RefCell<T>) -> std::cell::Ref<'_, T> {
+    match cell.try_borrow() {
+        Ok(value) => value,
+        Err(_) => is_in_use(false),
+    }
+}
+
 impl<T: 'static> Signal<T> {
     /// Returns the value's cell, subscribing the running effect if `track`.
     /// `None` once the scope that owned the signal is gone.
@@ -283,12 +347,10 @@ impl<T: 'static> Signal<T> {
 
     #[track_caller]
     fn live_cell(&self, track: bool) -> Rc<RefCell<T>> {
+        // Not a closure: the panic should name the line in the app.
         match self.cell(track) {
             Some(cell) => cell,
-            None => panic!(
-                "a signal was read after the screen, or the `if` branch, that created it was removed: \
-                 create it further up, or check `is_alive()` first"
-            ),
+            None => is_gone(self.id),
         }
     }
 
@@ -296,13 +358,13 @@ impl<T: 'static> Signal<T> {
     /// effect to the signal.
     #[track_caller]
     pub fn with<R>(&self, read: impl FnOnce(&T) -> R) -> R {
-        read(&self.live_cell(true).borrow())
+        read(&readable(&self.live_cell(true)))
     }
 
     /// Reads the value by reference without subscribing the running effect.
     #[track_caller]
     pub fn with_untracked<R>(&self, read: impl FnOnce(&T) -> R) -> R {
-        read(&self.live_cell(false).borrow())
+        read(&readable(&self.live_cell(false)))
     }
 
     /// Returns a copy of the value. Inside an effect, this subscribes the
@@ -330,6 +392,7 @@ impl<T: 'static> Signal<T> {
     }
 
     /// Replaces the value and runs the effects that read this signal.
+    #[cfg_attr(debug_assertions, track_caller)]
     pub fn set(&self, value: T) {
         self.update(|current| *current = value);
     }
@@ -337,11 +400,17 @@ impl<T: 'static> Signal<T> {
     /// Changes the value in place and runs the effects that read this signal.
     /// Does nothing if the screen that owned the signal is gone, so a late
     /// network answer cannot crash the app.
+    // In a release the line in the app would cost 3 kB in the smallest one.
+    #[cfg_attr(debug_assertions, track_caller)]
     pub fn update(&self, change: impl FnOnce(&mut T)) {
         let Some(cell) = self.cell(false) else {
+            check_thread(self.id);
             return;
         };
-        change(&mut cell.borrow_mut());
+        match cell.try_borrow_mut() {
+            Ok(mut value) => change(&mut value),
+            Err(_) => is_in_use(true),
+        }
         if cfg!(debug_assertions) {
             log_change(self.id);
         }

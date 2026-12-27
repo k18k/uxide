@@ -7,6 +7,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 To change in your app:
 
 - `Lottie` is an element now. A component of your own with this name needs another one.
+- An attribute on a property of a component, such as `#[prop(optional)]`, is an error. It had no effect.
 
 New:
 
@@ -25,6 +26,9 @@ Fixed:
 
 - A constant can be shown in a text: `"{count} of {MOST}"`. The compiler complained about a pattern.
 - When the `uxide` command and the app have different versions, an error that comes from that says so.
+- Changing a signal inside of its own `with`, or reading it inside of its own `update`, says so and names the line in your code.
+- Using a signal on another thread, as in `background(move || count.get())`, says so. `set` did nothing there, without a word.
+- A `///` comment on a property of a component is kept, and an editor shows it.
 
 ## 0.2.0 (2026-12-26)
 

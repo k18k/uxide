@@ -858,7 +858,18 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
 
     let mut names = Vec::new();
     let mut types = Vec::new();
+    let mut docs = Vec::new();
     for input in &function.sig.inputs {
+        if let FnArg::Typed(argument) = input {
+            let (about, others): (Vec<_>, Vec<_>) =
+                argument.attrs.iter().cloned().partition(|attribute| attribute.path().is_ident("doc"));
+            if let Some(other) = others.first() {
+                let message = "a component property cannot have an attribute, and none can be left out: for a value that \
+                               may be missing take an `Option`, and write `name: None`";
+                return syn::Error::new(other.span(), message).to_compile_error().into();
+            }
+            docs.push(quote!(#(#about)*));
+        }
         match input {
             FnArg::Typed(argument) => match &*argument.pat {
                 Pat::Ident(pattern) => {
@@ -899,7 +910,7 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         #[doc = #doc]
         #[allow(non_camel_case_types)]
         #visibility struct #props {
-            #(pub #names: #types),*
+            #(#docs pub #names: #types),*
         }
 
         #[doc(hidden)]

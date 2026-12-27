@@ -23,6 +23,7 @@ Messages of Rust itself, such as `borrow of moved value`, are in [Messages from 
 ## The compiler: components and properties
 
 - `` a component property must be a plain name, like `title: String` ``: A parameter of a `#[component]` is a pattern such as `(a, b): (i32, i32)`. Give it a name and take it apart in the body.
+- ``a component property cannot have an attribute, and none can be left out: for a value that may be missing take an `Option`, and write `name: None` ``: There is no `#[prop(optional)]` as in Leptos. A `///` comment is allowed, and an editor shows it.
 - `` a component cannot take `self` ``: A component is a function of its own, not a method.
 - ``the component `…` has the name of a type it takes: call it `…View`, for example, since `ux!` finds the properties of a component under its name``: Rename the component: `OrderView` for a `struct Order`.
 - `function is expected to take 0 arguments, but it takes 1 argument`: `Name {}` stands in `ux!` without any property, but the component has some. Set all of them.
@@ -317,8 +318,10 @@ The reason of the system follows after the colon, such as `No such file or direc
 
 A panic in a handler shows `Something went wrong` with the message, the file and the line, and the app goes on. In a browser it stops. Some other mistakes use the same dialog.
 
-- ``a signal was read after the screen, or the `if` branch, that created it was removed: create it further up, or check `is_alive()` first``: Code that runs later, such as an answer or a timer of another screen, read a signal that is gone. The same message comes when another thread reads a signal: signals belong to the main thread. Move values in, and come back with `main_thread().run(…)`.
-- `RefCell already borrowed`, `RefCell already mutably borrowed`: A signal was changed inside its own `with`, or read inside its own `update`. Take a copy with `get()` before. The file named in the first message is one of Uxide, so look at the handler you have just used.
+- ``a signal was read after the screen, or the `if` branch, that created it was removed: create it further up, or check `is_alive()` first``: Code that runs later, such as an answer or a timer of another screen, read a signal that is gone.
+- ``a signal was used on another thread: read its value before the work starts, and come back with `main_thread().run(…)` to change it``: A signal belongs to the thread of the screen. Read its value before `background(move || …)` or `std::thread::spawn`, and take the result out: [Async code](../guide/async.md#long-computations).
+- ``a signal was changed inside of `with` or `update` of the same signal: do it after that``: The closure of `with` still holds the value. Take a copy with `get()`, or compute the new value first and call `set` after it.
+- ``a signal was read inside of `update` of the same signal: use the value that `update` gives you``: `count.update(|n| *n += count.get())` cannot work: `n` is the value.
 - ``no `…` in the context: a component above this one must call `provide_context` with it``: Call `provide_context` in a component around this one, before its `ux!`. `try_use_context` gives an `Option` instead.
 - `no platform yet: this can only be called while the app is running`: `alert`, `storage`, `push` and others work after `uxide::launch` only. In a test, mount a component first: `Headless::mount(App)`.
 - `` `push` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``, `` `replace` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``, on iOS `` `…` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``: The tab or the app has no `Stack` as its root.

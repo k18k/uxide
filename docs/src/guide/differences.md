@@ -530,7 +530,7 @@ An effect is not the place to load data or to compute a value from others: that 
 
 ## Properties of a component
 
-Every parameter is a property, and every property has to be there. There are no optional ones and no defaults. An attribute such as `#[prop(optional)]` of Leptos has no meaning in Uxide.
+Every parameter is a property, and every property has to be there. There are no optional ones and no defaults. An attribute such as `#[prop(optional)]` of Leptos is an error.
 
 **Wrong.** `` missing field `subtitle` in initializer of `Title` ``:
 
@@ -649,7 +649,7 @@ app.advance(500);
 assert_eq!(app.texts(), ["Saved"]);
 ```
 
-Signals belong to the main thread. The compiler lets you move one into `std::thread::spawn` or `background`, but on another thread `get` panics and `set` does nothing. Move values in, and the result out: [Async code](async.md#long-computations).
+Signals belong to the main thread. The compiler lets you move one into `std::thread::spawn` or `background`, but using it there panics with a message that says so. Move values in, and the result out: [Async code](async.md#long-computations).
 
 ## Data comes from a query
 
