@@ -3,7 +3,9 @@
 use uxide::on_cleanup;
 use uxide::prelude::*;
 
+mod drawn;
 mod more;
+pub use drawn::{Drawn, DrawnApp, Page};
 pub use more::More;
 
 /// A part that comes and goes, with a state of its own.

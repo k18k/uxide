@@ -7,7 +7,7 @@ use protocol::{Change, Deed, Question, Reply, Wanted};
 use uxide::module::{Cancel, NativeCall};
 use uxide::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request};
 
-use crate::{Builder, ask, fresh, missing, state, tell};
+use crate::{Builder, ask, fresh, state, tell};
 
 pub struct Phone;
 
@@ -51,8 +51,8 @@ impl Platform for Phone {
     fn pop_to_root(&self) {
         deed(Deed::PopToRoot);
     }
-    fn sheet(&self, id: u64, _over_cover: bool, build: BuildScreen) {
-        tell(Change::Sheet { id, builder: later(build) });
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
+        tell(Change::Sheet { id, builder: later(build), over_cover });
     }
     fn dismiss_sheet(&self, id: u64) {
         deed(Deed::DismissSheet(id));
@@ -60,10 +60,12 @@ impl Platform for Phone {
     fn hold_sheet(&self, id: u64, held: bool) {
         deed(Deed::HoldSheet(id, held));
     }
-    fn cover(&self, _: u64, _: BuildScreen) {
-        missing("cover");
+    fn cover(&self, id: u64, build: BuildScreen) {
+        tell(Change::Cover { id, builder: later(build) });
     }
-    fn uncover(&self, _: u64) {}
+    fn uncover(&self, id: u64) {
+        tell(Change::Uncover(id));
+    }
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
         tell(Change::Timer { id: wait(done), milliseconds });
     }
@@ -138,10 +140,6 @@ impl Platform for Phone {
         number(Wanted::HasModule(module.into())) != 0.0
     }
     fn native_call(&self, call: NativeCall) -> Cancel {
-        // The base would have to know which of its views that is.
-        if call.arguments.contains("\"$element\"") {
-            missing("element_ref");
-        }
         let id = fresh();
         state().calls.borrow_mut().insert(id, (Rc::clone(&call.reply), call.events));
         tell(Change::Call {

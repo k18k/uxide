@@ -1,18 +1,21 @@
 //! Real elements, built from what a package describes.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use protocol::{Argument, Container, Element, Event, Holder, Hue, Lines, Linked, Paint, Scalar, Scrolls, Sides, Value};
+use protocol::{
+    Argument, Container, Element, Event, Holder, Hue, Lines, Linked, Look, Paint, Scalar, Scrolls, Sides, Value,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use uxide::canvas::Mark;
 use uxide::view::{
-    self, Align, Appear, Button, Color, ContentType, Drag, Frame, Icon, Image, IntoView, Justify, Keyboard, Layers,
-    List, Native, Node, Padding, Pinch, Prop, Refresh, ReturnKey, Row, ScrollView, Scrolling, Separators, Spinner,
-    Switch, Text, TextInput, View, Weight,
+    self, Align, Appear, Button, Canvas, Color, ContentType, Drag, Frame, Icon, Image, IntoView, Justify, Keyboard,
+    Layers, List, Native, Node, Padding, Pinch, Prop, Refresh, ReturnKey, Row, ScrollView, Scrolling, Separators,
+    Spinner, Switch, Text, TextInput, View, Weight,
 };
-use uxide::{Signal, signal};
+use uxide::{Fill, Gradient, Point, Segment, Shape, Signal, Size, signal};
 
 use crate::Base;
 
@@ -67,8 +70,53 @@ pub fn color(hue: &Hue) -> Color {
 }
 
 fn paint(value: &Scalar) -> Color {
-    let Scalar::Paint(Paint { hue, alpha }) = value else { return Color::Clear };
+    let Scalar::Paint(paint) = value else { return Color::Clear };
+    plain(paint)
+}
+
+fn plain(Paint { hue, alpha }: &Paint) -> Color {
     color(hue).alpha(*alpha)
+}
+
+fn fill(value: &Scalar) -> Fill {
+    let Scalar::Gradient(gradient) = value else { return paint(value).into() };
+    let stops = gradient.stops.iter().map(|(at, paint)| (*at, plain(paint)));
+    let gradient = match gradient.direction {
+        0 => Gradient::vertical(stops),
+        1 => Gradient::horizontal(stops),
+        2 => Gradient::diagonal(stops),
+        3 => Gradient::rising(stops),
+        _ => Gradient::radial(stops),
+    };
+    gradient.into()
+}
+
+fn shape(shape: &protocol::Shape) -> Shape {
+    let mark = match &shape.mark {
+        protocol::Mark::Outline { segments, fill: inside, stroke, dash } => Mark::Outline {
+            segments: segments
+                .iter()
+                .map(|segment| match *segment {
+                    protocol::Segment::Move(x, y) => Segment::MoveTo(x, y),
+                    protocol::Segment::Line(x, y) => Segment::LineTo(x, y),
+                    protocol::Segment::Curve([a, b, c, d, x, y]) => Segment::CurveTo(a, b, c, d, x, y),
+                    protocol::Segment::Close => Segment::Close,
+                })
+                .collect(),
+            fill: inside.as_ref().map(|inside| fill(inside)),
+            stroke: stroke.as_ref().map(|(width, color)| (*width, plain(color))),
+            dash: *dash,
+        },
+        protocol::Mark::Label { text, at, size, weight, color, align } => Mark::Label {
+            text: text.clone(),
+            at: Point::from(*at),
+            size: *size,
+            weight: one(&WEIGHTS, *weight),
+            color: plain(color),
+            align: one(&ALIGNS, *align),
+        },
+    };
+    Shape { mark, opacity: shape.opacity }
 }
 
 fn padding(Sides(all, [x, y, top, bottom, start, end]): &Sides) -> Padding {
@@ -89,6 +137,23 @@ pub fn name(name: String) -> &'static str {
             kept
         }
     })
+}
+
+/// The theme as data, in the order that the package uses too.
+pub fn look(theme: &uxide::Theme) -> Look {
+    let hex = |(red, green, blue): uxide::Rgb| u32::from_be_bytes([0, red, green, blue]);
+    let hue = |color: Color| match color {
+        Color::Custom(name) => Hue::Custom(name.into()),
+        Color::Rgb(red, green, blue) => Hue::Rgb(red, green, blue),
+        role => Hue::Role(ROLES.iter().position(|own| *own == role).unwrap_or(0) as u8),
+    };
+    let tint = |(color, light, dark): (Color, uxide::Rgb, uxide::Rgb)| {
+        let (light_alpha, dark_alpha) = theme.alphas_of(color);
+        (hue(color), hex(light), hex(dark), light_alpha, dark_alpha)
+    };
+    let mut tints: Vec<_> = theme.all_colors().map(tint).collect();
+    tints.sort_by_key(|(hue, ..)| format!("{hue:?}"));
+    (tints, theme.font_family().map(str::to_string))
 }
 
 type Run = Option<Rc<dyn Fn()>>;
@@ -146,6 +211,9 @@ impl Base {
         own.pulse = number(pulse);
         own.label = self.maybe(&frame.label, string);
         own.selected = self.maybe(&frame.selected, boolean);
+        if let Some(id) = frame.element {
+            own.element_ref = Some(self.named(id));
+        }
         own.animate = frame.animate;
         own.appear = frame.appear.map(|appear| one(&APPEARS, appear));
         own.disappear = frame.disappear.map(|disappear| one(&APPEARS, disappear));
@@ -159,6 +227,26 @@ impl Base {
             handle
         });
         (refresh, Scrolling { handle, stick_to_end: scrolls.stick_to_end })
+    }
+
+    /// The shapes for the size that the backend asks for. The package knows them, so it
+    /// hears of each new size.
+    fn canvas(&self, shapes: u32, size: u32, on_hold: Option<u32>, frame: &protocol::Frame) -> Node {
+        let drawn = signal(Scalar::Shapes(Vec::new()));
+        self.keep(|inner| &inner.values, shapes, drawn);
+        let (base, last) = (self.clone(), Cell::new(Size::default()));
+        let mut own = Canvas::new().shapes(move |now: Size| {
+            if last.replace(now) != now {
+                uxide::untrack(|| base.send(Event::Call(size, Argument::Size(now.width, now.height))));
+            }
+            drawn.with(|drawn| match drawn {
+                Scalar::Shapes(all) => all.iter().map(shape).collect(),
+                _ => Vec::new(),
+            })
+        });
+        own.on_hold = self.run_with(on_hold, |place: Option<Point>| Argument::Hold(place.map(|Point { x, y }| (x, y))));
+        self.frame(&mut own.frame, frame);
+        own.into_view()
     }
 
     pub(crate) fn element(&self, element: &Element) -> Node {
@@ -238,6 +326,7 @@ impl Base {
                 self.frame(&mut own.frame, &native.frame);
                 own.into_view()
             }
+            Element::Canvas { shapes, size, on_hold, frame } => self.canvas(*shapes, *size, *on_hold, frame),
             Element::Own(name, given) => crate::own::build(self, name, given),
             Element::Place(id, elements) => {
                 let place = signal((0, Rc::new(elements.clone())));
@@ -312,6 +401,7 @@ impl Base {
             Lines::Inset(points) => Separators::Inset(*points),
         });
         own.row_padding = list.row_padding;
+        own.columns = self.maybe(&list.columns, |columns| number(columns) as usize);
         own.gap = list.gap;
         (own.refresh, own.scrolling) = self.scrolls(&list.scrolls);
         self.frame(&mut own.frame, &list.frame);
@@ -334,7 +424,7 @@ impl Base {
                 own.shadow = container.shadow;
                 own.wrap = container.wrap;
                 own.animate_layout = container.animate_layout;
-                own.background = self.maybe(&container.background, |now| paint(now).into());
+                own.background = self.maybe(&container.background, fill);
                 own.align = one(&ALIGNS, container.align);
                 own.justify = one(&JUSTIFIES, container.justify);
                 own.on_click = self.run(container.on_click);

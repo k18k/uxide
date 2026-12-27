@@ -7,16 +7,18 @@ mod own;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
+use std::hash::Hash;
 use std::rc::Rc;
 
-use protocol::{Action, Around, Change, Deed, Element, Event, Linked, Passed, Scalar, ScrollWish};
+use protocol::{Action, Around, Change, Deed, Element, Event, Linked, Look, Passed, Scalar, ScrollWish, Start};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::Value;
 use uxide::module::{Cancel, NativeCall};
 use uxide::view::Node;
 use uxide::{
-    AppState, Dialog, Dismissed, Focus, Mode, Request, Scope, Scroll, Sheet, Signal, Theme, boundary, effect,
-    on_cleanup, signal,
+    AppInfo, AppState, Context, Dialog, Dismissed, ElementRef, Focus, Mode, Request, Scope, Scroll, Sheet, Signal,
+    Theme, boundary, effect, on_cleanup, signal,
 };
 
 use door::Door;
@@ -52,6 +54,8 @@ type Callback = Rc<dyn Fn(Vec<u8>)>;
 enum Opened {
     Screen,
     Sheet(Sheet),
+    /// Goes away by itself with [`Inner::covers`].
+    Cover,
 }
 
 struct Inner {
@@ -70,10 +74,19 @@ struct Inner {
     calls: RefCell<HashMap<u32, Cancel>>,
     /// Sheets by the number that the package gave them.
     sheets: RefCell<HashMap<u64, Sheet>>,
+    /// Screens over everything, by the number that the package gave them. Each is shown
+    /// for as long as its scope lives.
+    covers: RefCell<HashMap<u64, Scope>>,
+    /// The context inside of the last one, for the sheets that it opens.
+    in_cover: RefCell<Option<Context>>,
+    /// What stands here for the elements that the package names.
+    elements: RefCell<HashMap<u64, ElementRef>>,
     /// Screens and sheets of the package, by the place of what is in them.
     opened: RefCell<Vec<(u32, Opened)>>,
     /// What the package knows of the window and the theme.
     around: RefCell<Around>,
+    look: RefCell<Look>,
+    has_started: Cell<bool>,
     closed: RefCell<Option<String>>,
     errors: RefCell<Vec<String>>,
 }
@@ -85,6 +98,11 @@ pub struct Base(Rc<Inner>);
 const STATES: [AppState; 3] = [AppState::Active, AppState::Covered, AppState::Background];
 const MODES: [Mode; 3] = [Mode::System, Mode::Light, Mode::Dark];
 
+fn start() -> Start {
+    let AppInfo { name, id, version, build, variant } = uxide::app_info();
+    Start { languages: boundary::languages(), name, id, version, build, variant }
+}
+
 fn around() -> Around {
     let size = uxide::window_size();
     let state = uxide::app_state();
@@ -95,6 +113,7 @@ fn around() -> Around {
         state: STATES.iter().position(|own| *own == state).unwrap_or(0) as u8,
         is_keyboard_visible: uxide::keyboard_visible(),
         mode: uxide::theme_mode() as u8,
+        address: uxide::address(),
     }
 }
 
@@ -116,8 +135,13 @@ impl Base {
             scrolls: RefCell::default(),
             calls: RefCell::default(),
             sheets: RefCell::default(),
+            covers: RefCell::default(),
+            in_cover: RefCell::default(),
+            elements: RefCell::default(),
             opened: RefCell::default(),
             around: RefCell::default(),
+            look: RefCell::default(),
+            has_started: Cell::new(false),
             closed: RefCell::default(),
             errors: RefCell::default(),
         })))
@@ -126,6 +150,17 @@ impl Base {
     /// One component of the package, to stand anywhere among native ones. All that are
     /// mounted share the package's memory, and each has its own state.
     pub fn mount(&self, component: &str, props: Props) -> Node {
+        if !self.0.has_started.replace(true) {
+            self.send(Event::Start(start()));
+        }
+        let base = self.clone();
+        effect(move || {
+            let look = element::look(&uxide::theme());
+            if *base.0.look.borrow() != look {
+                base.0.look.replace(look.clone());
+                base.send(Event::Theme(look));
+            }
+        });
         let base = self.clone();
         effect(move || {
             let now = around();
@@ -222,6 +257,7 @@ impl Base {
             match opened {
                 Opened::Screen => uxide::pop(),
                 Opened::Sheet(sheet) => sheet.dismiss(),
+                Opened::Cover => {}
             }
         }
         // First everything of the old one goes, since the new one counts from 1 again.
@@ -229,8 +265,13 @@ impl Base {
         self.0.waiting.borrow_mut().clear();
         self.0.calls.borrow_mut().clear();
         self.0.sheets.borrow_mut().clear();
+        self.0.elements.borrow_mut().clear();
+        self.uncover_all();
         self.0.door.replace(door);
         self.0.closed.replace(None);
+        self.send(Event::Start(start()));
+        let look = self.0.look.borrow().clone();
+        self.send(Event::Theme(look));
         let now = self.0.around.borrow().clone();
         self.send(Event::Around(now));
         let roots: Vec<(u32, Root)> = self.0.roots.borrow().iter().map(|(id, root)| (*id, root.clone())).collect();
@@ -259,13 +300,35 @@ impl Base {
         }
     }
 
+    fn uncover_all(&self) {
+        // Taken out first, since what ends in them may ask for this list.
+        let covers: Vec<Scope> = self.0.covers.borrow_mut().drain().map(|(_, scope)| scope).collect();
+        drop(covers);
+        self.0.in_cover.replace(None);
+    }
+
+    /// The name here for an element that the package names.
+    fn named(&self, id: u64) -> ElementRef {
+        if let Some(known) = self.0.elements.borrow().get(&id) {
+            return *known;
+        }
+        let own = uxide::element_ref();
+        self.keep(|inner| &inner.elements, id, own);
+        own
+    }
+
     fn fresh(&self) -> u32 {
         self.0.last.set(self.0.last.get() + 1);
         self.0.last.get()
     }
 
     /// Keeps something for the package to name, as long as the scope around lives.
-    fn keep<T: 'static>(&self, list: fn(&Inner) -> &RefCell<HashMap<u32, T>>, id: u32, value: T) {
+    fn keep<K: Eq + Hash + Copy + 'static, T: 'static>(
+        &self,
+        list: fn(&Inner) -> &RefCell<HashMap<K, T>>,
+        id: K,
+        value: T,
+    ) {
         list(&self.0).borrow_mut().insert(id, value);
         let base = self.clone();
         on_cleanup(move || {
@@ -331,6 +394,8 @@ impl Base {
             own.scrolls.borrow().len(),
             own.calls.borrow().len(),
             own.sheets.borrow().len(),
+            own.covers.borrow().len(),
+            own.elements.borrow().len(),
             own.opened.borrow().len(),
         ];
         things.iter().sum()
@@ -448,12 +513,34 @@ impl Base {
                 let build = move || base.screen(builder, || Opened::Screen);
                 if replaces { uxide::replace(title, build) } else { uxide::push(title, build) }
             }
-            Change::Sheet { id, builder } => {
+            Change::Cover { id, builder } => {
+                let show = move || {
+                    let content = move || {
+                        base.0.in_cover.replace(Some(Context::current()));
+                        base.screen(builder, || Opened::Cover)
+                    };
+                    uxide::cover(true, content);
+                };
+                let ((), scope) = Scope::run(show);
+                self.0.covers.borrow_mut().insert(id, scope);
+            }
+            Change::Uncover(id) => {
+                let gone = self.0.covers.borrow_mut().remove(&id);
+                drop(gone);
+            }
+            Change::Sheet { id, builder, over_cover } => {
                 let own = Rc::new(Cell::new(None));
                 let (handle, content) = (own.clone(), base.clone());
-                let sheet = Sheet::open(move || {
-                    content.screen(builder, move || handle.get().map_or(Opened::Screen, Opened::Sheet))
-                });
+                let open = move || {
+                    Sheet::open(move || {
+                        content.screen(builder, move || handle.get().map_or(Opened::Screen, Opened::Sheet))
+                    })
+                };
+                let context = self.0.in_cover.borrow().clone().filter(|_| over_cover);
+                let sheet = match context {
+                    Some(context) => context.run(open),
+                    None => open(),
+                };
                 own.set(Some(sheet));
                 self.0.sheets.borrow_mut().insert(id, sheet);
                 sheet.on_dismiss(move |by| {
@@ -501,6 +588,9 @@ impl Base {
                 Deed::HideKeyboard => platform.hide_keyboard(),
                 Deed::ForgetPictures => platform.forget_pictures(),
                 Deed::OpenSettings => platform.open_app_settings(),
+                Deed::Go(address) => {
+                    uxide::router::open_address(&address);
+                }
             },
             Change::Timer { id, milliseconds } => uxide::after(milliseconds, move || base.send(Event::Done(id))),
             Change::Frame(id) => platform.frame(Box::new(move |time| base.send(Event::Frame(id, time)))),
@@ -515,6 +605,7 @@ impl Base {
                 });
             }
             Change::Call { id, module, swift, kotlin, js, function, arguments, events } => {
+                let arguments = self.with_own_elements(arguments);
                 let cancel = platform.native_call(NativeCall {
                     module: name(module),
                     swift: name(swift),
@@ -536,7 +627,10 @@ impl Base {
                     cancel();
                 }
             }
-            Change::Theme(tints, font) => {
+            Change::Theme(look) => {
+                // Known already, so it does not go back.
+                self.0.look.replace(look.clone());
+                let (tints, font) = look;
                 let mut theme = Theme::new();
                 for (hue, light, dark, light_alpha, dark_alpha) in tints {
                     theme = match color(&hue) {
@@ -556,6 +650,30 @@ impl Base {
                 self.0.errors.borrow_mut().push(message);
             }
         }
+    }
+
+    /// The arguments of a call, with the names here for the elements in them.
+    fn with_own_elements(&self, arguments: String) -> String {
+        fn rename(base: &Base, value: &mut Value) {
+            match value {
+                Value::Object(fields) => match fields.get("$element").and_then(Value::as_u64) {
+                    // One that is gone has no view either way.
+                    Some(id) => {
+                        let own = base.0.elements.borrow().get(&id).map_or(0, |own| own.id());
+                        fields.insert("$element".into(), own.into());
+                    }
+                    None => fields.values_mut().for_each(|value| rename(base, value)),
+                },
+                Value::Array(all) => all.iter_mut().for_each(|value| rename(base, value)),
+                _ => {}
+            }
+        }
+        if !arguments.contains("$element") {
+            return arguments;
+        }
+        let Ok(mut value) = serde_json::from_str::<Value>(&arguments) else { return arguments };
+        rename(self, &mut value);
+        value.to_string()
     }
 
     fn children(&self, place: Place) -> Node {

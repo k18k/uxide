@@ -10,6 +10,11 @@ thread_local! {
     static WORDS: RefCell<Option<Words>> = const { RefCell::new(None) };
 }
 
+/// Those that the app has said.
+pub(crate) fn offered() -> Vec<String> {
+    OFFERED.with_borrow(Clone::clone)
+}
+
 /// Says which languages the app has texts in, the usual one first.
 /// `#[uxide::main]` calls it with `languages` from `uxide.toml`.
 pub fn set_languages(languages: &[&str]) {

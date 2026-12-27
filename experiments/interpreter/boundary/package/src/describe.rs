@@ -9,8 +9,9 @@ use protocol::{
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use uxide::canvas::Mark;
 use uxide::view::{self, Color, KeyedRows, Node, Prop, Separators};
-use uxide::{Fill, Scope, ScrollTo, Signal, effect};
+use uxide::{ElementRef, Fill, Point, Scope, ScrollTo, Segment, Shape, Signal, Size, effect, signal};
 
 use crate::{Builder, fresh, keep, link, listen, missing, own_of, tell};
 
@@ -35,6 +36,15 @@ pub fn hue(color: Color) -> Hue {
     }
 }
 
+pub fn color(hue: Hue) -> Color {
+    match hue {
+        // A color of the app keeps its name for as long as the app runs, and there are few.
+        Hue::Custom(name) => Color::Custom(name.leak()),
+        Hue::Rgb(red, green, blue) => Color::Rgb(red, green, blue),
+        Hue::Role(role) => ROLES[usize::from(role).min(ROLES.len() - 1)],
+    }
+}
+
 fn paint(color: Color) -> Scalar {
     let (color, alpha) = color.parts();
     Scalar::Paint(Paint { hue: hue(color), alpha })
@@ -43,8 +53,145 @@ fn paint(color: Color) -> Scalar {
 fn fill(fill: Fill) -> Scalar {
     match fill {
         Fill::Color(color) => paint(color),
-        Fill::Gradient(_) => missing("Gradient"),
+        Fill::Gradient(gradient) => {
+            let ends = gradient.ends();
+            let direction = DIRECTIONS.iter().position(|own| *own == ends).unwrap_or_else(|| missing("Gradient"));
+            let stop = |(at, color, alpha): (f64, Color, f64)| (at, Paint { hue: hue(color), alpha });
+            let stops = gradient.stops().into_iter().map(stop).collect();
+            Scalar::Gradient(protocol::Gradient { direction: direction as u8, stops })
+        }
     }
+}
+
+type Place = (f64, f64);
+
+/// vertical, horizontal, diagonal, rising, radial
+const DIRECTIONS: [Option<(Place, Place)>; 5] = [
+    Some(((0.0, 0.0), (0.0, 1.0))),
+    Some(((0.0, 0.0), (1.0, 0.0))),
+    Some(((0.0, 0.0), (1.0, 1.0))),
+    Some(((0.0, 1.0), (1.0, 0.0))),
+    None,
+];
+
+fn plain(color: Color) -> Paint {
+    let (color, alpha) = color.parts();
+    Paint { hue: hue(color), alpha }
+}
+
+fn shape(shape: Shape) -> protocol::Shape {
+    let mark = match shape.mark {
+        Mark::Outline { segments, fill: inside, stroke, dash } => protocol::Mark::Outline {
+            segments: segments
+                .into_iter()
+                .map(|segment| match segment {
+                    Segment::MoveTo(x, y) => protocol::Segment::Move(x, y),
+                    Segment::LineTo(x, y) => protocol::Segment::Line(x, y),
+                    Segment::CurveTo(a, b, c, d, x, y) => protocol::Segment::Curve([a, b, c, d, x, y]),
+                    Segment::Close => protocol::Segment::Close,
+                })
+                .collect(),
+            fill: inside.map(|inside| Box::new(fill(inside))),
+            stroke: stroke.map(|(width, color)| (width, plain(color))),
+            dash,
+        },
+        Mark::Label { text, at, size, weight, color, align } => protocol::Mark::Label {
+            text,
+            at: (at.x, at.y),
+            size,
+            weight: weight as u8,
+            color: plain(color),
+            align: align as u8,
+        },
+    };
+    protocol::Shape { mark, opacity: shape.opacity }
+}
+
+/// Never runs. It stops compiling when an element gets a property that is not here, which
+/// would otherwise be lost on its way to the base without a word. Whoever adds one here
+/// has to send it too. `Frame` has private fields, so it is not among them.
+#[allow(dead_code, clippy::too_many_arguments)]
+fn every_property(
+    view::Text {
+        content: _,
+        font_size: _,
+        weight: _,
+        line_height: _,
+        font: _,
+        color: _,
+        align: _,
+        max_lines: _,
+        max_scale: _,
+        selectable: _,
+        frame: _,
+    }: view::Text,
+    view::Button { label: _, on_click: _, disabled: _, frame: _ }: view::Button,
+    view::TextInput {
+        value: _,
+        placeholder: _,
+        secure: _,
+        keyboard: _,
+        content: _,
+        multiline: _,
+        autofocus: _,
+        plain: _,
+        bare: _,
+        font_size: _,
+        weight: _,
+        on_submit: _,
+        focus: _,
+        on_focus: _,
+        on_blur: _,
+        return_key: _,
+        frame: _,
+    }: view::TextInput,
+    view::Image { source: _, corner_radius: _, placeholder: _, headers: _, alt: _, on_load: _, on_error: _, frame: _ }: view::Image,
+    view::Switch { value: _, frame: _ }: view::Switch,
+    view::Spinner { frame: _ }: view::Spinner,
+    view::Icon { path: _, size: _, stroke: _, color: _, frame: _ }: view::Icon,
+    view::Canvas { shapes: _, on_hold: _, frame: _ }: view::Canvas,
+    view::List {
+        count: _,
+        row: _,
+        on_select: _,
+        on_swipe: _,
+        on_move: _,
+        separators: _,
+        row_padding: _,
+        columns: _,
+        gap: _,
+        refresh: _,
+        scrolling: _,
+        frame: _,
+    }: view::List,
+    view::View {
+        padding: _,
+        gap: _,
+        background: _,
+        corner_radius: _,
+        border: _,
+        borders: _,
+        corner_radius_top: _,
+        corner_radius_bottom: _,
+        shadow: _,
+        wrap: _,
+        animate_layout: _,
+        border_color: _,
+        align: _,
+        justify: _,
+        on_click: _,
+        on_long_press: _,
+        on_drag: _,
+        on_pinch: _,
+        disabled: _,
+        refresh: _,
+        scrolling: _,
+        children: _,
+        frame: _,
+    }: view::View,
+    view::Refresh { handler: _, running: _ }: view::Refresh,
+    view::Scrolling { handle: _, stick_to_end: _ }: view::Scrolling,
+) {
 }
 
 /// A property. One that depends on signals gets an effect, which sends each new value.
@@ -114,6 +261,7 @@ fn frame(frame: &view::Frame) -> protocol::Frame {
         numbers: numbers.map(|prop| maybe(prop, Scalar::Number)),
         label: maybe(&frame.label, Scalar::Text),
         selected: maybe(&frame.selected, Scalar::Bool),
+        element: frame.element_ref.map(ElementRef::id),
         animate: frame.animate,
         appear: frame.appear.map(|appear| appear as u8),
         disappear: frame.disappear.map(|disappear| disappear as u8),
@@ -299,10 +447,34 @@ fn describe(node: &Node) -> Element {
                     Separators::Inset(points) => Lines::Inset(points),
                 }),
                 row_padding: list.row_padding,
+                columns: maybe(&list.columns, |columns| Scalar::Number(columns as f64)),
                 gap: list.gap,
                 scrolls: scrolls(&list.refresh, &list.scrolling),
                 frame: frame(&list.frame),
             }))
+        }
+        Node::Canvas(canvas) => {
+            let (id, size) = (fresh(), signal(Size::default()));
+            canvas.bind(size, move |shapes| {
+                tell(Change::Set(id, Scalar::Shapes(shapes.into_iter().map(shape).collect())));
+            });
+            let on_hold = canvas.on_hold.clone().map(|run| {
+                listen(move |argument| {
+                    if let Argument::Hold(place) = argument {
+                        run(place.map(Point::from));
+                    }
+                })
+            });
+            Element::Canvas {
+                shapes: id,
+                size: listen(move |argument| {
+                    if let Argument::Size(width, height) = argument {
+                        size.set(Size { width, height });
+                    }
+                }),
+                on_hold,
+                frame: frame(&canvas.frame),
+            }
         }
         Node::Native(native) => {
             if let Some((name, given)) = own_of(&native.name) {

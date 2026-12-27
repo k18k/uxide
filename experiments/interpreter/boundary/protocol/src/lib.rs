@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 pub use shape::shape_of;
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// The first number that a package gives out.
 pub const OF_THE_PACKAGE: u32 = 1 << 31;
@@ -37,6 +37,49 @@ pub enum Scalar {
     Bool(bool),
     Number(f64),
     Paint(Paint),
+    Gradient(Gradient),
+    Shapes(Vec<Shape>),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Gradient {
+    /// vertical, horizontal, diagonal, rising, radial
+    pub direction: u8,
+    pub stops: Vec<(f64, Paint)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum Segment {
+    Move(f64, f64),
+    Line(f64, f64),
+    Curve([f64; 6]),
+    Close,
+}
+
+/// One thing on a canvas.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Mark {
+    Outline {
+        segments: Vec<Segment>,
+        /// A color or a gradient.
+        fill: Option<Box<Scalar>>,
+        stroke: Option<(f64, Paint)>,
+        dash: f64,
+    },
+    Label {
+        text: String,
+        at: (f64, f64),
+        size: f64,
+        weight: u8,
+        color: Paint,
+        align: u8,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Shape {
+    pub mark: Mark,
+    pub opacity: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -58,6 +101,8 @@ pub struct Frame {
     pub numbers: [Option<Value>; 12],
     pub label: Option<Value>,
     pub selected: Option<Value>,
+    /// The number under which calls of modules name it.
+    pub element: Option<u64>,
     pub animate: Option<f64>,
     pub appear: Option<u8>,
     pub disappear: Option<u8>,
@@ -165,6 +210,7 @@ pub struct List {
     pub on_move: Option<u32>,
     pub separators: Option<Lines>,
     pub row_padding: Option<f64>,
+    pub columns: Option<Value>,
     pub gap: f64,
     pub scrolls: Scrolls,
     pub frame: Frame,
@@ -214,6 +260,14 @@ pub enum Element {
         frame: Frame,
     },
     List(Box<List>),
+    Canvas {
+        /// The number in [`Change::Set`], with the shapes for the last size.
+        shapes: u32,
+        /// Hears of a new size.
+        size: u32,
+        on_hold: Option<u32>,
+        frame: Frame,
+    },
     Native(Box<Native>),
     /// A component of the native part of the app, by its name, and what it is given.
     Own(String, Vec<Passed>),
@@ -255,6 +309,9 @@ pub struct Question {
 /// A color of the theme: light, dark, and how much there is of both.
 pub type Tint = (Hue, u32, u32, f64, f64);
 
+/// The colors of a theme in a fixed order, and its font.
+pub type Look = (Vec<Tint>, Option<String>);
+
 /// What the system does and answers nothing about.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Deed {
@@ -269,6 +326,8 @@ pub enum Deed {
     HideKeyboard,
     ForgetPictures,
     OpenSettings,
+    /// Opens an address of the app's routes.
+    Go(String),
 }
 
 /// From the package to the base, in the order in which it happened. They wait until
@@ -298,7 +357,14 @@ pub enum Change {
     Sheet {
         id: u64,
         builder: u32,
+        over_cover: bool,
     },
+    /// A screen over everything, until [`Change::Uncover`].
+    Cover {
+        id: u64,
+        builder: u32,
+    },
+    Uncover(u64),
     Ask(Question),
     Do(Deed),
     /// Answers with [`Event::Done`].
@@ -328,7 +394,7 @@ pub enum Change {
         events: bool,
     },
     Cancel(u32),
-    Theme(Vec<Tint>, Option<String>),
+    Theme(Look),
     Mode(u8),
     Error(String),
 }
@@ -358,9 +424,23 @@ pub enum Argument {
         scale: f64,
         done: bool,
     },
+    Size(f64, f64),
+    /// Where a finger rests on a canvas.
+    Hold(Option<(f64, f64)>),
     Text(String),
     /// The arguments of a closure that the base was given.
     Given(Vec<u8>),
+}
+
+/// What the app is, which does not change while it runs.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Start {
+    pub languages: Vec<String>,
+    pub name: String,
+    pub id: String,
+    pub version: String,
+    pub build: u32,
+    pub variant: Option<String>,
 }
 
 /// What every part of an app can read.
@@ -372,6 +452,7 @@ pub struct Around {
     pub state: u8,
     pub is_keyboard_visible: bool,
     pub mode: u8,
+    pub address: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -384,7 +465,10 @@ pub struct Response {
 /// From the base to the package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Event {
+    /// The first one.
+    Start(Start),
     Around(Around),
+    Theme(Look),
     /// Builds a component. It answers with [`Change::Show`] at once.
     Mount {
         id: u32,

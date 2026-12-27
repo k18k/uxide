@@ -24,6 +24,9 @@ fn App() -> impl IntoView {
         }
         return tour_screens::shell().into_view();
     }
+    if test.contains("drawn") {
+        return app::DrawnApp().into_view();
+    }
     if test.contains("more") {
         return ux! { Stack { title: "More", { app::More() } } }.into_view();
     }
@@ -162,6 +165,48 @@ mod tests {
         app.tap("Reset").await;
         app.see("Not enough").await;
         look(&app, kind, "counter-4").await;
+    }
+
+    async fn compiled_drawn(app: Driver) {
+        drawn(app, "compiled").await;
+    }
+
+    async fn package_drawn(app: Driver) {
+        drawn(app, "package").await;
+    }
+
+    async fn drawn(app: Driver, kind: &str) {
+        if app.headless().is_some() {
+            return;
+        }
+        app.see("Said: nothing, busy: false").await;
+        look(&app, kind, "drawn-01").await;
+        app.tap("One more bar").await;
+        look(&app, kind, "drawn-02-bars").await;
+        app.tap("Menu").await;
+        look(&app, kind, "drawn-03-menu").await;
+        app.tap("Busy").await;
+        app.see("Said: nothing, busy: true").await;
+        look(&app, kind, "drawn-04-busy").await;
+        app.tap("Lock").await;
+        app.see("Locked, nothing").await;
+        look(&app, kind, "drawn-05-cover").await;
+        app.tap("Help").await;
+        app.see("Ask Ada").await;
+        look(&app, kind, "drawn-06-sheet-over-cover").await;
+        app.tap("Good").await;
+        app.see_no("Ask Ada").await;
+        uxide::sleep(600).await;
+        app.tap("Unlock").await;
+        app.see("One more bar").await;
+        app.tap("Teal").await;
+        app.tap("Three columns").await;
+        look(&app, kind, "drawn-07-teal").await;
+        app.tap("Order 7").await;
+        app.see("Order 7").await;
+        look(&app, kind, "drawn-08-route").await;
+        app.back().await;
+        look(&app, kind, "drawn-09-end").await;
     }
 
     async fn more(app: Driver, kind: &str) {

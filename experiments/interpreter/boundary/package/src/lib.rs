@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use protocol::{Action, Argument, Around, Change, Event, Hue, Passed, Reply, Wanted};
+use protocol::{Action, Argument, Around, Change, Deed, Event, Hue, Look, Passed, Reply, Start, Wanted};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use uxide::view::{Color, IntoView, Native, Node};
@@ -48,8 +48,9 @@ struct State {
     owns: RefCell<HashMap<u32, Own>>,
     /// What takes a new value of a signal that the base has too.
     signals: RefCell<HashMap<u32, Write>>,
-    /// The appearance that both sides know.
+    /// The appearance and the theme that both sides know.
     mode: Cell<u8>,
+    look: RefCell<Option<Look>>,
 }
 
 thread_local! {
@@ -247,6 +248,7 @@ fn start() {
         return;
     }
     uxide::set_platform(Rc::new(phone::Phone));
+    boundary::has_routes_elsewhere(Rc::new(|address: &str| tell(Change::Do(Deed::Go(address.into())))));
     let is_known = Cell::new(false);
     effect(move || {
         let theme = uxide::theme();
@@ -261,7 +263,10 @@ fn start() {
         };
         let mut tints: Vec<(Hue, u32, u32, f64, f64)> = theme.all_colors().map(tint).collect();
         tints.sort_by_key(|(hue, ..)| format!("{hue:?}"));
-        tell(Change::Theme(tints, theme.font_family().map(str::to_string)));
+        let look: Look = (tints, theme.font_family().map(str::to_string));
+        if state().look.replace(Some(look.clone())).as_ref() != Some(&look) {
+            tell(Change::Theme(look));
+        }
     });
     effect(|| {
         let mode = uxide::theme_mode() as u8;
@@ -277,8 +282,25 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
     let state = state();
     // No borrow is held while the app's own code runs.
     match event {
+        Event::Start(Start { languages, name, id, version, build, variant }) => {
+            uxide::set_app(&name, &id, &version, build, variant.as_deref().unwrap_or_default());
+            uxide::set_languages(&languages.iter().map(String::as_str).collect::<Vec<_>>());
+        }
+        Event::Theme(look) => {
+            state.look.replace(Some(look.clone()));
+            let (tints, font) = look;
+            let mut theme = uxide::Theme::new();
+            for (hue, light, dark, light_alpha, dark_alpha) in tints {
+                theme = match describe::color(hue) {
+                    Color::Custom(name) => theme.custom_alpha(name, light, light_alpha, dark, dark_alpha),
+                    role => theme.color(role, light, dark),
+                };
+            }
+            uxide::set_theme(if let Some(font) = font { theme.font(font) } else { theme });
+        }
         Event::Around(around) => {
-            let Around { width, height, text_scale, state: now, is_keyboard_visible, mode } = around;
+            let Around { width, height, text_scale, state: now, is_keyboard_visible, mode, address } = around;
+            boundary::is_at(&address);
             uxide::set_window_size(width, height);
             uxide::set_text_scale(text_scale);
             uxide::set_app_state(STATES[usize::from(now)]);

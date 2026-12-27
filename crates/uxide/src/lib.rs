@@ -165,7 +165,17 @@ use std::cell::RefCell;
 #[doc(hidden)]
 pub mod boundary {
     pub use crate::header::begin_screen;
+    pub fn languages() -> Vec<String> {
+        crate::language::offered()
+    }
     pub use crate::platform::platform;
+    use std::rc::Rc;
+    pub fn has_routes_elsewhere(open: Rc<dyn Fn(&str)>) {
+        crate::router::has_routes_elsewhere(open);
+    }
+    pub fn is_at(address: &str) {
+        crate::router::is_at(address);
+    }
     pub use crate::sheets::close_by_user;
 }
 

@@ -51,13 +51,19 @@ The most important tests run the same code twice, compiled into the test and fro
 
 - `tests/tour.rs`: the screens of `examples/tour`, unchanged, under native tabs and title bars.
 - `tests/same.rs`: a small app, and in `app/src/more.rs` what the tour does not use.
+- `tests/drawn.rs`: `Canvas`, gradients, `cover`, menus, columns, routes, the theme and the language.
 - `tests/parts.rs`: two packages and native components in one app, see below.
 
-What a component cannot do yet ends the package with a message that names it: `Canvas`, a `Gradient`, `cover`, and an `element_ref` given to a module. Three things do not work:
+Every element and every property crosses. `every_property` in `package/src/describe.rs` stops compiling when an element gets a property that is not sent, because `columns` of a `List` was once lost without a word. It cannot check `Frame`, which has private fields.
+
+The package draws a `Canvas` for the size that the base tells it. It knows the theme, the language, the address and `app_info` of the app, and `go` opens a route of the native part.
+
+This does not work yet:
 
 - `Native` with a closure in Rust for each platform, written straight into a patchable component. It crosses by its name only, and a phone shows "`StepSlider` has no iOS implementation" in its place. In a component of its own with `#[component(native)]` it works, as the slider of the tour does. `Native` with names of classes in Swift and Kotlin crosses either way.
-- A menu on an element.
-- `global_signal`, context and the query cache are not shared with native code.
+- `global_signal`, context and the query cache are not shared with native code. `invalidate` in one does not reach the other.
+- `on_return` and `on_screen` in a package know only the screens that the package has opened itself, and `set_words` there changes nothing outside of it. This is read from the code, not tried.
+- A package can only use modules that are in the app already, and that includes menus.
 
 `Tabs`, `Tab`, `Stack` and `routes` stay native on purpose, so that there is one place that knows where the user is. A component can still push screens, open sheets and change the title bar.
 
@@ -70,9 +76,9 @@ cd experiments/interpreter/boundary/phone && uxide test ios
 python3 compare.py ../target/uxide/phone-test/screenshots/ios
 ```
 
-The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Below the status bar 25 of 26 pictures on iOS and 20 on Android were the same in every pixel. The others:
+The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Below the status bar 33 of 35 pictures on iOS and 29 on Android were the same in every pixel. The others:
 
-- iOS: the edge of an icon in a title bar, by 1 of 255.
+- iOS: a spinner, and the edge of an icon in a title bar by 1 of 255.
 - Android: what moves by itself, which is a spinner, a scroll bar that fades out (four pictures) and the keys of the keyboard.
 
 ## Single components in packages
