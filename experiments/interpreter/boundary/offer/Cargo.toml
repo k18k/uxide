@@ -1,0 +1,15 @@
+[package]
+name = "offer"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The same component after a patch.
+patched = []
+
+[dependencies]
+package.workspace = true
+uxide.workspace = true

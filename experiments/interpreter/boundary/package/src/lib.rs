@@ -5,14 +5,18 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use protocol::{Change, Container, Element, Event, Hue, Paint, Question, Reply, Scalar, Value};
+use protocol::{Change, Container, Element, Event, Hue, Paint, Passed, Question, Reply, Scalar, Value};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use uxide::module::{Cancel, NativeCall};
-use uxide::view::{self, Color, IntoView, Node, Prop};
+use uxide::view::{self, Color, Node, Prop};
 use uxide::{
-    BuildScreen, Confirmed, Dialog, Fill, HttpDone, Platform, Request, Scope, effect, on_cleanup, set_platform,
+    BuildScreen, Confirmed, Dialog, Fill, HttpDone, Platform, Request, Scope, Signal, effect, on_cleanup, set_platform,
+    signal,
 };
 
 type Receive = Rc<dyn Fn(&str)>;
+type Write = Rc<dyn Fn(&[u8])>;
 
 #[derive(Default)]
 struct State {
@@ -21,7 +25,9 @@ struct State {
     handlers: RefCell<HashMap<u32, Rc<dyn Fn()>>>,
     timers: RefCell<HashMap<u32, Box<dyn FnOnce()>>>,
     calls: RefCell<HashMap<u32, Receive>>,
-    app: RefCell<Option<Scope>>,
+    mounted: RefCell<HashMap<u32, Scope>>,
+    /// What takes a new value of a signal of the base.
+    signals: RefCell<HashMap<u32, Write>>,
 }
 
 thread_local! {
@@ -341,15 +347,79 @@ fn text(question: Question) -> Option<String> {
     text
 }
 
-/// Lets the app take one event, and returns what has changed.
-pub fn take<V: IntoView>(event: Event, app: fn() -> V) -> Vec<Change> {
+/// What the base has given to a component, in its order.
+pub struct Props(Vec<Passed>);
+
+/// A component that the base can mount, by its name.
+pub type Component = (&'static str, fn(&Props) -> Node);
+
+impl Props {
+    pub fn value<T: DeserializeOwned>(&self, at: usize) -> T {
+        match self.0.get(at) {
+            Some(Passed::Value(bytes)) => known(bytes),
+            _ => panic!("property {at} is no value"),
+        }
+    }
+
+    /// A signal of the base. Both sides can change it, and both see that.
+    #[track_caller]
+    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(&self, at: usize) -> Signal<T> {
+        let Some(Passed::Signal(id, bytes)) = self.0.get(at) else { panic!("property {at} is no signal") };
+        let (id, own) = (*id, signal(known::<T>(bytes)));
+        let last = Rc::new(RefCell::new(bytes.clone()));
+        let received = last.clone();
+        let receive = move |bytes: &[u8]| {
+            received.replace(bytes.to_vec());
+            own.set(known(bytes));
+        };
+        state().signals.borrow_mut().insert(id, Rc::new(receive));
+        on_cleanup(move || {
+            let _gone = state().signals.borrow_mut().remove(&id);
+        });
+        effect(move || {
+            let bytes = protocol::write(&own.get());
+            // What has just come from the base does not go back.
+            if *last.borrow() != bytes {
+                last.replace(bytes.clone());
+                tell(Change::Write(id, bytes));
+            }
+        });
+        own
+    }
+
+    pub fn callback(&self, at: usize) -> Rc<dyn Fn()> {
+        let Some(Passed::Callback(id)) = self.0.get(at) else { panic!("property {at} is no callback") };
+        let id = *id;
+        Rc::new(move || tell(Change::Invoke(id)))
+    }
+}
+
+fn known<T: DeserializeOwned>(bytes: &[u8]) -> T {
+    protocol::read(bytes).expect("the base passes the type that the package was built for")
+}
+
+/// Lets the package take one event, and returns what has changed.
+pub fn take(event: Event, components: &[Component]) -> Vec<Change> {
     let state = state();
     match event {
-        Event::Start => {
-            set_platform(Rc::new(Phone));
-            let (elements, scope) = Scope::run(|| describe_all(&[app().into_view()]));
-            state.app.replace(Some(scope));
-            tell(Change::Show(elements));
+        Event::Mount { id, component, props } => {
+            if state.mounted.borrow().is_empty() {
+                set_platform(Rc::new(Phone));
+            }
+            let Some((_, build)) = components.iter().find(|(name, _)| *name == component) else { missing(&component) };
+            let (elements, scope) = Scope::run(|| describe_all(&[build(&Props(props))]));
+            state.mounted.borrow_mut().insert(id, scope);
+            tell(Change::Show(id, elements));
+        }
+        Event::Unmount(id) => {
+            let gone = state.mounted.borrow_mut().remove(&id);
+            drop(gone);
+        }
+        Event::Write(id, bytes) => {
+            let receive = state.signals.borrow().get(&id).cloned();
+            if let Some(receive) = receive {
+                receive(&bytes);
+            }
         }
         // No borrow is held while the app's own code runs.
         Event::Click(id) => {
@@ -441,22 +511,23 @@ fn ask(_: &Question) -> Reply {
 
 #[doc(hidden)]
 #[cfg(target_arch = "wasm32")]
-pub fn event<V: IntoView>(app: fn() -> V) {
-    let changes = take(door::event(), app);
+pub fn event(components: &[Component]) {
+    let changes = take(door::event(), components);
     door::send(&changes);
 }
 
 #[doc(hidden)]
 #[cfg(not(target_arch = "wasm32"))]
-pub fn event<V: IntoView>(_: fn() -> V) {}
+pub fn event(_: &[Component]) {}
 
-/// Makes the crate a package that shows this component.
+/// Makes the crate a package with these components. Stands in for what an attribute
+/// on the component would write.
 #[macro_export]
 macro_rules! patchable {
-    ($app:path) => {
+    ($($name:literal => $build:expr),* $(,)?) => {
         #[unsafe(no_mangle)]
         extern "C" fn uxide_event() {
-            $crate::event($app);
+            $crate::event(&[$(($name, $build)),*]);
         }
     };
 }

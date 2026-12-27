@@ -51,6 +51,20 @@ The most important test runs `app` twice, compiled into the test and as a packag
 
 It knows `View`, `Row`, `Text`, `Button`, `if`, `match`, `for` without a `key`, calls of modules with one answer, storage and timers. Everything else ends the package with a message that names it, so nothing is left out in silence.
 
+## Single components in packages
+
+`base/tests/parts.rs` has the other shape: a native app in which only some components are patchable. `offer` and `cart` are a package each, with a memory of its own, and a native component mounts them among its own elements. They get values, signals that both sides can change, and closures.
+
+- A patch of one replaces that one. The other package and the native code stay as they are.
+- `Base::swap` puts a new version in place while the app runs, as a hot reload would. The component keeps what the native code gave it and loses its own state.
+
+What a package costs:
+
+```bash
+cd experiments/interpreter/boundary && cargo build --release -p offer --target wasm32-wasip1
+cargo run --release -p base --example cost -- target/wasm32-wasip1/release/offer.wasm
+```
+
 ## The package as machine code
 
 `wasm2c` from [WABT](https://github.com/WebAssembly/wabt) 1.0.42 translates a package to C. It has to be built from its source: the program for a Mac needs OpenSSL from Homebrew, and the one for WASI stopped with an error on this package.

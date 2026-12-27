@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["protocol", "package", "base", "app"]
+members = ["protocol", "package", "base", "app", "offer", "cart"]
 
 [workspace.package]
 version = "0.0.0"
@@ -12,6 +12,7 @@ serde = { version = "1", features = ["derive"] }
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 protocol = { path = "protocol" }
 package = { path = "package" }
+
 
 # In a debug build the interpreter needs more stack than a thread of a test has.
 [profile.dev.package."*"]

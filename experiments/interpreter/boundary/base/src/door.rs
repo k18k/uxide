@@ -51,6 +51,10 @@ impl Door {
         })
     }
 
+    pub fn memory(&self) -> usize {
+        self.memory.data_size(&self.store)
+    }
+
     /// Hands one event to the package and returns what it wants to change, or why it
     /// has ended.
     pub fn send(&mut self, event: &Event) -> Result<Vec<Change>, String> {

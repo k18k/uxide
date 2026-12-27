@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Hue {
@@ -91,8 +91,12 @@ pub enum Element {
 /// the package has returned, so that nothing calls into it while it runs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Change {
-    /// The app itself.
-    Show(Vec<Element>),
+    /// What a component shows that the base has mounted.
+    Show(u32, Vec<Element>),
+    /// A signal of the base has a new value.
+    Write(u32, Vec<u8>),
+    /// Calls a closure of the base.
+    Invoke(u32),
     Set(u32, Scalar),
     Children(u32, Vec<Element>),
     /// Answers with [`Event::Done`].
@@ -113,10 +117,26 @@ pub enum Change {
     Error(String),
 }
 
+/// A property that the base gives to a component of a package. Values are bytes here,
+/// because only the two ends know their type.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Passed {
+    Value(Vec<u8>),
+    Signal(u32, Vec<u8>),
+    Callback(u32),
+}
+
 /// From the base to the package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Event {
-    Start,
+    Mount {
+        id: u32,
+        component: String,
+        props: Vec<Passed>,
+    },
+    Unmount(u32),
+    /// A signal that a component was given has a new value.
+    Write(u32, Vec<u8>),
     Click(u32),
     Done(u32),
     Answer(u32, String),
