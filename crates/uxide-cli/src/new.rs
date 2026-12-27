@@ -225,11 +225,11 @@ pub fn run_module(folder: &str) -> Result<(), String> {
     };
     let manifest = format!(
         "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\ndescription = \"{{{{name}}}} for Uxide apps\"\nlicense = \"MIT OR Apache-2.0\"\nreadme = \"README.md\"\nkeywords = [\"uxide\"]\nexclude = [\"example\"]\n\n[dependencies]\nuxide = {}\n{MODULE_NEEDS}\n[workspace]\nmembers = [\"example\"]\n",
-        dependency()
+        dependency(&[]),
     );
     let app = format!(
         "[package]\nname = \"{example}\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\n{package} = {{ path = \"..\" }}\nuxide = {}\n",
-        dependency()
+        dependency(&[]),
     );
     let class = words(&package).concat();
     // The names decide what fits on a line.
@@ -273,13 +273,15 @@ pub fn run_module(folder: &str) -> Result<(), String> {
 
 /// The framework dependency: this checkout while Uxide is developed from
 /// source, the published version otherwise.
-fn dependency() -> String {
+fn dependency(features: &[&str]) -> String {
+    let features = if features.is_empty() { String::new() } else { format!(", features = {features:?}") };
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     match checkout.canonicalize() {
         Ok(path) if path.join("crates/uxide/src/lib.rs").is_file() => {
-            format!("{{ path = {:?} }}", path.display().to_string())
+            format!("{{ path = {:?}{features} }}", path.display().to_string())
         }
-        _ => format!("\"{}\"", env!("CARGO_PKG_VERSION")),
+        _ if features.is_empty() => format!("{:?}", env!("CARGO_PKG_VERSION")),
+        _ => format!("{{ version = {:?}{features} }}", env!("CARGO_PKG_VERSION")),
     }
 }
 
@@ -348,6 +350,8 @@ struct Template {
     /// What it adds to `uxide.toml` and to `Cargo.toml`.
     config: &'static str,
     manifest: &'static str,
+    /// What it turns on in `uxide`.
+    features: &'static [&'static str],
 }
 
 macro_rules! sources {
@@ -366,6 +370,7 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("tabs": "lib.rs", "home.rs", "settings.rs"),
         config: "",
         manifest: "",
+        features: &[],
     },
     Template {
         name: "sign-in",
@@ -374,6 +379,7 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("sign-in": "lib.rs", "session.rs", "sign_in.rs", "account.rs"),
         config: "\n# What the app reads with app_value!.\n[values]\nserver = \"https://api.example.com\"\n",
         manifest: "",
+        features: &[],
     },
     Template {
         name: "server",
@@ -383,9 +389,9 @@ const TEMPLATES: [Template; 3] = [
         config: "\n# What the app reads with app_value!: the server of the app you ship.\n[values]\nserver = \
                  \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \
                  \"http://127.0.0.1:8080\"\n",
-        manifest: "\n# What only the server needs, so that it stays out of the app.\n\
-                   [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\")))'.dependencies]\n\
-                   axum = \"0.8\"\ntokio = { version = \"1\", features = [\"macros\", \"net\", \"rt-multi-thread\"] }\n",
+        manifest: "\n# What only the server needs, such as a database, goes here and stays out of the app:\n\
+                   # [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\")))'.dependencies]\n",
+        features: &["server"],
     },
 ];
 
@@ -423,7 +429,7 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     let manifest = format!(
         "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
-        dependency(),
+        dependency(wanted.map_or(&[], |template| template.features)),
         wanted.map_or("", |template| template.manifest),
     );
     let config = fill(CONFIG) + wanted.map_or("", |template| template.config);

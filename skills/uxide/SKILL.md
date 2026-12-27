@@ -425,10 +425,11 @@ app.answer_from(&service(Topic::new())); // both together, without a network
 assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 ```
 
+- `uxide::server::run_blocking(service, "127.0.0.1:8080")` in `main` starts it, with `features = ["server"]` for `uxide`. HTTPS is the work of what stands before it.
 - `?` in a handler turns any error into a plain 500 for the app, and the reason goes to the log. `Refusal::new(404, "…")` is for what the user should read.
 - Never put a check into single handlers: make a step, and take its context in the handler.
 - For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new endpoint.
-- The [guide](https://k18k.github.io/uxide/guide/server.html) has the lines for axum, the limits and the groups, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
+- The [guide](https://k18k.github.io/uxide/guide/server.html) has the limits, the groups and how it fits into axum, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
 
 ## Async code
 

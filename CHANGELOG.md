@@ -17,6 +17,7 @@ New:
 - Layers for the endpoints of a server: steps with a typed context, such as `signed_in`, stand before the handlers. A handler that wants a `Session` does not compile without the step that makes one. `Layer::with` hands every handler the database.
 - Errors with types: the app matches on `Failed::Refused(PostError::TitleTaken)`. An app that does not know an error yet gets its text.
 - Streams: `#[endpoint(STREAM, "/posts/new")]` on the server and `stream_endpoint` in the app. After a lost connection the server sends what was missed.
+- `uxide::server::run_blocking(service, "127.0.0.1:8080")` puts a `Service` on the network, with the feature `server`. Slow or silent connections cannot hold it up, and it ends without cutting off open requests. `uxide new --template server` uses it, in place of axum.
 - `Service` has limits for the size of a request, the time for an answer and the number of open streams, and `merge`, `nest` and `allow_origin`. A panic or an error in a handler goes to the log of the server, and the app hears only that something went wrong.
 - `AnswerOf<add_post>` and `ErrorOf<add_post>` name the types of an endpoint.
 - The guide has a page on [sessions](https://k18k.github.io/uxide/guide/sessions.html) with signing in and out written out, and says [which changes](https://k18k.github.io/uxide/guide/server.html#apps-that-are-not-updated) of a description older apps survive.

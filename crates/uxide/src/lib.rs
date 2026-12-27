@@ -75,6 +75,8 @@ mod reactive;
 mod release;
 mod returns;
 pub mod router;
+#[cfg(all(feature = "server", not(any(target_os = "ios", target_os = "android", target_family = "wasm"))))]
+pub mod server;
 #[cfg(test)]
 mod server_tests;
 pub mod service;

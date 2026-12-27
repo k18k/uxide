@@ -336,9 +336,34 @@ fn Todos() -> impl IntoView {
 - With HTTP/1.1 a browser opens only six connections to a server at once, and each stream is one of them. Let what stands before your server speak HTTP/2.
 - A topic is in the memory of one process. With several, tell each about a new message, for example with `LISTEN` of PostgreSQL. An app that comes to another one starts anew.
 
-## With a web framework
+## On the network
 
-A `Service` knows no web framework. It takes a `Request` and gives a `Response`, so it fits into any. With axum:
+With the feature `server` of `uxide`, one line starts it:
+
+```toml
+[dependencies]
+uxide = { version = "0.4", features = ["server"] } # has no effect in the app
+```
+
+```rust,ignore (needs the feature server, and runs until it is stopped)
+// main.rs
+fn main() -> std::io::Result<()> {
+    uxide::server::run_blocking(my_app::server::service(), "127.0.0.1:8080")
+}
+```
+
+In an `async fn main` with tokio, for example to connect to a database first, write `uxide::server::run(service, "127.0.0.1:8080").await`.
+
+- **Put something before it that speaks HTTPS**, such as Caddy or nginx. The server speaks HTTP/1.1 without encryption. With nginx, streams need `proxy_buffering off;`.
+- A release build of the app sends nothing to an `http://` address in `set_base_url`, only to `https://`: anybody in the same Wi-Fi could read along. For a server in a network of your own there is `http::allow_unencrypted()`.
+- For a web app at another address than the server, `service.allow_origin("https://app.example.com")` answers what browsers ask before a request (CORS).
+- A connection that says nothing for 30 seconds is closed, and a body that is too large is not read to its end.
+- With Ctrl+C, or when the system tells it to end, the server takes no new requests and gives the open ones ten seconds. Streams end at once, and the apps open them again.
+- The feature is built on `hyper` and `tokio`, and on nothing else. Without it, `uxide` has neither.
+
+### In a web framework
+
+A `Service` knows no web framework. It takes a `Request` and gives a `Response`, so it also fits into the one you have. With axum:
 
 ```rust,ignore (needs the crates axum and futures-util)
 use axum::{Router, body::{Body, to_bytes}, extract::State, response::IntoResponse};
@@ -384,10 +409,6 @@ fn router(service: Service) -> Router {
 
 Without streams, `service.answer(request).await` gives the `Response` alone, and `futures-util` is not needed.
 
-For a web app at another address than the server, `service.allow_origin("https://app.example.com")` answers what browsers ask before a request (CORS).
-
-A release build sends nothing to an `http://` address in `set_base_url`, only to `https://`: anybody in the same Wi-Fi could read along. Put something before your server that speaks HTTPS, such as Caddy or nginx. For a server in a network of your own there is `http::allow_unencrypted()`.
-
 ## Testing both together
 
 `answer_from` lets the service answer all waiting requests of the app, without a network. It connects its streams too, and hands over what was sent until then:
@@ -422,11 +443,11 @@ assert_eq!(app.dialogs(), ["Not added: A todo needs a title"]);
 
 ## Where the code goes
 
-The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/main.rs` starts the server with `cargo run`. `uxide new my-app --template server` starts with the same parts. Since 0.2. Crates that only the server needs go under a `target` in `Cargo.toml`, so that they stay out of the app:
+The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/main.rs` starts the server with `cargo run`. `uxide new my-app --template server` starts with the same parts. Since 0.2. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
 
 ```toml
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
-axum = "0.8"
+sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
 ```
 
 In a larger project make three crates of it: the description, the app and the server.

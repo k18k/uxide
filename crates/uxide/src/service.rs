@@ -657,7 +657,7 @@ impl Service {
 
     /// Like [`answer`](Service::answer), also for streams.
     pub fn reply(&self, request: Request) -> impl Future<Output = Reply> + Send + 'static {
-        let origin = request.header_value("Origin").and_then(|origin| self.allowed(origin));
+        let origin = self.allowed(&request);
         let asks = request.method == "OPTIONS" && request.header_value("Access-Control-Request-Method").is_some();
         let work = (!asks).then(|| self.work(request));
         async move {
@@ -666,13 +666,10 @@ impl Service {
                 // A browser asks first whether a page of another address may do this.
                 None => Reply { response: Response::new(204), stream: None },
             };
-            if let Some(origin) = origin {
+            allow(&mut reply.response, origin.as_deref());
+            if origin.is_some() {
                 let headers = &mut reply.response.headers;
                 let mut add = |name: &str, value: &str| headers.push((name.to_string(), value.to_string()));
-                if origin != "*" {
-                    add("Vary", "Origin");
-                }
-                add("Access-Control-Allow-Origin", &origin);
                 if asks {
                     add("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE");
                     // `*` would not include `Authorization`.
@@ -684,7 +681,16 @@ impl Service {
         }
     }
 
-    fn allowed(&self, origin: &str) -> Option<String> {
+    /// An answer to a request that cannot be read.
+    #[cfg(all(feature = "server", not(any(target_os = "ios", target_os = "android", target_family = "wasm"))))]
+    pub(crate) fn refuse(&self, request: &Request, refusal: Refusal) -> Reply {
+        let mut response = refusal.into();
+        allow(&mut response, self.allowed(request).as_deref());
+        Reply { response, stream: None }
+    }
+
+    fn allowed(&self, request: &Request) -> Option<String> {
+        let origin = request.header_value("Origin")?;
         self.origins.iter().find(|own| *own == "*" || own.eq_ignore_ascii_case(origin)).cloned()
     }
 
@@ -743,6 +749,16 @@ impl Service {
             }
         }
     }
+}
+
+/// Tells a browser that this page may read the answer.
+fn allow(response: &mut Response, origin: Option<&str>) {
+    let Some(origin) = origin else { return };
+    let mut add = |name: &str, value: &str| response.headers.push((name.to_string(), value.to_string()));
+    if origin != "*" {
+        add("Vary", "Origin");
+    }
+    add("Access-Control-Allow-Origin", origin);
 }
 
 enum Ended {

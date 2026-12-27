@@ -6,9 +6,9 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-uxide = { path = "../.." }
+# `server` has no effect in the app.
+uxide = { path = "../..", features = ["server"] }
 serde = { version = "1", features = ["derive"] }
 
-# What only the server needs goes here, so that it stays out of the app:
+# What else only the server needs, such as a database, goes here and stays out of the app:
 # [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
-# axum = "0.8"

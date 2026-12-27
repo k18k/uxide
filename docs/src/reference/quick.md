@@ -349,6 +349,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `Layer::new()`, `Layer::with(value)` | `Layer<C>` | Who may call an endpoint: `.step(require_session)`; a step gets a `Next` |
 | `Refusal::new(status, message)` | `Refusal` | What the app is told; `?` makes one of every error |
 | `Topic::new()` | `Topic<T>` | Messages for a `STREAM`: `.send(message)`, `.feed()`, `.feed_of(\|message\| …)`; both give a `Feed` |
+| `uxide::server::run_blocking(service, address)`, `run(…).await` | `io::Result<()>` | Puts a `Service` [on the network](../guide/server.md#on-the-network); feature `server` |
 | `uxide::on_server_error(\|message\| …)` | | The log of the server |
 
 ### Async code and time

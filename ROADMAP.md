@@ -140,7 +140,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Later
 
-- [~] A server in Rust in the same project, sharing types with the app, with layers, typed errors, limits and streams. Putting it on the network takes some lines for a web framework.
+- [x] A server in Rust in the same project, sharing types with the app, with layers, typed errors, limits and streams (`uxide::server`)
 - [ ] A preview app for running a project on a phone
 
 ## Measurements
