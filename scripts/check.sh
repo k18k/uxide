@@ -16,6 +16,10 @@ for target in "${targets[@]}"; do
     step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
+# uxpdf with everything that is off without a feature, and as a module.
+step cargo clippy -p uxpdf --all-targets --all-features --locked -- -D warnings
+step cargo clippy -p uxpdf --no-default-features --target wasm32-unknown-unknown --locked -- -D warnings
+step cargo test -p uxpdf --all-features --locked
 # The playground is a program of its own and not in the workspace.
 step cargo fmt --manifest-path playground/Cargo.toml --check
 step cargo clippy --manifest-path playground/Cargo.toml --all-targets --locked -- -D warnings
@@ -29,7 +33,7 @@ step python3 scripts/docs.py
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"
-step cargo doc -p uxide -p uxide-macros --no-deps --locked
+step cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros --no-deps --locked
 
 # The apps that `uxide new --template` creates.
 step scripts/templates.sh

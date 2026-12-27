@@ -1,0 +1,10 @@
+{
+  "month": "October 2026",
+  "days": [
+    { "name": "1 October, Thursday", "orders": 12, "total": 310.4 },
+    { "name": "2 October, Friday", "orders": 19, "total": 483.75 },
+    { "name": "3 October, Saturday", "orders": 26, "total": 657.1 },
+    { "name": "4 October, Sunday", "orders": 33, "total": 830.45 },
+    { "name": "5 October, Monday", "orders": 17, "total": 1003.8 }
+  ]
+}
