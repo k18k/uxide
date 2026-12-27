@@ -64,6 +64,8 @@ mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;
+#[cfg(test)]
+mod pages;
 mod platform;
 mod prop;
 mod query;
@@ -316,6 +318,7 @@ mod documentation {
         Dates: "docs/src/guide/dates.md",
         Languages: "docs/src/guide/languages.md",
         React: "docs/src/guide/react.md",
+        Differences: "docs/src/guide/differences.md",
         Expo: "docs/src/guide/expo.md",
         Database: "docs/src/guide/database.md",
         Accessibility: "docs/src/guide/accessibility.md",

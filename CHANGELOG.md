@@ -19,6 +19,7 @@ New:
 - `on_next` and `on_previous` on a player show buttons for another title on the lock screen, in the notification and in browsers.
 - Messages from a server: `Notifications::register` gives the token of Apple, Firebase or the browser, `on_token` hears of every later one, `on_message` of messages while the app is in front, and a tap opens the app at the link in the message. `google_services` under `[android]` and `push_key` under `[web]` in `uxide.toml` set it up; the [guide](https://k18k.github.io/uxide/guide/push.html) has the steps and a sender in Rust. Only an app that calls it contains any of it.
 - The documentation has [measurements](https://k18k.github.io/uxide/contributing/measurements.html) of the same app made with Uxide and with Expo, with the scripts to repeat them on your phone, and says where Expo is ahead.
+- The documentation has a page on [what is different from Dioxus, Leptos and React Native](https://k18k.github.io/uxide/guide/differences.html), a [quick reference](https://k18k.github.io/uxide/reference/quick.html) with everything in tables, and a list of all [errors](https://k18k.github.io/uxide/reference/errors.html) with their fixes.
 
 Fixed:
 

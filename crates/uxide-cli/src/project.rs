@@ -989,6 +989,49 @@ id = "com.example.shop.beta"
         assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
     }
 
+    /// The names that serde offers when it meets one it does not know.
+    fn keys(header: &str) -> Vec<String> {
+        let source = format!("{header}\nno_such_key = 1");
+        let error = toml::from_str::<Config>(&source).unwrap_err().to_string();
+        let (_, known) = error.split_once(", expected ").unwrap_or_else(|| panic!("{header}: {error}"));
+        known.split('`').skip(1).step_by(2).map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_quick_reference_has_every_key() {
+        let quick = include_str!("../../../docs/src/reference/quick.md");
+        for header in [
+            "[app]",
+            "[[font]]",
+            "[splash]",
+            "[ios]",
+            "[ios.privacy]",
+            "[[ios.privacy.collected]]",
+            "[[ios.package]]",
+            "[[ios.xcframework]]",
+            "[android]",
+            "[android.signing]",
+            "[web]",
+            "[run]",
+        ] {
+            let (_, part) = quick.split_once(&format!("### {header}\n")).unwrap_or_else(|| panic!("no part {header}"));
+            let part = part.split("\n#").next().unwrap_or_default();
+            let rows = part.lines().filter(|line| line.starts_with("| `")).filter_map(|line| line.split(" | ").next());
+            let mut shown: Vec<_> = rows.flat_map(|names| names.split('`').skip(1).step_by(2)).collect();
+            let keys = keys(header);
+            let mut expected: Vec<_> = keys.iter().map(String::as_str).collect();
+            shown.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(shown, expected, "{header} in quick.md");
+        }
+        for section in keys("") {
+            assert!(
+                quick.contains(&format!("### [{section}")) || quick.contains(&format!("### [[{section}]]")),
+                "{section}"
+            );
+        }
+    }
+
     #[test]
     fn an_error_that_comes_from_another_version_says_so() {
         assert_eq!(super::with_versions("unknown field".into(), env!("CARGO_PKG_VERSION")), "unknown field");
