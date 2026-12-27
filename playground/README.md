@@ -26,9 +26,9 @@ docker build -f playground/Dockerfile -t uxide-playground .
 docker run -d --restart=always -p 8080:8080 --memory 4g --cpus 2 --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges uxide-playground
 ```
 
-One rust-analyzer answers all visitors. It takes 0.8 to 1.6 GB. On a server with 4 GB in all, use `--memory 3g -e PLAYGROUND_BUILDERS=1`: one app is compiled at a time, and the others wait.
+One rust-analyzer answers all visitors. It takes 0.8 to 1.6 GB. On a server with 4 GB in all, or beside other services, use [`compose.yaml`](compose.yaml): one app is compiled at a time, and the container has no way to the internet. The proxy sends the domain to `172.31.77.2:8080`, and has to wait up to 90 seconds for an answer. The workflow *Playground image*, started by hand, builds the image that it names.
 
-Put it behind a proxy that brings HTTPS and compresses (the editor has 5 MB), on **a domain where nothing else runs**, and set `-e BEHIND_PROXY=true` so that the limit counts visitors and not the proxy. Only then: without a proxy anybody could write that header.
+Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**, and set `-e BEHIND_PROXY=true` so that the limit counts visitors and not the proxy. Only then: without a proxy anybody could write that header.
 
 | Variable | Default | |
 |---|---|---|

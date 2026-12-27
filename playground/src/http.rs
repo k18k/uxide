@@ -2,6 +2,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpStream};
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// More than anybody writes in a playground.
@@ -15,6 +16,8 @@ pub struct Request {
     pub body: Vec<u8>,
     /// The address a proxy has seen, the last one in X-Forwarded-For.
     pub forwarded: Option<IpAddr>,
+    /// The browser can unpack gzip.
+    pub gzip: bool,
 }
 
 pub struct Answer {
@@ -96,7 +99,7 @@ fn read(connection: &TcpStream) -> Result<Request, u16> {
     let mut words = line.split_whitespace();
     let (Some(method), Some(target)) = (words.next(), words.next()) else { return Err(400) };
     let path = target.split(['?', '#']).next().unwrap_or("/").to_string();
-    let mut request = Request { method: method.to_string(), path, body: Vec::new(), forwarded: None };
+    let mut request = Request { method: method.to_string(), path, body: Vec::new(), forwarded: None, gzip: false };
     let mut length = 0_usize;
     loop {
         next(&mut line)?;
@@ -105,6 +108,7 @@ fn read(connection: &TcpStream) -> Result<Request, u16> {
         match name.to_ascii_lowercase().as_str() {
             "content-length" => length = value.parse().map_err(|_| 400_u16)?,
             "transfer-encoding" => return Err(411),
+            "accept-encoding" => request.gzip = value.split(',').any(|one| one.trim() == "gzip"),
             "x-forwarded-for" => request.forwarded = value.rsplit(',').next().and_then(|last| last.trim().parse().ok()),
             _ => {}
         }
@@ -117,17 +121,43 @@ fn read(connection: &TcpStream) -> Result<Request, u16> {
     Ok(request)
 }
 
+/// The same, smaller: the editor has 5 MB, and not every proxy compresses. The
+/// standard library has no gzip, but every system has the command.
+fn gzipped(kind: &str, body: &[u8]) -> Option<Vec<u8>> {
+    let packed_already = kind.starts_with("image/png");
+    if packed_already || body.len() < 2_000 {
+        return None;
+    }
+    let mut gzip = Command::new("gzip");
+    let mut gzip = gzip.args(["-c", "-5"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().ok()?;
+    let (mut input, mut output) = (gzip.stdin.take()?, gzip.stdout.take()?);
+    let mut packed = Vec::new();
+    // Both at once: each side waits when nobody empties the other.
+    let read = std::thread::scope(|scope| {
+        scope.spawn(move || input.write_all(body));
+        output.read_to_end(&mut packed)
+    });
+    (gzip.wait().ok()?.success() && read.is_ok()).then_some(packed)
+}
+
 /// Reads one request, answers it and closes the connection.
 pub fn serve(mut connection: TcpStream, answer: impl FnOnce(&Request) -> Answer) {
     let _ = connection.set_read_timeout(Some(Duration::from_secs(10)));
     let _ = connection.set_write_timeout(Some(Duration::from_secs(20)));
-    let answer = match read(&connection) {
-        Ok(request) => answer(&request),
+    let mut gzip = false;
+    let mut answer = match read(&connection) {
+        Ok(request) => {
+            gzip = request.gzip;
+            answer(&request)
+        }
         Err(413) => Answer::text(413, "The code is too long for the playground."),
         Err(status) => Answer::text(status, "This is not a request the playground knows."),
     };
+    let packed = if gzip { gzipped(answer.kind, &answer.body) } else { None };
+    let encoding = if packed.is_some() { "Content-Encoding: gzip\r\n" } else { "" };
+    answer.body = packed.unwrap_or(answer.body);
     let mut head = format!(
-        "HTTP/1.1 {} -\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n",
+        "HTTP/1.1 {} -\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nVary: Accept-Encoding\r\n{encoding}",
         answer.status,
         answer.kind,
         answer.body.len()
@@ -167,6 +197,15 @@ mod tests {
         let answer =
             ask("POST /build?x=1 HTTP/1.1\r\nContent-Length: 4\r\nX-Forwarded-For: 9.9.9.9, 1.2.3.4\r\n\r\ncode");
         assert!(answer.ends_with("POST /build code Some(1.2.3.4)"), "{answer}");
+    }
+
+    #[test]
+    fn a_long_answer_is_packed_and_a_short_one_is_not() {
+        let long = "uxide ".repeat(100_000);
+        let packed = gzipped("text/plain", long.as_bytes()).unwrap();
+        assert!(packed.starts_with(&[0x1f, 0x8b]) && packed.len() < long.len() / 50);
+        assert!(gzipped("text/plain", b"short").is_none());
+        assert!(!ask("GET / HTTP/1.1\r\nAccept-Encoding: br, gzip\r\n\r\n").contains("Content-Encoding"));
     }
 
     #[test]

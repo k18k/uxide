@@ -120,4 +120,16 @@ jobs:
           curl -s --data-binary 'fn main() { oops }' localhost:8080/build | grep 'cannot find value'
           curl -sSf --data-binary 'fn main() { uxide::prelude::signal(1).upd }' localhost:8080/ask/completion/0/41 | grep -o '"label":"update[^"]*"'
           curl -sSf -o /dev/null "localhost:8080$(curl -s localhost:8080 | grep -o '/monaco/[^"]*')/loader.js"
-          docker stats --no-stream playground
+          docker rm -f playground
+      - name: Again as on a small server, without a way to the internet
+        env:
+          PLAYGROUND_IMAGE: playground
+        run: |
+          docker compose -f playground/compose.yaml up -d
+          at=http://172.31.77.2:8080
+          for _ in $(seq 60); do curl -sf $at/health && break; sleep 2; done
+          curl -sSf --data-binary 'fn main() { uxide::prelude::signal(1).upd }' $at/ask/completion/0/41 | grep -o '"label":"update[^"]*"'
+          for example in counter list form drawing; do curl -sSf --data-binary "@playground/examples/$example.rs" $at/build || { docker compose -f playground/compose.yaml logs; exit 1; }; done
+          curl -sSf -H 'Accept-Encoding: gzip' -o /dev/null -w 'editor: %{size_download} bytes\n' "$at$(curl -s $at | grep -o '/monaco/[^"]*')/editor/editor.main.css"
+          ! docker compose -f playground/compose.yaml exec -T playground curl -sS --max-time 5 https://crates.io
+          docker stats --no-stream

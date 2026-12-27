@@ -1,0 +1,37 @@
+# The playground on a server that also does other things, such as a proxy in
+# front of it. For 4 GB of memory in all.
+#
+#     docker compose -f compose.yaml up -d
+#
+# Then let the proxy send a domain of its own to 172.31.77.2:8080, and wait up to
+# 90 seconds for an answer. Only the server itself can reach that address.
+services:
+  playground:
+    image: ${PLAYGROUND_IMAGE:-ghcr.io/k18k/uxide-playground:latest}
+    restart: unless-stopped
+    init: true
+    environment:
+      PLAYGROUND_BUILDERS: "1"
+      # The proxy has to write X-Forwarded-For itself, as Caddy does.
+      BEHIND_PROXY: "true"
+    # It compiles code of strangers: no rights, no internet, and the first to go
+    # when memory runs out.
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2500m
+    memswap_limit: 2500m
+    cpus: 1.5
+    pids_limit: 512
+    oom_score_adj: 1000
+    logging:
+      options: { max-size: 10m, max-file: "2" }
+    networks:
+      alone:
+        ipv4_address: 172.31.77.2
+
+networks:
+  alone:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.77.0/29
