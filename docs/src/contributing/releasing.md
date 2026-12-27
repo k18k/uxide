@@ -57,10 +57,10 @@ If publishing stops halfway, run the failed jobs again: crates that are already 
 
 ## uxpdf
 
-`uxpdf` and `uxpdf-macros` have versions of their own, and no workflow publishes them. Set the version in `crates/uxpdf/Cargo.toml`, add an entry to `crates/uxpdf/CHANGELOG.md`, run the checks and push. If `uxpdf-macros` has changed, give it a new version too, and set it in the dependency of `uxpdf`. Then publish by hand:
+`uxpdf` and `uxpdf-macros` have versions of their own, and the same workflow publishes them. Set the version in `crates/uxpdf/Cargo.toml`, add a dated entry to `crates/uxpdf/CHANGELOG.md`, run the checks and push. If `uxpdf-macros` has changed, give it a new version too, and set it in the dependency of `uxpdf`. Then push a tag that ends in `-uxpdf`, and approve the `release` environment as above:
 
 ```bash
-CARGO_TARGET_DIR="$(mktemp -d)" cargo publish --locked -p uxpdf
+git tag v0.1.1-uxpdf && git push origin v0.1.1-uxpdf
 ```
 
 ## The first release of a crate
