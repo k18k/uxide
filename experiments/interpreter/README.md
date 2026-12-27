@@ -20,6 +20,15 @@ An iPhone: build the project once for the simulator with `run ios` in place of `
 
 Start it from the home screen without the cable for the numbers that count: a debugger makes an app slower.
 
+## What is left after a panic?
+
+`rollback` is an app with three mistakes: a panic in a handler, inside of `update`, and in an effect. `rollback-host` runs it in `wasmi`, on a computer, and compares carrying on with going back to a copy of the memory from before the event.
+
+```bash
+cd experiments/interpreter/rollback && RUSTFLAGS="-C link-arg=--export=__stack_pointer" cargo build --release --target wasm32-wasip1
+cd ../rollback-host && cargo run --release -- ../rollback/target/wasm32-wasip1/release/rollback.wasm
+```
+
 ## What can a package use?
 
 `probe` tries files, clocks, panics and threads; `probe-host` runs it in `wasmi` and shares one folder with it.
