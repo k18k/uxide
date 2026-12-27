@@ -900,6 +900,28 @@ object Bridge {
         else -> null
     }
 
+    private fun ask(method: String, url: URL, headers: String, body: ByteArray?): HttpURLConnection {
+        val connection = url.openConnection() as HttpURLConnection
+        connection.useCaches = false
+        connection.requestMethod = method
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 30_000
+        headers.lineSequence().forEach { line ->
+            val split = line.indexOf(": ")
+            if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
+        }
+        if (method != "GET" && method != "HEAD") {
+            // Without this, Android keeps the body and sends the request again by itself when
+            // the connection breaks, up to four times: also a payment that has gone through.
+            val bytes = body ?: ByteArray(0)
+            connection.instanceFollowRedirects = false
+            connection.doOutput = true
+            connection.setFixedLengthStreamingMode(bytes.size)
+            connection.outputStream.use { it.write(bytes) }
+        }
+        return connection
+    }
+
     @JvmStatic
     fun http(id: Long, method: String, url: String, headers: String, body: ByteArray?) {
         Thread {
@@ -909,18 +931,20 @@ object Bridge {
                     main.post { nativeHttp(id, 200, null, bytes, null) }
                     return@Thread
                 }
-                val connection = URL(url).openConnection() as HttpURLConnection
-                connection.useCaches = false
-                connection.requestMethod = method
-                connection.connectTimeout = 30_000
-                connection.readTimeout = 30_000
-                headers.lineSequence().forEach { line ->
-                    val split = line.indexOf(": ")
-                    if (split > 0) connection.setRequestProperty(line.substring(0, split), line.substring(split + 2))
-                }
-                if (body != null) {
-                    connection.doOutput = true
-                    connection.outputStream.use { it.write(body) }
+                var connection = ask(method, URL(url), headers, body)
+                if (method != "GET" && method != "HEAD") {
+                    // The answer to a change can be somewhere else, for a plain GET.
+                    var steps = 0
+                    while (connection.responseCode in 301..303 && steps++ < 20) {
+                        val from = connection.url
+                        val to = URL(from, connection.getHeaderField("Location") ?: break)
+                        if (to.protocol != from.protocol) break
+                        connection.disconnect()
+                        // Who the user is, is nobody else's business.
+                        val own = if (to.authority == from.authority) headers else headers.lineSequence()
+                            .filterNot { it.startsWith("Authorization:", true) || it.startsWith("Cookie:", true) }.joinToString("\n")
+                        connection = ask("GET", to, own, null)
+                    }
                 }
                 val status = connection.responseCode
                 val bytes = (if (status >= 400) connection.errorStream else connection.inputStream)?.use { it.readBytes() }

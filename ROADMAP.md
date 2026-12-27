@@ -88,7 +88,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Platform APIs
 
-- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, downloads and uploads of large files with progress. No transfers in the background.
+- [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, streams that miss nothing, downloads and uploads of large files with progress. No transfers in the background.
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [~] Keeping the screen on, locking the orientation of a screen, asking for a review. The last one on iOS only: Android's window for it needs a library of Google.
@@ -140,7 +140,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Later
 
-- [x] A server in Rust in the same project, sharing types with the app
+- [x] A server in Rust in the same project, sharing types with the app, with layers, typed errors, limits and streams (`uxide::server`)
 - [ ] A preview app for running a project on a phone
 
 ## Measurements

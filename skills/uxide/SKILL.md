@@ -352,6 +352,85 @@ assert_eq!(app.texts(), ["Bread"]);
 - `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is; `socket_text` and `socket_bytes` for other formats. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
 - `http::set_base_url` applies to every request with a path like `/posts`, and `http::set_header` to every request to that server.
 
+## A server in Rust
+
+One description for both sides. The app calls it as a function; the server answers through a **layer** that says who may call it:
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Post { pub id: u32, pub title: String }
+#[derive(Debug, Serialize, Deserialize)]
+pub enum PostError { TitleTaken }
+
+#[endpoint(GET, "/posts")]
+pub fn posts() -> Vec<Post>;
+#[endpoint(POST, "/posts")]
+pub fn add_post(title: String) -> Result<Post, PostError>; // an error for the app to match on
+#[endpoint(STREAM, "/posts/new")]
+pub fn new_posts() -> Post; // one message after the other
+
+// The server.
+pub struct Session { user: u32, news: Topic<Post> }
+
+async fn require_session(news: Topic<Post>, request: &Request, next: Next<Session>) -> Response {
+    match request.bearer() {
+        Some("token") => next.run(Session { user: 7, news }).await, // look it up in your database
+        _ => Refusal::new(401, "Sign in first").into(),
+    }
+}
+
+fn service(news: Topic<Post>) -> Service {
+    let public = Layer::with(news); // what every handler gets first; `Layer::new()` gives `()`
+    let signed_in = public.step(require_session);
+    Service::new()
+        .on(posts::serve_in(&public, async |_| Ok(vec![Post { id: 1, title: "First".into() }])))
+        .on(add_post::serve_in(&signed_in, async |session, title: String| {
+            if title == "First" {
+                return Ok(Err(PostError::TitleTaken));
+            }
+            let post = Post { id: session.user, title };
+            session.news.send(post.clone());
+            Ok(Ok(post))
+        }))
+        .on(new_posts::serve_in(&public, async |news: Topic<Post>| Ok(news.feed())))
+}
+
+// The app.
+#[component]
+fn Posts() -> impl IntoView {
+    let all = query_endpoint(posts);
+    stream_endpoint(new_posts, |_| invalidate("/posts")).on_start(|| invalidate("/posts"));
+    ux! {
+        View {
+            if let Load::Ready(all) = all.get() { for post in all { Text { text: post.title } } }
+            Button {
+                on_click: async || match add_post("First".into()).await {
+                    Ok(_) => {}
+                    Err(Failed::Refused(PostError::TitleTaken)) => alert("Not added", "This title is taken"),
+                    Err(Failed::Other(message)) => alert("Not added", &message),
+                },
+                "Add"
+            }
+        }
+    }
+}
+
+let app = Headless::mount(Posts);
+app.click("Add");
+app.answer_from(&service(Topic::new())); // both together, without a network
+assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
+```
+
+- `uxide::server::run_blocking(service, "127.0.0.1:8080")` in `main` starts it, with `features = ["server"]` for `uxide`. HTTPS is the work of what stands before it.
+- `?` in a handler turns any error into a plain 500 for the app, and the reason goes to the log. `Refusal::new(404, "…")` is for what the user should read.
+- Never put a check into single handlers: make a step, and take its context in the handler.
+- For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new endpoint.
+- The [guide](https://k18k.github.io/uxide/guide/server.html) has the limits, the groups and how it fits into axum, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
+
 ## Async code
 
 Handlers in `ux!` can be async; elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, `background_job(work, input).on_report(…)` for those with progress or in a browser (`fn work(job: &Job<P>, input: I) -> O`, serde types, gives `None` if stopped), and `answer(|done| pick_photo(done))` for anything with a callback.
@@ -384,10 +463,11 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 ## Device and storage
 
-`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `keep_screen_on(true)` and `lock_orientation(Orientation::Landscape)` (for as long as the component that calls them is shown), `ask_for_review()` (iOS; `false` elsewhere), `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time, ago}` (written for the user's region: use these, not `format!`, for amounts and dates), `#[endpoint(GET, "/todos/{id}")] pub fn todo(id: u32) -> Todo;` with `query_endpoint(move || todo(id))` and `Service` (types shared with a Rust server), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
+`storage::{get, set, remove, get_json, set_json}`, `copy_to_clipboard`, `share`, `open_url`, `haptic`, `keep_screen_on(true)` and `lock_orientation(Orientation::Landscape)` (for as long as the component that calls them is shown), `ask_for_review()` (iOS; `false` elsewhere), `locale`, `language()` (one of `languages` in `uxide.toml`), `format::{number, decimal, percent, currency, compact, date, date_as, time, ago}` (written for the user's region: use these, not `format!`, for amounts and dates), `#[endpoint(GET, "/todos/{id}")] pub fn todo(id: u32) -> Todo;` with `query_endpoint(move || todo(id))` and `Service` (see [A server in Rust](#a-server-in-rust)), `t!("cart.items", count: n)` (texts from `texts/<language>.toml`, plural forms as `items.one`, `items.other`; checked by the compiler), `after(ms, …)`, `every(ms, …)`.
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
+- For a PDF (invoice, receipt, report, ticket) use the crate `uxpdf`: a function with `#[pdf]` and `uxpdf! { … }`, in a file of its own, then `share_file("receipt.pdf", "application/pdf", Receipt(order).bytes()?)`. See the [guide](https://k18k.github.io/uxide/guide/pdf.html).
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`.
 - Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` is serde: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.

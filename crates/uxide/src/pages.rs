@@ -21,7 +21,10 @@ fn sources(folder: &str) -> Vec<(String, String)> {
     while let Some(path) = waiting.pop() {
         if path.is_dir() {
             waiting.extend(std::fs::read_dir(&path).unwrap().map(|entry| entry.unwrap().path()));
-        } else if path.extension().is_some_and(|extension| extension == "rs") && !path.ends_with("pages.rs") {
+        } else if path.extension().is_some_and(|extension| extension == "rs")
+            && !path.ends_with("pages.rs")
+            && !path.ends_with("server_tests.rs")
+        {
             let code = read(&path);
             let code = code.split("#[cfg(test)]\nmod ").next().unwrap_or_default().to_string();
             found.push((path.strip_prefix(root()).unwrap().display().to_string(), code));

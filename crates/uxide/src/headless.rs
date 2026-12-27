@@ -79,6 +79,8 @@ struct State {
     errors: RefCell<Vec<String>>,
     /// Calls of native modules without an answer yet, and all calls ever made.
     native: RefCell<Vec<(u64, NativeCall)>>,
+    /// The streams that a `Service` has opened, by the number of their call.
+    streams: RefCell<HashMap<u64, crate::feeds::Chunks>>,
     native_log: RefCell<Vec<String>>,
     missing_modules: RefCell<Vec<String>>,
 }
@@ -1504,19 +1506,72 @@ impl Headless {
     }
 
     /// Lets a [`Service`](crate::Service) answer every waiting request, and those
-    /// that follow from the answers. Returns how many there were.
+    /// that follow from the answers. Returns how many there were. The streams of
+    /// [`stream_endpoint`](crate::stream_endpoint) get what the server has sent until now.
     pub fn answer_from(&self, service: &crate::Service) -> usize {
         let mut answered = 0;
         // Enough for any app that comes to an end.
         while answered < 1000 {
             let next = self.state.requests.borrow().first().map(|(request, _)| request.clone());
-            let Some(request) = next else { break };
+            let Some(request) = next else {
+                if self.run_streams(service) {
+                    continue;
+                }
+                break;
+            };
             let url = request.url.clone();
             let response = wait_for(service.answer(request));
             self.answer_request(&url, Ok(response));
             answered += 1;
         }
         answered
+    }
+
+    /// Connects streams that wait for it, and hands over what has been sent. Returns
+    /// whether there was anything.
+    fn run_streams(&self, service: &crate::Service) -> bool {
+        let is_stream = |call: &NativeCall| (call.module, call.function) == ("Streams", "open");
+        let open: Vec<_> = {
+            let native = self.state.native.borrow();
+            let open = native.iter().filter(|(_, call)| is_stream(call));
+            open.map(|(id, call)| (*id, argument(call, "url"), argument(call, "headers"), call.reply.clone())).collect()
+        };
+        self.state.streams.borrow_mut().retain(|id, _| open.iter().any(|(own, ..)| own == id));
+        let mut has_told = false;
+        for (id, url, headers, reply) in open {
+            let mut events = Vec::new();
+            if !self.state.streams.borrow().contains_key(&id) {
+                let mut request = Request::get(url.as_str().unwrap_or_default());
+                request.headers = serde_json::from_value(headers).unwrap_or_default();
+                let crate::service::Reply { response, stream } = wait_for(service.reply(request));
+                events.push(crate::streams::as_event(&response, stream.is_some()));
+                if let Some(stream) = stream {
+                    self.state.streams.borrow_mut().insert(id, stream);
+                }
+            }
+            if let Some(stream) = self.state.streams.borrow_mut().get_mut(&id) {
+                let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+                while let std::task::Poll::Ready(part) = stream.poll_next(&mut context) {
+                    let Some(part) = part else {
+                        events.push(serde_json::json!({ "closed": "ended by the server" }));
+                        break;
+                    };
+                    events.push(serde_json::json!({ "text": String::from_utf8_lossy(&part) }));
+                }
+            }
+            for event in events {
+                has_told = true;
+                self.fire(|| reply(&serde_json::json!({ "Ok": event }).to_string()));
+            }
+        }
+        has_told
+    }
+
+    /// Cuts the connection of a stream. The app connects again after a while, see
+    /// [`Headless::advance`], and gets what it has missed from the next
+    /// [`answer_from`](Headless::answer_from).
+    pub fn stream_lose(&self, url: &str) -> bool {
+        self.send_event("Streams", url, |_| serde_json::json!({ "closed": "lost" }))
     }
 
     /// Like [`respond`](Headless::respond), with headers:

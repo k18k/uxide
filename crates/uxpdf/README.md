@@ -5,6 +5,8 @@ PDF documents as components, in Rust: invoices, reports, tickets and letters, fr
 **[Documentation](https://k18k.github.io/uxide/uxpdf/)** · **[Try it in the browser](https://k18k.github.io/uxide/uxpdf/playground/)** ·
 [Templates](https://k18k.github.io/uxide/uxpdf/templates.html)
 
+<img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/src/images/uxpdf-templates.jpg" alt="An invoice, a report with a chart and a résumé, made with uxpdf">
+
 ```rust
 use serde::Deserialize;
 use uxpdf::prelude::*;

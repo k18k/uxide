@@ -11,7 +11,7 @@ use uxide_macros::native_module;
 use crate::bytes::Bytes;
 use crate::context::Context;
 use crate::module::Cancel;
-use crate::platform::{absolute, after, platform};
+use crate::platform::{absolute, after, platform, unencrypted};
 use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
 use crate::window::app_active;
 
@@ -92,6 +92,9 @@ struct Connection {
 impl Connection {
     fn connect(self: &Rc<Self>) {
         self.waiting.set(false);
+        if unencrypted(&self.url.replacen("ws", "http", 1)).is_some() {
+            return;
+        }
         self.attempt.set(self.attempt.get() + 1);
         let weak = Rc::downgrade(self);
         let cancel = Sockets::connect(self.id, self.url.clone()).listen(move |event| {

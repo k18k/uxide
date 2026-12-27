@@ -2,6 +2,33 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## 0.4.0 (2026-12-27)
+
+To change in your app:
+
+- `serve` and `serve_with` of an `endpoint` give a warning, because they do not say who may call it: write `todo::serve_in(&public, async |(), id| …)` with `let public = Layer::new();`. What reads the headers of a request belongs into a [step](https://k18k.github.io/uxide/guide/server.html#the-server).
+- An `endpoint` that is described with `-> Result<Post, PostError>` gives `PostError` to the app as `Failed::Refused`, and its handler returns `Ok(Err(…))`.
+- A release build sends nothing to the server of `http::set_base_url` if its address begins with `http://`, unless the server is on the device itself. For one in a network of your own there is `http::allow_unencrypted()`.
+- A `Refusal` is not an `Error` any more, so that `?` can turn every error into one. Make it with `Refusal::new`.
+- Two handlers for the same address in a `Service` end the server at its start. Only the first one ever answered.
+
+New:
+
+- Layers for the endpoints of a server: steps with a typed context, such as `signed_in`, stand before the handlers. A handler that wants a `Session` does not compile without the step that makes one. `Layer::with` hands every handler the database.
+- Errors with types: the app matches on `Failed::Refused(PostError::TitleTaken)`. An app that does not know an error yet gets its text.
+- Streams: `#[endpoint(STREAM, "/posts/new")]` on the server and `stream_endpoint` in the app. After a lost connection the server sends what was missed.
+- `uxide::server::run_blocking(service, "127.0.0.1:8080")` puts a `Service` on the network, with the feature `server`. Slow or silent connections cannot hold it up, and it ends without cutting off open requests. `uxide new --template server` uses it, in place of axum.
+- `Service` has limits for the size of a request, the time for an answer and the number of open streams, and `merge`, `nest` and `allow_origin`. A panic or an error in a handler goes to the log of the server, and the app hears only that something went wrong.
+- `AnswerOf<add_post>` and `ErrorOf<add_post>` name the types of an endpoint.
+- The guide has a page on [PDF documents](https://k18k.github.io/uxide/guide/pdf.html) in an app and on its server, made with the crate [uxpdf](https://k18k.github.io/uxide/uxpdf/).
+- The guide has a page on [sessions](https://k18k.github.io/uxide/guide/sessions.html) with signing in and out written out, and says [which changes](https://k18k.github.io/uxide/guide/server.html#apps-that-are-not-updated) of a description older apps survive.
+
+Fixed:
+
+- **Android sent a `POST`, `PUT`, `PATCH` or `DELETE` up to four times** when the connection broke before the answer. The system did that by itself, also when the server had done its work. Now each is sent once, and the app gets the error. Update an app that orders or pays something.
+- `query_endpoint` shows the message of the server's `Refusal`. It was "The server answered 404".
+- The server that `uxide new --template server` creates lets a web app send `Authorization`, which browsers refused.
+
 ## 0.3.0 (2026-12-27)
 
 To change in your app (`uxide upgrade` takes the new version):

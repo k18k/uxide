@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/uxide-macros", "crates/uxide-cli", "crates/uxpdf", "crates/uxpdf-macros", "crates/uxpdf/playground", "examples/*"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -26,7 +26,13 @@ include = ["/crates/uxide/src", "/modules/*/*.rs", "/modules/*/module.toml", "/m
 categories = ["gui", "wasm"]
 keywords = ["mobile", "ios", "android", "ui", "framework"]
 
+[features]
+# Puts a `Service` on the network. Only for computers: the dependencies of it do not exist for
+# phones and browsers, also when an app turns it on by mistake.
+server = ["dep:hyper", "dep:tokio"]
+
 [package.metadata.docs.rs]
+features = ["server"]
 # The `ios`, `android` and `web` modules exist only on their platforms.
 targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-ios", "aarch64-linux-android", "wasm32-unknown-unknown"]
 
@@ -37,12 +43,16 @@ crate-type = ["rlib", "dylib"]
 path = "crates/uxide/src/lib.rs"
 
 [dependencies]
-uxide-macros = { path = "crates/uxide-macros", version = "=0.3.0" }
+uxide-macros = { path = "crates/uxide-macros", version = "=0.4.0" }
 serde = "1"
 serde_json = "1"
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
+hyper = { version = "1", features = ["http1", "server"], optional = true }
+tokio = { version = "1", features = ["net", "rt-multi-thread", "signal", "sync", "time"], optional = true }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"

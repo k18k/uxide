@@ -334,6 +334,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `query_with(\|\| key, options, \|\| request)` | `Query<T>` | With a key that follows signals |
 | `query_async(\|\| key, options, async \|\| …)` | `Query<T>` | With async code |
 | `query_endpoint(\|\| call)`, `query_endpoint_with(options, \|\| call)` | `Query<T>` | For an [`endpoint`](../guide/server.md) |
+| `stream_endpoint(\|\| call, \|message: T\| …)` | `Stream` | Listens to an [`endpoint` with `STREAM`](../guide/server.md#streams): `.on_start(\|\| …)`, `is_open()`, `error()`, `reopen()` |
 | `mutation(\|input\| request)` | `Mutation<I>` | A change: `run(input)`, `run_then(input, \|answer: T\| …)`, `pending()`, `error()` |
 | `invalidate("prefix")` | | Loads the keys again that start with it |
 | `query_data(key)`, `set_query_data(key, value)` | `Option<T>` | Reads and changes the cache |
@@ -344,7 +345,12 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `http::set_base_url(url)`, `http::set_header(name, value)` | | For every request to your server |
 | `socket(url, \|message: T\| …)` | `Socket` | A WebSocket with JSON: `send(&value)`, `is_open()` |
 | `socket_text(url, …)`, `socket_bytes(url, …)` | `Socket` | With texts or bytes: `send_text`, `send_bytes` |
-| `Service::new()`, `Refusal::new(status, message)` | | The server's side of an `endpoint` |
+| `Service::new()` | `Service` | The server's side: `.on(todo::serve_in(&layer, async \|context, id\| …))`, `.merge(other)`, `.nest("/v1", other)`, `.allow_origin(…)`, `.answer(request)`, `.reply(request)`, and the [limits](../guide/server.md#limits) |
+| `Layer::new()`, `Layer::with(value)` | `Layer<C>` | Who may call an endpoint: `.step(require_session)`; a step gets a `Next` |
+| `Refusal::new(status, message)` | `Refusal` | What the app is told; `?` makes one of every error |
+| `Topic::new()` | `Topic<T>` | Messages for a `STREAM`: `.send(message)`, `.feed()`, `.feed_of(\|message\| …)`; both give a `Feed` |
+| `uxide::server::run_blocking(service, address)`, `run(…).await` | `io::Result<()>` | Puts a `Service` [on the network](../guide/server.md#on-the-network); feature `server` |
+| `uxide::on_server_error(\|message\| …)` | | The log of the server |
 
 ### Async code and time
 
@@ -438,7 +444,7 @@ A native call starts with `.then(|answer| …)`, `.run()` or `.await`. Where a p
 | `#[component]` | A function that is an element |
 | `#[derive(Route)]` with `#[route("/orders/{id}")]` | Addresses of screens |
 | `#[native_module(ios, android, web)]` | A trait whose functions are written in Swift, Kotlin or JavaScript |
-| `#[endpoint(GET, "/todos/{id}")]` | One description for app and server |
+| `#[endpoint(GET, "/todos/{id}")]` | One description for app and server; `AnswerOf<todo>` and `ErrorOf<todo>` are its types, `Failed<E>` is what a call gives if it has an error of its own |
 | `#[uxide::main]` | The function that calls `uxide::launch(App)` |
 | `#[uxide::tests]` | The module with tests for a `Driver` |
 
