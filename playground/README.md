@@ -26,7 +26,7 @@ docker build -f playground/Dockerfile -t uxide-playground .
 docker run -d --restart=always -p 8080:8080 --memory 4g --cpus 2 --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges uxide-playground
 ```
 
-One rust-analyzer answers all visitors. It takes about 750 MB.
+One rust-analyzer answers all visitors. It takes 0.8 to 1.6 GB. On a server with 4 GB in all, use `--memory 3g -e PLAYGROUND_BUILDERS=1`: one app is compiled at a time, and the others wait.
 
 Put it behind a proxy that brings HTTPS and compresses (the editor has 5 MB), on **a domain where nothing else runs**, and set `-e BEHIND_PROXY=true` so that the limit counts visitors and not the proxy. Only then: without a proxy anybody could write that header.
 
