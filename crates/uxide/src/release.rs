@@ -86,6 +86,22 @@ fn flags() -> Signal<Value> {
     FLAGS.with_borrow_mut(|flags| *flags.get_or_insert_with(|| permanent_signal(Value::Null)))
 }
 
+fn learn(all: Value) {
+    flags().set(all.clone());
+    crate::boundary::tell(|| crate::boundary::News::Flags(all));
+}
+
+/// For the other half of a patchable app: the file, if there is one.
+pub(crate) fn known() -> Option<Value> {
+    FLAGS.with_borrow(|flags| *flags).map(|flags| flags.get_untracked()).filter(|all| !all.is_null())
+}
+
+pub(crate) fn hear(all: Value) {
+    if flags().with_untracked(|known| *known != all) {
+        flags().set(all);
+    }
+}
+
 /// Forgets the switches of the app in another test.
 pub(crate) fn forget() {
     FLAGS.take();
@@ -136,7 +152,7 @@ pub(crate) fn forget() {
 pub fn load_flags(url: impl Into<String>) {
     let (url, all) = (url.into(), flags());
     if let Some(kept) = storage::get(KEPT).and_then(|kept| serde_json::from_str(&kept).ok()) {
-        all.set(kept);
+        learn(kept);
     }
     let last = RefCell::new(None::<f64>);
     effect(move || {
@@ -154,7 +170,7 @@ pub fn load_flags(url: impl Into<String>) {
                 {
                     storage::set(KEPT, &found.to_string());
                     if untrack(|| all.get()) != found {
-                        all.set(found);
+                        learn(found);
                     }
                 }
             });

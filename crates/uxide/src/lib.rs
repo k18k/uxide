@@ -161,23 +161,8 @@ pub mod web_view;
 
 use std::cell::RefCell;
 
-/// What a package and its base need of the inside of Uxide.
 #[doc(hidden)]
-pub mod boundary {
-    pub use crate::header::begin_screen;
-    pub fn languages() -> Vec<String> {
-        crate::language::offered()
-    }
-    pub use crate::platform::platform;
-    use std::rc::Rc;
-    pub fn has_routes_elsewhere(open: Rc<dyn Fn(&str)>) {
-        crate::router::has_routes_elsewhere(open);
-    }
-    pub fn is_at(address: &str) {
-        crate::router::is_at(address);
-    }
-    pub use crate::sheets::close_by_user;
-}
+pub mod boundary;
 
 pub use assets::{asset, read_asset};
 pub use biometrics::Biometrics;

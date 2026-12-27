@@ -109,7 +109,8 @@ fn shape(shape: Shape) -> protocol::Shape {
 
 /// Never runs. It stops compiling when an element gets a property that is not here, which
 /// would otherwise be lost on its way to the base without a word. Whoever adds one here
-/// has to send it too. `Frame` has private fields, so it is not among them.
+/// has to send it too. `Frame` has private fields, so it is not among them. `columns` of a
+/// list are rows by now.
 #[allow(dead_code, clippy::too_many_arguments)]
 fn every_property(
     view::Text {
@@ -447,7 +448,6 @@ fn describe(node: &Node) -> Element {
                     Separators::Inset(points) => Lines::Inset(points),
                 }),
                 row_padding: list.row_padding,
-                columns: maybe(&list.columns, |columns| Scalar::Number(columns as f64)),
                 gap: list.gap,
                 scrolls: scrolls(&list.refresh, &list.scrolling),
                 frame: frame(&list.frame),

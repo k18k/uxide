@@ -18,7 +18,13 @@ pub(crate) fn offered() -> Vec<String> {
 /// Says which languages the app has texts in, the usual one first.
 /// `#[uxide::main]` calls it with `languages` from `uxide.toml`.
 pub fn set_languages(languages: &[&str]) {
-    OFFERED.set(languages.iter().map(|language| language.to_string()).collect());
+    let all: Vec<String> = languages.iter().map(|language| language.to_string()).collect();
+    offer(all.clone());
+    crate::boundary::tell(|| crate::boundary::News::Languages(all));
+}
+
+pub(crate) fn offer(languages: Vec<String>) {
+    OFFERED.set(languages);
 }
 
 /// The language of a code such as `pl-PL`: `pl`.
@@ -208,7 +214,17 @@ const KNOWN: [(&str, [&str; 4]); 26] = [
 /// for others that fit the app better:
 /// `set_words(Words { cancel: "Never mind".into(), ..Words::default() })`.
 pub fn set_words(words: Words) {
+    hear_words(words.clone());
+    crate::boundary::tell(|| crate::boundary::News::Words(crate::boundary::texts(words)));
+}
+
+pub(crate) fn hear_words(words: Words) {
     WORDS.set(Some(words));
+}
+
+/// Those that the app has chosen.
+pub(crate) fn own_words() -> Option<Words> {
+    WORDS.with_borrow(Clone::clone)
 }
 
 pub(crate) fn words() -> Words {

@@ -13,6 +13,7 @@ use std::sync::Once;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::boundary::News;
 use crate::context::Context;
 use crate::module::{Cancel, NativeCall};
 use crate::reactive::{Signal, effect, reset_observer, signal};
@@ -348,6 +349,19 @@ thread_local! {
     static DEFAULTS: RefCell<Defaults> = RefCell::new(Defaults::default());
     static PLATFORM: RefCell<Option<Rc<dyn Platform>>> = const { RefCell::new(None) };
     static LAST_PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// For the other half of a patchable app.
+pub(crate) fn requests() -> News {
+    DEFAULTS.with_borrow(|defaults| News::Requests {
+        base_url: defaults.base_url.clone(),
+        headers: defaults.headers.clone(),
+        may_be_unencrypted: defaults.is_unencrypted_fine,
+    })
+}
+
+pub(crate) fn hear_requests(base_url: String, headers: Vec<(String, String)>, is_unencrypted_fine: bool) {
+    DEFAULTS.set(Defaults { base_url, headers, is_unencrypted_fine });
 }
 
 /// An address with the app's base address in front, unless it is complete.
@@ -701,7 +715,8 @@ pub mod storage {
 
 /// Plain HTTP requests. For data shown in the UI, [`fetch_json`] is easier.
 pub mod http {
-    use super::{DEFAULTS, Request, Response};
+    use super::{DEFAULTS, Request, Response, requests};
+    use crate::boundary::tell;
 
     /// Sets the address that requests with a path like `/posts` are sent to.
     ///
@@ -709,6 +724,7 @@ pub mod http {
     /// request to this server fails, unless the server is on the device itself.
     pub fn set_base_url(url: &str) {
         DEFAULTS.with_borrow_mut(|defaults| defaults.base_url = url.to_string());
+        tell(requests);
     }
 
     /// Lets a release build ask the server of [`set_base_url`] over `http`, for one in a
@@ -716,6 +732,7 @@ pub mod http {
     /// also passwords. The systems have rules of their own on top of this.
     pub fn allow_unencrypted() {
         DEFAULTS.with_borrow_mut(|defaults| defaults.is_unencrypted_fine = true);
+        tell(requests);
     }
 
     /// Sets a header for every request, such as `Authorization` after
@@ -728,6 +745,7 @@ pub mod http {
                 defaults.headers.push((name.to_string(), value.to_string()));
             }
         });
+        tell(requests);
     }
 
     /// Starts a GET request; `done` runs on the main thread with the answer.

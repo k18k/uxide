@@ -18,6 +18,11 @@ fn later(build: BuildScreen) -> u32 {
     id
 }
 
+/// Where the running code belongs to, for what lies over what.
+fn from() -> Option<u32> {
+    uxide::boundary::place().and_then(|place| place.try_into().ok())
+}
+
 fn wait(done: Confirmed) -> u32 {
     let id = fresh();
     state().timers.borrow_mut().insert(id, done);
@@ -40,10 +45,10 @@ fn text(wanted: Wanted) -> Option<String> {
 
 impl Platform for Phone {
     fn push(&self, title: String, build: BuildScreen) {
-        tell(Change::Push { title, builder: later(build), replaces: false });
+        tell(Change::Push { title, builder: later(build), replaces: false, from: from() });
     }
     fn replace(&self, title: String, build: BuildScreen) {
-        tell(Change::Push { title, builder: later(build), replaces: true });
+        tell(Change::Push { title, builder: later(build), replaces: true, from: from() });
     }
     fn pop(&self) {
         deed(Deed::Pop);
@@ -51,8 +56,9 @@ impl Platform for Phone {
     fn pop_to_root(&self) {
         deed(Deed::PopToRoot);
     }
-    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
-        tell(Change::Sheet { id, builder: later(build), over_cover });
+    fn sheet(&self, id: u64, _over_cover: bool, build: BuildScreen) {
+        // The base sees by itself whether the opener is in a cover.
+        tell(Change::Sheet { id, builder: later(build), from: from() });
     }
     fn dismiss_sheet(&self, id: u64) {
         deed(Deed::DismissSheet(id));
@@ -61,7 +67,7 @@ impl Platform for Phone {
         deed(Deed::HoldSheet(id, held));
     }
     fn cover(&self, id: u64, build: BuildScreen) {
-        tell(Change::Cover { id, builder: later(build) });
+        tell(Change::Cover { id, builder: later(build), from: from() });
     }
     fn uncover(&self, id: u64) {
         tell(Change::Uncover(id));

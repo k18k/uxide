@@ -459,6 +459,8 @@ thread_local! {
     static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
     /// The test that is running, for a panic.
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// Whether the app takes touches by now.
+    static IS_READY: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Keeps a request back while a test is running on a device.
@@ -494,6 +496,11 @@ fn tell(message: &Value, done: impl FnOnce(Result<Response, String>) + 'static) 
 
 /// Something that only happens from outside the app: a real touch, a key.
 async fn act(at: &Location<'_>, what: Value) {
+    // Not at the start of the test: `keep_splash_while` can wait for a request, which the
+    // test answers.
+    if !IS_READY.replace(true) {
+        Testing::ready().await;
+    }
     let answer = crate::tasks::answer(|done| tell(&what, done)).await;
     match answer {
         Some(Ok(answer)) if answer.status == 200 => {}
@@ -543,7 +550,6 @@ async fn run(tests: &'static [Test], name: String) {
         let names: Vec<_> = tests.iter().map(|test| test.name).collect();
         return tell(&json!({ "tests": names }), drop);
     };
-    Testing::ready().await;
     RUNNING.set(true);
     let mut work = (test.run)(Driver(Way::Screen));
     // It ends with the app when it fails.

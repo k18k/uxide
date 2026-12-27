@@ -93,6 +93,11 @@ struct Settings {
     buttons: Vec<Handler>,
 }
 
+/// See [`crate::boundary::count_from`].
+pub(crate) fn count_from(first: u32) {
+    NEXT.set(u64::from(first));
+}
+
 thread_local! {
     static NEXT: Cell<u64> = const { Cell::new(1) };
     /// What stops each of them, and what listens to its buttons.

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use protocol::{
-    Argument, Container, Element, Event, Holder, Hue, Lines, Linked, Look, Paint, Scalar, Scrolls, Sides, Value,
+    Argument, Change, Container, Element, Event, Holder, Hue, Lines, Linked, Look, Paint, Scalar, Scrolls, Sides, Value,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -17,7 +17,7 @@ use uxide::view::{
 };
 use uxide::{Fill, Gradient, Point, Segment, Shape, Signal, Size, signal};
 
-use crate::Base;
+use crate::{Base, Place};
 
 const ALIGNS: [Align; 4] = [Align::Start, Align::Center, Align::End, Align::Stretch];
 const JUSTIFIES: [Justify; 4] = [Justify::Start, Justify::Center, Justify::End, Justify::SpaceBetween];
@@ -174,7 +174,10 @@ impl Base {
     fn prop<T: Clone + 'static>(&self, value: &Value, read: fn(&Scalar) -> T) -> Prop<T> {
         let (id, now) = match value {
             Value::Fixed(value) => return Prop::Static(read(value)),
-            Value::Live(id, now) => (*id, signal(now.clone())),
+            Value::Live(id, now) => match self.since(*id) {
+                Some(Change::Set(_, now)) => (*id, signal(now)),
+                _ => (*id, signal(now.clone())),
+            },
         };
         self.keep(|inner| &inner.values, id, now);
         Prop::Dynamic(Rc::new(move || now.with(read)))
@@ -224,6 +227,9 @@ impl Base {
         let handle = scrolls.handle.map(|id| {
             let handle = uxide::scroll_handle();
             self.keep(|inner| &inner.scrolls, id, handle);
+            if let Some(wish) = self.since(id) {
+                self.change(wish);
+            }
             handle
         });
         (refresh, Scrolling { handle, stick_to_end: scrolls.stick_to_end })
@@ -232,6 +238,7 @@ impl Base {
     /// The shapes for the size that the backend asks for. The package knows them, so it
     /// hears of each new size.
     fn canvas(&self, shapes: u32, size: u32, on_hold: Option<u32>, frame: &protocol::Frame) -> Node {
+        // Nothing can be late here: the package draws when it hears of a size.
         let drawn = signal(Scalar::Shapes(Vec::new()));
         self.keep(|inner| &inner.values, shapes, drawn);
         let (base, last) = (self.clone(), Cell::new(Size::default()));
@@ -329,13 +336,22 @@ impl Base {
             Element::Canvas { shapes, size, on_hold, frame } => self.canvas(*shapes, *size, *on_hold, frame),
             Element::Own(name, given) => crate::own::build(self, name, given),
             Element::Place(id, elements) => {
-                let place = signal((0, Rc::new(elements.clone())));
-                self.keep(|inner| &inner.places, *id, place);
+                let place = match self.since(*id) {
+                    Some(Change::Children(_, elements)) => Place::new(elements),
+                    _ => Place::new(elements.clone()),
+                };
+                self.keep(|inner| &inner.places, *id, place.clone());
                 self.children(place)
             }
             Element::Rows(id, rows) => {
-                let order: Signal<Vec<u32>> = signal(rows.iter().map(|(id, _)| *id).collect());
-                let known: HashMap<u32, Element> = rows.iter().cloned().collect();
+                let mut known: HashMap<u32, Element> = rows.iter().cloned().collect();
+                let mut order: Vec<u32> = rows.iter().map(|(id, _)| *id).collect();
+                if let Some(Change::Rows(_, rows)) = self.since(*id) {
+                    order = rows.iter().map(|(id, _)| *id).collect();
+                    known.extend(rows.into_iter().filter_map(|(id, element)| Some((id, element?))));
+                    known.retain(|id, _| order.contains(id));
+                }
+                let order = signal(order);
                 let known = Rc::new(RefCell::new(known));
                 self.keep(|inner| &inner.rows, *id, (order, known.clone()));
                 let base = self.clone();
@@ -365,6 +381,9 @@ impl Base {
         own.focus = input.focus.map(|id| {
             let handle = uxide::focus_handle();
             self.keep(|inner| &inner.focuses, id, handle);
+            if let Some(wish) = self.since(id) {
+                self.change(wish);
+            }
             handle
         });
         let changed = |has_it: bool| -> Run {
@@ -401,7 +420,6 @@ impl Base {
             Lines::Inset(points) => Separators::Inset(*points),
         });
         own.row_padding = list.row_padding;
-        own.columns = self.maybe(&list.columns, |columns| number(columns) as usize);
         own.gap = list.gap;
         (own.refresh, own.scrolling) = self.scrolls(&list.scrolls);
         self.frame(&mut own.frame, &list.frame);

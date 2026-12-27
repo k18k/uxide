@@ -11,6 +11,7 @@ use std::rc::Rc;
 use protocol::{Action, Argument, Around, Change, Deed, Event, Hue, Look, Passed, Reply, Start, Wanted};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use uxide::boundary::News;
 use uxide::view::{Color, IntoView, Native, Node};
 use uxide::{
     AppState, BuildScreen, Confirmed, Header, HttpDone, Mode, Scope, Signal, boundary, effect, on_cleanup, signal,
@@ -248,7 +249,16 @@ fn start() {
         return;
     }
     uxide::set_platform(Rc::new(phone::Phone));
-    boundary::has_routes_elsewhere(Rc::new(|address: &str| tell(Change::Do(Deed::Go(address.into())))));
+    boundary::screens_are(boundary::Elsewhere {
+        open: |address| tell(Change::Do(Deed::Go(address.into()))),
+        is_on_top: |screen| match ask(&Wanted::OnTop(screen as u32)) {
+            Reply::Number(number) => number != 0.0,
+            _ => true,
+        },
+        wants_returns: |screen| tell(Change::Returns(screen as u32)),
+        wants_visits: || tell(Change::Visits),
+    });
+    boundary::on_news(|news| tell(Change::News(news.write())));
     let is_known = Cell::new(false);
     effect(move || {
         let theme = uxide::theme();
@@ -282,9 +292,10 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
     let state = state();
     // No borrow is held while the app's own code runs.
     match event {
-        Event::Start(Start { languages, name, id, version, build, variant }) => {
+        Event::Start(Start { place, news, name, id, version, build, variant }) => {
             uxide::set_app(&name, &id, &version, build, variant.as_deref().unwrap_or_default());
-            uxide::set_languages(&languages.iter().map(String::as_str).collect::<Vec<_>>());
+            boundary::count_from(place.saturating_mul(1 << 20));
+            news.iter().filter_map(|news| News::read(news)).for_each(News::hear);
         }
         Event::Theme(look) => {
             state.look.replace(Some(look.clone()));
@@ -315,7 +326,7 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
                 id,
                 Box::new(move || {
                     boundary::begin_screen();
-                    build(&Props(props))
+                    boundary::in_place(u64::from(id), || build(&Props(props)))
                 }),
             );
         }
@@ -335,6 +346,7 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
             } else {
                 let screen = state.builders.borrow_mut().remove(&builder);
                 if let Some(Builder::Screen(build)) = screen {
+                    boundary::next_is(u64::from(id));
                     show_screen(id, build);
                 }
             }
@@ -388,6 +400,16 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
         }
         Event::SheetClosed(id) => {
             boundary::close_by_user(id);
+        }
+        Event::News(news) => {
+            if let Some(news) = News::read(&news) {
+                news.hear();
+            }
+        }
+        Event::Returned(screen) => boundary::returned(u64::from(screen)),
+        Event::Visited { address, route, title, is_sheet, is_return } => {
+            // As many as the app has routes.
+            boundary::visited(address, route.leak(), title, is_sheet, is_return);
         }
     }
     uxide::tasks::run_ready();

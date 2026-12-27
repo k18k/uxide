@@ -107,7 +107,11 @@ impl Permission {
         (self.ask)(
             true,
             Box::new(move |access| {
+                let is_new = known.get_untracked() != access;
                 known.set(access);
+                if is_new {
+                    crate::boundary::tell(|| crate::boundary::News::Permissions);
+                }
                 context.run(|| done(access == Access::Granted));
             }),
         );

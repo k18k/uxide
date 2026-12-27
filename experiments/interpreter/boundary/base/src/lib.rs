@@ -3,17 +3,19 @@
 
 mod door;
 mod element;
+mod merge;
 mod own;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use protocol::{Action, Around, Change, Deed, Element, Event, Linked, Look, Passed, Scalar, ScrollWish, Start};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+use uxide::boundary::{Here, News};
 use uxide::module::{Cancel, NativeCall};
 use uxide::view::Node;
 use uxide::{
@@ -26,7 +28,30 @@ use element::{color, name};
 pub use own::{Entry, Given, install, package};
 
 /// Elements that can be replaced, with how often that has happened.
-type Place = Signal<(u64, Rc<Vec<Element>>)>;
+#[derive(Clone)]
+struct Place {
+    now: Signal<(u64, Rc<Vec<Element>>)>,
+    /// Which of them the backend has built. It may take its time, such as for a tab that
+    /// nobody has opened.
+    built: Rc<Cell<Option<u64>>>,
+}
+
+impl Place {
+    fn new(elements: Vec<Element>) -> Place {
+        Place { now: signal((0, Rc::new(elements))), built: Rc::default() }
+    }
+
+    fn is_built(&self) -> bool {
+        !self.now.is_alive() || self.built.get() == Some(self.now.with_untracked(|(times, _)| *times))
+    }
+
+    fn put(&self, elements: Vec<Element>) {
+        self.now.update(|(times, old)| {
+            *times += 1;
+            *old = Rc::new(elements);
+        });
+    }
+}
 
 /// The rows of a `for` with a `key`: their order, and what is in each.
 type Rows = (Signal<Vec<u32>>, Rc<RefCell<HashMap<u32, Element>>>);
@@ -41,6 +66,11 @@ struct Root {
     header: Header,
     /// What to build there again with another version of the package.
     component: Option<(String, Vec<Passed>)>,
+    /// What code of the app would find in this place.
+    context: Context,
+    here: Rc<Here>,
+    /// Whether the package wants to hear when the user comes back here.
+    wants_returns: Rc<Cell<bool>>,
 }
 
 /// A signal that both sides have: its value as both know it, and what takes a new one
@@ -67,6 +97,9 @@ struct Inner {
     values: RefCell<HashMap<u32, Signal<Scalar>>>,
     places: RefCell<HashMap<u32, Place>>,
     rows: RefCell<HashMap<u32, Rows>>,
+    /// Changes of what is not built yet, by its number. The elements that wait to be built
+    /// have the values from before.
+    late: RefCell<HashMap<u32, Change>>,
     signals: RefCell<HashMap<u32, Shared>>,
     callbacks: RefCell<HashMap<u32, Callback>>,
     focuses: RefCell<HashMap<u32, Focus>>,
@@ -77,8 +110,6 @@ struct Inner {
     /// Screens over everything, by the number that the package gave them. Each is shown
     /// for as long as its scope lives.
     covers: RefCell<HashMap<u64, Scope>>,
-    /// The context inside of the last one, for the sheets that it opens.
-    in_cover: RefCell<Option<Context>>,
     /// What stands here for the elements that the package names.
     elements: RefCell<HashMap<u64, ElementRef>>,
     /// Screens and sheets of the package, by the place of what is in them.
@@ -86,7 +117,10 @@ struct Inner {
     /// What the package knows of the window and the theme.
     around: RefCell<Around>,
     look: RefCell<Look>,
-    has_started: Cell<bool>,
+    /// Which package this is, once it has started.
+    place: Cell<u32>,
+    /// Tells the package which screens the user sees, if it wants that.
+    visits: RefCell<Option<Scope>>,
     closed: RefCell<Option<String>>,
     errors: RefCell<Vec<String>>,
 }
@@ -98,9 +132,23 @@ pub struct Base(Rc<Inner>);
 const STATES: [AppState; 3] = [AppState::Active, AppState::Covered, AppState::Background];
 const MODES: [Mode; 3] = [Mode::System, Mode::Light, Mode::Dark];
 
-fn start() -> Start {
-    let AppInfo { name, id, version, build, variant } = uxide::app_info();
-    Start { languages: boundary::languages(), name, id, version, build, variant }
+thread_local! {
+    /// The packages that run, to tell them what others have learned.
+    static RUNNING: RefCell<Vec<Weak<Inner>>> = const { RefCell::new(Vec::new()) };
+    static LAST_PLACE: Cell<u32> = const { Cell::new(0) };
+}
+
+/// Tells what somebody has learned to every package, except the one that it comes from.
+fn spread(news: &News, from: u32) {
+    let running: Vec<Base> = RUNNING.with_borrow_mut(|all| {
+        all.retain(|base| base.strong_count() > 0);
+        all.iter().filter_map(Weak::upgrade).map(Base).collect()
+    });
+    for base in running {
+        if base.0.place.get() != from {
+            base.send(Event::News(news.write()));
+        }
+    }
 }
 
 fn around() -> Around {
@@ -120,7 +168,7 @@ fn around() -> Around {
 impl Base {
     /// Checks the package and gets it ready. Nothing of the app runs yet.
     pub fn load(package: &[u8]) -> Result<Base, String> {
-        Ok(Base(Rc::new(Inner {
+        let base = Base(Rc::new(Inner {
             door: RefCell::new(open(package)?),
             waiting: RefCell::default(),
             is_applying: Cell::new(false),
@@ -129,6 +177,7 @@ impl Base {
             values: RefCell::default(),
             places: RefCell::default(),
             rows: RefCell::default(),
+            late: RefCell::default(),
             signals: RefCell::default(),
             callbacks: RefCell::default(),
             focuses: RefCell::default(),
@@ -136,22 +185,50 @@ impl Base {
             calls: RefCell::default(),
             sheets: RefCell::default(),
             covers: RefCell::default(),
-            in_cover: RefCell::default(),
             elements: RefCell::default(),
             opened: RefCell::default(),
             around: RefCell::default(),
             look: RefCell::default(),
-            has_started: Cell::new(false),
+            place: Cell::new(0),
+            visits: RefCell::default(),
             closed: RefCell::default(),
             errors: RefCell::default(),
-        })))
+        }));
+        knows_screens(&base.0);
+        // Before the app calls native code: it could not be told later who was first.
+        boundary::on_news(|news| spread(&news, merge::APP));
+        boundary::merge_calls(|call| merge::call(merge::APP, call));
+        Ok(base)
+    }
+
+    /// Before the first component. The package gets numbers of its own and hears what the app
+    /// knows by now.
+    fn start(&self) {
+        let place = LAST_PLACE.get() + 1;
+        LAST_PLACE.set(place);
+        self.0.place.set(place);
+        let AppInfo { name, id, version, build, variant } = uxide::app_info();
+        let news = boundary::all_news().iter().map(News::write).collect();
+        self.send(Event::Start(Start { place, news, name, id, version, build, variant }));
+        RUNNING.with_borrow_mut(|all| {
+            if !all.iter().any(|base| base.ptr_eq(&Rc::downgrade(&self.0))) {
+                all.push(Rc::downgrade(&self.0));
+            }
+        });
+    }
+
+    /// Takes back what this version wanted of the phone.
+    fn leave(&self) {
+        let watching = self.0.visits.take();
+        drop(watching);
+        merge::leave(self.0.place.get());
     }
 
     /// One component of the package, to stand anywhere among native ones. All that are
     /// mounted share the package's memory, and each has its own state.
     pub fn mount(&self, component: &str, props: Props) -> Node {
-        if !self.0.has_started.replace(true) {
-            self.send(Event::Start(start()));
+        if self.0.place.get() == 0 {
+            self.start();
         }
         let base = self.clone();
         effect(move || {
@@ -204,9 +281,19 @@ impl Base {
 
     /// Asks the package to build something, and shows it for as long as the scope lives.
     fn root(&self, component: Option<(String, Vec<Passed>)>, ask: impl FnOnce(u32) -> Event) -> (u32, Node) {
-        let (id, place) = (self.fresh(), signal((0, Rc::default())));
+        let (id, place) = (self.fresh(), Place::new(Vec::new()));
         let header: Header = signal(Default::default());
-        self.0.roots.borrow_mut().insert(id, Root { place, header, component });
+        let wants_returns = Rc::new(Cell::new(false));
+        let (context, here) = (Context::current(), Rc::new(boundary::here()));
+        let root =
+            Root { place: place.clone(), header, component, context, here, wants_returns: wants_returns.clone() };
+        self.0.roots.borrow_mut().insert(id, root);
+        let base = self.clone();
+        uxide::on_return(move || {
+            if wants_returns.get() {
+                base.send(Event::Returned(id));
+            }
+        });
         let base = self.clone();
         on_cleanup(move || {
             base.0.roots.borrow_mut().remove(&id);
@@ -263,13 +350,16 @@ impl Base {
         // First everything of the old one goes, since the new one counts from 1 again.
         self.show_nothing();
         self.0.waiting.borrow_mut().clear();
+        self.0.late.borrow_mut().clear();
         self.0.calls.borrow_mut().clear();
         self.0.sheets.borrow_mut().clear();
         self.0.elements.borrow_mut().clear();
         self.uncover_all();
         self.0.door.replace(door);
+        knows_screens(&self.0);
         self.0.closed.replace(None);
-        self.send(Event::Start(start()));
+        self.leave();
+        self.start();
         let look = self.0.look.borrow().clone();
         self.send(Event::Theme(look));
         let now = self.0.around.borrow().clone();
@@ -293,18 +383,23 @@ impl Base {
         let roots: Vec<Root> = self.0.roots.borrow().values().cloned().collect();
         for Root { place, header, .. } in roots {
             // One may have stood in another, and be gone with it.
-            if place.is_alive() {
+            if place.now.is_alive() {
                 header.set(Default::default());
-                put(place, Vec::new());
+                place.put(Vec::new());
             }
         }
+    }
+
+    /// What code of the app would find where the package opens something.
+    fn at(&self, from: Option<u32>) -> Context {
+        let known = from.and_then(|id| self.0.roots.borrow().get(&id).map(|root| root.context.clone()));
+        known.unwrap_or_default()
     }
 
     fn uncover_all(&self) {
         // Taken out first, since what ends in them may ask for this list.
         let covers: Vec<Scope> = self.0.covers.borrow_mut().drain().map(|(_, scope)| scope).collect();
         drop(covers);
-        self.0.in_cover.replace(None);
     }
 
     /// The name here for an element that the package names.
@@ -338,6 +433,15 @@ impl Base {
 
     /// Ties a signal to the one of the package with the same number.
     fn link<T: Serialize + DeserializeOwned + Clone + 'static>(&self, id: u32, own: Signal<T>, now: Vec<u8>) {
+        let now = match self.since(id) {
+            Some(Change::Write(_, bytes)) => {
+                if let Ok(value) = protocol::read(&bytes) {
+                    own.set(value);
+                }
+                bytes
+            }
+            _ => now,
+        };
         let last = Rc::new(RefCell::new(now));
         let received = last.clone();
         let receive = move |bytes: &[u8]| {
@@ -418,6 +522,7 @@ impl Base {
                 self.apply();
             }
             Err(message) => {
+                self.leave();
                 // What it wanted to change on the screen never leaves its memory.
                 self.0.closed.replace(Some(message));
                 self.show_nothing();
@@ -426,9 +531,9 @@ impl Base {
     }
 
     fn show(&self, id: u32, elements: Vec<Element>) {
-        let place = self.0.roots.borrow().get(&id).map(|root| root.place);
+        let place = self.0.roots.borrow().get(&id).map(|root| root.place.clone());
         if let Some(place) = place {
-            put(place, elements);
+            place.put(elements);
         }
     }
 
@@ -454,14 +559,16 @@ impl Base {
             Change::Show(id, elements) => self.show(id, elements),
             Change::Set(id, value) => {
                 let own = self.0.values.borrow().get(&id).copied();
-                if let Some(own) = own {
-                    own.set(value);
+                match own {
+                    Some(own) => own.set(value),
+                    None => self.later(id, Change::Set(id, value)),
                 }
             }
             Change::Children(id, elements) => {
-                let place = self.0.places.borrow().get(&id).copied();
-                if let Some(place) = place {
-                    put(place, elements);
+                let place = self.0.places.borrow().get(&id).cloned();
+                match place {
+                    Some(place) => place.put(elements),
+                    None => self.later(id, Change::Children(id, elements)),
                 }
             }
             Change::Rows(id, rows) => {
@@ -472,12 +579,15 @@ impl Base {
                     let new = rows.into_iter().filter_map(|(id, element)| Some((id, element?)));
                     known.borrow_mut().extend(new);
                     order.set(now);
+                } else {
+                    self.later(id, Change::Rows(id, rows));
                 }
             }
             Change::Write(id, bytes) => {
                 let receive = self.0.signals.borrow().get(&id).map(|(_, receive)| receive.clone());
-                if let Some(receive) = receive {
-                    receive(&bytes);
+                match receive {
+                    Some(receive) => receive(&bytes),
+                    None => self.later(id, Change::Write(id, bytes)),
                 }
             }
             Change::Invoke(id, arguments) => {
@@ -488,8 +598,10 @@ impl Base {
             }
             Change::Focus(id, take) => {
                 let focus = self.0.focuses.borrow().get(&id).copied();
-                if let Some(focus) = focus {
-                    if take { focus.take() } else { focus.release() }
+                match focus {
+                    Some(focus) if take => focus.take(),
+                    Some(focus) => focus.release(),
+                    None => self.later(id, Change::Focus(id, take)),
                 }
             }
             Change::Scroll(id, wish) => {
@@ -501,6 +613,8 @@ impl Base {
                         ScrollWish::Offset(points) => scroll.to(points),
                         ScrollWish::Row(row) => scroll.to_row(row as usize),
                     }
+                } else {
+                    self.later(id, Change::Scroll(id, wish));
                 }
             }
             Change::Header(id, title, actions) => {
@@ -509,26 +623,20 @@ impl Base {
                     header.set((title, actions));
                 }
             }
-            Change::Push { title, builder, replaces } => {
+            Change::Push { title, builder, replaces, from } => {
                 let build = move || base.screen(builder, || Opened::Screen);
-                if replaces { uxide::replace(title, build) } else { uxide::push(title, build) }
+                self.at(from).run(|| if replaces { uxide::replace(title, build) } else { uxide::push(title, build) });
             }
-            Change::Cover { id, builder } => {
-                let show = move || {
-                    let content = move || {
-                        base.0.in_cover.replace(Some(Context::current()));
-                        base.screen(builder, || Opened::Cover)
-                    };
-                    uxide::cover(true, content);
-                };
-                let ((), scope) = Scope::run(show);
+            Change::Cover { id, builder, from } => {
+                let content = move || base.screen(builder, || Opened::Cover);
+                let ((), scope) = Scope::run(|| self.at(from).run(|| uxide::cover(true, content)));
                 self.0.covers.borrow_mut().insert(id, scope);
             }
             Change::Uncover(id) => {
                 let gone = self.0.covers.borrow_mut().remove(&id);
                 drop(gone);
             }
-            Change::Sheet { id, builder, over_cover } => {
+            Change::Sheet { id, builder, from } => {
                 let own = Rc::new(Cell::new(None));
                 let (handle, content) = (own.clone(), base.clone());
                 let open = move || {
@@ -536,11 +644,7 @@ impl Base {
                         content.screen(builder, move || handle.get().map_or(Opened::Screen, Opened::Sheet))
                     })
                 };
-                let context = self.0.in_cover.borrow().clone().filter(|_| over_cover);
-                let sheet = match context {
-                    Some(context) => context.run(open),
-                    None => open(),
-                };
+                let sheet = self.at(from).run(open);
                 own.set(Some(sheet));
                 self.0.sheets.borrow_mut().insert(id, sheet);
                 sheet.on_dismiss(move |by| {
@@ -606,7 +710,7 @@ impl Base {
             }
             Change::Call { id, module, swift, kotlin, js, function, arguments, events } => {
                 let arguments = self.with_own_elements(arguments);
-                let cancel = platform.native_call(NativeCall {
+                let call = NativeCall {
                     module: name(module),
                     swift: name(swift),
                     kotlin: name(kotlin),
@@ -615,7 +719,8 @@ impl Base {
                     arguments,
                     events,
                     reply: Rc::new(move |answer| base.send(Event::Answer(id, answer.to_string()))),
-                });
+                };
+                let cancel = merge::call(self.0.place.get(), call);
                 // One answer ends a call by itself.
                 if events {
                     self.0.calls.borrow_mut().insert(id, cancel);
@@ -644,6 +749,33 @@ impl Base {
                 // Known already, so it does not go back.
                 self.0.around.borrow_mut().mode = mode;
                 uxide::set_theme_mode(MODES[usize::from(mode).min(2)]);
+            }
+            Change::News(news) => {
+                if let Some(news) = News::read(&news) {
+                    spread(&news, self.0.place.get());
+                    news.hear();
+                }
+            }
+            Change::Returns(id) => {
+                if let Some(root) = self.0.roots.borrow().get(&id) {
+                    root.wants_returns.set(true);
+                }
+            }
+            Change::Visits => {
+                if self.0.visits.borrow().is_none() {
+                    let ((), scope) = Scope::run(|| {
+                        uxide::on_screen(move |visit| {
+                            base.send(Event::Visited {
+                                address: visit.address().to_string(),
+                                route: visit.route().to_string(),
+                                title: visit.title().to_string(),
+                                is_sheet: visit.is_sheet(),
+                                is_return: visit.is_return(),
+                            });
+                        });
+                    });
+                    self.0.visits.replace(Some(scope));
+                }
             }
             Change::Error(message) => {
                 platform.show_error(&message);
@@ -676,11 +808,41 @@ impl Base {
         value.to_string()
     }
 
+    /// Keeps a change for what the backend has not built yet. If there is nothing like that,
+    /// it is about something that is gone.
+    fn later(&self, id: u32, change: Change) {
+        let is_built = |place: &Place| place.is_built();
+        let is_all_there = self.0.roots.borrow().values().all(|root| is_built(&root.place))
+            && self.0.places.borrow().values().all(is_built);
+        let mut late = self.0.late.borrow_mut();
+        if is_all_there {
+            late.clear();
+            return;
+        }
+        let change = match (late.remove(&id), change) {
+            // Only what is in new rows comes along, so those from before stay.
+            (Some(Change::Rows(_, before)), Change::Rows(id, rows)) => {
+                let mut before: HashMap<u32, Option<Element>> = before.into_iter().collect();
+                let with = |(row, element): (u32, Option<Element>)| (row, element.or_else(|| before.remove(&row)?));
+                Change::Rows(id, rows.into_iter().map(with).collect())
+            }
+            (_, change) => change,
+        };
+        late.insert(id, change);
+    }
+
+    /// What has changed since the package described the thing with this number.
+    fn since(&self, id: u32) -> Option<Change> {
+        self.0.late.borrow_mut().remove(&id)
+    }
+
     fn children(&self, place: Place) -> Node {
         let base = self.clone();
+        let Place { now: place, built } = place;
         Node::switch(
             move || place.with(|(times, _)| *times),
-            move |_| {
+            move |times| {
+                built.set(Some(times));
                 let elements = place.with_untracked(|(_, elements)| elements.clone());
                 elements.iter().map(|element| base.element(element)).collect()
             },
@@ -688,17 +850,20 @@ impl Base {
     }
 }
 
+/// Lets the package ask which of its screens the user sees.
+fn knows_screens(inner: &Rc<Inner>) {
+    let base = Rc::downgrade(inner);
+    inner.door.borrow_mut().is_on_top(move |id| {
+        let Some(base) = base.upgrade() else { return false };
+        let here = base.roots.borrow().get(&id).map(|root| root.here.clone());
+        here.is_some_and(|here| here.is_on_top())
+    });
+}
+
 fn open(package: &[u8]) -> Result<Door, String> {
     let door = Door::open(package)?;
     own::check(&door.shapes)?;
     Ok(door)
-}
-
-fn put(place: Place, elements: Vec<Element>) {
-    place.update(|(times, old)| {
-        *times += 1;
-        *old = Rc::new(elements);
-    });
 }
 
 type Pass = Box<dyn FnOnce(&Base) -> Passed>;

@@ -12,6 +12,7 @@ struct Host {
     reply: Vec<u8>,
     /// What the package has printed, for the message of a panic.
     printed: Vec<u8>,
+    is_on_top: Option<Box<dyn Fn(u32) -> bool>>,
 }
 
 /// The components of a package, and those of the app that it uses, with their properties.
@@ -70,6 +71,10 @@ impl Door {
             memory,
             store,
         })
+    }
+
+    pub fn is_on_top(&mut self, is_on_top: impl Fn(u32) -> bool + 'static) {
+        self.store.data_mut().is_on_top = Some(Box::new(is_on_top));
     }
 
     pub fn memory(&self) -> usize {
@@ -134,6 +139,7 @@ fn answer(wanted: Wanted) -> Reply {
         Wanted::Env(name) => Reply::Text(platform.env(&name)),
         Wanted::Asset(path) => Reply::Text(Some(platform.asset(&path))),
         Wanted::HasModule(name) => Reply::Number(f64::from(platform.has_module(&name))),
+        Wanted::OnTop(_) => Reply::Nothing,
         Wanted::Load(key) => Reply::Text(platform.storage_get(&key)),
         Wanted::Save(key, value) => {
             platform.storage_set(&key, value.as_deref());
@@ -170,7 +176,14 @@ fn linker(engine: &Engine, module: &Module) -> Result<Linker<Host>, String> {
         })?;
         linker.func_wrap("uxide", "ask", |mut caller: Caller<'_, Host>, at: u32, length: u32| {
             let wanted = protocol::read(&bytes(&caller, at, length)?).map_err(Error::new)?;
-            let reply = protocol::write(&answer(wanted));
+            let reply = match wanted {
+                Wanted::OnTop(id) => {
+                    let is_on_top = caller.data().is_on_top.as_ref().is_none_or(|is_on_top| is_on_top(id));
+                    Reply::Number(f64::from(is_on_top))
+                }
+                wanted => answer(wanted),
+            };
+            let reply = protocol::write(&reply);
             let length = reply.len() as u32;
             caller.data_mut().reply = reply;
             Ok::<_, Error>(length)

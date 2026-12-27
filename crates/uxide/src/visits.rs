@@ -23,6 +23,12 @@ pub struct Visit {
 }
 
 impl Visit {
+    /// With what follows a `?`, for the package of a patchable app.
+    #[doc(hidden)]
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
     /// The address without what follows a `?`, like `/orders/7`. Empty for a
     /// screen without an address.
     pub fn path(&self) -> &str {
@@ -191,14 +197,29 @@ fn watch(tabs: &mut Tabs) {
 /// it is the title.
 #[track_caller]
 pub fn on_screen(run: impl Fn(&Visit) + 'static) {
-    HOOKS.set(Some(Hooks { moved: wait, settle: look, tabs: watch }));
+    let elsewhere = crate::boundary::elsewhere();
+    if elsewhere.is_none() {
+        HOOKS.set(Some(Hooks { moved: wait, settle: look, tabs: watch }));
+    }
     let id = NEXT.replace(NEXT.get() + 1);
     let run: Handler = Rc::new(handler_with("on_screen", move |visit: Visit| run(&visit)));
     VISITS.with_borrow_mut(|visits| visits.handlers.push((id, run)));
     on_cleanup(move || {
         let _ = VISITS.try_with(|visits| visits.borrow_mut().handlers.retain(|(own, _)| *own != id));
     });
-    wait();
+    match elsewhere {
+        Some(elsewhere) => (elsewhere.wants_visits)(),
+        None => wait(),
+    }
+}
+
+/// In a package: the user sees another screen of the app.
+pub fn visited(address: String, route: &'static str, title: String, is_sheet: bool, is_return: bool) {
+    let handlers = VISITS.with_borrow(|visits| visits.handlers.clone());
+    let visit = Visit { address, route, title, is_sheet, is_return };
+    for (_, run) in handlers {
+        guard(|| untrack(|| run(visit.clone())));
+    }
 }
 
 #[cfg(test)]

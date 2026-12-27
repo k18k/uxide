@@ -196,7 +196,7 @@ impl<T: 'static> Prepared<T> {
             Ok(value) => guard(|| receive(value)),
             Err(error) => platform().show_error(&format!("{}.{}: {error}", target.module, target.function)),
         };
-        platform().native_call(NativeCall {
+        crate::boundary::native_call(NativeCall {
             module: target.module,
             swift: target.swift,
             kotlin: target.kotlin,

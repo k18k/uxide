@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 pub use shape::shape_of;
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 /// The first number that a package gives out.
 pub const OF_THE_PACKAGE: u32 = 1 << 31;
@@ -210,7 +210,6 @@ pub struct List {
     pub on_move: Option<u32>,
     pub separators: Option<Lines>,
     pub row_padding: Option<f64>,
-    pub columns: Option<Value>,
     pub gap: f64,
     pub scrolls: Scrolls,
     pub frame: Frame,
@@ -348,21 +347,24 @@ pub enum Change {
     Scroll(u32, ScrollWish),
     /// The title bar of the screen in this place.
     Header(u32, String, Vec<Action>),
-    /// A screen on top. The number is for [`Event::Build`].
+    /// A screen on top. The number is for [`Event::Build`], and `from` is the screen or
+    /// the place that opens it.
     Push {
         title: String,
         builder: u32,
         replaces: bool,
+        from: Option<u32>,
     },
     Sheet {
         id: u64,
         builder: u32,
-        over_cover: bool,
+        from: Option<u32>,
     },
     /// A screen over everything, until [`Change::Uncover`].
     Cover {
         id: u64,
         builder: u32,
+        from: Option<u32>,
     },
     Uncover(u64),
     Ask(Question),
@@ -396,6 +398,12 @@ pub enum Change {
     Cancel(u32),
     Theme(Look),
     Mode(u8),
+    /// See [`Event::News`].
+    News(String),
+    /// Asks for [`Event::Returned`] for this screen.
+    Returns(u32),
+    /// Asks for [`Event::Visited`].
+    Visits,
     Error(String),
 }
 
@@ -432,10 +440,13 @@ pub enum Argument {
     Given(Vec<u8>),
 }
 
-/// What the app is, which does not change while it runs.
+/// What a package has to know before anything of it runs.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Start {
-    pub languages: Vec<String>,
+    /// Another one for each package, and for each new version of one.
+    pub place: u32,
+    /// What the app has learned so far, as in [`Event::News`].
+    pub news: Vec<String>,
     pub name: String,
     pub id: String,
     pub version: String,
@@ -489,6 +500,18 @@ pub enum Event {
     Answer(u32, String),
     Response(u32, Result<Response, String>),
     SheetClosed(u64),
+    /// Something that every part of the app has to know, as `uxide::boundary` writes it.
+    News(String),
+    /// The user is back on this screen.
+    Returned(u32),
+    /// The user sees another screen.
+    Visited {
+        address: String,
+        route: String,
+        title: String,
+        is_sheet: bool,
+        is_return: bool,
+    },
 }
 
 /// What the package needs at once, while it runs.
@@ -501,6 +524,8 @@ pub enum Wanted {
     Env(String),
     Asset(String),
     HasModule(String),
+    /// Whether nothing lies over the screen with this number.
+    OnTop(u32),
     Load(String),
     /// Written when this returns, so that it is there also if the app closes right after.
     Save(String, Option<String>),

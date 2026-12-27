@@ -5,8 +5,10 @@ use uxide::prelude::*;
 
 mod drawn;
 mod more;
+mod shared;
 pub use drawn::{Drawn, DrawnApp, Page};
 pub use more::More;
+pub use shared::{Growing, HiddenApp, Orders, SharedApp};
 
 /// A part that comes and goes, with a state of its own.
 #[component]

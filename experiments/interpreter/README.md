@@ -52,17 +52,27 @@ The most important tests run the same code twice, compiled into the test and fro
 - `tests/tour.rs`: the screens of `examples/tour`, unchanged, under native tabs and title bars.
 - `tests/same.rs`: a small app, and in `app/src/more.rs` what the tour does not use.
 - `tests/drawn.rs`: `Canvas`, gradients, `cover`, menus, columns, routes, the theme and the language.
+- `tests/shared.rs`: what one part of the app learns and the others have to know, see below.
 - `tests/parts.rs`: two packages and native components in one app, see below.
 
-Every element and every property crosses. `every_property` in `package/src/describe.rs` stops compiling when an element gets a property that is not sent, because `columns` of a `List` was once lost without a word. It cannot check `Frame`, which has private fields.
+Every element and every property crosses. `every_property` in `package/src/describe.rs` stops compiling when an element gets a property that is not sent. It cannot check `Frame`, which has private fields.
 
 The package draws a `Canvas` for the size that the base tells it. It knows the theme, the language, the address and `app_info` of the app, and `go` opens a route of the native part.
+
+A package has a copy of Uxide with a memory of its own, so what one part of the app learns has to be told to the others. `uxide::boundary::News` does that, in every direction: the address and the headers of `http`, the file of `load_flags`, `invalidate` and `clear_cache`, answers about permissions, and the words and languages. A package that starts later hears what is known by then.
+
+What the phone has only once is put together in `base/src/merge.rs`: who keeps the screen or the splash screen on, how the phone is turned, the shortcuts, and who hears a key. A package that is replaced takes back what it wanted.
+
+The app itself knows what lies over what, so `on_return`, `on_screen` and shortcuts in a package also follow screens that the package has not opened.
+
+The backend may build a view long after the package has described it, such as in a tab that nobody has opened. Changes until then are kept (`Base::later`).
 
 This does not work yet:
 
 - `Native` with a closure in Rust for each platform, written straight into a patchable component. It crosses by its name only, and a phone shows "`StepSlider` has no iOS implementation" in its place. In a component of its own with `#[component(native)]` it works, as the slider of the tour does. `Native` with names of classes in Swift and Kotlin crosses either way.
-- `global_signal`, context and the query cache are not shared with native code. `invalidate` in one does not reach the other.
-- `on_return` and `on_screen` in a package know only the screens that the package has opened itself, and `set_words` there changes nothing outside of it. This is read from the code, not tried.
+- `use_context` in a package finds only what the package has provided, and `global_signal` is one for each part. A signal in a property works.
+- The same query in two parts of an app makes two requests, and `set_query_data` changes only the answer of its own part. `invalidate` reaches all.
+- `on_crash_report` belongs into the native part.
 - A package can only use modules that are in the app already, and that includes menus.
 
 `Tabs`, `Tab`, `Stack` and `routes` stay native on purpose, so that there is one place that knows where the user is. A component can still push screens, open sheets and change the title bar.
@@ -76,10 +86,10 @@ cd experiments/interpreter/boundary/phone && uxide test ios
 python3 compare.py ../target/uxide/phone-test/screenshots/ios
 ```
 
-The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Below the status bar 33 of 35 pictures on iOS and 29 on Android were the same in every pixel. The others:
+The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Below the status bar 36 of 37 pictures on iOS and 34 on Android were the same in every pixel. With the settings of a release build all steps pass, too, and the app from `uxide build android` shows its package in the emulator. In the one for an iPhone the components are still registered (`__init_offsets` has all seven); it was not started, since that needs a phone. The others:
 
-- iOS: a spinner, and the edge of an icon in a title bar by 1 of 255.
-- Android: what moves by itself, which is a spinner, a scroll bar that fades out (four pictures) and the keys of the keyboard.
+- iOS: a menu, by 1 of 255.
+- Android: what moves by itself, which is a spinner and a scroll bar that fades out.
 
 ## Single components in packages
 

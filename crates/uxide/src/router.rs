@@ -359,18 +359,7 @@ struct Trail {
     addresses: Vec<String>,
 }
 
-/// What opens an address, given to it.
-type OpenElsewhere = Rc<dyn Fn(&str)>;
-
-thread_local! {
-    /// In a package the native part of the app has the routes and knows the address.
-    static ELSEWHERE: RefCell<Option<OpenElsewhere>> = const { RefCell::new(None) };
-}
-
-pub(crate) fn has_routes_elsewhere(open: OpenElsewhere) {
-    ELSEWHERE.set(Some(open));
-}
-
+/// In a package the app itself knows the address.
 pub(crate) fn is_at(address: &str) {
     if address_signal().get_untracked() != address {
         address_signal().set(address.to_string());
@@ -419,7 +408,7 @@ fn changed() {
     if let Ok(mut last) = LAST_ADDRESS.lock() {
         last.clone_from(&place.address);
     }
-    if ELSEWHERE.with_borrow(Option::is_none) {
+    if crate::boundary::elsewhere().is_none() {
         is_at(&place.address);
     }
     if !paused {
@@ -518,8 +507,8 @@ pub fn go(route: impl Route) {
 
 /// Opens an address. Returns whether the app has it.
 pub fn open_address(address: &str) -> bool {
-    if let Some(open) = ELSEWHERE.with_borrow(Clone::clone) {
-        open(address);
+    if let Some(elsewhere) = crate::boundary::elsewhere() {
+        (elsewhere.open)(address);
         return true;
     }
     as_one_move(|| {

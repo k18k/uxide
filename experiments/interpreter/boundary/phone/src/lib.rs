@@ -2,6 +2,7 @@
 //! the screens compiled in and with the same screens from a package, and leaves a picture
 //! of each. `compare.py` looks for differences between the pictures.
 
+use app::HiddenApp;
 use uxide::prelude::*;
 
 static APP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/app.wasm"));
@@ -23,6 +24,12 @@ fn App() -> impl IntoView {
             storage::set("user", "ada@example.com");
         }
         return tour_screens::shell().into_view();
+    }
+    if test.contains("shared") {
+        return app::SharedApp().into_view();
+    }
+    if test.contains("hidden") {
+        return ux! { HiddenApp { grows: false } }.into_view();
     }
     if test.contains("drawn") {
         return app::DrawnApp().into_view();
@@ -165,6 +172,70 @@ mod tests {
         app.tap("Reset").await;
         app.see("Not enough").await;
         look(&app, kind, "counter-4").await;
+    }
+
+    async fn compiled_shared(app: Driver) {
+        shared(app, "compiled").await;
+    }
+
+    async fn package_shared(app: Driver) {
+        shared(app, "package").await;
+    }
+
+    const SHOP: &str = "https://shop.example.com";
+
+    async fn orders(app: &Driver, orders: &str) {
+        for who in ["native", "patched"] {
+            app.respond(&format!("{SHOP}/orders/{who}"), Ok((200, &format!("[\"{orders}\"]")))).await;
+        }
+        app.see(&format!("Native: {orders}")).await;
+        app.see(&format!("Patched: {orders}")).await;
+    }
+
+    async fn shared(app: Driver, kind: &str) {
+        if app.headless().is_some() {
+            return;
+        }
+        orders(&app, "Tea").await;
+        look(&app, kind, "shared-1").await;
+        app.tap("Patched reload").await;
+        orders(&app, "Jam").await;
+        app.tap("Native reload").await;
+        orders(&app, "Bread").await;
+        app.tap("Native open").await;
+        app.see("Native details").await;
+        app.back().await;
+        app.see("Returned 1, seen Shared > Native details > Shared again").await;
+        app.tap("Native sheet").await;
+        app.tap("Close").await;
+        app.see_no("Close").await;
+        uxide::sleep(600).await;
+        app.press_key("Ctrl+K").await;
+        app.see("Patched keys: K").await;
+        app.press_key("Ctrl+J").await;
+        app.see("Native returned 2, keys: J").await;
+        look(&app, kind, "shared-2").await;
+    }
+
+    async fn compiled_hidden(app: Driver) {
+        hidden(&app).await;
+    }
+
+    async fn package_hidden(app: Driver) {
+        hidden(&app).await;
+    }
+
+    /// The splash screen waits for the first answer, so there is nothing to see before.
+    async fn hidden(app: &Driver) {
+        if app.headless().is_some() {
+            return;
+        }
+        app.respond(&format!("{SHOP}/orders/patched"), Ok((200, r#"["Tea"]"#))).await;
+        app.tap("Reload").await;
+        app.respond(&format!("{SHOP}/orders/patched"), Ok((200, r#"["Jam"]"#))).await;
+        uxide::sleep(300).await;
+        app.tap("Second").await;
+        app.see("Patched: Jam").await;
     }
 
     async fn compiled_drawn(app: Driver) {
