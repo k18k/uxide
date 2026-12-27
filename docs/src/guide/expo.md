@@ -149,7 +149,7 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
 | purchases, maps, background tasks | nothing yet |
 
-Since the next version: `Lottie`, and messages from a server.
+Since 0.3: `Lottie`, and messages from a server.
 
 Go through your `package.json` before you begin. Write down what has no counterpart, and what it takes: usually a [native module](modules.md) of a hundred lines. Better to know that on the first day.
 

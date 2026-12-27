@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.2.
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.3.
 
 ## Principles
 

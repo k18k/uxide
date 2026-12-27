@@ -173,7 +173,7 @@ Built in: `HOME`, `USER`, `USERS`, `SETTINGS`, `SEARCH`, `PLUS`, `MINUS`, `CHECK
 
 ## Lottie
 
-[Animations from a designer](../guide/media.md#lottie-animations). Since the next version.
+[Animations from a designer](../guide/media.md#lottie-animations). Since 0.3.
 
 | Property | Value | Reactive |
 |---|---|---|

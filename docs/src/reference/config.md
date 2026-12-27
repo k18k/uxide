@@ -147,7 +147,7 @@ A compiled framework in your project. Since 0.1.2.
 | `google_services` | none | The `google-services.json` of your Firebase project, for [messages from a server](../guide/push.md#android) |
 | `manifest` | none | XML for `<application>` in the manifest, such as a `<provider>` or a `<service>` |
 
-Since 0.1.1: `internet`, `manifest`. Since 0.1.2: `id`, `[android.signing]`. Since the next version: `google_services`.
+Since 0.1.1: `internet`, `manifest`. Since 0.1.2: `id`, `[android.signing]`. Since 0.3: `google_services`.
 
 ## [web]
 
@@ -162,7 +162,7 @@ Since 0.1.1: `internet`, `manifest`. Since 0.1.2: `id`, `[android.signing]`. Sin
 | `head` | | Extra HTML for `<head>` |
 | `splash` | | A file with HTML to show [while the app loads](../guide/splash.md#on-the-web), instead of the picture from `[splash]` |
 
-Since 0.2: `splash`. Since the next version: `push_key`.
+Since 0.2: `splash`. Since 0.3: `push_key`.
 
 ## [values]
 

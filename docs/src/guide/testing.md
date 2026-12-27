@@ -76,7 +76,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 
 - Since 0.1.2: `select_tab`, `swipe_away_sheet`, `mount_in`, `answer_from`, `respond_with`, `progress`, `set_time`, `set_state`, `set_env`, `set_text_scale`, `grant`, `deny`, `native_event`, the gestures, and the functions for sockets and a `WebView`.
 - Since 0.2: `choose`, `slide`, `press_key`, `sign_in`, and `click` for anything but a `Button`; before, only `tap` pressed other things.
-- Since the next version: `receive_push`.
+- Since 0.3: `receive_push`.
 
 ## Looking
 

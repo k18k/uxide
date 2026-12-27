@@ -1,6 +1,6 @@
 # Messages from a server
 
-This page shows how a server reaches a user whose app is closed, with a notification that opens the right screen. Since the next version.
+This page shows how a server reaches a user whose app is closed, with a notification that opens the right screen. Since 0.3.
 
 The server sends through the service of each system, which are Apple's, Google's Firebase, and that of each browser. Uxide gives you the token for them and adds no service of its own.
 

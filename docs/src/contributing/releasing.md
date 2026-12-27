@@ -9,7 +9,7 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 ## Prepare
 
 1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`.
-2. In `CHANGELOG.md`, date the entry: `## 0.2.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
+2. In `CHANGELOG.md`, date the entry: `## 0.3.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
    If a name has changed that apps use, add it to `RENAMED` in `crates/uxide-cli/src/upgrade.rs`, with this version: `uxide upgrade` writes the new one into their code.
 3. In the documentation, what is new says "Since the next version". Write the number there, such as `0.3` for 0.3.0, or `0.3.1`:
 
@@ -37,7 +37,7 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 1. Tag the commit and push the tag, with the version you release:
 
    ```bash
-   git tag v0.2.0 && git push origin v0.2.0
+   git tag v0.3.0 && git push origin v0.3.0
    ```
 
 2. The [Release workflow](https://github.com/k18k/uxide/actions/workflows/release.yml) compares the tag, the version and the changelog, runs the tests and builds the packages. Then it waits. Look at the result and approve the `release` environment.

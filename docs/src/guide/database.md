@@ -78,7 +78,7 @@ fn App() -> impl IntoView {
 
 ## An encrypted database
 
-The files of an app are encrypted by the phone as long as it is locked, and other apps cannot read them. That is enough for most apps. For records that nobody may read even with a copy of the files, such as those of patients, encrypt the whole database. Since the next version.
+The files of an app are encrypted by the phone as long as it is locked, and other apps cannot read them. That is enough for most apps. For records that nobody may read even with a copy of the files, such as those of patients, encrypt the whole database. Since 0.3.
 
 ```rust
 use uxide::prelude::*;

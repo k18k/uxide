@@ -30,7 +30,7 @@ Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts
 
 ### Picture in picture
 
-With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there. Android has this too. Since the next version.
+With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there. Android has this too. Since 0.3.
 
 - Making the window large again brings the user back to your app, where the film goes on. So does a tap on the sign on Android.
 - Closing the window stops the film.
@@ -100,7 +100,7 @@ UIBackgroundModes = ["audio"]
 
 On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There is no picture yet.
 
-`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function. Since the next version.
+`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function. Since 0.3.
 
 ```rust
 use uxide::prelude::*;
@@ -180,7 +180,7 @@ Phones write M4A, browsers WebM or MP4: look at `memo.mime`. A recording that no
 
 ## Scanning codes
 
-`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode. Since the next version also on Android. It has not been tried with the camera of a phone yet.
+`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode. Since 0.3 also on Android. It has not been tried with the camera of a phone yet.
 
 ```rust
 use uxide::prelude::*;
@@ -204,7 +204,7 @@ NSCameraUsageDescription = "Reads the code on your ticket."
 - **iOS** and **Android** read all the usual kinds, at any angle: `qr`, `ean13`, `ean8`, `code128`, `code39`, `code93`, `itf`, `upce`, `codabar`, `datamatrix`, `pdf417` and `aztec`.
 - **Browsers:** those based on Chromium do on Android and on a Mac. Others answer with a reason.
 
-`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind. Since the next version.
+`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind. Since 0.3.
 
 The scanner asks for the camera itself. On Android the permission is added by itself too; to ask earlier, or to see what the user has answered, there is [`Permission::Camera`](permissions.md).
 
@@ -214,7 +214,7 @@ Always leave a way to type the code.
 
 ## Lottie animations
 
-Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since the next version. It has not been tried on a phone yet.
+Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since 0.3. It has not been tried on a phone yet.
 
 ```rust
 use uxide::prelude::*;

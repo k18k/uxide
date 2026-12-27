@@ -88,7 +88,7 @@ assert_eq!(app.texts(), ["Fixed: 10", "Total: 20"]);
 | `{expression}` | Any view made elsewhere |
 | `if`, `if let`, `match`, `for` | [Parts that come and go](conditions.md) |
 
-Text works like `format!`: `"{price:.2}"` formats a number, and `{{` writes a brace. A constant can stand there too, `"{count} of {MOST}"`. Since the next version.
+Text works like `format!`: `"{price:.2}"` formats a number, and `{{` writes a brace. A constant can stand there too, `"{count} of {MOST}"`. Since 0.3.
 
 If you know Leptos, `ux!` is the counterpart of `view!`.
 
