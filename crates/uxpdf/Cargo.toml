@@ -1,6 +1,6 @@
 [package]
 name = "uxpdf"
-version = "0.1.0"
+version = "0.1.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ description = "PDF documents as components: invoices, reports and tickets from J
 readme = "README.md"
 categories = ["text-processing", "command-line-utilities", "wasm"]
 keywords = ["pdf", "report", "invoice", "document", "wasm"]
-include = ["/src", "/fonts", "/templates", "/docs/src", "/README.md", "/LICENSE-*"]
+include = ["/src", "/fonts", "/templates", "/docs/src", "/README.md", "/CHANGELOG.md", "/LICENSE-*"]
 
 [package.metadata.docs.rs]
 all-features = true
