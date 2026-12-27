@@ -46,7 +46,7 @@ Android and the web. Read https://k18k.github.io/uxide/llms-full.txt first.
 It is not Dioxus, Leptos or React Native: when they differ, the page is right.
 - A component runs once. Only closures, memo and texts like "{count}" follow a signal.
 - Use only elements and properties that the quick reference lists.
-- There is no CSS, no HTML element, no tokio and no reqwest.
+- There is no CSS and there are no HTML elements. tokio and reqwest are not needed.
 - Write a test with Headless for each screen, and run cargo test.
 My app is for: ios, android, web
 My version of uxide: see Cargo.toml
