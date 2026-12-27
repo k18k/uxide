@@ -1,11 +1,17 @@
 //! What crosses the boundary between a package and its base, in both directions.
 //! Everything is data: no view, no closure and no pointer into the other side.
+//!
+//! A number that the package gives out has its highest bit set, and one of the base has
+//! not, so that both can stand in the same lists.
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
+
+/// The first number that a package gives out.
+pub const OF_THE_PACKAGE: u32 = 1 << 31;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Hue {
@@ -37,72 +43,273 @@ pub enum Value {
     Live(u32, Scalar),
 }
 
+/// A signal that both sides have: its number, and what it is now.
+pub type Linked<T> = Option<(u32, T)>;
+
 /// What every element has.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Frame {
     pub grow: f64,
-    pub width: Option<Value>,
-    pub height: Option<Value>,
-    pub opacity: Option<Value>,
+    /// width, height, min_width, max_width, opacity, offset_x, offset_y, scale, rotate,
+    /// flip, spin, pulse
+    pub numbers: [Option<Value>; 12],
     pub label: Option<Value>,
+    pub selected: Option<Value>,
+    pub animate: Option<f64>,
+    pub appear: Option<u8>,
+    pub disappear: Option<u8>,
+}
+
+/// all, then x, y, top, bottom, start, end
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Sides(pub f64, pub [Option<f64>; 6]);
+
+/// What makes something that scrolls load again, and whether it does.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Scrolls {
+    pub refresh: Option<u32>,
+    pub refreshing: Option<Value>,
+    /// The number in [`Change::Scroll`].
+    pub handle: Option<u32>,
+    pub stick_to_end: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum Holder {
+    View,
+    Row,
+    ScrollView,
+    Layers,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Container {
-    pub is_row: bool,
-    pub padding: f64,
-    /// x, y, top, bottom, start, end
-    pub sides: [Option<f64>; 6],
+    pub holder: Holder,
+    pub padding: Sides,
     pub gap: f64,
     pub corner_radius: f64,
+    pub corner_radius_top: Option<f64>,
+    pub corner_radius_bottom: Option<f64>,
     pub border: f64,
+    pub borders: Sides,
+    pub border_color: Option<Value>,
+    pub shadow: f64,
+    pub wrap: bool,
+    pub animate_layout: Option<f64>,
     pub background: Option<Value>,
     pub align: u8,
     pub justify: u8,
     pub on_click: Option<u32>,
+    pub on_long_press: Option<u32>,
+    pub on_drag: Option<u32>,
+    pub on_pinch: Option<u32>,
     pub disabled: Option<Value>,
+    pub scrolls: Scrolls,
     pub children: Vec<Element>,
+    pub frame: Frame,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Text {
+    pub content: Value,
+    pub font_size: Option<f64>,
+    pub weight: u8,
+    pub line_height: Option<f64>,
+    pub font: Option<String>,
+    pub color: Option<Value>,
+    pub align: u8,
+    pub max_lines: u32,
+    pub max_scale: Option<f64>,
+    pub selectable: bool,
+    pub frame: Frame,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Input {
+    pub value: Linked<String>,
+    pub placeholder: String,
+    pub secure: bool,
+    pub keyboard: u8,
+    pub content: Option<u8>,
+    pub multiline: bool,
+    pub autofocus: bool,
+    pub plain: bool,
+    pub bare: bool,
+    pub font_size: Option<f64>,
+    pub weight: u8,
+    pub on_submit: Option<u32>,
+    /// The number in [`Change::Focus`].
+    pub focus: Option<u32>,
+    pub focus_changed: u32,
+    pub return_key: Option<u8>,
+    pub frame: Frame,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Lines {
+    None,
+    Usual,
+    Inset(f64),
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct List {
+    pub count: Value,
+    /// What builds a row, for [`Event::Build`].
+    pub row: Option<u32>,
+    pub on_select: Option<u32>,
+    pub on_swipe: Option<(String, u32)>,
+    pub on_move: Option<u32>,
+    pub separators: Option<Lines>,
+    pub row_padding: Option<f64>,
+    pub gap: f64,
+    pub scrolls: Scrolls,
+    pub frame: Frame,
+}
+
+/// An element written in the language of the platform, by its names there.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Native {
+    pub name: String,
+    pub swift: Option<String>,
+    pub kotlin: Option<String>,
+    pub js: Option<String>,
+    pub value: Linked<f64>,
+    pub data: Option<Value>,
+    pub on_event: Option<u32>,
     pub frame: Frame,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Element {
     Container(Box<Container>),
-    Text {
-        content: Value,
-        font_size: Option<f64>,
-        weight: u8,
-        color: Option<Value>,
-        align: u8,
-        max_lines: u32,
-        frame: Frame,
-    },
+    Text(Box<Text>),
     Button {
         label: Value,
         on_click: Option<u32>,
         disabled: Value,
         frame: Frame,
     },
+    Input(Box<Input>),
+    Image {
+        source: Value,
+        corner_radius: f64,
+        placeholder: Option<Scalar>,
+        headers: Vec<(String, String)>,
+        alt: String,
+        on_load: Option<u32>,
+        on_error: Option<u32>,
+        frame: Frame,
+    },
+    Switch(Linked<bool>, Frame),
+    Spinner(Frame),
+    Icon {
+        path: String,
+        size: f64,
+        stroke: f64,
+        color: Option<Value>,
+        frame: Frame,
+    },
+    List(Box<List>),
+    Native(Box<Native>),
     /// Children that come and go. Its number stands in [`Change::Children`].
     Place(u32, Vec<Element>),
+    /// The rows of a `for` with a `key`, by their numbers, for [`Change::Rows`].
+    Rows(u32, Vec<(u32, Element)>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum ScrollWish {
+    Start,
+    End,
+    Offset(f64),
+    Row(u64),
+}
+
+/// A button in a title bar.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Action {
+    pub icon: Option<String>,
+    pub label: String,
+    pub leading: bool,
+    pub destructive: bool,
+    pub on_click: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Question {
+    pub title: String,
+    pub message: String,
+    pub action: Option<String>,
+    pub cancel: Option<String>,
+    pub destructive: bool,
+    /// What answers [`Event::Done`] if the user agrees. Without it there is one button.
+    pub agreed: Option<u32>,
+}
+
+/// A color of the theme: light, dark, and how much there is of both.
+pub type Tint = (Hue, u32, u32, f64, f64);
+
+/// What the system does and answers nothing about.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Deed {
+    Pop,
+    PopToRoot,
+    HoldSheet(u64, bool),
+    DismissSheet(u64),
+    Share(String),
+    OpenUrl(String),
+    Copy(String),
+    Haptic,
+    HideKeyboard,
+    ForgetPictures,
+    OpenSettings,
 }
 
 /// From the package to the base, in the order in which it happened. They wait until
 /// the package has returned, so that nothing calls into it while it runs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Change {
-    /// What a component shows that the base has mounted.
+    /// What stands in a place that the base has asked for.
     Show(u32, Vec<Element>),
-    /// A signal of the base has a new value.
+    /// A signal that both sides have has a new value.
     Write(u32, Vec<u8>),
     /// Calls a closure of the base.
     Invoke(u32),
     Set(u32, Scalar),
     Children(u32, Vec<Element>),
+    /// All rows in their order, and what is in the new ones.
+    Rows(u32, Vec<(u32, Option<Element>)>),
+    Focus(u32, bool),
+    Scroll(u32, ScrollWish),
+    /// The title bar of the screen in this place.
+    Header(u32, String, Vec<Action>),
+    /// A screen on top. The number is for [`Event::Build`].
+    Push {
+        title: String,
+        builder: u32,
+        replaces: bool,
+    },
+    Sheet {
+        id: u64,
+        builder: u32,
+    },
+    Ask(Question),
+    Do(Deed),
     /// Answers with [`Event::Done`].
     Timer {
         id: u32,
         milliseconds: u32,
+    },
+    /// Answers with [`Event::Frame`].
+    Frame(u32),
+    /// Answers with [`Event::Response`].
+    Http {
+        id: u32,
+        method: String,
+        url: String,
+        headers: Vec<(String, String)>,
+        body: Option<Vec<u8>>,
     },
     /// Answers with [`Event::Answer`]. The arguments are a JSON object.
     Call {
@@ -113,7 +320,11 @@ pub enum Change {
         js: String,
         function: String,
         arguments: String,
+        events: bool,
     },
+    Cancel(u32),
+    Theme(Vec<Tint>, Option<String>),
+    Mode(u8),
     Error(String),
 }
 
@@ -126,28 +337,72 @@ pub enum Passed {
     Callback(u32),
 }
 
+/// What an event says.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Argument {
+    Nothing,
+    Flag(bool),
+    Index(u64),
+    Move(u64, u64),
+    Drag { x: f64, y: f64, done: bool },
+    Pinch { scale: f64, done: bool },
+    Text(String),
+}
+
+/// What every part of an app can read.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct Around {
+    pub width: f64,
+    pub height: f64,
+    pub text_scale: f64,
+    pub state: u8,
+    pub is_keyboard_visible: bool,
+    pub mode: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Response {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: Vec<u8>,
+}
+
 /// From the base to the package.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Event {
+    Around(Around),
+    /// Builds a component. It answers with [`Change::Show`] at once.
     Mount {
         id: u32,
         component: String,
         props: Vec<Passed>,
     },
+    /// Builds a screen, or a row of a list with the signal for its index.
+    Build {
+        id: u32,
+        builder: u32,
+        row: Linked<u64>,
+    },
     Unmount(u32),
-    /// A signal that a component was given has a new value.
     Write(u32, Vec<u8>),
-    Click(u32),
+    Call(u32, Argument),
     Done(u32),
+    Frame(u32, f64),
     Answer(u32, String),
+    Response(u32, Result<Response, String>),
+    SheetClosed(u64),
 }
 
 /// What the package needs at once, while it runs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub enum Question {
+pub enum Wanted {
     Now,
     Timestamp,
     Locale,
+    LocalTime(Option<f64>),
+    Env(String),
+    Asset(String),
+    HasModule(String),
     Load(String),
     /// Written when this returns, so that it is there also if the app closes right after.
     Save(String, Option<String>),

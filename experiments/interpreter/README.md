@@ -40,16 +40,26 @@ cd ../probe-host && mkdir -p data && cargo run --release -- ../probe/target/wasm
 
 ## An app as a package
 
-`boundary` is the first piece of the real thing (steps 3 and 4 of the plan). `package` takes an app apart into data, `base` runs it in `wasmi` and builds real elements from that data, and `protocol` is what crosses between them. The backend under the base is `Headless`, unchanged; Uxide itself was not changed either.
+`boundary` is the first piece of the real thing (steps 3 and 4 of the plan). `package` takes an app apart into data, `base` runs it in `wasmi` and builds real elements from that data, and `protocol` is what crosses between them. The backend under the base is `Headless`, unchanged. Uxide itself has only got a hidden module, `uxide::boundary`, with what the two halves need of its inside.
 
 ```bash
 rustup target add wasm32-wasip1
 cd experiments/interpreter/boundary && cargo test -p base
 ```
 
-The most important test runs `app` twice, compiled into the test and as a package, and compares after each of 14 steps: texts, buttons, calls of modules, what is stored, and how often each text was written and each `if` and `for` was built.
+The most important tests run the same code twice, compiled into the test and from a package, and compare after each step what a person or the phone can notice: texts, buttons, pictures, lists, screens, sheets, dialogs, requests, calls of modules, the focus, and how often each text was written.
 
-It knows `View`, `Row`, `Text`, `Button`, `if`, `match`, `for` without a `key`, calls of modules with one answer, storage and timers. Everything else ends the package with a message that names it, so nothing is left out in silence.
+- `tests/tour.rs`: the screens of `examples/tour`, unchanged, under native tabs and title bars.
+- `tests/same.rs`: a small app, and in `app/src/more.rs` what the tour does not use.
+- `tests/parts.rs`: two packages in one native app, see below.
+
+What a component cannot do yet ends the package with a message that names it: `Canvas`, a `Gradient`, `cover`, and an `element_ref` given to a module. Three things do not work and say nothing:
+
+- `Native` with a closure in Rust for each platform, as the slider of the tour has it. It crosses by its name only, so a phone would show nothing. `Native` with names of classes in Swift and Kotlin crosses.
+- A menu on an element.
+- `global_signal`, context and the query cache are not shared with native code.
+
+`Tabs`, `Tab`, `Stack` and `routes` stay native on purpose, so that there is one place that knows where the user is. A component can still push screens, open sheets and change the title bar.
 
 ## Single components in packages
 

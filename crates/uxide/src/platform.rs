@@ -384,7 +384,9 @@ pub(crate) fn try_platform() -> Option<Rc<dyn Platform>> {
     PLATFORM.try_with(|platform| platform.try_borrow().ok()?.clone()).ok()?
 }
 
-pub(crate) fn platform() -> Rc<dyn Platform> {
+/// The backend that runs the app. For the base of a package.
+#[doc(hidden)]
+pub fn platform() -> Rc<dyn Platform> {
     PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }
 
@@ -600,6 +602,13 @@ impl Dialog {
     pub fn destructive(mut self) -> Self {
         self.destructive = true;
         self
+    }
+
+    /// The title, the message, the two buttons and whether it destroys something. For
+    /// the package's half of the boundary.
+    #[doc(hidden)]
+    pub fn parts(&self) -> (&str, &str, Option<&str>, Option<&str>, bool) {
+        (&self.title, &self.message, self.action.as_deref(), self.cancel.as_deref(), self.destructive)
     }
 
     /// Shows the dialog with one button, to say something.

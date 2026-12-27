@@ -152,6 +152,14 @@ pub mod web_view;
 
 use std::cell::RefCell;
 
+/// What a package and its base need of the inside of Uxide.
+#[doc(hidden)]
+pub mod boundary {
+    pub use crate::header::begin_screen;
+    pub use crate::platform::platform;
+    pub use crate::sheets::close_by_user;
+}
+
 pub use assets::{asset, read_asset};
 pub use biometrics::Biometrics;
 pub use bytes::Bytes;

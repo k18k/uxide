@@ -3,7 +3,10 @@
 use uxide::on_cleanup;
 use uxide::prelude::*;
 
-package::patchable!("App" => |_| App().into_view());
+mod more;
+pub use more::More;
+
+package::patchable!("App" => |_| App().into_view(), "More" => |_| More().into_view());
 
 /// A part that comes and goes, with a state of its own.
 #[component]

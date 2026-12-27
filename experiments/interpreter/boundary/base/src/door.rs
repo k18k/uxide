@@ -2,7 +2,7 @@
 
 use std::fmt::Display;
 
-use protocol::{Change, Event, Question, Reply};
+use protocol::{Change, Event, Reply, Wanted};
 use wasmi::{Caller, Config, Engine, Error, ExternType, Instance, Linker, Memory, Module, Store, TypedFunc, Val};
 
 #[derive(Default)]
@@ -96,17 +96,19 @@ fn put(caller: &mut Caller<'_, Host>, at: u32, bytes: &[u8]) -> Result<(), Error
     memory.write(caller, at as usize, bytes).map_err(|error| Error::new(text(error)))
 }
 
-fn answer(question: Question) -> Reply {
-    match question {
-        Question::Now => Reply::Number(uxide::now()),
-        Question::Timestamp => Reply::Number(uxide::timestamp()),
-        Question::Locale => Reply::Text(Some(uxide::locale())),
-        Question::Load(key) => Reply::Text(uxide::storage::get(&key)),
-        Question::Save(key, value) => {
-            match value {
-                Some(value) => uxide::storage::set(&key, &value),
-                None => uxide::storage::remove(&key),
-            }
+fn answer(wanted: Wanted) -> Reply {
+    let platform = uxide::boundary::platform();
+    match wanted {
+        Wanted::Now => Reply::Number(platform.now()),
+        Wanted::Timestamp => Reply::Number(platform.timestamp()),
+        Wanted::Locale => Reply::Text(Some(platform.locale())),
+        Wanted::LocalTime(at) => Reply::Text(Some(platform.local_time(at))),
+        Wanted::Env(name) => Reply::Text(platform.env(&name)),
+        Wanted::Asset(path) => Reply::Text(Some(platform.asset(&path))),
+        Wanted::HasModule(name) => Reply::Number(f64::from(platform.has_module(&name))),
+        Wanted::Load(key) => Reply::Text(platform.storage_get(&key)),
+        Wanted::Save(key, value) => {
+            platform.storage_set(&key, value.as_deref());
             Reply::Nothing
         }
     }
@@ -139,8 +141,8 @@ fn linker(engine: &Engine, module: &Module) -> Result<Linker<Host>, String> {
             Ok::<_, Error>(())
         })?;
         linker.func_wrap("uxide", "ask", |mut caller: Caller<'_, Host>, at: u32, length: u32| {
-            let question = protocol::read(&bytes(&caller, at, length)?).map_err(Error::new)?;
-            let reply = protocol::write(&answer(question));
+            let wanted = protocol::read(&bytes(&caller, at, length)?).map_err(Error::new)?;
+            let reply = protocol::write(&answer(wanted));
             let length = reply.len() as u32;
             caller.data_mut().reply = reply;
             Ok::<_, Error>(length)
