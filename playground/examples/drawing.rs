@@ -29,13 +29,26 @@ fn App() -> impl IntoView {
                             .iter()
                             .enumerate()
                             .map(|(day, sold)| {
-                                let bar = Shape::bar(day as f64 * step + 4.0, size.height - sold, step - 8.0, *sold);
-                                bar.corner_radius(6).opacity(if chosen.get().is_none_or(|it| it == day) { 1.0 } else { 0.3 })
+                                let bar = Shape::bar(
+                                    day as f64 * step + 4.0,
+                                    size.height - sold,
+                                    step - 8.0,
+                                    *sold,
+                                );
+                                bar.corner_radius(6).opacity(
+                                    if chosen.get().is_none_or(|it| it == day) {
+                                        1.0
+                                    } else {
+                                        0.3
+                                    },
+                                )
                             })
                             .collect()
                     },
                     on_hold: move |place: Option<Point>| {
-                        chosen.set(place.map(|Point { x, .. }| ((x / 48.0) as usize).min(SALES.len() - 1)))
+                        chosen.set(
+                            place.map(|Point { x, .. }| ((x / 48.0) as usize).min(SALES.len() - 1)),
+                        )
                     },
                 }
                 Text { color: Color::SecondaryText, "Hold a bar and move." }

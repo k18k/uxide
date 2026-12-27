@@ -1,9 +1,10 @@
 //! Compiles what visitors write, a few at a time.
 
 use std::hash::{BuildHasher, RandomState};
+use std::io::{Read, Write};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -11,6 +12,7 @@ use crate::http::is_plain_name;
 
 /// An example takes a few seconds; the compiler can also be sent into a loop.
 const LONGEST_BUILD: Duration = Duration::from_secs(40);
+const LONGEST_FORMAT: Duration = Duration::from_secs(5);
 const FIRST_BUILD: Duration = Duration::from_secs(900);
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
 /// Who comes when so many wait already is told to come again.
@@ -104,6 +106,31 @@ impl Builder {
         }
         let free = Mutex::new(Free { projects, waiting: 0 });
         Ok(Builder { command, analyzed, free, freed: Condvar::new(), sites, keys: Default::default() })
+    }
+
+    /// The code as `uxide fmt` lays it out, if it can read it.
+    pub fn format(&self, code: &str) -> Option<String> {
+        let mut child = Command::new(&self.command);
+        child.args(["fmt", "--stdin"]).current_dir(&self.analyzed).process_group(0);
+        child.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        few_variables(&mut child, false);
+        let mut child = child.spawn().ok()?;
+        let (mut input, mut output) = (child.stdin.take()?, child.stdout.take()?);
+        let started = Instant::now();
+        let mut neat = String::new();
+        let done = std::thread::scope(|scope| {
+            scope.spawn(move || input.write_all(code.as_bytes()));
+            let reader = scope.spawn(|| output.read_to_string(&mut neat).is_ok());
+            while !reader.is_finished() {
+                if started.elapsed() >= LONGEST_FORMAT {
+                    stop(&child);
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            reader.join().unwrap_or(false)
+        });
+        (child.wait().ok()?.success() && done && !neat.is_empty()).then_some(neat)
     }
 
     fn id(&self, code: &str) -> String {
@@ -251,6 +278,12 @@ fn command() -> Result<PathBuf, String> {
     root.join(target).join("release/uxide").canonicalize().map_err(|error| format!("the `uxide` command: {error}"))
 }
 
+/// Ends a command and all that it has started.
+fn stop(child: &Child) {
+    let group = format!("-{}", child.id());
+    let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
+}
+
 /// `env!` can show the environment to whoever writes the code.
 pub fn few_variables(command: &mut Command, online: bool) {
     command.env_clear();
@@ -286,8 +319,7 @@ fn run(
         match child.try_wait().map_err(|error| error.to_string())? {
             Some(status) => break status.success(),
             None if started.elapsed() >= longest => {
-                let group = format!("-{}", child.id());
-                let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
+                stop(&child);
                 let _ = child.wait();
                 break false;
             }

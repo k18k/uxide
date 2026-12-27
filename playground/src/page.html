@@ -173,6 +173,28 @@
       const indent = (text, at) => lineAt(text, at).text.match(/^\s*/)[0] + "    ";
       const lines = (snippet, space) => snippet.replaceAll("\n", "\n" + space);
 
+      // Where a place in the code is after formatting, which changes spaces, lines
+      // and a few signs around the same words.
+      const moved = (old, neat, at) => {
+        const empty = (letter) => /\s/.test(letter ?? "x"), signs = ",;(){}";
+        let to = 0;
+        for (let from = 0; from < at; ) {
+          if (empty(old[from])) { from++; continue; }
+          while (empty(neat[to])) to++;
+          if (old[from] === neat[to]) { from++; to++; }
+          else if (signs.includes(old[from])) from++;
+          else if (to < neat.length && signs.includes(neat[to])) to++;
+          else {
+            // Lines were sorted, for example: the same line and column.
+            const above = old.slice(0, at).split("\n"), lines = neat.split("\n"), line = Math.min(above.length, lines.length) - 1;
+            return lines.slice(0, line).reduce((sum, one) => sum + one.length + 1, 0) + Math.min(above.at(-1).length, lines[line].length);
+          }
+        }
+        // At the start of a word, and not behind the one before it.
+        if (at > 0 && empty(old[at - 1]) && !empty(old[at])) while (empty(neat[to]) && to < neat.length) to++;
+        return to;
+      };
+
       // The plain field, until Monaco is there. Phones keep it: Monaco does not
       // support them.
       let monacoEditor = null;
@@ -195,6 +217,35 @@
           const model = monacoEditor.getModel();
           monacoEditor.setSelection(monaco.Range.fromPositions(model.getPositionAt(from), model.getPositionAt(to)));
           monacoEditor.revealPositionInCenterIfOutsideViewport(model.getPositionAt(to));
+        },
+        // Another layout of the same code: the cursor and the view stay, and it is
+        // one step to undo. Only the part that differs is written.
+        layOut: (old, neat) => {
+          let start = 0, end = 0;
+          while (start < Math.min(old.length, neat.length) && old[start] === neat[start]) start++;
+          while (end < Math.min(old.length, neat.length) - start && old.at(-1 - end) === neat.at(-1 - end)) end++;
+          const [from, to] = field.selection().map((at) => moved(old, neat, at));
+          const until = old.length - end, text = neat.slice(start, neat.length - end);
+          if (monacoEditor) {
+            const model = monacoEditor.getModel(), top = monacoEditor.getScrollTop(), left = monacoEditor.getScrollLeft();
+            const range = monaco.Range.fromPositions(model.getPositionAt(start), model.getPositionAt(until));
+            monacoEditor.pushUndoStop();
+            monacoEditor.executeEdits("format", [{ range, text }], () => [monaco.Selection.fromPositions(model.getPositionAt(from), model.getPositionAt(to))]);
+            monacoEditor.pushUndoStop();
+            monacoEditor.setScrollPosition({ scrollTop: top, scrollLeft: left });
+            return;
+          }
+          const { scrollTop, scrollLeft } = code;
+          // Focus would open the keyboard of a phone.
+          let done = false;
+          if (document.activeElement === code) {
+            code.setSelectionRange(start, until);
+            done = text ? document.execCommand("insertText", false, text) : document.execCommand("delete");
+          }
+          if (!done) code.setRangeText(text, start, until);
+          code.setSelectionRange(from, to);
+          code.scrollTo(scrollLeft, scrollTop);
+          repaint();
         },
         focus: () => (monacoEditor ?? code).focus(),
         // The cursor is at the end of a line that may be long.
@@ -334,17 +385,31 @@
         soon.textContent = "Builds when you stop typing";
         timer = setTimeout(() => build(true), QUIET);
       };
+      const format = async (byItself) => {
+        const text = field.text();
+        // Somebody is about to write in this empty line, which would be gone.
+        if (byItself && !lineAt(text, field.selection()[1]).text.trim()) return;
+        try {
+          const answer = await fetch("/format", { method: "POST", body: text });
+          if (!answer.ok) return;
+          const neat = await answer.text();
+          if (neat === text || field.text() !== text) return;
+          sent = neat;
+          field.layOut(text, neat);
+        } catch {}
+      };
       const build = async (byItself) => {
         clearTimeout(timer);
         // Who waits for the button sees the app. A build by itself moves nothing.
         if (!byItself && hidesApp.matches && !sheet.hidden) showSheet(false);
         // One at a time: what came meanwhile is built after this one.
         if (run.disabled) { again ||= !byItself; return; }
-        const text = (sent = field.text());
         const say = (message) => { if (!app.src) state.textContent = message; };
         run.disabled = true;
-        soon.textContent = "Building…";
         say("Building, a few seconds…");
+        await format(byItself);
+        soon.textContent = "Building…";
+        const text = (sent = field.text());
         let result = "";
         try {
           const answer = await fetch("/build", { method: "POST", body: text });

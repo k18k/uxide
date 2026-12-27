@@ -1,6 +1,6 @@
 # The playground
 
-A page to change an example of Uxide and see it run, without installing anything. The server compiles the code to WebAssembly, and the app runs in the visitor's browser: when *Run* or Ctrl+S is pressed, and 5 seconds after the last change.
+A page to change an example of Uxide and see it run, without installing anything. The server compiles the code to WebAssembly, and the app runs in the visitor's browser: when *Run* or Ctrl+S is pressed, and 5 seconds after the last change. Before that, `uxide fmt` lays the code out.
 
 The editor is [Monaco](https://github.com/microsoft/monaco-editor), the one of VS Code, with suggestions, hints and mistakes from rust-analyzer. The server itself uses only the standard library.
 

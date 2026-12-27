@@ -6,7 +6,7 @@ FROM rust:1-slim
 
 # `kill`, to stop a compiler that does not end, and `curl` for the editor.
 RUN apt-get update && apt-get install -y --no-install-recommends procps curl ca-certificates && apt-get clean
-RUN rustup target add wasm32-unknown-unknown && rustup component add rust-analyzer rust-src
+RUN rustup target add wasm32-unknown-unknown && rustup component add rust-analyzer rust-src rustfmt
 
 COPY . /uxide
 WORKDIR /uxide

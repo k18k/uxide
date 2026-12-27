@@ -117,6 +117,15 @@ fn answer(request: &Request, who: IpAddr, playground: &Playground) -> Answer {
                 None => Answer::text(503, "rust-analyzer has no answer."),
             }
         }
+        ("POST", "/format") => {
+            if !questions.may_ask(who) {
+                return Answer::text(429, "That was a lot of questions. Wait a minute.");
+            }
+            match std::str::from_utf8(&request.body).ok().and_then(|code| builder.format(code)) {
+                Some(neat) => Answer::text(200, &neat),
+                None => Answer::text(422, "This cannot be formatted yet."),
+            }
+        }
         ("POST", "/build") => {
             let Ok(code) = std::str::from_utf8(&request.body) else {
                 return Answer::text(400, "The code is not UTF-8.");
@@ -177,6 +186,13 @@ fn main() {
         let answer = analyzer.ok().and_then(|analyzer| analyzer.answer("completion/1/33", code));
         let knows = answer.is_some_and(|answer| answer.contains("update"));
         println!("rust-analyzer {} Uxide", if knows { "knows" } else { "does not know" });
+        // Otherwise the first press of the button would change them.
+        for (name, code) in EXAMPLES {
+            if builder.format(code).as_deref() != Some(*code) {
+                failed = true;
+                println!("{name}: not formatted, or `uxide fmt` does not work");
+            }
+        }
         std::process::exit((failed || !knows).into());
     }
 

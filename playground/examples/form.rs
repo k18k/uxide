@@ -22,7 +22,12 @@ fn App() -> impl IntoView {
                 Checkbox { value: news, "Send me the menu" }
                 Button {
                     disabled: move || !ready.get(),
-                    on_click: move || alert("Booked", &format!("{}, a table for {}", name.get(), guests.get())),
+                    on_click: move || {
+                        alert(
+                            "Booked",
+                            &format!("{}, a table for {}", name.get(), guests.get()),
+                        )
+                    },
                     "Book"
                 }
             }
