@@ -1,0 +1,8 @@
+[package]
+name = "rollback-host"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+wasmi = "=2.0.6"
+wasmi_wasi = "=2.0.6"
+[workspace]
