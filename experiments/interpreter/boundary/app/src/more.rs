@@ -48,7 +48,7 @@ fn if_many(tasks: Signal<Vec<String>>) {
     });
 }
 
-#[component]
+#[patch::component(patchable = "app")]
 pub fn More() -> impl IntoView {
     let tasks = signal(vec!["Tea".to_string(), "Bread".into(), "Milk".into()]);
     let said = signal(String::new());

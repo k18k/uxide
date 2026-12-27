@@ -1,0 +1,16 @@
+[package]
+name = "patch"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+patch-macros = { path = "../macros" }
+protocol.workspace = true
+serde.workspace = true
+uxide.workspace = true
+
+[target.'cfg(target_os = "wasi")'.dependencies]
+package.workspace = true
+
+[target.'cfg(not(target_os = "wasi"))'.dependencies]
+base = { path = "../base" }

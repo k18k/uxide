@@ -4,11 +4,14 @@
 //! A number that the package gives out has its highest bit set, and one of the base has
 //! not, so that both can stand in the same lists.
 
+mod shape;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
+pub use shape::shape_of;
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// The first number that a package gives out.
 pub const OF_THE_PACKAGE: u32 = 1 << 31;
@@ -212,6 +215,8 @@ pub enum Element {
     },
     List(Box<List>),
     Native(Box<Native>),
+    /// A component of the native part of the app, by its name, and what it is given.
+    Own(String, Vec<Passed>),
     /// Children that come and go. Its number stands in [`Change::Children`].
     Place(u32, Vec<Element>),
     /// The rows of a `for` with a `key`, by their numbers, for [`Change::Rows`].
@@ -274,8 +279,8 @@ pub enum Change {
     Show(u32, Vec<Element>),
     /// A signal that both sides have has a new value.
     Write(u32, Vec<u8>),
-    /// Calls a closure of the base.
-    Invoke(u32),
+    /// Calls a closure of the base with these arguments.
+    Invoke(u32, Vec<u8>),
     Set(u32, Scalar),
     Children(u32, Vec<Element>),
     /// All rows in their order, and what is in the new ones.
@@ -328,7 +333,7 @@ pub enum Change {
     Error(String),
 }
 
-/// A property that the base gives to a component of a package. Values are bytes here,
+/// A property that one side gives to a component of the other. Values are bytes here,
 /// because only the two ends know their type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Passed {
@@ -344,9 +349,18 @@ pub enum Argument {
     Flag(bool),
     Index(u64),
     Move(u64, u64),
-    Drag { x: f64, y: f64, done: bool },
-    Pinch { scale: f64, done: bool },
+    Drag {
+        x: f64,
+        y: f64,
+        done: bool,
+    },
+    Pinch {
+        scale: f64,
+        done: bool,
+    },
     Text(String),
+    /// The arguments of a closure that the base was given.
+    Given(Vec<u8>),
 }
 
 /// What every part of an app can read.

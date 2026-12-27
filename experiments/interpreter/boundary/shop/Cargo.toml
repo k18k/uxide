@@ -1,0 +1,20 @@
+[package]
+name = "shop"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The offer after a patch.
+patched = []
+# A patch that does not fit: a type has another field.
+other-price = []
+# A patch that does not fit: it uses something native that the app does not have.
+other-native = []
+
+[dependencies]
+patch.workspace = true
+serde.workspace = true
+uxide.workspace = true

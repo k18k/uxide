@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use uxide::view::{self, Color, KeyedRows, Node, Prop, Separators};
 use uxide::{Fill, Scope, ScrollTo, Signal, effect};
 
-use crate::{Builder, fresh, keep, link, listen, missing, tell};
+use crate::{Builder, fresh, keep, link, listen, missing, own_of, tell};
 
 const ROLES: [Color; 10] = [
     Color::Text,
@@ -305,6 +305,9 @@ fn describe(node: &Node) -> Element {
             }))
         }
         Node::Native(native) => {
+            if let Some((name, given)) = own_of(&native.name) {
+                return Element::Own(name, given);
+            }
             let on_event = native.on_event.clone().map(|run| {
                 listen(move |argument| {
                     if let Argument::Text(event) = argument {

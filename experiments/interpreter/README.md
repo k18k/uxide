@@ -51,11 +51,11 @@ The most important tests run the same code twice, compiled into the test and fro
 
 - `tests/tour.rs`: the screens of `examples/tour`, unchanged, under native tabs and title bars.
 - `tests/same.rs`: a small app, and in `app/src/more.rs` what the tour does not use.
-- `tests/parts.rs`: two packages in one native app, see below.
+- `tests/parts.rs`: two packages and native components in one app, see below.
 
 What a component cannot do yet ends the package with a message that names it: `Canvas`, a `Gradient`, `cover`, and an `element_ref` given to a module. Three things do not work:
 
-- `Native` with a closure in Rust for each platform, as the slider of the tour has it. It crosses by its name only. A phone shows "`StepSlider` has no iOS implementation" in its place. `Native` with names of classes in Swift and Kotlin crosses.
+- `Native` with a closure in Rust for each platform, written straight into a patchable component. It crosses by its name only, and a phone shows "`StepSlider` has no iOS implementation" in its place. In a component of its own with `#[component(native)]` it works, as the slider of the tour does. `Native` with names of classes in Swift and Kotlin crosses either way.
 - A menu on an element.
 - `global_signal`, context and the query cache are not shared with native code.
 
@@ -70,26 +70,40 @@ cd experiments/interpreter/boundary/phone && uxide test ios
 python3 compare.py ../target/uxide/phone-test/screenshots/ios
 ```
 
-The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Of 26 pictures these differ:
+The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Below the status bar 25 of 26 pictures on iOS and 20 on Android were the same in every pixel. The others:
 
-- The slider of the tour, see above: two pictures.
-- What moves by itself: a spinner on both, and on Android a scroll bar that fades out (three pictures).
-- The edge of an icon in a title bar on iOS, by 1 of 255.
-
-All others are the same in every pixel below the status bar.
+- iOS: the edge of an icon in a title bar, by 1 of 255.
+- Android: what moves by itself, which is a spinner, a scroll bar that fades out (four pictures) and the keys of the keyboard.
 
 ## Single components in packages
 
-`base/tests/parts.rs` has the other shape: a native app in which only some components are patchable. `offer` and `cart` are a package each, with a memory of its own, and a native component mounts them among its own elements. They get values, signals that both sides can change, and closures.
+`shop` is an app in one crate. Two of its components can be patched, each on its own, and one is always native:
 
+```rust
+use patch::component;
+
+#[component(patchable = "offer")]
+fn Offer(name: String, price: Price, count: Signal<u32>, on_buy: Rc<dyn Fn(u32)>) -> impl IntoView { … }
+
+#[component(native)]
+fn Stars(name: String, value: Signal<f64>, on_rate: Rc<dyn Fn(f64, String)>) -> impl IntoView { … }
+```
+
+They are used like any other component. The source is compiled into the app, and once more for each package, with `UXIDE_PACKAGE=offer`. Until `install("offer", …)` the app shows what was compiled into it. `#[component(patchable)]` alone means the package `main`.
+
+- Values that serde can write, signals of them, and closures without an answer cross in both directions. Anything else is an error of the compiler at that property.
+- `Offer` uses `Stars` from its package, and gets the real native one, with the signal and the closure of the package.
+- A package tells which components it has and which native ones it needs, with their properties and the fields of every type in them. One that does not fit the app is refused before anything of it runs, with both versions in the message, and the app goes on with what it had. Without this check a field more would be read as garbage.
 - A patch of one replaces that one. The other package and the native code stay as they are.
 - `Base::swap` puts a new version in place while the app runs, as a hot reload would. The component keeps what the native code gave it and loses its own state.
+
+Limits of the check: a type that reads itself from a text and accepts only a certain one, such as a color of its own, hides what follows it in the same struct (common dates, times, addresses and UUIDs are tried). Two patchable or native components cannot have the same name. The app finds its components through code that runs before `main`.
 
 What a package costs:
 
 ```bash
-cd experiments/interpreter/boundary && cargo build --release -p offer --target wasm32-wasip1
-cargo run --release -p base --example cost -- target/wasm32-wasip1/release/offer.wasm
+cd experiments/interpreter/boundary && UXIDE_PACKAGE=offer cargo build --release -p shop --target wasm32-wasip1
+cargo run --release -p base --example cost -- target/wasm32-wasip1/release/shop.wasm
 ```
 
 ## The package as machine code

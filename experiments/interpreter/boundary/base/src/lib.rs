@@ -3,6 +3,7 @@
 
 mod door;
 mod element;
+mod own;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
@@ -20,6 +21,7 @@ use uxide::{
 
 use door::Door;
 use element::{color, name};
+pub use own::{Entry, Given, install, package};
 
 /// Elements that can be replaced, with how often that has happened.
 type Place = Signal<(u64, Rc<Vec<Element>>)>;
@@ -43,6 +45,9 @@ struct Root {
 /// from the package.
 type Shared = (Rc<RefCell<Vec<u8>>>, Rc<dyn Fn(&[u8])>);
 
+/// A closure of the app, which gets its arguments as bytes.
+type Callback = Rc<dyn Fn(Vec<u8>)>;
+
 #[derive(Clone, Copy)]
 enum Opened {
     Screen,
@@ -59,7 +64,7 @@ struct Inner {
     places: RefCell<HashMap<u32, Place>>,
     rows: RefCell<HashMap<u32, Rows>>,
     signals: RefCell<HashMap<u32, Shared>>,
-    callbacks: RefCell<HashMap<u32, Rc<dyn Fn()>>>,
+    callbacks: RefCell<HashMap<u32, Callback>>,
     focuses: RefCell<HashMap<u32, Focus>>,
     scrolls: RefCell<HashMap<u32, Scroll>>,
     calls: RefCell<HashMap<u32, Cancel>>,
@@ -97,7 +102,7 @@ impl Base {
     /// Checks the package and gets it ready. Nothing of the app runs yet.
     pub fn load(package: &[u8]) -> Result<Base, String> {
         Ok(Base(Rc::new(Inner {
-            door: RefCell::new(Door::open(package)?),
+            door: RefCell::new(open(package)?),
             waiting: RefCell::default(),
             is_applying: Cell::new(false),
             last: Cell::new(0),
@@ -211,7 +216,7 @@ impl Base {
     /// they had in signals of their own starts anew, and screens that they had opened
     /// close. A package that does not fit changes nothing.
     pub fn swap(&self, package: &[u8]) -> Result<(), String> {
-        let door = Door::open(package)?;
+        let door = open(package)?;
         let opened: Vec<Opened> = self.0.opened.borrow().iter().rev().map(|(_, opened)| *opened).collect();
         for opened in opened {
             match opened {
@@ -300,6 +305,11 @@ impl Base {
 
     pub fn errors(&self) -> Vec<String> {
         self.0.errors.borrow().clone()
+    }
+
+    /// The names of the package's components.
+    pub fn components(&self) -> Vec<String> {
+        self.0.door.borrow().shapes.has.iter().map(|(name, _)| name.clone()).collect()
     }
 
     /// How many bytes of memory the package has. It never gives any back.
@@ -405,10 +415,10 @@ impl Base {
                     receive(&bytes);
                 }
             }
-            Change::Invoke(id) => {
+            Change::Invoke(id, arguments) => {
                 let run = self.0.callbacks.borrow().get(&id).cloned();
                 if let Some(run) = run {
-                    run();
+                    run(arguments);
                 }
             }
             Change::Focus(id, take) => {
@@ -560,6 +570,12 @@ impl Base {
     }
 }
 
+fn open(package: &[u8]) -> Result<Door, String> {
+    let door = Door::open(package)?;
+    own::check(&door.shapes)?;
+    Ok(door)
+}
+
 fn put(place: Place, elements: Vec<Element>) {
     place.update(|(times, old)| {
         *times += 1;
@@ -590,10 +606,11 @@ impl Props {
         self
     }
 
-    pub fn callback(mut self, run: impl Fn() + 'static) -> Self {
+    /// A closure. It gets its arguments as bytes.
+    pub fn given(mut self, run: impl Fn(Vec<u8>) + 'static) -> Self {
         self.0.push(Box::new(move |base| {
             let id = base.fresh();
-            let run: Rc<dyn Fn()> = Rc::new(run);
+            let run: Callback = Rc::new(run);
             base.keep(|inner| &inner.callbacks, id, run);
             Passed::Callback(id)
         }));

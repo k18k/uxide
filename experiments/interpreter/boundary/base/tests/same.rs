@@ -66,9 +66,7 @@ const STEPS: [Step; 14] = [
 ];
 
 fn as_package() -> (Base, Headless) {
-    let base = Base::load(package()).unwrap();
-    let mounted = base.clone();
-    (base, Headless::mount(move || mounted.mount("App", Default::default())))
+    (base::install("app", package()).unwrap(), Headless::mount(app::App))
 }
 
 #[test]
@@ -210,9 +208,8 @@ fn everything_else_does_the_same_too() {
         MORE.iter().map(step).collect()
     };
     let compiled = run(&Headless::mount(|| ux! { Stack { title: "More", { app::More() } } }));
-    let base = Base::load(package()).unwrap();
-    let mounted = base.clone();
-    let app = Headless::mount(move || ux! { Stack { title: "More", { mounted.mount("More", Default::default()) } } });
+    let base = base::install("app", package()).unwrap();
+    let app = Headless::mount(|| ux! { Stack { title: "More", { app::More() } } });
     for (((name, _), compiled), packaged) in MORE.iter().zip(compiled).zip(run(&app)) {
         assert_eq!(packaged, compiled, "after: {name}");
     }
@@ -235,9 +232,9 @@ fn opacities(node: &uxide::Node, all: &mut Vec<f64>) {
 
 #[test]
 fn a_disabled_container_is_dimmed_once() {
-    let base = Base::load(package()).unwrap();
+    base::install("app", package()).unwrap();
     let app = Headless::mount(move || {
-        let node = base.mount("More", Default::default());
+        let node = app::More();
         let mut all = Vec::new();
         opacities(&node, &mut all);
         assert_eq!(all, [0.5, 0.4]);

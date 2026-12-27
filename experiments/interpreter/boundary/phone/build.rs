@@ -5,7 +5,16 @@ use std::process::Command;
 
 fn main() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/..");
-    for source in ["app", "tour", "package", "protocol", "../../../crates/uxide/src", "../../../examples/tour/src"] {
+    for source in [
+        "app",
+        "tour",
+        "package",
+        "patch",
+        "macros",
+        "protocol",
+        "../../../crates/uxide/src",
+        "../../../examples/tour/src",
+    ] {
         println!("cargo::rerun-if-changed={folder}/{source}");
     }
     let out = std::env::var("OUT_DIR").expect("Cargo sets it");

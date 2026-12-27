@@ -7,6 +7,6 @@ edition.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-package.workspace = true
+patch.workspace = true
 serde.workspace = true
 uxide.workspace = true

@@ -2,7 +2,6 @@
 
 use std::process::Command;
 
-use base::Base;
 use uxide::headless::Headless;
 use uxide::prelude::*;
 
@@ -123,11 +122,9 @@ fn run(app: &Headless) -> Vec<Seen> {
 
 #[test]
 fn the_screens_of_the_tour_do_the_same_from_a_package() {
-    let compiled = run(&Headless::mount(|| tour_screens::shell(tour_screens::compiled)));
-    let base = Base::load(&package()).unwrap();
-    let screens = base.clone();
-    let app = Headless::mount(move || tour_screens::shell(move |name| screens.mount(name, Default::default())));
-    let packaged = run(&app);
+    let compiled = run(&Headless::mount(tour_screens::shell));
+    let base = base::install("tour", &package()).unwrap();
+    let packaged = run(&Headless::mount(tour_screens::shell));
     for (((name, _), compiled), packaged) in STEPS.iter().zip(compiled).zip(packaged) {
         assert_eq!(packaged, compiled, "after: {name}");
     }
@@ -137,9 +134,8 @@ fn the_screens_of_the_tour_do_the_same_from_a_package() {
 #[test]
 fn screens_and_rows_leave_nothing_behind_and_close_with_a_new_version() {
     let package = package();
-    let base = Base::load(&package).unwrap();
-    let screens = base.clone();
-    let app = Headless::mount(move || tour_screens::shell(move |name| screens.mount(name, Default::default())));
+    let base = base::install("tour", &package).unwrap();
+    let app = Headless::mount(tour_screens::shell);
     assert!(app.respond(&format!("{API}/posts"), Ok((200, POSTS))));
     app.advance(0);
     let before = base.kept();

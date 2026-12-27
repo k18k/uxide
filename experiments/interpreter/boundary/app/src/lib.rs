@@ -6,8 +6,6 @@ use uxide::prelude::*;
 mod more;
 pub use more::More;
 
-package::patchable!("App" => |_| App().into_view(), "More" => |_| More().into_view());
-
 /// A part that comes and goes, with a state of its own.
 #[component]
 fn Details(count: Signal<i32>) -> impl IntoView {
@@ -22,7 +20,7 @@ fn Details(count: Signal<i32>) -> impl IntoView {
     }
 }
 
-#[component]
+#[patch::component(patchable = "app")]
 pub fn App() -> impl IntoView {
     let count = signal(storage::get_json::<i32>("count").unwrap_or(0));
     let is_open = signal(false);

@@ -14,9 +14,18 @@ struct Host {
     printed: Vec<u8>,
 }
 
+/// The components of a package, and those of the app that it uses, with their properties.
+#[derive(Clone, Default)]
+pub struct Shapes {
+    pub has: Vec<(String, String)>,
+    pub needs: Vec<(String, String)>,
+}
+
 pub struct Door {
     store: Store<Host>,
+    instance: Instance,
     memory: Memory,
+    pub shapes: Shapes,
     room: TypedFunc<u32, u32>,
     event: TypedFunc<(), ()>,
 }
@@ -43,7 +52,19 @@ impl Door {
         if let Ok(start) = function::<(), ()>(&instance, &store, "_initialize") {
             start.call(&mut store, ()).map_err(text)?;
         }
+        let mut shapes = Shapes::default();
+        for export in module.exports() {
+            let lists = [("uxide_shape_", &mut shapes.has), ("uxide_needs_", &mut shapes.needs)];
+            for (prefix, list) in lists {
+                let Some(name) = export.name().strip_prefix(prefix) else { continue };
+                function::<(), ()>(&instance, &store, export.name())?.call(&mut store, ()).map_err(text)?;
+                let shape = std::mem::take(&mut store.data_mut().changes);
+                list.push((name.to_string(), String::from_utf8(shape).map_err(text)?));
+            }
+        }
         Ok(Door {
+            instance,
+            shapes,
             room: function(&instance, &store, "uxide_room")?,
             event: function(&instance, &store, "uxide_event")?,
             memory,
@@ -59,10 +80,17 @@ impl Door {
     /// has ended.
     pub fn send(&mut self, event: &Event) -> Result<Vec<Change>, String> {
         let bytes = protocol::write(event);
+        // A package is entered at the component that it shall build.
+        let enter = match event {
+            Event::Mount { component, .. } => {
+                function(&self.instance, &self.store, &format!("uxide_component_{component}"))?
+            }
+            _ => self.event,
+        };
         self.store.data_mut().printed.clear();
         let outcome = self.room.call(&mut self.store, bytes.len() as u32).and_then(|room| {
             self.memory.write(&mut self.store, room as usize, &bytes).map_err(|error| Error::new(text(error)))?;
-            self.event.call(&mut self.store, ())
+            enter.call(&mut self.store, ())
         });
         let host = self.store.data_mut();
         match outcome {

@@ -2,7 +2,6 @@
 //! the screens compiled in and with the same screens from a package, and leaves a picture
 //! of each. `compare.py` looks for differences between the pictures.
 
-use base::Base;
 use uxide::prelude::*;
 
 static APP: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/app.wasm"));
@@ -12,25 +11,23 @@ static TOUR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/tour_screens.wasm
 #[component]
 fn App() -> impl IntoView {
     let test = env("UXIDE_TEST_NAME").unwrap_or_default();
-    let is_package = !test.starts_with("compiled");
-    let from = |package: &'static [u8]| Base::load(package).expect("the package fits");
+    if !test.starts_with("compiled") {
+        for (name, package) in [("app", APP), ("tour", TOUR)] {
+            if let Err(error) = base::install(name, package) {
+                return ux! { Text { "{error}" } }.into_view();
+            }
+        }
+    }
     if test.contains("tour") {
         if test.contains("known") {
             storage::set("user", "ada@example.com");
         }
-        if !is_package {
-            return tour_screens::shell(tour_screens::compiled).into_view();
-        }
-        let base = from(TOUR);
-        return tour_screens::shell(move |name| base.mount(name, Default::default())).into_view();
+        return tour_screens::shell().into_view();
     }
-    let name = if test.contains("more") { "More" } else { "App" };
-    let screen = match (is_package, name) {
-        (true, name) => from(APP).mount(name, Default::default()),
-        (false, "More") => app::More().into_view(),
-        (false, _) => app::App().into_view(),
-    };
-    ux! { Stack { title: name, { screen } } }.into_view()
+    if test.contains("more") {
+        return ux! { Stack { title: "More", { app::More() } } }.into_view();
+    }
+    ux! { Stack { title: "App", { app::App() } } }.into_view()
 }
 
 #[uxide::main]
@@ -100,6 +97,8 @@ mod tests {
         app.tap("Second post").await;
         app.respond(&format!("{API}/posts/2/comments"), Ok((200, COMMENTS))).await;
         app.see("Nice").await;
+        // The picture comes from the internet.
+        uxide::sleep(5000).await;
         look(&app, kind, "tour-04-post").await;
         app.back().await;
         app.see("First post").await;

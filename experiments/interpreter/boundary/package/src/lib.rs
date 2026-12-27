@@ -11,7 +11,7 @@ use std::rc::Rc;
 use protocol::{Action, Argument, Around, Change, Event, Hue, Passed, Reply, Wanted};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use uxide::view::{Color, Node};
+use uxide::view::{Color, IntoView, Native, Node};
 use uxide::{
     AppState, BuildScreen, Confirmed, Header, HttpDone, Mode, Scope, Signal, boundary, effect, on_cleanup, signal,
 };
@@ -22,6 +22,9 @@ type OnFrame = Box<dyn FnOnce(f64)>;
 type Handler = Rc<dyn Fn(Argument)>;
 type Receive = Rc<dyn Fn(&str)>;
 type Write = Rc<dyn Fn(&[u8])>;
+
+/// A native component by its name, and what gives each of its properties as it is now.
+type Own = Rc<(String, Vec<Box<dyn Fn() -> Passed>>)>;
 
 enum Builder {
     Screen(BuildScreen),
@@ -41,6 +44,8 @@ struct State {
     /// Calls of modules, and whether more than one answer comes.
     calls: RefCell<HashMap<u32, (Receive, bool)>>,
     shown: RefCell<HashMap<u32, Scope>>,
+    /// Native components that are built and not described yet.
+    owns: RefCell<HashMap<u32, Own>>,
     /// What takes a new value of a signal that the base has too.
     signals: RefCell<HashMap<u32, Write>>,
     /// The appearance that both sides know.
@@ -115,8 +120,8 @@ fn known<T: DeserializeOwned>(bytes: &[u8]) -> T {
 /// What the base has given to a component, in its order.
 pub struct Props(Vec<Passed>);
 
-/// A component that the base can mount, by its name.
-pub type Component = (&'static str, fn(&Props) -> Node);
+/// Builds a component from what the base has given to it.
+pub type Component = fn(&Props) -> Node;
 
 impl Props {
     pub fn value<T: DeserializeOwned>(&self, at: usize) -> T {
@@ -135,11 +140,61 @@ impl Props {
         own
     }
 
-    pub fn callback(&self, at: usize) -> Rc<dyn Fn()> {
+    /// A closure of the base. It gets the arguments as bytes.
+    pub fn invoke(&self, at: usize) -> impl Fn(Vec<u8>) + use<> {
         let Some(Passed::Callback(id)) = self.0.get(at) else { panic!("property {at} is no callback") };
         let id = *id;
-        Rc::new(move || tell(Change::Invoke(id)))
+        move |arguments| tell(Change::Invoke(id, arguments))
     }
+}
+
+/// What a component of the package gives to one of the native part.
+#[derive(Default)]
+pub struct Gift(Vec<Box<dyn Fn() -> Passed>>);
+
+impl Gift {
+    pub fn value(mut self, value: &impl Serialize) -> Self {
+        let bytes = protocol::write(value);
+        self.0.push(Box::new(move || Passed::Value(bytes.clone())));
+        self
+    }
+
+    /// Both sides can change it, and both see that.
+    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(mut self, own: Signal<T>) -> Self {
+        let (id, now) = (fresh(), protocol::write(&own.get_untracked()));
+        link(id, own, now);
+        // It may change before the base hears of the component.
+        self.0.push(Box::new(move || Passed::Signal(id, protocol::write(&own.get_untracked()))));
+        self
+    }
+
+    pub fn given(mut self, run: impl Fn(Vec<u8>) + 'static) -> Self {
+        let id = listen(move |argument| {
+            if let Argument::Given(bytes) = argument {
+                run(bytes);
+            }
+        });
+        self.0.push(Box::new(move || Passed::Callback(id)));
+        self
+    }
+
+    /// An element that stands for the component until it is described.
+    pub fn node(self, name: &str) -> Node {
+        let id = fresh();
+        let own: Own = Rc::new((name.to_string(), self.0));
+        keep(|state| &state.owns, id, own);
+        Native::new(format!("{OWN}{id}")).into_view()
+    }
+}
+
+/// No name of an element begins like this.
+const OWN: &str = "\0own ";
+
+/// The native component that an element stands for.
+fn own_of(name: &str) -> Option<(String, Vec<Passed>)> {
+    let id = name.strip_prefix(OWN)?.parse().ok()?;
+    let own = state().owns.borrow().get(&id).cloned()?;
+    Some((own.0.clone(), own.1.iter().map(|now| now()).collect()))
 }
 
 /// Builds what stands in a place of the base, and tells it.
@@ -217,7 +272,7 @@ fn start() {
 }
 
 /// Lets the package take one event, and returns what has changed.
-pub fn take(event: Event, components: &[Component]) -> Vec<Change> {
+pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
     start();
     let state = state();
     // No borrow is held while the app's own code runs.
@@ -232,9 +287,8 @@ pub fn take(event: Event, components: &[Component]) -> Vec<Change> {
                 uxide::set_theme_mode(MODES[usize::from(mode)]);
             }
         }
-        Event::Mount { id, component, props } => {
-            let Some((_, build)) = components.iter().find(|(name, _)| *name == component) else { missing(&component) };
-            let build = *build;
+        Event::Mount { id, component: name, props } => {
+            let Some(build) = component else { missing(&name) };
             show_screen(
                 id,
                 Box::new(move || {
@@ -354,7 +408,10 @@ mod door {
     }
 
     pub fn send(all: &[protocol::Change]) {
-        let bytes = protocol::write(&all);
+        bytes(&protocol::write(&all));
+    }
+
+    pub fn bytes(bytes: &[u8]) {
         // SAFETY: the base only reads these bytes, during the call.
         unsafe { changes(bytes.as_ptr(), bytes.len()) }
     }
@@ -382,27 +439,22 @@ fn ask(_: &Wanted) -> Reply {
     Reply::Nothing
 }
 
+/// Every event but the first one for a component.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+extern "C" fn uxide_event() {
+    door::send(&take(door::event(), None));
+}
+
+/// Builds a component for the base, which calls the function of that component.
 #[doc(hidden)]
 #[cfg(target_arch = "wasm32")]
-pub fn event(components: &[Component]) {
-    let changes = take(door::event(), components);
-    door::send(&changes);
+pub fn mount(component: Component) {
+    door::send(&take(door::event(), Some(component)));
 }
 
 #[doc(hidden)]
-#[cfg(not(target_arch = "wasm32"))]
-pub fn event(_: &[Component]) {}
-
-/// Makes the crate a package with these components. Stands in for what an attribute
-/// on the component would write.
-#[macro_export]
-macro_rules! patchable {
-    ($($name:literal => $build:expr),* $(,)?) => {
-        // Two packages compiled into one app would both have it.
-        #[cfg_attr(target_family = "wasm", unsafe(no_mangle))]
-        #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-        extern "C" fn uxide_event() {
-            $crate::event(&[$(($name, $build)),*]);
-        }
-    };
+#[cfg(target_arch = "wasm32")]
+pub fn tell_shape(shape: &str) {
+    door::bytes(shape.as_bytes());
 }

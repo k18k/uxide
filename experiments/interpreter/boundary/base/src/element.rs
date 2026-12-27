@@ -238,6 +238,7 @@ impl Base {
                 self.frame(&mut own.frame, &native.frame);
                 own.into_view()
             }
+            Element::Own(name, given) => crate::own::build(self, name, given),
             Element::Place(id, elements) => {
                 let place = signal((0, Rc::new(elements.clone())));
                 self.keep(|inner| &inner.places, *id, place);
