@@ -1,2 +1,5 @@
 target/
 Cargo.lock
+translated/guest.c
+translated/guest.h
+translated/bench

@@ -1,0 +1,15 @@
+[package]
+name = "interpreted"
+version = "0.0.0"
+edition = "2024"
+
+[dependencies]
+guest = { path = "../../guest" }
+wasmi = { version = "=2.0.6", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"] }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

@@ -37,3 +37,28 @@ cd ../rollback-host && cargo run --release -- ../rollback/target/wasm32-wasip1/r
 cd experiments/interpreter/probe && cargo build --release --target wasm32-wasip1
 cd ../probe-host && mkdir -p data && cargo run --release -- ../probe/target/wasm32-wasip1/release/probe.wasm data
 ```
+
+## An app as a package
+
+`boundary` is the first piece of the real thing (steps 3 and 4 of the plan). `package` takes an app apart into data, `base` runs it in `wasmi` and builds real elements from that data, and `protocol` is what crosses between them. The backend under the base is `Headless`, unchanged; Uxide itself was not changed either.
+
+```bash
+rustup target add wasm32-wasip1
+cd experiments/interpreter/boundary && cargo test -p base
+```
+
+The most important test runs `app` twice, compiled into the test and as a package, and compares after each of 14 steps: texts, buttons, calls of modules, what is stored, and how often each text was written and each `if` and `for` was built.
+
+It knows `View`, `Row`, `Text`, `Button`, `if`, `match`, `for` without a `key`, calls of modules with one answer, storage and timers. Everything else ends the package with a message that names it, so nothing is left out in silence.
+
+## The package as machine code
+
+`wasm2c` from [WABT](https://github.com/WebAssembly/wabt) 1.0.42 translates a package to C. It has to be built from its source: the program for a Mac needs OpenSSL from Homebrew, and the one for WASI stopped with an error on this package.
+
+```bash
+cd experiments/interpreter/guest && cargo build --release --target wasm32-wasip1
+cd ../translated && wasm2c ../guest/target/wasm32-wasip1/release/guest.wasm -o guest.c -n guest
+RUNTIME=path/to/wabt/share/wabt/wasm2c; HEADERS=path/to/wabt/include
+clang -O2 -DWASM_RT_USE_MMAP=0 -I$HEADERS -I$RUNTIME -I. bench.c guest.c $RUNTIME/wasm-rt-impl.c $RUNTIME/wasm-rt-mem-impl.c -lm -o bench && ./bench
+cargo run --release --manifest-path interpreted/Cargo.toml -- ../guest/target/wasm32-wasip1/release/guest.wasm
+```
