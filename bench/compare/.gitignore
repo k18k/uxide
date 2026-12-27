@@ -1,0 +1,14 @@
+# What the scripts make: see README.md.
+__pycache__/
+/work/
+/uxide/target/
+/uxide/assets/people/
+/uxide/assets/icon.png
+/expo/node_modules/
+/expo/.expo/
+/expo/android/
+/expo/ios/
+/expo/dist/
+/expo/expo-env.d.ts
+/expo/assets/
+/touch/build/

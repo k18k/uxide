@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Compare E",
+    "slug": "compare",
+    "version": "1.0.0",
+    "platforms": [
+      "ios",
+      "android"
+    ],
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "compare",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "dev.uxide.compare.expo",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "dev.uxide.compare.expo",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#ffffff"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/icon.png",
+          "imageWidth": 128
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

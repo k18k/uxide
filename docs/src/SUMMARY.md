@@ -71,4 +71,5 @@
 # Contributing
 
 - [Architecture](contributing/architecture.md)
+- [Measurements](contributing/measurements.md)
 - [Releasing](contributing/releasing.md)

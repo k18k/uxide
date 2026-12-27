@@ -34,6 +34,8 @@ jobs:
           plutil -lint "$(dirname "$app")/PrivacyInfo.xcprivacy"
           otool -L "$app" | tail -n +2 | tee /dev/stderr | { ! grep -v -E "^\s+(/usr/lib|/System)/"; }
         working-directory: ${{ runner.temp }}/my-app
+      # A whole app, with a list, a form and charts, must not grow unnoticed.
+      - run: python3 bench/compare/size.py ios
 
   web-build:
     runs-on: ubuntu-latest
@@ -71,6 +73,8 @@ jobs:
         working-directory: ${{ runner.temp }}/my-app
       # The reader of codes, with pictures of codes instead of a camera.
       - run: scripts/scanning.sh
+      # A whole app, with a list, a form and charts, must not grow unnoticed.
+      - run: python3 bench/compare/size.py android
 
   # The workflow that `uxide ci github` writes for apps, as far as it goes
   # without accounts at the stores: the tests, and a signed bundle for Android.

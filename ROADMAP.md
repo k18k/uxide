@@ -158,4 +158,4 @@ The app in `examples/tour`, December 2026:
 | A list with a million rows (iOS) | responds at once, 0% CPU when idle, 390 MB of memory |
 | A list with 90,000 rows (web) | 2 ms to change the row count, 15 rows in the DOM |
 
-Start time and scrolling smoothness have not been measured.
+Start time, memory, sizes and scrolling next to the same app made with Expo are in [Measurements](https://k18k.github.io/uxide/contributing/measurements.html), from an emulator and a simulator. They have not been measured on phones.
