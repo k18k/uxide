@@ -42,9 +42,15 @@ A component is a function that runs **once**. `ux!` describes what the user will
 
 State lives in signals. `"Count: {count}"` is tied to that one label: when `count` changes, the label's text is set and nothing else happens. There is no virtual DOM, no re-rendering and no diffing.
 
+## PDF documents too
+
+[uxpdf](https://k18k.github.io/uxide/uxpdf/) is the same idea for paper: invoices, reports and tickets from components. It works [inside an app](guide/pdf.md), on a server, as a command and in the browser, where you can [try it now](https://k18k.github.io/uxide/uxpdf/playground/).
+
+[![An invoice, a report with a chart and a résumé, made with uxpdf](images/uxpdf-templates.jpg)](https://k18k.github.io/uxide/uxpdf/templates.html)
+
 ## Is it ready?
 
-Uxide is at version 0.3. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones ([#50](https://github.com/k18k/uxide/issues/50)). The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
+Uxide is at version 0.4. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones ([#50](https://github.com/k18k/uxide/issues/50)). The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
 
 It is for apps that people use after they sign in. For a marketing site or a blog use a tool made for websites: Uxide does not render pages on a server and has nothing for search engines, and neither is planned.
 

@@ -2,7 +2,7 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.4.0 (2026-12-27)
 
 To change in your app:
 
@@ -20,6 +20,7 @@ New:
 - `uxide::server::run_blocking(service, "127.0.0.1:8080")` puts a `Service` on the network, with the feature `server`. Slow or silent connections cannot hold it up, and it ends without cutting off open requests. `uxide new --template server` uses it, in place of axum.
 - `Service` has limits for the size of a request, the time for an answer and the number of open streams, and `merge`, `nest` and `allow_origin`. A panic or an error in a handler goes to the log of the server, and the app hears only that something went wrong.
 - `AnswerOf<add_post>` and `ErrorOf<add_post>` name the types of an endpoint.
+- The guide has a page on [PDF documents](https://k18k.github.io/uxide/guide/pdf.html) in an app and on its server, made with the crate [uxpdf](https://k18k.github.io/uxide/uxpdf/).
 - The guide has a page on [sessions](https://k18k.github.io/uxide/guide/sessions.html) with signing in and out written out, and says [which changes](https://k18k.github.io/uxide/guide/server.html#apps-that-are-not-updated) of a description older apps survive.
 
 Fixed:

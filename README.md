@@ -41,6 +41,7 @@ fn main() {
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
 - **Phones and computers.** Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
+- **A server in the same project.** One description of an address gives the app a function and the server a handler, with the same types.
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.
 
@@ -62,6 +63,14 @@ cd my-app && uxide run web --watch
 
 `uxide run ios --hot` and `uxide run android --hot` work the same way, once Xcode or Android Studio is installed.
 
+## PDF documents: uxpdf
+
+The same idea for paper. [**uxpdf**](https://k18k.github.io/uxide/uxpdf/) makes invoices, reports and tickets from components, in an app, on a server, as a command or in the browser, with no browser or other program behind it.
+
+<a href="https://k18k.github.io/uxide/uxpdf/templates.html"><img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/src/images/uxpdf-templates.jpg" alt="An invoice, a report with a chart and a résumé, made with uxpdf"></a>
+
+**[Try it in your browser](https://k18k.github.io/uxide/uxpdf/playground/)**, without installing anything. It is a [crate of its own](https://crates.io/crates/uxpdf) that does not need Uxide.
+
 ## Documentation
 
 **[k18k.github.io/uxide](https://k18k.github.io/uxide/)**
@@ -71,12 +80,12 @@ cd my-app && uxide run web --watch
 - [Guide](https://k18k.github.io/uxide/guide/components.html): components, state, layout, screens, server data, shipping
 - [Reference](https://k18k.github.io/uxide/reference/elements.html): every element, `uxide.toml`, the `uxide` command, the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html)
 - [Examples](https://github.com/k18k/uxide/tree/main/examples): complete apps
-- [uxpdf](https://k18k.github.io/uxide/uxpdf/), a crate of its own that makes PDF documents from components
+- [uxpdf](https://k18k.github.io/uxide/uxpdf/): PDF documents, with a [playground](https://k18k.github.io/uxide/uxpdf/playground/) and [templates](https://k18k.github.io/uxide/uxpdf/templates.html)
 - [For coding agents](https://k18k.github.io/uxide/guide/agents.html): `npx skills add k18k/uxide`, or the documentation as text: [llms.txt](https://k18k.github.io/uxide/llms.txt), [all in one file](https://k18k.github.io/uxide/llms-full.txt)
 
 ## Status
 
-Version 0.3: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
+Version 0.4: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
 
 ## Contributing
 
