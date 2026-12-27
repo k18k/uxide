@@ -97,6 +97,18 @@ impl Request {
         self
     }
 
+    /// The value of a header, in any spelling. For the server's side of an endpoint.
+    pub fn header_value(&self, name: &str) -> Option<&str> {
+        self.headers.iter().find(|(own, _)| own.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
+    }
+
+    /// The token in the header `Authorization: Bearer …`, for the step of a server that
+    /// looks for the session.
+    pub fn bearer(&self) -> Option<&str> {
+        let (kind, token) = self.header_value("Authorization")?.split_once(' ')?;
+        kind.eq_ignore_ascii_case("Bearer").then(|| token.trim())
+    }
+
     /// Sends `value` as the JSON body.
     pub fn json(mut self, value: &impl Serialize) -> Self {
         self.body = serde_json::to_vec(value).ok();
@@ -115,6 +127,9 @@ impl Request {
     /// The base address and headers set with [`http::set_base_url`] and
     /// [`http::set_header`] are applied first.
     pub fn send(self, done: impl FnOnce(Result<Response, String>) + 'static) {
+        if let Some(message) = unencrypted(&absolute(self.url.clone())) {
+            return after(0, move || done(Err(message)));
+        }
         if let Some((request, done)) = crate::testing::hold(self.with_defaults(), Box::new(done)) {
             platform().http(request, done);
         }
@@ -324,6 +339,8 @@ pub trait Platform {
 #[derive(Default)]
 struct Defaults {
     base_url: String,
+    /// The app has said that its server may be asked without encryption.
+    is_unencrypted_fine: bool,
     headers: Vec<(String, String)>,
 }
 
@@ -339,6 +356,26 @@ pub(crate) fn absolute(url: String) -> String {
         return url;
     }
     DEFAULTS.with_borrow(|defaults| format!("{}{url}", defaults.base_url.trim_end_matches('/')))
+}
+
+/// Why nothing goes to this address: it is the app's own server, without encryption, in
+/// a release build. Anybody in the same Wi-Fi could read the token of the user there.
+pub(crate) fn unencrypted(url: &str) -> Option<String> {
+    DEFAULTS.with_borrow(|defaults| {
+        let is_own = !defaults.base_url.is_empty() && origin(url) == origin(&defaults.base_url);
+        (is_own && !defaults.is_unencrypted_fine && !cfg!(debug_assertions)).then(|| not_encrypted(url)).flatten()
+    })
+}
+
+pub(crate) fn not_encrypted(url: &str) -> Option<String> {
+    let origin = origin(url);
+    let (scheme, server) = origin.split_once("://")?;
+    // What stays on the device needs no encryption.
+    let host = if server.starts_with('[') { server.split(']').next()? } else { server.split(':').next()? };
+    let stays = matches!(host, "localhost" | "127.0.0.1" | "[::1");
+    (scheme == "http" && !stays).then(|| {
+        format!("{origin} is not encrypted, and a release build sends nothing there: use https, or `http::allow_unencrypted`")
+    })
 }
 
 /// Installs the backend. Called by a backend before it mounts the app.
@@ -658,8 +695,18 @@ pub mod http {
     use super::{DEFAULTS, Request, Response};
 
     /// Sets the address that requests with a path like `/posts` are sent to.
+    ///
+    /// Use `https`. With `http` a debug build works, and in a release build every
+    /// request to this server fails, unless the server is on the device itself.
     pub fn set_base_url(url: &str) {
         DEFAULTS.with_borrow_mut(|defaults| defaults.base_url = url.to_string());
+    }
+
+    /// Lets a release build ask the server of [`set_base_url`] over `http`, for one in a
+    /// network of your own. Others in this network can then read and change everything,
+    /// also passwords. The systems have rules of their own on top of this.
+    pub fn allow_unencrypted() {
+        DEFAULTS.with_borrow_mut(|defaults| defaults.is_unencrypted_fine = true);
     }
 
     /// Sets a header for every request, such as `Authorization` after

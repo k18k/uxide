@@ -62,7 +62,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `swipe_away_sheet()` | Closes the top sheet as the user does |
 | `set_time(ms)`, `set_state(AppState::Background)` | The time of day; whether the app is in front |
 | `respond_with(url, Response::new(429).with_header(…))` | An answer with headers |
-| `answer_from(&service)` | Lets your own [server](server.md) answer the waiting requests |
+| `answer_from(&service)` | Lets your own [server](server.md) answer the waiting requests, and send to the open streams |
+| `stream_lose(url)` | Cuts a [stream](server.md#streams) |
 | `Headless::mount_in("pl-PL", App)` | Mounts the app on a phone in another language |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 | `set_text_scale(2.0)` | [Larger texts](accessibility.md#large-text), as in the settings of the system |
@@ -77,6 +78,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 - Since 0.1.2: `select_tab`, `swipe_away_sheet`, `mount_in`, `answer_from`, `respond_with`, `progress`, `set_time`, `set_state`, `set_env`, `set_text_scale`, `grant`, `deny`, `native_event`, the gestures, and the functions for sockets and a `WebView`.
 - Since 0.2: `choose`, `slide`, `press_key`, `sign_in`, and `click` for anything but a `Button`; before, only `tap` pressed other things.
 - Since 0.3: `receive_push`.
+- Since 0.4: `stream_lose`.
 
 ## Looking
 

@@ -49,7 +49,8 @@ type User = (Signal<()>, Rc<dyn Fn()>);
 type BuildRequest<I> = Rc<dyn Fn(&I) -> Request>;
 /// Gets a value and hands it over.
 type Source<T> = Rc<dyn Fn(Done<T>)>;
-type Done<T> = Box<dyn FnOnce(Result<T, String>)>;
+/// With the result, and whether it may be asked again after a failure.
+type Done<T> = Box<dyn FnOnce(Result<T, String>, bool)>;
 
 /// What is known about one key.
 struct Entry {
@@ -147,8 +148,8 @@ fn fetch<T: 'static>(key: &str, source: Source<T>, retries: u32) {
 /// while tries are left.
 fn attempt<T: 'static>(key: String, source: Source<T>, left: u32, number: u32) {
     let ask = source.clone();
-    ask(Box::new(move |result| {
-        if result.is_err() && left > 0 {
+    ask(Box::new(move |result, can_repeat| {
+        if result.is_err() && can_repeat && left > 0 {
             after(1000 * number, move || attempt(key, source, left - 1, number + 1));
             return;
         }
@@ -270,7 +271,7 @@ pub fn query_with<T: DeserializeOwned + 'static>(
     options: QueryOptions,
     request: impl Fn() -> Request + 'static,
 ) -> Query<T> {
-    start(key, options, Rc::new(move |done| request().send_json(done)))
+    start(key, options, Rc::new(move |done| request().send_json(|result| done(result, true))))
 }
 
 /// Like [`query_with`], with async code in place of a single request: several
@@ -317,10 +318,20 @@ pub fn query_async<T: 'static>(
         crate::tasks::start(async move {
             let result = load().await;
             if let Some(done) = done.0.take() {
-                done(result);
+                done(result, true);
             }
         });
     };
+    start(key, options, Rc::new(source))
+}
+
+/// For [`query_endpoint`](crate::query_endpoint), which reads answers in its own way.
+#[track_caller]
+pub(crate) fn query_from<T: 'static>(
+    key: impl Fn() -> String + 'static,
+    options: QueryOptions,
+    source: impl Fn(Done<T>) + 'static,
+) -> Query<T> {
     start(key, options, Rc::new(source))
 }
 
@@ -332,7 +343,7 @@ impl<T: 'static> Drop for Unless<T> {
         if let Some(done) = self.0.take()
             && crate::platform::try_platform().is_some()
         {
-            after(0, move || done(Err("Loading ended without a result".to_string())));
+            after(0, move || done(Err("Loading ended without a result".to_string()), true));
         }
     }
 }

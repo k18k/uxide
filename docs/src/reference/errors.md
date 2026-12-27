@@ -49,6 +49,11 @@ Messages of Rust itself, such as `borrow of moved value`, are in [Messages from 
 - `` listening starts with `.each(|value| ...)` ``: `Events` do nothing before that.
 - `` a dialog appears with `show` or `ask` ``: Or with `.await`. A `Dialog` alone does nothing.
 - `` nothing is sent without `.await`, `send` or `query_endpoint` ``: The call of an `endpoint` only describes the request.
+- `` nothing is opened without `stream_endpoint` ``: The same for an endpoint with `STREAM`.
+- `` say who may call it: `…::serve_in(&public, async |()…| …)`, with `let public = Layer::new();` ``: `serve` does not say that everybody may call this endpoint. See [the server](../guide/server.md#the-server).
+- `` put what reads the request into a step: `Layer::new().step(require_session)`, and use `serve_in` ``: The same for `serve_with`.
+- `` without `run`, no later step and no handler gets the request ``: A step has a `Next` and does nothing with it.
+- `` return it from the handler of an endpoint with `STREAM` ``: A `Feed` alone sends nothing.
 - `` an answer arrives with `.await` ``: `answer(…)` alone waits for nothing.
 - `` a reply arrives with `.await` ``: The same for `sleep`, `fetch`, `next_frame` and others.
 - `` a choice arrives with `.await` ``: The same for a `Dialog` that is awaited.
@@ -83,13 +88,22 @@ For `#[derive(Route)]`; see [Addresses](../guide/navigation.md#addresses).
 For `#[endpoint(…)]`; see [One set of types for app and server](../guide/server.md).
 
 - `` expected a method and an address: `#[endpoint(GET, "/todos")]` ``: The attribute has something else in it.
-- `expected one of GET, POST, PUT, PATCH, DELETE`: The method is another word.
+- `` expected an address after the method: `#[endpoint(…, "/todos")]` ``: Only the method is there.
+- `` the address is a text in quotes, like `"/todos/{id}"` ``: Something else stands after the method.
+- `expected one of GET, POST, PUT, PATCH, DELETE, STREAM`: The method is another word. `` write the method in capitals: `…` `` comes for `get`.
 - `` the address starts with `/` ``: The server's own address does not belong there: set it with `http::set_base_url`.
-- `` an endpoint has no body: end it with `;`. The server says what it does with `serve` ``: The function has a body.
+- ``the address has no `?`: an argument that is not in it goes there by itself, or into the body``: Leave out the `?` and what follows.
+- `` an endpoint has no body: end it with `;`. The server says what it does with `serve_in` ``: The function has a body.
+- ``end the description of an endpoint with `;` ``: Something else follows the types.
 - ``an endpoint is a plain `fn` without generics``: It is `async`, or has type parameters.
 - `` expected a plain name, like `id: u32` ``: An argument is a pattern.
 - `` an endpoint has no `self` ``: It is not a method.
+- `` this travels between the app and the server: write … ``: An argument or the answer is borrowed or not a type of its own, such as `&str`. The message says what to write: `` `String` ``, `` a `Vec` ``, ``the type without `&` `` or `the type itself`.
+- ``a stream has one type of message; the handler says with a `Refusal` why there is no stream``: An endpoint with `STREAM` gives a `Result`.
 - `` `…` is not one of the arguments; write a whole part of the address as `{name}` ``: The address names something that the function does not take.
+- `` `…` is in the address twice ``: Each argument can stand there once.
+- `this is no step for a layer`: What `Layer::step` got does not fit: ``expected an `async fn(context, request: &Request, next: Next<…>) -> Response` ``. The note says more: ``its first argument is what the layer before it passes on: `()` after `Layer::new()` ``.
+- `mismatched types` at the closure of `serve_in`: The handler does not start with what the layer passes on. `async |()| …` is for a layer that passes on nothing.
 
 ## The compiler: texts and values
 
@@ -331,6 +345,7 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - `` `…` reported …, which is not a `…`: … ``: The same for `on_event` of a `Native` element.
 - `` `…` is not a key: write a letter or a name such as `Escape`, with `Ctrl+`, `Shift+` or `Alt+` before it ``: The first argument of `shortcut` or `press_key`.
 - `Unexpected message from …: …`: A message of a `socket` does not fit the type. The message is below it. Only debug builds say this.
+- `Unexpected message of a stream: …`: The same for `stream_endpoint`.
 - `… could not be shared: …`: `share_file` could not write or open the file.
 - `The animation … cannot be shown: …`: A `Lottie` without `on_error`. The reason follows; see below.
 - ``the Android side failed in `Bridge.…` (see the device log for the Java exception)``: `adb logcat` shows the exception. Please [report it](https://github.com/k18k/uxide/issues).
@@ -381,6 +396,10 @@ These arrive as the `Err` of a `Result` or in `Load::Failed`, for your app to sh
 Requests:
 
 - `The server answered …`: The status is not from 200 to 299. For an `endpoint`, the message of the server comes instead if it sent one.
+- `The server refused this`: From an endpoint with an error of its own, which has no `Display`, in a query or in an app that does not know this error yet.
+- `Something went wrong on the server`: A handler has panicked or returned an error with `?`. The log of the server says which one.
+- `The server took too long`, `This is too large: at most … bytes`, `Too many streams are open`, `The server has too many streams open`: The [limits](../guide/server.md#limits) of a `Service`.
+- ``… is not encrypted, and a release build sends nothing there: use https, or `http::allow_unencrypted` ``: `http::set_base_url` has an address with `http://`.
 - `Unexpected answer: …`: The JSON does not fit the type. What serde says follows, such as ``missing field `title` ``.
 - `Could not reach the server`: There is no network, or in a browser the server does not allow requests from this page (CORS).
 - `Not a valid address: …`: The address of the request is wrong. A path like `/posts` needs `http::set_base_url`.

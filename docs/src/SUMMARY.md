@@ -32,6 +32,7 @@
 - [Phones and computers](guide/wide.md)
 - [Data from a server](guide/data.md)
 - [One set of types for app and server](guide/server.md)
+- [Sessions](guide/sessions.md)
 - [Async code](guide/async.md)
 - [Live connections and large files](guide/network.md)
 - [Theme](guide/theme.md)

@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use uxide::{Refusal, Service};
+use uxide::{Layer, Refusal, Service};
 
 use crate::api::{Book, add_book, book, books, set_notes};
 
@@ -29,41 +29,32 @@ fn first_books() -> Vec<Book> {
 }
 
 pub fn service() -> Service {
-    let shelf = Shelf(Arc::new(Mutex::new(first_books())));
-    let (all, one, new, noted) = (shelf.clone(), shelf.clone(), shelf.clone(), shelf);
+    // Who may call an endpoint, and what its handler gets first. Add `signed_in` here once
+    // people sign in: https://k18k.github.io/uxide/guide/sessions.html
+    let public = Layer::with(Shelf(Arc::new(Mutex::new(first_books()))));
     Service::new()
-        .on(books::serve(move |word: Option<String>| {
-            let shelf = all.clone();
-            async move {
-                let word = word.unwrap_or_default().to_lowercase();
-                let fits = |book: &&Book| format!("{} {}", book.title, book.author).to_lowercase().contains(&word);
-                Ok(shelf.books().iter().filter(fits).cloned().collect())
-            }
+        .on(books::serve_in(&public, async |shelf, word: Option<String>| {
+            let word = word.unwrap_or_default().to_lowercase();
+            let fits = |book: &&Book| format!("{} {}", book.title, book.author).to_lowercase().contains(&word);
+            Ok(shelf.books().iter().filter(fits).cloned().collect())
         }))
-        .on(book::serve(move |id| {
-            let shelf = one.clone();
-            async move { shelf.books().iter().find(|book| book.id == id).cloned().ok_or_else(gone) }
+        .on(book::serve_in(&public, async |shelf, id| {
+            shelf.books().iter().find(|book| book.id == id).cloned().ok_or_else(gone)
         }))
-        .on(add_book::serve(move |title: String, author: String| {
-            let shelf = new.clone();
-            async move {
-                if title.trim().is_empty() {
-                    return Err(Refusal::new(422, "A book needs a title"));
-                }
-                let mut books = shelf.books();
-                let book = Book { id: books.len() as u32 + 1, title, author, notes: String::new() };
-                books.push(book.clone());
-                Ok(book)
+        .on(add_book::serve_in(&public, async |shelf, title: String, author| {
+            if title.trim().is_empty() {
+                return Err(Refusal::new(422, "A book needs a title"));
             }
+            let mut books = shelf.books();
+            let book = Book { id: books.len() as u32 + 1, title, author, notes: String::new() };
+            books.push(book.clone());
+            Ok(book)
         }))
-        .on(set_notes::serve(move |id, notes| {
-            let shelf = noted.clone();
-            async move {
-                let mut books = shelf.books();
-                let book = books.iter_mut().find(|book| book.id == id).ok_or_else(gone)?;
-                book.notes = notes;
-                Ok(book.clone())
-            }
+        .on(set_notes::serve_in(&public, async |shelf, id, notes| {
+            let mut books = shelf.books();
+            let book = books.iter_mut().find(|book| book.id == id).ok_or_else(gone)?;
+            book.notes = notes;
+            Ok(book.clone())
         }))
 }
 

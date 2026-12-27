@@ -7,10 +7,11 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 
 use uxide::headless::wait_for;
-use uxide::{Request, Response, Service};
+use uxide::{Request, Service};
 
 fn main() -> std::io::Result<()> {
-    let service = todos::server::service();
+    // Any page may ask, also one of another address.
+    let service = todos::server::service().allow_origin("*");
     let listener = TcpListener::bind("127.0.0.1:8790")?;
     println!("http://127.0.0.1:8790");
     for connection in listener.incoming() {
@@ -45,16 +46,16 @@ fn answer(service: &Service, mut connection: TcpStream) -> std::io::Result<()> {
         }
     }
     let mut body = Vec::new();
-    reader.take(length).read_to_end(&mut body)?;
+    // One byte more than allowed is enough to be refused.
+    let limit = service.body_limit(&request.method, &request.url) as u64 + 1;
+    reader.take(length.min(limit)).read_to_end(&mut body)?;
     request.body = Some(body);
 
-    // A browser asks first whether a page of another address may do this.
-    let response = if request.method == "OPTIONS" { Response::new(204) } else { wait_for(service.answer(request)) };
+    let response = wait_for(service.answer(request));
+    let headers: String = response.headers.iter().map(|(name, value)| format!("{name}: {value}\r\n")).collect();
     write!(
         connection,
-        "HTTP/1.1 {} \r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: *\r\n\
-         Access-Control-Allow-Headers: *\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
-         Connection: close\r\n\r\n",
+        "HTTP/1.1 {} \r\n{headers}Content-Length: {}\r\nConnection: close\r\n\r\n",
         response.status,
         response.body.len()
     )?;

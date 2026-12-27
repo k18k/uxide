@@ -42,6 +42,7 @@
 // Lets the macros' `::uxide::...` paths resolve inside this crate too.
 extern crate self as uxide;
 
+mod alarm;
 #[cfg(target_os = "android")]
 pub mod android;
 mod assets;
@@ -50,6 +51,7 @@ pub mod canvas;
 pub mod context;
 mod covers;
 pub mod endpoint;
+pub mod feeds;
 mod frames;
 mod gradient;
 mod handles;
@@ -73,6 +75,9 @@ mod reactive;
 mod release;
 mod returns;
 pub mod router;
+#[cfg(test)]
+mod server_tests;
+pub mod service;
 pub mod sheets;
 mod stored;
 pub mod tasks;
@@ -143,6 +148,8 @@ pub mod sign_in;
 pub mod sockets;
 #[path = "../../../modules/splash/mod.rs"]
 pub mod splash;
+#[path = "../../../modules/streams/mod.rs"]
+pub mod streams;
 #[path = "../../../modules/testing/mod.rs"]
 pub mod testing;
 #[path = "../../../modules/transfers/mod.rs"]
@@ -163,8 +170,9 @@ pub use covers::cover;
 pub use crashes::{CrashReport, on_crash_report};
 pub use database::{Database, EncryptedDatabase, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
-pub use endpoint::{Refusal, Service, query_endpoint, query_endpoint_with};
+pub use endpoint::{AnswerOf, ErrorOf, Failed, query_endpoint, query_endpoint_with};
 pub use exports::{save_file, share_file};
+pub use feeds::{Feed, Topic};
 pub use files::{Form, PickedFile, pick_file};
 pub use format::DateStyle;
 pub use frames::{next_frame, on_frame};
@@ -205,11 +213,13 @@ pub use reviews::ask_for_review;
 pub use router::{Route, RouteValue, address, go, routes};
 pub use screen::{Orientation, keep_screen_on, lock_orientation};
 pub use secrets::{GuardedSecrets, Secrets};
+pub use service::{Layer, Next, Refusal, Reply, Service, on_server_error};
 pub use sheets::{Dismissed, Sheet, dismiss};
 pub use sign_in::{OAuth, sign_in};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use splash::keep_splash_while;
 pub use stored::{Stored, stored};
+pub use streams::{Stream, stream_endpoint};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
@@ -243,25 +253,26 @@ pub mod advice {
 /// Everything an app file needs: `use uxide::prelude::*;`
 pub mod prelude {
     pub use crate::{
-        Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children, Color,
-        ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form,
-        Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load,
-        Lottie, MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player,
-        PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response,
-        ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size,
-        Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView,
-        Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset,
-        background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss,
-        effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format,
-        go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
-        keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo, mutation, native_module,
-        next_frame, on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector,
-        open_store, open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root,
-        provide_context, push, query, query_async, query_data, query_endpoint, query_endpoint_with, query_options,
-        query_with, read_asset, record_audio, replace, right_to_left, routes, save_file, scroll_handle, set_query_data,
-        set_theme, set_theme_mode, set_title, share, share_file, sheet, shortcut, sign_in, signal, sleep, socket,
-        socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp,
-        try_use_context, update_required, use_context, ux, web_page, wide, window_size,
+        Access, Align, AnswerOf, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children,
+        Color, ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, ErrorOf,
+        Events, Failed, Feed, Fill, Form, Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key,
+        Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode, Native, Next, Notifications, OAuth, Orientation,
+        Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup,
+        Refusal, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators,
+        Service, Shape, Sheet, Signal, Size, Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme,
+        Time, Topic, Video, View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info,
+        app_state, app_value, ask_for_review, asset, background, background_job, batch, cache_dir, component, confirm,
+        copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
+        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
+        invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
+        lock_orientation, main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key,
+        on_return, on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
+        pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async,
+        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
+        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
+        stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
+        use_context, ux, web_page, wide, window_size,
     };
 }
 
@@ -300,6 +311,7 @@ mod documentation {
         Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",
+        Sessions: "docs/src/guide/sessions.md",
         Async: "docs/src/guide/async.md",
         Network: "docs/src/guide/network.md",
         Theme: "docs/src/guide/theme.md",
