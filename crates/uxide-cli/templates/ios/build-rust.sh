@@ -30,6 +30,22 @@ else
   static="{{target_dir}}/$triple/debug/lib{{lib}}.a"
 fi
 
+# Whether one of the names, with `|` between them, is in a file. A debug build has
+# some 200 MB to look through: `grep` on a Mac needs a second for that, each time.
+names_in() {
+  if [ -x /usr/bin/perl ]; then
+    /usr/bin/perl -e '
+      my ($names, $path) = @ARGV;
+      open(my $file, "<:raw", $path) or die "$path: $!";
+      local $/;
+      my $code = <$file>;
+      for my $name (split /\|/, $names) { exit 0 if index($code, $name) >= 0; }
+      exit 1' "$1" "$2"
+  else
+    LC_ALL=C grep -Eaq "$1" "$2"
+  fi
+}
+
 # The modules of Uxide, such as the camera, go into a released app only if it
 # calls them. The first line of each file says which names to look for.
 for source in "$SRCROOT"/Modules/*.swift; do
@@ -42,7 +58,7 @@ for source in "$SRCROOT"/Modules/*.swift; do
   # for what the app does not use. Its functions are generic or `#[inline]`: the
   # static library has them only if the app calls them.
   case " {{packaged_modules}} " in *" $name "*) code=${linked:-"$static"} ;; esac
-  if [ -z "$code" ] || LC_ALL=C grep -Eaq "$names" "$code"; then
+  if [ -z "$code" ] || names_in "$names" "$code"; then
     cmp -s "$source" "$target" || cp "$source" "$target"
     case " {{packaged_modules}} " in *" $name "*)
       case "${UXIDE_ADDS_PACKAGES:-} {{linked_modules}} " in YES*|*" $name "*) ;; *)
