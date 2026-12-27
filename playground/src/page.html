@@ -83,7 +83,7 @@
         <picture><source media="(prefers-color-scheme: dark)" srcset="/logo-dark.svg" /><img src="/logo.svg" alt="Uxide" /></picture>
       </a>
       <select id="examples" aria-label="Example">{{options}}</select>
-      <button class="main" id="run" title="Ctrl or ⌘ and Enter">Run</button>
+      <button class="main" id="run" title="Ctrl+S or Ctrl+Enter, on a Mac also with ⌘">Run</button>
       <button id="share">Copy link</button>
       <span id="soon"></span>
       <span class="space"></span>
@@ -320,7 +320,7 @@
 
       // Builds after this many milliseconds without a change.
       const QUIET = 5000;
-      let timer = 0, sent = null;
+      let timer = 0, sent = null, again = false;
       const changed = () => {
         clearTimeout(timer);
         if (field.text() === sent) { soon.textContent = ""; return; }
@@ -332,7 +332,7 @@
         // Who waits for the button sees the app. A build by itself moves nothing.
         if (!byItself && hidesApp.matches && !sheet.hidden) showSheet(false);
         // One at a time: what came meanwhile is built after this one.
-        if (run.disabled) return;
+        if (run.disabled) { again ||= !byItself; return; }
         const text = (sent = field.text());
         const say = (message) => { if (!app.src) state.textContent = message; };
         run.disabled = true;
@@ -357,10 +357,19 @@
         app.parentElement.classList.toggle("old", !!result);
         soon.textContent = result;
         run.disabled = false;
-        if (field.text() !== text) changed();
+        const wanted = again;
+        again = false;
+        if (field.text() === text) return;
+        if (wanted) build(false); else changed();
       };
       code.addEventListener("input", changed);
       run.onclick = () => build(false);
+      // Also outside of the code, where the browser would save the page.
+      addEventListener("keydown", (event) => {
+        if (event.key.toLowerCase() !== "s" || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        if (!event.repeat) build(false);
+      }, true);
       examples.onchange = () => { history.replaceState(null, "", location.pathname); show(); build(false); };
       share.onclick = async () => {
         history.replaceState(null, "", "#code=" + pack(field.text()));
