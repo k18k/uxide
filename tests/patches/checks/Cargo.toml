@@ -1,0 +1,12 @@
+[package]
+name = "checks"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+app = { path = "../app" }
+serde_json.workspace = true
+shop = { path = "../shop" }
+tour-screens = { path = "../tour" }
+uxide.workspace = true

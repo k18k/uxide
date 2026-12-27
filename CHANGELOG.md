@@ -4,6 +4,10 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 ## Unreleased
 
+New:
+
+- [Patches](https://k18k.github.io/uxide/guide/patches.html): components with `#[component(patchable)]` can be corrected in an app that is in the stores already. `uxide patch ios android` makes and signs the files for any server, and refuses what does not fit a released version. A broken patch gives its place to the one before it. Only an app with the feature `patchable` contains anything of it. Tried in simulators and emulators, not on phones, and no store has reviewed such an app yet.
+
 Fixed:
 
 - `uxide test android` waited forever for an app that keeps the splash screen until a request is answered, because only the test could answer it.

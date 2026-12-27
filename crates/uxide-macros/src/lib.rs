@@ -3,6 +3,7 @@
 
 mod config;
 mod endpoint;
+mod patches;
 mod texts;
 
 use proc_macro::TokenStream;
@@ -844,12 +845,27 @@ fn name_signals(function: &mut ItemFn) {
 ///
 /// ux! { Greeting { name: "Rust" } }
 /// ```
+///
+/// # Patches
+///
+/// With the feature `patchable`, `#[component(patchable)]` makes a component that a patch can
+/// replace in an app that is in the stores already, and `#[component(native)]` one that
+/// always stays as it was built, also where a patchable one uses it. See the
+/// [guide](https://k18k.github.io/uxide/guide/patches.html).
 #[proc_macro_attribute]
-pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
+pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
     let mut function = parse_macro_input!(item as ItemFn);
+    // What `patches` has made of a component with one of its words.
+    let is_compiled = attribute.to_string() == "compiled";
+    if !attribute.is_empty() && !is_compiled {
+        return patches::component(attribute.into(), function).unwrap_or_else(|error| error.to_compile_error()).into();
+    }
     name_signals(&mut function);
     // What the component provides as context stays inside it.
-    let component = function.sig.ident.to_string();
+    let mut component = function.sig.ident.to_string();
+    if is_compiled {
+        component = component.trim_end_matches("Compiled").to_string();
+    }
     let enter = syn::parse_quote!(let __uxide_context = ::uxide::context::enter(#component););
     function.block.stmts.insert(0, enter);
     if function.sig.inputs.is_empty() {
@@ -1077,6 +1093,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let (languages, about, tracked) = app_config();
     let testing = testing();
     let tested = tested();
+    let (carry, describe) = patches::in_main();
     let start_tests = testing.is_some().then(|| {
         quote! {
             unsafe extern "Rust" {
@@ -1097,9 +1114,12 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             #tested
             ::uxide::set_languages(&[#(#languages),*]);
             #about
+            #carry
             #name();
             #start_tests
         }
+
+        #describe
 
         #[cfg(target_os = "ios")]
         #[unsafe(no_mangle)]
@@ -1118,7 +1138,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             ::uxide::android::on_load(vm, __uxide_main)
         }
 
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
         #[::uxide::web::wasm_bindgen::prelude::wasm_bindgen(
             start,
             wasm_bindgen = ::uxide::web::wasm_bindgen

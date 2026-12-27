@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 targets=(wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios-sim)
-rustup target add "${targets[@]}"
+rustup target add "${targets[@]}" wasm32-wasip1
 
 step() { printf '\n== %s\n' "$*"; "$@"; }
 
@@ -16,6 +16,14 @@ for target in "${targets[@]}"; do
     step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
+# Patches: the framework with them, inside of a package too, and the same screens compiled
+# and from a package. The pictures of both on a phone: see tests/patches/phone.
+for target in "${targets[@]}" wasm32-wasip1; do
+    step cargo clippy -p uxide --features patchable --lib --target "$target" --locked -- -D warnings
+done
+step cargo fmt --manifest-path tests/patches/Cargo.toml --all --check
+step cargo clippy --manifest-path tests/patches/Cargo.toml --workspace --all-targets --locked -- -D warnings
+step cargo test --manifest-path tests/patches/Cargo.toml --workspace --locked
 # uxpdf with everything that is off without a feature, and as a module.
 step cargo clippy -p uxpdf --all-targets --all-features --locked -- -D warnings
 step cargo clippy -p uxpdf --no-default-features --target wasm32-unknown-unknown --locked -- -D warnings

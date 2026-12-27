@@ -1,0 +1,12 @@
+[package]
+name = "tour-screens"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde.workspace = true
+uxide.workspace = true

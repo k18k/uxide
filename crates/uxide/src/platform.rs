@@ -15,6 +15,7 @@ use serde::de::DeserializeOwned;
 
 use crate::context::Context;
 use crate::module::{Cancel, NativeCall};
+use crate::patches::inside::News;
 use crate::reactive::{Signal, effect, reset_observer, signal};
 use crate::router::{self, Kind, Place};
 use crate::sheets::Sheet;
@@ -350,6 +351,19 @@ thread_local! {
     static LAST_PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
+/// For the other half of a patchable app.
+pub(crate) fn requests() -> News {
+    DEFAULTS.with_borrow(|defaults| News::Requests {
+        base_url: defaults.base_url.clone(),
+        headers: defaults.headers.clone(),
+        may_be_unencrypted: defaults.is_unencrypted_fine,
+    })
+}
+
+pub(crate) fn hear_requests(base_url: String, headers: Vec<(String, String)>, is_unencrypted_fine: bool) {
+    DEFAULTS.set(Defaults { base_url, headers, is_unencrypted_fine });
+}
+
 /// An address with the app's base address in front, unless it is complete.
 pub(crate) fn absolute(url: String) -> String {
     if url.contains("://") {
@@ -421,7 +435,9 @@ pub(crate) fn try_platform() -> Option<Rc<dyn Platform>> {
     PLATFORM.try_with(|platform| platform.try_borrow().ok()?.clone()).ok()?
 }
 
-pub(crate) fn platform() -> Rc<dyn Platform> {
+/// The backend that runs the app. For the base of a package.
+#[doc(hidden)]
+pub fn platform() -> Rc<dyn Platform> {
     PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
 }
 
@@ -639,6 +655,13 @@ impl Dialog {
         self
     }
 
+    /// The title, the message, the two buttons and whether it destroys something. For
+    /// the package's half of the boundary.
+    #[doc(hidden)]
+    pub fn parts(&self) -> (&str, &str, Option<&str>, Option<&str>, bool) {
+        (&self.title, &self.message, self.action.as_deref(), self.cancel.as_deref(), self.destructive)
+    }
+
     /// Shows the dialog with one button, to say something.
     pub fn show(self) {
         platform().dialog(&self, None);
@@ -692,7 +715,8 @@ pub mod storage {
 
 /// Plain HTTP requests. For data shown in the UI, [`fetch_json`] is easier.
 pub mod http {
-    use super::{DEFAULTS, Request, Response};
+    use super::{DEFAULTS, Request, Response, requests};
+    use crate::patches::inside::tell;
 
     /// Sets the address that requests with a path like `/posts` are sent to.
     ///
@@ -700,6 +724,7 @@ pub mod http {
     /// request to this server fails, unless the server is on the device itself.
     pub fn set_base_url(url: &str) {
         DEFAULTS.with_borrow_mut(|defaults| defaults.base_url = url.to_string());
+        tell(requests);
     }
 
     /// Lets a release build ask the server of [`set_base_url`] over `http`, for one in a
@@ -707,6 +732,7 @@ pub mod http {
     /// also passwords. The systems have rules of their own on top of this.
     pub fn allow_unencrypted() {
         DEFAULTS.with_borrow_mut(|defaults| defaults.is_unencrypted_fine = true);
+        tell(requests);
     }
 
     /// Sets a header for every request, such as `Authorization` after
@@ -719,6 +745,7 @@ pub mod http {
                 defaults.headers.push((name.to_string(), value.to_string()));
             }
         });
+        tell(requests);
     }
 
     /// Starts a GET request; `done` runs on the main thread with the answer.

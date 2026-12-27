@@ -313,6 +313,8 @@ fn the_page_of_errors_has_every_message_of_the_macros() {
         !before.ends_with("unreachable!(")
             && !before.ends_with("let doc = format!(")
             && !before.ends_with("let about = format!(")
+            // How a patch describes the properties of a component.
+            && !before.ends_with("quote!(::std::format!(")
     });
     assert!(missing.is_empty(), "not in errors.md:\n{}", missing.join("\n"));
 }

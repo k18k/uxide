@@ -1,0 +1,26 @@
+# Apps whose components go into packages, and tests that compare them with the same code
+# compiled in. Not in the workspace above: the tests build for `wasm32-wasip1`.
+[workspace]
+resolver = "3"
+members = ["app", "shop", "tour", "checks", "phone"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+uxide = { path = "../..", features = ["patchable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# The interpreter is slow without, and needs more stack than a thread of a test has.
+[profile.dev.package."*"]
+opt-level = 3
+
+# As `uxide` builds a package.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

@@ -136,7 +136,8 @@ impl Header {
 }
 
 /// Call at the start of a screen: gives it the header the backend made for it.
-pub(crate) fn begin_screen() {
+#[doc(hidden)]
+pub fn begin_screen() {
     provide_context(Current(NEXT.take()));
 }
 

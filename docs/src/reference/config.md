@@ -172,6 +172,21 @@ Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/varian
 
 [Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is. Since 0.2.
 
+## [patchable]
+
+Where an app with [patches](../guide/patches.md) looks for them. Since the next version.
+
+```toml
+[patchable]
+url = "https://example.com/patches"
+keys = ["MFkwEwYH…", "MFkwEwYH…"]
+```
+
+| Key | Default | |
+|---|---|---|
+| `url` | required | The folder on your server with the files that `uxide patch` writes. `http://` works on phones only while developing |
+| `keys` | required | The public keys that `uxide patch keys` prints. The app takes a patch that one of them has signed |
+
 ## [run]
 
 For `uxide run` only. Nothing of it is in the app you ship. Since 0.1.2.

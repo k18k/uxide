@@ -359,6 +359,13 @@ struct Trail {
     addresses: Vec<String>,
 }
 
+/// In a package the app itself knows the address.
+pub(crate) fn is_at(address: &str) {
+    if address_signal().get_untracked() != address {
+        address_signal().set(address.to_string());
+    }
+}
+
 thread_local! {
     static TRAIL: RefCell<Option<Trail>> = const { RefCell::new(None) };
 }
@@ -401,8 +408,8 @@ fn changed() {
     if let Ok(mut last) = LAST_ADDRESS.lock() {
         last.clone_from(&place.address);
     }
-    if address_signal().get_untracked() != place.address {
-        address_signal().set(place.address.clone());
+    if crate::patches::inside::elsewhere().is_none() {
+        is_at(&place.address);
     }
     if !paused {
         platform().place_changed(&place);
@@ -500,6 +507,10 @@ pub fn go(route: impl Route) {
 
 /// Opens an address. Returns whether the app has it.
 pub fn open_address(address: &str) -> bool {
+    if let Some(elsewhere) = crate::patches::inside::elsewhere() {
+        (elsewhere.open)(address);
+        return true;
+    }
     as_one_move(|| {
         let opened = show(address);
         if opened == Some(0) && !place().screens.is_empty() {

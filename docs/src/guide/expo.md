@@ -11,7 +11,7 @@ npx skills add k18k/uxide --skill uxide-from-expo
 Uxide is young. Stay with Expo if one of these is true:
 
 - The app needs **in-app purchases**, maps or ads, and you do not want to write the native part. There is [a way to do it](modules.md), but no finished package.
-- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and no way to send new code yet; it is [planned](https://github.com/k18k/uxide/issues/117).
+- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and [patches](patches.md) for the components you mark, not for the whole app. No app with them has been through a store's review yet.
 - Your users have phones older than iOS 18 or Android 8, or you count on many years of others using the same framework.
 - Nobody in the team wants to write Rust.
 - The app works, and nothing is wrong with it. A rewrite costs weeks and gives the user the same app.

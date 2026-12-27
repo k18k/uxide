@@ -56,8 +56,26 @@ pub fn app_info() -> AppInfo {
     INFO.get().cloned().unwrap_or_else(unknown)
 }
 
+#[cfg(target_os = "wasi")]
+thread_local! {
+    static PLATFORM: std::cell::Cell<&'static str> = const { std::cell::Cell::new("headless") };
+}
+
+#[cfg(all(feature = "patchable", target_os = "wasi"))]
+pub(crate) fn runs_on(name: &str) {
+    PLATFORM.set(match name {
+        "ios" => "ios",
+        "android" => "android",
+        _ => "headless",
+    });
+}
+
 /// `ios`, `android` or `web`; `headless` in tests.
 pub(crate) fn platform_name() -> &'static str {
+    // A package is the same for all phones, and is told where it runs.
+    #[cfg(target_os = "wasi")]
+    return PLATFORM.get();
+    #[cfg(not(target_os = "wasi"))]
     if cfg!(target_os = "ios") {
         "ios"
     } else if cfg!(target_os = "android") {
@@ -84,6 +102,22 @@ thread_local! {
 
 fn flags() -> Signal<Value> {
     FLAGS.with_borrow_mut(|flags| *flags.get_or_insert_with(|| permanent_signal(Value::Null)))
+}
+
+fn learn(all: Value) {
+    flags().set(all.clone());
+    crate::patches::inside::tell(|| crate::patches::inside::News::Flags(all));
+}
+
+/// For the other half of a patchable app: the file, if there is one.
+pub(crate) fn known() -> Option<Value> {
+    FLAGS.with_borrow(|flags| *flags).map(|flags| flags.get_untracked()).filter(|all| !all.is_null())
+}
+
+pub(crate) fn hear(all: Value) {
+    if flags().with_untracked(|known| *known != all) {
+        flags().set(all);
+    }
 }
 
 /// Forgets the switches of the app in another test.
@@ -136,7 +170,7 @@ pub(crate) fn forget() {
 pub fn load_flags(url: impl Into<String>) {
     let (url, all) = (url.into(), flags());
     if let Some(kept) = storage::get(KEPT).and_then(|kept| serde_json::from_str(&kept).ok()) {
-        all.set(kept);
+        learn(kept);
     }
     let last = RefCell::new(None::<f64>);
     effect(move || {
@@ -154,7 +188,7 @@ pub fn load_flags(url: impl Into<String>) {
                 {
                     storage::set(KEPT, &found.to_string());
                     if untrack(|| all.get()) != found {
-                        all.set(found);
+                        learn(found);
                     }
                 }
             });
@@ -192,7 +226,7 @@ pub fn open_store() {
     let own = flags().with_untracked(|flags| flags["store"][platform_name()].as_str().map(str::to_string));
     if let Some(address) = own {
         open_url(&address);
-    } else if cfg!(target_os = "android") {
+    } else if platform_name() == "android" {
         open_url(&format!("market://details?id={}", app_info().id));
     } else {
         platform().reload();

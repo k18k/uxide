@@ -61,13 +61,14 @@ mod icon;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
-#[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+#[cfg(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
 mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;
 #[cfg(test)]
 mod pages;
+pub mod patches;
 mod platform;
 mod prop;
 mod query;
@@ -86,7 +87,7 @@ pub mod tasks;
 mod theme;
 pub mod view;
 mod visits;
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
 
@@ -142,6 +143,9 @@ pub mod reviews;
 pub mod scanning;
 #[path = "../../../modules/screen/mod.rs"]
 pub mod screen;
+#[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+#[path = "../../../modules/patches/mod.rs"]
+mod seals;
 #[path = "../../../modules/secrets/mod.rs"]
 pub mod secrets;
 #[path = "../../../modules/sign_in/mod.rs"]
@@ -329,6 +333,7 @@ mod documentation {
         SignIn: "docs/src/guide/sign-in.md",
         Media: "docs/src/guide/media.md",
         AfterRelease: "docs/src/guide/after-release.md",
+        Patches: "docs/src/guide/patches.md",
         WebPages: "docs/src/guide/web-view.md",
         Dates: "docs/src/guide/dates.md",
         Languages: "docs/src/guide/languages.md",
@@ -350,6 +355,13 @@ type Root = Box<dyn FnOnce() -> Node>;
 thread_local! {
     /// The root component handed to [`launch`], until a backend mounts it.
     static LAUNCHED: RefCell<Option<Root>> = const { RefCell::new(None) };
+    /// What waits for the first screen, such as looking for a patch.
+    static AFTER_LAUNCH: RefCell<Vec<Box<dyn FnOnce()>>> = const { RefCell::new(Vec::new()) };
+}
+
+#[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+pub(crate) fn when_launched(run: impl FnOnce() + 'static) {
+    AFTER_LAUNCH.with_borrow_mut(|all| all.push(Box::new(run)));
 }
 
 /// Starts the app with `root` as its only screen. Call it from the function
@@ -357,7 +369,9 @@ thread_local! {
 pub fn launch<V: IntoView>(root: impl FnOnce() -> V + 'static) {
     LAUNCHED.set(Some(Box::new(move || {
         inspect::connect();
-        root().into_view()
+        let screen = root().into_view();
+        AFTER_LAUNCH.take().into_iter().for_each(|run| run());
+        screen
     })));
 }
 

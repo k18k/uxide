@@ -84,6 +84,18 @@ The generated projects are not meant to be edited. What an app may need to chang
 
 **Hot reload** (`uxide run ios --hot`, `uxide run android --hot`) builds the framework as a shared library that stays loaded and holds the state. Only the app's code is built and loaded again. That is why `uxide` has the crate type `dylib` next to `rlib`.
 
+## Patches
+
+An app with the feature `patchable` has its marked components twice: compiled, for the web and for `--hot`, and in a package for `wasm32-wasip1` that `wasmi` runs. The code is in `crates/uxide/src/patches/`.
+
+- `package/` is the platform inside of a package. It has no views: it writes down what changes, and sends that as one message. `base/` in the app reads the message and calls the same builder methods that `ux!` calls, so the four backends know nothing of packages.
+- `protocol.rs` has the messages. A test there fails when they change: raise `VERSION`, because apps in the stores speak the old one.
+- `base/door.rs` is the only way in and out of the interpreter. A package reaches nothing that is not a message of the protocol.
+- `base/keeper.rs` chooses which version runs and takes back one that fails, `base/fetch.rs` loads new ones, and `modules/patches/` checks their signatures with the system's own code.
+- `crates/uxide-cli/src/patch.rs` builds packages and compares them with `patches.lock`. To learn the types of the properties it builds the app for this computer, loads it and asks it.
+
+`tests/patches/` runs the same screens compiled and from a package, and compares the two.
+
 ## The documentation
 
 `mdbook build docs` makes the site, and `python3 scripts/docs.py docs/book` adds what programs read: `llms.txt`, `llms-full.txt`, each page as Markdown next to its HTML, and `sitemap.xml`. All of it is made from `docs/src`, so there is nothing to keep up to date by hand. The first sentence of a page is its description in `llms.txt`: let it say what the page is for. Without mdBook, `python3 scripts/docs.py` checks the links between the pages.

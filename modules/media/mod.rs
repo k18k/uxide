@@ -51,7 +51,7 @@ trait NowPlaying {
 }
 
 /// Picture in picture. iOS and browsers have it in their own controls.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "wasi"))]
 #[native_module(android = "dev.uxide.SmallWindow")]
 trait SmallWindow {
     /// Puts its button into the controls that are made from now on.
@@ -63,6 +63,8 @@ trait SmallWindow {
 fn offer_small_window() {
     #[cfg(target_os = "android")]
     SmallWindow::offer().run();
+    #[cfg(target_os = "wasi")]
+    SmallWindow::offer().or(|| ()).run();
 }
 
 /// What a [`Player`] is doing.
@@ -91,6 +93,11 @@ struct Settings {
     keep_playing: Option<Handler>,
     /// Each asks for a button on the lock screen again.
     buttons: Vec<Handler>,
+}
+
+/// See [`crate::patches::inside::count_from`].
+pub(crate) fn count_from(first: u32) {
+    NEXT.set(u64::from(first));
 }
 
 thread_local! {

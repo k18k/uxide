@@ -286,6 +286,7 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
 /// Returns whether it worked.
 fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Result<bool, String> {
     project.require(Platform::Android)?;
+    crate::patch::prepare(project, release)?;
     let folder = &project.generated("android");
     for abi in abis {
         ensure_target(abi.triple)?;
@@ -643,7 +644,7 @@ pub fn run(wanted: Option<&str>, watch: bool) -> Result<(), String> {
 
 /// `uxide run android --hot`: loads changes of the app's code into the running app.
 pub fn run_hot(wanted: Option<&str>) -> Result<(), String> {
-    let mut project = Project::find()?;
+    let mut project = Project::find()?.without_packages();
     let target = Target::find(wanted)?;
     println!("Device: {}", target.serial);
     let start = |project: &Project| {
@@ -730,9 +731,9 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
     if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
-    if let Some(names) =
-        modules::left_out(&modules::all().android, &used_modules(&compiled(&folder, &RELEASE_ABIS), false))
-    {
+    let used = used_modules(&compiled(&folder, &RELEASE_ABIS), false);
+    crate::patch::released(&project, Platform::Android, used.iter().map(|(name, _)| name.clone()).collect())?;
+    if let Some(names) = modules::left_out(&modules::all().android, &used) {
         println!("Not used by the app, so not in it: {names}");
     }
     check_pages(&folder)?;
@@ -795,6 +796,8 @@ pub fn open() -> Result<(), String> {
         return Err("the build failed".to_string());
     }
     let folder = generate(&project, &sdk, &RELEASE_ABIS, false)?;
+    let used = used_modules(&compiled(&folder, &RELEASE_ABIS), false);
+    crate::patch::released(&project, Platform::Android, used.iter().map(|(name, _)| name.clone()).collect())?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").args(["-a", "Android Studio"]).arg(&folder)).map(|_| ())

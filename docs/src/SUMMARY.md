@@ -62,6 +62,7 @@
 - [Building in GitHub Actions](guide/ci.md)
 - [Which screens are used](guide/analytics.md)
 - [A bug is live, what now?](guide/after-release.md)
+- [Patches](guide/patches.md)
 - [Using Uxide with an AI assistant](guide/agents.md)
 
 # Reference

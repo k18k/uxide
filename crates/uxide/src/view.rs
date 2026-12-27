@@ -56,13 +56,13 @@ pub enum Node {
 }
 
 /// Tells the backend how to build an element of this kind; see `late.rs`.
-#[cfg(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))]
+#[cfg(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
 fn learn<E: crate::late::Late>() {
     E::learn();
 }
 
-/// Tests know every element.
-#[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
+/// Tests know every element, and a package builds none by itself.
+#[cfg(not(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi")))))]
 fn learn<E>() {}
 
 impl Node {
@@ -2094,7 +2094,7 @@ pub struct List {
 }
 
 /// Where the row at `index` is after another one went from `from` to `to`.
-#[cfg_attr(not(any(target_os = "ios", target_arch = "wasm32")), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "ios", all(target_arch = "wasm32", not(target_os = "wasi")))), allow(dead_code))]
 pub(crate) fn moved_index(index: usize, from: usize, to: usize) -> usize {
     if index == from {
         to
@@ -2499,7 +2499,7 @@ pub struct Native {
     pub ios: Option<crate::ios::NativeView>,
     #[cfg(target_os = "android")]
     pub android: Option<crate::android::NativeView>,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     pub web: Option<crate::web::NativeView>,
 }
 

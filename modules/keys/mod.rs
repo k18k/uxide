@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::context::handler_with;
 use crate::module::NativeCall;
-use crate::platform::{guard, platform};
+use crate::platform::guard;
 use crate::reactive::on_cleanup;
 use crate::returns::{Here, here};
 
@@ -176,7 +176,7 @@ fn listen(wanted: Wanted) {
 /// Calls the native half. In a test there is none, see `Headless::press_key`.
 fn native(function: &'static str, arguments: &Value, events: bool, reply: impl Fn(&str) + 'static) {
     if cfg!(any(target_os = "ios", target_os = "android", target_arch = "wasm32")) {
-        let _goes_on = platform().native_call(NativeCall {
+        let _goes_on = crate::patches::inside::native_call(NativeCall {
             module: "Keys",
             swift: "UxideKeys",
             kotlin: "dev.uxide.Keys",

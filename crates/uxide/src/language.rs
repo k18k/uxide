@@ -10,10 +10,21 @@ thread_local! {
     static WORDS: RefCell<Option<Words>> = const { RefCell::new(None) };
 }
 
+/// Those that the app has said.
+pub(crate) fn offered() -> Vec<String> {
+    OFFERED.with_borrow(Clone::clone)
+}
+
 /// Says which languages the app has texts in, the usual one first.
 /// `#[uxide::main]` calls it with `languages` from `uxide.toml`.
 pub fn set_languages(languages: &[&str]) {
-    OFFERED.set(languages.iter().map(|language| language.to_string()).collect());
+    let all: Vec<String> = languages.iter().map(|language| language.to_string()).collect();
+    offer(all.clone());
+    crate::patches::inside::tell(|| crate::patches::inside::News::Languages(all));
+}
+
+pub(crate) fn offer(languages: Vec<String>) {
+    OFFERED.set(languages);
 }
 
 /// The language of a code such as `pl-PL`: `pl`.
@@ -139,7 +150,7 @@ impl Plural {
 }
 
 /// Whether the app said which languages it has.
-#[cfg(any(target_arch = "wasm32", target_os = "ios", target_os = "android"))]
+#[cfg(any(all(target_arch = "wasm32", not(target_os = "wasi")), target_os = "ios", target_os = "android"))]
 pub(crate) fn is_known() -> bool {
     OFFERED.with_borrow(|offered| !offered.is_empty())
 }
@@ -203,7 +214,17 @@ const KNOWN: [(&str, [&str; 4]); 26] = [
 /// for others that fit the app better:
 /// `set_words(Words { cancel: "Never mind".into(), ..Words::default() })`.
 pub fn set_words(words: Words) {
+    hear_words(words.clone());
+    crate::patches::inside::tell(|| crate::patches::inside::News::Words(crate::patches::inside::texts(words)));
+}
+
+pub(crate) fn hear_words(words: Words) {
     WORDS.set(Some(words));
+}
+
+/// Those that the app has chosen.
+pub(crate) fn own_words() -> Option<Words> {
+    WORDS.with_borrow(Clone::clone)
 }
 
 pub(crate) fn words() -> Words {

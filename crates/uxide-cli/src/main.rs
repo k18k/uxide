@@ -11,6 +11,7 @@ mod icons;
 mod inspector;
 mod ios;
 mod new;
+mod patch;
 mod privacy;
 mod project;
 mod qr;
@@ -94,6 +95,16 @@ Usage: uxide <command>
         --track <name>  Android: internal (the default), alpha, beta or
                         production
 
+  patch ios android
+        Make a newer version of the components with `#[component(patchable)]`
+        for the app that is in the stores already, signed and ready to upload
+        to your server.
+        --back   take the patches back: phones return to what was in the store
+
+  patch keys
+        Make the two keys that sign patches, and say what to write into
+        uxide.toml.
+
   symbolicate <file>
         Name the functions and lines in the JSON of a `CrashReport`.
 
@@ -132,6 +143,17 @@ maintain by hand.";
 
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let [first, library, ..] = arguments.as_slice()
+        && first == patch::DESCRIBE
+    {
+        return match patch::load(library) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match run(&arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
@@ -158,7 +180,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut device = None;
     let mut only = None;
     let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
-    let (mut as_module, mut only_check, mut from_stdin) = (false, false, false);
+    let (mut as_module, mut only_check, mut from_stdin, mut back) = (false, false, false, false);
     let mut port = 9000;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -175,6 +197,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             }
             "--check" => only_check = true,
             "--stdin" => from_stdin = true,
+            "--back" => back = true,
             "--ci" => ci = Some(rest.next().ok_or("`--ci` needs the name of a host: `github`")?.as_str()),
             "--track" => track = Some(rest.next().ok_or("`--track` needs a name, such as `internal`")?.as_str()),
             "--verbose" => util::VERBOSE.store(true, Ordering::Relaxed),
@@ -260,6 +283,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
         ["build", "android"] => android::build(for_store == Some("--bundle")),
         ["submit", platform] => submit::run(platform, track),
+        ["patch", "keys"] => patch::make_keys(),
+        ["patch", platforms @ ..] if !platforms.is_empty() => patch::run(platforms, back),
+        ["patch"] => Err("say for which phones: `uxide patch ios android`".to_string()),
         ["symbolicate", report] => symbolicate::run(report),
         ["build", "web"] => web::build(),
         ["test"] => {
@@ -313,6 +339,15 @@ fn check() -> Result<(), String> {
         };
         if !compiles {
             failed.push(platform.name());
+        }
+    }
+    if project.packages().is_some() {
+        util::ensure_target(patch::TARGET)?;
+        println!("Checking its packages…");
+        let mut check = Command::new("cargo");
+        check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib"]);
+        if !util::succeeds(check.args(["--target", patch::TARGET]).envs(project.build_env())) {
+            failed.push("packages");
         }
     }
     if failed.is_empty() {

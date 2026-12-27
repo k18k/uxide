@@ -26,6 +26,8 @@ pub struct Config {
     pub android: Android,
     #[serde(default)]
     pub web: Web,
+    /// Where the app gets patches from, and who may make them.
+    pub patchable: Option<Patchable>,
     #[serde(default)]
     pub run: Run,
     /// What `app_value!` gives the app: texts, numbers and `true`.
@@ -38,10 +40,20 @@ pub struct Config {
 
 /// The sections that a variant can change; everything else in it is a key of
 /// `[app]`.
-const SECTIONS: [&str; 8] = ["app", "font", "splash", "ios", "android", "web", "run", "values"];
+const SECTIONS: [&str; 9] = ["app", "font", "splash", "ios", "android", "web", "patchable", "run", "values"];
 
 /// The variant given with `--variant`, or in the environment.
 pub static VARIANT: OnceLock<String> = OnceLock::new();
+
+/// `[patchable]` in `uxide.toml`, see `patch.rs`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Patchable {
+    /// The address of the folder with the files of `uxide patch`.
+    pub url: String,
+    /// The public keys: the daily one and the spare one.
+    pub keys: Vec<String>,
+}
 
 /// For `uxide run` only; nothing of it is in the app that ships.
 #[derive(Debug, Default, Deserialize)]
@@ -375,6 +387,8 @@ pub struct Project {
     pub workspace_root: PathBuf,
     /// Dependencies with native code of their own.
     pub modules: Vec<ModulePackage>,
+    /// Whether some of its components are in packages, which a patch can replace.
+    pub is_patchable: bool,
     /// The variant that is built, if it is not the usual app.
     pub variant: Option<String>,
     /// Whether the app is built with its tests, for `uxide test`.
@@ -455,7 +469,7 @@ impl Project {
         for framework in &mut config.ios.xcframeworks {
             framework.path = dir.join(&framework.path);
         }
-        let modules = module_packages(&dir, &package, &mut config)?;
+        let (modules, is_patchable) = module_packages(&dir, &package, &mut config)?;
 
         let project = Project {
             dir,
@@ -465,6 +479,7 @@ impl Project {
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
             workspace_root: PathBuf::from(text(&metadata["workspace_root"])),
             modules,
+            is_patchable,
             variant,
             is_test: false,
         };
@@ -493,11 +508,24 @@ impl Project {
         self
     }
 
+    /// For hot reload, which changes the compiled code: a package would hide that.
+    pub fn without_packages(mut self) -> Project {
+        self.is_patchable = false;
+        self
+    }
+
     /// What the compiler is told about this kind of build.
     pub fn build_env(&self) -> Vec<(&'static str, String)> {
         // Always there: the one of the shell must not decide it by itself.
         let variant = ("UXIDE_VARIANT", self.variant.clone().unwrap_or_default());
-        self.is_test.then(|| ("UXIDE_TESTS", "1".to_string())).into_iter().chain([variant]).collect()
+        let packages = self.packages().map(|file| file.display().to_string()).unwrap_or_default();
+        let packages = ("UXIDE_PACKAGES", packages);
+        self.is_test.then(|| ("UXIDE_TESTS", "1".to_string())).into_iter().chain([variant, packages]).collect()
+    }
+
+    /// The file about the packages that the app carries, if it has any.
+    pub fn packages(&self) -> Option<PathBuf> {
+        self.is_patchable.then(|| self.generated("packages").join("carried.rs"))
     }
 
     /// Where the names and lines of a release are kept, for `uxide symbolicate`.
@@ -583,7 +611,7 @@ fn with_versions(error: String, of_app: &str) -> String {
 
 /// Finds the packages with native modules among the app's dependencies, and
 /// adds what they need to the app's configuration.
-fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<ModulePackage>, String> {
+fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<(Vec<ModulePackage>, bool), String> {
     let metadata = output(Command::new("cargo").current_dir(dir).args(["metadata", "--format-version", "1"]))?;
     let metadata: serde_json::Value =
         serde_json::from_str(&metadata).map_err(|error| format!("could not read `cargo metadata`: {error}"))?;
@@ -606,12 +634,15 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
     }
 
     let mut modules = Vec::new();
+    let mut is_patchable = false;
     for package in packages.iter().filter(|package| used.contains(&package["id"]) && package["name"] != app) {
         let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
         let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
         if package["name"] == "uxide" {
             let version = package["version"].as_str().unwrap_or_default();
             crate::template::modules::load(&own).map_err(|error| with_versions(error, version))?;
+            let features = nodes.iter().find(|node| node["id"] == package["id"]).map(|node| list(&node["features"]));
+            is_patchable = features.is_some_and(|features| features.iter().any(|feature| feature == "patchable"));
         }
         let needs = &package["metadata"]["uxide"];
         if needs.is_null() {
@@ -648,7 +679,7 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
         }
         modules.push(ModulePackage { name, dir: own });
     }
-    Ok(modules)
+    Ok((modules, is_patchable))
 }
 
 impl SwiftPackage {
@@ -825,6 +856,21 @@ impl Config {
             self.app.domains.iter().find(|domain| domain.contains(['/', ':']) || !domain.contains('.'))
         {
             return Err(format!("uxide.toml: `{domain}` in `app.domains` is not a plain domain, like `example.com`"));
+        }
+        if let Some(Patchable { url, keys }) = &self.patchable {
+            // Phones load nothing else in a release, but a test on this computer may.
+            if !(url.starts_with("https://") || url.starts_with("http://localhost")) {
+                return Err(format!(
+                    "uxide.toml: `patchable.url = \"{url}\"` is not an address, like `https://example.com/patches`"
+                ));
+            }
+            // The public key on the curve P-256, in the only form that the phones read.
+            if keys.is_empty()
+                || keys.iter().any(|key| key.len() != 124 || !key.starts_with("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"))
+            {
+                return Err("uxide.toml: `patchable.keys` has to be a list of the keys that `uxide patch keys` prints"
+                    .to_string());
+            }
         }
         if let Some(base) = &self.web.base
             && !(base.starts_with('/') && base.ends_with('/'))
@@ -1012,6 +1058,7 @@ id = "com.example.shop.beta"
             "[android]",
             "[android.signing]",
             "[web]",
+            "[patchable]",
             "[run]",
         ] {
             let (_, part) = quick.split_once(&format!("### {header}\n")).unwrap_or_else(|| panic!("no part {header}"));

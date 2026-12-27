@@ -2,7 +2,7 @@
 
 This page says what helps when a released app has a mistake: switches to turn a part off, a way to ask for an update, and crash reports. Since 0.1.2.
 
-A native app cannot be changed after the store has it, only replaced. All three help, but they have to be in the app before the bug is.
+The native part of an app cannot be changed after the store has it, only replaced. All three help, but they have to be in the app before the bug is. So do [patches](patches.md), which replace components that you have marked for it.
 
 ## Turn it off
 

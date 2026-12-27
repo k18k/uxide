@@ -11,6 +11,8 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
 | `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive` and `android --bundle` |
 | `uxide submit ios`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal`, which is the default, `alpha`, `beta` or `production` |
+| `uxide patch ios android` | Makes a signed [patch](../guide/patches.md) for the apps in the stores, or for one platform. `--back` takes all patches back |
+| `uxide patch keys` | Makes the two keys that sign patches, and prints what belongs into `uxide.toml` |
 | `uxide ci github` | Writes a [workflow](../guide/ci.md) that tests every push and ships every tag |
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
 | `uxide upgrade`, `uxide upgrade <version>` | Takes the [newest version](#a-newer-version) of Uxide, or this one |
@@ -22,6 +24,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 
 - Since 0.1.2: `new --module`, `new .`, `new --ci`, `doctor`, `test`, `submit`, `ci`, `symbolicate`, `fmt`, `build ios --archive`, `build android --bundle`.
 - Since 0.2: `new --template`, `upgrade`.
+- Since the next version: `patch`.
 
 ## Options of `run`
 

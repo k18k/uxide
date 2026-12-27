@@ -74,6 +74,7 @@ pub fn cover<V: IntoView, M>(when: impl IntoProp<bool, M>, build: impl Fn() -> V
             let content = move || {
                 context.run(|| {
                     provide_context(Inside);
+                    crate::returns::is_place();
                     crate::header::begin_screen();
                     build().into_view()
                 })

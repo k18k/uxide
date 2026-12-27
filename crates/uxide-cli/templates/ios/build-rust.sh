@@ -16,6 +16,15 @@ esac
 if [ "${UXIDE_RUST_IS_BUILT:-}" = YES ]; then exit 0; fi
 
 export UXIDE_VARIANT="{{variant}}"
+# Xcode does not build the packages of an app with patchable components. Old ones would
+# hide what has changed, so it runs without them, and a release needs the command.
+if [ "{{has_packages}}" = YES ] && [ "${UXIDE_ADDS_PACKAGES:-}" != YES ]; then
+  if [ "$RUST_PROFILE" = release ]; then
+    echo "error: build an app with patchable components with \`uxide build ios --archive\`: it builds the packages too." >&2
+    exit 1
+  fi
+  export UXIDE_PACKAGES=
+fi
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
 {{release_settings}}  # The dynamic library is only for looking into it: in the static one the

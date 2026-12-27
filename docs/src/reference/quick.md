@@ -493,6 +493,8 @@ Write `uxide::` before these:
 | `uxide build web` | |
 | `uxide submit ios` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
+| `uxide patch <platform>…` | `ios`, `android`; `--back` takes patches back |
+| `uxide patch keys` | |
 | `uxide check` | |
 | `uxide fmt [<file>…]` | `--check`, `--stdin` |
 | `uxide doctor` | |
@@ -634,6 +636,15 @@ Paths are relative to `uxide.toml`.
 | `head` | HTML for `<head>` | none |
 | `splash` | path of a file with HTML | `[splash]` |
 | `push_key` | text: the public VAPID key | none |
+
+### [patchable]
+
+Only for an app with [patches](../guide/patches.md).
+
+| Key | Type | Default |
+|---|---|---|
+| `url` | text: the address of the folder with the files of `uxide patch` | required |
+| `keys` | list of the public keys that `uxide patch keys` prints | required |
 
 ### [run]
 

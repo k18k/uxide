@@ -40,6 +40,14 @@ Messages of Rust itself, such as `borrow of moved value`, are in [Messages from 
 - `` `#[uxide::main]` goes on the function that starts the app, not on a component: `#[uxide::main] fn main() { uxide::launch(…); }` ``: The function has parameters, returns something or is a `#[component]`. Write one more function that calls `uxide::launch`.
 - `` `#[uxide::tests]` needs the tests in the same file: `mod tests { … }` ``: It does not work on `mod tests;`. Move the tests into braces.
 
+## The compiler: patches
+
+For the components of the page [Patches](../guide/patches.md).
+
+- `` expected `patchable`, `patchable = "name"` or `native` ``: Something else stands in the brackets of `#[component(…)]`.
+- `` this cannot cross into a package: take a value that serde can write, a `Signal` of one, or an `Rc<dyn Fn(…)>` ``: A property of a patchable or a native component has a type such as `Children`, a reference or `impl Fn`. See [What goes in and out](../guide/patches.md#what-goes-in-and-out).
+- `` only an `Rc<dyn Fn(…)>` without an answer can cross into a package ``: The closure returns something. Give the component a `Signal` with the answer.
+
 ## The compiler: warnings
 
 - `` this button has no name for people who use a screen reader: add `label: "…"` ``: A container with `on_click` or `menu` has only an icon or a picture in it. Add a `label`; see [Screen readers](../guide/accessibility.md).
@@ -210,6 +218,28 @@ From `uxide new`:
 - `in [variant.…]: …`: The mistake is in this variant, also when another one is built.
 - ``there is no variant `…`: uxide.toml …. Add it as [variant.…].``: `--variant` or `UXIDE_VARIANT` names one that does not exist. The known ones are in the message.
 
+- `` uxide.toml: `patchable.url = "…"` is not an address, like `https://example.com/patches` ``: It has to begin with `https://`, or with `http://localhost` for a test on this computer.
+- `` uxide.toml: `patchable.keys` has to be a list of the keys that `uxide patch keys` prints ``: The list is empty, or one of the texts is not a key. A private key does not belong there.
+
+## The command: patches
+
+From `uxide patch`, and from `uxide build` for an app with [patches](../guide/patches.md).
+
+- `` this app has no patchable components, see https://k18k.github.io/uxide/guide/patches.html ``: `uxide` in `Cargo.toml` lacks the feature `patchable`.
+- `` the app has the feature `patchable` of `uxide` and no component with `#[component(patchable)]`: mark one, or take the feature out of Cargo.toml ``: The app would carry an interpreter for nothing.
+- `` the package `…` does not compile (see above) ``: The patchable components are compiled for `wasm32-wasip1` too. A crate with threads or C code may not work there.
+- `` the app has to compile for this computer too, as for `cargo test` (see above) ``: The command asks the app itself for its components and their properties.
+- `could not load the app: …`, `the app does not say what it consists of: …`: That did not work. The app needs a function with `#[uxide::main]`.
+- `` say for which phones: `uxide patch ios android` ``: No platform was named.
+- `` patches are for `ios` and `android`, not for `…`: a page on the web is always the newest ``: Build the web app and upload it.
+- `` say where the app looks for patches: [patchable] with `url` and `keys` in uxide.toml ``: `uxide patch keys` prints that section.
+- `` there is no key in … or in …: `uxide patch keys` makes two ``: On a CI, put the text of `daily.pem` into the variable.
+- `` the key in … is not one of `keys` under [patchable] in uxide.toml, so no phone would take the patch ``: It is the key of another app, or a new one. Phones know only the keys that their version was built with.
+- `` there is no release in … yet: `uxide build` writes it ``: A patch has to fit a released version. The file `patches.lock` belongs into the repository.
+- `` the package `…` does not start: … ``: The new package was tried on this computer.
+- `no version of the app can take this patch: send a new one to the stores`: The lines above it say why for each version.
+- `an app with patches can be released from macOS and Linux only`: Developing works on Windows too.
+
 ## The command: iOS
 
 - `` no available iOS simulator is called `…` ``: `xcrun simctl list devices available` shows the names.
@@ -326,7 +356,7 @@ The reason of the system follows after the colon, such as `No such file or direc
 - `could not encode an icon: …`: The icon cannot be made smaller. Save it again as a PNG.
 - `could not listen: …`: No port is free for the tests.
 - `could not write an order: …`: The connection to Xcode's test tool is gone.
-- `internal error: default icon: …`, `` internal error: `…` has an unfilled placeholder near `…` ``, `the library has no folder`, `rustfmt takes no input`, `unknown order …`, `a page in a browser touches itself`: A mistake in Uxide. Please [report it](https://github.com/k18k/uxide/issues).
+- `internal error: default icon: …`, `` internal error: `…` has an unfilled placeholder near `…` ``, `the library has no folder`, `the packages have no folder`, `openssl printed no hash: …`, `rustfmt takes no input`, `unknown order …`, `a page in a browser touches itself`: A mistake in Uxide. Please [report it](https://github.com/k18k/uxide/issues).
 
 ## The running app: a dialog
 
@@ -357,6 +387,11 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - ``The new code has no `uxide_main`. Is `#[uxide::main]` missing?``: iOS with `--hot`: the function with `#[uxide::main]` was removed.
 - `Could not load the new code:`: iOS with `--hot`: stop the command and start it again.
 - `` uxide: a `List` with `columns` has no `on_swipe` and no `on_move` ``: In the terminal. The two handlers are ignored; leave out `columns` to use them.
+
+- `` The package `…` of this app does not fit it: … ``: The app and the package it carries come from different builds. Build it again with `uxide`.
+- `` `…` cannot cross the boundary yet ``: A patchable component uses something that works only in the native part. Move it into a `#[component(native)]`.
+- `a value cannot go to the other part of the app: …`: serde could not write a property. It says why.
+- `property … is no value`, `property … is no signal`, `property … is no callback`: A mistake in Uxide. Please [report it](https://github.com/k18k/uxide/issues).
 
 ## The running app: in place of an element
 

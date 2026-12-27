@@ -108,7 +108,7 @@ fn token_request(address: &str, key: &str, tokens: &str) -> Result<String, Strin
 
 /// Signs a text. `openssl` wants the key as a file, so it is one for a moment,
 /// which only this user can read.
-fn sign(text: &str, key: &str) -> Result<Vec<u8>, String> {
+pub fn sign(text: &str, key: &str) -> Result<Vec<u8>, String> {
     let file = std::env::temp_dir().join(format!("uxide-key-{}", std::process::id()));
     let failed = |error: std::io::Error| format!("could not sign with openssl: {error}");
     let mut options = std::fs::OpenOptions::new();
@@ -182,7 +182,7 @@ fn curl(method: &str, url: &str, token: Option<&str>, kind: &str, body: Body) ->
 }
 
 /// Base64 for addresses, without the signs at the end.
-fn base64(bytes: &[u8]) -> String {
+pub fn base64(bytes: &[u8]) -> String {
     const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut text = String::new();
     for three in bytes.chunks(3) {

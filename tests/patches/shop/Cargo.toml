@@ -1,0 +1,22 @@
+[package]
+name = "shop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The offer after a patch.
+patched = []
+# Patches that fail, when they are shown and when somebody buys something.
+breaks = []
+breaks-later = []
+# Patches that do not fit: a type has another field, or something native is missing.
+other-price = []
+other-native = []
+
+[dependencies]
+serde.workspace = true
+uxide.workspace = true

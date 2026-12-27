@@ -1,0 +1,10 @@
+[package]
+name = "phone"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+app = { path = "../app" }
+tour-screens = { path = "../tour" }
+uxide.workspace = true

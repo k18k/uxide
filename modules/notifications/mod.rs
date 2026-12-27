@@ -53,7 +53,7 @@ pub trait Push {
 /// other link.
 #[inline]
 fn follow_links() {
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     Push::links().each(|link| {
         crate::router::open_link(&link);
     });

@@ -213,6 +213,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("release_settings", settings);
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
+    values.insert("has_packages", if project.packages().is_some() { "YES" } else { "" }.to_string());
     let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
     values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some()));
@@ -285,6 +286,7 @@ pub fn derived(project: &Project) -> PathBuf {
 /// The compiled code then tells which Swift packages and entitlements belong into
 /// the project.
 fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
+    crate::patch::prepare(project, profile == "release")?;
     let before = packaged(folder);
     let compiled = succeeds(
         Command::new("sh")
@@ -437,7 +439,7 @@ pub fn run(device: Option<&str>, watch: bool) -> Result<(), String> {
 /// running process. The framework stays loaded as a shared library and keeps
 /// the signals' values; only the app's own code is replaced.
 pub fn run_hot(device: Option<&str>) -> Result<(), String> {
-    let mut project = Project::find()?;
+    let mut project = Project::find()?.without_packages();
     let simulator = simulator(device)?;
     println!("Simulator: {} ({})", simulator.name, simulator.udid);
 
@@ -620,6 +622,7 @@ pub fn build(as_archive: bool) -> Result<(), String> {
         return Err("the build failed".to_string());
     }
     let products = derived(&project).join("Build/Products/Release-iphoneos");
+    crate::patch::released(&project, Platform::Ios, used.iter().map(|(name, _)| name.clone()).collect())?;
     if let Some(names) = modules::left_out(&modules::all().ios, &used) {
         println!("Not used by the app, so not in it: {names}");
     }

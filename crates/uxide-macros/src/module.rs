@@ -74,8 +74,16 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         here.push(quote!(target_os = "android"));
     }
     if platforms.web.is_some() {
-        here.push(quote!(target_arch = "wasm32"));
+        here.push(quote!(all(target_arch = "wasm32", not(target_os = "wasi"))));
     }
+    // A package of patchable components runs on both phones.
+    if platforms.ios.is_some() && platforms.android.is_some() {
+        here.push(quote!(target_os = "wasi"));
+    }
+    let phones: Vec<&str> = [("ios", &platforms.ios), ("android", &platforms.android)]
+        .into_iter()
+        .filter_map(|(phone, name)| name.is_some().then_some(phone))
+        .collect();
     // Tests run on a computer, where answers are given by the test.
     let here = quote!(any(
         #(#here,)*
@@ -155,7 +163,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
                         kotlin: #kotlin,
                         js: #js,
                         function: #native_name,
-                        here: cfg!(#here),
+                        here: ::uxide::module::is_here(cfg!(#here), &[#(#phones),*]),
                     },
                     ::uxide::module::Arguments::default() #(#arguments)*,
                     #decode,

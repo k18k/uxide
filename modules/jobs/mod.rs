@@ -183,7 +183,7 @@ where
     (None, None)
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 fn start<P, I, O>(work: fn(&Job<P>, I) -> O, input: I, shared: Arc<Shared<P, O>>) -> Started<P, O>
 where
     P: Serialize + DeserializeOwned + 'static,
@@ -199,8 +199,9 @@ where
     (Some(here), Some(end))
 }
 
-/// In a test there is one thread, so that it always goes the same way.
-#[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32")))]
+/// In a test there is one thread, so that it always goes the same way, and a package has
+/// only one.
+#[cfg(any(target_os = "wasi", not(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))))]
 fn start<P: 'static, I: 'static, O: 'static>(
     work: fn(&Job<P>, I) -> O,
     input: I,
@@ -322,7 +323,7 @@ impl<P: 'static, O: 'static> Future for BackgroundJob<P, O> {
 
 /// The browser's threads. A worker starts the same compiled code once more, with
 /// a memory of its own, so a function has the same number there as here.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub(crate) mod worker {
     use std::rc::Rc;
     use std::sync::Arc;

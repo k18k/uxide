@@ -30,6 +30,8 @@ keywords = ["mobile", "ios", "android", "ui", "framework"]
 # Puts a `Service` on the network. Only for computers: the dependencies of it do not exist for
 # phones and browsers, also when an app turns it on by mistake.
 server = ["dep:hyper", "dep:tokio"]
+# Components that a patch can replace past the stores, see docs/src/guide/patches.md.
+patchable = ["dep:wasmi", "serde/derive"]
 
 [package.metadata.docs.rs]
 features = ["server"]
@@ -54,6 +56,10 @@ serde = { version = "1", features = ["derive"] }
 hyper = { version = "1", features = ["http1", "server"], optional = true }
 tokio = { version = "1", features = ["net", "rt-multi-thread", "signal", "sync", "time"], optional = true }
 
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+# One exact version, raised on purpose: this runs code that comes from outside.
+wasmi = { version = "=2.0.6", default-features = false, features = ["std", "stable", "validate", "auto-dispatch"], optional = true }
+
 [target.'cfg(target_os = "ios")'.dependencies]
 block2 = "0.6"
 objc2 = "0.6.5"
@@ -66,7 +72,7 @@ objc2-ui-kit = "0.3.2"
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies]
+[target.'cfg(all(target_arch = "wasm32", not(target_os = "wasi")))'.dependencies]
 js-sys = "0.3"
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [

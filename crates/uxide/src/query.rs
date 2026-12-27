@@ -379,6 +379,11 @@ fn start<T: 'static>(key: impl Fn() -> String + 'static, options: QueryOptions, 
 /// Marks every cached key that starts with `prefix` as out of date. Queries
 /// that are on screen fetch again; the others will when they are next shown.
 pub fn invalidate(prefix: &str) {
+    make_stale(prefix);
+    crate::patches::inside::tell(|| crate::patches::inside::News::Stale(prefix.to_string()));
+}
+
+pub(crate) fn make_stale(prefix: &str) {
     let refetches: Vec<_> = CACHE.with_borrow_mut(|cache| {
         cache
             .iter_mut()
@@ -408,6 +413,11 @@ pub(crate) fn forget_for_new_code() {
 /// Forgets everything cached, also pictures, for example after signing out.
 pub fn clear_cache() {
     crate::platform::platform().forget_pictures();
+    clear();
+    crate::patches::inside::tell(|| crate::patches::inside::News::Cleared);
+}
+
+pub(crate) fn clear() {
     let versions: Vec<_> = CACHE.with_borrow_mut(|cache| {
         cache
             .values_mut()

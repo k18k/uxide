@@ -47,6 +47,18 @@ use crate::context::Context;
 use crate::platform::{guard, platform};
 use crate::reactive::on_cleanup;
 
+/// Whether a module has code for where this runs. A package learns that only then.
+#[doc(hidden)]
+#[inline]
+pub fn is_here(compiled: bool, phones: &[&str]) -> bool {
+    if cfg!(target_os = "wasi") {
+        let name = crate::release::platform_name();
+        name == "headless" || phones.contains(&name)
+    } else {
+        compiled
+    }
+}
+
 /// A module that has code for the platform being compiled. Implemented by
 /// `#[native_module]` from its list of platforms.
 #[diagnostic::on_unimplemented(
@@ -196,7 +208,7 @@ impl<T: 'static> Prepared<T> {
             Ok(value) => guard(|| receive(value)),
             Err(error) => platform().show_error(&format!("{}.{}: {error}", target.module, target.function)),
         };
-        platform().native_call(NativeCall {
+        crate::patches::inside::native_call(NativeCall {
             module: target.module,
             swift: target.swift,
             kotlin: target.kotlin,

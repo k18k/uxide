@@ -128,6 +128,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
 - [x] Which screens are used, for any analytics service (`on_screen`), and the question of App Tracking Transparency
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
+- [~] [Patches](https://k18k.github.io/uxide/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet; no patches for the whole app
 - [x] A splash screen of your own, which can wait for the first data
 - [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them
 - [x] Several builds of one app side by side, such as staging and production (`--variant`)

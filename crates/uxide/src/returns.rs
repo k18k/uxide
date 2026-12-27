@@ -66,8 +66,52 @@ fn is_open(screen: u64) -> bool {
     screen == FIRST || OPEN.with_borrow(|open| open.iter().any(|open| open.path.0.last() == Some(&screen)))
 }
 
+thread_local! {
+    /// The number that the app itself has given to the next screen of a package.
+    static NEXT_PLACE: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+/// In a package: the next screen that is built has this number.
+pub fn next_is(number: u64) {
+    NEXT_PLACE.set(Some(number));
+}
+
+/// In a package: builds a component that stands in this place of the app.
+pub fn in_place<R>(number: u64, build: impl FnOnce() -> R) -> R {
+    crate::context::Context::current().run(|| {
+        provide_context(Path([number].into()));
+        build()
+    })
+}
+
+/// The number of the screen or the place that the running code belongs to.
+pub fn place() -> Option<u64> {
+    try_use_context::<Path>().and_then(|path| path.0.last().copied())
+}
+
+/// The user is back on this screen.
+pub fn returned(screen: u64) {
+    let handlers = HANDLERS.with_borrow(Clone::clone);
+    for (_, _, run) in handlers.iter().filter(|(own, ..)| *own == screen) {
+        crate::platform::guard(|| run());
+    }
+}
+
+/// In a package every screen is a place that the app itself keeps in order. Returns whether
+/// this is one.
+pub(crate) fn is_place() -> bool {
+    let is_package = crate::patches::inside::elsewhere().is_some();
+    if is_package && let Some(number) = NEXT_PLACE.take() {
+        provide_context(Path([number].into()));
+    }
+    is_package
+}
+
 /// Called where a screen or a sheet is built, before its content is.
 pub(crate) fn begin_screen(kind: Kind) {
+    if is_place() {
+        return;
+    }
     let below = match kind {
         // There is no way back from it.
         Kind::Replaced => None,
@@ -104,10 +148,7 @@ pub(crate) fn settle() {
             continue;
         }
         told.push(screen);
-        let handlers = HANDLERS.with_borrow(Clone::clone);
-        for (_, _, run) in handlers.iter().filter(|(own, ..)| *own == screen) {
-            crate::platform::guard(|| run());
-        }
+        returned(screen);
     }
 }
 
@@ -134,7 +175,7 @@ impl NewTab {
 }
 
 /// A place in the app, to ask later whether the user sees it.
-pub(crate) struct Here {
+pub struct Here {
     screen: u64,
     in_stack: bool,
     in_cover: bool,
@@ -142,9 +183,9 @@ pub(crate) struct Here {
 }
 
 /// The place of the running code.
-pub(crate) fn here() -> Here {
+pub fn here() -> Here {
     Here {
-        screen: try_use_context::<Path>().and_then(|path| path.0.last().copied()).unwrap_or(FIRST),
+        screen: place().unwrap_or(FIRST),
         in_stack: try_use_context::<InStack>().is_some_and(|InStack(is_in)| is_in),
         in_cover: crate::covers::inside(),
         tab: try_use_context(),
@@ -154,7 +195,10 @@ pub(crate) fn here() -> Here {
 impl Here {
     /// Whether nothing lies over it. A sheet covers everything, a pushed screen
     /// only what is in the `Stack` under it.
-    pub(crate) fn is_on_top(&self) -> bool {
+    pub fn is_on_top(&self) -> bool {
+        if let Some(elsewhere) = crate::patches::inside::elsewhere() {
+            return (elsewhere.is_on_top)(self.screen);
+        }
         // Each screen between this one and the top is in the list.
         let is_over = |open: &Open| {
             let opened_from = open.path.0.split_last().map_or(&[][..], |(_, below)| below);
@@ -203,7 +247,10 @@ impl Here {
 /// [`app_active`](crate::app_active).
 #[track_caller]
 pub fn on_return(run: impl Fn() + 'static) {
-    let screen = try_use_context::<Path>().and_then(|path| path.0.last().copied()).unwrap_or(FIRST);
+    let screen = place().unwrap_or(FIRST);
+    if let Some(elsewhere) = crate::patches::inside::elsewhere() {
+        (elsewhere.wants_returns)(screen);
+    }
     let own = number();
     let run: Handler = Rc::new(crate::context::handler("on_return", run));
     HANDLERS.with_borrow_mut(|handlers| handlers.push((screen, own, run)));

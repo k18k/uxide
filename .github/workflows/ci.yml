@@ -52,6 +52,18 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
       - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --target ${{ matrix.target }} --locked -- -D warnings
 
+  patches:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target wasm32-wasip1 && rustup default stable
+      - run: cargo clippy -p uxide --features patchable --lib --target wasm32-wasip1 --locked -- -D warnings
+      - run: cargo clippy -p uxide --features patchable --lib --locked -- -D warnings
+      # The same screens compiled and from a package.
+      - run: cargo test --manifest-path tests/patches/Cargo.toml --workspace --locked
+
   size:
     runs-on: ubuntu-latest
     steps:

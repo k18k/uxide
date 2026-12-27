@@ -145,6 +145,11 @@ impl Connection {
     }
 }
 
+/// See [`crate::patches::inside::count_from`].
+pub(crate) fn count_from(first: u32) {
+    LAST_SOCKET.set(first);
+}
+
 thread_local! {
     static LAST_SOCKET: Cell<u32> = const { Cell::new(0) };
 }
