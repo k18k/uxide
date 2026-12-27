@@ -20,6 +20,7 @@ serde = { version = "1", features = ["derive"] }
 ```
 
 ```rust,ignore (needs the feature patchable)
+use std::rc::Rc;
 use uxide::prelude::*;
 
 #[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -31,10 +32,11 @@ pub struct Tea {
 #[component(patchable)]
 fn Offer(tea: Tea, on_order: Rc<dyn Fn(u32)>) -> impl IntoView {
     let count = signal(1);
+    let Tea { name, price } = tea;
     ux! {
         View {
             gap: 12,
-            Text { "{count} × {tea.name}" }
+            Text { "{count} × {name} for {price}" }
             Button { on_click: move || count.update(|count| *count += 1), "One more" }
             Button { on_click: move || on_order(count.get()), "Order" }
             Stars { count: 4 }
@@ -48,12 +50,19 @@ fn Stars(count: u8) -> impl IntoView {
 }
 ```
 
-You use `Offer { … }` like any other component.
+You use it like any other component. A closure needs its type written out:
+
+```rust,ignore (needs the feature patchable)
+let on_order: Rc<dyn Fn(u32)> = Rc::new(move |number| ordered.update(|all| *all += number));
+ux! {
+    Offer { tea: Tea { name: "Green tea".into(), price: 4.5 }, on_order: on_order }
+}
+```
 
 - What a patchable component calls, functions and components, goes into its package too, and a patch can change it.
 - `#[component(native)]` makes an exception. It stays as it was built, also inside of a patchable component. Use it for a native element of your own or for something that has to be fast.
 - `Tabs`, `Stack` and the `routes` of an app stay native. The screens in them can be patchable.
-- With `#[component(patchable = "shop")]` the component goes into a package of its own, called `shop`. The others are in `main`. A phone loads only the packages that have changed, and one that fails does not take the others back.
+- With `#[component(patchable = "shop")]` the component goes into a package of its own, called `shop`. The others are in `main`. When a patch of one package fails, the others go on with theirs. Each package adds about half a megabyte to the app and to a patch, so one is enough for most apps.
 
 ### What goes in and out
 
@@ -69,6 +78,8 @@ The compiler refuses everything else, such as `children: Children`. `use_context
 
 - `background` runs its work on the main thread. Keep long computations in the native part.
 - `data_dir()` and `cache_dir()` are `None`.
+- A query with the same key on both sides asks the server twice, and `set_query_data` changes only the answer on its own side. `invalidate` reaches both.
+- `on_crash_report` belongs into the native part.
 - `cfg(target_arch = "wasm32")` is true in a package. Where you mean a browser, write `cfg(all(target_arch = "wasm32", not(target_os = "wasi")))`. A crate that needs threads or C code may not compile for `wasm32-wasip1`.
 
 ## Prepare the app
