@@ -24,9 +24,25 @@ pub struct Answer {
     body: Vec<u8>,
 }
 
+/// A name of one file or folder, which cannot lead out of the one it is in.
+pub fn is_plain_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
+}
+
 impl Answer {
+    /// A file whose address changes when it does.
+    pub fn for_ever(kind: &'static str, body: Vec<u8>) -> Self {
+        Answer { status: 200, kind, headers: &[("Cache-Control", "public, max-age=31536000, immutable")], body }
+    }
+
     pub fn ok(kind: &'static str, body: &str) -> Self {
         Answer { status: 200, kind, headers: &[("Cache-Control", "max-age=3600")], body: body.into() }
+    }
+
+    pub fn json(body: &str) -> Self {
+        Answer { kind: "application/json", ..Answer::text(200, body) }
     }
 
     pub fn text(status: u16, body: &str) -> Self {
@@ -43,8 +59,8 @@ impl Answer {
         const HEADERS: &[(&str, &str)] = &[
             (
                 "Content-Security-Policy",
-                "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; \
-                 connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'",
+                "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+                 font-src 'self' data:; worker-src 'self' blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'",
             ),
             ("Cache-Control", "no-cache"),
         ];

@@ -113,8 +113,11 @@ jobs:
       - run: docker build -f playground/Dockerfile -t playground .
       - name: Build an app in it, with the limits of the README
         run: |
-          docker run -d --name playground -p 8080:8080 --memory 3g --cpus 2 --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges playground
+          docker run -d --name playground -p 8080:8080 --memory 4g --cpus 2 --pids-limit 512 --cap-drop ALL --security-opt no-new-privileges playground
           for _ in $(seq 60); do curl -sf localhost:8080/health && break; sleep 2; done
           app=$(curl -sSf --data-binary @playground/examples/counter.rs localhost:8080/build) || { docker logs playground; exit 1; }
           curl -sSf "localhost:8080$app" | grep '<div id="app">'
           curl -s --data-binary 'fn main() { oops }' localhost:8080/build | grep 'cannot find value'
+          curl -sSf --data-binary 'fn main() { uxide::prelude::signal(1).upd }' localhost:8080/ask/completion/0/41 | grep -o '"label":"update[^"]*"'
+          curl -sSf -o /dev/null "localhost:8080$(curl -s localhost:8080 | grep -o '/monaco/[^"]*')/loader.js"
+          docker stats --no-stream playground

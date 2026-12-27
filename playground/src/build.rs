@@ -7,6 +7,8 @@ use std::process::{Command, Stdio};
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::http::is_plain_name;
+
 /// An example takes a few seconds; the compiler can also be sent into a loop.
 const LONGEST_BUILD: Duration = Duration::from_secs(40);
 const FIRST_BUILD: Duration = Duration::from_secs(900);
@@ -35,6 +37,8 @@ pub enum Failure {
 pub struct Builder {
     /// The `uxide` command.
     command: PathBuf,
+    /// The project for rust-analyzer.
+    pub analyzed: PathBuf,
     /// The projects that nobody is using.
     free: Mutex<Free>,
     freed: Condvar,
@@ -48,17 +52,22 @@ struct Free {
     waiting: usize,
 }
 
+/// Where everything is that the playground makes.
+pub fn data_folder() -> Result<PathBuf, String> {
+    let folder = PathBuf::from(std::env::var_os("PLAYGROUND_DIR").unwrap_or_else(|| "target/playground".into()));
+    let text = |error: std::io::Error| format!("{}: {error}", folder.display());
+    std::fs::create_dir_all(&folder).map_err(text)?;
+    folder.canonicalize().map_err(text)
+}
+
 impl Builder {
     /// Makes the projects and compiles Uxide for them, which takes a minute the
     /// first time.
-    pub fn new(count: usize) -> Result<Self, String> {
-        let folder = PathBuf::from(std::env::var_os("PLAYGROUND_DIR").unwrap_or_else(|| "target/playground".into()));
+    pub fn new(folder: &Path, count: usize) -> Result<Self, String> {
         let text = |error: std::io::Error| format!("{}: {error}", folder.display());
-        std::fs::create_dir_all(&folder).map_err(text)?;
-        let folder = folder.canonicalize().map_err(text)?;
         let sites = folder.join("sites");
         let command = command()?;
-        let version = run(&command, &folder, &["--version"], FIRST_BUILD, false)?.1;
+        let version = run(&command, folder, &["--version"], FIRST_BUILD, false)?.1;
         // Their names are from an earlier start.
         let _ = std::fs::remove_dir_all(&sites);
         std::fs::create_dir_all(&sites).map_err(text)?;
@@ -66,25 +75,7 @@ impl Builder {
         let mut projects = Vec::new();
         for number in 1..=count.max(1) {
             let home = folder.join(format!("builder-{number}"));
-            let project = home.join("app");
-            // Another version of the command makes other projects.
-            let made_by = home.join("made-by.txt");
-            if std::fs::read_to_string(&made_by).ok().as_deref() != Some(version.as_str()) {
-                let _ = std::fs::remove_dir_all(&home);
-            }
-            if !project.join("Cargo.toml").is_file() {
-                std::fs::create_dir_all(&home).map_err(text)?;
-                let (done, said) = run(&command, &home, &["new", "app"], FIRST_BUILD, true)?;
-                if !done {
-                    return Err(format!("uxide new: {said}"));
-                }
-                let web = format!("\n[web]\nbase = \"{PLACE}\"\n");
-                for (file, more) in [("Cargo.toml", PROFILE), ("uxide.toml", &web)] {
-                    let path = project.join(file);
-                    let old = std::fs::read_to_string(&path).map_err(text)?;
-                    std::fs::write(&path, old + more).map_err(text)?;
-                }
-            }
+            let project = new_project(&command, &home, &version)?;
             println!("Preparing builder {number}…");
             let (done, said) = run(&command, &project, &["build", "web"], FIRST_BUILD, true)?;
             if !done {
@@ -97,11 +88,22 @@ impl Builder {
                     version.trim()
                 ));
             }
-            std::fs::write(&made_by, &version).map_err(text)?;
+            std::fs::write(home.join(MADE_BY), &version).map_err(text)?;
             projects.push(project);
         }
+        // Nothing is built in this one. rust-analyzer reads all crates it names,
+        // also those of other platforms.
+        let home = folder.join("analyzer");
+        let analyzed = new_project(&command, &home, &version)?;
+        if !home.join(MADE_BY).is_file() {
+            let (done, said) = run(Path::new("cargo"), &analyzed, &["fetch"], FIRST_BUILD, true)?;
+            if !done {
+                return Err(format!("cargo fetch: {said}"));
+            }
+            std::fs::write(home.join(MADE_BY), &version).map_err(text)?;
+        }
         let free = Mutex::new(Free { projects, waiting: 0 });
-        Ok(Builder { command, free, freed: Condvar::new(), sites, keys: Default::default() })
+        Ok(Builder { command, analyzed, free, freed: Condvar::new(), sites, keys: Default::default() })
     }
 
     fn id(&self, code: &str) -> String {
@@ -176,12 +178,7 @@ impl Builder {
     pub fn file(&self, path: &str) -> Option<(&'static str, Vec<u8>)> {
         let (id, rest) = path.split_once('/')?;
         let rest = if rest.is_empty() { "index.html" } else { rest };
-        let plain = |part: &str| {
-            !part.is_empty()
-                && !part.starts_with('.')
-                && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte))
-        };
-        if id.len() != 32 || !plain(id) || !rest.split('/').all(plain) {
+        if id.len() != 32 || !is_plain_name(id) || !rest.split('/').all(is_plain_name) {
             return None;
         }
         let kind = match rest.rsplit('.').next()? {
@@ -211,6 +208,32 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The version of the command that a project comes from.
+const MADE_BY: &str = "made-by.txt";
+
+/// The project in this folder. Another version of the command makes a new one.
+fn new_project(command: &Path, home: &Path, version: &str) -> Result<PathBuf, String> {
+    let text = |error: std::io::Error| format!("{}: {error}", home.display());
+    let project = home.join("app");
+    if std::fs::read_to_string(home.join(MADE_BY)).ok().as_deref() != Some(version) {
+        let _ = std::fs::remove_dir_all(home);
+    }
+    if !project.join("Cargo.toml").is_file() {
+        std::fs::create_dir_all(home).map_err(text)?;
+        let (done, said) = run(command, home, &["new", "app"], FIRST_BUILD, true)?;
+        if !done {
+            return Err(format!("uxide new: {said}"));
+        }
+        let web = format!("\n[web]\nbase = \"{PLACE}\"\n");
+        for (file, more) in [("Cargo.toml", PROFILE), ("uxide.toml", &web)] {
+            let path = project.join(file);
+            let old = std::fs::read_to_string(&path).map_err(text)?;
+            std::fs::write(&path, old + more).map_err(text)?;
+        }
+    }
+    Ok(project)
+}
+
 /// The command that `UXIDE` names, or the one of this repository. One that is
 /// installed may be of any age, and would not show what is in the repository.
 fn command() -> Result<PathBuf, String> {
@@ -228,6 +251,17 @@ fn command() -> Result<PathBuf, String> {
     root.join(target).join("release/uxide").canonicalize().map_err(|error| format!("the `uxide` command: {error}"))
 }
 
+/// `env!` can show the environment to whoever writes the code.
+pub fn few_variables(command: &mut Command, online: bool) {
+    command.env_clear();
+    for name in ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"] {
+        if let Some(value) = std::env::var_os(name) {
+            command.env(name, value);
+        }
+    }
+    command.env("CARGO_TERM_COLOR", "never").env("CARGO_NET_OFFLINE", (!online).to_string());
+}
+
 /// Runs the `uxide` command and returns whether it worked and what it said.
 /// `online` is for our own first build only.
 fn run(
@@ -243,14 +277,7 @@ fn run(
     let copy = file.try_clone().map_err(|error| error.to_string())?;
     let mut child = Command::new(command);
     child.args(arguments).current_dir(folder).stdin(Stdio::null()).stdout(file).stderr(copy);
-    // `env!` can show the environment to whoever writes the code.
-    child.env_clear();
-    for name in ["PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "RUSTUP_TOOLCHAIN"] {
-        if let Some(value) = std::env::var_os(name) {
-            child.env(name, value);
-        }
-    }
-    child.env("CARGO_TERM_COLOR", "never").env("CARGO_NET_OFFLINE", (!online).to_string());
+    few_variables(&mut child, online);
     // A group of its own, to stop the compiler too and not only the command.
     child.process_group(0);
     let mut child = child.spawn().map_err(|error| format!("could not start {}: {error}", command.display()))?;
@@ -306,6 +333,7 @@ mod tests {
         let free = Mutex::new(Free { projects: Vec::new(), waiting: 0 });
         let builder = Builder {
             command: "uxide".into(),
+            analyzed: PathBuf::new(),
             free,
             freed: Condvar::new(),
             sites: folder.clone(),

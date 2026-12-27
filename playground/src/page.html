@@ -28,6 +28,10 @@
       .editor textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; outline-offset: -2px; background: transparent; color: transparent; caret-color: CanvasText; overflow: auto; }
       .editor textarea::selection { background: #4a90e266; color: transparent; }
       .editor #colors { position: absolute; top: 0; left: 0; min-width: 100%; pointer-events: none; }
+      .editor #monaco { position: absolute; inset: 0; }
+      .editor.with-monaco textarea, .editor.with-monaco #colors { display: none; }
+      #soon { color: var(--comment); font-size: 13px; }
+      .phone > div.old iframe { opacity: 0.4; }
       @media (forced-colors: active) { .editor textarea { color: CanvasText; } .editor #colors { display: none; } }
       .k { color: var(--keyword); } .e { color: var(--accent); font-weight: 600; } .p { color: var(--property); } .s { color: var(--string); }
       .n { color: var(--number); } .f { color: var(--call); } .c { color: var(--comment); font-style: italic; } .bad { color: var(--bad); font-weight: 600; }
@@ -73,7 +77,7 @@
       }
     </style>
   </head>
-  <body>
+  <body data-editor="{{editor}}">
     <header>
       <a href="https://k18k.github.io/uxide/" aria-label="Uxide, the documentation">
         <picture><source media="(prefers-color-scheme: dark)" srcset="/logo-dark.svg" /><img src="/logo.svg" alt="Uxide" /></picture>
@@ -81,6 +85,7 @@
       <select id="examples" aria-label="Example">{{options}}</select>
       <button class="main" id="run" title="Ctrl or ⌘ and Enter">Run</button>
       <button id="share">Copy link</button>
+      <span id="soon"></span>
       <span class="space"></span>
       <button id="open-sheet" aria-expanded="false" aria-controls="sheet">Cheat sheet</button>
     </header>
@@ -93,7 +98,7 @@
         <div class="all" id="all">{{sheet}}</div>
       </aside>
       <div class="code">
-        <div class="editor"><div id="colors" aria-hidden="true"></div><textarea id="code" aria-label="Rust code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+        <div class="editor"><div id="colors" aria-hidden="true"></div><textarea id="code" aria-label="Rust code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div id="monaco"></div></div>
         <pre id="errors" role="status"></pre>
       </div>
       <div class="phone"><div>
@@ -102,8 +107,8 @@
       </div></div>
     </main>
 {{examples}}    <script>
-      const [code, run, share, errors, state, app, examples, colors, sheet, all, find, openSheet, closeSheet] =
-        ["code", "run", "share", "errors", "state", "app", "examples", "colors", "sheet", "all", "find", "open-sheet", "close-sheet"].map((id) => document.getElementById(id));
+      const [code, run, share, errors, state, app, examples, colors, sheet, all, find, openSheet, closeSheet, soon] =
+        ["code", "run", "share", "errors", "state", "app", "examples", "colors", "sheet", "all", "find", "open-sheet", "close-sheet", "soon"].map((id) => document.getElementById(id));
       const example = (name) => document.querySelector(`[data-example="${name}"]`).textContent.replaceAll("&lt;", "<").replaceAll("&amp;", "&");
 
       // Enough of Rust to color it: what is a comment, a string, a name.
@@ -164,13 +169,47 @@
       const indent = (text, at) => lineAt(text, at).text.match(/^\s*/)[0] + "    ";
       const lines = (snippet, space) => snippet.replaceAll("\n", "\n" + space);
 
+      // The plain field, until Monaco is there. Phones keep it: Monaco does not
+      // support them.
+      let monacoEditor = null;
+      const field = {
+        text: () => (monacoEditor ? monacoEditor.getValue() : code.value),
+        selection: () => {
+          if (!monacoEditor) return [code.selectionStart, code.selectionEnd];
+          const model = monacoEditor.getModel(), chosen = monacoEditor.getSelection();
+          return [model.getOffsetAt(chosen.getStartPosition()), model.getOffsetAt(chosen.getEndPosition())];
+        },
+        set: (text) => {
+          text = text.replaceAll("\r\n", "\n");
+          if (monacoEditor) { monacoEditor.setValue(text); monacoEditor.setScrollTop(0); return; }
+          code.value = text;
+          code.scrollTo(0, 0);
+          repaint();
+        },
+        select: (from, to = from) => {
+          if (!monacoEditor) return code.setSelectionRange(from, to);
+          const model = monacoEditor.getModel();
+          monacoEditor.setSelection(monaco.Range.fromPositions(model.getPositionAt(from), model.getPositionAt(to)));
+          monacoEditor.revealPositionInCenterIfOutsideViewport(model.getPositionAt(to));
+        },
+        focus: () => (monacoEditor ?? code).focus(),
+      };
+
       // Writes as if it was typed, so that undo works.
       const write = (from, to, text, back = 0) => {
-        code.focus();
-        code.setSelectionRange(from, to);
-        if (!document.execCommand("insertText", false, text)) code.setRangeText(text, from, to, "end");
-        code.setSelectionRange(from + text.length - back, from + text.length - back);
-        repaint();
+        field.focus();
+        if (monacoEditor) {
+          const model = monacoEditor.getModel();
+          const range = monaco.Range.fromPositions(model.getPositionAt(from), model.getPositionAt(to));
+          monacoEditor.pushUndoStop();
+          monacoEditor.executeEdits("cheat sheet", [{ range, text, forceMoveMarkers: true }]);
+          monacoEditor.pushUndoStop();
+        } else {
+          field.select(from, to);
+          if (!document.execCommand("insertText", false, text)) code.setRangeText(text, from, to, "end");
+          repaint();
+        }
+        field.select(from + text.length - back);
       };
       // The element that new ones go into: the one at the cursor, or the last
       // one that holds others.
@@ -185,38 +224,38 @@
         return { into, here: false };
       };
       const putElement = (snippet) => {
-        const text = code.value, all = pairs(text), at = code.selectionStart;
+        const text = field.text(), all = pairs(text), [at, end] = field.selection();
         const { into, here } = holder(all, at);
-        if (!into) return write(at, code.selectionEnd, snippet);
+        if (!into) return write(at, end, snippet);
         const space = indent(text, into.open), row = lineAt(text, at);
         if (here && !row.text.trim() && around(all, at, () => true) === into) return write(row.start, row.end, space + lines(snippet, space));
         let place = text.slice(0, into.close).trimEnd().length;
         if (here) {
           // After what is at the cursor, and after all properties.
-          let end = at;
+          let last = at;
           for (;;) {
-            const child = all.find((pair) => pair.parent === into && pair.open < end && end <= pair.close);
-            const line = lineAt(text, child ? child.close + 1 : end);
-            if (child || all.some((pair) => pair.parent === into && pair.open >= end && pair.open < line.end)) {
-              end = child ? child.close + 1 : line.end;
+            const child = all.find((pair) => pair.parent === into && pair.open < last && last <= pair.close);
+            const line = lineAt(text, child ? child.close + 1 : last);
+            if (child || all.some((pair) => pair.parent === into && pair.open >= last && pair.open < line.end)) {
+              last = child ? child.close + 1 : line.end;
               if (!child) continue;
-              if (all.some((pair) => pair.parent === into && pair.open >= end && pair.open < line.end)) { end = line.end; continue; }
+              if (all.some((pair) => pair.parent === into && pair.open >= last && pair.open < line.end)) { last = line.end; continue; }
             }
-            end = line.end;
-            const next = lineAt(text, end + 1);
-            if (end + 1 < into.close && /^\s*[a-z_]\w*\s*:(?!:)/.test(next.text)) end = next.end;
+            last = line.end;
+            const next = lineAt(text, last + 1);
+            if (last + 1 < into.close && /^\s*[a-z_]\w*\s*:(?!:)/.test(next.text)) last = next.end;
             else break;
           }
-          if (end < into.close) place = end;
+          if (last < into.close) place = last;
         }
         const oneLine = !text.slice(into.open, into.close).includes("\n");
         write(place, place, oneLine ? " " + snippet : "\n" + space + lines(snippet, space));
       };
       const putProperty = (name) => {
-        const text = code.value, all = pairs(text), at = code.selectionStart;
+        const text = field.text(), all = pairs(text), [at, end] = field.selection();
         const into = around(all, at, (pair) => pair.element) ?? holder(all, at).into;
         const row = lineAt(text, at);
-        if (!into) return write(at, code.selectionEnd, name + ": ,", 1);
+        if (!into) return write(at, end, name + ": ,", 1);
         const space = indent(text, into.open);
         if (!row.text.trim() && around(all, at, () => true) === into) return write(row.start, row.end, space + name + ": ,", 1);
         const broken = /^\s*\n/.test(text.slice(into.open + 1));
@@ -230,7 +269,7 @@
         openSheet.setAttribute("aria-expanded", open);
         if (!open) return;
         // Opens at the element with the cursor.
-        const name = around(pairs(code.value), code.selectionStart, (pair) => pair.element)?.element;
+        const name = around(pairs(field.text()), field.selection()[0], (pair) => pair.element)?.element;
         const part = name && [...all.querySelectorAll("summary")].find((it) => it.textContent.split(", ").includes(name));
         if (part && !find.value) { part.parentElement.open = true; part.scrollIntoView(); }
         find.focus({ preventScroll: true });
@@ -244,8 +283,8 @@
         const { element, property, value } = button.dataset;
         if (element) putElement(button.parentElement.querySelector("pre").textContent);
         else if (property) putProperty(property);
-        else write(code.selectionStart, code.selectionEnd, value);
-        if (covers.matches) { showSheet(false); code.focus(); }
+        else write(...field.selection(), value);
+        if (covers.matches) { showSheet(false); field.focus(); }
       };
       find.oninput = () => {
         const wanted = find.value.trim().toLowerCase(), has = (it) => it.textContent.toLowerCase().includes(wanted);
@@ -272,47 +311,223 @@
       const unpack = (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0)));
       const show = () => {
         const shared = location.hash.match(/^#code=(.+)/);
-        try { code.value = shared ? unpack(shared[1]) : example(examples.value); } catch { code.value = example(examples.value); }
-        code.scrollTo(0, 0);
-        repaint();
+        let text = example(examples.value);
+        try { if (shared) text = unpack(shared[1]); } catch {}
+        field.set(text);
       };
       show();
       addEventListener("hashchange", show);
 
-      const build = async () => {
+      // Builds after this many milliseconds without a change.
+      const QUIET = 5000;
+      let timer = 0, sent = null;
+      const changed = () => {
+        clearTimeout(timer);
+        if (field.text() === sent) { soon.textContent = ""; return; }
+        soon.textContent = "Builds when you stop typing";
+        timer = setTimeout(() => build(true), QUIET);
+      };
+      const build = async (byItself) => {
+        clearTimeout(timer);
+        // Who waits for the button sees the app. A build by itself moves nothing.
+        if (!byItself && hidesApp.matches && !sheet.hidden) showSheet(false);
+        // One at a time: what came meanwhile is built after this one.
+        if (run.disabled) return;
+        const text = (sent = field.text());
+        const say = (message) => { if (!app.src) state.textContent = message; };
         run.disabled = true;
-        if (hidesApp.matches && !sheet.hidden) showSheet(false);
-        errors.textContent = "";
-        state.textContent = "Building, a few seconds…";
+        soon.textContent = "Building…";
+        say("Building, a few seconds…");
+        let result = "";
         try {
-          const answer = await fetch("/build", { method: "POST", body: code.value });
-          const text = await answer.text();
+          const answer = await fetch("/build", { method: "POST", body: text });
+          const said = await answer.text();
+          errors.innerHTML = answer.ok ? "" : paintErrors(said);
           if (answer.ok) {
-            app.src = text;
+            app.src = said;
             state.textContent = "";
           } else {
-            errors.innerHTML = paintErrors(text);
-            state.textContent = answer.status === 422 ? "The compiler has something to say." : "Not built.";
+            result = answer.status === 422 ? "Does not compile yet" : "Not built";
+            say(result === "Not built" ? "Not built." : "The compiler has something to say.");
           }
         } catch {
-          state.textContent = "The playground cannot be reached.";
+          result = "The playground cannot be reached";
+          say(result + ".");
         }
+        app.parentElement.classList.toggle("old", !!result);
+        soon.textContent = result;
         run.disabled = false;
+        if (field.text() !== text) changed();
       };
-      run.onclick = build;
-      examples.onchange = () => { history.replaceState(null, "", location.pathname); show(); build(); };
+      code.addEventListener("input", changed);
+      run.onclick = () => build(false);
+      examples.onchange = () => { history.replaceState(null, "", location.pathname); show(); build(false); };
       share.onclick = async () => {
-        history.replaceState(null, "", "#code=" + pack(code.value));
+        history.replaceState(null, "", "#code=" + pack(field.text()));
         try { await navigator.clipboard.writeText(location.href); share.textContent = "Copied"; } catch { share.textContent = "It is in the address bar"; }
         setTimeout(() => (share.textContent = "Copy link"), 2000);
       };
       code.onkeydown = (event) => {
-        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); if (!run.disabled) build(); }
+        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); build(false); }
         // Escape and then Tab leaves the field, for people without a mouse.
         if (event.key === "Escape") code.dataset.leave = "yes";
         else if (event.key === "Tab" && !event.shiftKey && !code.dataset.leave) { event.preventDefault(); document.execCommand("insertText", false, "    "); }
         else delete code.dataset.leave;
       };
+
+      // Monaco, the editor of VS Code, with what rust-analyzer knows.
+      const COLORS = { keyword: "--keyword", element: "--accent", property: "--property", string: "--string", number: "--number", type: "--number", call: "--call", comment: "--comment" };
+      const dark = matchMedia("(prefers-color-scheme: dark)");
+      const theme = () => {
+        const style = getComputedStyle(document.documentElement);
+        const rules = Object.entries(COLORS).map(([token, name]) => ({
+          token, foreground: style.getPropertyValue(name).trim().slice(1),
+          fontStyle: token === "element" ? "bold" : token === "comment" ? "italic" : "",
+        }));
+        const base = dark.matches ? "vs-dark" : "vs", back = dark.matches ? "#121212" : "#ffffff";
+        monaco.editor.defineTheme("uxide", { base, inherit: true, rules, colors: { "editor.background": back } });
+        monaco.editor.setTheme("uxide");
+      };
+      const word_ = { cases: { "@keywords": "keyword", "@default": "" } };
+      const GRAMMAR = {
+        keywords: [...WORDS],
+        tokenizer: {
+          root: [
+            [/\/\/.*$/, "comment"], [/\/\*/, "comment", "@comment"], [/#!?\[[^\]]*\]/, "keyword"],
+            [/r(#*)"/, { token: "string", next: "@raw.$1" }], [/b?"/, "string", "@string"],
+            [/'(?:\\(?:u\{[^}]*\}|x..|.)|[^'\\])'/, "string"], [/'[a-zA-Z_]\w*/, "keyword"],
+            [/0x[\da-fA-F_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[a-z]\w*)?/, "number"],
+            [/(impl|struct|enum|trait|for|union)(\s+)([A-Z]\w*)/, ["keyword", "", "type"]],
+            [/[A-Z]\w*(?=\s*\{)/, "element"],
+            [/[a-z_]\w*(?=\s*:(?!:))/, { cases: { "@keywords": "keyword", "@default": "property" } }],
+            [/[A-Za-z_]\w*(?=\(|!(?!=))/, { cases: { "@keywords": "keyword", "@default": "call" } }],
+            [/[A-Z]\w*/, { cases: { "@keywords": "keyword", "@default": "type" } }], [/[a-z_]\w*/, word_],
+            [/[{}()[\]]/, "@brackets"],
+          ],
+          comment: [[/[^/*]+/, "comment"], [/\/\*/, "comment", "@push"], [/\*\//, "comment", "@pop"], [/./, "comment"]],
+          string: [[/[^\\"{]+/, "string"], [/\\./, "string"], [/\{\w+(?::[^{}"]*)?\}/, "element"], [/\{/, "string"], [/"/, "string", "@pop"]],
+          raw: [[/"(#*)/, { cases: { "$1==$S2": { token: "string", next: "@pop" }, "@default": "string" } }], [/[^"]+/, "string"]],
+        },
+      };
+
+      const ask = async (question, text, { lineNumber, column }) => {
+        try {
+          const answer = await fetch(`/ask/${question}/${lineNumber - 1}/${column - 1}`, { method: "POST", body: text });
+          return answer.ok ? (await answer.json()).result ?? null : null;
+        } catch { return null; }
+      };
+      const range = ({ start, end }) => new monaco.Range(start.line + 1, start.character + 1, end.line + 1, end.character + 1);
+      const written = (text) => (text ? { value: text.value ?? text } : undefined);
+      const KINDS = " Text Method Function Constructor Field Variable Class Interface Module Property Unit Value Enum Keyword Snippet Color File Reference Folder EnumMember Constant Struct Event Operator TypeParameter".split(" ");
+      const complete = async (model, position) => {
+        const text = model.getValue(), at = model.getOffsetAt(position);
+        // rust-analyzer needs a while for its first answer. Nobody waits for one
+        // that is about older text.
+        let answer = await ask("completion", text, position);
+        let items = answer?.items ?? answer ?? [];
+        // A line that ends with a dot hides the next one from it.
+        if (!items.length && /\.$/.test(text.slice(0, at)) && /^\s*\n/.test(text.slice(at))) {
+          answer = await ask("completion", text.slice(0, at) + ";" + text.slice(at), position);
+          items = answer?.items ?? answer ?? [];
+        }
+        const word = model.getWordUntilPosition(position);
+        const here = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, position.column);
+        const suggestions = items.filter((item) => !item.label.startsWith("__")).map((item) => ({
+          label: { label: item.label, detail: item.labelDetails?.detail, description: item.labelDetails?.description },
+          kind: monaco.languages.CompletionItemKind[KINDS[item.kind]] ?? monaco.languages.CompletionItemKind.Text,
+          detail: item.detail, documentation: written(item.documentation), sortText: item.sortText, preselect: item.preselect,
+          filterText: item.filterText, insertText: item.textEdit?.newText ?? item.insertText ?? item.label,
+          insertTextRules: item.insertTextFormat === 2 ? monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet : 0,
+          range: item.textEdit ? range(item.textEdit.range ?? item.textEdit.replace) : here,
+          additionalTextEdits: item.additionalTextEdits?.map((edit) => ({ range: range(edit.range), text: edit.newText })),
+        }));
+        // The examples of the cheat sheet, where an element can stand.
+        if (/^[A-Z]/.test(word.word) && around(pairs(text), at, () => true)?.inUx) {
+          for (const button of all.querySelectorAll("[data-element]")) {
+            const snippet = button.parentElement.querySelector("pre").textContent;
+            suggestions.push({
+              label: { label: button.dataset.element, description: "example" }, kind: monaco.languages.CompletionItemKind.Snippet,
+              insertText: snippet, range: here, documentation: { value: "```rust\n" + snippet + "\n```" },
+            });
+          }
+        }
+        return { suggestions, incomplete: !!answer?.isIncomplete };
+      };
+
+      const startMonaco = () => {
+        const language = "uxide";
+        monaco.languages.register({ id: language });
+        monaco.languages.setMonarchTokensProvider(language, GRAMMAR);
+        monaco.languages.setLanguageConfiguration(language, {
+          comments: { lineComment: "//", blockComment: ["/*", "*/"] },
+          brackets: [["{", "}"], ["[", "]"], ["(", ")"]],
+          autoClosingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"', notIn: ["string"] }],
+          surroundingPairs: [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"' }],
+        });
+        theme();
+        dark.addEventListener("change", theme);
+
+        monaco.languages.registerCompletionItemProvider(language, { triggerCharacters: [".", ":"], provideCompletionItems: complete });
+        monaco.languages.registerHoverProvider(language, {
+          provideHover: async (model, position) => {
+            const answer = await ask("hover", model.getValue(), position);
+            return answer && { contents: [written(answer.contents)], range: answer.range && range(answer.range) };
+          },
+        });
+        monaco.languages.registerSignatureHelpProvider(language, {
+          signatureHelpTriggerCharacters: ["(", ","],
+          provideSignatureHelp: async (model, position) => {
+            const answer = await ask("signatureHelp", model.getValue(), position);
+            if (!answer?.signatures?.length) return null;
+            const signatures = answer.signatures.map((one) => ({ ...one, parameters: one.parameters ?? [], documentation: written(one.documentation) }));
+            return { value: { signatures, activeSignature: answer.activeSignature ?? 0, activeParameter: answer.activeParameter ?? 0 }, dispose() {} };
+          },
+        });
+
+        const [text, chosen, focused] = [field.text(), field.selection(), document.activeElement === code];
+        document.querySelector(".editor").classList.add("with-monaco");
+        monacoEditor = monaco.editor.create(document.getElementById("monaco"), {
+          value: text, language, theme: "uxide", ariaLabel: "Rust code", automaticLayout: true, fixedOverflowWidgets: true,
+          fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontSize: 13, lineHeight: 19.5, tabSize: 4, minimap: { enabled: false },
+          scrollBeyondLastLine: false, wordBasedSuggestions: "off", padding: { top: 12 }, lineNumbersMinChars: 3,
+        });
+        field.select(...chosen);
+        if (focused) field.focus();
+        monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => build(false));
+
+        // Mistakes while typing. The compiler has the last word, below the code.
+        const model = monacoEditor.getModel(), SEVERITY = [0, 8, 4, 2, 1];
+        let pause = 0;
+        const check = async () => {
+          const version = model.getVersionId();
+          const items = (await ask("diagnostic", model.getValue(), { lineNumber: 1, column: 1 }))?.items;
+          if (!items || version !== model.getVersionId()) return;
+          // Behind a broken line everything else looks wrong too.
+          const broken = items.filter((item) => item.code === "syntax-error");
+          const markers = (broken.length ? broken : items).map((item) => {
+            const { startLineNumber, startColumn, endLineNumber, endColumn } = range(item.range);
+            return { startLineNumber, startColumn, endLineNumber, endColumn, message: item.message, severity: SEVERITY[item.severity ?? 1], source: "rust-analyzer", tags: item.tags };
+          });
+          monaco.editor.setModelMarkers(model, "rust-analyzer", markers);
+        };
+        monacoEditor.onDidChangeModelContent((event) => {
+          clearTimeout(pause);
+          pause = setTimeout(check, 400);
+          // An example or a link is there to be read first.
+          if (!event.isFlush) changed();
+        });
+        check();
+      };
+      const address = document.body.dataset.editor;
+      if (address && matchMedia("(pointer: fine)").matches) {
+        const loader = document.createElement("script");
+        loader.src = address + "/loader.js";
+        loader.onload = () => {
+          require.config({ paths: { vs: address } });
+          require(["vs/editor/editor.main"], startMonaco);
+        };
+        document.head.append(loader);
+      }
     </script>
   </body>
 </html>
