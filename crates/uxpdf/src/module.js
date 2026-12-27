@@ -31,14 +31,20 @@ async function make(index, input) {
   if (!module) await load();
   instance ??= await WebAssembly.instantiate(await module);
   const wasm = instance.exports;
+  const put = (bytes) => {
+    const at = wasm.uxpdf_room(bytes.length);
+    new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
+    return at;
+  };
+  // For documents with a password.
+  wasm.uxpdf_seed(put(crypto.getRandomValues(new Uint8Array(32))), 32);
   let bytes = input;
   if (input === undefined) bytes = new Uint8Array();
   else if (typeof input === "string") bytes = new TextEncoder().encode(input);
   else if (input instanceof ArrayBuffer) bytes = new Uint8Array(input);
   else if (!(input instanceof Uint8Array)) bytes = new TextEncoder().encode(JSON.stringify(input));
 
-  const at = wasm.uxpdf_room(bytes.length);
-  new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
+  const at = put(bytes);
   const answer = () => new Uint8Array(wasm.memory.buffer, wasm.uxpdf_answer(), wasm.uxpdf_length()).slice();
   let failed;
   try {

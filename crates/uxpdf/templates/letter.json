@@ -1,0 +1,27 @@
+{
+  "from": [
+    "Ada Nowak",
+    "4 Mill Lane",
+    "Leeds LS1 4AB"
+  ],
+  "to": [
+    "City Library",
+    "Reading Room",
+    "1 Library Square",
+    "Leeds LS1 3BB"
+  ],
+  "place_and_date": "Leeds, 27 December 2026",
+  "subject": "Donation of a map collection",
+  "greeting": "Dear Sir or Madam,",
+  "paragraphs": [
+    "My family has kept a collection of about two hundred maps of the county, printed between 1820 and 1950. We would like to give it to a place where everyone can see it, and your reading room is the first that came to our minds.",
+    "The maps are in good condition. Most of them lie flat in folders, and a list with the year, the printer and the scale of each is attached to this letter. Eleven maps need the care of somebody who knows old paper.",
+    "Could we meet in January, so that you can see them? I am free on every weekday after ten, and I can bring a few of the maps with me."
+  ],
+  "closing": "Yours faithfully,",
+  "name": "Ada Nowak",
+  "attachments": [
+    "List of the maps",
+    "Photos of the maps that need care"
+  ]
+}

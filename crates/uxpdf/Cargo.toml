@@ -5,12 +5,15 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage = "https://github.com/k18k/uxide/tree/main/crates/uxpdf"
-description = "Write PDF documents as components in Rust, and build them into a command or a WebAssembly module that takes JSON."
+homepage = "https://k18k.github.io/uxide/uxpdf/"
+description = "PDF documents as components: invoices, reports and tickets from JSON, in a Rust program, as a command or as WebAssembly."
 readme = "README.md"
 categories = ["text-processing", "command-line-utilities", "wasm"]
 keywords = ["pdf", "report", "invoice", "document", "wasm"]
-include = ["/src", "/fonts", "/README.md", "/LICENSE-*"]
+include = ["/src", "/fonts", "/templates", "/docs/src", "/README.md", "/LICENSE-*"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [lib]
 path = "src/lib.rs"
@@ -37,5 +40,31 @@ serde-saphyr = { version = "3.2", optional = true, default-features = false, fea
 serde = { version = "1", features = ["derive"] }
 
 [[example]]
+name = "invoice"
+path = "templates/invoice.rs"
+required-features = ["json"]
+
+[[example]]
 name = "monthly_report"
+path = "templates/monthly_report.rs"
+required-features = ["json"]
+
+[[example]]
+name = "letter"
+path = "templates/letter.rs"
+required-features = ["json"]
+
+[[example]]
+name = "ticket"
+path = "templates/ticket.rs"
+required-features = ["json"]
+
+[[example]]
+name = "certificate"
+path = "templates/certificate.rs"
+required-features = ["json"]
+
+[[example]]
+name = "resume"
+path = "templates/resume.rs"
 required-features = ["json"]

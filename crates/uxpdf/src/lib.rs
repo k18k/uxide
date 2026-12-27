@@ -1,13 +1,34 @@
 #![doc = include_str!("../README.md")]
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
+// The code in the documentation is compiled too.
+#[cfg(doctest)]
+mod pages {
+    macro_rules! pages {
+        ($($name:ident)*) => { $(
+            #[doc = include_str!(concat!("../docs/src/", stringify!($name), ".md"))]
+            mod $name {}
+        )* };
+    }
+    pages! { index start elements texts tables pages themes pictures data command wasm rust files templates compared }
+}
+
+mod archive;
+mod codes;
 mod deflate;
+mod drawing;
 mod file;
 mod font;
 mod image;
 mod input;
 mod layout;
+mod numbers;
+mod preview;
 mod run;
+mod secret;
+mod table;
+mod text;
+mod theme;
 mod view;
 #[doc(hidden)]
 pub mod wasm;
@@ -20,15 +41,21 @@ pub use input::Json;
 #[cfg(feature = "yaml")]
 pub use input::Yaml;
 pub use input::{FromInput, Generator, Make};
+pub use numbers::Numbers;
 pub use run::run;
+#[doc(hidden)]
+pub use secret::seed;
+pub use theme::{Color, TableLook, Theme};
 pub use uxpdf_macros::{component, generators, pdf, uxpdf};
 pub use view::{
-    Align, Children, Color, EachPage, Group, Image, IntoPdfView, Justify, PageBreak, PdfView, Place, Row, Rule, Text,
-    View,
+    Align, BarChart, BarCode, CheckBox, Children, Column, Columns, Contents, EachPage, Fit, Group, Heading, Image,
+    IntoPdfView, IntoSpan, Justify, LineChart, List, PageBreak, PdfView, Place, QrCode, Row, Rule, Span, Svg, Table,
+    TableHead, TableRow, Text, TextField, View,
 };
 
 use layout::{Layout, Mark};
-use view::Element;
+use secret::Forbidden;
+use view::{Edges, Element};
 
 /// What a document needs: `use uxpdf::prelude::*;`
 pub mod prelude {
@@ -37,7 +64,8 @@ pub mod prelude {
     #[cfg(feature = "yaml")]
     pub use crate::Yaml;
     pub use crate::{
-        Align, Children, Color, Font, IntoPdfView, Justify, PageSize, Pdf, PdfView, Place, component, pdf, uxpdf,
+        Align, Children, Color, Column, Fit, Font, IntoPdfView, Justify, Numbers, PageSize, Pdf, PdfView, Place,
+        TableLook, Theme, component, pdf, uxpdf,
     };
 }
 
@@ -101,13 +129,20 @@ impl PageSize {
 
 pub(crate) struct Setup {
     size: (f64, f64),
-    margin: f64,
-    font: Font,
-    font_size: f64,
-    color: Color,
+    margin: Edges,
+    theme: Theme,
     title: Option<String>,
     author: Option<String>,
+    subject: Option<String>,
+    keywords: Option<String>,
     language: Option<String>,
+    tagged: bool,
+    archive: bool,
+    accessible: bool,
+    password: Option<String>,
+    owner_password: Option<String>,
+    forbidden: Forbidden,
+    attachments: Vec<(String, Vec<u8>)>,
 }
 
 /// A document. A function with `#[pdf]` returns it, and its options, such as
@@ -118,19 +153,47 @@ pub struct Pdf {
     setup: Setup,
 }
 
+macro_rules! texts {
+    ($($(#[$about:meta])* $name:ident)*) => { $(
+        $(#[$about])*
+        pub fn $name(mut self, text: impl Into<String>) -> Self {
+            self.setup.$name = Some(text.into());
+            self
+        }
+    )* };
+}
+
+macro_rules! margins {
+    ($($(#[$about:meta])* $name:ident($edges:ident, $value:ident) $change:expr;)*) => { $(
+        $(#[$about])*
+        pub fn $name(mut self, margin: impl Into<f64>) -> Self {
+            let ($edges, $value) = (&mut self.setup.margin, margin.into());
+            $change;
+            self
+        }
+    )* };
+}
+
 impl Pdf {
     /// A document without `#[pdf]`. The name is that of the file.
     pub fn new(name: impl Into<String>, view: impl IntoPdfView) -> Pdf {
         let PageSize { width, height } = PageSize::A4;
         let setup = Setup {
             size: (width, height),
-            margin: 48.0,
-            font: Font::default(),
-            font_size: 11.0,
-            color: Color::BLACK,
+            margin: Edges { top: 48.0, right: 48.0, bottom: 48.0, left: 48.0 },
+            theme: Theme::default(),
             title: None,
             author: None,
+            subject: None,
+            keywords: None,
             language: None,
+            tagged: true,
+            archive: false,
+            accessible: false,
+            password: None,
+            owner_password: None,
+            forbidden: Forbidden::default(),
+            attachments: Vec::new(),
         };
         Pdf { name: name.into(), view: view.into_view().inside(), setup }
     }
@@ -150,43 +213,100 @@ impl Pdf {
         self
     }
 
-    /// The space around the content, in points; 48 without it.
-    pub fn margin(mut self, margin: impl Into<f64>) -> Self {
-        self.setup.margin = margin.into();
+    margins! {
+        /// The space around the content, in points; 48 without it.
+        margin(edges, value) *edges = Edges { top: value, right: value, bottom: value, left: value };
+        /// To the left and to the right.
+        margin_x(edges, value) (edges.left, edges.right) = (value, value);
+        /// Above and below, where the content of `EachPage` stands.
+        margin_y(edges, value) (edges.top, edges.bottom) = (value, value);
+        margin_top(edges, value) edges.top = value;
+        margin_bottom(edges, value) edges.bottom = value;
+        margin_left(edges, value) edges.left = value;
+        margin_right(edges, value) edges.right = value;
+    }
+
+    /// The colors, the fonts and the sizes of the document.
+    pub fn theme(mut self, theme: Theme) -> Self {
+        self.setup.theme = theme;
         self
     }
 
+    /// The font of the theme.
     pub fn font(mut self, font: Font) -> Self {
-        self.setup.font = font;
+        self.setup.theme.font = font;
         self
     }
 
-    /// The size of texts that name none, in points; 11 without it.
+    /// The size of texts that name none, in points; 10.5 without it.
     pub fn font_size(mut self, size: impl Into<f64>) -> Self {
-        self.setup.font_size = size.into();
+        self.setup.theme.font_size = size.into();
         self
     }
 
     /// The color of texts that name none.
     pub fn color(mut self, color: Color) -> Self {
-        self.setup.color = color;
+        self.setup.theme.text = color;
         self
     }
 
-    /// Shown by readers in place of the name of the file.
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.setup.title = Some(title.into());
+    texts! {
+        /// Shown by readers in place of the name of the file.
+        title
+        author
+        /// What the document is about, for programs that sort files.
+        subject
+        /// Separated by commas.
+        keywords
+        /// The language of the texts, such as `pl`, for programs that read them aloud.
+        language
+        /// The file opens only with this password. It is encrypted with AES-256.
+        password
+        /// With this one a reader may do everything, also what is forbidden.
+        owner_password
+    }
+
+    /// Readers do not print it without the password of the owner. This, and the two
+    /// below, are requests to the reader and no lock.
+    pub fn forbid_printing(mut self, forbid: bool) -> Self {
+        self.setup.forbidden.printing = forbid;
         self
     }
 
-    pub fn author(mut self, author: impl Into<String>) -> Self {
-        self.setup.author = Some(author.into());
+    pub fn forbid_copying(mut self, forbid: bool) -> Self {
+        self.setup.forbidden.copying = forbid;
         self
     }
 
-    /// The language of the texts, such as `pl`, for programs that read them aloud.
-    pub fn language(mut self, language: impl Into<String>) -> Self {
-        self.setup.language = Some(language.into());
+    pub fn forbid_changing(mut self, forbid: bool) -> Self {
+        self.setup.forbidden.changing = forbid;
+        self
+    }
+
+    /// The parts of the document, such as headings, tables and lists, for programs that
+    /// read it aloud and for search. It is on; without it the file is smaller.
+    pub fn tagged(mut self, tagged: bool) -> Self {
+        self.setup.tagged = tagged;
+        self
+    }
+
+    /// Makes a file for archives, PDF/A-3b, which looks the same in many years.
+    pub fn archive(mut self, archive: bool) -> Self {
+        self.setup.archive = archive;
+        self
+    }
+
+    /// Says that the file is accessible, PDF/UA-1. It needs a `title` and a `language`,
+    /// and an `alt` for each picture that says something.
+    pub fn accessible(mut self, accessible: bool) -> Self {
+        self.setup.accessible = accessible;
+        self
+    }
+
+    /// Puts another file into this one. A `factur-x.xml` in a document with `archive` makes
+    /// it an electronic invoice (Factur-X, ZUGFeRD).
+    pub fn attach(mut self, name: impl Into<String>, data: impl Into<Vec<u8>>) -> Self {
+        self.setup.attachments.push((name.into(), data.into()));
         self
     }
 
@@ -194,14 +314,70 @@ impl Pdf {
         &self.name
     }
 
+    fn check(&self) -> Result<(), Error> {
+        let setup = &self.setup;
+        let wrong = |what: &str| Err(Error::Layout(what.into()));
+        let (width, height) = setup.size;
+        // The limits of the format, without which readers do not open the file.
+        if !(3.0..=14_400.0).contains(&width) || !(3.0..=14_400.0).contains(&height) {
+            return wrong("a page has from 3 to 14,400 points on each side");
+        }
+        if setup.archive && (setup.password.is_some() || setup.owner_password.is_some()) {
+            return wrong("a file for archives cannot have a password");
+        }
+        if setup.accessible && (setup.title.is_none() || setup.language.is_none() || !setup.tagged) {
+            return wrong("an accessible document needs a `title` and a `language`, and cannot be without `tagged`");
+        }
+        Ok(())
+    }
+
     /// Lays the document out. Tests look at the result; for the file alone there
     /// are `bytes` and `save`.
     pub fn render(&self) -> Result<Rendered, Error> {
+        self.check()?;
         let layout = Layout::new(&self.setup, &self.view)?;
-        let bytes = file::write(&self.setup, &layout);
-        let text = |mark: &Mark| if let Mark::Line { text, .. } = mark { Some(text.clone()) } else { None };
-        let texts = layout.pages.iter().map(|page| page.iter().filter_map(text).collect()).collect();
-        Ok(Rendered { bytes, texts, warnings: layout.warnings.into_iter().collect() })
+        let bytes = file::write(&self.setup, &layout)?;
+        let mut texts: Vec<Vec<String>> = Vec::new();
+        for page in &layout.pages {
+            let mut lines: Vec<String> = Vec::new();
+            for drawn in page {
+                if let Mark::Line(line) = &drawn.mark {
+                    let text: String = line.glyphs.iter().map(|(_, letter, _)| *letter).collect();
+                    match lines.last_mut() {
+                        Some(last) if line.joins => *last += &text,
+                        _ => lines.push(text),
+                    }
+                }
+            }
+            texts.push(lines);
+        }
+        let mut warnings: Vec<String> = layout.warnings.iter().cloned().collect();
+        let marks = || layout.pages.iter().flatten().map(|drawn| &drawn.mark);
+        if (self.setup.archive || self.setup.accessible)
+            && warnings.iter().any(|warning| warning.starts_with("the font has no"))
+        {
+            warnings.push(
+                "with letters that no font has, this is not a valid file for archives or an accessible one".into(),
+            );
+        }
+        if self.setup.archive {
+            if marks().any(|mark| matches!(mark, Mark::Field { .. })) {
+                warnings.push("fields to fill in are not allowed in a file for archives".into());
+            }
+            if layout.pictures.iter().any(|(_, _, picture)| matches!(picture.kind, image::Kind::JpegForPrint)) {
+                warnings.push(
+                    "a JPEG has the colors of printers (CMYK), which this file for archives does not allow".into(),
+                );
+            }
+        }
+        Ok(Rendered { bytes, texts, warnings })
+    }
+
+    /// Each page as an SVG, to show it in a web page or to compare it in a test.
+    pub fn svg(&self) -> Result<Vec<String>, Error> {
+        self.check()?;
+        let layout = Layout::new(&self.setup, &self.view)?;
+        Ok((0..layout.pages.len()).filter_map(|page| preview::svg(&layout, page)).collect())
     }
 
     /// The contents of the file.

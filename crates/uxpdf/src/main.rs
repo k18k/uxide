@@ -6,8 +6,9 @@ use std::process::{Command, ExitCode, Stdio};
 const HELP: &str = "\
 Usage: uxpdf <command>
 
-  new <folder>
-        Create a project with a document and data for it.
+  new <folder> [--template <name>]
+        Create a project with a document and data for it. The templates are
+        invoice, monthly_report, letter, ticket, certificate and resume.
 
   build cli [--out <folder>]
         Build the project into one program that makes its documents from data in
@@ -25,7 +26,10 @@ fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let done = match words[..] {
-        ["new", folder] => new(Path::new(folder)),
+        ["new", folder] => new(Path::new(folder), "invoice"),
+        ["new", folder, "--template", template] | ["new", "--template", template, folder] => {
+            new(Path::new(folder), template)
+        }
         ["build", "cli"] => cli(Path::new("dist")),
         ["build", "cli", "--out", folder] => cli(Path::new(folder)),
         ["build", "wasm"] => wasm(Path::new("dist")),
@@ -57,7 +61,19 @@ fn folder(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path).map_err(|error| format!("could not create {}: {error}", path.display()))
 }
 
-fn new(path: &Path) -> Result<(), String> {
+macro_rules! templates {
+    ($($name:literal)*) => {
+        [$(($name, include_str!(concat!("../templates/", $name, ".rs")), include_str!(concat!("../templates/", $name, ".json")))),*]
+    };
+}
+
+const TEMPLATES: [(&str, &str, &str); 6] =
+    templates! { "invoice" "monthly_report" "letter" "ticket" "certificate" "resume" };
+
+fn new(path: &Path, template: &str) -> Result<(), String> {
+    let names: Vec<&str> = TEMPLATES.iter().map(|(name, ..)| *name).collect();
+    let found = TEMPLATES.iter().find(|(name, ..)| *name == template.replace('-', "_"));
+    let (_, code, data) = found.ok_or(format!("there is no template `{template}`, only: {}", names.join(", ")))?;
     let name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
     let is_name = |letter: char| letter.is_ascii_lowercase() || letter.is_ascii_digit() || matches!(letter, '-' | '_');
     if !name.starts_with(|first: char| first.is_ascii_lowercase()) || !name.chars().all(is_name) {
@@ -74,8 +90,8 @@ fn new(path: &Path) -> Result<(), String> {
          # A project of its own, also inside of another one.\n[workspace]\n"
     );
     write(&path.join("Cargo.toml"), manifest)?;
-    write(&path.join("src/main.rs"), include_str!("new/main.rs"))?;
-    write(&path.join("input.json"), include_str!("new/input.json"))?;
+    write(&path.join("src/main.rs"), code)?;
+    write(&path.join("input.json"), data)?;
     write(&path.join(".gitignore"), "target/\ndist/\n*.pdf\n")?;
     println!("Created {name}. Try it:\n\n    cd {}\n    cargo run -- input.json", path.display());
     Ok(())

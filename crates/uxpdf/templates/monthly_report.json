@@ -1,5 +1,6 @@
 {
   "month": "October 2026",
+  "summary": "Income grew by 12 % over September. Mondays stayed the weakest day, and the new menu brought more orders at noon.",
   "days": [
     { "name": "1 October, Thursday", "orders": 12, "total": 310.4 },
     { "name": "2 October, Friday", "orders": 19, "total": 483.75 },

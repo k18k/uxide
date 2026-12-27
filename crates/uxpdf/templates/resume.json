@@ -1,0 +1,53 @@
+{
+  "name": "Ola Brzezińska",
+  "title": "Software engineer",
+  "contact": [
+    "Wrocław, Poland",
+    "ola@example.com",
+    "+48 555 010 203"
+  ],
+  "website": "example.com/ola",
+  "about": "I build tools that other people use every day, and I like it when nobody notices them. Ten years with servers, four with Rust.",
+  "jobs": [
+    {
+      "role": "Senior engineer",
+      "company": "Parcel Post, Wrocław",
+      "years": "2022 – now",
+      "points": [
+        "Rewrote the label service in Rust: 40 ms became 2 ms for each label.",
+        "Moved 300 shops to the new version without a day of downtime.",
+        "Teach a weekly class about reading other people’s code."
+      ]
+    },
+    {
+      "role": "Backend engineer",
+      "company": "Ticket House, Berlin",
+      "years": "2018 – 2022",
+      "points": [
+        "Built the queue that sells 20,000 tickets in ten minutes.",
+        "Cut the bill for servers by a third."
+      ]
+    },
+    {
+      "role": "Junior developer",
+      "company": "City Archive, Wrocław",
+      "years": "2016 – 2018",
+      "points": [
+        "Made a million scanned pages searchable."
+      ]
+    }
+  ],
+  "skills": [
+    "Rust",
+    "PostgreSQL",
+    "Linux",
+    "Kafka",
+    "Testing",
+    "Mentoring"
+  ],
+  "languages": [
+    "Polish",
+    "English, fluent",
+    "German, B2"
+  ]
+}

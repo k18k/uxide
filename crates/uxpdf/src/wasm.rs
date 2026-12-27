@@ -27,6 +27,15 @@ pub fn room(length: usize) -> *mut u8 {
     Box::into_raw(vec![0_u8; length].into_boxed_slice()).cast()
 }
 
+/// Takes random bytes for passwords, which a module has no source of.
+///
+/// # Safety
+/// `bytes` comes from `room` with the same length, and is not used again.
+pub unsafe fn seed(bytes: *mut u8, length: usize) {
+    // SAFETY: the caller promises that this is the box from `room`.
+    crate::seed(&unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(bytes, length)) });
+}
+
 /// Makes the document. 0 is success, 1 an error.
 ///
 /// # Safety
@@ -50,6 +59,11 @@ pub unsafe fn make(generator: &Generator, input: *mut u8, length: usize) -> u32 
     };
     ANSWER.set(bytes);
     code
+}
+
+/// Leaves an answer that a module made in its own way.
+pub fn say(bytes: Vec<u8>) {
+    ANSWER.set(bytes);
 }
 
 pub fn answer() -> *const u8 {

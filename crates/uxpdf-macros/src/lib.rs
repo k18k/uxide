@@ -103,6 +103,11 @@ pub fn generators(input: TokenStream) -> TokenStream {
                 ::uxpdf::wasm::room(length)
             }
             #[unsafe(no_mangle)]
+            unsafe extern "C" fn uxpdf_seed(bytes: *mut u8, length: usize) {
+                // SAFETY: the same as below.
+                unsafe { ::uxpdf::wasm::seed(bytes, length) }
+            }
+            #[unsafe(no_mangle)]
             unsafe extern "C" fn uxpdf_make(index: usize, input: *mut u8, length: usize) -> u32 {
                 // SAFETY: the JavaScript file passes what `uxpdf_room` gave, once.
                 unsafe { ::uxpdf::wasm::make(&__uxpdf_generators()[index], input, length) }
@@ -199,6 +204,14 @@ fn expand_pdf(options: Punctuated<Setting, Token![,]>, function: ItemFn) -> syn:
     }
     let mut name = snake(&sig.ident.to_string());
     let (mut methods, mut values) = (Vec::new(), Vec::new());
+    // The others change what these begin with.
+    let mut options: Vec<Setting> = options.into_iter().collect();
+    options.sort_by_key(|option| match option.name.to_string().as_str() {
+        "theme" => 0,
+        "size" => 1,
+        "margin" => 2,
+        _ => 3,
+    });
     for Setting { name: option, value } in options {
         if option == "name" {
             name = document_name(&value)?;

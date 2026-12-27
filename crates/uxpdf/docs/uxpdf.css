@@ -1,0 +1,14 @@
+/* Pages of a document, on paper also in the dark themes. */
+img.piece, img.sheet {
+  display: block;
+  margin: 0 0 24px;
+  background: #fff;
+  border: 1px solid var(--table-border-color);
+  border-radius: 4px;
+}
+img.piece { width: 100%; }
+img.sheet { width: 100%; max-width: 420px; box-shadow: 0 2px 12px #0003; }
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px; align-items: start; }
+.pages p { display: contents; }
+.pages img.sheet { margin: 0; }
+.try { display: inline-block; padding: 8px 18px; border-radius: 8px; background: #c2410c; color: #fff !important; font-weight: 600; text-decoration: none !important; }

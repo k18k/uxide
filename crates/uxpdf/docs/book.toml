@@ -1,0 +1,13 @@
+[book]
+title = "uxpdf"
+description = "PDF documents as components in Rust: invoices, reports, tickets and letters, from JSON, on a server, in a command or in the browser."
+language = "en"
+
+[output.html]
+site-url = "/uxide/uxpdf/"
+git-repository-url = "https://github.com/k18k/uxide/tree/main/crates/uxpdf"
+no-section-label = true
+additional-css = ["uxpdf.css"]
+
+[output.html.playground]
+runnable = false

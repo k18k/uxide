@@ -1,4 +1,6 @@
-//! What stands in `uxpdf!`.
+//! What stands in `uxpdf!`. The playground reads its code with this file too.
+
+use std::rc::Rc;
 
 use proc_macro2::TokenStream;
 use quote::{quote, quote_spanned};
@@ -6,15 +8,17 @@ use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{Block, Expr, Ident, LitStr, Pat, Token, braced, parenthesized, token};
 
-pub struct Items(Vec<Item>);
+pub struct Items(pub Vec<Item>);
 
-enum Item {
+// There are few of them at a time.
+#[allow(clippy::large_enum_variant)]
+pub enum Item {
     /// `padding: 24,`
     Prop(Ident, Expr),
     /// `"Total: {total}"`
     Text(LitStr),
     /// `Name { … }`, and for `EachPage` the names of the two numbers.
-    Element { name: Ident, numbers: Vec<Pat>, items: Items },
+    Element { name: Ident, numbers: Vec<Pat>, items: Rc<Items> },
     /// `{ expression }`
     Block(Block),
     /// `if … { … } else { … }`, also with `let`
@@ -127,7 +131,7 @@ impl Parse for Item {
             };
             return Err(syn::Error::new(name.span(), message));
         }
-        Ok(Item::Element { name, numbers, items: braced_items(input)? })
+        Ok(Item::Element { name, numbers, items: Rc::new(braced_items(input)?) })
     }
 }
 
@@ -277,7 +281,14 @@ fn element(name: &Ident, numbers: &[Pat], items: &Items) -> TokenStream {
     let setters = props.iter().map(|(name, value)| quote_spanned!(name.span()=> .#name(#value)));
     let span = name.span();
     match name.to_string().as_str() {
-        "View" | "Row" => {
+        "View" | "Row" | "Columns" | "List" | "Table" | "TableHead" | "TableRow" | "Text" | "Heading" | "Span" => {
+            let is_text = matches!(name.to_string().as_str(), "Text" | "Heading" | "Span");
+            if let Some(other) =
+                is_text.then(|| rest.iter().find_map(|item| not_a_text(item, name == "Span"))).flatten()
+            {
+                let message = "a text holds texts and `Span`s only: put elements beside it, into a `View` or a `Row`";
+                return wrong(other, message);
+            }
             let children: TokenStream = rest.into_iter().map(child).collect();
             if children.is_empty() {
                 return quote_spanned!(span=> ::uxpdf::#name::new()#(#setters)*);
@@ -288,23 +299,8 @@ fn element(name: &Ident, numbers: &[Pat], items: &Items) -> TokenStream {
                 __parent
             })
         }
-        "Text" => {
-            let mut texts = Vec::new();
-            for item in rest {
-                texts.push(match item {
-                    Item::Text(text) => format(text),
-                    Item::Block(block) => value(block),
-                    _ => {
-                        return wrong(
-                            name,
-                            "a `Text` holds texts only: put elements beside it, into a `View` or a `Row`",
-                        );
-                    }
-                });
-            }
-            quote_spanned!(span=> ::uxpdf::Text::new()#(#setters)*#(.text(#texts))*)
-        }
-        "Image" | "Rule" | "PageBreak" => {
+        "Image" | "Svg" | "QrCode" | "BarCode" | "BarChart" | "LineChart" | "Rule" | "PageBreak" | "Contents"
+        | "TextField" | "CheckBox" => {
             if !rest.is_empty() {
                 return wrong(name, &format!("nothing can stand in `{name}`: put it beside it"));
             }
@@ -345,6 +341,21 @@ fn element(name: &Ident, numbers: &[Pat], items: &Items) -> TokenStream {
             let fields = fields.chain(children);
             quote_spanned!(span=> #name(#name { #(#fields),* }))
         }
+    }
+}
+
+/// The first element in a text that is none.
+fn not_a_text(item: &Item, is_span: bool) -> Option<&Ident> {
+    match item {
+        Item::Element { name, .. } if name != "Span" || is_span => Some(name),
+        Item::If { then, otherwise, .. } => {
+            then.0.iter().chain(otherwise.iter().flat_map(|items| &items.0)).find_map(|item| not_a_text(item, is_span))
+        }
+        Item::Match { arms, .. } => {
+            arms.iter().flat_map(|(_, _, body)| &body.0).find_map(|item| not_a_text(item, is_span))
+        }
+        Item::For { body, .. } => body.0.iter().find_map(|item| not_a_text(item, is_span)),
+        _ => None,
     }
 }
 

@@ -11,6 +11,21 @@ pub(crate) struct Picture {
     pub data: Vec<u8>,
     /// How much of each point is seen, packed, one byte for each.
     pub mask: Option<Vec<u8>>,
+    pub kind: Kind,
+    /// How the camera was held: 1 is upright, up to 8, as Exif has it.
+    pub held: u8,
+}
+
+pub(crate) enum Kind {
+    Jpeg,
+    /// JPEG in the colors of printers.
+    JpegForPrint,
+    /// With the bits of a value, the kind of colors as PNG counts them, and the palette.
+    Png {
+        depth: usize,
+        colors: usize,
+        palette: Vec<u8>,
+    },
 }
 
 /// More than a printed page can show, and a limit for damaged files.
@@ -22,18 +37,25 @@ impl Picture {
         match file {
             [] => Err(wrong("it has no `data`")),
             [0xFF, 0xD8, ..] => jpeg(file).ok_or_else(|| wrong("the JPEG is damaged")),
-            [0x89, b'P', b'N', b'G', ..] => png(file)?.ok_or_else(|| wrong("the PNG is damaged")),
-            _ => Err(wrong("only JPEG and PNG can be shown")),
+            [0x89, b'P', b'N', b'G', ..] => png(file).ok_or_else(|| wrong("the PNG is damaged")),
+            [b'R', b'I', b'F', b'F', ..] => Err(wrong("WebP cannot be shown, only JPEG and PNG")),
+            _ => Err(wrong("only JPEG and PNG can be shown, and SVG with `Svg`")),
         }
+    }
+
+    /// The size as people see it, in points of the picture.
+    pub fn size(&self) -> (f64, f64) {
+        let (width, height) = (self.width as f64, self.height as f64);
+        if self.held > 4 { (height, width) } else { (width, height) }
     }
 }
 
 fn number(file: &[u8], at: usize, bytes: usize) -> Option<usize> {
-    Some(file.get(at..at + bytes)?.iter().fold(0, |sum, byte| sum << 8 | usize::from(*byte)))
+    Some(file.get(at..at.checked_add(bytes)?)?.iter().fold(0, |sum, byte| sum << 8 | usize::from(*byte)))
 }
 
 fn jpeg(file: &[u8]) -> Option<Picture> {
-    let mut at = 2;
+    let (mut at, mut held, mut is_adobe) = (2, 1, false);
     loop {
         if *file.get(at)? != 0xFF {
             return None;
@@ -44,11 +66,12 @@ fn jpeg(file: &[u8]) -> Option<Picture> {
             // The start of the picture, in one of its variants.
             0xC0..=0xCF if !matches!(marker, 0xC4 | 0xC8 | 0xCC) => {
                 let (height, width) = (number(file, at + 5, 2)?, number(file, at + 7, 2)?);
-                let colors = match file.get(at + 9)? {
-                    1 => "/DeviceGray",
-                    3 => "/DeviceRGB",
-                    // Programs for print write these the other way round.
-                    4 => "/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]",
+                let (colors, kind) = match (file.get(at + 9)?, is_adobe) {
+                    (1, _) => ("/DeviceGray", Kind::Jpeg),
+                    (3, _) => ("/DeviceRGB", Kind::Jpeg),
+                    // Programs of Adobe write these the other way round.
+                    (4, true) => ("/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]", Kind::JpegForPrint),
+                    (4, false) => ("/DeviceCMYK", Kind::JpegForPrint),
                     _ => return None,
                 };
                 let about = format!("/ColorSpace {colors} /BitsPerComponent 8 /Filter /DCTDecode");
@@ -58,23 +81,40 @@ fn jpeg(file: &[u8]) -> Option<Picture> {
                     about,
                     data: file.to_vec(),
                     mask: None,
+                    kind,
+                    held,
                 });
             }
-            _ => at += 2 + number(file, at + 2, 2)?,
+            _ => {
+                let length = number(file, at + 2, 2)?;
+                let part = file.get(at + 4..at + 2 + length).unwrap_or_default();
+                if let (0xE1, Some(exif)) = (marker, part.strip_prefix(b"Exif\0\0")) {
+                    held = orientation(exif).unwrap_or(1);
+                }
+                is_adobe |= marker == 0xEE && part.starts_with(b"Adobe");
+                at += 2 + length;
+            }
         }
     }
 }
 
-fn png(file: &[u8]) -> Result<Option<Picture>, Error> {
-    if number(file, 28, 1) == Some(1) {
-        return Err(Error::Image("the PNG is interlaced: save it without that".into()));
-    }
-    Ok(read_png(file))
+/// How the camera was held, from the notes that it adds.
+fn orientation(exif: &[u8]) -> Option<u8> {
+    let is_little = exif.starts_with(b"II");
+    let read = |at: usize, bytes: usize| {
+        let part = exif.get(at..at.checked_add(bytes)?)?;
+        let add = |sum: usize, byte: &u8| sum << 8 | usize::from(*byte);
+        Some(if is_little { part.iter().rev().fold(0, add) } else { part.iter().fold(0, add) })
+    };
+    let list = read(4, 4)?;
+    let entry = (0..read(list, 2)?).map(|index| list + 2 + index * 12).find(|at| read(*at, 2) == Some(0x112))?;
+    read(entry + 8, 2).filter(|held| (1..=8).contains(held)).map(|held| held as u8)
 }
 
-fn read_png(file: &[u8]) -> Option<Picture> {
+fn png(file: &[u8]) -> Option<Picture> {
     let (width, height) = (number(file, 16, 4)?, number(file, 20, 4)?);
     let (depth, colors) = (number(file, 24, 1)?, number(file, 25, 1)?);
+    let is_interlaced = number(file, 28, 1)? == 1;
     if width == 0 || height == 0 || width.checked_mul(height)? > MOST_POINTS || !matches!(depth, 1 | 2 | 4 | 8 | 16) {
         return None;
     }
@@ -99,13 +139,15 @@ fn read_png(file: &[u8]) -> Option<Picture> {
         6 => 4,
         _ => return None,
     };
+    if colors == 3 && palette.len() < 3 {
+        return None;
+    }
     let has_mask = matches!(colors, 4 | 6) || (colors == 3 && clear.is_some());
-    if !has_mask {
+    if !has_mask && !is_interlaced {
         // PDF reads the data of a PNG as it is.
         let space = match colors {
             0 => "/DeviceGray".to_string(),
             2 => "/DeviceRGB".to_string(),
-            _ if palette.is_empty() => return None,
             _ => {
                 let colors: String = palette.iter().map(|byte| format!("{byte:02x}")).collect();
                 format!("[/Indexed /DeviceRGB {} <{colors}>]", palette.len() / 3 - 1)
@@ -115,37 +157,67 @@ fn read_png(file: &[u8]) -> Option<Picture> {
             "/ColorSpace {space} /BitsPerComponent {depth} /Filter /FlateDecode /DecodeParms \
              << /Predictor 15 /Colors {channels} /BitsPerComponent {depth} /Columns {width} >>"
         );
-        return Some(Picture { width, height, about, data, mask: None });
+        let kind = Kind::Png { depth, colors, palette: palette.to_vec() };
+        return Some(Picture { width, height, about, data, mask: None, kind, held: 1 });
     }
 
-    let row = (width * channels * depth).div_ceil(8);
-    let points = plain(deflate::unpack(&data, (row + 1) * height)?, row, (channels * depth).div_ceil(8), height)?;
-    let (mut seen, mut mask) = (Vec::new(), Vec::new());
+    // Each pass of an interlaced picture is a small picture: where it begins, and its steps.
+    let passes: &[[usize; 4]] = match is_interlaced {
+        true => &[[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]],
+        false => &[[0, 0, 1, 1]],
+    };
+    let sizes: Vec<(usize, usize, usize)> = passes
+        .iter()
+        .map(|[x, y, right, down]| {
+            let (width, height) =
+                (width.saturating_sub(*x).div_ceil(*right), height.saturating_sub(*y).div_ceil(*down));
+            (width, if width == 0 { 0 } else { height }, (width * channels * depth).div_ceil(8))
+        })
+        .collect();
+    let unpacked = deflate::unpack(&data, sizes.iter().map(|(_, height, row)| (row + 1) * height).sum())?;
+    let shown = if matches!(colors, 0 | 4) { 1 } else { 3 };
+    let mut seen = vec![0; width * height * shown];
+    let mut mask = vec![255; width * height];
     let sample = |line: &[u8], index: usize| match depth {
         // The lower half of 16 bits is more than anybody sees.
         8 | 16 => line[index * depth / 8],
         _ => line[index * depth / 8] >> (8 - depth - index * depth % 8) & ((1 << depth) - 1),
     };
-    for line in points.chunks(row) {
-        for point in 0..width {
-            let first = point * channels;
-            if colors == 3 {
-                let index = usize::from(sample(line, first));
-                seen.extend(palette.get(index * 3..index * 3 + 3)?);
-                mask.push(clear.and_then(|clear| clear.get(index)).copied().unwrap_or(255));
-            } else {
-                seen.extend((first..first + channels - 1).map(|index| sample(line, index)));
-                mask.push(sample(line, first + channels - 1));
+    let mut from = 0;
+    for ([x, y, right, down], (count, lines, row)) in passes.iter().zip(sizes) {
+        let part = unpacked.get(from..from + (row + 1) * lines)?;
+        from += part.len();
+        let points = plain(part, row, (channels * depth).div_ceil(8), lines)?;
+        for (index, line) in points.chunks(row.max(1)).enumerate() {
+            for point in 0..count {
+                let to = (y + index * down) * width + x + point * right;
+                let first = point * channels;
+                if colors == 3 {
+                    let index = usize::from(sample(line, first));
+                    seen[to * 3..to * 3 + 3].copy_from_slice(palette.get(index * 3..index * 3 + 3)?);
+                    mask[to] = clear.and_then(|clear| clear.get(index)).copied().unwrap_or(255);
+                    continue;
+                }
+                for part in 0..shown {
+                    let value = sample(line, first + part);
+                    // A few bits spread over the whole range.
+                    seen[to * shown + part] = if depth < 8 { value * (255 / ((1 << depth) - 1)) } else { value };
+                }
+                if channels > shown {
+                    mask[to] = sample(line, first + shown);
+                }
             }
         }
     }
-    let space = if colors == 4 { "/DeviceGray" } else { "/DeviceRGB" };
+    let space = if shown == 1 { "/DeviceGray" } else { "/DeviceRGB" };
     let about = format!("/ColorSpace {space} /BitsPerComponent 8 /Filter /FlateDecode");
-    Some(Picture { width, height, about, data: deflate::pack(&seen), mask: Some(deflate::pack(&mask)) })
+    let mask = has_mask.then(|| deflate::pack(&mask));
+    let kind = Kind::Png { depth: 0, colors: if shown == 1 { 0 } else { 2 }, palette: Vec::new() };
+    Some(Picture { width, height, about, data: deflate::pack(&seen), mask, kind, held: 1 })
 }
 
 /// Takes back what a PNG does to each line to make it smaller.
-fn plain(packed: Vec<u8>, row: usize, step: usize, height: usize) -> Option<Vec<u8>> {
+fn plain(packed: &[u8], row: usize, step: usize, height: usize) -> Option<Vec<u8>> {
     let mut out = vec![0_u8; row * height];
     for (line, data) in packed.chunks(row + 1).enumerate() {
         let (filter, data) = data.split_first()?;
@@ -179,6 +251,45 @@ fn plain(packed: Vec<u8>, row: usize, step: usize, height: usize) -> Option<Vec<
         }
     }
     (packed.len() == (row + 1) * height).then_some(out)
+}
+
+/// A PNG file of a picture that was one, for a preview.
+pub(crate) fn png_file(picture: &Picture) -> Option<Vec<u8>> {
+    let Kind::Png { depth, colors, palette } = &picture.kind else { return None };
+    let (mut depth, mut colors, mut data) = (*depth, *colors, picture.data.clone());
+    if depth == 0 {
+        let parts = if colors == 0 { 1 } else { 3 };
+        let points = picture.width * picture.height;
+        let seen = deflate::unpack(&data, points * parts)?;
+        let mask = picture.mask.as_ref().and_then(|mask| deflate::unpack(mask, points));
+        let mut lines = Vec::new();
+        for (index, point) in seen.chunks(parts).enumerate() {
+            if index % picture.width == 0 {
+                lines.push(0);
+            }
+            lines.extend(point);
+            lines.extend(mask.as_ref().map(|mask| mask[index]));
+        }
+        colors += if mask.is_some() { 4 } else { 0 };
+        (depth, data) = (8, deflate::pack(&lines));
+    }
+    let mut head = [(picture.width as u32).to_be_bytes(), (picture.height as u32).to_be_bytes()].concat();
+    head.extend([depth as u8, colors as u8, 0, 0, 0]);
+    let mut file = b"\x89PNG\r\n\x1a\n".to_vec();
+    for (name, part) in [(b"IHDR", &head), (b"PLTE", palette), (b"IDAT", &data), (b"IEND", &Vec::new())] {
+        if name == b"PLTE" && part.is_empty() {
+            continue;
+        }
+        file.extend((part.len() as u32).to_be_bytes());
+        let from = file.len();
+        file.extend(name);
+        file.extend(part);
+        let check = file[from..].iter().fold(!0_u32, |sum, byte| {
+            (0..8).fold(sum ^ u32::from(*byte), |sum, _| sum >> 1 ^ if sum & 1 == 1 { 0xEDB8_8320 } else { 0 })
+        });
+        file.extend((!check).to_be_bytes());
+    }
+    Some(file)
 }
 
 #[cfg(test)]
@@ -216,6 +327,29 @@ pub(crate) mod tests {
         assert!(picture.about.contains("/Predictor 15 /Colors 3") && picture.mask.is_none());
         let picture = Picture::read(&made(1, 1, 3, &[(b"PLTE", &[255, 0, 0])], &[0, 0])).unwrap();
         assert!(picture.about.contains("[/Indexed /DeviceRGB 0 <ff0000>]"));
+    }
+
+    #[test]
+    fn an_interlaced_picture_comes_out_line_by_line() {
+        // 3 by 3 gray points in the seven passes, of which 1, 4, 5, 6 and 7 have any.
+        let lines = [0, 1, 0, 3, 0, 7, 9, 0, 2, 0, 8, 0, 4, 5, 6];
+        let mut file = made(3, 3, 0, &[], &lines);
+        file[28] = 1;
+        let picture = Picture::read(&file).unwrap();
+        assert_eq!(deflate::unpack(&picture.data, 100).unwrap(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        let again = png_file(&picture).unwrap();
+        assert_eq!(
+            deflate::unpack(&Picture::read(&again).unwrap().data, 100).unwrap(),
+            [0, 1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9]
+        );
+    }
+
+    #[test]
+    fn a_photo_stands_upright_however_the_camera_was_held() {
+        let exif = b"\xFF\xD8\xFF\xE1\0\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let picture = [&exif[..], b"\xFF\xC0\0\x0B\x08\0\x02\0\x04\x01\x01\x11\0\xFF\xD9"].concat();
+        let picture = Picture::read(&picture).unwrap();
+        assert_eq!((picture.held, picture.size()), (6, (2.0, 4.0)));
     }
 
     #[test]

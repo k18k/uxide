@@ -37,6 +37,8 @@ jobs:
       - run: python3 scripts/docs.py docs/book
       # The Rust API next to the book, under /api.
       - run: cargo doc -p uxide -p uxide-macros --no-deps --locked && cp -r target/doc docs/book/api
+      # uxpdf has a book of its own, with its playground, under /uxpdf.
+      - run: crates/uxpdf/docs/build.sh docs/book/uxpdf
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: docs/book

@@ -1,0 +1,19 @@
+{
+  "event": "An Evening of Piano",
+  "place": "Old Mill Concert Hall, Kraków",
+  "date": "Friday, 15 January 2027, 19:30",
+  "doors": "18:45",
+  "address": "https://example.com/tickets/",
+  "guests": [
+    {
+      "name": "Ada Nowak",
+      "seat": "Row 4, seat 12",
+      "code": "MX4-7KD2"
+    },
+    {
+      "name": "Jan Zieliński",
+      "seat": "Row 4, seat 13",
+      "code": "MX4-9QF8"
+    }
+  ]
+}
