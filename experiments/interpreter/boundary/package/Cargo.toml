@@ -1,0 +1,8 @@
+[package]
+name = "package"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+protocol.workspace = true
+uxide.workspace = true

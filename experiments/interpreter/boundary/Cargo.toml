@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["protocol", "package", "base", "app"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+
+[workspace.dependencies]
+uxide = { path = "../../.." }
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+protocol = { path = "protocol" }
+package = { path = "package" }
+
+# In a debug build the interpreter needs more stack than a thread of a test has.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
