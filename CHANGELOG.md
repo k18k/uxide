@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+Fixed:
+
+- `uxide test android` waited forever for an app that keeps the splash screen until a request is answered, because only the test could answer it.
+
 ## 0.4.0 (2026-12-27)
 
 To change in your app:

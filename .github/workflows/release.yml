@@ -1,6 +1,8 @@
 # Publishes a version when its tag is pushed; docs/src/contributing/releasing.md
 # has the steps. crates.io trusts this file by its name and the environment
 # `release`, so there is no token to store. Renaming either breaks publishing.
+# `v0.3.0` is a version of Uxide and `v0.3.0-uxpdf` one of uxpdf: the environment
+# and the rules of the repository protect tags that begin with `v`.
 name: Release
 
 on:
@@ -19,6 +21,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       crates: ${{ steps.missing.outputs.crates }}
+      project: ${{ steps.tag.outputs.project }}
+      version: ${{ steps.tag.outputs.version }}
+      changelog: ${{ steps.tag.outputs.changelog }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,19 +31,31 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - name: The tag, the version and the changelog agree
+        id: tag
         run: |
-          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "uxide").version')"
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::the tag is $GITHUB_REF_NAME, the version $version"; exit 1; }
+          case "$GITHUB_REF_NAME" in
+            *-uxpdf) project=uxpdf changelog=crates/uxpdf/CHANGELOG.md end=-uxpdf ;;
+            *) project=uxide changelog=CHANGELOG.md end= ;;
+          esac
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r --arg name "$project" '.packages[] | select(.name == $name).version')"
+          [ "v$version$end" = "$GITHUB_REF_NAME" ] || { echo "::error::the tag is $GITHUB_REF_NAME, the version of $project $version"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::the tag is not on main"; exit 1; }
-          grep -qE "^## $version \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" CHANGELOG.md || { echo "::error::CHANGELOG.md has no dated entry for $version"; exit 1; }
+          grep -qE "^## $version \([0-9]{4}-[0-9]{2}-[0-9]{2}\)$" "$changelog" || { echo "::error::$changelog has no dated entry for $version"; exit 1; }
+          { echo "project=$project"; echo "version=$version"; echo "changelog=$changelog"; } >> "$GITHUB_OUTPUT"
       - run: cargo test --workspace --locked
       - name: Find the crates that crates.io does not have yet
         id: missing
+        env:
+          PROJECT: ${{ steps.tag.outputs.project }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
           crates=""
-          for crate in uxide-macros uxide uxide-cli; do
-            status="$(curl -sS -o entry -w '%{http_code}' "https://index.crates.io/ux/id/$crate")"
+          case "$PROJECT" in
+            uxpdf) all="uxpdf-macros uxpdf" ;;
+            *) all="uxide-macros uxide uxide-cli" ;;
+          esac
+          for crate in $all; do
+            version="$(cargo metadata --no-deps --format-version 1 | jq -r --arg name "$crate" '.packages[] | select(.name == $name).version')"
+            status="$(curl -sS -o entry -w '%{http_code}' "https://index.crates.io/${crate:0:2}/${crate:2:2}/$crate")"
             case "$status" in
               200) grep -qF "\"vers\":\"$version\"" entry || crates="$crates -p $crate" ;;
               404) crates="$crates -p $crate" ;;
@@ -90,7 +107,14 @@ jobs:
           persist-credentials: false
       - env:
           GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ needs.check.outputs.project }}
+          VERSION: ${{ needs.check.outputs.version }}
+          NOTES: ${{ needs.check.outputs.changelog }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          awk -v start="## $version (" 'index($0, start) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Uxide $version" --notes-file notes.md
+          awk -v start="## $VERSION (" 'index($0, start) == 1 { on = 1; next } /^## / { on = 0 } on' "$NOTES" > notes.md
+          # The latest release of the repository is always one of Uxide.
+          case "$PROJECT" in
+            uxpdf) title="uxpdf $VERSION" latest=false ;;
+            *) title="Uxide $VERSION" latest=true ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --latest="$latest" --notes-file notes.md
