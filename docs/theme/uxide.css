@@ -22,3 +22,30 @@
 .ayu .menu-title {
   background-image: url("../images/uxide-logo-color-on-dark.svg");
 }
+/* Added to each page by scripts/docs.py. */
+.page-tools {
+  float: right;
+  margin: 0 0 0 16px;
+}
+.page-tools button {
+  font: inherit;
+  font-size: 1.3rem;
+  padding: 4px 12px;
+  color: var(--fg);
+  background: none;
+  border: 1px solid var(--table-border-color);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.page-foot {
+  margin-top: 48px;
+  padding-top: 12px;
+  border-top: 1px solid var(--table-border-color);
+  font-size: 1.4rem;
+  opacity: 0.8;
+}
+@media print {
+  .page-tools {
+    display: none;
+  }
+}

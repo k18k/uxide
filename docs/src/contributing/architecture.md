@@ -72,6 +72,12 @@ The generated projects are not meant to be edited. What an app may need to chang
 
 **Hot reload** (`uxide run ios --hot`, `uxide run android --hot`) builds the framework as a shared library that stays loaded and holds the state. Only the app's code is built and loaded again. That is why `uxide` has the crate type `dylib` next to `rlib`.
 
+## The documentation
+
+`mdbook build docs` makes the site, and `python3 scripts/docs.py docs/book` adds what programs read: `llms.txt`, `llms-full.txt`, each page as Markdown next to its HTML, and `sitemap.xml`. All of it is made from `docs/src`, so there is nothing to keep up to date by hand. The first sentence of a page is its description in `llms.txt`: let it say what the page is for. Without mdBook, `python3 scripts/docs.py` checks the links between the pages.
+
+Some tools look for `llms.txt` and `robots.txt` only at the root of a domain. The site lives under `/uxide/`, so they do not find them there. When it moves to a domain of its own, change `SITE` in `scripts/docs.py` and `site-url` in `docs/book.toml`.
+
 ## Where to change what
 
 **A property on an existing element**

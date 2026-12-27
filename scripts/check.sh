@@ -24,6 +24,8 @@ step cargo test --manifest-path playground/Cargo.toml --locked
 step cargo fmt --manifest-path docs/send-push/Cargo.toml --check
 step cargo clippy --manifest-path docs/send-push/Cargo.toml --all-targets --locked -- -D warnings
 step cargo test --manifest-path docs/send-push/Cargo.toml --locked
+# Links between the pages, and what programs read of them.
+step python3 scripts/docs.py
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"

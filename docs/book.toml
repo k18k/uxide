@@ -9,6 +9,7 @@ git-repository-url = "https://github.com/k18k/uxide"
 edit-url-template = "https://github.com/k18k/uxide/edit/main/docs/{path}"
 no-section-label = true
 additional-css = ["theme/uxide.css"]
+additional-js = ["theme/uxide.js"]
 
 [output.html.playground]
 runnable = false

@@ -33,6 +33,8 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: mdbook build docs
+      # llms.txt, every page as Markdown, and a check of all links between pages.
+      - run: python3 scripts/docs.py docs/book
       # The Rust API next to the book, under /api.
       - run: cargo doc -p uxide -p uxide-macros --no-deps --locked && cp -r target/doc docs/book/api
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
