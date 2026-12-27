@@ -1,6 +1,6 @@
 # Patches
 
-This page shows how to correct or change a part of an app that is in the stores already, without a new version in the stores. Since the next version.
+This page shows how to correct or change a part of an app that is in the stores already, without a new version in the stores. Since 0.4.1.
 
 You mark the components that a patch may replace. They are compiled into the app as a *package*, WebAssembly that the app runs in an interpreter, and a *patch* is a newer package. Everything else stays native: the views that a package shows are the same native views, and the other components of the app do not change.
 
@@ -15,7 +15,7 @@ A web app needs none of this, because a page always loads its newest version. Th
 
 ```toml
 [dependencies]
-uxide = { version = "0.4", features = ["patchable"] }
+uxide = { version = "0.4.1", features = ["patchable"] }
 serde = { version = "1", features = ["derive"] }
 ```
 

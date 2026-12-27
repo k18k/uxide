@@ -174,7 +174,7 @@ Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/varian
 
 ## [patchable]
 
-Where an app with [patches](../guide/patches.md) looks for them. Since the next version.
+Where an app with [patches](../guide/patches.md) looks for them. Since 0.4.1.
 
 ```toml
 [patchable]
