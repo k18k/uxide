@@ -2,13 +2,13 @@
 
 A page to change an example of Uxide and see it run, without installing anything. The server compiles the code to WebAssembly, and the app runs in the visitor's browser. It uses only the standard library.
 
-On your own computer, with the `uxide` command installed:
+On your own computer:
 
 ```bash
 cd playground && cargo run --release
 ```
 
-The first start compiles Uxide, which takes a minute or two. After that an app takes 2 to 3 seconds on a new Mac.
+The first start compiles Uxide and its command from this repository, which takes a minute or two. After that an app takes 2 to 3 seconds on a new Mac.
 
 A link made with *Copy link* holds the code itself, after the `#`. The server stores no accounts and no projects.
 
@@ -30,7 +30,7 @@ Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**
 | `PLAYGROUND_BUILDERS` | 2 | Apps compiled at the same time. The image has two ready; more are prepared at the start |
 | `PLAYGROUND_DIR` | `target/playground` | The projects it compiles in, and the built apps |
 | `BEHIND_PROXY` | `false` | Believe the last address in `X-Forwarded-For` |
-| `UXIDE` | `uxide` | The command |
+| `UXIDE` | the one of this repository | Another `uxide` command, 0.2 or newer |
 
 ## Code of strangers
 

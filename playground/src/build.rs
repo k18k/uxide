@@ -19,6 +19,8 @@ const MOST_SITES: usize = 400;
 /// Added to the project that every example is compiled in: fast to build.
 const PROFILE: &str =
     "\n[profile.release]\nopt-level = 1\nlto = false\ncodegen-units = 16\nincremental = true\nstrip = true\n";
+/// Where the command puts a finished site, in the project.
+const BUILT: &str = "target/uxide/app/web-release";
 /// The address is not known before the app is built, so this stands in for it.
 const PLACE: &str = "/run/this/";
 
@@ -31,6 +33,8 @@ pub enum Failure {
 }
 
 pub struct Builder {
+    /// The `uxide` command.
+    command: PathBuf,
     /// The projects that nobody is using.
     free: Mutex<Free>,
     freed: Condvar,
@@ -53,6 +57,8 @@ impl Builder {
         std::fs::create_dir_all(&folder).map_err(text)?;
         let folder = folder.canonicalize().map_err(text)?;
         let sites = folder.join("sites");
+        let command = command()?;
+        let version = run(&command, &folder, &["--version"], FIRST_BUILD, false)?.1;
         // Their names are from an earlier start.
         let _ = std::fs::remove_dir_all(&sites);
         std::fs::create_dir_all(&sites).map_err(text)?;
@@ -61,9 +67,14 @@ impl Builder {
         for number in 1..=count.max(1) {
             let home = folder.join(format!("builder-{number}"));
             let project = home.join("app");
+            // Another version of the command makes other projects.
+            let made_by = home.join("made-by.txt");
+            if std::fs::read_to_string(&made_by).ok().as_deref() != Some(version.as_str()) {
+                let _ = std::fs::remove_dir_all(&home);
+            }
             if !project.join("Cargo.toml").is_file() {
                 std::fs::create_dir_all(&home).map_err(text)?;
-                let (done, said) = run(&home, &["new", "app"], FIRST_BUILD, true)?;
+                let (done, said) = run(&command, &home, &["new", "app"], FIRST_BUILD, true)?;
                 if !done {
                     return Err(format!("uxide new: {said}"));
                 }
@@ -75,14 +86,22 @@ impl Builder {
                 }
             }
             println!("Preparing builder {number}…");
-            let (done, said) = run(&project, &["build", "web"], FIRST_BUILD, true)?;
+            let (done, said) = run(&command, &project, &["build", "web"], FIRST_BUILD, true)?;
             if !done {
                 return Err(format!("uxide build web: {said}"));
             }
+            if !project.join(BUILT).join("index.html").is_file() {
+                return Err(format!(
+                    "{} is {}, which is too old for the playground: leave UXIDE unset, or name a newer one",
+                    command.display(),
+                    version.trim()
+                ));
+            }
+            std::fs::write(&made_by, &version).map_err(text)?;
             projects.push(project);
         }
         let free = Mutex::new(Free { projects, waiting: 0 });
-        Ok(Builder { free, freed: Condvar::new(), sites, keys: Default::default() })
+        Ok(Builder { command, free, freed: Condvar::new(), sites, keys: Default::default() })
     }
 
     fn id(&self, code: &str) -> String {
@@ -119,10 +138,11 @@ impl Builder {
     }
 
     fn build_in(&self, project: &Path, code: &str) -> Result<String, Failure> {
-        let broken = |error: std::io::Error| Failure::Broken(error.to_string());
+        let broken = |error: std::io::Error| Failure::Broken(format!("{}: {error}", project.display()));
         std::fs::write(project.join("src/lib.rs"), code).map_err(broken)?;
         let started = Instant::now();
-        let (done, said) = run(project, &["build", "web"], LONGEST_BUILD, false).map_err(Failure::Broken)?;
+        let (done, said) =
+            run(&self.command, project, &["build", "web"], LONGEST_BUILD, false).map_err(Failure::Broken)?;
         if !done {
             if started.elapsed() >= LONGEST_BUILD {
                 return Err(Failure::Code("The compiler took too long, so it was stopped.".into()));
@@ -132,7 +152,7 @@ impl Builder {
         }
         let id = self.id(code);
         self.make_room();
-        let (built, site) = (project.join("target/uxide/app/web-release"), self.sites.join(&id));
+        let (built, site) = (project.join(BUILT), self.sites.join(&id));
         copy(&built.join("pkg"), &site.join("pkg")).map_err(broken)?;
         copy(&built.join("icons"), &site.join("icons")).map_err(broken)?;
         // The page comes last: with it the app counts as ready.
@@ -191,15 +211,37 @@ fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The command that `UXIDE` names, or the one of this repository. One that is
+/// installed may be of any age, and would not show what is in the repository.
+fn command() -> Result<PathBuf, String> {
+    if let Some(command) = std::env::var_os("UXIDE") {
+        return Ok(command.into());
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap_or(Path::new("."));
+    println!("Building the `uxide` command of this repository…");
+    let mut build = Command::new("cargo");
+    build.args(["build", "--quiet", "--release", "--locked", "-p", "uxide-cli"]).current_dir(root);
+    if !build.status().is_ok_and(|status| status.success()) {
+        return Err("could not build uxide-cli in the folder above. UXIDE can name another `uxide` command.".into());
+    }
+    let target = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
+    root.join(target).join("release/uxide").canonicalize().map_err(|error| format!("the `uxide` command: {error}"))
+}
+
 /// Runs the `uxide` command and returns whether it worked and what it said.
 /// `online` is for our own first build only.
-fn run(folder: &Path, arguments: &[&str], longest: Duration, online: bool) -> Result<(bool, String), String> {
-    let command = std::env::var_os("UXIDE").unwrap_or_else(|| "uxide".into());
+fn run(
+    command: &Path,
+    folder: &Path,
+    arguments: &[&str],
+    longest: Duration,
+    online: bool,
+) -> Result<(bool, String), String> {
     // A file and not a pipe, which would have to be emptied meanwhile.
     let log = folder.join("build.log");
     let file = std::fs::File::create(&log).map_err(|error| format!("{}: {error}", log.display()))?;
     let copy = file.try_clone().map_err(|error| error.to_string())?;
-    let mut child = Command::new(&command);
+    let mut child = Command::new(command);
     child.args(arguments).current_dir(folder).stdin(Stdio::null()).stdout(file).stderr(copy);
     // `env!` can show the environment to whoever writes the code.
     child.env_clear();
@@ -211,8 +253,7 @@ fn run(folder: &Path, arguments: &[&str], longest: Duration, online: bool) -> Re
     child.env("CARGO_TERM_COLOR", "never").env("CARGO_NET_OFFLINE", (!online).to_string());
     // A group of its own, to stop the compiler too and not only the command.
     child.process_group(0);
-    let mut child =
-        child.spawn().map_err(|error| format!("could not start {}: {error}", Path::new(&command).display()))?;
+    let mut child = child.spawn().map_err(|error| format!("could not start {}: {error}", command.display()))?;
     let started = Instant::now();
     let done = loop {
         match child.try_wait().map_err(|error| error.to_string())? {
@@ -263,7 +304,13 @@ mod tests {
         std::fs::write(folder.join(id).join("index.html"), "page").unwrap();
         std::fs::write(folder.join("secret.html"), "secret").unwrap();
         let free = Mutex::new(Free { projects: Vec::new(), waiting: 0 });
-        let builder = Builder { free, freed: Condvar::new(), sites: folder.clone(), keys: Default::default() };
+        let builder = Builder {
+            command: "uxide".into(),
+            free,
+            freed: Condvar::new(),
+            sites: folder.clone(),
+            keys: Default::default(),
+        };
         assert_eq!(builder.file(&format!("{id}/")).unwrap().1, b"page");
         for path in ["../secret.html", "secret.html", "0123456789abcdef0123456789abcdef/../secret.html"] {
             assert!(builder.file(path).is_none(), "{path}");

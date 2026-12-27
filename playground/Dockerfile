@@ -17,7 +17,7 @@ RUN cargo install --path crates/uxide-cli --locked --root /usr/local \
 # Whoever writes code here gets a user with nothing of its own.
 RUN useradd --create-home player && mkdir /data && chown -R player /data "$CARGO_HOME"
 USER player
-ENV PLAYGROUND_DIR=/data HOST=0.0.0.0 PORT=8080
+ENV PLAYGROUND_DIR=/data HOST=0.0.0.0 PORT=8080 UXIDE=/usr/local/bin/uxide
 # Compiles Uxide now and not at the first start, and proves that it works.
 RUN uxide-playground check
 
