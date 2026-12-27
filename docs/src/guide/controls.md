@@ -1,6 +1,8 @@
 # Forms, choices and menus
 
-Next to `TextInput`, `Switch` and the [pickers for dates](dates.md), these are the controls of a form or a settings screen. Each is the platform's own, tied to a signal both ways: the user changes the signal, and the signal changes the control.
+This page shows the controls of a form or a settings screen: sliders, choices, checkboxes, progress and menus. Since 0.2.
+
+`TextInput` and `Switch` are in [Elements and layout](elements.md#text-fields-and-switches), the pickers for dates in [Dates and times](dates.md). Each control is the platform's own, tied to a signal both ways: the user changes the signal, and the signal changes the control.
 
 ```rust
 use uxide::prelude::*;
@@ -96,6 +98,7 @@ fn Message(text: String, pinned: Signal<bool>) -> impl IntoView {
 - `MenuItem::new(text, action)`, with `.checked(…)`, `.disabled(…)` and `.destructive()`.
 - Nobody sees that a `context_menu` is there, so offer what is in it in another way too.
 - An element with a `menu` does not need `on_click`. One with a `context_menu` can have it, but not `on_long_press`.
+- There are no pictures in menus, and no menus in menus.
 
 ## In tests
 
@@ -105,4 +108,4 @@ fn Message(text: String, pinned: Signal<bool>) -> impl IntoView {
 | `app.slide("Volume", 0.8)` | A `Slider`, by its label |
 | `app.click("Send me news")` | A `Checkbox`, a part of `Segments` or a radio button |
 
-On a device it is `app.choose("Country", "Germany").await`: first what opens the list, then the entry.
+In a [test on a device](testing.md#the-same-test-on-real-views) it is `app.choose("Country", "Germany").await`: first what opens the list, then the entry.

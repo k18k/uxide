@@ -242,6 +242,8 @@ pub struct Android {
     pub manifest: String,
     /// The key that signs a release.
     pub signing: Option<Signing>,
+    /// The `google-services.json` of a Firebase project, for messages of a server.
+    pub google_services: Option<PathBuf>,
 }
 
 /// `[android.signing]` in `uxide.toml`. The passwords stay out of the file.
@@ -275,6 +277,8 @@ pub struct Web {
     pub head: Option<String>,
     /// A file with HTML to show while the app loads, instead of `[splash]`.
     pub splash: Option<PathBuf>,
+    /// The public key of the server that sends messages (VAPID), in base64url.
+    pub push_key: Option<String>,
 }
 
 fn default_version() -> String {
@@ -320,6 +324,7 @@ impl Default for Android {
             internet: true,
             manifest: String::new(),
             signing: None,
+            google_services: None,
         }
     }
 }
@@ -563,6 +568,19 @@ impl Project {
     }
 }
 
+/// A command that is older than the app's `uxide` does not know everything that is
+/// in it. What it says then is about the difference and not about a mistake.
+fn with_versions(error: String, of_app: &str) -> String {
+    let own = env!("CARGO_PKG_VERSION");
+    if of_app == own {
+        return error;
+    }
+    format!(
+        "{error}\n\nThe app has `uxide` {of_app}, but this command is {own}. Install the same version: `cargo install \
+         uxide-cli --version {of_app}`, or let `uxide upgrade` raise both."
+    )
+}
+
 /// Finds the packages with native modules among the app's dependencies, and
 /// adds what they need to the app's configuration.
 fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<ModulePackage>, String> {
@@ -592,7 +610,8 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
         let manifest = PathBuf::from(package["manifest_path"].as_str().unwrap_or_default());
         let own = manifest.parent().map(Path::to_path_buf).unwrap_or_default();
         if package["name"] == "uxide" {
-            crate::template::modules::load(&own)?;
+            let version = package["version"].as_str().unwrap_or_default();
+            crate::template::modules::load(&own).map_err(|error| with_versions(error, version))?;
         }
         let needs = &package["metadata"]["uxide"];
         if needs.is_null() {
@@ -632,15 +651,52 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<Vec<Mod
     Ok(modules)
 }
 
+impl SwiftPackage {
+    fn is_same(&self, other: &SwiftPackage) -> bool {
+        let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
+        match (&self.url, &other.url) {
+            (Some(own), Some(other)) => name(own) == name(other),
+            _ => self.path.is_some() && self.path == other.path,
+        }
+    }
+}
+
+/// The Swift packages of the app with those that modules of Uxide are written for.
+/// The app may have one of them already: then its version is taken.
+pub fn with_packages<'a>(
+    own: &[SwiftPackage],
+    wanted: impl IntoIterator<Item = &'a SwiftPackage>,
+) -> Vec<SwiftPackage> {
+    let mut packages = own.to_vec();
+    for wanted in wanted {
+        match packages.iter_mut().find(|own| own.is_same(wanted)) {
+            Some(own) => {
+                let missing = wanted.products.iter().filter(|product| !own.products.contains(product));
+                let missing: Vec<_> = missing.cloned().collect();
+                own.products.extend(missing);
+            }
+            None => packages.push(wanted.clone()),
+        }
+    }
+    packages
+}
+
+/// The same for Gradle dependencies, like `com.squareup.okio:okio:1.17.6`.
+pub fn with_dependencies<'a>(own: &[String], wanted: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    let library = |name: &str| name.split(':').take(2).map(str::to_string).collect::<Vec<_>>();
+    let mut dependencies = own.to_vec();
+    for wanted in wanted {
+        if !dependencies.iter().any(|own| library(own) == library(wanted)) {
+            dependencies.push(wanted.clone());
+        }
+    }
+    dependencies
+}
+
 /// Adds a Swift package that a module needs. Two of them may use the same one,
 /// but in one version.
 fn add_package(packages: &mut Vec<SwiftPackage>, wanted: SwiftPackage, module: &str) -> Result<(), String> {
-    let name = |url: &str| url.trim_end_matches('/').trim_end_matches(".git").to_lowercase();
-    let same = |own: &&mut SwiftPackage| match (&own.url, &wanted.url) {
-        (Some(own), Some(wanted)) => name(own) == name(wanted),
-        _ => own.path.is_some() && own.path == wanted.path,
-    };
-    let Some(own) = packages.iter_mut().find(same) else {
+    let Some(own) = packages.iter_mut().find(|own| own.is_same(&wanted)) else {
         packages.push(wanted);
         return Ok(());
     };
@@ -775,6 +831,15 @@ impl Config {
         {
             return Err(format!("uxide.toml: `web.base = \"{base}\"` must start and end with `/`, like `/app/`"));
         }
+        if let Some(key) = &self.web.push_key {
+            // A point on the curve P-256: 65 bytes, of which the first is a 4.
+            let is_plain = key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if !(is_plain && key.len() == 87 && key.starts_with('B')) {
+                return Err("uxide.toml: `web.push_key` is not a public key for Web Push (VAPID). It has 87 letters, \
+                            digits, `-` and `_`, and starts with a `B`. The private one belongs only on your server."
+                    .to_string());
+            }
+        }
         for package in &self.ios.packages {
             let name = package.url.as_deref().unwrap_or("a Swift package");
             let versions = [&package.version, &package.exact, &package.branch, &package.revision];
@@ -859,7 +924,7 @@ impl Project {
 
 #[cfg(test)]
 mod tests {
-    use super::Config;
+    use super::{Config, SwiftPackage, with_dependencies, with_packages};
 
     const SOURCE: &str = r##"
 [app]
@@ -899,6 +964,85 @@ id = "com.example.shop.beta"
 
         let beta = Config::read(SOURCE, Some("beta")).unwrap();
         assert_eq!((beta.ios_id(), beta.android_id()), ("com.example.shop", "com.example.shop.beta"));
+    }
+
+    #[test]
+    fn the_app_decides_the_version_of_a_library_that_a_module_needs_too() {
+        let package = |url: &str, exact: &str, product: &str| SwiftPackage {
+            url: Some(url.to_string()),
+            path: None,
+            version: None,
+            exact: Some(exact.to_string()),
+            branch: None,
+            revision: None,
+            products: vec![product.to_string()],
+        };
+        let own = [package("https://example.com/moves.git", "2.0.0", "MovesUI")];
+        let wanted =
+            [package("https://example.com/Moves", "1.0.0", "Moves"), package("https://example.com/b", "1.0.0", "B")];
+        let all = with_packages(&own, &wanted);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[0].exact.as_deref(), all[0].products.join(" ")), (Some("2.0.0"), "MovesUI Moves".to_string()));
+
+        let own = ["com.example:moves:2.0.0".to_string()];
+        let wanted = ["com.example:moves:1.0.0@aar".to_string(), "com.example:moves-core:1.0.0".to_string()];
+        assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
+    }
+
+    /// The names that serde offers when it meets one it does not know.
+    fn keys(header: &str) -> Vec<String> {
+        let source = format!("{header}\nno_such_key = 1");
+        let error = toml::from_str::<Config>(&source).unwrap_err().to_string();
+        let (_, known) = error.split_once(", expected ").unwrap_or_else(|| panic!("{header}: {error}"));
+        known.split('`').skip(1).step_by(2).map(str::to_string).collect()
+    }
+
+    #[test]
+    fn the_quick_reference_has_every_key() {
+        let quick = include_str!("../../../docs/src/reference/quick.md");
+        for header in [
+            "[app]",
+            "[[font]]",
+            "[splash]",
+            "[ios]",
+            "[ios.privacy]",
+            "[[ios.privacy.collected]]",
+            "[[ios.package]]",
+            "[[ios.xcframework]]",
+            "[android]",
+            "[android.signing]",
+            "[web]",
+            "[run]",
+        ] {
+            let (_, part) = quick.split_once(&format!("### {header}\n")).unwrap_or_else(|| panic!("no part {header}"));
+            let part = part.split("\n#").next().unwrap_or_default();
+            let rows = part.lines().filter(|line| line.starts_with("| `")).filter_map(|line| line.split(" | ").next());
+            let mut shown: Vec<_> = rows.flat_map(|names| names.split('`').skip(1).step_by(2)).collect();
+            let keys = keys(header);
+            let mut expected: Vec<_> = keys.iter().map(String::as_str).collect();
+            shown.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(shown, expected, "{header} in quick.md");
+        }
+        for section in keys("") {
+            assert!(
+                quick.contains(&format!("### [{section}")) || quick.contains(&format!("### [[{section}]]")),
+                "{section}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_error_that_comes_from_another_version_says_so() {
+        assert_eq!(super::with_versions("unknown field".into(), env!("CARGO_PKG_VERSION")), "unknown field");
+        assert!(super::with_versions("unknown field".into(), "9.1.0").contains("--version 9.1.0"));
+    }
+
+    #[test]
+    fn only_a_public_key_is_taken_for_messages() {
+        let with = |key: &str| Config::read(&format!("{SOURCE}\n[web]\npush_key = \"{key}\""), None);
+        assert!(with(&format!("B{}", "a-_9".repeat(22).split_at(86).0)).is_ok());
+        assert!(with(&"a".repeat(43)).unwrap_err().contains("belongs only on your server"));
     }
 
     #[test]

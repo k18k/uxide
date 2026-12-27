@@ -1,5 +1,7 @@
 # Layers and motion
 
+This page shows how to put elements on top of each other, and how to move them, fade them and let them come and go.
+
 ## Layers
 
 `Layers` puts its children on top of each other, the first at the bottom. All of them are as large as the largest. To place something in a corner, make the layer a `View` and use `align` and `justify`:
@@ -47,7 +49,7 @@ These properties change how an element looks without moving its neighbours. All 
 | `offset_x`, `offset_y` | Points to the right, and down |
 | `scale` | 1 is the natural size |
 | `rotate` | Degrees, clockwise |
-| `flip` | Degrees around the line from top to bottom, like a card. At 90 only the edge is seen: change the content there, and go back to 0 |
+| `flip` | Degrees around the line from top to bottom, like a card. At 90 only the edge is seen: change the content there, and go back to 0. Since 0.2. |
 
 With `animate`, a change of them or of the `background` takes that many milliseconds instead of happening at once:
 
@@ -72,11 +74,11 @@ fn Menu() -> impl IntoView {
 
 `appear` says how an element comes on screen: `Appear::Fade`, `Appear::Rise` or `Appear::Grow`. It takes 250 milliseconds, or the time in `animate`.
 
-`disappear` does the same for an element that an `if`, a `match` or a `for` takes away. Its space is free at once, and it can no longer be tapped.
+`disappear` does the same for an element that an `if`, a `match` or a `for` takes away. Its space is free at once, and it can no longer be tapped. Since 0.1.2.
 
 ## Again and again
 
-`spin` turns an element, and `pulse` lets it fade and come back, without an end. Both take the milliseconds of one round, and 0 stops them:
+`spin` turns an element, and `pulse` lets it fade and come back, without an end. Both take the milliseconds of one round, and 0 stops them. Since 0.2.
 
 ```rust
 use uxide::prelude::*;
@@ -99,7 +101,7 @@ The platform does this by itself. A timer that changes `rotate` would wake your 
 
 ## Frame by frame
 
-What no property describes can be calculated: `on_frame` runs before each new frame, for as long as its component is there. It gets the time when the frame began, in milliseconds.
+What no property describes can be calculated: `on_frame` runs before each new frame, for as long as its component is there. It gets the time when the frame began, in milliseconds. Since 0.2.
 
 ```rust
 use uxide::prelude::*;
@@ -122,7 +124,7 @@ fn Follower(target: Signal<f64>) -> impl IntoView {
 # app.advance(1_000);
 ```
 
-- Calculate with the time that has passed, as above: some screens show 60 frames in a second, others 120.
+- Calculate with the time that has passed, as the example does: some screens show 60 frames in a second, others 120.
 - Signals changed in it update each view once for the frame.
 - It stops while the app is in the background. Every frame costs battery, so put the component into an `if` that is there only while something moves.
 - In async code `next_frame().await` waits for one frame.
@@ -132,7 +134,7 @@ This runs in your code, so work that takes long makes it stutter. Where `animate
 
 ## Making room
 
-With `animate_layout` on a container its children glide to their new places, in that many milliseconds, when an `if` or a `for` in it changes:
+With `animate_layout` on a container its children glide to their new places, in that many milliseconds, when an `if` or a `for` in it changes. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -156,3 +158,7 @@ fn Tasks(tasks: Signal<Vec<String>>) -> impl IntoView {
 The rows need a [key](conditions.md#keys): without one, all of them are new. Only places are animated, not sizes, and the rows of a `List` are not.
 
 The platforms do the drawing, so a busy app does not make the motion stutter. It is left out for people who asked their system for less motion.
+
+## What is missing
+
+`animate` does not work for sizes: change a `width` or a `height` in `on_frame` instead. The way one screen replaces another is the platform's own and cannot be changed.

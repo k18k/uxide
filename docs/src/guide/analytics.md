@@ -1,5 +1,7 @@
 # Which screens are used
 
+This page shows how to tell an analytics service which screens people use. Since 0.2.
+
 `on_screen` tells about every screen that the user sees: the first one, a pushed one, another tab, a sheet, and the screen below when one of them has closed. Uxide sends nothing by itself and prefers no service. Hand the name to the one you use, with a [`Request`](data.md).
 
 This is all it takes for [PostHog](https://posthog.com/docs/api/capture), and others differ in the address and the names of the fields:

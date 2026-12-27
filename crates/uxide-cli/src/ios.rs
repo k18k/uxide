@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crate::icons;
 use crate::privacy::Reason;
-use crate::project::{Orientation, Platform, Project};
+use crate::project::{Orientation, Platform, Project, with_packages};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -116,7 +116,13 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
     }
+    let packaged = packaged(&folder);
     let mut entitlements = config.ios.entitlements.clone();
+    for (_, wanted) in modules::all().ios_entitlements.iter().filter(|(file, _)| packaged.contains(&file.as_str())) {
+        for (key, value) in wanted {
+            entitlements.entry(key.clone()).or_insert_with(|| value.clone());
+        }
+    }
     if !config.app.domains.is_empty() && config.ios.team.is_some() {
         // Apple checks this right when signing, so it needs a team.
         let domains: Vec<String> = config.app.domains.iter().map(|domain| format!("applinks:{domain}")).collect();
@@ -207,7 +213,16 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("release_settings", settings);
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
-    values.extend(xcode::parts(&config.ios, config.app.assets.is_some()));
+    let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
+    let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
+    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some()));
+    let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
+    let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
+    values.insert("ios_libraries", of_system);
+    let sources = modules::all().ios.iter().map(|(file, _)| file.as_str());
+    let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file)).collect();
+    values.insert("packaged_modules", that_wait.join(" "));
+    values.insert("linked_modules", packaged.join(" "));
     project.copy_assets(&folder.join("assets"))?;
     if let Ok(lock) = std::fs::read(project.dir.join(PACKAGE_LOCK)) {
         write_if_changed(&folder.join(XCODE_LOCK), &lock)?;
@@ -220,7 +235,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         // `build-rust.sh` decides during a build which of them are needed.
         let compiled = folder.join("App/Modules").join(name);
         if !compiled.is_file() {
-            write_if_changed(&compiled, contents.as_bytes())?;
+            // One that changes the project waits until the app is seen to call it.
+            let waits = that_wait.contains(&name.as_str());
+            write_if_changed(&compiled, if waits { NOT_USED } else { contents }.as_bytes())?;
         }
     }
     // Names from before 0.1.2; Xcode compiles everything in `App/`.
@@ -237,7 +254,21 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 /// the same reason.
 const PACKAGE_LOCK: &str = "Package.resolved";
 const PRIVACY: &str = "App/PrivacyInfo.xcprivacy";
+/// What `build-rust.sh` writes in the place of a module that stays out.
+const NOT_USED: &str = "// The app does not use it.\n";
 const XCODE_LOCK: &str = "App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved";
+
+/// Whether the last build has found that the app calls this module.
+fn is_used((name, contents): &modules::Source, folder: &Path) -> bool {
+    std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
+}
+
+/// The modules in the app that change the project: they are built on Swift
+/// packages of others, or need an entitlement.
+fn packaged(folder: &Path) -> Vec<&'static str> {
+    let used = modules::all().ios.iter().filter(|source| is_used(source, folder)).map(|(name, _)| name.as_str());
+    used.filter(|name| modules::all().changes_project(name)).collect()
+}
 
 /// Why these modules use parts of the system that Apple wants a reason for.
 fn reasons(used: &[&modules::Source]) -> Vec<&'static Reason> {
@@ -251,16 +282,24 @@ pub fn derived(project: &Project) -> PathBuf {
 
 /// Compiles the Rust code before Xcode does, with the same script: here cargo
 /// shows what it is doing, and an error is not lost between Xcode's messages.
-fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> bool {
-    succeeds(
+/// The compiled code then tells which Swift packages and entitlements belong into
+/// the project.
+fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
+    let before = packaged(folder);
+    let compiled = succeeds(
         Command::new("sh")
             .arg(folder.join("build-rust.sh"))
             .env("PLATFORM_NAME", platform)
             .env("RUST_PROFILE", profile)
             .env("SRCROOT", folder)
+            .env("UXIDE_ADDS_PACKAGES", "YES")
             .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
             .envs(project.build_env()),
-    )
+    );
+    if compiled && packaged(folder) != before {
+        generate(project)?;
+    }
+    Ok(compiled)
 }
 
 /// Builds the app with Xcode. Returns whether it worked.
@@ -318,7 +357,7 @@ fn without_noise(command: &mut Command) -> bool {
 pub fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
     ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(project)?;
-    let built = compile(project, &folder, "iphonesimulator", "debug")
+    let built = compile(project, &folder, "iphonesimulator", "debug")?
         && xcodebuild(
             project,
             &folder,
@@ -560,13 +599,10 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     ensure_target(DEVICE_TARGET)?;
     let folder = generate(&project)?;
     println!("Building for a device (release)…");
-    if !compile(&project, &folder, "iphoneos", "release") {
+    if !compile(&project, &folder, "iphoneos", "release")? {
         return Err("the build failed".to_string());
     }
-    let is_used = |(name, contents): &&modules::Source| {
-        std::fs::read(folder.join("App/Modules").join(name)).is_ok_and(|now| now == contents.as_bytes())
-    };
-    let used: Vec<_> = modules::all().ios.iter().filter(is_used).collect();
+    let used: Vec<_> = modules::all().ios.iter().filter(|source| is_used(source, &folder)).collect();
     let privacy = &project.config.ios.privacy;
     write_if_changed(&folder.join(PRIVACY), privacy.manifest(&reasons(&used)).as_bytes())?;
     // Without a team the app cannot be signed; it still builds, for checking.
@@ -676,7 +712,11 @@ pub fn submit(project: &Project) -> Result<(), String> {
 /// and anything the configuration does not cover.
 pub fn open() -> Result<(), String> {
     let project = Project::find()?;
+    ensure_target(SIMULATOR_TARGET)?;
     let folder = generate(&project)?;
+    // That shows which Swift packages belong into the project. With a mistake in
+    // the code it opens as well, and Xcode shows it too.
+    compile(&project, &folder, "iphonesimulator", "debug")?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").arg(folder.join("App.xcodeproj"))).map(|_| ())

@@ -1,3 +1,10 @@
 # What the files of this module need, by their names.
 [ios.info]
 "UxideScanner.swift" = ["NSCameraUsageDescription"]
+
+[android.permissions]
+"Scanner.kt" = ["android.permission.CAMERA"]
+
+[android.dependencies]
+# Apache-2.0. The guide says what an app has to mention: change it there too.
+"Codes.kt" = ["com.google.zxing:core:3.6.0"]

@@ -1,5 +1,7 @@
 # Get started
 
+This page installs Uxide, creates an app, runs it in a browser, a simulator or an emulator, and tests it.
+
 ## Install
 
 You need Rust 1.88 or newer, installed with [rustup](https://rustup.rs). Then install the `uxide` command:
@@ -14,9 +16,11 @@ What else you need depends on the platform:
 |---|---|
 | Web | Nothing but Rust. No Node, no bundler. |
 | iOS | A Mac with Xcode and an iOS simulator |
-| Android | Android Studio with the NDK (SDK Tools > NDK), and an emulator or a connected device |
+| Android | Android Studio with the NDK (SDK Tools > NDK), Java 17 or newer, and an emulator or a connected device. The Java in Android Studio is enough: set `JAVA_HOME` to it. |
 
-`uxide doctor` tells what is missing. Start with the web: it is the quickest to set up. Development happens on a Mac; other systems are untested beyond the unit tests.
+Start with the web: it is the quickest to set up. `uxide doctor` tells what is missing for the others. Since 0.1.2.
+
+Development happens on a Mac; other systems are untested beyond the unit tests.
 
 ## Create an app
 
@@ -37,7 +41,7 @@ There are no `ios/`, `android/` or `web/` projects to maintain. Uxide generates 
 
 ### A start with more screens
 
-`uxide new my-app --template tabs` begins with more than a counter:
+`uxide new my-app --template tabs` begins with more than a counter. Since 0.2.
 
 | Template | |
 |---|---|
@@ -108,7 +112,20 @@ fn App() -> impl IntoView {
 
 Tests need no simulator and no browser. Replace the test at the end of the file:
 
-```rust,ignore
+```rust
+# use uxide::prelude::*;
+# #[component]
+# fn App() -> impl IntoView {
+#     let name = signal(String::new());
+#     ux! {
+#         View {
+#             TextInput { value: name, placeholder: "Your name" }
+#             if name.with(String::is_empty) { Text { "Who are you?" } } else { Text { "Hello, {name}!" } }
+#         }
+#     }
+# }
+# #[uxide::main]
+# fn main() { uxide::launch(App); }
 #[uxide::tests]
 mod tests {
     use uxide::testing::Driver;

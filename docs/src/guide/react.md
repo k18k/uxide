@@ -1,6 +1,6 @@
 # Coming from React
 
-Much is familiar: components, properties, one-way data, a cache for the server. One thing is different, and it explains all the others:
+This page is for people who know React: what has another name in Uxide, and which habits break. Much is familiar: components, properties, one-way data, a cache for the server. One thing is different, and it explains all the others:
 
 > **A component runs once.** It does not run again when state changes. A signal knows which text, property or `if` reads it, and changes only that.
 
@@ -13,7 +13,7 @@ There is no virtual DOM, no list of dependencies, and nothing to memoize.
 | `const [n, setN] = useState(0)` | `let n = signal(0);` then `n.get()`, `n.set(1)`, `n.update(\|n\| *n += 1)` |
 | `useMemo(() => …, [a, b])` | `memo(move \|\| …)`, which finds out by itself what it depends on |
 | `useEffect(() => …, [a])` | `effect(move \|\| …)`, only for things outside the screen |
-| the function that an effect returns | `on_cleanup(…)` |
+| the function that an effect returns | `uxide::on_cleanup(…)` |
 | `useCallback`, `React.memo` | not needed |
 | `useRef` for a value | a plain variable, or `stored(…)` |
 | `useContext`, a provider | `use_context::<T>()`, `provide_context(value)` |

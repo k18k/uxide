@@ -1,5 +1,7 @@
 # Web pages and files in the app
 
+This page shows how to ship files with an app, and how to show a web page in it and talk with that page. Since 0.1.2.
+
 ## Files that ship with the app
 
 Name a folder in `uxide.toml`, and everything in it is part of the app: pictures, sounds, pages, data to start with. The icon and the fonts stay out, since they ship in a form of their own.
@@ -80,7 +82,7 @@ assert_eq!(app.web_navigate("https://example.com/done?code=42"), Some(false));
 | `page` | A handle from `web_page()`: `run(script)`, `post(text)`, `back()`, `reload()` |
 | `media: true` | The page may use the camera and the microphone, and play sounds by itself. The app needs the permissions too: `NSCameraUsageDescription` and `NSMicrophoneUsageDescription` under `[ios.info]`, `CAMERA` and `RECORD_AUDIO` under `[android]`. In a browser this also lets a page given as `html` or as an asset read the app's data, so use it only for pages you wrote. |
 
-Many providers of a sign-in refuse web views; open those in the browser with `open_url` and come back with a [link](navigation.md#links-on-phones).
+Many providers of a sign-in refuse web views; use [`sign_in`](sign-in.md) for those, which opens the browser of the system, or open any page there with `open_url` and come back with a [link](navigation.md#links-on-phones).
 
 ## Talking with a page
 

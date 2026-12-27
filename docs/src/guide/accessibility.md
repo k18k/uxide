@@ -1,6 +1,6 @@
 # Screen readers
 
-VoiceOver, TalkBack and the readers of browsers say what the elements hold. The native elements bring most of it; a few things only you can know:
+This page shows what to add so that people with a screen reader or large text can use your app. VoiceOver, TalkBack and the readers of browsers say what the elements hold. The native elements bring most of it; a few things only you can know:
 
 ```rust
 use uxide::prelude::*;
@@ -35,9 +35,10 @@ assert_eq!(app.labels(), ["Delete the entry", "Amount"]);
 assert_eq!(app.is_selected("Open"), Some(false));
 ```
 
-- `label` is what is said for an element. All visible elements take it. Give one to buttons that are only an icon, to text fields and to switches.
+- `label` is what is said for an element. All visible elements take it. Give one to buttons that are only an icon, to text fields and to switches. Since 0.1.1.
+- A `label` on a `View` or a `ScrollView` without `on_click` names the group, and what is in it is read by itself. On iOS nobody has listened to that with VoiceOver on a phone yet, and one tool did not see the texts inside ([#57](https://github.com/k18k/uxide/issues/57)). Leave the `label` out there if you need no name.
 - A container with `on_click` is one button that says the texts in it, unless it has a `label` or other controls inside.
-- `selected` tells that this is the chosen one of several. It does not change how the element looks.
+- `selected` tells that this is the chosen one of several. It does not change how the element looks. Since 0.1.1.
 - An `Image` has [`alt`](../reference/elements.md#image). An `Icon` without a `label` is not read.
 - In tests, `tap`, `type_text` and `submit` find elements by their `label` too, which shows whether it is there.
 
@@ -45,14 +46,14 @@ In a browser, a container with `on_click` can also be reached with the Tab key a
 
 ## Without a name
 
-The compiler warns about a tappable container that holds only an icon or a picture and has no `label`, and about a `TextInput` with neither a `label` nor a `placeholder`:
+The compiler warns about a tappable container that holds only an icon or a picture and has no `label`, and about a `TextInput` with neither a `label` nor a `placeholder`. Since 0.1.2.
 
 ```text
 warning: use of deprecated function `…::button_without_a_name`: this button has no name
          for people who use a screen reader: add `label: "…"`
 ```
 
-It cannot look into components. A test can:
+It cannot look into components. A test can. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -68,7 +69,7 @@ assert!(app.unnamed_controls().is_empty());
 
 ## Large text
 
-Texts are as large as people set them in the system, and change at once when the setting does. Try your screens with a large size:
+Texts are as large as people set them in the system, and change at once when the setting does. Since 0.1.2 also on iOS and in browsers. Try your screens with a large size:
 
 - Do not give a `height` to a container with text in it: it would cut the text off. Use `padding`.
 - Use `wrap: true` for a `Row` of chips or buttons.
@@ -77,4 +78,6 @@ Texts are as large as people set them in the system, and change at once when the
 
 In a browser the size is the browser's own text size. Tests change it with `app.set_text_scale(2.0)`.
 
-Not there yet: a full audit, and Safari on an iPhone, which has a setting of its own.
+## What is missing
+
+Nobody has checked the framework as a whole for accessibility yet. Safari on an iPhone has a text size of its own, which Uxide does not follow.

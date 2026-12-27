@@ -1,8 +1,10 @@
 # 2. A list that changes
 
-The user types what they need, and it appears below.
+This chapter adds a field and a button that put things on the list. So far the app has [one screen](1-first-screen.md), which says that the list is empty.
 
-```rust,ignore
+This is the whole file now ([2.rs](https://github.com/k18k/uxide/blob/main/examples/shopping/chapters/2.rs) in the repository):
+
+```rust,ignore (a file of examples/shopping, where it is tested)
 {{#include ../../../examples/shopping/chapters/2.rs}}
 ```
 

@@ -64,6 +64,8 @@ mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
 pub mod module;
+#[cfg(test)]
+mod pages;
 mod platform;
 mod prop;
 mod query;
@@ -113,6 +115,8 @@ pub mod jobs;
 pub mod keys;
 #[path = "../../../modules/location/mod.rs"]
 pub mod location;
+#[path = "../../../modules/lottie/mod.rs"]
+pub mod lottie;
 #[path = "../../../modules/media/mod.rs"]
 pub mod media;
 #[path = "../../../modules/menus/mod.rs"]
@@ -157,7 +161,7 @@ pub use context::{Context, provide_context, try_use_context, use_context};
 pub use controls::{Checkbox, ProgressBar, RadioGroup, Segments, Select, Slider};
 pub use covers::cover;
 pub use crashes::{CrashReport, on_crash_report};
-pub use database::{Database, Rows, Sql};
+pub use database::{Database, EncryptedDatabase, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use endpoint::{Refusal, Service, query_endpoint, query_endpoint_with};
 pub use exports::{save_file, share_file};
@@ -174,6 +178,7 @@ pub use keys::{Key, on_key, shortcut};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
+pub use lottie::Lottie;
 pub use media::{Player, PlayerState, Video, play_sound, player};
 pub use menus::MenuItem;
 pub use module::{ElementRef, Events, element_ref};
@@ -241,14 +246,14 @@ pub mod prelude {
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children, Color,
         ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill, Form,
         Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layers, List, Load,
-        MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState,
-        Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey,
-        Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size, Slider,
-        Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView, Weight,
-        Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset, background,
-        background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
-        element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go,
-        haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
+        Lottie, MenuItem, Mode, Native, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player,
+        PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response,
+        ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators, Service, Shape, Sheet, Signal, Size,
+        Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Video, View, WebPage, WebView,
+        Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset,
+        background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir, dismiss,
+        effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format,
+        go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while,
         keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo, mutation, native_module,
         next_frame, on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector,
         open_store, open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root,
@@ -261,7 +266,8 @@ pub mod prelude {
 }
 
 /// The examples in the documentation and in the skill for coding agents run as
-/// doctests, so they cannot fall behind the code.
+/// doctests, so they cannot fall behind the code. A block that cannot run says
+/// why in its first line: `rust,ignore (needs the crate tokio)`.
 #[cfg(doctest)]
 mod documentation {
     macro_rules! pages {
@@ -273,6 +279,12 @@ mod documentation {
         Skill: "skills/uxide/SKILL.md",
         Introduction: "docs/src/index.md",
         Start: "docs/src/start.md",
+        FirstScreen: "docs/src/tutorial/1-first-screen.md",
+        ChangingList: "docs/src/tutorial/2-list.md",
+        TickOff: "docs/src/tutorial/3-tick-off.md",
+        KeptList: "docs/src/tutorial/4-storage.md",
+        SecondScreen: "docs/src/tutorial/5-second-screen.md",
+        Look: "docs/src/tutorial/6-look.md",
         Components: "docs/src/guide/components.md",
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
@@ -287,14 +299,17 @@ mod documentation {
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
+        Server: "docs/src/guide/server.md",
         Async: "docs/src/guide/async.md",
         Network: "docs/src/guide/network.md",
         Theme: "docs/src/guide/theme.md",
         Device: "docs/src/guide/device.md",
         Files: "docs/src/guide/files.md",
+        Push: "docs/src/guide/push.md",
         Permissions: "docs/src/guide/permissions.md",
         Location: "docs/src/guide/location.md",
         Splash: "docs/src/guide/splash.md",
+        Variants: "docs/src/guide/variants.md",
         Analytics: "docs/src/guide/analytics.md",
         SignIn: "docs/src/guide/sign-in.md",
         Media: "docs/src/guide/media.md",
@@ -303,12 +318,15 @@ mod documentation {
         Dates: "docs/src/guide/dates.md",
         Languages: "docs/src/guide/languages.md",
         React: "docs/src/guide/react.md",
+        Differences: "docs/src/guide/differences.md",
         Expo: "docs/src/guide/expo.md",
         Database: "docs/src/guide/database.md",
         Accessibility: "docs/src/guide/accessibility.md",
         Native: "docs/src/guide/native.md",
         Modules: "docs/src/guide/modules.md",
         Testing: "docs/src/guide/testing.md",
+        Commands: "docs/src/reference/commands.md",
+        Architecture: "docs/src/contributing/architecture.md",
     }
 }
 
@@ -1715,6 +1733,42 @@ mod tests {
         assert_eq!(app.texts(), ["away"]);
         app.set_active(true);
         assert_eq!(app.texts(), ["here"]);
+    }
+
+    #[test]
+    fn changing_a_signal_while_it_is_read_says_what_is_wrong_and_where() {
+        let count = signal(1);
+        let said = |run: &dyn Fn()| {
+            let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_err();
+            panic.downcast::<&str>().unwrap().to_string()
+        };
+        assert!(said(&|| count.with(|_| count.set(2))).starts_with("a signal was changed inside of `with`"));
+        assert!(said(&|| count.update(|n| *n += count.get())).starts_with("a signal was read inside of `update`"));
+        count.set(3);
+        assert_eq!(count.get(), 3, "it works again after that");
+
+        let on_another = |run: fn(Signal<i32>)| {
+            let panic = std::thread::spawn(move || {
+                let _own = signal(7);
+                run(count)
+            });
+            let panic = panic.join().unwrap_err();
+            panic.downcast::<&str>().unwrap().starts_with("a signal was used on another thread")
+        };
+        assert!(on_another(|count| count.set(4)) && on_another(|count| assert_eq!(count.get(), 3)));
+        assert_eq!(count.get(), 3);
+    }
+
+    #[test]
+    fn a_constant_can_be_shown_in_a_text() {
+        const MOST: u32 = 5;
+        static UNIT: &str = "kg";
+        let count = signal(2);
+        let app = Headless::mount(move || {
+            ux! { View { Text { "{count} of {MOST} {UNIT}" } } }
+        });
+        count.set(3);
+        assert_eq!(app.texts(), ["3 of 5 kg"]);
     }
 
     #[test]
@@ -3206,5 +3260,33 @@ mod tests {
         first.click("Add");
         assert_eq!(first.texts()[1], "Count: 1");
         assert_eq!(second.texts()[1], "Count: 0");
+    }
+
+    #[test]
+    fn every_page_with_rust_is_tested_and_a_block_that_does_not_run_says_why() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut folders = vec![root.join("docs/src")];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|kind| kind != "md") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                let page = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                let blocks = || text.lines().map(str::trim_start).filter(|line| line.starts_with("```rust"));
+                assert!(
+                    blocks().next().is_none() || include_str!("lib.rs").contains(&format!("\"{page}\",")),
+                    "add {page} to `pages!` in lib.rs"
+                );
+                for block in blocks().filter(|line| line.contains("ignore") || line.contains("no_run")) {
+                    assert!(block.contains(" ("), "{page}: say why, as in `rust,ignore (needs a server)`: {block}");
+                }
+            }
+        }
     }
 }

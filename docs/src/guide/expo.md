@@ -1,6 +1,6 @@
 # Moving an Expo app
 
-This page has the order that worked when real apps were moved, and says when to stay. For a coding agent there is a skill with the same steps:
+This page shows how to move an Expo app to Uxide, in the order that worked for real apps, and says when to stay with Expo. For a coding agent there is a skill with the same steps:
 
 ```bash
 npx skills add k18k/uxide --skill uxide-from-expo
@@ -10,8 +10,8 @@ npx skills add k18k/uxide --skill uxide-from-expo
 
 Uxide is young. Stay with Expo if one of these is true:
 
-- The app needs **push messages** from a server, in-app purchases, maps or ads, and you do not want to write the native part. There is [a way to do it](modules.md), but no finished package.
-- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and no way to send new code.
+- The app needs **in-app purchases**, maps or ads, and you do not want to write the native part. There is [a way to do it](modules.md), but no finished package.
+- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and no way to send new code yet; it is [planned](https://github.com/k18k/uxide/issues/117).
 - Your users have phones older than iOS 18 or Android 8, or you count on many years of others using the same framework.
 - Nobody in the team wants to write Rust.
 - The app works, and nothing is wrong with it. A rewrite costs weeks and gives the user the same app.
@@ -136,17 +136,20 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-contacts` | [`uxide::contacts`](location.md#somebody-from-the-contacts), to choose one |
 | `expo-keep-awake`, `expo-screen-orientation`, `expo-store-review` | `keep_screen_on`, `lock_orientation`, `ask_for_review` (iOS) |
 | `expo-haptics`, `expo-clipboard`, `expo-linking` | `haptic`, `copy_to_clipboard`, `open_url` |
-| `expo-notifications` on the device | `Notifications` |
+| `expo-notifications` | `Notifications`, also for [messages from a server](push.md), with the tokens of Apple and Google instead of those of Expo |
 | `@expo/ui`, `@react-native-community/slider`, `@react-native-picker/picker` | `Slider`, `Select`, `Segments`, `Checkbox`; see [Forms](controls.md) |
 | `zeego`, `react-native-ios-context-menu` | `menu`, `context_menu` |
 | `react-native-webview` | `WebView` |
 | `react-native-key-command` | `shortcut`, `on_key` |
 | `react-native-svg`, a chart | `Canvas`, `Icon` |
 | `expo-video`, `expo-audio` | [`Video`, `player`, `play_sound`, `record_audio`](media.md) |
-| scanning in `expo-camera` | [`Scanner`](media.md#scanning-codes), not on Android |
+| `lottie-react-native` | [`Lottie`](media.md#lottie-animations) |
+| scanning in `expo-camera` | [`Scanner`](media.md#scanning-codes) |
 | `expo-localization` | `language()`, `format` |
 | `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
-| push messages, purchases, maps, background tasks | nothing yet |
+| purchases, maps, background tasks | nothing yet |
+
+Since 0.3: `Lottie`, and messages from a server.
 
 Go through your `package.json` before you begin. Write down what has no counterpart, and what it takes: usually a [native module](modules.md) of a hundred lines. Better to know that on the first day.
 

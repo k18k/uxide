@@ -1,0 +1,20 @@
+[package]
+name = "uxpdf-macros"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage = "https://k18k.github.io/uxide/uxpdf/"
+description = "The `uxpdf!`, `#[pdf]` and `#[component]` macros of uxpdf."
+readme = "README.md"
+categories = ["text-processing"]
+keywords = ["pdf", "macro"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1"
+quote = "1"
+syn = { version = "3", features = ["full"] }

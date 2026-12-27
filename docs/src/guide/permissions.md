@@ -1,5 +1,7 @@
 # Permissions, Face ID and fingerprints
 
+This page shows how to ask the user for a permission, and how to open something only for their face or finger. Since 0.1.2.
+
 ## Asking
 
 `pick_photo`, `pick_file`, `take_photo` and `Notifications` ask by themselves when they need to. For native code of your own, or a `WebView` that makes calls, ask with `Permission`:
@@ -46,7 +48,7 @@ The system asks the user once. Later `ask` answers at once with what they said, 
 | `Contacts`, not in browsers | `NSContactsUsageDescription` |
 | `Photos`, all of them | `NSPhotoLibraryUsageDescription` |
 | `Notifications` | none |
-| `Tracking`, only for [advertising across apps](analytics.md#app-tracking-transparency) | `NSUserTrackingUsageDescription` |
+| `Tracking`, only for [advertising across apps](analytics.md#app-tracking-transparency) | `NSUserTrackingUsageDescription`. Since 0.2. |
 
 Android's manifest gets the entries for the permissions your code asks for, and no others. `uxide build ios` says which texts are missing.
 

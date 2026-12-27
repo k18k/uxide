@@ -1,6 +1,6 @@
 # Conditions and lists
 
-`if`, `if let`, `match` and `for` work inside `ux!`. When a signal they read changes, only their own children are replaced.
+This page shows how to show something only sometimes, and how to show lists of any length. `if`, `if let`, `match` and `for` work inside `ux!`. When a signal they read changes, only their own children are replaced.
 
 ```rust
 use uxide::prelude::*;
@@ -35,7 +35,7 @@ assert_eq!(app.texts(), ["All done"]);
 - A `for` creates all its rows again when the list changes, unless its rows have a [key](#keys).
 - A `Signal<bool>` is a condition by itself: `if open { … }`. A case with one element needs no braces: `1 => Text { "one" },`.
 
-These blocks can run many times, and each is a closure of its own. If the compiler says that a value was moved out, `clone()` it inside the block. When two blocks or handlers need the same value, make it `Copy` with `stored`, as signals are:
+These blocks can run many times, and each is a closure of its own. If the compiler says that a value was moved out, `clone()` it inside the block. When two blocks or handlers need the same value, make it `Copy` with `stored`, as signals are. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -123,7 +123,7 @@ A list scrolls by itself and takes the height its parent has left, so do not put
 
 ### Side by side
 
-With `columns` the items stand beside each other, as photos, products and notes often do. `count`, `row` and `on_select` still speak of single items:
+With `columns` the items stand beside each other, as photos, products and notes often do. `count`, `row` and `on_select` still speak of single items. Since 0.2.
 
 ```rust
 use uxide::prelude::*;

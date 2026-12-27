@@ -1,6 +1,8 @@
 # Elements
 
-"Reactive" means that the property also accepts a closure, `name: move || value`, and then follows the signals it reads.
+This page lists every element with all its properties. How they work together is in [Elements and layout](../guide/elements.md).
+
+"Reactive" means that the property also accepts a closure, `name: move || value`, and then follows the signals it reads. A signal alone and a closure in a variable work too. Since 0.1.2.
 
 ## Every visible element
 
@@ -23,6 +25,10 @@ All elements except `Tabs`, `Tab` and `Stack` take these:
 | `label` | What [a screen reader](../guide/accessibility.md) says for the element | yes |
 | `selected` | `bool`; tells a screen reader that this is the chosen one | yes |
 
+- Since 0.1.1: `label`, `selected`.
+- Since 0.1.2: `min_width`, `max_width`, `element_ref`, `disappear`.
+- Since 0.2: `flip`, `menu`, `context_menu`, `spin`, `pulse`, and a `width` or `height` that is reactive.
+
 ## View, Row, ScrollView, Layers
 
 A column, a row, a column that scrolls, and children [on top of each other](../guide/motion.md#layers). `gap`, `align` and `justify` mean nothing for `Layers`.
@@ -44,9 +50,15 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `border` | Width of the line, in points | |
 | `border_color` | `Color`; the separator color by default | yes |
 | `on_click` | Handler; makes the whole container tappable | |
-| `on_long_press`, `on_drag` | Handlers for [gestures](../guide/gestures.md) | |
+| `disabled` | `bool`; `on_click` and the gestures do nothing, and the container is dimmed | yes |
+| `on_long_press`, `on_drag`, `on_pinch` | Handlers for [gestures](../guide/gestures.md) | |
 | `scroll`, `stick_to_end` | For a `ScrollView`: [scrolling from code](../guide/scrolling.md) | |
 | `on_refresh`, `refreshing` | For a `ScrollView`: [pulling down](../guide/gestures.md) loads again | `refreshing` |
+
+- Since 0.1.1: the `padding` of single sides.
+- Since 0.1.2: `animate_layout`, `wrap`, gradients, `corner_radius_top` and `corner_radius_bottom`, `shadow`, the `border` of single sides, `disabled`, the gestures, `scroll`, `stick_to_end`, `on_refresh`.
+
+There are no margins and no absolute positions. A `ScrollView` scrolls up and down only.
 
 ## Text
 
@@ -61,6 +73,9 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `align` | `Align` | |
 | `max_lines` | The most lines to show; 0 means no limit | |
 | `max_scale` | How many times larger the text may get with the size people set in the system | |
+| `selectable` | `true`: people can [select and copy](../guide/elements.md#text-to-copy) the text | |
+
+Since 0.1.2: `max_scale`, `selectable`. A `Text` has one look: for a bold word in a sentence there is nothing yet.
 
 ## Button
 
@@ -88,6 +103,10 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 | `bare` | No line, frame, background or space around the text, for a [look of your own](../guide/elements.md#a-field-with-your-own-look) |
 | `on_submit` | Handler for the return key |
 
+- Since 0.1.1: `font_size`.
+- Since 0.1.2: `focus`, `on_focus`, `on_blur`, `return_key`.
+- Since 0.2: `bare`, `weight`.
+
 ## Switch
 
 | Property | Value |
@@ -96,7 +115,7 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 
 ## Slider, Select, Segments, RadioGroup, Checkbox, ProgressBar
 
-[Forms, choices and menus](../guide/controls.md) shows them.
+[Forms, choices and menus](../guide/controls.md) shows them. Since 0.2.
 
 | Element | Properties |
 |---|---|
@@ -120,6 +139,8 @@ A column, a row, a column that scrolls, and children [on top of each other](../g
 
 Give it a `width` and a `height`. When a picture needs a header, such as `Authorization`, build it with methods: `Image::new().source(url).header("Authorization", token)`.
 
+Since 0.1.2: `placeholder`, and a `source` that follows a signal.
+
 ## Icon
 
 | Property | Value | Reactive |
@@ -133,12 +154,52 @@ Built in: `HOME`, `USER`, `USERS`, `SETTINGS`, `SEARCH`, `PLUS`, `MINUS`, `CHECK
 
 ## Canvas
 
-[Charts and drawings](../guide/canvas.md), 200 points high unless `height` or `grow` is set.
+[Charts and drawings](../guide/canvas.md), 200 points high unless `height` or `grow` is set. Since 0.1.2.
 
 | Property | Value |
 |---|---|
 | `shapes` | `\|size: Size\| vec![…]`: what to draw; runs again when the size or a signal in it changes |
 | `on_hold` | `\|place: Option<Point>\| …`: a finger rests on the canvas, moves over it, or leaves |
+
+## Video
+
+[Films](../guide/media.md#show-a-film). Give it a `height` or `grow`. Since 0.2.
+
+| Property | Value |
+|---|---|
+| `source` | The address of a film |
+| `player` | A [player](../guide/media.md#a-player) of your own, instead of a `source` |
+| `controls`, `autoplay`, `muted`, `repeat`, `cover` | `bool` |
+
+## Lottie
+
+[Animations from a designer](../guide/media.md#lottie-animations). Since 0.3.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `source` | The address of a Lottie file, in JSON or as `.lottie` | yes |
+| `playing`, `speed` | `true` and 1 without them | yes |
+| `progress` | 0 to 1; goes there whenever it changes | yes |
+| `repeat`, `cover` | `bool` | |
+| `still`, `ignore_reduced_motion` | What people see who want [less motion](../guide/media.md#less-motion); play anyway | |
+| `on_end`, `on_error` | Handlers; the second gets the reason | |
+
+Give it a `height`.
+
+## WebView
+
+[A web page](../guide/web-view.md#a-page-in-the-app) in the app. Give it a `height` or `grow`. Since 0.1.2.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `source`, `html` | The address of a page, or the page itself | yes |
+| `page` | A handle from `web_page()` | |
+| `media` | `bool`: the page may use the camera and the microphone | |
+| `on_load`, `on_error`, `on_message`, `on_navigate` | Handlers | |
+
+## Native
+
+[An element of your own](../guide/native.md), made with `Native::new(…)`.
 
 ## Spinner
 
@@ -155,8 +216,12 @@ Shows that something is going on. It has no properties of its own.
 | `separators` | `false` for no lines between rows; `Separators::Inset(68)` starts them after a picture | |
 | `row_padding` | Points around the content of a row; 12 above and below and 16 at the sides by default. With `0` the background of a row reaches both edges | |
 | `on_swipe` | `("Delete", \|index\| …)`: [a row is swiped away](../guide/gestures.md) | |
+| `on_move` | `\|from, to\| …`: [a row is taken to another place](../guide/gestures.md#putting-a-list-in-another-order) | |
 | `scroll`, `stick_to_end` | [Scrolling from code](../guide/scrolling.md) | |
 | `on_refresh`, `refreshing` | [Pulling down](../guide/gestures.md) loads again | `refreshing` |
+
+- Since 0.1.2: `separators`, `row_padding`, `on_swipe`, `on_move`, `scroll`, `stick_to_end`, `on_refresh`.
+- Since 0.2: `columns`, `gap`. `on_swipe` and `on_move` do not work with `columns`.
 
 See [Long lists](../guide/conditions.md#long-lists).
 
@@ -181,3 +246,5 @@ See [Long lists](../guide/conditions.md#long-lists).
 | `title` | The title of the first screen; can follow signals. A pushed screen uses [`set_title`](../guide/navigation.md#the-title-bar) and `header_action` |
 | `action` | `(icons::PLUS, "New order", \|\| …)`: a button in the title bar. May be given several times |
 | `hide_header` | Hides the title bar |
+
+Since 0.1.2: `action`, `set_title`, `header_action`, and a `title` that follows signals.

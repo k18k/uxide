@@ -1,6 +1,6 @@
 # uxide.toml
 
-It sits next to `Cargo.toml`. Only `[app]` with `name` and `id` is required. A misspelled key is an error, not silently ignored.
+This page lists every key of `uxide.toml`, the file with the name, the id, the icon and the settings of an app. It sits next to `Cargo.toml`. Only `[app]` with `name` and `id` is required. A misspelled key is an error, not silently ignored.
 
 ```toml
 [app]
@@ -39,6 +39,7 @@ min_sdk = 26
 permissions = ["android.permission.CAMERA"]
 dependencies = ["androidx.camera:camera-core:1.4.0"]
 internet = true
+google_services = "google-services.json" # for messages from a server
 manifest = '<meta-data android:name="com.example.key" android:value="…" />'
 
 [web]
@@ -47,6 +48,7 @@ theme_color = "#ffffff"
 lang = "en"
 base = "/"
 max_width = 640
+push_key = "BEl62iUYg…"        # for messages from a server
 head = '<meta name="description" content="…">'
 ```
 
@@ -66,6 +68,8 @@ head = '<meta name="description" content="…">'
 | `assets` | none | A folder whose files [ship with the app](../guide/web-view.md#files-that-ship-with-the-app) |
 | `orientation` | `"any"` | `"portrait"` or `"landscape"` for phones. Tablets turn freely. |
 
+Since 0.1.1: `orientation`. Since 0.1.2: `languages`, `assets`.
+
 ## [[font]]
 
 | Key | Default | |
@@ -76,7 +80,7 @@ head = '<meta name="description" content="…">'
 
 ## [splash]
 
-What is seen [until the first screen is there](../guide/splash.md), on every platform.
+What is seen [until the first screen is there](../guide/splash.md), on every platform. Since 0.2.
 
 | Key | Default | |
 |---|---|---|
@@ -98,9 +102,11 @@ What is seen [until the first screen is there](../guide/splash.md), on every pla
 | `frameworks` | none | Frameworks of the system to link, like `["CallKit"]` |
 | `[ios.privacy]` | | [What Apple wants to know](../guide/ship.md#what-apple-wants-to-know): `reasons` by the part of the system, `[[ios.privacy.collected]]`, and `tracking` with `tracking_domains`. Uxide adds its own reasons. |
 
+Since 0.1.2: `id`, `[ios.entitlements]`, `frameworks`. Since 0.2: `[ios.privacy]`.
+
 ### [[ios.package]]
 
-A Swift package. Xcode is not needed for it.
+A Swift package. Xcode does not have to be opened for it. Since 0.1.2.
 
 ```toml
 [[ios.package]]
@@ -111,7 +117,7 @@ products = ["Collections"]
 
 | Key | |
 |---|---|
-| `url` | The repository, with one of the next four |
+| `url` | The repository, with one of `version`, `exact`, `branch` or `revision` |
 | `version` | This version or a later compatible one |
 | `exact`, `branch`, `revision` | Exactly this version, a branch, or a commit |
 | `path` | A package in your project, instead of `url` |
@@ -120,6 +126,8 @@ products = ["Collections"]
 The versions a build has used are in `Package.resolved` next to your `Cargo.lock`. Commit it for the same reason.
 
 ### [[ios.xcframework]]
+
+A compiled framework in your project. Since 0.1.2.
 
 | Key | Default | |
 |---|---|---|
@@ -136,7 +144,10 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `dependencies` | none | Extra Gradle dependencies |
 | `internet` | `true` | `false` leaves out the permission for the network, so an app that works offline can prove it |
 | `[android.signing]` | | `keystore`, a file, and `alias`: the key for [releases](../guide/ship.md#android). The passwords come from the environment. |
+| `google_services` | none | The `google-services.json` of your Firebase project, for [messages from a server](../guide/push.md#android) |
 | `manifest` | none | XML for `<application>` in the manifest, such as a `<provider>` or a `<service>` |
+
+Since 0.1.1: `internet`, `manifest`. Since 0.1.2: `id`, `[android.signing]`. Since 0.3: `google_services`.
 
 ## [web]
 
@@ -147,20 +158,23 @@ The versions a build has used are in `Package.resolved` next to your `Cargo.lock
 | `lang` | the first of `languages`, or `en` | The page's language |
 | `base` | `"/"` | The folder the site is served from, such as `"/app/"` |
 | `max_width` | no limit | The widest the app gets, in pixels; it is centered in a wider window |
+| `push_key` | none | The public key (VAPID) of the server that sends [messages](../guide/push.md#web) |
 | `head` | | Extra HTML for `<head>` |
 | `splash` | | A file with HTML to show [while the app loads](../guide/splash.md#on-the-web), instead of the picture from `[splash]` |
 
+Since 0.2: `splash`. Since 0.3: `push_key`.
+
 ## [values]
 
-Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/variants.md#values-for-the-code) builds into the app. No secrets: everybody who has the app can read them.
+Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/variants.md#values-for-the-code) builds into the app. No secrets: everybody who has the app can read them. Since 0.2.
 
 ## [variant.…]
 
-[Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is.
+[Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is. Since 0.2.
 
 ## [run]
 
-For `uxide run` only. Nothing of it is in the app you ship.
+For `uxide run` only. Nothing of it is in the app you ship. Since 0.1.2.
 
 ```toml
 [run.env]

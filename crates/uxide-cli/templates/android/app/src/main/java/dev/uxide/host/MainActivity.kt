@@ -27,7 +27,7 @@ class MainActivity : Activity() {
         takeEnvironment()
         Bridge.start(this)
         // A recreated activity still has the link it was first opened with.
-        if (savedInstanceState == null) Bridge.link(intent?.dataString)
+        if (savedInstanceState == null) Bridge.link(linkOf(intent))
     }
 
     private val isDebuggable get() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -63,8 +63,11 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         val code = intent.getStringExtra("uxide.hot")
         if (code != null && isDebuggable) return Bridge.reload(this, File(filesDir, code).path)
-        Bridge.link(intent.dataString)
+        Bridge.link(linkOf(intent))
     }
+
+    /** Services that show notifications for the app hand its values over beside the address. */
+    private fun linkOf(intent: Intent?): String? = intent?.dataString ?: intent?.getStringExtra("link")
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

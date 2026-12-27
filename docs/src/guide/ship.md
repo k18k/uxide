@@ -1,5 +1,7 @@
 # Shipping
 
+This page shows how to build an app for release, sign it, and upload it to the App Store, Google Play or a web host.
+
 Before the first release, set `name`, `id`, `version` and `icon` in [`uxide.toml`](../reference/config.md). The `id` cannot change once the app is in a store. Raise `build` with every upload.
 
 ## Web
@@ -17,6 +19,8 @@ uxide build ios --archive    # signed for the App Store
 uxide submit ios             # uploads it to TestFlight
 ```
 
+Since 0.1.2: `--archive`, `--bundle` and `uxide submit`.
+
 Set `team` under `[ios]` to the id of your team in the [Apple Developer Program](https://developer.apple.com/programs/), and create the app in App Store Connect once. Xcode signs with the account that is signed in there. Without one, as in a [CI](ci.md), it uses a key of the App Store Connect API:
 
 | Variable | |
@@ -28,7 +32,7 @@ Set `team` under `[ios]` to the id of your team in the [Apple Developer Program]
 
 ### What Apple wants to know
 
-An app in the App Store has a *privacy manifest*, `PrivacyInfo.xcprivacy`. It names the parts of the system that could tell devices apart, and why the app uses them. Uxide writes it for you: with what it uses itself, such as the storage and the clock, and with what the modules use that your app calls.
+An app in the App Store has a *privacy manifest*, `PrivacyInfo.xcprivacy`. It names the parts of the system that could tell devices apart, and why the app uses them. Uxide writes it for you: with what it uses itself, such as the storage and the clock, and with what the modules use that your app calls. Since 0.2.
 
 A release build also looks into the finished app. If your own Swift code or a crate uses something on Apple's list, it says so, and you add [Apple's code for the reason](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype):
 
@@ -67,13 +71,13 @@ uxide submit android            # to the internal track; --track production
 
 `uxide build android` alone makes an APK for three processor types, signed if there is a key. The first bundle of a new app has to be uploaded by hand in the Play Console.
 
-Newer phones have memory pages of 16 KB instead of 4, and from February 2027 [Google Play refuses](https://developer.android.com/guide/practices/page-sizes) updates that do not work there. Uxide links your code for both, with every NDK it works with. A build also looks at the libraries that come with your Gradle dependencies and names those that are too old.
+Newer phones have memory pages of 16 KB instead of 4, and from February 2027 [Google Play refuses](https://developer.android.com/guide/practices/page-sizes) updates that do not work there. Uxide links your code for both, with every NDK it works with. A build also looks at the libraries that come with your Gradle dependencies and names those that are too old. Since 0.2.
 
 Every upload needs a higher `build`. `uxide submit` says so before it uploads anything.
 
 ## Only what the app uses
 
-The camera, notifications, the database and the other [modules of Uxide](device.md) go into an app only if its code calls them. The rest stays out, with its permissions and system libraries, and needs no setting. A build says what it left out:
+The camera, notifications, the database and the other [modules of Uxide](device.md) go into an app only if its code calls them. The rest stays out, with its permissions and system libraries, and needs no setting. Since 0.1.2. A build says what it left out:
 
 ```text
 Not used by the app, so not in it: camera, database, dates, exports, files, notifications, photos, secrets, sockets, transfers
@@ -86,5 +90,5 @@ Your own files in `ios/`, `android/` and `web/`, and those of a crate you add, a
 ## Good to know
 
 - The generated projects are written again on every run. Keep lasting changes in `uxide.toml`, not in Xcode or Android Studio.
-- Uploading has not been tried with the real stores yet, for lack of accounts. If you do it, [tell us how it went](https://github.com/k18k/uxide/issues).
+- Uploading has not been tried with the real stores yet, for lack of accounts ([#40](https://github.com/k18k/uxide/issues/40)). If you do it, tell us there how it went.
 - After the release: [a bug is live, what now?](after-release.md)

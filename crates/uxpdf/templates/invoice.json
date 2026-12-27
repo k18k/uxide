@@ -1,0 +1,59 @@
+{
+  "number": "2026/12/017",
+  "issued": "27 December 2026",
+  "due": "10 January 2027",
+  "currency": "EUR",
+  "tax": 23.5,
+  "theme": {
+    "accent": "#0B7285",
+    "table": "stripes"
+  },
+  "seller": {
+    "name": "Northwind Studio",
+    "address": [
+      "12 Harbour Street",
+      "Gdańsk 80-001, Poland"
+    ],
+    "tax_number": "PL 123-456-78-90",
+    "account": "PL61 1090 1014 0000 0712 1981 2874"
+  },
+  "buyer": {
+    "name": "Blue Kettle Café GmbH",
+    "address": [
+      "Marktstraße 5",
+      "10115 Berlin, Germany"
+    ],
+    "tax_number": "DE 811 907 980"
+  },
+  "items": [
+    {
+      "name": "Design of the menu",
+      "details": "Three sizes, print-ready",
+      "quantity": 1,
+      "price": 1200
+    },
+    {
+      "name": "Photos of the dishes",
+      "details": "Half a day in the café",
+      "quantity": 12,
+      "price": 45.5
+    },
+    {
+      "name": "Website",
+      "details": "Five pages with a form for bookings",
+      "quantity": 1,
+      "price": 2850
+    },
+    {
+      "name": "Changes after the first version",
+      "quantity": 6.5,
+      "price": 80
+    },
+    {
+      "name": "Hosting for a year",
+      "quantity": 12,
+      "price": 9.9
+    }
+  ],
+  "note": "Thank you for working with us."
+}

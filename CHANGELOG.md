@@ -2,11 +2,33 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.3.0 (2026-12-27)
+
+To change in your app (`uxide upgrade` takes the new version):
+
+- `Lottie` is an element now. A component of your own with this name needs another one.
+- An attribute on a property of a component, such as `#[prop(optional)]`, is an error. It had no effect.
 
 New:
 
-- The project has a [logo](assets/logo/README.md). An app that names no icon gets a plain gray one instead of a `U`.
+- The project has a [logo](https://github.com/k18k/uxide/tree/main/assets/logo). An app that names no icon gets a plain gray one instead of a `U`.
+- `Database::encrypted("records.db")` is a database that nobody can read from a copy of the app's files: SQLCipher encrypts it, with a key that the Keychain or the Keystore keeps. `encrypt_from` moves a plain database into it. Only an app that calls it contains SQLCipher.
+- `Scanner` reads codes on Android too, with the library ZXing, whose license your app has to [mention](https://k18k.github.io/uxide/guide/media.html#scanning-codes). An `.or(…)` you wrote for Android still compiles. `Scanner::scan_only` looks for some kinds of codes only.
+- Android: `Permission::access` answers `Denied` also after the user has refused a module that asks by itself, such as `Scanner`. An app that uses the camera stays visible in Google Play for devices without one.
+- `Lottie` plays the animations that designers hand over, in JSON or as `.lottie`: once or again and again, faster or slower, or moved by the app with `progress`. The library for it is only in an app that uses the element.
+- Android: the controls of a `Video` have picture in picture, as on iOS and in browsers.
+- `on_next` and `on_previous` on a player show buttons for another title on the lock screen, in the notification and in browsers.
+- Messages from a server: `Notifications::register` gives the token of Apple, Firebase or the browser, `on_token` hears of every later one, `on_message` of messages while the app is in front, and a tap opens the app at the link in the message. `google_services` under `[android]` and `push_key` under `[web]` in `uxide.toml` set it up; the [guide](https://k18k.github.io/uxide/guide/push.html) has the steps and a sender in Rust. Only an app that calls it contains any of it.
+- The documentation has [measurements](https://k18k.github.io/uxide/contributing/measurements.html) of the same app made with Uxide and with Expo, with the scripts to repeat them on your phone, and says where Expo is ahead.
+- The documentation has a page on [what is different from Dioxus, Leptos and React Native](https://k18k.github.io/uxide/guide/differences.html), a [quick reference](https://k18k.github.io/uxide/reference/quick.html) with everything in tables, and a list of all [errors](https://k18k.github.io/uxide/reference/errors.html) with their fixes.
+
+Fixed:
+
+- A constant can be shown in a text: `"{count} of {MOST}"`. The compiler complained about a pattern.
+- When the `uxide` command and the app have different versions, an error that comes from that says so.
+- Changing a signal inside of its own `with`, or reading it inside of its own `update`, says so and names the line in your code.
+- Using a signal on another thread, as in `background(move || count.get())`, says so. `set` did nothing there, without a word.
+- A `///` comment on a property of a component is kept, and an editor shows it.
 
 ## 0.2.0 (2026-12-26)
 

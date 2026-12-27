@@ -5,12 +5,7 @@ import UserNotifications
 
 /// Notifications the app plans itself.
 @objc(UxideNotifications)
-final class UxideNotifications: NSObject, UNUserNotificationCenterDelegate, UxideStartsWithApp {
-    /// Lives as long as the app, to show notifications while it is open too and to open their links.
-    private static let delegate = UxideNotifications()
-
-    static func appStarted() { UNUserNotificationCenter.current().delegate = delegate }
-
+final class UxideNotifications: NSObject {
     private var center: UNUserNotificationCenter { .current() }
 
     @objc func ask(_ call: UxideCall) {
@@ -34,19 +29,5 @@ final class UxideNotifications: NSObject, UNUserNotificationCenterDelegate, Uxid
         center.removePendingNotificationRequests(withIdentifiers: [call.string("id")])
         center.removeDeliveredNotifications(withIdentifiers: [call.string("id")])
         call.reply()
-    }
-
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
-        withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void
-    ) { done([.banner, .list, .sound]) }
-
-    func userNotificationCenter(
-        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-        withCompletionHandler done: @escaping () -> Void
-    ) {
-        let link = response.notification.request.content.userInfo["link"] as? String ?? ""
-        if !link.isEmpty { DispatchQueue.main.async { UxideLinks.open(link) } }
-        done()
     }
 }

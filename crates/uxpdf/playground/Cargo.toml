@@ -1,0 +1,18 @@
+[package]
+name = "uxpdf-playground"
+version = "0.0.0"
+publish = false
+edition.workspace = true
+rust-version = "1.89"
+license.workspace = true
+description = "Runs documents of uxpdf without a compiler, for the page to try it and for the pictures of the documentation."
+
+[dependencies]
+uxpdf = { path = "..", features = ["yaml"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+serde_json = "1"
+syn = { version = "3", features = ["full"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }

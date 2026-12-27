@@ -1,6 +1,18 @@
 # What the files of this module need, by their names.
+[ios.entitlements]
+# Xcode writes `production` into what it signs for the App Store and TestFlight.
+"UxidePush.swift" = { "aps-environment" = "development" }
+
 [android.permissions]
 "Notifications.kt" = ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"]
+"Push.kt" = ["android.permission.POST_NOTIFICATIONS"]
+
+[android.dependencies]
+# Apache License 2.0. It brings parts of Google Play services along, which are
+# under the license of the Android SDK.
+# Firebase would take 1.1.7 of DataStore, whose native code is not laid out for
+# memory pages of 16 KB, as Google Play wants.
+"Push.kt" = ["com.google.firebase:firebase-messaging:26.0.3", "androidx.datastore:datastore-preferences:1.2.1"]
 
 [android.manifest]
 "Notifications.kt" = '''
@@ -12,4 +24,30 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+'''
+"Push.kt" = '''
+        <!-- Takes the messages of a server from Firebase. -->
+        <service
+            android:name="dev.uxide.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- Firebase starts, and talks to Google, only when the app calls `Notifications::register`. -->
+        <provider
+            xmlns:tools="http://schemas.android.com/tools"
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            tools:node="remove" />
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <!-- The token is the id of the installation: the older kind is deprecated. -->
+        <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="true" />
+        <!-- What Firebase shows itself looks like what the app shows. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="uxide" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/uxide_notification" />
 '''

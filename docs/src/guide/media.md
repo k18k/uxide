@@ -1,6 +1,8 @@
 # Films, sounds, recordings and codes
 
-Native code and permissions of each part are in an app only if it uses that part.
+This page shows how to play films and sounds, record from the microphone, scan codes and play Lottie animations. Since 0.2.
+
+Its parts: [films](#show-a-film), [sounds](#a-player), [recording](#record), [QR codes](#scanning-codes) and [Lottie animations](#lottie-animations). Native code and permissions of each part are in an app only if it uses that part.
 
 ## Show a film
 
@@ -18,13 +20,23 @@ fn Trailer() -> impl IntoView {
 |---|---|
 | `source` | An address, one from [`asset`](web-view.md), or the `url` of a [`PickedFile`](files.md) |
 | `player` | A [player](#a-player) of your own, instead of a `source` |
-| `controls` | Buttons to play, to move through the film and to fill the screen. Those of the system on iOS and in browsers, with picture in picture; plain ones of Uxide on Android, with names in English for screen readers. |
+| `controls` | Buttons to play, to move through the film, to fill the screen and for [picture in picture](#picture-in-picture). Those of the system on iOS and in browsers; plain ones of Uxide on Android, with names in English for screen readers |
 | `autoplay`, `muted`, `repeat` | A browser starts a film by itself only if it is `muted` |
 | `cover` | Fills the space and loses the edges, instead of bars beside the picture |
 
 It fills the space it gets, so give it a `height` or `grow`. For round corners put it into a `View` with `corner_radius`. While a film plays, the screen stays on.
 
 Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts (HLS, `.m3u8`) works on iOS and Android, and in some browsers. Your server has to give out parts of a file (`Accept-Ranges`), as nearly all do: without that Safari plays nothing.
+
+### Picture in picture
+
+With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there. Android has this too. Since 0.3.
+
+- Making the window large again brings the user back to your app, where the film goes on. So does a tap on the sign on Android.
+- Closing the window stops the film.
+- iOS offers it only to apps with `UIBackgroundModes = ["audio"]` under `[ios.info]` in `uxide.toml`.
+- On Android the small window has buttons to pause and to skip 15 seconds. The button is not there on devices without such windows, or if the user has forbidden them to your app. Only apps with `controls` or `full_screen()` contain the code and the entry in the manifest.
+- In browsers it is up to the browser: Chromium and Safari have it, and Firefox has a button of its own.
 
 ## A player
 
@@ -58,7 +70,8 @@ assert_eq!(app.texts(), ["50 seconds left"]);
 - `play`, `pause`, `toggle`, `seek(seconds)`, `set_speed(1.5)`, `set_volume(0.5)`, `set_repeat(true)`, and `full_screen()` for a film.
 - `load(address)` plays something else, such as the next song in `on_end`.
 - Without a `Video` it is for sounds alone.
-- It lives as long as the component that called `player`. For music that goes on while the user walks through the app, make it in the root component and hand it out with [`provide_context`](state.md).
+- It lives as long as the component that called `player`. For music that goes on while the user walks through the app, make it in the root component and hand it out with [`provide_context`](state.md#sharing-state).
+- An iPhone ignores `set_volume` in browsers.
 
 A player is heard also when the switch at the side of an iPhone is on silent, and stops the music of other apps. In a browser it needs a tap before the first sound.
 
@@ -85,11 +98,39 @@ iOS needs an entry in `uxide.toml`:
 UIBackgroundModes = ["audio"]
 ```
 
-On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There are no buttons for the next and the previous title yet, and no picture.
+On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There is no picture yet.
+
+`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function. Since 0.3.
+
+```rust
+use uxide::prelude::*;
+
+const SONGS: [&str; 3] = ["Morning", "Noon", "Evening"];
+
+#[component]
+fn Album() -> impl IntoView {
+    let (now, song) = (signal(0), player("https://example.com/Morning.mp3"));
+    let play = move |number: usize| {
+        now.set(number);
+        song.load(format!("https://example.com/{}.mp3", SONGS[number]));
+        song.keep_playing(SONGS[number], "Ada");
+        song.play();
+    };
+    song.on_next(move || play((now.get() + 1) % SONGS.len()));
+    song.on_previous(move || play((now.get() + SONGS.len() - 1) % SONGS.len()));
+    ux! { Button { on_click: move || play(now.get()), text: move || format!("Play {}", SONGS[now.get()]) } }
+}
+let app = uxide::headless::Headless::mount(Album);
+app.click("Play Morning");
+app.reply_native("NowPlaying.button", ()); // the first one: next
+assert_eq!(app.buttons(), ["Play Noon"]);
+```
+
+They stay when you `load` something else. An iPhone has room for one button on each side, so there `on_next` and `on_previous` take the places of those that skip 15 seconds.
 
 ## A short sound
 
-`play_sound(asset("sent.mp3"))` plays once, over whatever else is playing.
+`play_sound(asset("sent.mp3"))` plays once, over whatever else is playing. On an iPhone it is silent when the switch at its side says so; a player is not.
 
 ## Record
 
@@ -139,14 +180,14 @@ Phones write M4A, browsers WebM or MP4: look at `memo.mime`. A recording that no
 
 ## Scanning codes
 
-`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode:
+`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode. Since 0.3 also on Android. It has not been tried with the camera of a phone yet.
 
 ```rust
 use uxide::prelude::*;
 use uxide::scanning::Scanner;
 
 async fn scan(ticket: Signal<String>) {
-    match Scanner::scan("Point at the code on the ticket").or(|| Err("Type the number".into())).await {
+    match Scanner::scan("Point at the code on the ticket").await {
         Ok(Some(code)) => ticket.set(code.text),
         Ok(None) => {} // the user closed it
         Err(reason) => alert("No scanner", &reason),
@@ -160,8 +201,93 @@ async fn scan(ticket: Signal<String>) {
 NSCameraUsageDescription = "Reads the code on your ticket."
 ```
 
-- **iOS** reads all the usual kinds.
+- **iOS** and **Android** read all the usual kinds, at any angle: `qr`, `ean13`, `ean8`, `code128`, `code39`, `code93`, `itf`, `upce`, `codabar`, `datamatrix`, `pdf417` and `aztec`.
 - **Browsers:** those based on Chromium do on Android and on a Mac. Others answer with a reason.
-- **Android** has no reader of its own, and Uxide adds no library. So the compiler asks for a [fallback](modules.md#platforms-without-the-module). For a real one there, write a [module](modules.md) of a few lines with Google's [code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), which needs neither a camera screen nor the permission.
+
+`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind. Since 0.3.
+
+The scanner asks for the camera itself. On Android the permission is added by itself too; to ask earlier, or to see what the user has answered, there is [`Permission::Camera`](permissions.md).
+
+Android has no reader of codes of its own. An app that calls `Scanner` gets the library [ZXing](https://github.com/zxing/zxing) for it, which makes it about 0.5 MB larger. Its license is Apache 2.0: name it where your app lists the software of others, such as "ZXing, © ZXing authors, Apache License 2.0", with the [text of the license](https://www.apache.org/licenses/LICENSE-2.0.txt).
 
 Always leave a way to type the code.
+
+## Lottie animations
+
+Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since 0.3. It has not been tried on a phone yet.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Paid(orders: Signal<bool>) -> impl IntoView {
+    ux! {
+        Lottie {
+            source: asset("success.json"),
+            height: 160,
+            label: "Paid",
+            on_end: move || orders.set(true),
+        }
+    }
+}
+
+let orders = signal(false);
+let app = uxide::headless::Headless::mount(move || ux! { Paid { orders: orders } });
+// A test has no player, so it says itself what happens.
+app.native_event("Lottie", serde_json::json!({ "ended": true }));
+assert!(orders.get());
+```
+
+| Property | | Reactive |
+|---|---|---|
+| `source` | An address, or one from [`asset`](web-view.md): a Lottie file in JSON, or a `.lottie` file. An empty one shows nothing | yes |
+| `playing` | `true` without it. `false` pauses, and `true` goes on, or starts again after the end | yes |
+| `speed` | 1 is the speed of the file | yes |
+| `progress` | From 0 to 1: goes to this place whenever it changes | yes |
+| `repeat` | Starts again at the end | |
+| `cover` | Fills the space and loses the edges, instead of showing all of it in the middle | |
+| `label` | What a screen reader says. Without it the animation is decoration, and is left out | yes |
+| `still`, `ignore_reduced_motion` | For [people who want less motion](#less-motion) | |
+| `on_end` | Runs at the end, not with `repeat` | |
+| `on_error` | `\|reason\| …`: the file cannot be loaded or shown. Without it a message over the app says so | |
+
+It fills the space it gets, so give it a `height` or `grow`.
+
+With `playing: false` your app moves the picture, such as for a download:
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Download(done: Signal<f64>) -> impl IntoView {
+    ux! { Lottie { source: asset("download.json"), playing: false, progress: done, height: 120 } }
+}
+# uxide::headless::Headless::mount(|| ux! { Download { done: signal(0.5) } });
+```
+
+### Less motion
+
+People can ask their system for less motion. For them the animation does not move: they see its end, and `on_end` runs at once, so what comes next does not wait. One that repeats shows its middle. `still: 0.3` picks another place, and `ignore_reduced_motion: true` plays anyway, for an animation that explains something by moving.
+
+### What the file may contain
+
+- **Pictures** must be in the file: let the designer export them inside the JSON, or as `.lottie`. A picture that is missing is an error with its name.
+- **`.lottie` files** work on every platform. Of several animations in one file the active one plays, or the first. Their themes and state machines mean nothing here. In browsers this needs Safari 16.4, Firefox 113 or Chrome 103.
+- **Texts** use the [fonts of your app](theme.md) by the name in the file, and otherwise a font of the system, which differs. Shapes instead of texts look the same everywhere.
+- **Expressions** of After Effects do not run. Let the designer bake them into keyframes.
+
+The three players are not the same code, so look at a new file on each platform. [This table](https://github.com/airbnb/lottie/blob/master/supported-features.md) lists what each can draw.
+
+### What it adds to your app
+
+The element brings a library of others, and only into an app that uses it:
+
+| | Library | Size | License |
+|---|---|---|---|
+| iOS | [lottie-ios](https://github.com/airbnb/lottie-ios) 4.6.1 | 2.3 MB, 0.9 MB compressed | Apache 2.0, with parts under MIT (ZIPFoundation, LRUCache) |
+| Android | [lottie-android](https://github.com/airbnb/lottie-android) 6.7.1, Okio 1.17.6, AndroidX Core 1.9.0 and what that needs | 0.8 MB in the APK | Apache 2.0 |
+| Web | [lottie-web](https://github.com/airbnb/lottie-web) 5.13.0 | 41 KB with Brotli, loaded with the first animation | MIT |
+
+Name the libraries for iOS and Android with their licenses where your app lists such things. The file for the web contains its license.
+
+The first build for iOS downloads 55 MB. AndroidX Core adds a permission to the manifest that only the app itself can use, `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. If your app needs another version of a library, name it under [`[[ios.package]]` or `dependencies`](../reference/config.md) in `uxide.toml`, and that one is taken. After you add the first `Lottie`, start `uxide run --hot` again: hot reload cannot bring a library along.

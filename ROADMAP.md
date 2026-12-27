@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.2.
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.3.
 
 ## Principles
 
@@ -21,7 +21,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 |---|---|
 | Addresses, links that open the app, the browser's back button | done |
 | Native modules, with a fallback where a platform has none | done |
-| Secrets, photos, files, notifications, the app in the background | done; no push messages |
+| Secrets, photos, files, notifications, the app in the background | done |
 | Readable errors and an inspector for signals | done |
 | Keys in `for`, layers, animations, failed images | done |
 | One real app on physical phones and in both stores | missing |
@@ -92,11 +92,12 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
 - [~] Keeping the screen on, locking the orientation of a screen, asking for a review. The last one on iOS only: Android's window for it needs a library of Google.
-- [~] Films and sounds, also with the screen off, and recording from the microphone. No picture in picture on Android, no buttons for the next title on the lock screen. Lottie animations need libraries and are not there.
-- [~] Scanning QR codes and barcodes on iOS and in some browsers. Android has no reader without a library.
+- [~] Films and sounds, also with the screen off, and recording from the microphone. Picture in picture, and buttons for the next title on the lock screen. No picture on the lock screen.
+- [x] Lottie animations, in JSON and as `.lottie`, with the libraries of Airbnb. Not tried on a phone yet.
+- [~] Scanning QR codes and barcodes on iOS, Android and in browsers based on Chromium. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file
-- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations. None on the web.
-- [~] Notifications the app plans itself, with a link. No push messages from a server.
+- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations, also encrypted with SQLCipher. None on the web.
+- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. Not tried with a real key of Apple and a Firebase project yet. No buttons in them, and none that wake the app without a notification.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them
 - [x] The location, choosing a contact, and calls between two people
@@ -109,7 +110,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [ ] Comparing screenshots with stored ones; pictures of a browser
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
 - [x] Starts with several screens (`uxide new --template`), and `uxide upgrade` for the next version
-- [ ] A playground in the browser
+- [~] A playground in the browser: [the server for it](https://github.com/k18k/uxide/tree/main/playground) is there, but nobody hosts it yet
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
 - [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
@@ -157,4 +158,4 @@ The app in `examples/tour`, December 2026:
 | A list with a million rows (iOS) | responds at once, 0% CPU when idle, 390 MB of memory |
 | A list with 90,000 rows (web) | 2 ms to change the row count, 15 rows in the DOM |
 
-Start time and scrolling smoothness have not been measured.
+Start time, memory, sizes and scrolling next to the same app made with Expo are in [Measurements](https://k18k.github.io/uxide/contributing/measurements.html), from an emulator and a simulator. They have not been measured on phones.

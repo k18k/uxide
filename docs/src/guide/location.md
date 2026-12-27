@@ -1,6 +1,8 @@
 # Location, contacts and calls
 
-Three modules that fewer apps need. They are in `uxide`, not in its prelude, and their native code and permissions go into an app only if it calls them.
+This page shows how to find out where the user is, let them choose somebody from their contacts, and connect two people in a call. Since 0.2.
+
+Fewer apps need these three modules. They are in `uxide`, not in its prelude, and their native code and permissions go into an app only if it calls them.
 
 ## Where the user is
 
@@ -67,7 +69,7 @@ fn Invite() -> impl IntoView {
 
 `Contacts::pick_phone()` and `Contacts::pick_email()` open the system's list. The answer has the `name` and the `value`, or is `None` if the user closed the list. No permission is needed: the app sees only what the user has chosen, so the stores do not ask why it reads the contacts. It cannot read all of them.
 
-Browsers have no contacts. In an app for the web too the compiler asks for a [fallback](modules.md#platforms-without-the-module), like `.or(|| None)` above.
+Browsers have no contacts. In an app for the web too the compiler asks for a [fallback](modules.md#platforms-without-the-module), like the `.or(|| None)` in the example.
 
 ## Voice and video calls
 
@@ -97,12 +99,16 @@ fn Talk(to: String) -> impl IntoView {
 
 When a signal of the other side arrives:
 
-```rust,ignore
-if signal.is_offer() {
-    // It rings. Ask the user, then:
-    call.answer(signal, Media::Video); // or call.refuse()
-} else {
-    call.receive(signal);
+```rust
+use uxide::calls::{Call, CallSignal, Media};
+
+fn arrived(call: Call, signal: CallSignal) {
+    if signal.is_offer() {
+        // It rings. Ask the user, then:
+        call.answer(signal, Media::Video); // or call.refuse()
+    } else {
+        call.receive(signal);
+    }
 }
 ```
 
@@ -119,4 +125,6 @@ NSCameraUsageDescription = "Shows you to your friends in a call."
 NSMicrophoneUsageDescription = "Lets your friends hear you."
 ```
 
-What it does not do: ring while the app is closed (that needs push notifications), show calls in the phone's own list, connect more than two people, or go on in the background.
+## What calls do not do
+
+They do not ring while the app is closed (a [message from a server](push.md) can only show a notification), do not show up in the phone's own list of calls, do not connect more than two people, and do not go on in the background.

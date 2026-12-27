@@ -1,0 +1,12 @@
+# One of the two apps that bench/compare/measure.py compares.
+[package]
+name = "compare"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+uxide = { path = "../../.." }
+
+# A workspace of its own: the scripts build and clean it alone.
+[workspace]

@@ -1,5 +1,7 @@
 # Languages, numbers and dates
 
+This page shows how to write numbers, amounts and dates the way the user is used to, and how to translate an app. Since 0.1.2.
+
 ## Amounts and dates
 
 `format` writes numbers, amounts and dates the way the user is used to them. The system does the writing, so the app carries no rules of its own. It is useful in an app with one language too:
@@ -31,7 +33,7 @@ fn Invoice(total: f64, due: Date) -> impl IntoView {
 | `format::time(time)` | 5:30 PM | 17:30 |
 | `format::ago(ms)` | 4 minutes ago, yesterday, in 3 weeks | 4 minuty temu, wczoraj, za 3 tygodnie |
 
-The other styles of a date are `Short`, `Medium`, `Long`, `DayMonth`, `MonthYear`, `ShortMonth`, `Weekday` and `ShortWeekday`. `ago` takes milliseconds like those of `timestamp()`. The platforms can differ in details, such as a space in `1250,00`. Tests always write like the United States.
+The other styles of a date are `Short`, `Medium`, `Long`, `DayMonth`, `MonthYear`, `ShortMonth`, `Weekday` and `ShortWeekday`. `ago` takes milliseconds like those of `timestamp()`. Since 0.2: `ago`. The platforms can differ in details, such as a space in `1250,00`. Tests always write like the United States.
 
 The formats go with `language()`: they are Polish if the app has Polish texts and the user reads Polish. An app that says nothing about its languages follows the phone.
 
@@ -49,6 +51,7 @@ Each has a file next to `src/`:
 ```toml
 # texts/en.toml
 hello = "Hello, {name}!"
+your_name = "Your name"
 
 [cart]
 items.one = "{count} item"
@@ -58,6 +61,7 @@ items.other = "{count} items"
 ```toml
 # texts/pl.toml
 hello = "Cześć, {name}!"
+your_name = "Twoje imię"
 
 [cart]
 items.one = "{count} rzecz"
@@ -67,11 +71,16 @@ items.many = "{count} rzeczy"
 
 `t!` picks the text. In `ux!` it stands where a text can stand, and follows the signals it reads:
 
-```rust,ignore
-ux! {
-    Text { t!("hello", name: name.get()) }
-    Button { on_click: open_cart, t!("cart.items", count: items.get()) }
-    TextInput { value: name, placeholder: t!("your_name") }
+```rust,ignore (t! reads the files in texts/ of an app)
+use uxide::prelude::*;
+
+#[component]
+fn Welcome(name: Signal<String>, items: Signal<u32>) -> impl IntoView {
+    ux! {
+        Text { t!("hello", name: name.get()) }
+        Button { on_click: move || items.update(|items| *items += 1), t!("cart.items", count: items.get()) }
+        TextInput { value: name, placeholder: t!("your_name") }
+    }
 }
 ```
 

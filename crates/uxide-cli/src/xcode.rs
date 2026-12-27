@@ -80,7 +80,7 @@ impl Parts {
 }
 
 /// The values for the template of the project.
-pub fn parts(ios: &Ios, has_assets: bool) -> Values {
+pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool) -> Values {
     let mut parts = Parts::default();
     if has_assets {
         // A folder as it is, unlike those that Xcode takes apart.
@@ -99,7 +99,7 @@ pub fn parts(ios: &Ios, has_assets: bool) -> Values {
             parts.embedded.push_str(&format!("\t\t\t\t{build},\n"));
         }
     }
-    for package in &ios.packages {
+    for package in packages {
         parts.package(package);
     }
     let frameworks: String = ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();

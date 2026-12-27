@@ -1,6 +1,6 @@
 # Phones and computers
 
-An app often needs one layout on a phone and another on a computer: tabs at the bottom here, a sidebar on the left there. The components, the state and the logic stay the same.
+This page shows how one app gets a layout for phones and another for tablets and computers. Often that is tabs at the bottom of a phone, and a sidebar on the left of a computer. The components, the state and the logic stay the same.
 
 ## Tabs move by themselves
 

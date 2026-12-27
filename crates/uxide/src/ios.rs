@@ -4206,6 +4206,15 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
 fn swift_view(name: &str, native: &Native, mtm: MainThreadMarker) -> Retained<UIView> {
     let class = std::ffi::CString::new(name).ok().and_then(|name| objc2::runtime::AnyClass::get(&name));
     let Some(class) = class else {
+        // One that is built on a library of others is only in an app that used it when
+        // it was built.
+        if name.starts_with("Uxide") {
+            let name = &native.name;
+            return missing(
+                &format!("the app did not use `{name}` when it was built: stop `uxide run` and start it again"),
+                mtm,
+            );
+        }
         return missing(&format!("iOS has no class `{name}`: put it in ios/ and mark it @objc({name})"), mtm);
     };
     // SAFETY: `new` creates an object of any class.

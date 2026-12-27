@@ -95,7 +95,11 @@ internal object Modules {
             val module = modules.getOrPut(name) { Class.forName(name).getDeclaredConstructor().newInstance() }
             module.javaClass.getMethod(function, Call::class.java).invoke(module, call)
         } catch (_: ClassNotFoundException) {
-            call.fail("there is no Kotlin class `$name`. Its file belongs in the android folder.")
+            // One that is built on a library of others is only in an app that called it when it was built.
+            call.fail(
+                if (name.startsWith("dev.uxide.")) "the app did not use this when it was built: stop `uxide run` and start it again"
+                else "there is no Kotlin class `$name`. Its file belongs in the android folder.",
+            )
         } catch (_: NoSuchMethodException) {
             call.fail("the Kotlin class `$name` has no `fun $function(call: Call)`")
         } catch (error: java.lang.reflect.InvocationTargetException) {
@@ -118,6 +122,10 @@ internal object Modules {
 
     fun permissions(activity: Activity, names: Array<out String>, result: (Boolean) -> Unit) {
         if (names.all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) return result(true)
+        // `Permission::access` tells a "no" from a question that was never asked.
+        activity.getSharedPreferences("uxide.asked", Context.MODE_PRIVATE).edit().also { asked ->
+            names.forEach { asked.putBoolean(it, true) }
+        }.apply()
         val request = ++lastRequest
         permissions[request] = result
         activity.requestPermissions(names, request)

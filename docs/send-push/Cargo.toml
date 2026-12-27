@@ -1,0 +1,15 @@
+[package]
+name = "send-push"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Not a part of Uxide's workspace: no app needs it, only a server that sends.
+[workspace]
+
+[dependencies]
+base64 = "0.22"
+# Signs, agrees on keys and encrypts, all that the three services want.
+ring = "0.17"
+serde_json = "1"

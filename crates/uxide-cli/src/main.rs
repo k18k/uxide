@@ -5,6 +5,7 @@ mod android;
 mod ci;
 mod doctor;
 mod elf;
+mod firebase;
 mod fmt;
 mod icons;
 mod inspector;

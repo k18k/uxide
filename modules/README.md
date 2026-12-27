@@ -6,9 +6,9 @@ Every module that Uxide itself offers is a folder here and a part of the crate `
 
 | | |
 |---|---|
-| `mod.rs` | The Rust half, `uxide::camera` for `camera/`. The prelude has the names that most apps need |
-| `ios/`, `android/`, `web/` | The native halves. The first line of a file, `// For: …`, names the modules that need it |
-| `module.toml` | Permissions, entries in the Android manifest, texts for `Info.plist`, and [reasons for Apple](https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know) (`[ios.privacy]`), if it needs any |
+| `mod.rs` | The Rust half, `uxide::camera` for `camera/`, with other `.rs` files beside it if it is long. The prelude has the names that most apps need |
+| `ios/`, `android/`, `web/` | The native halves. The first line of a file, `// For: …`, names the modules that need it. A service worker is a file of its own, `web/….worker.js` |
+| `module.toml` | Permissions, entries in the Android manifest, texts for `Info.plist`, and [reasons for Apple](https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know) (`[ios.privacy]`), if it needs any. A file that is built on a library of others names it under `[ios.packages]` and `[android.dependencies]`, in one exact version: the library goes into an app only together with that file, and if the app's `uxide.toml` names it too, in the version from there. `[ios.entitlements]` works the same way. A script in `web/` that is loaded later is named under `[web.files]`; the module writes its address as `"file:name.js"`. Mark the functions of its Rust half that are not generic `#[inline]`, or every debug build for iOS contains it |
 
 To add one, make the folder and name it in `crates/uxide/src/lib.rs`. `uxide run` finds the rest.
 

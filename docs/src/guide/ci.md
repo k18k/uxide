@@ -1,6 +1,6 @@
 # Building in GitHub Actions
 
-Nobody on the team needs a Mac: GitHub's computers build, sign and upload the app.
+This page sets up GitHub Actions to test, build, sign and upload your app, so that nobody on the team needs a Mac. Since 0.1.2.
 
 ```bash
 uxide ci github              # in a project that exists
@@ -10,10 +10,12 @@ uxide new my-app --ci github # with a new app
 This writes `.github/workflows/app.yml`. It is yours from then on.
 
 - **Every push** is formatted, linted and tested, compiled for all platforms with `uxide check`, and tested in a browser.
-- **A tag** such as `v1.2.0` builds for both stores, signs, and uploads to TestFlight and to the internal track of Google Play. Raise `version` and `build` in `uxide.toml` first. `v1.2.0-staging` does it for the [variant](variants.md) `staging`.
+- **A tag** such as `v1.2.0` builds for both stores, signs, and uploads to TestFlight and to the internal track of Google Play. Raise `version` and `build` in `uxide.toml` first. `v1.2.0-staging` does it for the [variant](variants.md) `staging`. Since 0.2: variants.
 - **By hand**, with *Run workflow* on GitHub, it ships a branch, in the variant you name.
 
 It uses the keys of an environment called `stores` (Settings → Environments). Let that environment wait for an approval, and only people you name can ship.
+
+The tests and a signed bundle for Android have run on GitHub. A signed build for iOS and both uploads have not been tried yet ([#41](https://github.com/k18k/uxide/issues/41)).
 
 ## Keys for Google Play
 

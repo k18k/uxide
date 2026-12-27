@@ -99,7 +99,10 @@ final class UxideModules: NSObject {
     ) -> UxideCall {
         let call = UxideCall(arguments: arguments) { reply($0 as NSString) }
         guard let module = modules[name] ?? (NSClassFromString(name) as? NSObject.Type)?.init() else {
-            call.fail("no Swift class is marked `@objc(\(name))` and based on NSObject. Its file belongs in the ios folder.")
+            // One that is built on a library of others is only in an app that called it when it was built.
+            call.fail(name.hasPrefix("Uxide")
+                ? "the app did not use this when it was built: stop `uxide run` and start it again"
+                : "no Swift class is marked `@objc(\(name))` and based on NSObject. Its file belongs in the ios folder.")
             return call
         }
         modules[name] = module

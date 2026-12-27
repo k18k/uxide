@@ -1,5 +1,7 @@
 # Scrolling and the keyboard
 
+This page shows how to keep a chat at its end, how to scroll from code, and how to move the cursor from field to field. Since 0.1.2, but for `autofocus`, which is older.
+
 ## Stay at the end
 
 A chat shows its newest message: when it opens, when a message arrives, and when the keyboard makes the screen smaller. With `stick_to_end` a `ScrollView` or a `List` does that. Who has scrolled up to read stays there.
@@ -62,6 +64,8 @@ fn Names(names: Signal<Vec<String>>) -> impl IntoView {
 ```
 
 There are `to_start()`, `to_end()`, `to(points)` and, for a `List`, `to_row(index)`. They wait until the changes of the moment are on screen, so `to_end()` right after adding something shows it. A test sees where with `app.scrolled_to()`.
+
+A `ScrollView` and a `List` scroll up and down. Nothing scrolls sideways yet; for chips or buttons use a `Row` with `wrap: true`.
 
 ## Focus
 

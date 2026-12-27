@@ -9,6 +9,11 @@ use uxide_macros::native_module;
 #[cfg(doc)]
 use crate::bytes::Bytes;
 use crate::bytes::MARK;
+use crate::module::Call;
+
+mod encrypted;
+
+pub use encrypted::EncryptedDatabase;
 
 /// One SQL statement and the values for its `?`.
 ///
@@ -140,20 +145,28 @@ impl Database {
     /// a browser, which has no database.
     pub async fn migrate(file: impl Into<String>, changes: &[&str]) -> Result<(), String> {
         let file = file.into();
-        let missing = || Err("There is no database here".to_string());
-        let steps = vec![Sql::new("PRAGMA user_version")];
-        let answer = Database::run(file.clone(), steps).or(missing).await?;
-        let done = answer.first().and_then(|rows| rows.0.first()?.first()?.as_u64()).unwrap_or(0) as usize;
-        if done > changes.len() {
-            return Err(format!("`{file}` is from a newer version of the app"));
-        }
-        let mut steps: Vec<Sql> = changes[done..].iter().copied().map(Sql::new).collect();
-        if !steps.is_empty() {
-            steps.push(Sql::new(format!("PRAGMA user_version = {}", changes.len())));
-            Database::run(file, steps).or(missing).await?;
-        }
-        Ok(())
+        migrate(&file, changes, |steps| Database::run(file.as_str(), steps)).await
     }
+}
+
+/// [`Database::migrate`] for any kind of database, which `run` calls.
+async fn migrate<M>(
+    file: &str,
+    changes: &[&str],
+    run: impl Fn(Vec<Sql>) -> Call<M, Result<Vec<Rows>, String>>,
+) -> Result<(), String> {
+    let missing = || Err("There is no database here".to_string());
+    let answer = run(vec![Sql::new("PRAGMA user_version")]).or(missing).await?;
+    let done = answer.first().and_then(|rows| rows.0.first()?.first()?.as_u64()).unwrap_or(0) as usize;
+    if done > changes.len() {
+        return Err(format!("`{file}` is from a newer version of the app"));
+    }
+    let mut steps: Vec<Sql> = changes[done..].iter().copied().map(Sql::new).collect();
+    if !steps.is_empty() {
+        steps.push(Sql::new(format!("PRAGMA user_version = {}", changes.len())));
+        run(steps).or(missing).await?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

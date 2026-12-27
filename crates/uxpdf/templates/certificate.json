@@ -1,0 +1,19 @@
+{
+  "course": "Working safely at heights",
+  "hours": 16,
+  "date": "27 December 2026",
+  "signed_by": [
+    {
+      "name": "Maria Kowalska",
+      "role": "Instructor"
+    },
+    {
+      "name": "Tom Baker",
+      "role": "Head of training"
+    }
+  ],
+  "people": [
+    "Zofia Wiśniewska",
+    "Łukasz Dąbrowski"
+  ]
+}

@@ -19,6 +19,9 @@ use crate::util::{
 
 pub const TARGET: &str = "wasm32-unknown-unknown";
 
+/// Takes messages of a server, for which the app needs a key.
+const PUSH_WORKER: &str = "uxide-push.worker.js";
+
 /// Tells one version of a file from every other (FNV-1a).
 fn fingerprint(contents: &[u8]) -> String {
     let hash = contents
@@ -62,6 +65,31 @@ fn headers(base: &str, lib: &str) -> String {
          max-age=31536000, immutable\n\n# The next version can be sent as the difference from this one.\n\
          {base}pkg/{lib}_bg.*\n  Use-As-Dictionary: match=\"{base}pkg/{lib}_bg.*\"\n"
     )
+}
+
+/// Puts the scripts that modules load by themselves into `pkg/`, and returns the
+/// address of each. A module writes it as `"file:name.js"`.
+fn files_beside(folder: &Path, used: &[&modules::Source], release: bool) -> Result<Vec<(String, String)>, String> {
+    let mut addresses = Vec::new();
+    for (script, files) in &modules::all().web_files {
+        let is_used = used.iter().any(|(name, _)| name == script);
+        for (name, contents) in files {
+            // One that never changes its name is for `uxide run`, where nothing is kept.
+            let plain = folder.join("pkg").join(name);
+            if !is_used {
+                remove(&plain)?;
+                continue;
+            }
+            let own = if release {
+                format!("{}.{}.js", name.trim_end_matches(".js"), fingerprint(contents.as_bytes()))
+            } else {
+                name.clone()
+            };
+            write_if_changed(&folder.join("pkg").join(&own), contents.as_bytes())?;
+            addresses.push((name.clone(), format!("pkg/{own}")));
+        }
+    }
+    Ok(addresses)
 }
 
 /// Writes the page for this app and returns the modules of Uxide it needs.
@@ -114,9 +142,32 @@ fn generate(
     values.insert("web_head", head);
     values.insert("name_json", config.app.name.replace('\\', "\\\\").replace('"', "\\\""));
     values.insert("lib", project.lib.clone());
-    let used = modules::used(&modules::all().web, &[compiled]);
-    let own = |source: &str| source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
-    values.insert("web_modules", used.iter().map(|(_, source)| own(source)).collect());
+    let compiled = [compiled];
+    let used = modules::used(&modules::all().web, &compiled);
+    let files = files_beside(folder, &used, release)?;
+    let own = |source: &str| {
+        let code = source.split_once('\n').map_or(String::new(), |(_, code)| format!("{code}\n"));
+        files
+            .iter()
+            .fold(code, |code, (name, address)| code.replace(&format!("\"file:{name}\""), &format!("\"{address}\"")))
+    };
+    let mut code: String = used.iter().map(|(_, source)| own(source)).collect();
+    let workers = modules::used(&modules::all().web_workers, &compiled);
+    for worker in &modules::all().web_workers {
+        let file = folder.join(&worker.0);
+        if workers.contains(&worker) { write_if_changed(&file, own(&worker.1).as_bytes())? } else { remove(&file)? }
+    }
+    if workers.iter().any(|(name, _)| name == PUSH_WORKER) {
+        match &config.web.push_key {
+            Some(key) => code.push_str(&format!("uxide.pushKey = \"{key}\";\n")),
+            None => println!(
+                "The app registers for messages of a server, but has no key for them, so in a browser it gets an error \
+                 instead of a token: set `push_key` under [web] in uxide.toml, see \
+                 https://k18k.github.io/uxide/guide/push.html#web"
+            ),
+        }
+    }
+    values.insert("web_modules", code);
 
     let splash = splash::load(project)?;
     values.insert("splash_background", splash.background.clone());

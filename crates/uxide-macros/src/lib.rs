@@ -21,13 +21,14 @@ mod route;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 24] = [
+const BUILT_IN: [&str; 25] = [
     "Slider",
     "Select",
     "Segments",
     "RadioGroup",
     "Checkbox",
     "ProgressBar",
+    "Lottie",
     "Video",
     "WebView",
     "View",
@@ -338,13 +339,20 @@ fn interpolated_names(text: &str) -> Vec<String> {
     names
 }
 
+/// `MAX` is a constant, which needs no copy. It could not have one either: in
+/// `let MAX = …` it would be a value to compare with and not a new name.
+fn is_constant(name: &str) -> bool {
+    name.contains(|c: char| c.is_uppercase()) && !name.contains(|c: char| c.is_lowercase())
+}
+
 fn text_call(text: &LitStr) -> TokenStream2 {
     if interpolates(&text.value()) {
         // The text gets its own copy of each value it shows, so it can be
         // written anywhere, including inside `if`, `match` and `for`. For a
         // signal the copy is just the handle; formatting it reads the signal,
         // which subscribes this text to it.
-        let names = interpolated_names(&text.value()).into_iter().map(|name| Ident::new(&name, text.span()));
+        let names = interpolated_names(&text.value()).into_iter().filter(|name| !is_constant(name));
+        let names = names.map(|name| Ident::new(&name, text.span()));
         quote_spanned!(text.span()=> .text_with({
             #(
                 #[allow(clippy::clone_on_copy)]
@@ -363,8 +371,8 @@ fn text_call(text: &LitStr) -> TokenStream2 {
 
 /// `t!(…)` as the text of an element: it follows the signals it reads.
 fn translated_call(call: &syn::Macro) -> TokenStream2 {
-    let variables = match texts::parse(call.tokens.clone()) {
-        Ok(call) => call.variables(),
+    let variables: Vec<_> = match texts::parse(call.tokens.clone()) {
+        Ok(call) => call.variables().into_iter().filter(|name| !is_constant(&name.to_string())).collect(),
         Err(error) => {
             let error = error.to_compile_error();
             return quote!(.text({ #error; "" }));
@@ -850,7 +858,18 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
 
     let mut names = Vec::new();
     let mut types = Vec::new();
+    let mut docs = Vec::new();
     for input in &function.sig.inputs {
+        if let FnArg::Typed(argument) = input {
+            let (about, others): (Vec<_>, Vec<_>) =
+                argument.attrs.iter().cloned().partition(|attribute| attribute.path().is_ident("doc"));
+            if let Some(other) = others.first() {
+                let message = "a component property cannot have an attribute, and none can be left out: for a value that \
+                               may be missing take an `Option`, and write `name: None`";
+                return syn::Error::new(other.span(), message).to_compile_error().into();
+            }
+            docs.push(quote!(#(#about)*));
+        }
         match input {
             FnArg::Typed(argument) => match &*argument.pat {
                 Pat::Ident(pattern) => {
@@ -891,7 +910,7 @@ pub fn component(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         #[doc = #doc]
         #[allow(non_camel_case_types)]
         #visibility struct #props {
-            #(pub #names: #types),*
+            #(#docs pub #names: #types),*
         }
 
         #[doc(hidden)]

@@ -7,6 +7,16 @@
 ]
 
 [android.manifest]
+"SmallWindow.kt" = '''
+        <!-- The film in a small window over other apps. -->
+        <activity
+            android:name="dev.uxide.SmallWindowActivity"
+            android:configChanges="uiMode|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|density|fontScale|locale|layoutDirection"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:supportsPictureInPicture="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+'''
 "NowPlaying.kt" = '''
         <!-- Lets a player go on while the screen is off. -->
         <service

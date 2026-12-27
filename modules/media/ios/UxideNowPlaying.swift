@@ -24,7 +24,31 @@ final class UxideNowPlaying: NSObject {
         tell()
     }
 
+    @objc func button(_ call: UxideCall) {
+        guard let playback = UxidePlayers.all[call.int("id")] else { return }
+        let name = call.string("name")
+        playback.buttons[name, default: []].append(call)
+        playback.onChange?()
+        call.onCancel { [weak playback] in
+            playback?.buttons[name]?.removeAll { $0 === call }
+            playback?.onChange?()
+        }
+    }
+
+    private func has(_ name: String) -> Bool { playback?.buttons[name]?.isEmpty == false }
+
+    /// Tells the app, which may load another title at once and so change the list.
+    private static func press(_ name: String, _ playback: UxidePlayback) {
+        (playback.buttons[name] ?? []).forEach { $0.reply() }
+    }
+
     private func tell() {
+        // There is room for one button on each side.
+        let commands = MPRemoteCommandCenter.shared()
+        commands.nextTrackCommand.isEnabled = has("next")
+        commands.skipForwardCommand.isEnabled = !has("next")
+        commands.previousTrackCommand.isEnabled = has("previous")
+        commands.skipBackwardCommand.isEnabled = !has("previous")
         let center = MPNowPlayingInfoCenter.default()
         guard let playback, playback.player.currentItem != nil else { return center.nowPlayingInfo = nil }
         var info: [String: Any] = [
@@ -56,6 +80,8 @@ final class UxideNowPlaying: NSObject {
         add(center.togglePlayPauseCommand) { playback, _ in playback.isPlaying ? playback.pause() : playback.play() }
         add(center.skipForwardCommand) { playback, _ in playback.seek(playback.player.currentTime().seconds + 15) }
         add(center.skipBackwardCommand) { playback, _ in playback.seek(max(0, playback.player.currentTime().seconds - 15)) }
+        add(center.nextTrackCommand) { playback, _ in Self.press("next", playback) }
+        add(center.previousTrackCommand) { playback, _ in Self.press("previous", playback) }
         add(center.changePlaybackPositionCommand) { playback, event in
             if let event = event as? MPChangePlaybackPositionCommandEvent { playback.seek(event.positionTime) }
         }

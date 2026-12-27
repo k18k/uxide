@@ -1,0 +1,320 @@
+{
+ "date": "2026-12-27",
+ "platform": "ios",
+ "computer": "Apple M6, 12 cores, 32 GB, macOS 27.2.1",
+ "power": "on mains power",
+ "versions": {
+  "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "commit": "ad2352d",
+  "uxide": "0.2.0",
+  "expo": "58.1.5",
+  "react-native": "0.88.2",
+  "@shopify/flash-list": "2.3.3",
+  "node": "v26.14.0"
+ },
+ "options": {
+  "only": [
+   "build",
+   "size",
+   "start",
+   "memory",
+   "scroll",
+   "change"
+  ],
+  "starts": 15,
+  "rounds": 3,
+  "changes": 5,
+  "builds": 1
+ },
+ "apps": {
+  "uxide": {
+   "build": {
+    "median": 24.5,
+    "min": 24.5,
+    "max": 24.5,
+    "values": [
+     24.5
+    ]
+   },
+   "size": {
+    "installed": 2436445,
+    "download": 1539035,
+    "native_libraries": 1450256
+   },
+   "start": {
+    "median": 960,
+    "min": 934,
+    "max": 1109,
+    "values": [
+     973,
+     961,
+     947,
+     960,
+     956,
+     964,
+     953,
+     1109,
+     1091,
+     962,
+     941,
+     934,
+     1082,
+     948,
+     945
+    ]
+   },
+   "start_of_process": {
+    "median": 780,
+    "min": 763,
+    "max": 796,
+    "values": [
+     796,
+     779,
+     780,
+     780,
+     780,
+     780,
+     780,
+     796,
+     794,
+     779,
+     763,
+     763,
+     792,
+     764,
+     763
+    ]
+   },
+   "memory_metrics": [
+    {
+     "Memory Peak Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29837.616
+      ]
+     },
+     "Absolute Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29837.616
+      ]
+     },
+     "Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    },
+    {
+     "Memory Peak Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29821.208
+      ]
+     },
+     "Absolute Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29821.208
+      ]
+     },
+     "Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    },
+    {
+     "Memory Peak Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29870.36
+      ]
+     },
+     "Absolute Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       29870.36
+      ]
+     },
+     "Memory Physical (uxide)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    }
+   ],
+   "change": {
+    "hot": [
+     0.9,
+     0.6,
+     0.58,
+     0.58,
+     0.57
+    ],
+    "hot_precision": 0.063,
+    "watch": [
+     5.98,
+     6.25,
+     6.51,
+     6.25,
+     6.25
+    ],
+    "watch_precision": 0.065
+   }
+  },
+  "expo": {
+   "build": {
+    "median": 108.2,
+    "min": 108.2,
+    "max": 108.2,
+    "values": [
+     108.2
+    ]
+   },
+   "size": {
+    "installed": 39171560,
+    "download": 11837826,
+    "native_libraries": 35224096
+   },
+   "start": {
+    "median": 1084,
+    "min": 1066,
+    "max": 1214,
+    "values": [
+     1098,
+     1210,
+     1084,
+     1214,
+     1074,
+     1079,
+     1077,
+     1085,
+     1090,
+     1094,
+     1066,
+     1098,
+     1078,
+     1069,
+     1081
+    ]
+   },
+   "start_of_process": {
+    "median": 897,
+    "min": 895,
+    "max": 913,
+    "values": [
+     912,
+     912,
+     913,
+     911,
+     897,
+     896,
+     897,
+     896,
+     913,
+     913,
+     897,
+     912,
+     895,
+     896,
+     896
+    ]
+   },
+   "memory_metrics": [
+    {
+     "Absolute Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       50399.656
+      ]
+     },
+     "Memory Peak Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       50399.656
+      ]
+     },
+     "Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    },
+    {
+     "Absolute Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       50514.368
+      ]
+     },
+     "Memory Peak Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       50514.368
+      ]
+     },
+     "Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    },
+    {
+     "Absolute Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       49990.056
+      ]
+     },
+     "Memory Peak Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       49990.056
+      ]
+     },
+     "Memory Physical (expo)": {
+      "unit": "kB",
+      "values": [
+       0
+      ]
+     }
+    }
+   ],
+   "change": {
+    "hot": [
+     0.21,
+     0.2,
+     0.2,
+     0.22,
+     0.17
+    ],
+    "hot_precision": 0.066
+   }
+  }
+ },
+ "device": "simulator of iPhone 17, iOS 27.3",
+ "is_real": false,
+ "load": "load 1.4 to 16.6 on 12 cores",
+ "load_values": [
+  3.2,
+  3.2,
+  3.1,
+  16.6,
+  3.3,
+  3.3,
+  2.6,
+  1.4,
+  1.4,
+  4.1,
+  2.5,
+  2.2,
+  1.8,
+  11.5
+ ]
+}

@@ -71,11 +71,12 @@ cd my-app && uxide run web --watch
 - [Guide](https://k18k.github.io/uxide/guide/components.html): components, state, layout, screens, server data, shipping
 - [Reference](https://k18k.github.io/uxide/reference/elements.html): every element, `uxide.toml`, the `uxide` command, the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html)
 - [Examples](https://github.com/k18k/uxide/tree/main/examples): complete apps
-- [For coding agents](https://k18k.github.io/uxide/guide/agents.html): `npx skills add k18k/uxide`
+- [uxpdf](https://k18k.github.io/uxide/uxpdf/), a crate of its own that makes PDF documents from components
+- [For coding agents](https://k18k.github.io/uxide/guide/agents.html): `npx skills add k18k/uxide`, or the documentation as text: [llms.txt](https://k18k.github.io/uxide/llms.txt), [all in one file](https://k18k.github.io/uxide/llms-full.txt)
 
 ## Status
 
-Version 0.1: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
+Version 0.3: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
 
 ## Contributing
 

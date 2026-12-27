@@ -1,8 +1,10 @@
 # 6. Make it look like yours
 
-Three things are new in this version: colors, a round button, and motion.
+This chapter gives the app colors, a round button and motion. So far it has a list that is kept on the device, and [a screen for each thing](5-second-screen.md). What it does stays the same.
 
-```rust,ignore
+This is the finished file ([lib.rs](https://github.com/k18k/uxide/blob/main/examples/shopping/src/lib.rs) in the repository):
+
+```rust,ignore (a file of examples/shopping, where it is tested)
 {{#include ../../../examples/shopping/src/lib.rs}}
 ```
 
@@ -24,4 +26,4 @@ The name under the icon is in `uxide.toml`. Replace `assets/icon.png` with a squ
 
 ## Try
 
-Run `uxide test web`: the tests of the last chapters still pass, on a page that looks different. They look for what the user sees, not for how it is made.
+Run `uxide test web`: the tests it runs are the same as before the change, and they still pass on a page that looks different. They look for what the user sees, not for how it is made.

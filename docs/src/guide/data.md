@@ -1,5 +1,7 @@
 # Data from a server
 
+This page shows how to load data from a server with `query`, how to change it with `mutation`, and how to set what every request needs.
+
 Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is in Rust too, [share its types](server.md).
 
 ## Reading
@@ -46,6 +48,8 @@ assert_eq!(app.texts(), ["First"]);
 
 `posts.refetch()` fetches again, and `posts.fetching()` tells whether a request is on its way.
 
+The cache is in the memory of the app: after a new start it is empty, and without a connection `get` then gives `Load::Failed`. Keep what has to be there offline in [`storage`](device.md#storage) or in a [database](database.md).
+
 ## Options
 
 ```rust
@@ -67,7 +71,7 @@ let rates = query_options::<Vec<f64>>(
 # uxide::headless::Headless::mount(Rates);
 ```
 
-When the key depends on a signal, such as a search text, use `query_with`: it takes closures and switches to the other key's data when the signal changes.
+When the key depends on a signal, such as a search text, use `query_with`: it takes closures and switches to the other key's data when the signal changes. The first example about [testing](testing.md) is a search with it.
 
 ## Changing
 
@@ -135,7 +139,7 @@ http::set_header("Authorization", Some(&format!("Bearer {token}")));
 let request = Request::get("/todos"); // https://api.example.com/v1/todos
 ```
 
-The headers go only to the server of the base address. A request to another one, such as a payment provider, is sent without them; give it its own with `.header(…)`. An app without a base address sends them everywhere.
+The headers go only to the server of the base address. A request to another one, such as a payment provider, is sent without them; give it its own with `.header(…)`. An app without a base address sends them everywhere. Since 0.2; before, they went to every server.
 
 After signing out, remove the header with `http::set_header("Authorization", None)` and forget the answers with `uxide::clear_cache()`.
 
@@ -143,7 +147,7 @@ On the web, the server must allow requests from your site (CORS), as with any we
 
 ## Headers of an answer
 
-`Request::send` hands over the whole answer, with its status and headers. This one waits as long as the server asks for:
+`Request::send` hands over the whole answer, with its status and headers. This one says how long the server asks to wait. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;

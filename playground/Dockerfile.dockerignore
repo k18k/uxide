@@ -1,0 +1,14 @@
+# Only what the build needs.
+*
+!Cargo.toml
+!Cargo.lock
+!README.md
+!crates
+!modules
+!examples
+!assets
+!playground
+!docs/src/reference/quick.md
+**/target
+playground/Dockerfile*
+playground/compose.yaml

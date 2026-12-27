@@ -19,12 +19,14 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 | `crates/uxide-macros/src/lib.rs` | `ux!`, `#[component]`, `#[uxide::main]` |
 | `crates/uxide-cli/src/` | The `uxide` command |
 | `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
+| `crates/uxpdf/`, `crates/uxpdf-macros/` | PDF documents as components: a project of its own that does not use `uxide`, with its own version. Its documentation is the mdBook in `crates/uxpdf/docs/`; its code blocks run as doctests, and `playground/` in it, which runs documents without a compiler, draws their pictures. A new element or property goes into `view.rs`, `playground/src/views.rs`, `playground/src/page.html` and the book |
 | `modules/` | Everything with native code, a folder for each module: `camera`, `database`, `sockets` and others are a part of `uxide` (`uxide::camera`) and go into an app only if it calls them. A new module is a folder here, never a crate. See [its README](modules/README.md) |
 | `Cargo.toml` | The package `uxide` and the workspace. The package is here so that it can contain `modules/` |
 | `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
-| `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too |
+| `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too. `scripts/docs.py` makes [llms.txt](https://k18k.github.io/uxide/llms.txt) and the Markdown of each page from it |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
+| `bench/compare/` | The same app in Uxide and in Expo, and scripts that measure both. See [its page](docs/src/contributing/measurements.md) |
 
 ## Commands
 

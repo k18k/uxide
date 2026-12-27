@@ -1,6 +1,8 @@
 # Several builds of one app
 
-A build for testers, another for development and the one in the stores can be on the same phone, each with its own name, icon and server. `uxide.toml` describes the app and, for each *variant*, only what is different:
+This page shows how to make several builds of one app, such as one for testers and one for the stores. Since 0.2.
+
+They can be on the same phone, each with its own name, icon and server. `uxide.toml` describes the app and, for each *variant*, only what is different:
 
 ```toml
 [app]
@@ -31,7 +33,15 @@ uxide submit android --variant staging
 
 `app_value!` reads `[values]` while the app is compiled:
 
-```rust,ignore
+```rust,ignore (app_value! reads the uxide.toml of an app)
+use uxide::prelude::*;
+
+#[component]
+fn App(server: String, page_size: u32) -> impl IntoView {
+    http::set_base_url(&server);
+    ux! { Text { "{page_size} orders on a page" } }
+}
+
 #[uxide::main]
 fn main() {
     let server: &str = app_value!("server");

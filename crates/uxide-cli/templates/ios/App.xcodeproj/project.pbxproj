@@ -237,7 +237,7 @@
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_frameworks}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}";
 				RUST_PROFILE = debug;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -273,7 +273,7 @@
 {{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_frameworks}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}";
 				RUST_PROFILE = release;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

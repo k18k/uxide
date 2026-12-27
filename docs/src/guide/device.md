@@ -1,6 +1,6 @@
 # Device and storage
 
-These functions work the same on every platform. Call them from handlers and effects.
+This page lists the small things an app asks of the device, such as sharing a text or keeping the screen on, and shows how to store settings. These functions work the same on every platform. Call them from handlers and effects.
 
 | | |
 |---|---|
@@ -10,14 +10,14 @@ These functions work the same on every platform. Call them from handlers and eff
 | `haptic()` | A short tap of the vibration motor, where there is one |
 | `wide()`, `window_size()` | [How much room there is](wide.md) |
 | `locale()` | The user's language and region, like `en-US` |
-| `timestamp()` | This moment in milliseconds since 1970, for `Date::at` and to compare with a server. `now()` measures how long something takes. |
-| `language()` | The language for the app's texts: the user's, if it is under `languages` in `uxide.toml` |
-| `right_to_left()` | Whether that language is written from right to left |
-| `set_words(…)` | Replaces "Back", "Cancel", "OK" and others that come from Uxide. It knows them in 27 languages. |
+| `timestamp()` | This moment in milliseconds since 1970, for `Date::at` and to compare with a server. `now()` measures how long something takes. Since 0.1.2: `timestamp`. |
+| `language()` | The language for the app's texts: the user's, if it is under `languages` in `uxide.toml`. Since 0.1.2. |
+| `right_to_left()` | Whether that language is written from right to left. Since 0.1.2. |
+| `set_words(…)` | Replaces "Back", "Cancel", "OK" and others that come from Uxide. It knows them in 27 languages. Since 0.1.2. |
 | `app_active()` | [Whether the app is in front](files.md#in-front-or-in-the-background) |
-| `keep_screen_on(true)` | Keeps the screen from switching off while the component that calls it is shown; also with a signal |
-| `lock_orientation(Orientation::Landscape)` | Turns the app and keeps it so while the component that calls it is shown. On phones; a browser turns only a page that fills the screen |
-| `ask_for_review()` | The system's window for rating the app, on iOS. Returns `false` elsewhere: offer a button with [`open_store`](after-release.md) there |
+| `keep_screen_on(true)` | Keeps the screen from switching off while the component that calls it is shown; also with a signal. A browser does it only on pages with HTTPS. Since 0.2. |
+| `lock_orientation(Orientation::Landscape)` | Turns the app and keeps it so while the component that calls it is shown. On phones; a browser turns only a page that fills the screen, and tablets may ignore it. Since 0.2. |
+| `ask_for_review()` | The system's window for rating the app, on iOS. The system decides whether it appears, at most three times a year, so call it after something went well and not from a button. Returns `false` elsewhere, since the window of Android needs a library of Google: offer a button with [`open_store`](after-release.md) there. Since 0.2. |
 | `after(500, \|\| …)` | Runs once, after so many milliseconds |
 | `every(1_000, \|\| …)` | Runs repeatedly while the screen that started it is shown |
 
@@ -58,4 +58,8 @@ assert_eq!(app.stored("settings").as_deref(), Some(r#"{"units":"imperial"}"#));
 
 `std::thread`, `std::fs` and `std::time::Instant` do not work in a browser. For timing use `after`, `every` and `uxide::now()`.
 
-For the camera, photos, files, secrets and notifications see [the next page](files.md). The location, contacts and calls have [a page](location.md) too. Anything else you can reach from [your own native code](modules.md).
+For the camera, photos, files, secrets and notifications see [Photos, files, secrets, notifications](files.md). The location, contacts and calls have [a page](location.md) too.
+
+## What is missing
+
+Uxide has nothing for purchases in the app, maps, ads, Bluetooth, and work in the background. You can reach them from [your own native code](modules.md).

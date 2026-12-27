@@ -1,5 +1,7 @@
 # Live connections and large files
 
+This page shows how to keep a WebSocket open, and how to download and upload files of any size. Since 0.1.2.
+
 ## WebSockets
 
 `socket` opens a connection that stays open while the screen is shown, and runs the closure with every message:
@@ -92,7 +94,7 @@ assert_eq!(app.texts(), ["offline"]);
 
 `Request::put(url).upload(&file, |progress| …, |answer| …)` sends a picked file as the body, straight from where it is. For a form with fields use [`send_form`](files.md), which goes through memory.
 
-Transfers stop when the system ends the app. Going on in the background is not supported yet.
+Transfers stop when the system ends the app. Going on in the background is not supported yet: the user has to keep the app open.
 
 ## A server on your computer
 

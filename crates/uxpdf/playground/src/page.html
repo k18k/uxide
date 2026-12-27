@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>uxpdf playground</title>
+    <meta name="description" content="Write a PDF document in Rust and see its pages at once. Runs in the browser, without a server." />
+    <style>
+      :root { color-scheme: light dark; --line: #8884; --soft: #8881; --accent: #c2410c;
+        --keyword: #8250df; --property: #0550ae; --string: #116329; --number: #0f766e; --call: #7a5c00; --comment: #656d76; --bad: #cf222e; }
+      @media (prefers-color-scheme: dark) { :root { --accent: #fb923c;
+        --keyword: #d2a8ff; --property: #79c0ff; --string: #7ee787; --number: #5eead4; --call: #e3c56b; --comment: #9198a1; --bad: #ff7b72; } }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
+      body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; font: 15px system-ui; background: canvas; }
+      header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      header .name { font-weight: 700; font-size: 18px; color: inherit; text-decoration: none; }
+      header .space { flex: 1; }
+      button, select { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: inherit; cursor: pointer; }
+      button.main { background: #c2410c; border-color: #c2410c; color: #fff; font-weight: 600; }
+      button:disabled { opacity: 0.6; cursor: default; }
+      button[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+      main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; position: relative; }
+      main.with-sheet { grid-template-columns: 330px 1fr 1fr; }
+      .code { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+      .tabs { display: flex; gap: 4px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); }
+      .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+      .tabs button[aria-selected="true"] { border-color: var(--accent); font-weight: 600; }
+      /* The colors are in a layer under the field, whose own text is transparent. */
+      .editor { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+      .editor textarea, .editor .colors { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; tab-size: 4; white-space: pre; letter-spacing: 0; padding: 12px 16px; margin: 0; border: 0; }
+      .editor #code, .editor #data { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; outline-offset: -2px; background: transparent; color: transparent; caret-color: CanvasText; overflow: auto; }
+      .editor #code::selection, .editor #data::selection { background: #4a90e266; color: transparent; }
+      .editor .colors { position: absolute; top: 0; left: 0; min-width: 100%; pointer-events: none; }
+      .editor .monaco { position: absolute; inset: 0; }
+      /* By name and not `textarea`: Monaco has one of its own in some browsers. */
+      .editor.with-monaco #code, .editor.with-monaco #data, .editor.with-monaco .colors { display: none; }
+      .editor:not(.with-monaco) .monaco { display: none; }
+      @media (forced-colors: active) { .editor #code, .editor #data { color: CanvasText; } .editor .colors { display: none; } }
+      .k { color: var(--keyword); } .e { color: var(--accent); font-weight: 600; } .p { color: var(--property); } .s { color: var(--string); }
+      .n { color: var(--number); } .f { color: var(--call); } .c { color: var(--comment); font-style: italic; }
+      #theme { padding: 16px; overflow: auto; flex: 1; }
+      #theme p { max-width: 56ch; margin: 0 0 16px; line-height: 1.5; }
+      #theme label { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 12px; margin: 10px 0; }
+      #theme input[type="color"] { width: 64px; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; }
+      #theme input[type="range"] { max-width: 260px; accent-color: var(--accent); }
+      #theme .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+      #theme .presets span { display: inline-block; width: 12px; height: 12px; border-radius: 6px; margin-right: 6px; vertical-align: -1px; }
+      #said { margin: 0; max-height: 30%; overflow: auto; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--soft); font-size: 13px; line-height: 1.5; }
+      #said:empty { display: none; }
+      #said b { color: var(--bad); } #said button { padding: 1px 8px; font-size: 13px; }
+      #sheet { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: canvas; font-size: 13px; }
+      #sheet .top { display: flex; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+      #sheet input { flex: 1; min-width: 0; font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--soft); color: inherit; }
+      #all { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 24px; }
+      #all details { border-bottom: 1px solid var(--line); } #all summary { padding: 8px 2px; cursor: pointer; font-weight: 600; }
+      #all p { margin: 2px 0 8px; line-height: 1.45; } #all .props { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+      #all .props button { font: 12px ui-monospace, Menlo, Consolas, monospace; padding: 2px 6px; border-radius: 5px; color: var(--property); }
+      #all pre { margin: 4px 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+      #all .insert { padding: 3px 12px; margin: 4px 0 12px; }
+      .pages { border-left: 1px solid var(--line); overflow: auto; background: #8883; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 20px; min-width: 0; }
+      .pages.old { opacity: 0.55; }
+      .pages img { display: block; width: 100%; max-width: 820px; height: auto; background: #fff; box-shadow: 0 1px 8px #0004; }
+      .pages p { color: GrayText; }
+      a { color: var(--accent); }
+      @media (max-width: 1100px) {
+        main.with-sheet { grid-template-columns: 1fr 1fr; }
+        #sheet { position: absolute; inset: 0 0 0 auto; width: min(400px, 100%); z-index: 1; border-right: 0; border-left: 1px solid var(--line); }
+      }
+      /* With smaller letters in a field an iPhone enlarges the whole page. */
+      @media (pointer: coarse) { .editor textarea, .editor .colors, #sheet input { font-size: 16px; } button, select { min-height: 40px; } }
+      @media (max-width: 760px) {
+        body { height: auto; }
+        main, main.with-sheet { grid-template-columns: 1fr; }
+        #sheet { position: fixed; }
+        .code { height: 60vh; }
+        .pages { border-left: 0; border-top: 1px solid var(--line); padding: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="name" href="../">uxpdf</a>
+      <select id="templates" aria-label="Template"></select>
+      <button class="main" id="save" disabled title="Ctrl+S or ⌘S tidies the code and builds">Download PDF</button>
+      <button id="share">Copy link</button>
+      <span class="space"></span>
+      <button id="open-sheet" aria-expanded="false" aria-controls="sheet">Cheat sheet</button>
+    </header>
+    <main>
+      <aside id="sheet" aria-label="Cheat sheet" hidden>
+        <div class="top"><input id="find" type="search" placeholder="Find an element or a property" aria-label="Find in the cheat sheet" /><button id="close-sheet">Close</button></div>
+        <div id="all"></div>
+      </aside>
+      <div class="code">
+        <div class="tabs" role="tablist">
+          <button role="tab" id="tab-code" aria-selected="true">Code</button>
+          <button role="tab" id="tab-data" aria-selected="false">Data</button>
+          <button role="tab" id="tab-theme" aria-selected="false">Theme</button>
+        </div>
+        <div class="editor" id="edit-code"><div class="colors" aria-hidden="true"></div><textarea id="code" aria-label="Rust code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="monaco"></div></div>
+        <div class="editor" id="edit-data" hidden><div class="colors" aria-hidden="true"></div><textarea id="data" aria-label="The data in JSON" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea><div class="monaco"></div></div>
+        <div id="theme" hidden></div>
+        <div id="said" role="status"></div>
+      </div>
+      <div class="pages" id="pages" aria-label="The pages"><p>Loading…</p></div>
+    </main>
+    <script type="application/json" id="examples">{{templates}}</script>
+    <script type="text/plain" id="worker">
+      // The document is made beside the page, so that slow code never blocks it.
+      let wasm = null, module = null;
+      const start = async (address) => {
+        module ??= await WebAssembly.compile(await (await fetch(address)).arrayBuffer());
+        wasm = (await WebAssembly.instantiate(module)).exports;
+        wasm.uxpdf_seed(put(crypto.getRandomValues(new Uint8Array(32))), 32);
+      };
+      const put = (bytes) => {
+        const at = wasm.uxpdf_room(bytes.length);
+        new Uint8Array(wasm.memory.buffer, at, bytes.length).set(bytes);
+        return at;
+      };
+      onmessage = async ({ data: { id, address, task } }) => {
+        const answer = () => new Uint8Array(wasm.memory.buffer, wasm.uxpdf_answer(), wasm.uxpdf_length()).slice();
+        try {
+          if (!wasm) await start(address);
+          const bytes = new TextEncoder().encode(JSON.stringify(task));
+          wasm.uxpdf_run(put(bytes), bytes.length);
+          const said = answer();
+          postMessage({ id, said: task.task === "file" ? said : JSON.parse(new TextDecoder().decode(said)) });
+        } catch (error) {
+          let why = String(error);
+          try { why = JSON.parse(new TextDecoder().decode(answer())).panic ?? why; } catch {}
+          // It is broken now; the next task gets a new one.
+          wasm = null;
+          postMessage({ id, said: { problem: { message: why, line: 0 } } });
+        }
+      };
+    </script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const TEMPLATES = JSON.parse($("examples").textContent);
+      const escape = (text) => String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+
+      // --- What there is, for the cheat sheet and the suggestions ---
+
+      const SIZE = "points", COLOR = "color", YES = "true or false", TEXT = "text", WHOLE = "whole number", CHOICE = (kind) => kind;
+      const LETTERS = { font_size: SIZE, line_height: "a multiple of the size", letter_spacing: SIZE, bold: YES, italic: YES, underline: YES, strikethrough: YES, color: COLOR };
+      const BOX = { width: SIZE, height: SIZE, min_height: SIZE, max_width: SIZE, grow: "share of the free space", padding: SIZE, padding_x: SIZE, padding_y: SIZE, padding_top: SIZE, padding_bottom: SIZE, padding_left: SIZE, padding_right: SIZE,
+        background: COLOR, border: SIZE, border_color: COLOR, corner_radius: SIZE, opacity: "0 to 1", rotate: "degrees", place: "Place", offset_x: SIZE, offset_y: SIZE,
+        keep_together: YES, keep_with_next: YES, clip: YES, link: TEXT, anchor: TEXT, bookmark: TEXT, alt: TEXT, span: WHOLE, row_span: WHOLE };
+      const ROWS = { gap: SIZE, align: "Align", justify: "Justify" };
+      const ELEMENTS = {
+        View: ["Elements below each other.", ROWS, { ...BOX, ...LETTERS }, 'View { gap: 4, padding: 12, background: Color::SURFACE,\n    "One"\n    "Two"\n}'],
+        Row: ["Elements beside each other.", { ...ROWS, wrap: YES }, { ...BOX, ...LETTERS }, 'Row { gap: 12,\n    Text { grow: 1, "Left" }\n    "Right"\n}'],
+        Text: ["Letters, in as many lines as they need. A text in quotes alone is one too.", { align: "Align", max_lines: WHOLE }, { ...LETTERS, ...BOX }, 'Text { bold: true, "Hello" }'],
+        Span: ["A part of a Text with another look.", { link: TEXT, superscript: YES, subscript: YES }, LETTERS, 'Text { "It is " Span { bold: true, "important" } "." }'],
+        Heading: ["A heading. It stays with what follows and is a bookmark.", { level: "1 to 6", align: "Align", max_lines: WHOLE }, { ...LETTERS, ...BOX }, 'Heading { level: 2, "Chapter" }'],
+        List: ["Points with a sign or a number.", { numbered: YES, start: WHOLE, marker: TEXT, gap: SIZE }, { ...LETTERS, ...BOX }, 'List {\n    "First"\n    "Second"\n}'],
+        Table: ["Rows with cells below each other. The heading is there again on each page.", { columns: "[Column::share(1), …]", look: "TableLook", cell_padding_x: SIZE, cell_padding_y: SIZE, align: "Align" }, { ...LETTERS, ...BOX },
+          'Table { columns: [Column::share(1), Column::fit().end()],\n    TableHead { "Name" "Price" }\n    TableRow { "Tea" "2.50" }\n}'],
+        TableHead: ["The heading of a table, a cell for each element in it.", {}, { background: COLOR, ...LETTERS }, 'TableHead { "Name" "Price" }'],
+        TableRow: ["A row of a table, a cell for each element in it.", { align: "Align" }, { background: COLOR, min_height: SIZE, keep_with_next: YES, ...LETTERS }, 'TableRow { "Tea" "2.50" }'],
+        Columns: ["Columns as in a newspaper.", { count: WHOLE, gap: SIZE }, { ...LETTERS, ...BOX }, 'Columns { count: 2,\n    "A long text goes on in the next column."\n}'],
+        Image: ["A JPEG or PNG. The playground has photo.jpg.", { data: 'include_bytes!("photo.jpg")', fit: "Fit" }, BOX, 'Image { data: include_bytes!("photo.jpg"), height: 80, corner_radius: 8 }'],
+        Svg: ["A drawing from an SVG file. The playground has logo.svg.", { data: 'include_str!("logo.svg")' }, { ...BOX, color: COLOR }, 'Svg { data: include_str!("logo.svg"), width: 40 }'],
+        QrCode: ["A QR code.", { data: TEXT }, { ...BOX, color: COLOR }, 'QrCode { data: "https://example.com", width: 80 }'],
+        BarCode: ["A bar code, Code 128.", { data: TEXT }, { ...BOX, color: COLOR }, 'BarCode { data: "ABC-123", height: 40 }'],
+        BarChart: ["Bars for a few values.", { data: '[("May", 12.0), …]', height: SIZE, color: COLOR, show: '|value| format!("{value}")', alt: TEXT }, {}, 'BarChart { data: [("May", 12.0), ("June", 19.5), ("July", 15.0)], height: 100 }'],
+        LineChart: ["A line through values.", { data: '[("May", 12.0), …]', height: SIZE, color: COLOR, show: '|value| format!("{value}")', alt: TEXT }, {}, 'LineChart { data: [("May", 12.0), ("June", 19.5), ("July", 15.0)], height: 100 }'],
+        Rule: ["A line across.", { height: SIZE, background: COLOR }, BOX, "Rule {}"],
+        EachPage: ["Stands on every page, with its number and how many there are.", { inset: SIZE, front: YES }, {}, 'EachPage(page, total) {\n    Text { place: Place::BottomRight, font_size: 8, "{page} / {total}" }\n}'],
+        PageBreak: ["What follows begins on a new page.", {}, {}, "PageBreak {}"],
+        Contents: ["The headings with their pages.", { level: "1 to 6" }, { ...LETTERS, ...BOX }, "Contents {}"],
+        TextField: ["A field to fill in.", { name: TEXT, value: TEXT, multiline: YES }, BOX, 'TextField { name: "city", width: 200 }'],
+        CheckBox: ["A box to tick.", { name: TEXT, checked: YES }, BOX, 'CheckBox { name: "agree" }'],
+      };
+      const OPTIONS = { name: "the name of the file", size: "PageSize", landscape: YES, margin: SIZE, margin_x: SIZE, margin_y: SIZE, margin_top: SIZE, margin_bottom: SIZE, theme: "Theme", title: TEXT, author: TEXT, subject: TEXT, keywords: TEXT, language: TEXT, password: TEXT, archive: YES, accessible: YES };
+      const NAMES = {
+        Color: ["ACCENT", "TEXT", "MUTED", "ON_ACCENT", "LINE", "SURFACE", "BLACK", "WHITE", "GRAY", "LIGHT_GRAY", "RED", "GREEN", "BLUE", "ORANGE", "hex(0x1864AB)", "rgb(24, 100, 171)"],
+        Place: ["TopLeft", "Top", "TopRight", "Left", "Center", "Right", "BottomLeft", "Bottom", "BottomRight"],
+        Align: ["Start", "Center", "End", "Stretch"], Justify: ["Start", "Center", "End", "SpaceBetween"],
+        TableLook: ["Lines", "Stripes", "Grid", "Plain"], Fit: ["Contain", "Cover", "Fill"],
+        PageSize: ["A3", "A4", "A5", "LETTER", "LEGAL", "millimeters(100.0, 150.0)", "points(300.0, 400.0)"],
+        Column: ["share(1)", "fit()", "points(80)", "fit().end()"], Theme: ["new(Color::hex(0x1864AB))", "default()"], Numbers: ["ENGLISH", "GERMAN", "POLISH", "SWISS"],
+      };
+      const example = (kind) => NAMES[kind] ? `${kind}::${NAMES[kind][0]}` : { [SIZE]: "12", [COLOR]: "Color::ACCENT", [YES]: "true", [TEXT]: '""', [WHOLE]: "2", "1 to 6": "2", "0 to 1": "0.5", degrees: "45", "a multiple of the size": "1.6", "share of the free space": "1", "the name of the file": "report" }[kind] ?? kind;
+
+      // --- Colors ---
+
+      const WORDS = new Set("as break const continue else enum false fn for if impl in let match mod mut pub ref return static struct true type use where while".split(" "));
+      const TOKEN = /(\/\/[^\n]*|\/\*[^]*?(?:\*\/|$))|("(?:\\[^]|[^"\\])*"?|'(?:\\.|[^'\\\n])')|('[a-zA-Z_]\w*|#!?\[[^\]\n]*\])|(\d[\d_]*(?:\.\d[\d_]*)?(?:[a-z]\w*)?|0x[\da-fA-F_]+)|([A-Za-z_]\w*)|\s+|[^]/g;
+      const mark = (kind, text) => `<span class="${kind}">${escape(text)}</span>`;
+      const string = (text) => text.split(/(\{[\w.]+(?::[^{}"]*)?\})/).map((part, odd) => mark(odd % 2 ? "e" : "s", part)).join("");
+      const word = (name, after) => WORDS.has(name) ? "k" : /^!(?!=)|^\(/.test(after) ? "f" : /^[A-Z]/.test(name) ? (/^\s*\{/.test(after) ? "e" : "n") : /^\s*:(?!:)/.test(after) ? "p" : "";
+      const paint = (text) => {
+        let html = "";
+        for (const found of text.matchAll(TOKEN)) {
+          const [all, comment, quoted, attribute, number, name] = found, end = found.index + all.length;
+          const kind = comment ? "c" : attribute ? "k" : number ? "n" : name ? word(name, text.slice(end, end + 40)) : "";
+          html += quoted ? (/^\s*:/.test(text.slice(end, end + 3)) ? mark("p", all) : string(all)) : kind ? mark(kind, all) : escape(all);
+        }
+        return html;
+      };
+
+      // A field with colors, until Monaco is there. Phones keep it: Monaco does not support them.
+      const editor = (name) => {
+        const box = $("edit-" + name), area = $(name), colors = box.querySelector(".colors");
+        const it = { monaco: null, changed: () => {},
+          get: () => (it.monaco ? it.monaco.getValue() : area.value),
+          set: (text) => { if (it.monaco) it.monaco.setValue(text); else { area.value = text; area.scrollTo(0, 0); repaint(); } },
+          at: () => (it.monaco ? it.monaco.getModel().getOffsetAt(it.monaco.getPosition()) : area.selectionStart),
+          // One step to undo; the cursor stays in its line.
+          replace: (text) => {
+            if (text === it.get()) return;
+            if (it.monaco) {
+              const model = it.monaco.getModel(), place = it.monaco.getPosition(), inside = model.getLineContent(place.lineNumber).trimStart().length - (model.getLineMaxColumn(place.lineNumber) - place.column);
+              it.monaco.pushUndoStop();
+              it.monaco.executeEdits("uxpdf", [{ range: model.getFullModelRange(), text }]);
+              it.monaco.pushUndoStop();
+              const line = Math.min(place.lineNumber, model.getLineCount());
+              it.monaco.setPosition({ lineNumber: line, column: Math.max(1, model.getLineFirstNonWhitespaceColumn(line) + Math.max(0, inside)) });
+              return;
+            }
+            const place = area.selectionStart, top = area.scrollTop;
+            area.value = text; area.setSelectionRange(place, place); area.scrollTop = top; repaint();
+          },
+          insert: (text) => {
+            if (it.monaco) {
+              it.monaco.focus();
+              const from = it.monaco.getSelection();
+              it.monaco.executeEdits("uxpdf", [{ range: from, text, forceMoveMarkers: true }]);
+              return;
+            }
+            area.focus();
+            if (!document.execCommand("insertText", false, text)) area.setRangeText(text, area.selectionStart, area.selectionEnd, "end");
+            repaint(); it.changed();
+          },
+          go: (line, column) => {
+            if (it.monaco) { it.monaco.revealLineInCenter(line); it.monaco.setPosition({ lineNumber: line, column }); return it.monaco.focus(); }
+            const at = it.get().split("\n").slice(0, line - 1).reduce((sum, one) => sum + one.length + 1, 0) + column - 1;
+            area.focus(); area.setSelectionRange(at, at);
+          },
+        };
+        const follow = () => { colors.style.transform = `translate(${-area.scrollLeft}px, ${-area.scrollTop}px)`; };
+        const repaint = () => { colors.innerHTML = paint(area.value) + "\n"; follow(); };
+        area.addEventListener("input", () => { repaint(); it.changed(); });
+        area.addEventListener("scroll", follow);
+        area.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter" || event.isComposing) return;
+          const line = area.value.slice(area.value.lastIndexOf("\n", area.selectionStart - 1) + 1, area.selectionStart);
+          event.preventDefault();
+          it.insert("\n" + line.match(/^\s*/)[0] + (/[{[(]\s*$/.test(line) ? "    " : ""));
+        });
+        return it;
+      };
+      const code = editor("code"), data = editor("data");
+
+      // --- Building ---
+
+      let worker = null, tasks = new Map(), next = 0, pages = [];
+      const ask = (task) => new Promise((done) => {
+        worker ??= (() => {
+          const made = new Worker(URL.createObjectURL(new Blob([$("worker").textContent], { type: "text/javascript" })));
+          made.onmessage = ({ data: { id, said } }) => { tasks.get(id)?.(said); tasks.delete(id); };
+          return made;
+        })();
+        const id = ++next;
+        // The first one waits for the download.
+        const limit = setTimeout(() => {
+          worker?.terminate(); worker = null;
+          const all = [...tasks.values()]; tasks.clear();
+          all.forEach((one) => one({ problem: { message: "This takes too long for the playground.", line: 0 } }));
+        }, pages.length ? 15000 : 60000);
+        tasks.set(id, (said) => { clearTimeout(limit); done(said); });
+        worker.postMessage({ id, address: new URL("uxpdf-playground.wasm", location.href).href, task });
+      });
+
+      let latest = 0, made = null, wait = 0;
+      const show = (said) => {
+        const box = $("said"), problem = said.problem;
+        for (const one of [code, data]) if (one.monaco) monaco.editor.setModelMarkers(one.monaco.getModel(), "uxpdf", []);
+        box.replaceChildren();
+        $("pages").classList.toggle("old", !!problem);
+        if (problem) {
+          const name = document.createElement("b"); name.textContent = "Not yet: ";
+          box.append(name, problem.message + " ");
+          if (problem.line > 0) {
+            const go = document.createElement("button"); go.textContent = "Line " + problem.line;
+            go.onclick = () => { open("code"); code.go(problem.line, problem.column); };
+            box.append(go);
+            if (code.monaco) {
+              const { line, column, endLine, endColumn } = problem;
+              const wide = endLine > line || endColumn > column ? endColumn : column + 1;
+              monaco.editor.setModelMarkers(code.monaco.getModel(), "uxpdf", [{ startLineNumber: line, startColumn: column, endLineNumber: Math.max(line, endLine), endColumn: wide, message: problem.message, severity: 8 }]);
+            }
+          }
+          return;
+        }
+        made = said;
+        $("save").disabled = false;
+        for (const warning of said.warnings) { const line = document.createElement("div"); line.textContent = "Warning: " + warning; box.append(line); }
+        // Pages that stay the same are not drawn again, so nothing flickers.
+        const holder = $("pages");
+        if (!pages.length) holder.replaceChildren();
+        said.pages.forEach((svg, index) => {
+          let page = pages[index];
+          if (page?.svg === svg) return;
+          if (!page) { page = pages[index] = { image: new Image(), svg: "" }; holder.append(page.image); }
+          const address = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), old = page.address;
+          Object.assign(page, { svg, address });
+          page.image.alt = "Page " + (index + 1);
+          page.image.onload = () => old && URL.revokeObjectURL(old);
+          page.image.src = address;
+        });
+        pages.splice(said.pages.length).forEach((page) => { page.image.remove(); URL.revokeObjectURL(page.address); });
+      };
+      const build = async () => {
+        const number = ++latest;
+        const said = await ask({ task: "make", code: code.get(), data: data.get() });
+        if (number === latest) show(said);
+      };
+      const soon = () => { clearTimeout(wait); wait = setTimeout(build, 250); };
+      code.changed = data.changed = soon;
+      const tidy = async () => {
+        const { code: neat } = await ask({ task: "neat", code: code.get() });
+        if (neat) code.replace(neat);
+        try { data.replace(JSON.stringify(JSON.parse(data.get()), null, 2) + "\n"); } catch {}
+        build();
+      };
+      addEventListener("keydown", (event) => {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key.toLowerCase() === "s" || event.key === "Enter")) { event.preventDefault(); event.stopPropagation(); tidy(); }
+      }, true);
+      $("save").onclick = async () => {
+        await build();
+        const bytes = await ask({ task: "file" });
+        if (!(bytes instanceof Uint8Array) || !bytes.length) return;
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        link.download = made.name + ".pdf"; link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      };
+
+      // --- Tabs, templates and links ---
+
+      const open = (tab) => {
+        for (const name of ["code", "data", "theme"]) {
+          $("tab-" + name).setAttribute("aria-selected", name === tab);
+          $(name === "theme" ? "theme" : "edit-" + name).hidden = name !== tab;
+        }
+        if (tab === "theme") drawTheme();
+      };
+      for (const name of ["code", "data", "theme"]) $("tab-" + name).onclick = () => open(name);
+
+      const pack = async (text) => {
+        const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer());
+        return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+      };
+      const unpack = async (text) => {
+        const bytes = Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0));
+        return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+      };
+      const load = (template) => { code.set(template.code); data.set(template.data); $("templates").value = template.name ?? ""; if (!$("theme").hidden) drawTheme(); build(); };
+      $("templates").innerHTML = TEMPLATES.map(({ name, title }) => `<option value="${name}">${escape(title)}</option>`).join("");
+      $("templates").onchange = () => { load(TEMPLATES.find(({ name }) => name === $("templates").value)); history.replaceState(null, "", "#" + $("templates").value); };
+      $("share").onclick = async () => {
+        location.hash = "code=" + await pack(JSON.stringify([code.get(), data.get()]));
+        let text = "Copied";
+        try { await navigator.clipboard.writeText(location.href); } catch { text = "It is in the address bar"; }
+        $("share").textContent = text; setTimeout(() => ($("share").textContent = "Copy link"), 2000);
+      };
+      const fromAddress = async () => {
+        const hash = location.hash.slice(1);
+        if (hash.startsWith("code=")) {
+          try { const [one, two] = JSON.parse(await unpack(hash.slice(5))); return load({ code: String(one), data: String(two) }); } catch {}
+        }
+        load(TEMPLATES.find(({ name }) => name === hash) ?? TEMPLATES[0]);
+      };
+      addEventListener("hashchange", () => { if (!location.hash.startsWith("#code=")) fromAddress(); });
+
+      // --- Theme ---
+
+      const LOOKS = [["Default", "#1A1A1A", "Lines"], ["Ocean", "#0B7285", "Stripes"], ["Brick", "#C2410C", "Stripes"], ["Forest", "#2B8A3E", "Lines"], ["Violet", "#5F3DC4", "Grid"], ["Gold", "#B08D3C", "Lines"]];
+      const chosen = { accent: "#0B7285", text: "#1A1A1A", muted: "#6B6B6B", size: 10.5, look: "Stripes" };
+      const closing = (text, at) => { let depth = 0; for (const found of text.slice(at).matchAll(TOKEN)) { const [all] = found; if ("([{".includes(all)) depth++; if (")]}".includes(all) && --depth < 0 || all === "," && !depth) return at + found.index; } return text.length; };
+      const applyTheme = () => {
+        const { accent, text, muted, size, look } = chosen;
+        const source = code.get();
+        if (/theme\s*=\s*input\.theme/.test(source)) {
+          try {
+            const value = JSON.parse(data.get());
+            value.theme = { accent, text, muted, font_size: size, table: look.toLowerCase() };
+            data.replace(JSON.stringify(value, null, 2) + "\n");
+          } catch {}
+          return soon();
+        }
+        const hex = (color) => `Color::hex(0x${color.slice(1).toUpperCase()})`;
+        const value = `Theme::new(${hex(accent)}).text(${hex(text)}).muted(${hex(muted)}).font_size(${size}).table(TableLook::${look})`;
+        const option = /(#\[pdf\([^\n]*?\btheme\s*=\s*)/.exec(source);
+        if (option) { const from = option.index + option[0].length; code.replace(source.slice(0, from) + value + source.slice(closing(source, from))); }
+        else code.replace(source.replace(/#\[pdf(\(|\])/, (all, end) => (end === "(" ? `#[pdf(theme = ${value}, ` : `#[pdf(theme = ${value})]`)));
+        soon();
+      };
+      const drawTheme = () => {
+        $("theme").innerHTML = `<p>A theme changes the whole document in one place. What you choose here is written into the code, or into the data if the document takes its theme from there.</p>
+          <div class="presets">${LOOKS.map(([name, color], index) => `<button data-look="${index}"><span style="background:${color}"></span>${name}</button>`).join("")}</div>
+          <label>Accent <input type="color" data-key="accent" value="${chosen.accent}" /></label>
+          <label>Text <input type="color" data-key="text" value="${chosen.text}" /></label>
+          <label>Quiet text <input type="color" data-key="muted" value="${chosen.muted}" /></label>
+          <label>Size of the text <input type="range" data-key="size" min="7" max="15" step="0.5" value="${chosen.size}" /></label>
+          <label>Tables <select data-key="look">${NAMES.TableLook.map((name) => `<option ${name === chosen.look ? "selected" : ""}>${name}</option>`).join("")}</select></label>`;
+        $("theme").querySelectorAll("[data-key]").forEach((input) => input.addEventListener("input", () => {
+          chosen[input.dataset.key] = input.dataset.key === "size" ? Number(input.value) : input.value;
+          applyTheme();
+        }));
+        $("theme").querySelectorAll("[data-look]").forEach((button) => (button.onclick = () => {
+          const [, accent, look] = LOOKS[button.dataset.look];
+          Object.assign(chosen, { accent, look }); applyTheme(); drawTheme();
+        }));
+      };
+
+      // --- Cheat sheet ---
+
+      const properties = (list) => Object.entries(list).map(([name, kind]) => `<button data-insert="${escape(`${name}: ${example(kind)}, `)}" title="${escape(kind)}">${name}</button>`).join("");
+      const drawSheet = () => {
+        const sought = $("find").value.trim().toLowerCase();
+        const fits = (text) => text.toLowerCase().includes(sought);
+        $("all").innerHTML = Object.entries(ELEMENTS).filter(([name, [about, own, more]]) => !sought || fits(name) || fits(about) || Object.keys({ ...own, ...more }).some(fits)).map(([name, [about, own, more, snippet]]) => {
+          const keep = (list) => (sought && !fits(name) && !fits(about) ? Object.fromEntries(Object.entries(list).filter(([key]) => fits(key))) : list);
+          return `<details ${sought ? "open" : ""}><summary>${name}</summary><p>${escape(about)}</p><pre>${paint(snippet)}</pre><button class="insert" data-insert="${escape(snippet + "\n")}">Insert</button>
+            <div class="props">${properties(keep(own))}</div><div class="props">${properties(keep(more))}</div></details>`;
+        }).join("") + (sought ? "" : `<details><summary>Options of #[pdf(…)]</summary><p>${Object.entries(OPTIONS).map(([name, kind]) => `<code>${name}</code> ${escape(kind)}`).join("<br>")}</p></details>
+          ${Object.entries(NAMES).map(([kind, names]) => `<details><summary>${kind}</summary><div class="props">${names.map((name) => `<button data-insert="${kind}::${name}">${name}</button>`).join("")}</div></details>`).join("")}`);
+      };
+      $("all").addEventListener("click", (event) => {
+        const text = event.target.closest("[data-insert]")?.dataset.insert;
+        if (!text) return;
+        open("code");
+        const before = code.get().slice(0, code.at()), space = before.slice(before.lastIndexOf("\n") + 1).match(/^\s*/)[0];
+        code.insert(text.replaceAll("\n", "\n" + space));
+      });
+      const sheet = (is) => { $("sheet").hidden = !is; $("open-sheet").setAttribute("aria-expanded", is); document.querySelector("main").classList.toggle("with-sheet", is); if (is) { drawSheet(); $("find").focus(); } };
+      $("open-sheet").onclick = () => sheet($("sheet").hidden);
+      $("close-sheet").onclick = () => sheet(false);
+      $("find").addEventListener("input", drawSheet);
+      $("sheet").addEventListener("keydown", (event) => event.key === "Escape" && sheet(false));
+
+      // --- Monaco, with what this page knows ---
+
+      const around = (text) => {
+        // The element whose braces the cursor is in.
+        const open = []; let before = "";
+        for (const [all, comment, quoted] of text.matchAll(TOKEN)) {
+          if (comment || quoted || /^\s+$/.test(all)) continue;
+          // `EachPage(page, total) {` belongs to the name before the parentheses.
+          if ("([{".includes(all)) open.push(all === "{" ? before : all + before);
+          else if (")]}".includes(all)) { before = open.pop()?.replace(/^[([]/, "") ?? ""; continue; }
+          before = all;
+        }
+        return open.at(-1) ?? "";
+      };
+      const fields = (source) => [...source.matchAll(/struct\s+\w+[^{]*\{([^}]*)\}/g)].flatMap(([, body]) => [...body.matchAll(/(\w+)\s*:\s*([\w<>:]+)/g)].map(([, name, kind]) => [name, kind]));
+      const components = (source) => [...source.matchAll(/#\[component\]\s*(?:pub\s+)?fn\s+(\w+)\s*(?:<[^>]*>)?\(([^)]*)\)/g)].map(([, name, inputs]) => [name, [...inputs.matchAll(/(\w+)\s*:\s*([^,]+)/g)].map(([, key, kind]) => [key, kind.trim()])]);
+      const suggest = (model, position) => {
+        const source = model.getValue(), before = source.slice(0, model.getOffsetAt(position)), word = model.getWordUntilPosition(position);
+        const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+        const { CompletionItemKind: Kind, CompletionItemInsertTextRule: Rule } = monaco.languages;
+        const plain = (text) => text.replaceAll("$", "\\$").replaceAll("}", "\\}");
+        const item = (label, kind, detail, insertText = label, isSnippet = false) => ({ label, kind, detail, range, insertText, insertTextRules: isSnippet ? Rule.InsertAsSnippet : undefined });
+        const property = ([name, kind]) => item(name, Kind.Property, kind, `${name}: \${1:${plain(example(kind))}},`, true);
+        const kind = /(\w+)::\w*$/.exec(before);
+        if (kind) return { suggestions: (NAMES[kind[1]] ?? []).map((name) => item(name, Kind.EnumMember, kind[1])) };
+        if (/\.\w*$/.test(before)) {
+          const methods = ["iter()", "len()", "is_empty()", "clone()", "to_string()", "to_uppercase()", "enumerate()", "map(|one| one)", "filter(|one| true)", "sum()", "show(value, 2)", "tint(0.2)", "end()"];
+          return { suggestions: [...fields(source).map(([name, type]) => item(name, Kind.Field, type)), ...methods.map((name) => item(name, Kind.Method, ""))] };
+        }
+        const inside = around(before), own = ELEMENTS[inside], mine = components(source);
+        const value = /(\w+)\s*:\s*\w*$/.exec(before);
+        if (value && (own || mine.some(([name]) => name === inside))) {
+          const type = { ...own?.[1], ...own?.[2] }[value[1]];
+          const names = NAMES[type] ? NAMES[type].map((name) => `${type}::${name}`) : type === COLOR ? NAMES.Color.map((name) => "Color::" + name) : type === YES ? ["true", "false"] : [];
+          return { suggestions: names.map((name) => item(name, Kind.Value, type)) };
+        }
+        if (/#\[pdf\([^\n]*$/.test(before)) return { suggestions: Object.entries(OPTIONS).map(([name, kind]) => item(name, Kind.Property, kind, `${name} = \${1:${plain(example(kind))}}`, true)) };
+        const elements = [
+          ...Object.entries(ELEMENTS).map(([name, [about, , , snippet]]) => ({ ...item(name, Kind.Class, "element", snippet), documentation: about })),
+          ...mine.map(([name, inputs]) => item(name, Kind.Function, "your component", `${name} { ${inputs.map(([key], index) => (key === "children" ? `$${index + 1}` : `${key}: \${${index + 1}:${key}}`)).join(", ")} }`, true)),
+        ];
+        const props = own ? [...Object.entries(own[1]), ...Object.entries(own[2])] : mine.find(([name]) => name === inside)?.[1].filter(([key]) => key !== "children") ?? [];
+        return { suggestions: [...props.map((one, index) => ({ ...property(one), sortText: "0" + String(index).padStart(3, "0") })), ...elements.map((one) => ({ ...one, sortText: "1" + one.label }))] };
+      };
+      const hover = (model, position) => {
+        const word = model.getWordAtPosition(position);
+        if (!word) return null;
+        const range = { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: word.endColumn };
+        const element = ELEMENTS[word.word];
+        if (element) return { range, contents: [{ value: element[0] }, { value: "```uxpdf\n" + element[3] + "\n```" }] };
+        const own = ELEMENTS[around(model.getValue().slice(0, model.getOffsetAt({ lineNumber: position.lineNumber, column: word.startColumn })))];
+        const kind = { ...own?.[1], ...own?.[2] }[word.word];
+        return kind ? { range, contents: [{ value: `\`${word.word}\`: ${kind}` }] } : null;
+      };
+      const startMonaco = () => {
+        monaco.languages.register({ id: "uxpdf" });
+        monaco.languages.setMonarchTokensProvider("uxpdf", { words: [...WORDS], tokenizer: {
+          root: [
+            [/\/\/.*$/, "comment"], [/\/\*/, "comment", "@comment"], [/#!?\[\w+/, "keyword"], [/"/, "string", "@string"], [/'(?:\\.|[^'\\])'/, "string"],
+            [/\d[\d_]*(\.\d[\d_]*)?\w*/, "number"], [/[A-Z]\w*(?=\s*\{)/, "element"], [/[A-Z]\w*/, "type"], [/[a-z_]\w*(?=!)/, "call"],
+            [/[a-z_]\w*(?=\s*:(?!:))/, "property"], [/[a-z_]\w*(?=\s*\()/, { cases: { "@words": "keyword", "@default": "call" } }], [/[a-z_]\w*/, { cases: { "@words": "keyword", "@default": "" } }],
+          ],
+          string: [[/\{\{|\}\}/, "string"], [/\{[\w.]+(?::[^{}"]*)?\}/, "element"], [/\\./, "string"], [/[^"\\{}]+/, "string"], [/"/, "string", "@pop"], [/./, "string"]],
+          comment: [[/\*\//, "comment", "@pop"], [/./, "comment"]],
+        } });
+        const pairs = [{ open: "{", close: "}" }, { open: "[", close: "]" }, { open: "(", close: ")" }, { open: '"', close: '"', notIn: ["string"] }];
+        monaco.languages.setLanguageConfiguration("uxpdf", { comments: { lineComment: "//", blockComment: ["/*", "*/"] }, brackets: [["{", "}"], ["[", "]"], ["(", ")"]], autoClosingPairs: pairs, surroundingPairs: pairs });
+        const dark = matchMedia("(prefers-color-scheme: dark)");
+        const theme = () => {
+          const color = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim().slice(1);
+          const rules = [["keyword", "keyword"], ["property", "property"], ["string", "string"], ["number", "number"], ["type", "number"], ["call", "call"], ["comment", "comment"], ["element", "accent"], ["string.key.json", "property"], ["string.value.json", "string"]];
+          monaco.editor.defineTheme("uxpdf", { base: dark.matches ? "vs-dark" : "vs", inherit: true, colors: {}, rules: rules.map(([token, name]) => ({ token, foreground: color(name), fontStyle: token === "element" ? "bold" : "" })) });
+          monaco.editor.setTheme("uxpdf");
+        };
+        theme(); dark.addEventListener("change", theme);
+        monaco.languages.registerCompletionItemProvider("uxpdf", { triggerCharacters: [".", ":", "{", " "], provideCompletionItems: suggest });
+        monaco.languages.registerHoverProvider("uxpdf", { provideHover: hover });
+        for (const [one, name, language] of [[code, "code", "uxpdf"], [data, "data", "json"]]) {
+          const box = $("edit-" + name), value = one.get();
+          box.classList.add("with-monaco");
+          one.monaco = monaco.editor.create(box.querySelector(".monaco"), {
+            value, language, theme: "uxpdf", ariaLabel: $(name).getAttribute("aria-label"), automaticLayout: true, fixedOverflowWidgets: true, fontFamily: "ui-monospace, Menlo, Consolas, monospace",
+            fontSize: 13, lineHeight: 19.5, tabSize: name === "code" ? 4 : 2, minimap: { enabled: false }, scrollBeyondLastLine: false, wordBasedSuggestions: "off", padding: { top: 12 }, lineNumbersMinChars: 3, quickSuggestions: { strings: false, comments: false, other: true },
+          });
+          one.monaco.onDidChangeModelContent(() => one.changed());
+        }
+        build();
+      };
+      if (matchMedia("(pointer: fine)").matches) {
+        const address = new URL("vs", location.href).href, loader = document.createElement("script");
+        loader.src = address + "/loader.js";
+        loader.onload = () => { require.config({ paths: { vs: address } }); require(["vs/editor/editor.main"], startMonaco); };
+        document.head.append(loader);
+      }
+      fromAddress();
+    </script>
+  </body>
+</html>

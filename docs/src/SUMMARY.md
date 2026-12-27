@@ -12,6 +12,7 @@
   - [Make it look like yours](tutorial/6-look.md)
   - [On your phone](tutorial/7-phone.md)
 - [Coming from React](guide/react.md)
+- [What is different from Dioxus, Leptos and React Native](guide/differences.md)
 - [Moving an Expo app](guide/expo.md)
 
 # Guide
@@ -36,6 +37,7 @@
 - [Theme](guide/theme.md)
 - [Device and storage](guide/device.md)
 - [Photos, files, secrets, notifications](guide/files.md)
+- [Messages from a server](guide/push.md)
 - [Signing in](guide/sign-in.md)
 - [Permissions, Face ID and fingerprints](guide/permissions.md)
 - [Films, sounds, recordings and codes](guide/media.md)
@@ -58,16 +60,19 @@
 - [Building in GitHub Actions](guide/ci.md)
 - [Which screens are used](guide/analytics.md)
 - [A bug is live, what now?](guide/after-release.md)
-- [Working with coding agents](guide/agents.md)
+- [Using Uxide with an AI assistant](guide/agents.md)
 
 # Reference
 
+- [Quick reference](reference/quick.md)
 - [Elements](reference/elements.md)
 - [uxide.toml](reference/config.md)
 - [The uxide command](reference/commands.md)
+- [Errors](reference/errors.md)
 - [Rust API](reference/api.md)
 
 # Contributing
 
 - [Architecture](contributing/architecture.md)
+- [Measurements](contributing/measurements.md)
 - [Releasing](contributing/releasing.md)

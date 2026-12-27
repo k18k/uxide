@@ -5,7 +5,7 @@ description: Build iOS, Android and web apps in Rust with the Uxide framework. U
 
 # Building apps with Uxide
 
-Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.1 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
+Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.3 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
 
 ## The one thing to understand
 
@@ -293,7 +293,7 @@ app.click("Saved");
 assert_eq!(app.texts(), ["Saved"]);
 ```
 
-Changing the layout rebuilds what is inside the `if`, so create shared state above it. On iOS a `Stack` works only as the root or directly in a `Tab`. `window_size()` gives exact points.
+Changing the layout rebuilds what is inside the `if`, so create shared state above it. `window_size()` gives exact points.
 
 ## Data from a server
 
@@ -389,10 +389,12 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
-- `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. No push messages from a server yet.
+- `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`.
+- Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` is serde: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.
 - `Permission::Microphone.ask(|granted| …)` and the reactive `.access()` (`Granted`, `Denied`, `NotAsked`…), also for `Camera`, `Location`, `Contacts`, `Photos`, `Notifications`; `open_app_settings()` after a no. iOS needs its text under `[ios.info]`. Tests: `app.deny(Permission::Camera)`. Do not ask before `pick_photo` and `take_photo`, they do it.
 - `Biometrics::unlock("Reason", "Use the PIN").then(|ok| …)` for Face ID and fingerprints; `GuardedSecrets::{set, get, has, remove}` for a value that needs them, with `.or(…)` on the web.
-- `Video { source: url, controls: true, height: 220 }`; `let film = player(url)` with `play`, `pause`, `toggle`, `seek`, `load`, `position()`, `duration()`, `state()`, `on_end`, `keep_playing(title, artist)` for the lock screen, shown with `Video { player: film }`; `play_sound(asset("ding.mp3"))`; `record_audio().await` then `.stop().await` gives a `PickedFile`; `uxide::scanning::Scanner::scan(hint)` reads QR codes (iOS, some browsers; needs `.or(…)` for Android).
+- `Video { source: url, controls: true, height: 220 }`; `let film = player(url)` with `play`, `pause`, `toggle`, `seek`, `load`, `position()`, `duration()`, `state()`, `on_end`, `keep_playing(title, artist)` for the lock screen, `on_next`, `on_previous` for its buttons, shown with `Video { player: film }`; `play_sound(asset("ding.mp3"))`; `record_audio().await` then `.stop().await` gives a `PickedFile`; `uxide::scanning::Scanner::scan(hint)` reads QR codes and barcodes (iOS, Android, some browsers), `scan_only(hint, &["ean13"])` only those kinds.
+- `Lottie { source: asset("success.json"), height: 160, label: "Paid", on_end: move || … }` plays a Lottie file (JSON or `.lottie`), once unless `repeat: true`; `playing`, `speed` and `progress` (0 to 1) follow signals. Tests: `app.native_event("Lottie", json!({ "ended": true }))`.
 - `sign_in(OAuth::new(authorize_url, client_id).redirect("myapp://signed-in").scopes(["profile"])).await` opens the provider in the system's browser (PKCE and state are done); then `code.exchange(token_url).await` gives `Tokens` to keep in `Secrets`, with `is_fresh()` and `renew(…)`. `uxide::sign_in::AppleSignIn` on iOS. Tests: `app.sign_in("myapp://signed-in?code=abc")`.
 - `on_screen(|screen| track(screen.name()))` in the root component hears of every screen the user sees, for analytics; `screen.route()` is `/orders/{id}`.
 - `load_flags(url)` in the root component, then `flag("name", true)`, `flag_value("size", 20)`, `update_required()` and `open_store()`; `app_info().version`; `on_crash_report(|report| …)` hands over the last crash as `report.json`.
@@ -403,6 +405,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
+- `Database::encrypted("records.db")` has the same `run(steps)` and `migrate(changes)` on a file that SQLCipher encrypts, with a key the app never sees; `encrypt_from("notes.db")` before the first call moves a plain database into it. It is in no backup. When `is_lost()` answers `Ok(true)` the key is gone: ask the user, then `delete()`. The app must show the license of SQLCipher. Tests: `app.reply_native("EncryptedDatabase.run", …)`.
 - A real keyboard: `shortcut("Ctrl+S", "Save", || …)` (Ctrl is ⌘ on Apple devices) and `on_key(move |key| match key { Key::Char('a') => …, Key::Enter => …, _ => {} })` in a component, for as long as it is there. Return `true` for a key you have used. Tests: `app.press_key("Ctrl+S")`.
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
 - `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.

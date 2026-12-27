@@ -1,0 +1,10 @@
+// Runs Check.kt on this computer, with the classes and libraries of the app.
+gradle.beforeProject { project ->
+    if (project.path != ":app") return
+    project.tasks.register("checkCodes", JavaExec) {
+        def compile = project.tasks.named("compileDebugUnitTestKotlin")
+        dependsOn compile
+        mainClass = "dev.uxide.CheckKt"
+        classpath = project.files(compile.map { it.destinationDirectory }, compile.map { it.libraries })
+    }
+}

@@ -11,7 +11,7 @@ Load the `uxide` skill too, or read https://raw.githubusercontent.com/k18k/uxide
 
 Read `app.json`, `package.json` and the folder `app/`. Tell the user before you write code:
 
-- which packages have no counterpart in Uxide. Push messages, in-app purchases, maps, ads and background tasks have none; each needs a native module,
+- which packages have no counterpart in Uxide. In-app purchases, maps, ads and background tasks have none; each needs a native module,
 - that code can no longer be updated past the stores,
 - the number of screens, and what you would move first.
 

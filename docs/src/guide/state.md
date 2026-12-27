@@ -1,5 +1,7 @@
 # State
 
+This page explains signals, which hold the state of an app, and what follows them: properties, computed values and effects.
+
 ## Signals
 
 A signal holds a value and knows who uses it.
@@ -23,7 +25,7 @@ Signals are `Copy`: closures capture them with `move` and no `clone()`.
 
 ## Properties that change
 
-A property that can change takes a value, a closure that returns one, or a signal. The last two keep it up to date:
+A property that can change takes a value, a closure that returns one, or a signal. The last two keep it up to date. Since 0.1.2; before, only a closure written in place did.
 
 ```rust
 use uxide::prelude::*;
@@ -33,7 +35,7 @@ fn Profile(name: Signal<String>) -> impl IntoView {
     let initial = move || name.get().chars().next().unwrap_or('?').to_string();
     ux! {
         View {
-            Text { text: initial }                                     // a closure from above
+            Text { text: initial }                                     // a closure in a variable
             Text { text: name }                                        // a signal
             Text { text: move || format!("Hello, {}", name.get()) }    // a closure in place
             Text { "Hello, {name}" }                                   // the short way for texts
@@ -127,7 +129,7 @@ assert_eq!(app.texts(), ["Signed in as Ada"]);
 
 Context also reaches pushed screens, sheets, list rows and handlers. `use_context` panics when nobody provided the type; `try_use_context` returns an `Option`.
 
-What a context holds has to be cloned for every handler, unless all of it is `Copy`. Signals are; put anything else, such as a client, in `stored`, and derive `Clone, Copy` for the struct.
+What a context holds has to be cloned for every handler, unless all of it is `Copy`. Signals are; put anything else, such as a client, in [`stored`](conditions.md), and derive `Clone, Copy` for the struct.
 
 ## How long state lives
 

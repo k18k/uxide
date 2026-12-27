@@ -1,6 +1,6 @@
 # Rust API
 
-The documentation of every type and function, generated from the source:
+This page leads to the Rust documentation of every type and function, which is generated from the source.
 
 **[Open the Rust API](../api/uxide/index.html)**
 

@@ -1,5 +1,9 @@
 # 7. On your phone
 
+This chapter puts the app on your own phone: in its browser, as an app on Android, or as an app on an iPhone. The app is finished: [its file](https://github.com/k18k/uxide/blob/main/examples/shopping/src/lib.rs) is in the repository, and any other app of yours works the same way.
+
+Uxide has been tried in emulators, simulators and browsers so far, not on phones ([#50](https://github.com/k18k/uxide/issues/50)). If something goes wrong on yours, [tell us](https://github.com/k18k/uxide/issues).
+
 ## In the browser of the phone
 
 ```bash
@@ -12,7 +16,7 @@ shows a QR code. Scan it with a phone in the same network, and the app opens in 
 
 1. On the phone, open Settings › About and tap the build number seven times. This opens the developer options. Switch on USB debugging there.
 2. Connect the phone with a cable and allow the computer.
-3. Run the app. With `--hot` your changes appear while it runs:
+3. Run the app. With `--hot` your [changes appear](../guide/hot-reload.md) while it runs:
 
 ```bash
 uxide run android --hot
@@ -31,6 +35,8 @@ runs it in a simulator. For the phone, open the project in Xcode, choose your te
 ```bash
 uxide open ios
 ```
+
+Loading changes into the running app works in the simulator only. After a change, press the run button again.
 
 ## For everybody
 

@@ -1,16 +1,16 @@
 # The uxide command
 
-Run it inside your app's folder. In a checkout of the Uxide repository, `cargo app` is the same command.
+This page lists every command of `uxide` and its options. Run it inside your app's folder. In a checkout of the Uxide repository, `cargo app` is the same command.
 
 | Command | What it does |
 |---|---|
 | `uxide new --module <folder>` | Creates a crate with native code of its own, and an app to try it |
-| `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay. `--template` starts with [more than one screen](../start.md#a-start-with-more-screens) |
+| `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay. `--template` starts with [more than one screen](../start.md#a-start-with-more-screens), `--ci github` adds the [workflow](../guide/ci.md) |
 | `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
 | `uxide test <platform>…` | Runs the tests in `#[uxide::tests]` on [real views](../guide/testing.md#the-same-test-on-real-views); `--only <text>` picks some |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all` |
 | `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive` and `android --bundle` |
-| `uxide submit ios`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal` |
+| `uxide submit ios`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal`, which is the default, `alpha`, `beta` or `production` |
 | `uxide ci github` | Writes a [workflow](../guide/ci.md) that tests every push and ships every tag |
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
 | `uxide upgrade`, `uxide upgrade <version>` | Takes the [newest version](#a-newer-version) of Uxide, or this one |
@@ -19,6 +19,9 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `uxide open ios`, `uxide open android` | Opens the generated project in Xcode or Android Studio |
 | `uxide --version` | Prints the version |
 | `uxide --help` | Prints the full help |
+
+- Since 0.1.2: `new --module`, `new .`, `new --ci`, `doctor`, `test`, `submit`, `ci`, `symbolicate`, `fmt`, `build ios --archive`, `build android --bundle`.
+- Since 0.2: `new --template`, `upgrade`.
 
 ## Options of `run`
 
@@ -34,13 +37,15 @@ Run it inside your app's folder. In a checkout of the Uxide repository, `cargo a
 | `--port <number>` | web | The local port; 9000 by default |
 | `--no-open` | web | Does not open the browser |
 
-`--variant <name>` works with every command that builds or uploads: [another build of the app](../guide/variants.md), as `uxide.toml` describes it.
+Since 0.1.1: `--device` for Android. Since 0.1.2: `--hot` for Android, `--inspect`, `--env`, `--phone`.
+
+`--variant <name>` works with every command that builds or uploads: [another build of the app](../guide/variants.md), as `uxide.toml` describes it. Since 0.2.
 
 With several platforms, each line of output says which one it is about. `--verbose` works with every command and shows all that Xcode and Gradle print.
 
 ## Values for development
 
-A test server or an account to sign in with does not belong into the code. Give it to the running app:
+A test server or an account to sign in with does not belong into the code. Give it to the running app. Since 0.1.2.
 
 ```bash
 uxide run ios --watch --env API_URL=http://localhost:8008
@@ -51,17 +56,20 @@ use uxide::prelude::*;
 
 # let app = uxide::headless::Headless::mount(|| "");
 let server = env("API_URL").unwrap_or("https://api.example.com".into());
+# assert_eq!(server, "https://api.example.com");
 ```
 
 Values that everybody on the project uses go into [`uxide.toml`](config.md). `--env` wins over them. Only `uxide run` hands them over: in the app you ship `env` returns `None`. A test sets one with `app.set_env("API_URL", "…")`.
 
 ## On a phone without a cable
 
+`--phone` lets a phone in the same network open the web version of your app. Since 0.1.2.
+
 ```bash
 uxide run web --watch --phone
 ```
 
-Point the camera of a phone in the same network at the QR code. The web version of the app opens, and loads again after every saved change. Everyone in that network can open it while the command runs, so the option is off by default. The address has no HTTPS, so what browsers allow only there does not work, such as [`Secrets`](../guide/files.md#secrets).
+Point the camera of a phone in the same network at the QR code. The app opens in its browser, and loads again after every saved change. Everyone in that network can open it while the command runs, so the option is off by default. The address has no HTTPS, so what browsers allow only there does not work, such as [`Secrets`](../guide/files.md#secrets).
 
 ## A newer version
 
@@ -69,7 +77,7 @@ Point the camera of a phone in the same network at the QR code. The web version 
 uxide upgrade
 ```
 
-The command and the framework belong together, so this changes both: it installs the newest `uxide-cli`, raises `uxide` in every `Cargo.toml` of the workspace and in the workflow of `uxide ci github`, and updates `Cargo.lock` for it. Names that a version has changed are written anew in your code. A `uxide` from a path or a repository stays as it is.
+Since 0.2. The command and the framework belong together, so this changes both: it installs the newest `uxide-cli`, raises `uxide` in every `Cargo.toml` of the workspace and in the workflow of `uxide ci github`, and updates `Cargo.lock` for it. Names that a version has changed are written anew in your code. A `uxide` from a path or a repository stays as it is.
 
 Commit before, so that `git diff` shows what it did. Run `cargo test` and `uxide check` after it: what needs a decision is left to you and the compiler, and the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) says why. Before 1.0 a new minor version (0.x) may change the API.
 

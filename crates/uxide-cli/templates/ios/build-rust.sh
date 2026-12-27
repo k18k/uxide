@@ -27,15 +27,45 @@ if [ "$RUST_PROFILE" = release ]; then
 else
   cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
   linked=
+  static="{{target_dir}}/$triple/debug/lib{{lib}}.a"
 fi
+
+# Whether one of the names, with `|` between them, is in a file. A debug build has
+# some 200 MB to look through: `grep` on a Mac needs a second for that, each time.
+names_in() {
+  if [ -x /usr/bin/perl ]; then
+    /usr/bin/perl -e '
+      my ($names, $path) = @ARGV;
+      open(my $file, "<:raw", $path) or die "$path: $!";
+      local $/;
+      my $code = <$file>;
+      for my $name (split /\|/, $names) { exit 0 if index($code, $name) >= 0; }
+      exit 1' "$1" "$2"
+  else
+    LC_ALL=C grep -Eaq "$1" "$2"
+  fi
+}
 
 # The modules of Uxide, such as the camera, go into a released app only if it
 # calls them. The first line of each file says which names to look for.
 for source in "$SRCROOT"/Modules/*.swift; do
-  target="$SRCROOT/App/Modules/$(basename "$source")"
+  name=$(basename "$source")
+  target="$SRCROOT/App/Modules/$name"
   names=$(sed -n '1s|^// For: ||p' "$source" | tr ' ' '|')
-  if [ -z "$linked" ] || LC_ALL=C grep -Eaq "$names" "$linked"; then
+  code=$linked
+  # One that is built on a Swift package or needs an entitlement is looked for in
+  # every build: nobody waits for a download, or needs a permission from Apple,
+  # for what the app does not use. Its functions are generic or `#[inline]`: the
+  # static library has them only if the app calls them.
+  case " {{packaged_modules}} " in *" $name "*) code=${linked:-"$static"} ;; esac
+  if [ -z "$code" ] || names_in "$names" "$code"; then
     cmp -s "$source" "$target" || cp "$source" "$target"
+    case " {{packaged_modules}} " in *" $name "*)
+      case "${UXIDE_ADDS_PACKAGES:-} {{linked_modules}} " in YES*|*" $name "*) ;; *)
+        echo "error: the app uses $name now, which changes the project. Close the project and run \`uxide open ios\` again." >&2
+        exit 1 ;;
+      esac ;;
+    esac
   else
     echo "// The app does not use it." | cmp -s - "$target" || echo "// The app does not use it." > "$target"
   fi

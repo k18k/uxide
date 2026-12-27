@@ -1,6 +1,7 @@
 # Components
 
-A component is a function marked `#[component]` that returns what to show:
+This page shows how to write a component: a function marked `#[component]` that returns what to show.
+
 
 ```rust
 use uxide::prelude::*;
@@ -28,9 +29,11 @@ fn Screen() -> impl IntoView {
 
 Its parameters become properties. All of them are required, and values are converted with `Into`, so `"Ada"` works for a `String`. A plain number is an `i32` to Rust: for a `u32` property write `7u32`.
 
-A component from another file needs one import, `use crate::ui::Greeting;`. Its properties are a struct of the same name, so a component cannot be called like a type in the same place: for `struct Order` call it `OrderView`.
+There are no optional properties and no default values. For something that may be missing take an `Option`: `note: "Hi".to_string()` fits an `Option<String>`, and `note: None` says that there is none.
 
-A component can also return several elements side by side. They take their places in the element around it:
+A component from another file needs one import, `use crate::ui::Greeting;`. Its properties are a struct of the same name, so a component cannot be called like a type in the same place: for `struct Order` call it `OrderView`. Since 0.1.2; before, the properties were a type of their own to import.
+
+A component can also return several elements side by side. They take their places in the element around it. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -48,7 +51,7 @@ fn Entry(label: String, value: String) -> impl IntoView {
 
 ## It runs once
 
-This is the most important thing to know. The function builds the views and never runs again. What changes later are single properties, each tied to the signals it reads:
+This is the most important thing to know about Uxide. The function builds the views and never runs again. What changes later are single properties, each tied to the signals it reads:
 
 ```rust
 use uxide::prelude::*;
@@ -85,7 +88,7 @@ assert_eq!(app.texts(), ["Fixed: 10", "Total: 20"]);
 | `{expression}` | Any view made elsewhere |
 | `if`, `if let`, `match`, `for` | [Parts that come and go](conditions.md) |
 
-Text works like `format!`: `"{price:.2}"` formats a number, and `{{` writes a brace.
+Text works like `format!`: `"{price:.2}"` formats a number, and `{{` writes a brace. A constant can stand there too, `"{count} of {MOST}"`. Since 0.3.
 
 If you know Leptos, `ux!` is the counterpart of `view!`.
 
@@ -116,6 +119,8 @@ let card = ux! {
         Text { "Sunny, 24°" }
     }
 };
+# let app = uxide::headless::Headless::mount(move || card);
+# assert_eq!(app.texts(), ["Weather", "Sunny, 24°"]);
 ```
 
 ## Passing something that changes
@@ -129,6 +134,18 @@ use uxide::prelude::*;
 fn Total(count: Signal<i32>) -> impl IntoView {
     ux! { Text { "Total: {count}" } }
 }
+
+#[component]
+fn Basket() -> impl IntoView {
+    let count = signal(2);
+    ux! {
+        Total { count } // short for `count: count`
+        Button { on_click: move || count.update(|n| *n += 1), "More" }
+    }
+}
+# let app = uxide::headless::Headless::mount(Basket);
+# app.click("More");
+# assert_eq!(app.texts(), ["Total: 3"]);
 ```
 
 Signals are small and `Copy`, so you can hand one to as many components and closures as you like.

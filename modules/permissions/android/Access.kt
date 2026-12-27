@@ -20,7 +20,6 @@ class Access {
             }
         }
         if (!call.bool("ask") || names.isEmpty()) return call.reply(status(call, names))
-        asked(call).edit().putBoolean(names[0], true).apply()
         call.permissions(*names.toTypedArray()) { call.reply(status(call, names)) }
     }
 

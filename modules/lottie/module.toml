@@ -1,0 +1,19 @@
+# What the files of this module need, by their names. The app has it only if it
+# has the file.
+
+[[ios.packages."UxideLottie.swift"]]
+url = "https://github.com/airbnb/lottie-spm"
+exact = "4.6.1"
+products = ["Lottie"]
+
+# Only the library itself and what it calls. Its list of dependencies has all of
+# `appcompat` too, for a view that `LottieView` is not made of.
+[android.dependencies]
+"LottieView.kt" = [
+    "com.airbnb.android:lottie:6.7.1@aar",
+    "androidx.core:core:1.9.0",
+    "com.squareup.okio:okio:1.17.6",
+]
+
+[web.files]
+"lottie.js" = ["lottie_light.min.js"]

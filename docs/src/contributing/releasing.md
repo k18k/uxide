@@ -1,6 +1,6 @@
 # Releasing
 
-For maintainers. The three crates share one version and are released together.
+This page has the steps for maintainers to release a new version of Uxide. The three crates share one version and are released together.
 
 A version on crates.io is permanent: it can be yanked, but not replaced or deleted at will.
 
@@ -9,28 +9,35 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 ## Prepare
 
 1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`.
-2. In `CHANGELOG.md`, date the entry: `## 0.2.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
+2. In `CHANGELOG.md`, date the entry: `## 0.3.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
    If a name has changed that apps use, add it to `RENAMED` in `crates/uxide-cli/src/upgrade.rs`, with this version: `uxide upgrade` writes the new one into their code.
-3. Run the checks, commit, push, and wait for CI to pass:
+3. In the documentation, what is new says "Since the next version". Write the number there, such as `0.3` for 0.3.0, or `0.3.1`:
+
+   ```bash
+   grep -rl "Since the next version" docs/src --include='*.md' --exclude=releasing.md | xargs perl -pi -e 's/Since the next version/Since 0.3/g'
+   ```
+
+   Read `git diff` after it. While you work on the next version, write exactly these words beside everything new, so that this step finds it.
+4. Run the checks, commit, push, and wait for CI to pass:
 
    ```bash
    scripts/check.sh
    ```
 
-4. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
+5. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
 
    ```bash
    gh workflow run weekly.yml
    ```
 
-5. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
+6. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
 
 ## Publish
 
 1. Tag the commit and push the tag, with the version you release:
 
    ```bash
-   git tag v0.2.0 && git push origin v0.2.0
+   git tag v0.3.0 && git push origin v0.3.0
    ```
 
 2. The [Release workflow](https://github.com/k18k/uxide/actions/workflows/release.yml) compares the tag, the version and the changelog, runs the tests and builds the packages. Then it waits. Look at the result and approve the `release` environment.
@@ -52,7 +59,7 @@ If publishing stops halfway, run the failed jobs again: crates that are already 
 
 crates.io can trust a workflow only for a crate that exists, so a new crate is published once by hand.
 
-1. Prepare as above.
+1. [Prepare](#prepare) the release.
 2. Log in with a short-lived token from [crates.io/settings/tokens](https://crates.io/settings/tokens):
 
    ```bash
@@ -88,4 +95,4 @@ crates.io can trust a workflow only for a crate that exists, so a new crate is p
    cargo logout
    ```
 
-6. Push the tag as above. The workflow sees that the crates are there and only creates the GitHub release.
+6. Push the tag, as for [any other release](#publish). The workflow sees that the crates are there and only creates the GitHub release.

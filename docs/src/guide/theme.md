@@ -1,6 +1,6 @@
 # Theme
 
-Set the look of the app once. Every color has a light and a dark value:
+This page shows how to set the colors and the fonts of an app once, for light and for dark mode. Every color has a value for each:
 
 ```rust
 use uxide::prelude::*;
@@ -32,7 +32,7 @@ Elements name colors by their role, so they follow the theme and dark mode. A ro
 
 ## See-through colors
 
-`Color::Clear` is no color at all, for a background that comes and goes. Any other color can be see-through and still follows the theme:
+`Color::Clear` is no color at all, for a background that comes and goes. Any other color can be see-through and still follows the theme. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -53,7 +53,7 @@ fn Room(name: String, chosen: Signal<bool>) -> impl IntoView {
 
 ## Gradients
 
-A `background` takes a gradient wherever it takes a color:
+A `background` takes a gradient wherever it takes a color. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;

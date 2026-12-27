@@ -1,5 +1,7 @@
 # Signing in
 
+This page shows how people sign in with an account they have somewhere else, such as Google or Apple, and where your app keeps the tokens. Since 0.2.
+
 `sign_in` lets the user sign in at any provider that speaks OAuth 2 or OpenID Connect: Google, GitHub, Microsoft, Auth0, Keycloak or your own. The page opens in the browser of the system, where the user may be signed in already, and where your app cannot see their password.
 
 ```rust
@@ -45,6 +47,8 @@ assert_eq!(status.get(), "Welcome");
 ```
 
 Uxide makes the state and the proof that this app started the sign-in (PKCE), and refuses an answer that does not fit. You need no secret in the app, and must not put one there.
+
+This has been tried with a provider made for tests, not yet with the real Apple and Google ([#119](https://github.com/k18k/uxide/issues/119)).
 
 ## What the provider has to know
 

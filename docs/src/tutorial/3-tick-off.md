@@ -1,8 +1,10 @@
 # 3. Tick things off
 
-A tap puts a thing into the basket. For that a name is not enough: every thing needs an id and a mark.
+This chapter lets a tap put a thing into the basket, and a button remove what is in it. So far the app has [a list of names](2-list.md) that grows. A name is not enough any more: every thing needs an id and a mark.
 
-```rust,ignore
+This is the whole file now ([3.rs](https://github.com/k18k/uxide/blob/main/examples/shopping/chapters/3.rs) in the repository):
+
+```rust,ignore (a file of examples/shopping, where it is tested)
 {{#include ../../../examples/shopping/chapters/3.rs}}
 ```
 

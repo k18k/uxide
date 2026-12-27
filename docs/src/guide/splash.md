@@ -1,5 +1,7 @@
 # The splash screen
 
+This page sets the picture that people see until the first screen is there. Since 0.2.
+
 Between the tap on the icon and the first screen, iOS, Android and the page of a web app show a picture on a color. Without any setting it is the icon of the app on `web.theme_color`, or on white, and on black in dark mode.
 
 ```toml

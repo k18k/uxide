@@ -1,6 +1,6 @@
 # Tutorial: a shopping list
 
-You build one app from an empty folder to your own phone: a shopping list. Things are added, ticked off and removed, each can have a note on its own screen, and the list is still there tomorrow.
+This tutorial builds one app, a shopping list, from an empty folder to your own phone. Things are added, ticked off and removed, each can have a note on its own screen, and the list is still there tomorrow.
 
 You do not need to know Rust. What is new is explained where it comes up. You need what [Get started](../start.md) installs; the browser is enough until the last chapter.
 
@@ -12,4 +12,4 @@ You do not need to know Rust. What is new is explained where it comes up. You ne
 6. [Make it look like yours](6-look.md)
 7. [On your phone](7-phone.md)
 
-Each chapter ends with the whole file, which runs and has tests. The same files are in the [repository](https://github.com/k18k/uxide/tree/main/examples/shopping), where they are tested with every change of Uxide.
+Each chapter shows the whole file as it is by then, which runs and has tests, so you can begin at any of them. The same files are in the [repository](https://github.com/k18k/uxide/tree/main/examples/shopping), where they are tested with every change of Uxide.
