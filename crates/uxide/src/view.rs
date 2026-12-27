@@ -1418,8 +1418,8 @@ impl Text {
         self
     }
 
-    /// The name of a font: one of the system, or of a file in the folder `fonts` of
-    /// the app.
+    /// The name of a font: one of the system, or the `family` of a file that
+    /// `uxide.toml` lists under `[[font]]`.
     pub fn font(mut self, family: impl Into<String>) -> Self {
         self.font = Some(family.into());
         self
@@ -2383,9 +2383,9 @@ impl IntoView for Tab {
 }
 
 /// A stack of screens with a title bar and a back button. Its children are
-/// the first screen; [`crate::push`] adds a screen on top. Use it as the root
-/// of the app or directly inside a [`Tab`]. On Android and the web it can also
-/// be a part of a screen, such as the area beside a sidebar of your own.
+/// the first screen; [`crate::push`] adds a screen on top. It is
+/// the root of the app, or inside a [`Tab`], a sheet or a part of a screen, such
+/// as the area beside a sidebar of your own.
 ///
 /// A screen changes its own title with [`crate::set_title`] and adds buttons
 /// with [`crate::header_action`].

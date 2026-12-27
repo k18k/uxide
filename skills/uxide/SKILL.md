@@ -5,7 +5,7 @@ description: Build iOS, Android and web apps in Rust with the Uxide framework. U
 
 # Building apps with Uxide
 
-Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.1 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
+Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.2 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
 
 ## The one thing to understand
 
@@ -293,7 +293,7 @@ app.click("Saved");
 assert_eq!(app.texts(), ["Saved"]);
 ```
 
-Changing the layout rebuilds what is inside the `if`, so create shared state above it. On iOS a `Stack` works only as the root or directly in a `Tab`. `window_size()` gives exact points.
+Changing the layout rebuilds what is inside the `if`, so create shared state above it. `window_size()` gives exact points.
 
 ## Data from a server
 
