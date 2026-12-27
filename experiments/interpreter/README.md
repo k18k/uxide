@@ -53,13 +53,30 @@ The most important tests run the same code twice, compiled into the test and fro
 - `tests/same.rs`: a small app, and in `app/src/more.rs` what the tour does not use.
 - `tests/parts.rs`: two packages in one native app, see below.
 
-What a component cannot do yet ends the package with a message that names it: `Canvas`, a `Gradient`, `cover`, and an `element_ref` given to a module. Three things do not work and say nothing:
+What a component cannot do yet ends the package with a message that names it: `Canvas`, a `Gradient`, `cover`, and an `element_ref` given to a module. Three things do not work:
 
-- `Native` with a closure in Rust for each platform, as the slider of the tour has it. It crosses by its name only, so a phone would show nothing. `Native` with names of classes in Swift and Kotlin crosses.
+- `Native` with a closure in Rust for each platform, as the slider of the tour has it. It crosses by its name only. A phone shows "`StepSlider` has no iOS implementation" in its place. `Native` with names of classes in Swift and Kotlin crosses.
 - A menu on an element.
 - `global_signal`, context and the query cache are not shared with native code.
 
 `Tabs`, `Tab`, `Stack` and `routes` stay native on purpose, so that there is one place that knows where the user is. A component can still push screens, open sheets and change the title bar.
+
+## On real views
+
+`phone` is an app that carries both packages. The same steps, with real touches and the keyboard, go through the screens compiled in and through those from a package, and leave a picture of each step:
+
+```bash
+cd experiments/interpreter/boundary/phone && uxide test ios
+python3 compare.py ../target/uxide/phone-test/screenshots/ios
+```
+
+The same with `android`. On 2026-12-27, in an iPhone simulator with iOS 27.3 and an emulator with Android 17, all steps passed on both. Of 26 pictures these differ:
+
+- The slider of the tour, see above: two pictures.
+- What moves by itself: a spinner on both, and on Android a scroll bar that fades out (three pictures).
+- The edge of an icon in a title bar on iOS, by 1 of 255.
+
+All others are the same in every pixel below the status bar.
 
 ## Single components in packages
 

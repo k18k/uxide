@@ -398,7 +398,9 @@ pub fn event(_: &[Component]) {}
 #[macro_export]
 macro_rules! patchable {
     ($($name:literal => $build:expr),* $(,)?) => {
-        #[unsafe(no_mangle)]
+        // Two packages compiled into one app would both have it.
+        #[cfg_attr(target_family = "wasm", unsafe(no_mangle))]
+        #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
         extern "C" fn uxide_event() {
             $crate::event(&[$(($name, $build)),*]);
         }

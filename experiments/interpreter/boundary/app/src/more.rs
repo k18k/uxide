@@ -60,7 +60,7 @@ pub fn More() -> impl IntoView {
     let say = move |text: String| said.set(text);
     on_cleanup(|| storage::set("more", "gone"));
     let ask = move || {
-        let sheet = Sheet::open(move || ux! { Button { on_click: dismiss, "Enough" } });
+        let sheet = Sheet::open(move || ux! { View { padding: 40, Button { on_click: dismiss, "Enough" } } });
         sheet.on_dismiss(move |by| say(format!("closed {by:?}")));
     };
     ux! {
