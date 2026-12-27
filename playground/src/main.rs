@@ -7,6 +7,7 @@
 
 mod build;
 mod http;
+mod sheet;
 
 use std::collections::HashMap;
 use std::net::{IpAddr, TcpListener};
@@ -64,7 +65,7 @@ fn page() -> String {
             format!("<script type=\"text/plain\" data-example=\"{name}\">{code}</script>\n")
         })
         .collect();
-    PAGE.replace("{{options}}", &options).replace("{{examples}}", &codes)
+    PAGE.replace("{{options}}", &options).replace("{{examples}}", &codes).replace("{{sheet}}", &sheet::html())
 }
 
 fn answer(request: &Request, who: IpAddr, builder: &Builder, visitors: &Visitors, page: &str) -> Answer {
@@ -114,7 +115,8 @@ fn main() {
     };
     if std::env::args().nth(1).as_deref() == Some("check") {
         let mut failed = false;
-        for (name, code) in EXAMPLES {
+        let all = sheet::all_snippets();
+        for (name, code) in EXAMPLES.iter().copied().chain([("Cheat sheet", all.as_str())]) {
             let started = Instant::now();
             match builder.build(code) {
                 Ok(id) => println!("{name}: {id} ({:.1} s)", started.elapsed().as_secs_f32()),

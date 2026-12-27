@@ -45,4 +45,4 @@ An app can still show anything, such as a false sign-in form. That is why the do
 
 ## Changing it
 
-`src/page.html` is the page, `examples/` has the apps in its menu. `uxide-playground check` builds them all.
+`src/page.html` is the page, `examples/` has the apps in its menu. The cheat sheet comes from the [quick reference](../docs/src/reference/quick.md) of the documentation, and the examples in it from `src/sheet.rs`. `uxide-playground check` builds them all.

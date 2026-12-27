@@ -8,5 +8,6 @@
 !examples
 !assets
 !playground
+!docs/src/reference/quick.md
 **/target
 playground/Dockerfile*
