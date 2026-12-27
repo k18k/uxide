@@ -30,7 +30,7 @@ fn Invoice(input: Json<Input>) {
   as [WebAssembly](wasm.md) in browsers and in Node.
 - **Made for real documents.** Tables repeat their headings, headings stay with their text, pages know their number, and a
   list of contents fills itself.
-- **Fast and small.** An invoice takes about a millisecond on a laptop. A command with fonts and everything is 2 to 3 MB.
+- **Fast and small.** An invoice takes one or two milliseconds on a laptop. A command with fonts and everything is 2 to 3 MB.
 - **Ready for rules.** Tagged for screen readers, PDF/A for archives, PDF/UA, and electronic invoices.
 
 [Start here](start.md), or look at the [templates](templates.md). The [Rust API](https://docs.rs/uxpdf) is on docs.rs.

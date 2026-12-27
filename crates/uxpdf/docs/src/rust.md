@@ -28,7 +28,7 @@ Without the attribute, `Pdf::new("name", view)` does the same, and the options a
 
 ## On a server
 
-Making a document is work for the processor and not waiting, and takes about a millisecond for an invoice. In an asynchronous
+Making a document is work for the processor and not waiting, and takes one or two milliseconds for an invoice. In an asynchronous
 server, run long documents where blocking is allowed, such as `tokio::task::spawn_blocking`.
 
 ```rust,ignore
