@@ -1,6 +1,6 @@
 # Coming from React
 
-Much is familiar: components, properties, one-way data, a cache for the server. One thing is different, and it explains all the others:
+This page is for people who know React: what has another name in Uxide, and which habits break. Much is familiar: components, properties, one-way data, a cache for the server. One thing is different, and it explains all the others:
 
 > **A component runs once.** It does not run again when state changes. A signal knows which text, property or `if` reads it, and changes only that.
 

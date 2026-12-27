@@ -1,6 +1,6 @@
 # Charts and drawings
 
-`Canvas` draws what you describe as a list of shapes. The platform draws them itself: Core Graphics on iOS, `android.graphics.Canvas` on Android, SVG in a browser.
+This page shows how to draw charts and other pictures with `Canvas`, from a list of shapes. Since 0.1.2. The platform draws them itself: Core Graphics on iOS, `android.graphics.Canvas` on Android, SVG in a browser.
 
 ```rust
 use uxide::prelude::*;
@@ -43,6 +43,7 @@ assert_eq!(app.shapes("Sales in 2026, rising").len(), 4);
 - Name colors by role: they follow the theme and dark mode.
 - A canvas is as wide as its parent and 200 points high, unless you set `height` or `grow`.
 - Give it a `label` that says what the picture shows. A screen reader cannot read the shapes.
+- Photos cannot be drawn in a canvas. Put an `Image` below it with [`Layers`](motion.md#layers).
 
 ## Shapes
 

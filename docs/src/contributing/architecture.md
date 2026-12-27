@@ -1,16 +1,18 @@
 # Architecture
 
+This page explains how Uxide works inside, and which files to change for what.
+
 ## The idea
 
 A component is a function that runs once. It returns a tree of `Node`s, and a backend creates one native view for each. After that the tree is not needed: each property that depends on a signal has its own effect, and the effect sets that property on that view.
 
-```
+```text
 ux! { ... }  ->  tree of Nodes  ->  backend  ->  native views
                                                       ^
 signal changes  ->  the effects that read it  --------+
 ```
 
-There is nothing to re-render and nothing to compare.
+There is nothing to render again and nothing to compare.
 
 ## The crates
 
@@ -25,8 +27,18 @@ An app depends on `uxide` only, which re-exports the macros.
 ## From a click to a changed label
 
 ```rust
+# use uxide::prelude::*;
+# #[component]
+# fn Counter() -> impl IntoView {
+#     let count = signal(0);
+#     ux! {
 Text { "Count: {count}" }
 Button { on_click: move || count.update(|n| *n += 1), "Add one" }
+#     }
+# }
+# let app = uxide::headless::Headless::mount(Counter);
+# app.click("Add one");
+# assert_eq!(app.texts(), ["Count: 1"]);
 ```
 
 1. `ux!` (`crates/uxide-macros`) turns `name: value` into `.name(value)`. A closure without arguments, `name: move || value`, becomes `.name_with(closure)`. A text that mentions `{count}` becomes such a closure too.
@@ -54,7 +66,7 @@ A signal changes its views at once, not at the end of a frame, so the next line 
 | File | Platform | How it reaches the views |
 |---|---|---|
 | `ios.rs` | UIKit | directly, through `objc2` |
-| `android.rs` | Android views | through JNI, with a small Kotlin class, `dev.uxide.Bridge`, in the CLI's templates |
+| `android.rs` | Android views | through JNI, with the Kotlin class `dev.uxide.Bridge` and a few others in the CLI's templates |
 | `web.rs` | the DOM | through `web-sys` |
 | `headless.rs` | none, for tests | keeps the tree in memory |
 
@@ -75,6 +87,10 @@ The generated projects are not meant to be edited. What an app may need to chang
 ## The documentation
 
 `mdbook build docs` makes the site, and `python3 scripts/docs.py docs/book` adds what programs read: `llms.txt`, `llms-full.txt`, each page as Markdown next to its HTML, and `sitemap.xml`. All of it is made from `docs/src`, so there is nothing to keep up to date by hand. The first sentence of a page is its description in `llms.txt`: let it say what the page is for. Without mdBook, `python3 scripts/docs.py` checks the links between the pages.
+
+The Rust blocks run as tests of `uxide`. The pages are listed at `pages!` in `crates/uxide/src/lib.rs`, and a test fails if one is missing there. A block that cannot run says why behind `ignore`: `rust,ignore (needs the crate tokio)`. A line that begins with `# ` is compiled and not shown.
+
+Beside what came after 0.1.0 stands its version, such as "Since 0.2". For what no release has yet, write the words that the [release](releasing.md#prepare) looks for.
 
 Some tools look for `llms.txt` and `robots.txt` only at the root of a domain. The site lives under `/uxide/`, so they do not find them there. When it moves to a domain of its own, change `SITE` in `scripts/docs.py` and `site-url` in `docs/book.toml`.
 

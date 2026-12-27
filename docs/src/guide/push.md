@@ -1,6 +1,8 @@
 # Messages from a server
 
-A server can reach a user whose app is closed: with a notification that opens the right screen. It sends through the service of each system, which are Apple's, Google's Firebase, and that of each browser. Uxide gives you the token for them and adds no service of its own.
+This page shows how a server reaches a user whose app is closed, with a notification that opens the right screen. Since the next version.
+
+The server sends through the service of each system, which are Apple's, Google's Firebase, and that of each browser. Uxide gives you the token for them and adds no service of its own.
 
 An app that only [plans notifications by itself](files.md#notifications) needs nothing of this page.
 
@@ -127,7 +129,7 @@ The messages are taken by a service worker, the file `uxide-push.worker.js` in t
 
 ## What the server sends
 
-The repository has a [small sender in Rust](https://github.com/k18k/uxide/tree/main/docs/send-push) for all three, to try the way and to copy from. It needs the keys from above and a token:
+The repository has a [small sender in Rust](https://github.com/k18k/uxide/tree/main/docs/send-push) for all three, to try the way and to copy from. It needs the key that you have made for [iOS](#ios), [Android](#android) or the [web](#web), and a token:
 
 ```bash
 cargo run -- token.json "Your order" "It is here" /orders/7
@@ -150,4 +152,4 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 - Buttons, pictures and answers in a notification, except for what the services do by themselves.
 - Setting the number on the icon from the app. Leave `badge` out of your messages, or nobody takes it away.
 
-All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet.
+All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet ([#33](https://github.com/k18k/uxide/issues/33)).

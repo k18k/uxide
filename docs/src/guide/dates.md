@@ -1,5 +1,7 @@
 # Dates and times
 
+This page shows how to let the user pick a date or a time, and what `Date` and `Time` can do. Since 0.1.1.
+
 `pick_date` and `pick_time` open the system's calendar and clock:
 
 ```rust

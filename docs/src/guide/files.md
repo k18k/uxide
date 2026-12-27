@@ -1,5 +1,7 @@
 # Photos, files, secrets, notifications
 
+This page shows how to take and choose photos and files, hand files out, keep secrets, and show notifications.
+
 ## Photos and files
 
 ```rust
@@ -45,8 +47,9 @@ fn Receipt() -> impl IntoView {
 - The closure runs only if the user chose something.
 - A `PickedFile` has `url`, `name`, `mime` and `size`. Its `url` works as the `source` of an `Image`, and `read` gives its bytes. The copy lives as long as the app runs.
 - On phones a photo arrives as an upright JPEG, at most 2560 pixels long, without the place where it was taken. In a browser you get the file as it is.
-- `Request::post(url).body("text/xml", document)` sends anything else, such as XML or bytes.
-- `send_form` sends fields and files the way a web form does (`multipart/form-data`). It reads the files into memory, so it is meant for photos and documents, not for films.
+- `Request::post(url).body("text/xml", document)` sends anything else, such as XML or bytes. Since 0.1.2.
+- `send_form` sends fields and files the way a web form does (`multipart/form-data`). It reads the files into memory, so it is meant for photos and documents, not for films. Those go with [`upload`](network.md#uploads).
+- Uxide has nothing to make or show a PDF. Making one fits into a crate or your [own native code](modules.md).
 
 ## Handing out files
 
@@ -80,7 +83,7 @@ fn Export(report: String) -> impl IntoView {
 # assert_eq!(app.texts(), ["Saved"]);
 ```
 
-`share_file` opens the system's share dialog, `save_file` lets the user choose a place. The contents are a `String` or bytes, and go through memory. A browser downloads the file when it cannot share it, and always for `save_file`.
+`share_file` opens the system's share dialog, `save_file` lets the user choose a place. The contents are a `String` or bytes, and go through memory. A browser downloads the file when it cannot share it, and always for `save_file`. Since 0.1.1.
 
 ## Secrets
 
@@ -104,13 +107,13 @@ fn sign_out() {
 |---|---|
 | iOS | The Keychain, on this device only |
 | Android | A file, encrypted with a key that never leaves the Keystore |
-| Web | IndexedDB, encrypted with a key that no script can read out |
+| Web | IndexedDB, encrypted with a key that no script can read out. Since 0.1.2. |
 
 In a browser this protects against stolen files, but not against a foreign script in your page: that could ask for the secret like your app does. If you have a server of your own, an `HttpOnly` cookie is safer there. Browsers do this only for pages with HTTPS, and on `localhost`.
 
 ## A folder for your own files
 
-Some crates keep files themselves and ask for a folder: a database, a downloaded model, a log. `data_dir()` gives them one that exists, is backed up and goes away with the app; `cache_dir()` one the system may empty when space is short.
+Some crates keep files themselves and ask for a folder: a database, a downloaded model, a log. `data_dir()` gives them one that exists, is backed up and goes away with the app; `cache_dir()` one the system may empty when space is short. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -145,11 +148,12 @@ fn remind(order: u32) {
 `show(id, title, text, seconds, link)` works also when the app is closed by then. A tap opens the app at `link`, one of its [addresses](navigation.md#addresses). `cancel(id)` removes it.
 
 - Android may show a notification some minutes late.
+- There are no buttons and no pictures in a notification, and none that comes again every day: plan each one.
 - A server can send some too: see [Messages from a server](push.md).
 
 ## In front or in the background
 
-`app_active()` is `false` while the app is in the background or behind something else, such as Control Center or the system's question for Face ID. `app_state()` tells these apart: `Active`, `Covered` or `Background`. Both are reactive:
+`app_active()` is `false` while the app is in the background or behind something else, such as Control Center or the system's question for Face ID. `app_state()` tells these apart: `Active`, `Covered` or `Background`. Both are reactive. Since 0.1.2: `app_state`.
 
 ```rust
 use uxide::prelude::*;

@@ -1,6 +1,6 @@
 # Elements and layout
 
-This page shows the usual combinations. [The reference](../reference/elements.md) lists every property.
+This page shows how to lay out a screen with rows and columns, and how to use texts, buttons, text fields, pictures and icons. [The reference](../reference/elements.md) lists every property.
 
 ## Columns and rows
 
@@ -33,11 +33,12 @@ fn Contact() -> impl IntoView {
 # assert_eq!(app.texts(), ["Ada Lovelace", "London"]);
 ```
 
-- `padding` is the space inside, `gap` the space between children. There are no margins. For single sides there are `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start` and `padding_end`.
+- `padding` is the space inside, `gap` the space between children. For single sides there are `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start` and `padding_end`. Since 0.1.1.
 - `align` places children across the direction of the container, `justify` along it.
 - In a row, a child is as wide as its content. `grow: 1` makes it take the space that is left. When there is too little space, the longest texts go on in another line first, and short ones stay whole.
-- `max_width: 280` keeps an element from getting wider: a text in it wraps there, and a short one stays narrow. With `align: Align::End` around it, that is a message bubble. There is `min_width` too.
-- Sizes are in points.
+- `max_width: 280` keeps an element from getting wider: a text in it wraps there, and a short one stays narrow. With `align: Align::End` around it, that is a message bubble. There is `min_width` too. Since 0.1.2.
+- Sizes are in points. `width`, `height` and their limits can follow signals: `width: move || window_size().width / 2.0`. Since 0.2.
+- There are no margins and no absolute positions: use `gap`, `padding` and [`Layers`](motion.md#layers). Uxide keeps content away from the cutouts of a screen by itself, and there is no setting for it.
 
 ## Buttons
 
@@ -52,7 +53,7 @@ let button = ux! {
 };
 ```
 
-For a button of your own design, give any container an `on_click`. It dims while pressed. `disabled` works for it too: taps do nothing, the container is dimmed, and screen readers say it.
+For a button of your own design, give any container an `on_click`. It dims while pressed. `disabled` works for it too: taps do nothing, the container is dimmed, and screen readers say it. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -74,7 +75,7 @@ fn PrimaryButton(label: String, action: fn()) -> impl IntoView {
 
 ## Text to copy
 
-`Text { selectable: true, "{account}" }` lets people select the text, or a part of it, and copy it. On Android it shows a "…" only with `max_lines: 1`.
+`Text { selectable: true, "{account}" }` lets people select the text, or a part of it, and copy it. On Android it shows a "…" only with `max_lines: 1`. Since 0.1.2.
 
 ## Text fields and switches
 
@@ -124,10 +125,9 @@ assert_eq!(app.is_disabled("Sign in"), Some(false));
 
 `keyboard` picks the keyboard, and `content` lets the system offer to fill the field in. A `label` names the field for [screen readers](accessibility.md).
 
-
 ### A field with your own look
 
-A `TextInput` looks like a field of its platform. With `bare` only the text is left, and the frame is up to you:
+A `TextInput` looks like a field of its platform. With `bare` only the text is left, and the frame is up to you. Since 0.2.
 
 ```rust
 use uxide::prelude::*;
@@ -160,7 +160,9 @@ let icon = ux! { Icon { path: icons::HEART, size: 24, color: Color::Danger } };
 let line = ux! { Icon { path: "M4 12h16", stroke: 1.5 } };
 ```
 
-Pictures from the network stay on the device for as long as their server allows with `Cache-Control`, and are shown from there when there is no connection. On iOS and Android they are decoded for the size on screen, so a list of photos from a camera does not fill the memory. `placeholder` is the color until the picture is there, and with `appear: Appear::Fade` it fades in. A GIF or an animated WebP moves, unless the user has turned animations off on the phone. `source` can follow a signal, as the rows of a `List` need:
+Pictures from the network stay on the device for as long as their server allows with `Cache-Control`, and are shown from there when there is no connection. On iOS and Android they are decoded for the size on screen, so a list of photos from a camera does not fill the memory. `placeholder` is the color until the picture is there, and with `appear: Appear::Fade` it fades in. A GIF or an animated WebP moves, unless the user has turned animations off on the phone. Since 0.1.2.
+
+`source` can follow a signal, as the rows of a `List` need. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;

@@ -1,5 +1,7 @@
 # Screens
 
+This page shows how to move between screens: with tabs and stacks, sheets and dialogs, and with addresses for links and the browser.
+
 ## Tabs and stacks
 
 `Stack` is a stack of screens with a title bar and a back button. `Tabs` is a bar of tabs, or a [sidebar where there is room](wide.md). One of them is usually the root of the app, and a `Tab` often holds a `Stack`:
@@ -59,15 +61,15 @@ assert_eq!(app.pushed_titles(), ["Details"]);
 |---|---|
 | `push("Title", \|\| ux! { … })` | Opens a screen on top, with a back button |
 | `pop()` | Goes back one screen |
-| `pop_to_root()` | Goes back to the first screen, for example after deleting what the others showed |
+| `pop_to_root()` | Goes back to the first screen, for example after deleting what the others showed. Since 0.1.1. |
 | `replace("Title", \|\| ux! { … })` | Replaces the whole stack, with no way back; for moving from sign-in to the app |
-| `on_return(\|\| …)` | Runs when the user comes back to the screen it is called on, from a screen or a sheet opened there |
+| `on_return(\|\| …)` | Runs when the user comes back to the screen it is called on, from a screen or a sheet opened there. Since 0.1.2. |
 
 Load again what may have changed meanwhile with `on_return(move || orders.refetch())` in the component of the screen. It does not run when the screen appears for the first time.
 
 ## The title bar
 
-The title of a `Stack` can follow signals, and buttons go beside it. A pushed screen sets its own from the inside:
+The title of a `Stack` can follow signals, and buttons go beside it. A pushed screen sets its own from the inside. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -99,7 +101,7 @@ app.click("Room settings");
 
 The text of an action is what a screen reader says. With `None` for the icon the button shows it: `header_action(None, "Done", save)`. Several actions stand beside each other. One that was added in the component of an `if` goes away with it.
 
-They stand at the end of the bar. `header_action(icons::TRASH, "Delete", ask).leading().destructive()` puts one at the start, beside the way back, and shows it in red.
+They stand at the end of the bar. `header_action(icons::TRASH, "Delete", ask).leading().destructive()` puts one at the start, beside the way back, and shows it in red. Since 0.2.
 
 `hide_header: true` on a `Stack` removes the title bar, for screens that draw their own.
 
@@ -139,7 +141,7 @@ app.click("Delete");
 assert_eq!(app.dialogs(), ["Delete?: This cannot be undone."]);
 ```
 
-`Sheet::open` does the same as `sheet` and returns a handle. It closes that sheet, also when another one is over it, and tells who closed it:
+`Sheet::open` does the same as `sheet` and returns a handle. It closes that sheet, also when another one is over it, and tells who closed it. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -156,7 +158,7 @@ call.dismiss();
 
 `call.is_open()` is reactive. `call.modal(true)` keeps the user from closing it, for a question that needs an answer; give it a button that does.
 
-For buttons of your own use `Dialog`. `destructive` marks an action that cannot be undone; its button is red:
+For buttons of your own use `Dialog`. `destructive` marks an action that cannot be undone; its button is red. Since 0.1.1.
 
 ```rust
 use uxide::prelude::*;
@@ -173,11 +175,11 @@ fn ask_to_delete(id: u32, gone: Signal<Option<u32>>) {
 # assert_eq!(app.dialog_buttons(), ["Keep", "Delete"]);
 ```
 
-`show()` instead of `ask(…)` shows one button, to say something. Without `action` and `cancel` the buttons are "OK" and "Cancel", in English on iOS; set them in an app in another language.
+`show()` instead of `ask(…)` shows one button, to say something. Without `action` and `cancel` the buttons are "OK" and "Cancel" in the language of the app; [`set_words`](device.md) changes them.
 
 ## A lock over the app
 
-`cover` shows a screen over everything while something is true. Under it the app stays as it was: open screens, sheets, what was typed, how far a list was scrolled. The user cannot leave it, and screen readers do not find what is under it.
+`cover` shows a screen over everything while something is true. Under it the app stays as it was: open screens, sheets, what was typed, how far a list was scrolled. The user cannot leave it, and screen readers do not find what is under it. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -289,4 +291,4 @@ scheme = "myapp"              # myapp://orders/7
 domains = ["example.com"]     # https://example.com/orders/7
 ```
 
-A scheme of your own works at once. For a domain, the systems check that it is yours: Android looks for `/.well-known/assetlinks.json` on it and iOS for `/.well-known/apple-app-site-association`, which you upload yourself. On iOS a domain also needs `ios.team`.
+A scheme of your own works at once. For a domain, the systems check that it is yours: Android looks for `/.well-known/assetlinks.json` on it and iOS for `/.well-known/apple-app-site-association`, which you upload yourself. On iOS a domain also needs `ios.team`. Domains have not been tried with a real site yet.

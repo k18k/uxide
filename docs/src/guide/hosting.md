@@ -1,6 +1,6 @@
 # Hosting a web app
 
-`uxide build web` makes a folder of files. Any host for static files can serve it; there are three things to set.
+This page says what to set at the host of a web app: where unknown addresses go, what browsers may keep, and compression. `uxide build web` makes a folder of files, and any host for static files can serve it. Uxide does not render pages on a server, and does not plan to.
 
 ## Unknown addresses
 
@@ -10,7 +10,7 @@ If the app is not at the top of its domain, say so before you build: `base = "/a
 
 ## Caching
 
-Everything in `pkg/` has a fingerprint in its name, such as `pkg/shop_bg.8075bd639461951c.wasm`. When the app changes, the name does, so a browser may keep these files for ever and never has to ask. Everything else keeps its name, and the browser should ask each time:
+Everything in `pkg/` has a fingerprint in its name, such as `pkg/shop_bg.8075bd639461951c.wasm`. When the app changes, the name does, so a browser may keep these files for ever and never has to ask. Since 0.2. Everything else keeps its name, and the browser should ask each time:
 
 | Files | `Cache-Control` |
 |---|---|
@@ -66,7 +66,7 @@ Upload a new version in this order if your host does not switch all files at onc
 
 WebAssembly gets three times smaller on its way, but only if the host does it. Look at the `.wasm` file in the network tab of your browser: `Content-Encoding` should say `br`, `zstd` or `gzip`.
 
-If `brotli` is installed on your computer, `uxide build web` writes a `.br` file next to each file in `pkg/`, with the strongest compression, which takes too long for a host to do on request. nginx gives them out with [`brotli_static`](https://github.com/google/ngx_brotli), Caddy with `file_server { precompressed br }`.
+If `brotli` is installed on your computer, `uxide build web` writes a `.br` file next to each file in `pkg/`, with the strongest compression, which takes too long for a host to do on request. Since 0.2. nginx gives them out with [`brotli_static`](https://github.com/google/ngx_brotli), Caddy with `file_server { precompressed br }`.
 
 ## Only the difference
 

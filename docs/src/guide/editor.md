@@ -1,5 +1,7 @@
 # Your editor
 
+This page sets up your editor: completion inside `ux!`, and formatting when you save. Since 0.1.2.
+
 Any editor with [rust-analyzer](https://rust-analyzer.github.io/) works: VS Code, Zed, Neovim, Helix. RustRover has an engine of its own, which was not tried.
 
 ## Completion inside `ux!`

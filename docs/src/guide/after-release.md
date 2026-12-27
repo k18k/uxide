@@ -1,6 +1,8 @@
 # A bug is live, what now?
 
-A native app cannot be changed after the store has it, only replaced. Three things help, and all of them have to be in the app before the bug is.
+This page says what helps when a released app has a mistake: switches to turn a part off, a way to ask for an update, and crash reports. Since 0.1.2.
+
+A native app cannot be changed after the store has it, only replaced. All three help, but they have to be in the app before the bug is.
 
 ## Turn it off
 
@@ -95,4 +97,4 @@ Keep that folder for each version you ship. The report has all of Rust, and exce
 - **Google Play:** release to a part of the users first and watch the crashes in the Play Console. A staged rollout can be halted.
 - **Web:** upload the site again. Open pages get the new version when they are loaded again.
 
-Replacing compiled code in an installed app is not planned: Apple does not allow it, and nobody would have reviewed or signed what runs.
+Replacing compiled code in an installed app is not planned: Apple does not allow it, and nobody would have reviewed or signed what runs. Updates that an interpreter runs are allowed. They are [planned](https://github.com/k18k/uxide/issues/117), and nothing of it is built.

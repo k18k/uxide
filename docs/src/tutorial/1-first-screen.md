@@ -1,5 +1,7 @@
 # 1. A first screen
 
+This chapter creates the app of the [tutorial](index.md) and gives it a first screen. It needs the `uxide` command from [Get started](../start.md).
+
 ```bash
 uxide new shopping
 ```
@@ -10,9 +12,9 @@ cd shopping && uxide run web --watch
 
 The browser opens with a counter. Leave the command running: it shows every change as soon as you save.
 
-Open `src/lib.rs` and replace everything in it with this:
+Open `src/lib.rs` and replace everything in it with this ([1.rs](https://github.com/k18k/uxide/blob/main/examples/shopping/chapters/1.rs) in the repository):
 
-```rust,ignore
+```rust,ignore (a file of examples/shopping, where it is tested)
 {{#include ../../../examples/shopping/chapters/1.rs}}
 ```
 
@@ -29,7 +31,7 @@ Save, and look at the browser.
 
 ## The test
 
-The part below `#[uxide::tests]` uses the app like a person would. Stop the browser's command with Ctrl-C, or open a second terminal, and run it:
+The part below `#[uxide::tests]` uses the app like a person would. Stop `uxide run` with Ctrl-C, or open a second terminal, and run it:
 
 ```bash
 cargo test

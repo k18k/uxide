@@ -264,7 +264,8 @@ pub mod prelude {
 }
 
 /// The examples in the documentation and in the skill for coding agents run as
-/// doctests, so they cannot fall behind the code.
+/// doctests, so they cannot fall behind the code. A block that cannot run says
+/// why in its first line: `rust,ignore (needs the crate tokio)`.
 #[cfg(doctest)]
 mod documentation {
     macro_rules! pages {
@@ -276,6 +277,12 @@ mod documentation {
         Skill: "skills/uxide/SKILL.md",
         Introduction: "docs/src/index.md",
         Start: "docs/src/start.md",
+        FirstScreen: "docs/src/tutorial/1-first-screen.md",
+        ChangingList: "docs/src/tutorial/2-list.md",
+        TickOff: "docs/src/tutorial/3-tick-off.md",
+        KeptList: "docs/src/tutorial/4-storage.md",
+        SecondScreen: "docs/src/tutorial/5-second-screen.md",
+        Look: "docs/src/tutorial/6-look.md",
         Components: "docs/src/guide/components.md",
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
@@ -290,6 +297,7 @@ mod documentation {
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
         Data: "docs/src/guide/data.md",
+        Server: "docs/src/guide/server.md",
         Async: "docs/src/guide/async.md",
         Network: "docs/src/guide/network.md",
         Theme: "docs/src/guide/theme.md",
@@ -299,6 +307,7 @@ mod documentation {
         Permissions: "docs/src/guide/permissions.md",
         Location: "docs/src/guide/location.md",
         Splash: "docs/src/guide/splash.md",
+        Variants: "docs/src/guide/variants.md",
         Analytics: "docs/src/guide/analytics.md",
         SignIn: "docs/src/guide/sign-in.md",
         Media: "docs/src/guide/media.md",
@@ -313,6 +322,8 @@ mod documentation {
         Native: "docs/src/guide/native.md",
         Modules: "docs/src/guide/modules.md",
         Testing: "docs/src/guide/testing.md",
+        Commands: "docs/src/reference/commands.md",
+        Architecture: "docs/src/contributing/architecture.md",
     }
 }
 
@@ -3222,5 +3233,33 @@ mod tests {
         first.click("Add");
         assert_eq!(first.texts()[1], "Count: 1");
         assert_eq!(second.texts()[1], "Count: 0");
+    }
+
+    #[test]
+    fn every_page_with_rust_is_tested_and_a_block_that_does_not_run_says_why() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut folders = vec![root.join("docs/src")];
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                    continue;
+                }
+                if path.extension().is_none_or(|kind| kind != "md") {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path).unwrap();
+                let page = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                let blocks = || text.lines().map(str::trim_start).filter(|line| line.starts_with("```rust"));
+                assert!(
+                    blocks().next().is_none() || include_str!("lib.rs").contains(&format!("\"{page}\",")),
+                    "add {page} to `pages!` in lib.rs"
+                );
+                for block in blocks().filter(|line| line.contains("ignore") || line.contains("no_run")) {
+                    assert!(block.contains(" ("), "{page}: say why, as in `rust,ignore (needs a server)`: {block}");
+                }
+            }
+        }
     }
 }

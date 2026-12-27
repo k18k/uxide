@@ -1,5 +1,7 @@
 # Gestures
 
+This page shows the gestures an app can hear: swiping a row, pulling down, resting a finger, dragging, pinching, and moving a row to another place. Since 0.1.2.
+
 ```rust
 use uxide::prelude::*;
 
@@ -31,13 +33,14 @@ assert!(app.is_refreshing());
 | `on_long_press: \|\| …` | Containers | A finger rests for half a second. In a browser also the right mouse button and the menu key |
 | `on_drag: \|drag: Drag\| …` | Containers | A finger or the mouse moves the container |
 | `on_pinch: \|pinch: Pinch\| …` | Containers | Two fingers move apart or together. In a browser also on a trackpad, and the wheel of a mouse with Ctrl |
-| `on_swipe: ("Delete", \|index\| …)` | `List` | A row is swiped to its start |
+| `on_swipe: ("Delete", \|index\| …)` | `List` | A row is swiped to its start. There is one action for a row, and none in the other direction |
 | `on_move: \|from, to\| …` | `List` | A finger rests on a row and takes it to another place |
 | `on_refresh: \|\| …` | `List`, `ScrollView` | The content is pulled down at its top |
 
 - With a [query](data.md), refreshing is `on_refresh: move || todos.refetch(), refreshing: move || todos.fetching()`. Without `refreshing` the wheel turns for a moment.
 - Not everybody can make a gesture, or finds it. Screen readers offer the name of a swipe as an action, and in a browser a button with it appears at the end of the row. For a long press, a drag and a pinch offer another way yourself, such as a button with a menu.
 - A mouse cannot pull. Show a button for loading again where [`wide()`](wide.md) is true.
+- `on_swipe` and `on_move` are not for a list with [`columns`](conditions.md#side-by-side).
 
 ## Dragging
 

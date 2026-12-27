@@ -1,6 +1,6 @@
 # Uxide
 
-Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
+Uxide is a Rust framework for iOS, Android and web apps: you write an app once and run it with each platform's own views. Those are UIKit on iOS, Android views on Android, and the DOM in the browser.
 
 <div class="screens">
 <figure><img src="images/gallery-ios.jpg" alt="The gallery example on iOS"><figcaption>iOS</figcaption></figure>
@@ -44,6 +44,12 @@ State lives in signals. `"Count: {count}"` is tied to that one label: when `coun
 
 ## Is it ready?
 
-Uxide is at version 0.2. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
+Uxide is at version 0.2. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones ([#50](https://github.com/k18k/uxide/issues/50)). The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what exists and what is missing.
+
+It is for apps that people use after they sign in. For a marketing site or a blog use a tool made for websites: Uxide does not render pages on a server and has nothing for search engines, and neither is planned.
+
+## Which version these pages are about
+
+They describe the code in the repository, which can be ahead of the version on [crates.io](https://crates.io/crates/uxide). "Since 0.2" names the version that brought something. What has no such note has been there since 0.1.0, and "since the next version" stands beside what is not on crates.io yet.
 
 Next: [get started](start.md).

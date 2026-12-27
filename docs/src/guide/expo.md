@@ -1,6 +1,6 @@
 # Moving an Expo app
 
-This page has the order that worked when real apps were moved, and says when to stay. For a coding agent there is a skill with the same steps:
+This page shows how to move an Expo app to Uxide, in the order that worked for real apps, and says when to stay with Expo. For a coding agent there is a skill with the same steps:
 
 ```bash
 npx skills add k18k/uxide --skill uxide-from-expo
@@ -11,7 +11,7 @@ npx skills add k18k/uxide --skill uxide-from-expo
 Uxide is young. Stay with Expo if one of these is true:
 
 - The app needs **in-app purchases**, maps or ads, and you do not want to write the native part. There is [a way to do it](modules.md), but no finished package.
-- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and no way to send new code.
+- You fix bugs with updates **past the stores** (EAS Update). Uxide has [switches](after-release.md) to turn a feature off, and no way to send new code yet; it is [planned](https://github.com/k18k/uxide/issues/117).
 - Your users have phones older than iOS 18 or Android 8, or you count on many years of others using the same framework.
 - Nobody in the team wants to write Rust.
 - The app works, and nothing is wrong with it. A rewrite costs weeks and gives the user the same app.
@@ -148,6 +148,8 @@ Then `Database::run("app.db", …)` works on the tables that are there. If your 
 | `expo-localization` | `language()`, `format` |
 | `expo-splash-screen` | [`[splash]`](splash.md) in `uxide.toml`, `keep_splash_while` |
 | purchases, maps, background tasks | nothing yet |
+
+Since the next version: `Lottie`, and messages from a server.
 
 Go through your `package.json` before you begin. Write down what has no counterpart, and what it takes: usually a [native module](modules.md) of a hundred lines. Better to know that on the first day.
 

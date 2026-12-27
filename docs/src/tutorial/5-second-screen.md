@@ -1,8 +1,10 @@
 # 5. A second screen
 
-The arrow in a row opens a screen for that thing, with a note and a button to remove it.
+This chapter adds a second screen: the arrow in a row opens it, with a note and a button to remove the thing. So far the app has one screen, with a list that is [kept on the device](4-storage.md).
 
-```rust,ignore
+This is the whole file now ([5.rs](https://github.com/k18k/uxide/blob/main/examples/shopping/chapters/5.rs) in the repository):
+
+```rust,ignore (a file of examples/shopping, where it is tested)
 {{#include ../../../examples/shopping/chapters/5.rs}}
 ```
 
@@ -18,7 +20,7 @@ Now three components change the list. Instead of handing the signal through ever
 
 ## Old data
 
-The new field `note` has `#[serde(default)]`: lists saved in the last chapter have no notes, and get empty ones instead of being thrown away.
+The new field `note` has `#[serde(default)]`: lists saved before have no notes, and get empty ones instead of being thrown away.
 
 ## Try
 

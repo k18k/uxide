@@ -1,5 +1,7 @@
 # Testing
 
+This page shows how to test an app: without a device with `cargo test`, and on real views with `uxide test`.
+
 The `headless` backend mounts a component without a screen, the same way the native ones do. A plain `cargo test` can click, type and answer requests.
 
 ```rust
@@ -47,6 +49,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
 | `choose("Germany")`, `slide("Volume", 0.5)` | [Options, menus and sliders](controls.md#in-tests) |
 | `press_key("Ctrl+S")` | A key of a real keyboard, for [`on_key` and `shortcut`](keys.md) |
+| `long_press`, `drag`, `pinch`, `swipe_row`, `move_row`, `pull_to_refresh` | [Gestures](gestures.md) |
 | `back()` | Presses the back button |
 | `respond(url, Ok((200, "…")))`, `respond(url, Err("offline"))` | Answers a waiting request |
 | `socket_open(url)`, `socket_receive(url, "…")`, `socket_lose(url)` | Plays the server of a [socket](network.md); `socket_sent(url)` shows what it got |
@@ -62,8 +65,18 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `answer_from(&service)` | Lets your own [server](server.md) answer the waiting requests |
 | `Headless::mount_in("pl-PL", App)` | Mounts the app on a phone in another language |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
+| `set_text_scale(2.0)` | [Larger texts](accessibility.md#large-text), as in the settings of the system |
+| `grant(…)`, `deny(Permission::Camera)` | What the user has [allowed](permissions.md) |
+| `reply_native("Module.function", value)`, `fail_native`, `remove_module`, `native_event` | Plays [native code](modules.md#test-it) and native elements |
+| `web_message("text")`, `web_navigate(url)` | Plays the page in a [`WebView`](web-view.md) |
+| `sign_in("notes://signed-in?code=abc")` | Ends the page that [`sign_in`](sign-in.md) has opened |
+| `receive_push(&message)` | A [message from a server](push.md) arrives |
 
 Most of them return `false` when they find nothing, so wrap them in `assert!`.
+
+- Since 0.1.2: `select_tab`, `swipe_away_sheet`, `mount_in`, `answer_from`, `respond_with`, `progress`, `set_time`, `set_state`, `set_env`, `set_text_scale`, `grant`, `deny`, `native_event`, the gestures, and the functions for sockets and a `WebView`.
+- Since 0.2: `choose`, `slide`, `press_key`, `sign_in`, and `click` for anything but a `Button`; before, only `tap` pressed other things.
+- Since the next version: `receive_push`.
 
 ## Looking
 
@@ -72,7 +85,9 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows: the top sheet, or the selected tab with the top screen of its stack |
 | `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button or tappable container |
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
-| `labels()`, `is_selected("Text")` | What [screen readers](accessibility.md) get |
+| `title()`, `header_actions()` | The title bar of the visible screen and the names of its buttons |
+| `focused()`, `scrolled_to()`, `is_refreshing()` | The field with the cursor, where [code has scrolled to](scrolling.md), and whether a list loads again |
+| `labels()`, `is_selected("Text")`, `unnamed_controls()` | What [screen readers](accessibility.md) get, and what has no name for them |
 | `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |
 | `shapes("Label")`, `hold("Label", Some((x, y)))` | What a [`Canvas`](canvas.md) draws; a finger resting on it |
 | `native_calls()`, `native_data("Chart")` | What reached [native code](modules.md#test-it) and native elements |
@@ -80,9 +95,11 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |
 | `errors()` | Panics in handlers. A handler that panics does not end the test, so check that this is empty. |
 
+Since 0.1.1: `labels`, `is_selected`, `dialog_buttons`, `native_data`. Since 0.1.2: `title`, `header_actions`, `focused`, `scrolled_to`, `is_refreshing`, `unnamed_controls`, `shapes`, `hold`.
+
 ## The same test on real views
 
-`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator and in a browser, with real touches and a real keyboard.
+`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator and in a browser, with real touches and a real keyboard. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -128,15 +145,15 @@ A test is an `async fn` that takes a `Driver`. It starts the whole app, finds th
 |---|---|
 | `tap("Text")`, `long_press("Text")` | A button, a row, a tab, the button of a dialog. Scrolls there first if needed. |
 | `type_into("Name", "…")`, `submit("Name")` | A field, by its placeholder or label |
-| `choose("Country", "Germany")` | Opens a `Select` or a menu, and takes an entry |
-| `press_key("Ctrl+S")` | A key of a real keyboard. Apple's tool cannot press all of them: Enter, Escape and Backspace do nothing on iOS |
+| `choose("Country", "Germany")` | Opens a `Select` or a menu, and takes an entry. Since 0.2. |
+| `press_key("Ctrl+S")` | A key of a real keyboard. Apple's tool cannot press all of them: Enter, Escape and Backspace do nothing on iOS. Since 0.2. |
 | `back()` | The screen before |
 | `see("part of a text")`, `see_no("…")` | Waits until it is there, or gone |
 | `texts()` | Every text and label |
 | `respond(url, Ok((200, "…")))` | Answers a request of the app. During a test no request of the app goes to a server. |
 | `size("Text")` | `Some((width, height))` in points, `None` without a device |
-| `screenshot("name")` | A picture in `target/uxide`. Failed tests on phones leave one too. |
-| `headless()` | The `Headless` of this page, `None` on a device |
+| `screenshot("name")` | A picture in `target/uxide`. Failed tests on phones leave one too. In a browser there are no pictures. |
+| `headless()` | The [`Headless`](#acting) of `cargo test`, `None` on a device |
 
 On a device each test starts with an app that has stored nothing. It has an id of its own, so the app you may have there keeps its data. What a `List` has not built yet, because it is far from the screen, is not found there.
 
@@ -146,4 +163,4 @@ iOS needs Xcode, a browser means Chrome or a relative of it. Phones on a cable w
 
 ## What tests do not cover
 
-How it looks. `uxide build web` is a quick check that the app also compiles for a real platform.
+How it looks: nothing compares a picture of the screen with an older one yet. `uxide build web` is a quick check that the app also compiles for a real platform.

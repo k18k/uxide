@@ -1,10 +1,10 @@
 # Crates with native code
 
-These crates bring Swift, Kotlin and JavaScript along, with the permissions they need. An app only adds them with `cargo add`; there is no project file to change.
+This page is the list of crates that bring native code for Uxide apps, and says how to make one. None are listed yet. Such a crate brings Swift, Kotlin and JavaScript along, with the permissions they need. An app only adds it with `cargo add`; there is no project file to change.
 
 Everything that Uxide itself offers is in `uxide`, with one version and nothing to add: [photos, files, secrets and notifications](files.md), [permissions and Face ID](permissions.md), [location, contacts and calls](location.md), [a database](database.md), [dates](dates.md), [web pages](web-view.md), [WebSockets and downloads](network.md), [drawings](canvas.md). An app contains the native code of these only if it calls them. Crates are for what other people write.
 
-None are listed here yet. [crates.io](https://crates.io/search?q=uxide) may know more. Where a crate does nothing on one of your platforms, the compiler asks for a [fallback](modules.md#platforms-without-the-module) before the app runs.
+[crates.io](https://crates.io/search?q=uxide) may know some that are not listed here. Where a crate does nothing on one of your platforms, the compiler asks for a [fallback](modules.md#platforms-without-the-module) before the app runs.
 
 ## Make one
 

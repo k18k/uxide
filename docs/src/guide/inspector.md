@@ -1,8 +1,10 @@
 # Finding mistakes
 
+This page helps to find a mistake: with the inspector of the running app, and with what the messages of Uxide mean.
+
 ## The inspector on your computer
 
-A wrong text on the screen? `--inspect` leads to the signal behind it:
+A wrong text on the screen? `--inspect` leads to the signal behind it. Since 0.1.2.
 
 ```bash
 uxide run ios --watch --inspect       # or android, web
@@ -18,7 +20,7 @@ Only debug builds know all this. Nothing leaves your computer.
 
 ## The inspector in the app
 
-Without a computer nearby, the same is a sheet in a debug build of the app: the signals, the last changes, and a button to point at an element.
+Without a computer nearby, the same is a sheet in a debug build of the app: the signals, the last changes, and a button to point at an element. Since 0.1.2: the changes and the button.
 
 ```rust
 use uxide::prelude::*;
@@ -57,8 +59,10 @@ A panic in a handler shows its message with the file and the line, and the app g
 
 | It says | Do this |
 |---|---|
-| ``expected `String`, found integer`` | Use `"{number}"`, or `number.to_string()` |
-| `borrow of moved value` | `clone()` the value before the closure that uses it |
+| ``this property takes `String`, not `{integer}` ``, ``expected `String`, found integer`` | Use `"{number}"`, or `number.to_string()` |
+| ``the trait bound `u32: From<i32>` is not satisfied`` | Write the number with the type of the property: `7u32` |
+| `use of moved value`, `borrow of moved value` | `clone()` the value before the closure that uses it, or keep it in [`stored`](conditions.md) |
 | ``an `if` needs a `bool` or a `Signal<bool>` `` | Compare it, or use `if let` for an `Option` |
-| `function is expected to take 0 arguments` | The component has properties that are not set |
+| ``missing field `size` in initializer of `Card` ``, `function is expected to take 0 arguments` | The component has properties that are not set |
+| ``no method named `margin` found for struct `uxide::View` `` | The element has [no such property](../reference/elements.md) |
 | `does not work on the platform this is compiled for` | Add a [fallback](modules.md#platforms-without-the-module) |

@@ -1,5 +1,7 @@
 # Async code
 
+This page shows how to write code that waits: for the user, a server, native code or a long computation. Since 0.1.2.
+
 In `ux!` a handler can be async. The code reads from top to bottom, also when it waits for the user, the server or the phone:
 
 ```rust
@@ -44,9 +46,9 @@ There is no runtime to add or to start. Everything runs on the main thread betwe
 | `Request::get(url).fetch::<Todo>().await` | `Result<Todo, String>`, from JSON |
 | `Dialog::new("Sure?").await` | `true` if the user confirms |
 | `sleep(500).await` | Nothing, after so many milliseconds |
-| `background(\|\| work()).await` | What `work` returns; see below |
-| `background_job(work, input).await` | The same, with progress, also beside the page of a browser |
-| `next_frame().await` | The time of the next frame |
+| `background(\|\| work()).await` | What `work` returns; see [long computations](#long-computations) |
+| `background_job(work, input).await` | The same, with progress, also beside the page of a browser. Since 0.2. |
+| `next_frame().await` | The time of the next frame. Since 0.2. |
 | `Secrets::get("token").or(\|\| None).await` | The answer of [native code](modules.md), also your own |
 | `answer(\|done\| pick_photo(done)).await` | What any function gives to its callback, or `None` if the user closes it |
 
@@ -118,7 +120,7 @@ async fn find(words: Signal<Vec<String>>, text: String, found: Signal<usize>) {
 }
 ```
 
-They share as many threads as the device has cores. A closure cannot leave the one thread that a browser gives an app: there the screen is drawn once more and then waits until the computation is done. `background_job` works in browsers too, in a [worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API). It also says how far it is, and ends with the screen that waits for it:
+They share as many threads as the device has cores. A closure cannot leave the one thread that a browser gives an app: there the screen is drawn once more and then waits until the computation is done. `background_job` works in browsers too, in a [worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API). It also says how far it is, and ends with the screen that waits for it. Since 0.2: `background_job`.
 
 ```rust
 use uxide::prelude::*;
@@ -163,13 +165,13 @@ assert_eq!(app.texts(), ["2 of 2 pages", "3 words"]);
 
 ## Once for each frame
 
-`on_frame` runs before each new frame for as long as its component is there: for physics, a game, a chart that moves. `next_frame().await` waits for one. See [motion](motion.md#frame-by-frame).
+`on_frame` runs before each new frame for as long as its component is there: for physics, a game, a chart that moves. `next_frame().await` waits for one. See [motion](motion.md#frame-by-frame). Since 0.2.
 
 ## Your own runtime
 
 Uxide needs no runtime, but it does not stand in the way of one. Futures from any crate can be awaited, and may be woken from any thread. Some crates also want to run *inside* their runtime: `reqwest`, `tokio::time` and most SDKs want tokio. Tell Uxide about it once:
 
-```rust,ignore
+```rust,ignore (needs the crate tokio)
 struct Tokio(tokio::runtime::Runtime);
 
 impl uxide::Runtime for Tokio {
@@ -194,11 +196,26 @@ fn main() {
 
 From then on, async handlers and `spawn` can use both worlds:
 
-```rust,ignore
-on_click: async move || {
-    let page = reqwest::get("https://example.com").await;
-    let rooms = tokio::spawn(client.rooms()).await;
-    …
+```rust,ignore (needs the crates tokio and reqwest)
+use uxide::prelude::*;
+
+#[component]
+fn Page() -> impl IntoView {
+    let text = signal(String::new());
+    ux! {
+        Button {
+            on_click: async move || {
+                // On a thread of tokio; the answer comes back to the main thread.
+                let page = tokio::spawn(async { reqwest::get("https://example.com").await?.text().await });
+                match page.await {
+                    Ok(Ok(page)) => text.set(page),
+                    _ => text.set("No connection".to_string()),
+                }
+            },
+            "Load"
+        }
+        Text { text: text }
+    }
 }
 ```
 

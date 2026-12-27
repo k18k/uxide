@@ -1,6 +1,6 @@
 # Your own native code
 
-When Uxide lacks something the device can do, write that part in Swift, Kotlin or JavaScript and call it from Rust. This page is about functions, like a payment library. Its example is a small version of the [`Biometrics`](permissions.md#face-id-and-fingerprints) that Uxide has. For something to look at, see [native elements](native.md).
+This page shows how to call Swift, Kotlin or JavaScript from Rust, for what the device can do and Uxide cannot. It is about functions, like a payment library. Its example is a small version of the [`Biometrics`](permissions.md#face-id-and-fingerprints) that Uxide has. For something to look at, see [native elements](native.md).
 
 ## Describe it
 
@@ -114,7 +114,7 @@ Permissions, texts for `Info.plist` and libraries go into [`uxide.toml`](../refe
 
 ## Act on an element
 
-A module can work with one of the built-in elements. `element_ref()` gives it a name, and the function gets the native view:
+A module can work with one of the built-in elements. `element_ref()` gives it a name, and the function gets the native view. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -158,7 +158,7 @@ What is inside these views belongs to Uxide and may change.
 
 ## Share it as a crate
 
-A crate can bring its native code along. `uxide new --module uxide-pedometer` creates one with an app to try it, and [this page](catalogue.md) lists those that exist.
+A crate can bring its native code along. `uxide new --module uxide-pedometer` creates one with an app to try it, and [Crates with native code](catalogue.md) lists those that exist. Since 0.1.2.
 
 Put the `ios`, `android` and `web` folders next to its `Cargo.toml`, and list what the apps need:
 
@@ -178,7 +178,7 @@ version = "125.0.0"
 products = ["WebRTC"]
 ```
 
-There are `ios-entitlements`, `ios-xcframework` and `ios-privacy` too, with the keys of [`uxide.toml`](../reference/config.md#iospackage). Two crates may use the same Swift package in the same version; otherwise `uxide` names both and stops.
+There are `ios-entitlements`, `ios-xcframework` and `ios-privacy` too, with the keys of [`uxide.toml`](../reference/config.md#ios). Since 0.2: `ios-privacy`. Two crates may use the same Swift package in the same version; otherwise `uxide` names both and stops.
 
 An app only adds the crate with `cargo add`. Its own `uxide.toml` wins over the crate's `Info.plist` texts. In a crate, always set the Kotlin class with `android = "..."`, so that two crates cannot clash.
 

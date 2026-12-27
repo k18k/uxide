@@ -1,6 +1,8 @@
 # Keys and shortcuts
 
-An app in a browser, on a tablet or on a computer is often used with a real keyboard. `shortcut` names keys that do something, and `on_key` hears every key. Both work for as long as the component that calls them is there:
+This page shows how to react to a real keyboard: to shortcuts such as Ctrl+S, and to every single key. Since 0.2.
+
+An app in a browser, on a tablet or on a computer is often used with one. `shortcut` names keys that do something, and `on_key` hears every key. Both work for as long as the component that calls them is there:
 
 ```rust
 use uxide::prelude::*;

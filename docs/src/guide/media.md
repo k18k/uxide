@@ -1,6 +1,8 @@
 # Films, sounds, recordings and codes
 
-[Films](#show-a-film), [sounds](#a-player), [recording](#record), [QR codes](#scanning-codes) and [Lottie animations](#lottie-animations). Native code and permissions of each part are in an app only if it uses that part.
+This page shows how to play films and sounds, record from the microphone, scan codes and play Lottie animations. Since 0.2.
+
+Its parts: [films](#show-a-film), [sounds](#a-player), [recording](#record), [QR codes](#scanning-codes) and [Lottie animations](#lottie-animations). Native code and permissions of each part are in an app only if it uses that part.
 
 ## Show a film
 
@@ -18,7 +20,7 @@ fn Trailer() -> impl IntoView {
 |---|---|
 | `source` | An address, one from [`asset`](web-view.md), or the `url` of a [`PickedFile`](files.md) |
 | `player` | A [player](#a-player) of your own, instead of a `source` |
-| `controls` | Buttons to play, to move through the film, to fill the screen and for [picture in picture](#picture-in-picture). Those of the system on iOS and in browsers; plain ones of Uxide on Android, with names in English for screen readers. |
+| `controls` | Buttons to play, to move through the film, to fill the screen and for [picture in picture](#picture-in-picture). Those of the system on iOS and in browsers; plain ones of Uxide on Android, with names in English for screen readers |
 | `autoplay`, `muted`, `repeat` | A browser starts a film by itself only if it is `muted` |
 | `cover` | Fills the space and loses the edges, instead of bars beside the picture |
 
@@ -28,7 +30,7 @@ Every platform plays MP4 with H.264 and AAC, MP3, M4A and WAV. A stream in parts
 
 ### Picture in picture
 
-With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there.
+With `controls`, a button puts the film into a small window that stays over other apps. In your app a sign stands in its place meanwhile, and the user can go on there. Android has this too. Since the next version.
 
 - Making the window large again brings the user back to your app, where the film goes on. So does a tap on the sign on Android.
 - Closing the window stops the film.
@@ -68,7 +70,8 @@ assert_eq!(app.texts(), ["50 seconds left"]);
 - `play`, `pause`, `toggle`, `seek(seconds)`, `set_speed(1.5)`, `set_volume(0.5)`, `set_repeat(true)`, and `full_screen()` for a film.
 - `load(address)` plays something else, such as the next song in `on_end`.
 - Without a `Video` it is for sounds alone.
-- It lives as long as the component that called `player`. For music that goes on while the user walks through the app, make it in the root component and hand it out with [`provide_context`](state.md).
+- It lives as long as the component that called `player`. For music that goes on while the user walks through the app, make it in the root component and hand it out with [`provide_context`](state.md#sharing-state).
+- An iPhone ignores `set_volume` in browsers.
 
 A player is heard also when the switch at the side of an iPhone is on silent, and stops the music of other apps. In a browser it needs a tap before the first sound.
 
@@ -97,7 +100,7 @@ UIBackgroundModes = ["audio"]
 
 On Android a service keeps the app alive; its permissions are added by themselves, and Google Play asks in the Play Console what it is for. There is no picture yet.
 
-`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function:
+`on_next` and `on_previous` add buttons for another title, which also work from headphones. A button is there only if you gave its function. Since the next version.
 
 ```rust
 use uxide::prelude::*;
@@ -127,7 +130,7 @@ They stay when you `load` something else. An iPhone has room for one button on e
 
 ## A short sound
 
-`play_sound(asset("sent.mp3"))` plays once, over whatever else is playing.
+`play_sound(asset("sent.mp3"))` plays once, over whatever else is playing. On an iPhone it is silent when the switch at its side says so; a player is not.
 
 ## Record
 
@@ -177,7 +180,7 @@ Phones write M4A, browsers WebM or MP4: look at `memo.mime`. A recording that no
 
 ## Scanning codes
 
-`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode:
+`Scanner::scan` fills the screen with the camera and answers with the first QR code or barcode. Since the next version also on Android. It has not been tried with the camera of a phone yet.
 
 ```rust
 use uxide::prelude::*;
@@ -201,7 +204,7 @@ NSCameraUsageDescription = "Reads the code on your ticket."
 - **iOS** and **Android** read all the usual kinds, at any angle: `qr`, `ean13`, `ean8`, `code128`, `code39`, `code93`, `itf`, `upce`, `codabar`, `datamatrix`, `pdf417` and `aztec`.
 - **Browsers:** those based on Chromium do on Android and on a Mac. Others answer with a reason.
 
-`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind.
+`Scanner::scan_only("The back of the book", &["ean13", "ean8"])` passes over every other kind. Since the next version.
 
 The scanner asks for the camera itself. On Android the permission is added by itself too; to ask earlier, or to see what the user has answered, there is [`Permission::Camera`](permissions.md).
 
@@ -211,7 +214,7 @@ Always leave a way to type the code.
 
 ## Lottie animations
 
-Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them:
+Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since the next version. It has not been tried on a phone yet.
 
 ```rust
 use uxide::prelude::*;

@@ -1,6 +1,6 @@
 # Your own native elements
 
-When the built-in elements are not enough, write one yourself for each platform and use it like any other. To call native code that shows nothing, such as a payment library, see [your own native code](modules.md).
+This page shows how to write an element of your own when the built-in ones are not enough: once for each platform, in its own language or in Rust. You use it like any other. To call native code that shows nothing, such as a payment library, see [your own native code](modules.md).
 
 ## In Swift, Kotlin and JavaScript
 
@@ -38,7 +38,7 @@ The files go next to `src/` in your app, and Uxide copies them into the generate
 
 ### When a number is not enough
 
-`data` sends anything serde can write, such as the points of a chart. In `ux!` and with `data_with`, a closure sends it again when a signal changes:
+`data` sends anything serde can write, such as the points of a chart. In `ux!` and with `data_with`, a closure sends it again when a signal changes. Since 0.1.1.
 
 ```rust
 use uxide::prelude::*;
@@ -59,7 +59,7 @@ fn Chart(points: Signal<Vec<f64>>) -> impl IntoView {
 
 ### Reports from the element
 
-`on_event` runs with anything the element reports, as a type that serde reads:
+`on_event` runs with anything the element reports, as a type that serde reads. Since 0.1.2.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -102,7 +102,9 @@ To call a function on one element, give it an `element_ref` and pass that to a [
 
 For full control, build the platform's view in Rust:
 
-```rust,ignore
+```rust
+use uxide::prelude::*;
+
 let native = Native::new("Dial");
 
 #[cfg(target_os = "ios")]
@@ -113,6 +115,8 @@ let native = native.android("com.example.myapp.Dial", move |view| { /* connect i
 
 #[cfg(target_arch = "wasm32")]
 let native = native.web(move |document| { /* create and return an Element */ });
+# let app = uxide::headless::Headless::mount(move || native);
+# assert_eq!(app.natives(), ["Dial"]);
 ```
 
 `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs) is written this way: a `UISlider`, a `SeekBar` and a range input, tied to one signal.

@@ -1,5 +1,7 @@
 # A database on the phone
 
+This page shows how to keep records in a database on the phone, plain or encrypted. Since 0.1.1.
+
 [`storage`](device.md#storage) is for settings. For records that the app keeps and searches offline there is SQLite, which iOS and Android have built in:
 
 ```rust
@@ -33,12 +35,12 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 - The statements of one `run` are one transaction: all of them happen, or none if one fails.
 - Give values with `bind`, one for each `?`. Never write them into the text: a quote in a value would change the statement.
 - The answer has the rows of each statement. `read` turns them into tuples; use `Option` for a column that may be `NULL`.
-- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. A `bool` is stored as 0 or 1. Large pictures are better kept as files.
+- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. Since 0.1.2: `Bytes`. A `bool` is stored as 0 or 1. Large pictures are better kept as files.
 - Calls run one after another, away from the main thread, so the app does not stutter.
 
 ## When the tables change
 
-List every statement that ever changed the tables, and let `migrate` run those that this phone has not run yet. It counts them in SQLite's own `user_version`.
+List every statement that ever changed the tables, and let `migrate` run those that this phone has not run yet. It counts them in SQLite's own `user_version`. Since 0.1.2.
 
 ```rust
 use uxide::prelude::*;
@@ -76,7 +78,7 @@ fn App() -> impl IntoView {
 
 ## An encrypted database
 
-The files of an app are encrypted by the phone as long as it is locked, and other apps cannot read them. That is enough for most apps. For records that nobody may read even with a copy of the files, such as those of patients, encrypt the whole database:
+The files of an app are encrypted by the phone as long as it is locked, and other apps cannot read them. That is enough for most apps. For records that nobody may read even with a copy of the files, such as those of patients, encrypt the whole database. Since the next version.
 
 ```rust
 use uxide::prelude::*;
@@ -102,7 +104,7 @@ async fn add_record(text: String) -> Result<Vec<(i64, String)>, String> {
 # assert_eq!(app.texts(), ["1 Aspirin"]);
 ```
 
-`run` and `migrate` work as above. The file, with its journal and the names of its tables, is encrypted by [SQLCipher](https://www.zetetic.net/sqlcipher/) with AES-256.
+`run` and `migrate` work as they do for a plain database. The file, with its journal and the names of its tables, is encrypted by [SQLCipher](https://www.zetetic.net/sqlcipher/) with AES-256.
 
 - **The key** is 256 random bits, made on the phone together with the file. The Keychain keeps it on iOS; on Android it is in a file, encrypted with a key that never leaves the Keystore. Your code never sees it, and it is in no message.
 - **Backups** leave the file out, since the key does not leave the phone: on a new phone the database is empty. Keep what must not be lost on a server.
