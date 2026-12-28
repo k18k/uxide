@@ -1978,6 +1978,60 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_goes_on_following_a_signal_that_its_new_row_has_changed() {
+        #[component]
+        fn Entry(name: String, names: Signal<Vec<String>>) -> impl IntoView {
+            // Changes what the loop has just read, while the loop still runs.
+            effect(move || names.update(|_| {}));
+            ux! { Text { "{name}" } }
+        }
+        let names = crate::global_signal(vec!["Ada".to_string()]);
+        let app = Headless::mount(move || {
+            ux! { View { for name in names.get() { Entry { name, names } } } }
+        });
+        names.update(|names| names.push("Bob".to_string()));
+        assert_eq!(app.texts(), ["Ada", "Bob"]);
+        crate::batch(|| names.update(|names| names.push("Cy".to_string())));
+        assert_eq!(app.texts(), ["Ada", "Bob", "Cy"]);
+    }
+
+    #[test]
+    fn a_row_that_edits_its_item_stays_when_the_loop_is_over_the_ids() {
+        type People = Signal<Vec<(u32, String)>>;
+        #[component]
+        fn Entry(id: u32, people: People, built: Signal<u32>) -> impl IntoView {
+            built.update(|built| *built += 1);
+            let own = people.with_untracked(|people| people.iter().find(|(own, _)| *own == id).cloned());
+            let name = signal(own.map(|(_, name)| name).unwrap_or_default());
+            effect(move || {
+                let name = name.get();
+                people
+                    .update(|people| people.iter_mut().filter(|own| own.0 == id).for_each(|own| own.1 = name.clone()));
+            });
+            ux! { TextInput { value: name, placeholder: format!("Name {id}") } }
+        }
+        let people = crate::global_signal(vec![(1, "Ada".to_string()), (2, "Bob".to_string())]);
+        let built = crate::global_signal(0);
+        let app = Headless::mount(move || {
+            ux! {
+                View {
+                    for id in people.with(|people| people.iter().map(|person| person.0).collect::<Vec<_>>()) {
+                        key: id,
+                        Entry { id, people, built }
+                    }
+                }
+            }
+        });
+        app.type_text("Name 1", "Adam");
+        app.type_text("Name 2", "Rob");
+        assert_eq!(
+            people.with(|people| people.iter().map(|person| person.1.clone()).collect::<Vec<_>>()),
+            ["Adam", "Rob"]
+        );
+        assert_eq!(built.get(), 2, "no letter has built a row again");
+    }
+
+    #[test]
     fn layers_and_motion_are_written_like_other_properties() {
         let app = Headless::mount(|| {
             let open = signal(false);

@@ -418,7 +418,13 @@ impl<T: 'static> Signal<T> {
             let subscribers = match runtime.signals.get_mut(&self.id) {
                 Some(slot) => {
                     slot.changes += 1;
-                    std::mem::take(&mut slot.subscribers)
+                    let all = std::mem::take(&mut slot.subscribers);
+                    // One that is running now, such as a loop whose new row changes what the loop has
+                    // read, does not run again for this. It has to hear of the next change.
+                    let effects = &runtime.effects;
+                    let is_running = |id: &&u64| effects.get(id).is_some_and(|run| run.try_borrow_mut().is_err());
+                    slot.subscribers = all.iter().filter(is_running).copied().collect();
+                    all
                 }
                 None => Vec::new(),
             };
