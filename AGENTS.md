@@ -11,7 +11,8 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 | Path | What it is |
 |---|---|
 | `crates/uxide/src/view.rs` | The elements and their properties |
-| `crates/uxide/src/{ios,android,web,headless}.rs` | One backend per platform; `headless` is for tests |
+| `crates/uxide/src/{ios,android,web,gtk,headless}.rs` | One backend per platform; `headless` is for tests |
+| `crates/uxide/src/gtk.rs` | Desktop apps with GTK 4, only with `--cfg uxide_desktop`; `gtk/` has its parts. A server for Linux is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds) |
 | `crates/uxide/src/layout.rs` | Where children of a container go, used on iOS. `BoxView.kt` and the styles in `web.rs` follow the same rules |
 | `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |
 | `crates/uxide/src/{reactive,context,query,tasks,theme}.rs` | Signals and effects, context, server data, async code, theme |
@@ -33,9 +34,10 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 ```bash
 cargo test -p uxide        # the framework, no device needed
 scripts/check.sh           # what CI checks: format, Clippy for every platform, tests, docs
+scripts/desktop.sh         # a part of it: the backend for Linux, in a real window; needs GTK 4 and libsoup
 ```
 
-Run `scripts/check.sh` before you call a change finished. A plain `cargo test` does not compile the iOS, Android and web backends.
+Run `scripts/check.sh` before you call a change finished. A plain `cargo test` does not compile the iOS, Android, web and Linux backends.
 
 `cargo app run ios|android|web`, from an example's folder, starts a simulator, an emulator or a server that keeps running. Do that only when asked to.
 

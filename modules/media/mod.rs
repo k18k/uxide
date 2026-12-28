@@ -33,7 +33,10 @@ use crate::prop::IntoProp;
 use crate::reactive::{Signal, on_cleanup, signal, untrack};
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
-#[native_module(ios = "UxidePlayers", android = "dev.uxide.Players", web = "UxidePlayers")]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
+#[native_module(ios = "UxidePlayers", android = "dev.uxide.Players", web = "UxidePlayers", gtk = gtk)]
 trait Players {
     /// Loads a film or a sound, and reports `{"state", "position", "duration"}`
     /// or `{"error"}` until it is cancelled, which also stops it.
@@ -43,7 +46,7 @@ trait Players {
     fn sound(url: String);
 }
 
-#[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying")]
+#[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying", gtk = gtk::remote)]
 trait NowPlaying {
     fn show(id: u64, title: String, artist: String);
     /// Shows the button `next` or `previous`, and reports each press.
@@ -255,6 +258,8 @@ impl Player {
     /// Shows the film on the whole screen, with controls, until the user closes it.
     pub fn full_screen(&self) {
         offer_small_window();
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        gtk::know(*self);
         self.act("full", 0.0);
     }
 
@@ -487,6 +492,10 @@ impl IntoView for Video {
             Native::new("Video").swift("UxideVideoView").kotlin("dev.uxide.VideoView").js("uxide-video").data_with(
                 move || json!({ "player": film.id, "source": film.source.get(), "controls": controls, "cover": cover }),
             );
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        {
+            native = native.widget(move || gtk::video(film, controls, cover));
+        }
         native.frame = frame;
         let view = native.into_view();
         if autoplay {

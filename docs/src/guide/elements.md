@@ -77,6 +77,31 @@ fn PrimaryButton(label: String, action: fn()) -> impl IntoView {
 
 `Text { selectable: true, "{account}" }` lets people select the text, or a part of it, and copy it. On Android it shows a "…" only with `max_lines: 1`. Since 0.1.2.
 
+## Several looks in one text
+
+`spans` gives a text in parts, each with a color, a weight or a font of its own. With a closure it follows signals. Since the next version, and only in [desktop apps for Linux](desktop.md) so far: on other platforms the parts are one text with one look.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Found() -> impl IntoView {
+    ux! {
+        Text {
+            spans: [
+                "It is in ".into(),
+                Span::new("main.rs").font("monospace"),
+                ", line ".into(),
+                Span::new("12").bold().color(Color::Accent),
+            ]
+        }
+    }
+}
+# assert_eq!(uxide::headless::Headless::mount(Found).texts(), ["It is in main.rs, line 12"]);
+```
+
+A `Span` also has `background`, `italic`, `underline`, `strike` and `font_size`.
+
 ## Text fields and switches
 
 Both are bound to a signal in two directions: typing changes the signal, and changing the signal changes the field.

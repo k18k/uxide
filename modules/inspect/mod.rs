@@ -14,6 +14,9 @@ use crate::platform::{Request, env, platform};
 use crate::reactive::{Signal, name_signal, named_signals, on_cleanup, signal, signals_by_element, untrack};
 use crate::view::{Color, IntoView, Node, Prop, Row, ScrollView, Text, View};
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
 pub use crate::reactive::SignalInfo;
 
 /// Every signal that a component created with `let name = signal(...)` and
@@ -248,7 +251,7 @@ pub(crate) fn changed(name: Option<&str>, place: &Location, readers: Vec<u64>) {
 // Pointing at an element
 // ---------------------------------------------------------------------------
 
-#[native_module(ios = "UxideInspecting", android = "dev.uxide.Inspecting", web = "UxideInspecting")]
+#[native_module(ios = "UxideInspecting", android = "dev.uxide.Inspecting", web = "UxideInspecting", gtk = gtk)]
 trait Inspecting {
     /// Waits for a touch and answers with the numbers of the elements there,
     /// the smallest first. Nothing under the finger gets the touch.

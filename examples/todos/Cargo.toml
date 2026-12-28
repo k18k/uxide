@@ -6,9 +6,10 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-# `server` has no effect in the app.
-uxide = { path = "../..", features = ["server"] }
+uxide = { path = "../.." }
 serde = { version = "1", features = ["derive"] }
 
-# What else only the server needs, such as a database, goes here and stays out of the app:
-# [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
+# What only the server needs. It stays out of the apps, also out of those for a desktop, which the
+# last name in the list stands for.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+uxide = { path = "../..", features = ["server"] }

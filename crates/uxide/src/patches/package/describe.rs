@@ -124,6 +124,10 @@ fn every_property(
         max_lines: _,
         max_scale: _,
         selectable: _,
+        // Not sent: only desktops show these looks, patches are for phones, and `content` has the
+        // text. The day a phone shows them they need a place in the protocol. The same holds for
+        // the `font` of a field.
+        spans: _,
         frame: _,
     }: view::Text,
     view::Button { label: _, on_click: _, disabled: _, frame: _ }: view::Button,
@@ -139,6 +143,7 @@ fn every_property(
         bare: _,
         font_size: _,
         weight: _,
+        font: _,
         on_submit: _,
         focus: _,
         on_focus: _,

@@ -19,6 +19,7 @@
 
 - [Components](guide/components.md)
 - [State](guide/state.md)
+- [Components for some targets](guide/targets.md)
 - [Elements and layout](guide/elements.md)
 - [Forms, choices and menus](guide/controls.md)
 - [Screen readers](guide/accessibility.md)
@@ -30,6 +31,7 @@
 - [Conditions and lists](guide/conditions.md)
 - [Screens](guide/navigation.md)
 - [Phones and computers](guide/wide.md)
+- [Desktop apps](guide/desktop.md)
 - [Data from a server](guide/data.md)
 - [One set of types for app and server](guide/server.md)
 - [Sessions](guide/sessions.md)

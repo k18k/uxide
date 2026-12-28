@@ -66,6 +66,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `cargo test` | Runs the tests. No device needed. Do this first. |
 | `uxide build web` | Release build. Also `ios` and `android`; signed for the stores with `ios --archive` and `android --bundle`. `uxide submit` uploads them: only when asked to. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
+| `uxide run gtk`, `uxide build gtk` | A desktop app with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
 | `uxide run ios --hot`, `uxide run android --hot` | Loads changes into the running app and keeps its state and the open screens |
@@ -76,8 +77,10 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | Element | Properties |
 |---|---|
 | `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …`, `on_pinch: move \|pinch: Pinch\| …` |
-| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `text` |
+| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `selectable`, `text`, `spans: ["a ".into(), Span::new("b").bold().color(Color::Danger)]` (looks only on Linux so far) |
 | `Button` | `on_click`, `disabled`, `text` |
+| `IconButton` | `icon: icons::PLUS`, `label`, `on_click`, `disabled`, `size`, `color` |
+| `Split` | Two children with a line to drag between them, for wide windows: `size` (a `Signal<f64>`), `min`, `max`, `vertical` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `bare` (no frame or line: put it into a `Row` of your own), `font_size`, `weight`, `on_submit`, `on_focus`, `on_blur`, `return_key: ReturnKey::Next`, `focus: handle` (from `focus_handle()`, with `take()` and `release()`) |
 | `Switch` | `value` (a `Signal<bool>`) |
 | `Slider` | `value` (a `Signal<f64>`), `min`, `max`, `step`, `on_release: move \|value: f64\| …`, `label` |
@@ -100,7 +103,7 @@ To put something in a corner, use `Layers` with a `View { align: Align::End, jus
 
 ## Components
 
-Parameters become properties, all of them required. Values are converted with `Into`, so `"text"` works for a `String`; for a `u32` or `usize` property write the number with its type, `7u32`. Nested elements arrive as `children`.
+Parameters become properties, all of them required. Values are converted with `Into`, so `"text"` works for a `String`; for a `u32` or `usize` property write the number with its type, `7u32`. A handler is a property of the type `Handler`: `on_done: Handler`, then `on_done.run()`. Nested elements arrive as `children`.
 
 ```rust
 use uxide::prelude::*;
@@ -138,6 +141,22 @@ fn Screen() -> impl IntoView {
 
 let app = uxide::headless::Headless::mount(Screen);
 assert_eq!(app.texts(), ["Basket", "Total: 2"]);
+```
+
+A component for some targets has them in its attribute, and `else` says what is there on the others. Without `else` the compiler refuses it there:
+
+```rust
+use uxide::prelude::*;
+
+#[component(ios, android)] // or #[component(not(web))]
+fn Shake() -> impl IntoView {
+    ux! { Text { "Shake to undo" } }
+}
+
+#[component]
+fn Help() -> impl IntoView {
+    ux! { Shake {} else { Text { "Press Ctrl+Z" } } }
+}
 ```
 
 ## Conditions and lists
@@ -182,7 +201,7 @@ assert_eq!(app.texts(), ["People", "Ada", "Grace", "Linus"]);
 
 - These blocks can run many times, so `clone()` what a `for` or a nested component would otherwise move out.
 - A value matched with `match` or `if let` needs `Clone` and `PartialEq`.
-- `for` creates all its rows again on every change. When rows hold state or text fields, start the body with a key, `for (id, name) in people.get() { key: id, Person { name } }`: rows of unchanged items then stay. The items need `Clone` and `PartialEq`. For anything long use `List`, which reuses rows. A row is built once around a signal with the index it shows, so read that index in closures. `List` scrolls by itself: do not put it in a `ScrollView`.
+- `for` creates all its rows again on every change. When rows hold state or text fields, start the body with a key, `for (id, name) in people.get() { key: id, Person { name } }`: rows of unchanged items then stay. The items need `Clone` and `PartialEq`. For anything long use `List`, which reuses rows. A row is built once around a signal with the index it shows, so read that index in closures. `List` scrolls by itself: do not put it in a `ScrollView`. A row whose item has changed is built again too, so a row that edits its own item loses the cursor: loop over the ids only, `for id in people.with(ids) { key: id, Person { id } }`, and let the row read its item.
 
 ```rust
 use uxide::prelude::*;
@@ -491,7 +510,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
 - `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.
 - `timestamp()` is the time of day in milliseconds since 1970, on the web too; `app.set_time(ms)` in tests.
-- `Request::get(url).send(|answer| …)` gives `status`, `body` and `header("Retry-After")`; `app.respond_with(url, Response::new(429).with_header(…))` in tests.
+- `Request::get(url).send(|answer| …)` gives `status`, `body` and `header("Retry-After")`; `app.respond_with(url, Response::new(429).with_header(…))` in tests. `.start(|answer| …)` returns a `Sending` with `cancel()`.
 - `std::thread`, `std::fs` and `std::time::Instant` do not work on the web: use `background`, `storage` and `now()`. On phones, use `std::fs` only under `data_dir()` or `cache_dir()`. For time use `after` and `every`.
 
 ## Looks

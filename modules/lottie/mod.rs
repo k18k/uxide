@@ -1,5 +1,8 @@
 //! Animations that designers hand over as Lottie files: the element [`Lottie`].
 
+// It is not for Linux, where only its types are left.
+#![cfg_attr(all(uxide_desktop, target_os = "linux"), allow(unused_imports, dead_code))]
+
 use std::rc::Rc;
 
 use serde_json::{Value, json};
@@ -193,6 +196,17 @@ fn place(progress: f64) -> f64 {
     if progress.is_nan() { 0.0 } else { progress.clamp(0.0, 1.0) }
 }
 
+/// The libraries for it are those of phones and browsers.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+impl crate::targets::Fits for Lottie {
+    const HERE: bool = false;
+
+    fn shown(self) -> Node {
+        Node::Fragment(Vec::new())
+    }
+}
+
+#[cfg(not(all(uxide_desktop, target_os = "linux")))]
 impl IntoView for Lottie {
     // A debug build for iOS sees from the compiled code whether the app uses this, and
     // needs the library. Without `#[inline]` the code would be in every app.
@@ -245,7 +259,7 @@ impl IntoView for Lottie {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
 mod tests {
     use super::*;
     use crate::headless::Headless;

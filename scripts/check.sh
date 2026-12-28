@@ -13,7 +13,7 @@ step cargo fmt --all --check
 step cargo run -q -p uxide-cli --locked -- fmt --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
-    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --target "$target" --locked -- -D warnings
+    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier --lib --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
 # Patches: the framework with them, inside of a package too, and the same screens compiled
@@ -52,4 +52,12 @@ step scripts/templates.sh
 # Nothing that the smallest app does not use may be in it.
 step scripts/size.sh
 
-printf '\nAll checks passed.\n'
+# The backend for Linux: Clippy, and clicks in a window. Its crates look for GTK also when
+# they are only checked, so another computer cannot do it.
+if [ "$(uname)" = Linux ] && pkg-config --exists gtk4 libsoup-3.0 2>/dev/null; then
+    step scripts/desktop.sh
+    printf '\nAll checks passed.\n'
+else
+    printf '\nAll checks passed, but the backend for Linux was NOT checked: it needs Linux with\n'
+    printf '    apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus\n'
+fi

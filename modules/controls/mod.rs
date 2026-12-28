@@ -41,6 +41,9 @@ use crate::prop::IntoProp;
 use crate::reactive::Signal;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
 /// The colors that Android needs to draw a control. iOS and browsers have the
 /// theme at hand.
 #[cfg(target_os = "android")]
@@ -183,6 +186,27 @@ impl IntoView for Slider {
         let (min, max) = std::mem::replace(self.range(), (Prop::Static(0.0), Prop::Static(1.0)));
         let Slider { value, step, disabled, on_release, frame, .. } = self;
         let (low, high) = (min.clone(), max.clone());
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        let widget = {
+            let (least, most, disabled) = (min.clone(), max.clone(), disabled.clone());
+            let now = move || {
+                let (min, max) = (least.current(), most.current());
+                let value = value.map_or(min, |value| value.get());
+                gtk::Range { value, min, max, disabled: is(disabled.as_ref()) }
+            };
+            let (low, high, on_release) = (min.clone(), max.clone(), on_release.clone());
+            let moved = move |moved: f64, released: bool| {
+                let moved = on_step(moved, low.current(), high.current(), step);
+                if let Some(value) = value.filter(|value| value.get_untracked() != moved) {
+                    value.set(moved);
+                }
+                if let Some(run) = on_release.as_ref().filter(|_| released) {
+                    run(moved);
+                }
+            };
+            let (now, moved): (gtk::Now<_>, gtk::Moved) = (Rc::new(now), Rc::new(moved));
+            move || gtk::slider(step, now.clone(), moved.clone())
+        };
         let mut native = Native::new("Slider")
             .swift("UxideSlider")
             .kotlin("dev.uxide.SliderView")
@@ -209,6 +233,10 @@ impl IntoView for Slider {
                     run(moved);
                 }
             });
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        {
+            native = native.widget(widget);
+        }
         native.frame = frame;
         native.into_view()
     }
@@ -328,6 +356,33 @@ macro_rules! choice_element {
             fn into_view(self) -> Node {
                 let $Name { value, options, placeholder, disabled, frame } = self;
                 let shown = options.clone();
+                #[cfg(all(uxide_desktop, target_os = "linux"))]
+                let widget = {
+                    let (shown, disabled, placeholder) = (options.clone(), disabled.clone(), placeholder.clone());
+                    let now: gtk::Now<gtk::Choice> = Rc::new(move || {
+                        let options = shown.current();
+                        let chosen = value.map(|value| value.get());
+                        gtk::Choice {
+                            picked: chosen.and_then(|chosen| options.iter().position(|(own, _)| *own == chosen)),
+                            titles: options.iter().map(|(_, title)| title.clone()).collect(),
+                            disabled: is(disabled.as_ref()),
+                        }
+                    });
+                    let options = options.clone();
+                    let pick: gtk::Told<usize> = Rc::new(move |picked| {
+                        let options = crate::untrack(|| options.current());
+                        if let (Some(value), Some((picked, _))) = (value, options.get(picked))
+                            && value.is_alive()
+                            && value.with_untracked(|value| value != picked)
+                        {
+                            value.set(picked.clone());
+                        }
+                    });
+                    move || match $name {
+                        "Select" => gtk::select(&placeholder, now.clone(), pick.clone()),
+                        name => gtk::group(name == "Segments", now.clone(), pick.clone()),
+                    }
+                };
                 let mut native = Native::new($name)
                     .swift($swift)
                     .kotlin($kotlin)
@@ -351,6 +406,10 @@ macro_rules! choice_element {
                             value.set(picked.clone());
                         }
                     });
+                #[cfg(all(uxide_desktop, target_os = "linux"))]
+                {
+                    native = native.widget(widget);
+                }
                 native.frame = frame;
                 native.into_view()
             }
@@ -494,6 +553,21 @@ impl Checkbox {
 impl IntoView for Checkbox {
     fn into_view(self) -> Node {
         let Checkbox { value, text, disabled, frame } = self;
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        let widget = {
+            let (text, disabled) = (text.clone(), disabled.clone());
+            let now = move || {
+                let title = text.as_ref().map(Prop::current).unwrap_or_default();
+                (title, value.is_some_and(|value| value.get()), is(disabled.as_ref()))
+            };
+            let set = move |checked| {
+                if let Some(value) = value {
+                    value.set(checked);
+                }
+            };
+            let (now, set): (gtk::Checked, gtk::Told<bool>) = (Rc::new(now), Rc::new(set));
+            move || gtk::checkbox(now.clone(), set.clone())
+        };
         let mut native = Native::new("Checkbox")
             .swift("UxideCheckbox")
             .kotlin("dev.uxide.CheckboxView")
@@ -510,6 +584,10 @@ impl IntoView for Checkbox {
                     value.set(checked);
                 }
             });
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        {
+            native = native.widget(widget);
+        }
         native.frame = frame;
         native.into_view()
     }
@@ -559,6 +637,13 @@ impl ProgressBar {
 impl IntoView for ProgressBar {
     fn into_view(self) -> Node {
         let ProgressBar { value, frame } = self;
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        let widget = {
+            let value = value.clone();
+            let now: gtk::Now<Option<f64>> =
+                Rc::new(move || value.as_ref().map(|value| value.current().clamp(0.0, 1.0)));
+            move || gtk::progress(now.clone())
+        };
         let mut native = Native::new("ProgressBar")
             .swift("UxideProgressBar")
             .kotlin("dev.uxide.ProgressView")
@@ -567,6 +652,10 @@ impl IntoView for ProgressBar {
                 let value = value.as_ref().map(|value| value.current().clamp(0.0, 1.0));
                 json!({ "value": value, "colors": colors() })
             });
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        {
+            native = native.widget(widget);
+        }
         native.frame = frame;
         native.into_view()
     }

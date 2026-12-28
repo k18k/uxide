@@ -176,6 +176,16 @@ impl Arguments {
     }
 }
 
+/// Takes the answer of a function in Rust, or each value of one that sends events. Runs it on the
+/// main thread.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+pub type Reply<T> = Rc<dyn Fn(T)>;
+
+/// A native function of a desktop app: Rust like the rest, so it gets the values as they are, and
+/// nothing is turned into text on the way.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+type Direct<T> = Box<dyn FnOnce(Reply<T>) -> Cancel>;
+
 type Decode<T> = fn(&str) -> Result<T, String>;
 
 /// Reads the answer of a function that cannot fail: a failure is an error of
@@ -195,15 +205,41 @@ struct Prepared<T> {
     target: Target,
     arguments: Arguments,
     decode: Decode<T>,
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    direct: Option<Direct<T>>,
 }
 
 impl<T: 'static> Prepared<T> {
+    fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
+        Prepared {
+            target,
+            arguments,
+            decode,
+            #[cfg(all(uxide_desktop, target_os = "linux"))]
+            direct: None,
+        }
+    }
+
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    fn direct(target: Target, direct: Direct<T>) -> Self {
+        let decode: Decode<T> = |_| unreachable!("nothing is sent as text");
+        Prepared { target, arguments: Arguments::default(), decode, direct: Some(direct) }
+    }
+
     fn available(&self) -> bool {
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        if self.direct.is_some() {
+            return true;
+        }
         self.target.here && platform().has_module(self.target.module)
     }
 
     fn start(self, events: bool, receive: impl Fn(T) + 'static) -> Cancel {
-        let Prepared { target, arguments, decode } = self;
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        if let Some(direct) = self.direct {
+            return direct(Rc::new(move |value| guard(|| receive(value))));
+        }
+        let Prepared { target, arguments, decode, .. } = self;
         let reply = move |answer: &str| match decode(answer) {
             Ok(value) => guard(|| receive(value)),
             Err(error) => platform().show_error(&format!("{}.{}: {error}", target.module, target.function)),
@@ -239,7 +275,17 @@ pub struct Call<M, T> {
 impl<M, T: 'static> Call<M, T> {
     #[doc(hidden)]
     pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
-        Call { prepared: Prepared { target, arguments, decode }, fallback: Fallback::None, module: PhantomData }
+        Call { prepared: Prepared::new(target, arguments, decode), fallback: Fallback::None, module: PhantomData }
+    }
+
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[doc(hidden)]
+    pub fn direct(target: Target, start: impl FnOnce(Reply<T>) + 'static) -> Self {
+        let start = Box::new(move |reply| {
+            start(reply);
+            Box::new(|| {}) as Cancel
+        });
+        Call { prepared: Prepared::direct(target, start), fallback: Fallback::None, module: PhantomData }
     }
 
     fn with(self, fallback: Fallback<T>) -> Call<Anywhere, T> {
@@ -305,7 +351,13 @@ pub struct Events<T, M = Anywhere> {
 impl<T: 'static, M> Events<T, M> {
     #[doc(hidden)]
     pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
-        Events { prepared: Prepared { target, arguments, decode }, module: PhantomData }
+        Events { prepared: Prepared::new(target, arguments, decode), module: PhantomData }
+    }
+
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[doc(hidden)]
+    pub fn direct(target: Target, start: impl FnOnce(Reply<T>) -> Cancel + 'static) -> Self {
+        Events { prepared: Prepared::direct(target, Box::new(start)), module: PhantomData }
     }
 
     /// Accepts that no values come on a platform without this module.

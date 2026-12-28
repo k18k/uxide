@@ -149,3 +149,30 @@ fn Basket() -> impl IntoView {
 ```
 
 Signals are small and `Copy`, so you can hand one to as many components and closures as you like.
+
+## Passing a handler
+
+A component takes a handler as a `Handler`, and any closure becomes one. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Remove(name: String, on_remove: Handler) -> impl IntoView {
+    ux! { Button { on_click: move || on_remove.run(), "Remove {name}" } }
+}
+
+#[component]
+fn Page() -> impl IntoView {
+    let removed = signal(false);
+    ux! {
+        View {
+            Remove { name: "Ada", on_remove: move || removed.set(true) }
+            if removed.get() { Text { "Removed" } }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Page);
+# app.click("Remove Ada");
+# assert_eq!(app.texts(), ["Removed"]);
+```

@@ -2,6 +2,8 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
+
+use crate::targets;
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{
@@ -13,6 +15,8 @@ pub struct Platforms {
     ios: Option<Name>,
     android: Option<Name>,
     web: Option<Name>,
+    /// The Rust module with the functions; the file in the folder `gtk` unless given.
+    gtk: Option<Option<syn::Path>>,
 }
 
 /// What the module is called on a platform, if not like the trait.
@@ -20,9 +24,18 @@ type Name = Option<String>;
 
 impl Parse for Platforms {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut platforms = Platforms { ios: None, android: None, web: None };
+        let mut platforms = Platforms { ios: None, android: None, web: None, gtk: None };
         while !input.is_empty() {
             let platform: Ident = input.parse()?;
+            if platform == "gtk" {
+                // Uxide itself says where its functions are: `gtk = gtk`.
+                let path = input.parse::<Option<Token![=]>>()?.map(|_| input.parse()).transpose()?;
+                platforms.gtk = Some(path);
+                if !input.is_empty() {
+                    input.parse::<Token![,]>()?;
+                }
+                continue;
+            }
             let name = match input.parse::<Option<Token![=]>>()? {
                 Some(_) => Some(input.parse::<LitStr>()?.value()),
                 None => None,
@@ -32,14 +45,18 @@ impl Parse for Platforms {
                 "android" => platforms.android = Some(name),
                 "web" => platforms.web = Some(name),
                 other => {
-                    return Err(Error::new(platform.span(), format!("`{other}` is not `ios`, `android` or `web`")));
+                    return Err(Error::new(
+                        platform.span(),
+                        format!("`{other}` is not `ios`, `android`, `web` or `gtk`"),
+                    ));
                 }
             }
             if !input.is_empty() {
                 input.parse::<Token![,]>()?;
             }
         }
-        if platforms.ios.is_none() && platforms.android.is_none() && platforms.web.is_none() {
+        if platforms.ios.is_none() && platforms.android.is_none() && platforms.web.is_none() && platforms.gtk.is_none()
+        {
             return Err(input.error("list the platforms this module has code for: `#[native_module(ios, android)]`"));
         }
         Ok(platforms)
@@ -66,30 +83,18 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
     let kotlin = platforms.android.clone().flatten().unwrap_or_else(|| format!("modules.{module_name}"));
     let js = platforms.web.clone().flatten().unwrap_or_else(|| module_name.clone());
 
-    let mut here = Vec::new();
-    if platforms.ios.is_some() {
-        here.push(quote!(target_os = "ios"));
-    }
-    if platforms.android.is_some() {
-        here.push(quote!(target_os = "android"));
-    }
-    if platforms.web.is_some() {
-        here.push(quote!(all(target_arch = "wasm32", not(target_os = "wasi"))));
-    }
-    // A package of patchable components runs on both phones.
-    if platforms.ios.is_some() && platforms.android.is_some() {
-        here.push(quote!(target_os = "wasi"));
-    }
+    let names = [
+        platforms.ios.is_some().then_some("ios"),
+        platforms.android.is_some().then_some("android"),
+        platforms.web.is_some().then_some("web"),
+        platforms.gtk.is_some().then_some("gtk"),
+    ];
+    let targets = targets::Targets::new(names.into_iter().flatten().collect());
     let phones: Vec<&str> = [("ios", &platforms.ios), ("android", &platforms.android)]
         .into_iter()
         .filter_map(|(phone, name)| name.is_some().then_some(phone))
         .collect();
-    // Tests run on a computer, where answers are given by the test.
-    let here = quote!(any(
-        #(#here,)*
-        not(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))
-    ));
-
+    let here = targets.choose(&quote!(true), &quote!(false));
     let mut functions = Vec::new();
     for item in &module.items {
         let TraitItem::Fn(function) = item else {
@@ -108,6 +113,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         let (function_name, attributes) = (&signature.ident, &function.attrs);
         let mut parameters = Vec::new();
         let mut arguments = Vec::new();
+        let mut values = Vec::new();
         for input in &signature.inputs {
             let argument = match input {
                 FnArg::Typed(argument) => argument,
@@ -131,6 +137,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
             } else {
                 quote!(#argument_name)
             };
+            values.push(value.clone());
             let key = argument_name.to_string();
             arguments.push(quote!(.with(#key, &#value)));
         }
@@ -153,31 +160,52 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         };
         // Swift, Kotlin and JavaScript write `pickPhoto` where Rust writes `pick_photo`.
         let native_name = camel_case(&function_name.to_string());
+        let target = quote! {
+            ::uxide::module::Target {
+                module: #module_name,
+                swift: #swift,
+                kotlin: #kotlin,
+                js: #js,
+                function: #native_name,
+                here: ::uxide::module::is_here(#here, &[#(#phones),*]),
+            }
+        };
+        let mut body = quote! {
+            ::uxide::module::#kind::new(#target, ::uxide::module::Arguments::default() #(#arguments)*, #decode)
+        };
+        if let Some(gtk) = &platforms.gtk {
+            let own = targets::half_name(&module_name);
+            let gtk = gtk.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
+            let names: Vec<_> = (0..values.len()).map(|position| quote::format_ident!("argument_{position}")).collect();
+            body = quote! {
+                ::uxide::__on_gtk! {
+                    {
+                        #(let #names = #values;)*
+                        ::uxide::module::#kind::direct(#target, move |reply| #gtk::#function_name(#(#names,)* reply))
+                    }
+                    { #body }
+                }
+            };
+        }
         functions.push(quote! {
             #(#attributes)*
             pub fn #function_name(#(#parameters),*) -> #returns {
-                ::uxide::module::#kind::new(
-                    ::uxide::module::Target {
-                        module: #module_name,
-                        swift: #swift,
-                        kotlin: #kotlin,
-                        js: #js,
-                        function: #native_name,
-                        here: ::uxide::module::is_here(cfg!(#here), &[#(#phones),*]),
-                    },
-                    ::uxide::module::Arguments::default() #(#arguments)*,
-                    #decode,
-                )
+                #body
             }
         });
     }
 
+    let works = targets.choose(&quote!(impl ::uxide::module::WorksHere for #name {}), &TokenStream::new());
+    let half = match platforms.gtk {
+        Some(None) => targets::gtk_file(&module_name, name.span())?,
+        _ => TokenStream::new(),
+    };
     Ok(quote! {
         #(#docs)*
         #visibility struct #name;
 
-        #[cfg(#here)]
-        impl ::uxide::module::WorksHere for #name {}
+        #works
+        #half
 
         impl #name {
             #(#functions)*

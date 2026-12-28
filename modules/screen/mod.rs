@@ -7,12 +7,15 @@ use uxide_macros::native_module;
 use crate::prop::IntoProp;
 use crate::reactive::{effect, on_cleanup, untrack};
 
-#[native_module(ios = "UxideAwake", android = "dev.uxide.Awake", web = "UxideAwake")]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
+#[native_module(ios = "UxideAwake", android = "dev.uxide.Awake", web = "UxideAwake", gtk = gtk)]
 trait Awake {
     fn keep(on: bool);
 }
 
-#[native_module(ios = "UxideTurning", android = "dev.uxide.Turning", web = "UxideTurning")]
+#[native_module(ios = "UxideTurning", android = "dev.uxide.Turning", web = "UxideTurning", gtk = gtk)]
 trait Turning {
     /// `Portrait`, `Landscape`, or nothing for what `uxide.toml` says.
     fn lock(orientation: String);

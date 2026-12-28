@@ -72,11 +72,18 @@ For the components of the page [Patches](../guide/patches.md).
 
 - `` `…` does not work on the platform this is compiled for ``: A native module has no code for this platform. `needs a fallback here` marks the place: Two notes say what to do: ``say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events``, and ``if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
-- `` `…` is not `ios`, `android` or `web` ``: Another word stands in the list of `#[native_module(…)]`.
+- `` `…` is not a target: there are `ios`, `android`, `web` and `gtk` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
+- ``` `…` is not for this target either: give it an `else` too ```: What stands behind an `else` is not for this [target](../guide/targets.md) itself.
+- ``a component without a body has native code in the folder `gtk`, so it is for `gtk` alone: `#[component(gtk)]` ``: Only a widget of GTK is made this way. Give the component a body, or name `gtk` alone.
+- `the code for Linux belongs into gtk/….rs`: A `#[component(gtk)]` without a body, or a `#[native_module]` with `gtk` in its list, has its Rust code in this file beside `src/`.
+- `` `…` is not `ios`, `android`, `web` or `gtk` ``: Another word stands in the list of `#[native_module(…)]`.
 - `` a native module holds only functions, like `fn unlock(reason: String) -> bool;` ``: The trait has a constant or a type in it.
 - `` the body is written in Swift, Kotlin or JavaScript; say what happens without it where you call it, with `.or(...)` ``: A function of the trait has a body. End it with `;`.
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
 - `` an argument must be a plain name, like `reason: String` ``: An argument is a pattern.
+
+- ``` `--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds).
+- `Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138`: `--cfg uxide_desktop` is set in a build for Windows or macOS.
 
 ## The compiler: addresses
 
@@ -156,7 +163,9 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``…: …. This command needs `uxide` …``: The command does not find its files in the crate `uxide`. Install the version of the command that the app has.
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
-- ``unknown platform `…`: choose from ios, android, web``: Write it in small letters.
+- ``unknown platform `…`: choose from ios, android, web, gtk``: Write it in small letters.
+- `` `--hot` is for iOS and Android; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
+- `the app ended with …`: `uxide run gtk` ends with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
 - `the build failed`: Also `the build failed (see above)`: what went wrong is above it. `--verbose` shows all that Xcode and Gradle say.
@@ -323,6 +332,13 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 
 - `Rust was not found: …`: The address to get it follows.
 - `… is too old, Uxide needs …: rustup update`: Run `rustup update`.
+- `an app for Linux can only be built on Linux`: On another computer a virtual machine or a container with Linux does it.
+- `` `…` is not an architecture of `--arch`: there are x86_64, aarch64, armv7 and all ``, `` `--arch` needs architectures: x86_64, aarch64, armv7 or all ``: Write them like `--arch x86_64,aarch64`. `arm64` is called `aarch64` here, as in Rust.
+- ``say with `--arch` what to build for: there is no build for …, that of this computer``: An app can be built here, but not for this processor.
+- `…/… is not what it was: its digest is another one`: A package that `uxide build gtk` has downloaded is not the one it expects. A proxy may have changed it; try another network.
+- `neither HOME nor XDG_CACHE_HOME is set`: The libraries for `uxide build gtk` are kept in `~/.cache/uxide`, so one of the two has to be there.
+- `no files in it`, `no loader for programs in the libraries`, `the program is not one for Linux`, `` `gzip` takes nothing ``, `` `gzip` was not written to ``: These should not happen. Please [tell us](https://github.com/k18k/uxide/issues).
+- ``… for developers is missing. Ubuntu and Debian: `sudo apt install pkg-config libgtk-4-dev libsoup-3.0-dev`. Fedora: `sudo dnf install gtk4-devel libsoup3-devel`. Arch: `sudo pacman -S gtk4 libsoup3` ``: What an app for Linux is linked with. The command for your system is in the message.
 - `iOS apps can only be built on a Mac`: Leave `ios` out of `app.platforms` on other computers, or build it in [GitHub Actions](../guide/ci.md).
 - ``Xcode does not work: install it from the App Store, open it once, and choose it with `sudo xcode-select -s /Applications/Xcode.app` (…)``: The command line tools alone are not enough.
 - `No iOS simulator: get one …`: In Xcode, under Settings > Components.
@@ -342,7 +358,7 @@ The reason of the system follows after the colon, such as `No such file or direc
 - `could not create …: …`: The same for a folder.
 - `could not remove …: …`: Another program may use a file in it.
 - `could not delete …: …`: The same.
-- `could not copy …: …`: The same.
+- `could not copy …: …`, `could not copy the program: …`: The same.
 - `could not find …: …`: A path that was built before is gone. Build again.
 - ``could not run `…`: …``, `could not run cargo: …`, `could not run xcodebuild: …`, `could not run adb: …`: The program is not installed, or not in the `PATH`.
 - `could not run …: …`: The same, such as for the browser of the tests.
@@ -362,6 +378,9 @@ The reason of the system follows after the colon, such as `No such file or direc
 
 A panic in a handler shows `Something went wrong` with the message, the file and the line, and the app goes on. In a browser it stops. Some other mistakes use the same dialog.
 
+- `a value could not be stored in …: …`: On Linux: the disk is full, or the folder belongs to somebody else.
+- `… could not be opened: …`, `The file could not be opened: …`: On Linux: no program is set for this address, or the file is gone. The words of the system follow.
+- `A secret could not be …. The keyring of this computer said: …. It needs a program such as GNOME Keyring or KWallet.`: `Secrets` on Linux. Without a desktop, as on a server or in a container, no keyring runs.
 - ``a signal was read after the screen, or the `if` branch, that created it was removed: create it further up, or check `is_alive()` first``: Code that runs later, such as an answer or a timer of another screen, read a signal that is gone.
 - ``a signal was used on another thread: read its value before the work starts, and come back with `main_thread().run(…)` to change it``: A signal belongs to the thread of the screen. Read its value before `background(move || …)` or `std::thread::spawn`, and take the result out: [Async code](../guide/async.md#long-computations).
 - ``a signal was changed inside of `with` or `update` of the same signal: do it after that``: The closure of `with` still holds the value. Take a copy with `get()`, or compute the new value first and call `set` after it.
@@ -407,6 +426,11 @@ A text like these stands on the screen where the element should be.
 - ``there is no Kotlin class `…`. Its file belongs in the android folder.``: The name in `.kotlin(…)` has the package in it, as in the first line of the file.
 - ``Uxide: could not create `…`: …``: The class needs a constructor that takes a `Context`.
 - `` `…` is not a valid element name ``: For `.js(…)`: small letters and at least one `-`, like `my-chart`.
+- `` `…` has no Linux implementation ``: A `Native` element has Swift, Kotlin and JavaScript, but no GTK. Say so at its component with [`#[component(not(gtk))]`](../guide/targets.md).
+- `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
+- `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which.
+- ``` `uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-not-there).
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-not-there).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

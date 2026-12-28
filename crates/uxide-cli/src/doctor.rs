@@ -5,7 +5,7 @@ use std::process::Command;
 
 use crate::project::{Platform, Project};
 use crate::util::output;
-use crate::{android, elf, icons, ios, web};
+use crate::{android, elf, gtk, icons, ios, web};
 
 /// The version of Rust that Uxide needs, as in its Cargo.toml.
 const RUST: &str = env!("CARGO_PKG_RUST_VERSION");
@@ -59,10 +59,12 @@ fn rust() -> Result<String, String> {
 
 fn targets(platforms: &[Platform]) -> Option<String> {
     let installed = output(Command::new("rustup").args(["target", "list", "--installed"])).ok()?;
-    let needed = platforms.iter().map(|platform| match platform {
-        Platform::Ios => ios::SIMULATOR_TARGET,
-        Platform::Android => android::CHECK_TARGET,
-        Platform::Web => web::TARGET,
+    let needed = platforms.iter().filter_map(|platform| match platform {
+        Platform::Ios => Some(ios::SIMULATOR_TARGET),
+        Platform::Android => Some(android::CHECK_TARGET),
+        Platform::Web => Some(web::TARGET),
+        // Built with what Rust is installed for.
+        Platform::Gtk => None,
     });
     let missing: Vec<_> = needed.filter(|target| !installed.lines().any(|line| line.trim() == *target)).collect();
     (!missing.is_empty()).then(|| format!("The first build installs these Rust targets: {}", missing.join(", ")))
@@ -201,6 +203,13 @@ pub fn run() -> Result<(), String> {
                 }
             }
             Err(error) => report.bad(&error),
+        }
+    }
+
+    if platforms.contains(&Platform::Gtk) {
+        report.check(gtk::libraries());
+        if let Some(missing) = gtk::missing_tools() {
+            report.note(&format!("To ship for other computers than this one: {missing}"));
         }
     }
 

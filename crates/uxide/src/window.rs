@@ -22,9 +22,12 @@
 //! assert_eq!(app.texts(), ["Sidebar", "Content"]);
 //! ```
 
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::Rc;
 
-use crate::reactive::{Signal, batch, permanent_signal};
+use crate::platform::platform;
+use crate::prop::IntoProp;
+use crate::reactive::{Signal, batch, on_cleanup, permanent_signal};
 use crate::router;
 
 /// From this width on, in points, there is room for a sidebar.
@@ -168,6 +171,93 @@ pub fn set_keyboard_visible(visible: bool) {
     if keyboard_signal().get_untracked() != visible {
         keyboard_signal().set(visible);
     }
+}
+
+type MayClose = Rc<dyn Fn() -> bool>;
+
+thread_local! {
+    static CLOSING: RefCell<Vec<(u64, MayClose)>> = const { RefCell::new(Vec::new()) };
+    /// The titles of everybody who has set one and is still there.
+    static TITLES: RefCell<Vec<(u64, String)>> = const { RefCell::new(Vec::new()) };
+    static LAST: Cell<u64> = const { Cell::new(0) };
+}
+
+/// The title of the window, for as long as the component that calls this is shown.
+/// With a closure it can follow signals: `window_title(move || file.get())`. Without it the title
+/// is the name of the app. Phones have none, and in a browser the title of the
+/// [`Stack`](crate::Stack) is that of the page.
+pub fn window_title<M>(title: impl IntoProp<String, M>) {
+    let id = next_id();
+    title.into_prop().bind(move |title| {
+        TITLES.with_borrow_mut(|all| match all.iter_mut().find(|(own, _)| *own == id) {
+            Some((_, own)) => *own = title,
+            None => all.push((id, title)),
+        });
+        show_title();
+    });
+    on_cleanup(move || {
+        let _ = TITLES.try_with(|all| all.borrow_mut().retain(|(own, _)| *own != id));
+        show_title();
+    });
+}
+
+/// The one who came last has the word.
+fn show_title() {
+    let title = TITLES.try_with(|all| all.borrow().last().map(|(_, title)| title.clone())).ok().flatten();
+    // The platform may be gone when the app closes.
+    if let Some(platform) = crate::platform::try_platform() {
+        platform.set_window_title(title.as_deref());
+    }
+}
+
+fn next_id() -> u64 {
+    LAST.set(LAST.get() + 1);
+    LAST.get()
+}
+
+/// Asks before the window closes, for as long as the component that calls this is
+/// shown. If `run` returns `false`, the window stays open: ask the user, and call
+/// [`close_window`] when everything is done. Only desktop apps have such a moment; on a
+/// phone save when [`app_active()`] becomes false.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Editor() -> impl IntoView {
+///     let is_saved = signal(false);
+///     before_close(move || {
+///         if !is_saved.get_untracked() {
+///             confirm("Close without saving?", "The changes will be lost.", close_window);
+///         }
+///         is_saved.get_untracked()
+///     });
+///     ux! { Button { on_click: move || is_saved.set(true), "Save" } }
+/// }
+/// # let app = uxide::headless::Headless::mount(Editor);
+/// # assert!(!app.try_to_close());
+/// # app.answer_dialog(false);
+/// # app.click("Save");
+/// # assert!(app.try_to_close());
+/// ```
+pub fn before_close(run: impl Fn() -> bool + 'static) {
+    let id = next_id();
+    CLOSING.with_borrow_mut(|all| all.push((id, Rc::new(run))));
+    on_cleanup(move || {
+        let _ = CLOSING.try_with(|all| all.borrow_mut().retain(|(own, _)| *own != id));
+    });
+}
+
+/// Closes the window without asking [`before_close`] again. A desktop app ends with it; on phones
+/// and on the web nothing happens.
+pub fn close_window() {
+    platform().close_window();
+}
+
+/// Asks everybody. For backends.
+pub fn may_close() -> bool {
+    let all: Vec<_> = CLOSING.with_borrow(|all| all.iter().rev().map(|(_, run)| run.clone()).collect());
+    all.iter().all(|run| run())
 }
 
 /// Closes the keyboard, whichever field has it.

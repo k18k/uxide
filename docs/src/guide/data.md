@@ -145,6 +145,20 @@ After signing out, remove the header with `http::set_header("Authorization", Non
 
 On the web, the server must allow requests from your site (CORS), as with any web app. For WebSockets and uploads see [Live connections and large files](network.md).
 
+## Stopping a request
+
+`Request::start` sends a request like `send`, and returns a `Sending`. After its `cancel()` the closure never runs, for a report that takes long or an answer that nobody waits for any more. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+# let app = uxide::headless::Headless::mount(|| "");
+let sending = Request::get("https://example.com/report").start(|answer| println!("{answer:?}"));
+sending.cancel();
+```
+
+A desktop app for Linux closes the connection. Other platforms let the request end and throw the answer away. The server may have done its work in any case.
+
 ## Headers of an answer
 
 `Request::send` hands over the whole answer, with its status and headers. This one says how long the server asks to wait. Since 0.1.2.

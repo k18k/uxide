@@ -35,7 +35,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ## Status
 
-`[x]` done, `[~]` partly, `[ ]` missing. It holds for iOS, Android and the web unless a line says otherwise.
+`[x]` done, `[~]` partly, `[ ]` missing. It holds for iOS, Android and the web unless a line says otherwise; for computers see [Desktop](#desktop).
 
 ### Core
 
@@ -77,6 +77,22 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
 - [x] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root, a `Stack` beside a sidebar of your own.
 - [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. `on_frame` for movements of your own. Sizes, the rows of a `List` and screens have no animation of your own.
+
+### Desktop
+
+Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github.com/k18k/uxide/issues/138).
+
+- [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
+- [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
+- [~] Linux: modules, tested with a made-up camera, microphone, browser and place. Calls, `Lottie`, contacts, messages from a server, patches, encrypted databases and `uxide test` are [missing](docs/src/guide/desktop.md#what-is-not-there).
+- [x] Components for some targets, checked by the compiler, with `else` for the others
+- [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
+- [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web
+- [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
+- [x] A manifest for Flatpak
+- [ ] Linux: AppImage, Snap, signed packages
+- [ ] `spans` of a `Text` and `font` of a `TextInput` on iOS, Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
+- [ ] Windows, macOS
 
 ### Navigation
 

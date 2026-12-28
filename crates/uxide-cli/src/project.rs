@@ -26,6 +26,8 @@ pub struct Config {
     pub android: Android,
     #[serde(default)]
     pub web: Web,
+    #[serde(default)]
+    pub gtk: Gtk,
     /// Where the app gets patches from, and who may make them.
     pub patchable: Option<Patchable>,
     #[serde(default)]
@@ -40,7 +42,7 @@ pub struct Config {
 
 /// The sections that a variant can change; everything else in it is a key of
 /// `[app]`.
-const SECTIONS: [&str; 9] = ["app", "font", "splash", "ios", "android", "web", "patchable", "run", "values"];
+const SECTIONS: [&str; 10] = ["app", "font", "splash", "ios", "android", "web", "gtk", "patchable", "run", "values"];
 
 /// The variant given with `--variant`, or in the environment.
 pub static VARIANT: OnceLock<String> = OnceLock::new();
@@ -94,6 +96,7 @@ pub enum Platform {
     Ios,
     Android,
     Web,
+    Gtk,
 }
 
 impl Platform {
@@ -102,12 +105,48 @@ impl Platform {
             Platform::Ios => "ios",
             Platform::Android => "android",
             Platform::Web => "web",
+            Platform::Gtk => "gtk",
         }
     }
 }
 
+/// Without Linux, which needs its libraries on the computer: an app says that it is for it.
 fn all_platforms() -> Vec<Platform> {
     vec![Platform::Ios, Platform::Android, Platform::Web]
+}
+
+/// `[gtk]` in `uxide.toml`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gtk {
+    /// The processors that `uxide build gtk` builds for; that of the computer without it.
+    pub architectures: Option<Vec<crate::gtk::Processor>>,
+    /// Where the app stands in the menu, such as `Office`; see the list of freedesktop.org.
+    #[serde(default = "default_categories")]
+    pub categories: Vec<String>,
+    /// One line about the app, for shops.
+    pub summary: Option<String>,
+    /// More about it.
+    pub description: Option<String>,
+    /// The license of the app, such as `MIT` or `LicenseRef-proprietary`.
+    pub license: Option<String>,
+    pub developer: Option<String>,
+    pub homepage: Option<String>,
+    /// The version of GNOME's runtime for the Flatpak.
+    pub gnome: Option<String>,
+    /// What the Flatpak may do besides, such as `--filesystem=xdg-music:ro`.
+    #[serde(default)]
+    pub flatpak_permissions: Vec<String>,
+}
+
+impl Default for Gtk {
+    fn default() -> Self {
+        toml::from_str("").expect("every key has a default")
+    }
+}
+
+fn default_categories() -> Vec<String> {
+    vec!["Utility".to_string()]
 }
 
 #[derive(Debug, Deserialize)]

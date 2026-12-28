@@ -52,6 +52,17 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
       - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --target ${{ matrix.target }} --locked -- -D warnings
 
+  # A desktop app. The job `test` has no GTK, which shows that a server and tests need none.
+  linux-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-4-dev libsoup-3.0-dev gstreamer1.0-plugins-base gstreamer1.0-plugins-good libzbar0 libwebkitgtk-6.0-4 xvfb xauth dbus
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: scripts/desktop.sh
+
   patches:
     runs-on: ubuntu-latest
     steps:

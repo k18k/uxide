@@ -29,7 +29,10 @@ use uxide_macros::native_module;
 use crate::dates::{Date, Time};
 use crate::{language, locale};
 
-#[native_module(ios = "UxideFormats", android = "dev.uxide.Formats", web = "UxideFormats")]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
+#[native_module(ios = "UxideFormats", android = "dev.uxide.Formats", web = "UxideFormats", gtk = gtk)]
 trait Formats {
     /// Answers at once, on every platform.
     fn write(what: Value) -> String;

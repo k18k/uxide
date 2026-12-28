@@ -25,6 +25,9 @@
 //! The app carries the signals; the pictures and voices go straight from one
 //! device to the other.
 
+// It is not for Linux, where only its types are left.
+#![cfg_attr(all(uxide_desktop, target_os = "linux"), allow(unused_imports, dead_code))]
+
 use std::rc::Rc;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -296,7 +299,9 @@ impl Call {
 /// The picture of the other side, with the own one in a corner. The call runs in
 /// it, so it must be on the screen for a call without pictures too. It fills the
 /// container around it.
-#[component]
+///
+/// Not on Linux, where the systems leave WebRTC out of WebKitGTK.
+#[component(not(gtk))]
 pub fn CallPicture(call: Call) -> impl IntoView {
     ux! {
         WebView {
@@ -309,7 +314,7 @@ pub fn CallPicture(call: Call) -> impl IntoView {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
 mod tests {
     use super::*;
     use crate::headless::Headless;

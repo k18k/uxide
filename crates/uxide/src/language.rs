@@ -150,7 +150,12 @@ impl Plural {
 }
 
 /// Whether the app said which languages it has.
-#[cfg(any(all(target_arch = "wasm32", not(target_os = "wasi")), target_os = "ios", target_os = "android"))]
+#[cfg(any(
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    target_os = "ios",
+    target_os = "android",
+    all(uxide_desktop, target_os = "linux")
+))]
 pub(crate) fn is_known() -> bool {
     OFFERED.with_borrow(|offered| !offered.is_empty())
 }

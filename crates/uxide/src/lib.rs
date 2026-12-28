@@ -42,6 +42,19 @@
 // Lets the macros' `::uxide::...` paths resolve inside this crate too.
 extern crate self as uxide;
 
+// A server and a desktop app are two builds, also on one computer. Together they would put the
+// code of the server into the app.
+#[cfg(all(uxide_desktop, feature = "server"))]
+compile_error!(
+    "`--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. \
+     Build the two on their own: the app without the feature, the server without the switch."
+);
+#[cfg(all(
+    uxide_desktop,
+    not(any(target_os = "linux", target_os = "ios", target_os = "android", target_family = "wasm"))
+))]
+compile_error!("Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138");
+
 mod alarm;
 #[cfg(target_os = "android")]
 pub mod android;
@@ -54,16 +67,24 @@ pub mod endpoint;
 pub mod feeds;
 mod frames;
 mod gradient;
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+pub mod gtk;
 mod handles;
 mod header;
 pub mod headless;
 mod icon;
+mod icon_button;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
-#[cfg(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
+#[cfg(any(
+    target_os = "ios",
+    target_os = "android",
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    all(uxide_desktop, target_os = "linux")
+))]
 mod late;
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
 mod layout;
 pub mod module;
 #[cfg(test)]
@@ -76,12 +97,18 @@ mod reactive;
 mod release;
 mod returns;
 pub mod router;
-#[cfg(all(feature = "server", not(any(target_os = "ios", target_os = "android", target_family = "wasm"))))]
+#[cfg(all(
+    feature = "server",
+    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))
+))]
 pub mod server;
 #[cfg(test)]
 mod server_tests;
 pub mod service;
 pub mod sheets;
+mod split;
+#[macro_use]
+pub mod targets;
 mod stored;
 pub mod tasks;
 mod theme;
@@ -90,6 +117,32 @@ mod visits;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
+
+/// What `#[uxide::main]` adds for a desktop app: the function that the generated program calls.
+/// Here and not in the macro, because the crate of the app does not know the name of the switch.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __desktop_main {
+    ($main:ident) => {
+        #[unsafe(no_mangle)]
+        extern "Rust" fn __uxide_desktop() -> ::std::process::ExitCode {
+            ::uxide::desktop::run($main)
+        }
+    };
+}
+
+#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __desktop_main {
+    ($main:ident) => {};
+}
+
+/// The backend of the system that a desktop app is built for.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[doc(hidden)]
+pub use gtk as desktop;
 
 // Modules with native code, in a folder each. An app contains the native half
 // of those that it calls.
@@ -113,6 +166,8 @@ pub mod dates;
 pub mod exports;
 #[path = "../../../modules/files/mod.rs"]
 pub mod files;
+#[path = "../../../modules/folders/mod.rs"]
+pub mod folders;
 #[path = "../../../modules/format/mod.rs"]
 pub mod format;
 #[path = "../../../modules/inspect/mod.rs"]
@@ -180,12 +235,14 @@ pub use endpoint::{AnswerOf, ErrorOf, Failed, query_endpoint, query_endpoint_wit
 pub use exports::{save_file, share_file};
 pub use feeds::{Feed, Topic};
 pub use files::{Form, PickedFile, pick_file};
+pub use folders::{FolderFile, Folders, UserFolder};
 pub use format::DateStyle;
 pub use frames::{next_frame, on_frame};
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, HeaderButton, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
+pub use icon_button::{Handler, IconButton};
 pub use inspect::open_inspector;
 pub use jobs::{Job, background_job};
 pub use keys::{Key, on_key, shortcut};
@@ -200,9 +257,9 @@ pub use notifications::Notifications;
 pub use permissions::{Access, Permission, open_app_settings};
 pub use photos::pick_photo;
 pub use platform::{
-    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
-    cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
-    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage, timestamp,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, Sending, after,
+    alert, cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic,
+    http, locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage, timestamp,
 };
 pub use prop::IntoProp;
 pub use query::{
@@ -224,6 +281,7 @@ pub use sheets::{Dismissed, Sheet, dismiss};
 pub use sign_in::{OAuth, sign_in};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use splash::keep_splash_while;
+pub use split::Split;
 pub use stored::{Stored, stored};
 pub use streams::{Stream, stream_endpoint};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
@@ -232,14 +290,15 @@ pub use transfers::{Progress, Transfer};
 pub use uxide_macros::{Route, app_value, component, endpoint, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch,
-    Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
+    Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,
+    Switch, Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
 pub use visits::{Visit, on_screen};
 pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
-    AppState, WindowSize, app_active, app_state, hide_keyboard, keyboard_visible, set_app_state, set_keyboard_visible,
-    set_text_scale, set_window_size, text_scale, wide, window_size,
+    AppState, WindowSize, app_active, app_state, before_close, close_window, hide_keyboard, keyboard_visible,
+    may_close, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide, window_size,
+    window_title,
 };
 
 /// Called by `ux!` where an element has no name for screen readers. The
@@ -261,14 +320,15 @@ pub mod prelude {
     pub use crate::{
         Access, Align, AnswerOf, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children,
         Color, ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, ErrorOf,
-        Events, Failed, Feed, Fill, Form, Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key,
-        Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode, Native, Next, Notifications, OAuth, Orientation,
-        Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup,
-        Refusal, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators,
-        Service, Shape, Sheet, Signal, Size, Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme,
-        Time, Topic, Video, View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info,
-        app_state, app_value, ask_for_review, asset, background, background_job, batch, cache_dir, component, confirm,
-        copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
+        Events, Failed, Feed, Fill, FolderFile, Folders, Form, Gradient, GuardedSecrets, Handler, Icon, IconButton,
+        Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode,
+        Native, Next, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural,
+        Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey, Route,
+        Row, ScrollView, Secrets, Segments, Select, Sending, Separators, Service, Shape, Sheet, Signal, Size, Slider,
+        Span, Spinner, Split, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Topic, UserFolder, Video,
+        View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value,
+        ask_for_review, asset, background, background_job, batch, before_close, cache_dir, close_window, component,
+        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
         fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
         invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
         lock_orientation, main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key,
@@ -278,7 +338,7 @@ pub mod prelude {
         right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
         share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
         stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
-        use_context, ux, web_page, wide, window_size,
+        use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 
@@ -315,6 +375,8 @@ mod documentation {
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
+        Desktop: "docs/src/guide/desktop.md",
+        Targets: "docs/src/guide/targets.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",
         Sessions: "docs/src/guide/sessions.md",
@@ -1625,6 +1687,25 @@ mod tests {
         assert_eq!((app.address().as_str(), app.texts()), ("/orders", vec!["Orders, wide".to_string()]));
     }
 
+    #[test]
+    fn the_title_of_the_window_goes_back_to_whoever_is_still_there() {
+        #[component]
+        fn Settings() -> impl IntoView {
+            window_title("Settings");
+            ""
+        }
+        let is_open = crate::global_signal(false);
+        let app = Headless::mount(move || {
+            window_title("Letter");
+            ux! { View { if is_open.get() { Settings {} } } }
+        });
+        assert_eq!(app.window_title().as_deref(), Some("Letter"));
+        is_open.set(true);
+        assert_eq!(app.window_title().as_deref(), Some("Settings"));
+        is_open.set(false);
+        assert_eq!(app.window_title().as_deref(), Some("Letter"));
+    }
+
     #[native_module(ios, android)]
     trait Printer {
         fn print(text: String, copies: u32) -> Result<u32, String>;
@@ -1632,6 +1713,8 @@ mod tests {
         fn beep();
     }
 
+    // The compiler refuses it in a desktop app for Linux, which has no such module.
+    #[cfg(not(all(uxide_desktop, target_os = "linux")))]
     #[test]
     fn a_native_module_answers_fails_or_is_replaced_by_the_fallback() {
         let app = Headless::mount(|| {

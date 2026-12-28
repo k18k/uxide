@@ -35,6 +35,9 @@ impl Access {
     }
 }
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod gtk;
+
 type Done = Box<dyn FnOnce(Access)>;
 
 /// Something the app has to ask for.
@@ -177,7 +180,7 @@ macro_rules! permissions {
         }
 
         $(
-            #[native_module(ios = $swift, android = "dev.uxide.Access", web = "UxideAccess")]
+            #[native_module(ios = $swift, android = "dev.uxide.Access", web = "UxideAccess", gtk = gtk)]
             trait $module {
                 /// Tells what the user has answered, after asking them if `ask`.
                 fn access(ask: bool, name: String, permissions: Vec<String>) -> String;
