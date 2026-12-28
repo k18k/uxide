@@ -89,7 +89,7 @@ fn Person(name: String) -> impl IntoView {
 
 Rows whose item is the same stay as they are and only move. An item that is different under the same key gets a new row. The items need `Clone` and `PartialEq`.
 
-A row that edits its own item would so lose the cursor with every letter. Loop over the ids alone there, and let the row look up what belongs to its id: `for id in people.with(ids) { key: id, Person { id } }`.
+**A row that edits its own item** would so lose the cursor with every letter. Loop over the ids alone there, and let the row look up what belongs to its id. [Lists are a `for` with a key](differences.md#lists-are-a-for-with-a-key) has the wrong and the right form in full.
 
 ## Long lists
 
