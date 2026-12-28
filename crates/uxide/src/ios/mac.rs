@@ -30,6 +30,7 @@ thread_local! {
     static WINDOW: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
     /// Whether everybody has agreed to the end, or the app itself wants it.
     static CLOSES: Cell<bool> = const { Cell::new(false) };
+    static SMALLEST: OnceCell<CGSize> = const { OnceCell::new() };
     static TITLE: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
@@ -59,7 +60,7 @@ pub(super) fn begin() {
 /// Called with every layout, since AppKit has the window a moment after UIKit does.
 pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
     if WINDOW.with_borrow(Option::is_some) {
-        return;
+        return keep_limits();
     }
     let Some(scene) = scene else { return };
     // SAFETY: methods of NSApplication and NSWindow without arguments.
@@ -73,11 +74,12 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
     let Some(window) = window else { return };
     WINDOW.set(Some(window.clone()));
     if let Some(limits) = scene.sizeRestrictions() {
-        limits.setMinimumSize(smallest());
+        limits.setMinimumSize(smallest_size());
     }
-    // SAFETY: a method of NSWindow with this argument. UIKit alone takes the limit only for windows
-    // that it opens later.
-    let () = unsafe { msg_send![&window, setContentMinSize: smallest()] };
+    keep_limits();
+    // Before the user can do something with the window, and once more when it is there for sure.
+    super::observe("NSWindowDidUpdateNotification", |_| keep_limits());
+    crate::platform::platform().timeout(100, Box::new(keep_limits));
     show_title(&scene);
 
     let key = text(WINDOW_KEY);
@@ -94,8 +96,22 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
     ask_before_the_end(&window);
 }
 
+/// UIKit alone takes the limit only for windows that it opens later, and may take back
+/// what the window was told while it still sets it up.
+fn keep_limits() {
+    let Some(window) = WINDOW.with_borrow(Clone::clone) else { return };
+    let wanted = SMALLEST.with(|smallest| *smallest.get_or_init(smallest_size));
+    // SAFETY: methods of NSWindow with these arguments.
+    unsafe {
+        let now: CGSize = msg_send![&window, contentMinSize];
+        if now != wanted {
+            let () = msg_send![&window, setContentMinSize: wanted];
+        }
+    }
+}
+
 /// `[desktop]` in `uxide.toml`, which the command writes into the app.
-fn smallest() -> CGSize {
+fn smallest_size() -> CGSize {
     let entry = NSBundle::mainBundle().objectForInfoDictionaryKey(&text("UxideSmallestWindow"));
     let size = entry.and_then(|entry| entry.downcast::<NSDictionary>().ok());
     let side = |name: &str| {
