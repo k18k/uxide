@@ -333,6 +333,11 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `Rust was not found: …`: The address to get it follows.
 - `… is too old, Uxide needs …: rustup update`: Run `rustup update`.
 - `an app for Linux can only be built on Linux`: On another computer a virtual machine or a container with Linux does it.
+- `` `…` is not an architecture of `--arch`: there are x86_64, aarch64, armv7 and all ``, `` `--arch` needs architectures: x86_64, aarch64, armv7 or all ``: Write them like `--arch x86_64,aarch64`. `arm64` is called `aarch64` here, as in Rust.
+- ``say with `--arch` what to build for: there is no build for …, that of this computer``: An app can be built here, but not for this processor.
+- `…/… is not what it was: its digest is another one`: A package that `uxide build gtk` has downloaded is not the one it expects. A proxy may have changed it; try another network.
+- `neither HOME nor XDG_CACHE_HOME is set`: The libraries for `uxide build gtk` are kept in `~/.cache/uxide`, so one of the two has to be there.
+- `no files in it`, `no loader for programs in the libraries`, `the program is not one for Linux`, `` `gzip` takes nothing ``, `` `gzip` was not written to ``: These should not happen. Please [tell us](https://github.com/k18k/uxide/issues).
 - ``… for developers is missing. Ubuntu and Debian: `sudo apt install pkg-config libgtk-4-dev libsoup-3.0-dev`. Fedora: `sudo dnf install gtk4-devel libsoup3-devel`. Arch: `sudo pacman -S gtk4 libsoup3` ``: What an app for Linux is linked with. The command for your system is in the message.
 - `iOS apps can only be built on a Mac`: Leave `ios` out of `app.platforms` on other computers, or build it in [GitHub Actions](../guide/ci.md).
 - ``Xcode does not work: install it from the App Store, open it once, and choose it with `sudo xcode-select -s /Applications/Xcode.app` (…)``: The command line tools alone are not enough.

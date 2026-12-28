@@ -49,20 +49,43 @@ An app that has its [server](server.md#on-the-network) in the same crate keeps t
 ## Ship it
 
 ```bash
-uxide build gtk
+uxide build gtk                       # for the processor of this computer
+uxide build gtk --arch x86_64,aarch64 # or all
 ```
 
-makes an optimized program and puts everything into `target/uxide/<app>/gtk-release`:
+makes an optimized program for each processor, and packages of it in `target/uxide/<app>/gtk-release`:
 
-| | |
+| | For | Installed with |
+|---|---|---|
+| `.deb` | Debian, Ubuntu, Mint | `sudo apt install ./<file>` |
+| `.rpm` | Fedora, openSUSE | `sudo dnf install ./<file>`, `sudo zypper install ./<file>` |
+| `.pkg.tar.gz` | Arch, Manjaro | `sudo pacman -U <file>` |
+| `.tar.gz` | others | unpack it into `/usr/local`, or into `~/.local` for one user |
+| `flatpak/<processor>/` | nearly every system | `flatpak-builder --user --install --force-clean build <id>.json` |
+
+The packages name the libraries that the app needs, so the system installs them too. They can be made on any Linux: neither `dpkg` nor `rpmbuild` has to be there. They have no signature; a repository of your own adds it.
+
+| `--arch` | |
 |---|---|
-| `app/` | The program with its files, icons, entry in the menu and description, in the folders where Linux looks for them |
-| `<id>-<version>-<processor>.tar.gz` | The same as an archive: unpack it into `/usr/local`, or into `~/.local` for one user |
-| `<id>.json` | A manifest that `flatpak-builder` makes a Flatpak from |
+| `x86_64` | Nearly all computers |
+| `aarch64` | ARM with 64 bits: newer laptops, a Raspberry Pi from 3 on |
+| `armv7` | ARM with 32 bits: older small computers |
 
-The program uses GTK and libsoup of the computer it runs on, so build it on the oldest system that you want to support, or ship a Flatpak, which brings its own. Under [`[gtk]`](../reference/config.md#gtk) in `uxide.toml` stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app.
+`architectures` under [`[gtk]`](../reference/config.md#gtk) in `uxide.toml` chooses them for every build. This needs Clang, which builds for all of them:
 
-A Flatpak that is built like this has not been tried yet, and neither was the program on a real desktop with a graphics card: tell us [what you find](https://github.com/k18k/uxide/issues/140).
+```bash
+sudo apt install clang lld pkg-config curl zstd   # Ubuntu, Debian
+sudo dnf install clang lld pkgconf curl zstd      # Fedora
+sudo pacman -S clang lld pkgconf curl zstd        # Arch
+```
+
+### Which systems it runs on
+
+An app that is linked with the libraries of a new system does not start on an older one. So `uxide build gtk` links with those of Ubuntu 22.04, wherever you build. It downloads them once for each processor, about 50 MB, and keeps them in `~/.cache/uxide`. The app then runs on systems with glibc 2.35, GTK 4.6 and libsoup 3 or newer: Ubuntu 22.04, Debian 12, Fedora 36, and Arch and openSUSE Tumbleweed as they are today. Older ones, such as RHEL 9, need the Flatpak, and so do systems without glibc, such as Alpine.
+
+Without Clang the app is built for this computer alone, with its own libraries, and the command says so.
+
+Under [`[gtk]`](../reference/config.md#gtk) stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app. A Flatpak that is built like this has not been tried yet, and neither was the program on a real desktop with a graphics card: tell us [what you find](https://github.com/k18k/uxide/issues/140).
 
 ## The window
 

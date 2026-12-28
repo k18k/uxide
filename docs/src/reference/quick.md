@@ -516,7 +516,7 @@ Write `uxide::` before these:
 | `uxide build ios` | `--archive` for the App Store |
 | `uxide build android` | `--bundle` for Google Play |
 | `uxide build web` | |
-| `uxide build gtk` | |
+| `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
 | `uxide submit ios` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
 | `uxide patch <platform>…` | `ios`, `android`; `--back` takes patches back |

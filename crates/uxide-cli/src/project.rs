@@ -119,6 +119,8 @@ fn all_platforms() -> Vec<Platform> {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Gtk {
+    /// The processors that `uxide build gtk` builds for; that of the computer without it.
+    pub architectures: Option<Vec<crate::gtk::Processor>>,
     /// Where the app stands in the menu, such as `Office`; see the list of freedesktop.org.
     #[serde(default = "default_categories")]
     pub categories: Vec<String>,

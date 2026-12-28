@@ -91,10 +91,13 @@ Usage: uxide <command>
         --device        as with `run`
 
   build ios | android | web | gtk
-        Make an optimized build to ship. For Linux an archive, and a manifest
-        for Flatpak.
+        Make an optimized build to ship. For Linux packages for Debian and
+        Ubuntu, Fedora and openSUSE, and Arch, an archive for others, and a
+        manifest for Flatpak.
         --archive   iOS: signed for the App Store
         --bundle    Android: signed for Google Play
+        --arch <names>  gtk: x86_64, aarch64, armv7 or all, with commas between
+                        them; this computer's without it
 
   submit ios | android
         Upload that build: to TestFlight, or to a track of Google Play.
@@ -188,6 +191,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
     let (mut as_module, mut only_check, mut from_stdin, mut back) = (false, false, false, false);
     let mut port = 9000;
+    let mut architectures = None;
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
         match argument.as_str() {
@@ -197,6 +201,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--phone" => phone = true,
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
+            "--arch" => {
+                let names = rest.next().ok_or("`--arch` needs architectures: x86_64, aarch64, armv7 or all")?;
+                architectures = Some(gtk::Processor::read(names)?);
+            }
             "--module" => as_module = true,
             "--template" => {
                 template = Some(rest.next().ok_or("`--template` needs a name: tabs, sign-in or server")?.as_str());
@@ -288,7 +296,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "web"] => web::run(watch, port, open, phone),
         ["run", "gtk"] if hot => Err("`--hot` is for iOS and Android; `--watch` works on Linux".to_string()),
         ["run", "gtk"] => gtk::run(watch),
-        ["build", "gtk"] => gtk::build(),
+        ["build", "gtk"] => gtk::build(architectures),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
         ["build", "android"] => android::build(for_store == Some("--bundle")),
         ["submit", platform] => submit::run(platform, track),
@@ -349,7 +357,7 @@ fn check() -> Result<(), String> {
         let mut check = Command::new("cargo");
         check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib"]);
         if *platform == project::Platform::Gtk {
-            gtk::switch(&mut check);
+            gtk::switch(&mut check, &[]);
             // Apart from the builds without the switch, which would be thrown away each time.
             check.arg("--target-dir").arg(gtk::target(&project));
         } else {

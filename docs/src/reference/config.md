@@ -178,6 +178,7 @@ What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). 
 
 | Key | Default | |
 |---|---|---|
+| `architectures` | that of the computer | What `uxide build gtk` builds for: `["x86_64", "aarch64", "armv7"]` |
 | `categories` | `["Utility"]` | Where the app is in the menu: [names of freedesktop.org](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) such as `Development` |
 | `summary` | the name | One line about the app |
 | `description` | the summary | A paragraph about it |

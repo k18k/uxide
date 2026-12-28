@@ -8,6 +8,13 @@ use crate::icons;
 use crate::project::{Platform, Project};
 use crate::util::{output, relative, remove_folder, snapshot, succeeds, wait_for_change, write_if_changed, xml};
 
+mod packages;
+mod processor;
+mod program;
+mod sha256;
+
+pub use processor::{Processor, missing_tools};
+
 /// The sizes of icons that desktops look for.
 const ICONS: [u32; 6] = [16, 32, 48, 128, 256, 512];
 
@@ -34,18 +41,18 @@ pub fn libraries() -> Result<String, String> {
 }
 
 /// How the flag for a desktop app gets to the compiler, beside the flags that somebody has set.
-pub fn switch(command: &mut Command) {
-    const FLAGS: [&str; 2] = ["--cfg", "uxide_desktop"];
+pub fn switch(command: &mut Command, more: &[String]) {
+    let flags: Vec<String> = ["--cfg", "uxide_desktop"].map(String::from).iter().chain(more).cloned().collect();
     // Cargo takes the flags from the first of these places that has some, and does not add them up.
     if let Some(own) = std::env::var("CARGO_ENCODED_RUSTFLAGS").ok().filter(|own| !own.is_empty()) {
-        command.env("CARGO_ENCODED_RUSTFLAGS", format!("{own}\u{1f}{}", FLAGS.join("\u{1f}")));
+        command.env("CARGO_ENCODED_RUSTFLAGS", format!("{own}\u{1f}{}", flags.join("\u{1f}")));
     } else if let Some(own) = std::env::var("RUSTFLAGS").ok().filter(|own| !own.trim().is_empty()) {
-        command.env("RUSTFLAGS", format!("{own} {}", FLAGS.join(" ")));
+        command.env("RUSTFLAGS", format!("{own} {}", flags.join(" ")));
     } else {
         // Joins those for a target in `.cargo/config.toml`, and makes Cargo pass over `build.rustflags`.
         let folder = command.get_current_dir().map(Path::to_path_buf).unwrap_or_default();
         let own = build_flags(&configs(&folder), std::env::var("CARGO_BUILD_RUSTFLAGS").ok());
-        let flags: Vec<_> = own.into_iter().chain(FLAGS.map(String::from)).map(toml::Value::String).collect();
+        let flags: Vec<_> = own.into_iter().chain(flags).map(toml::Value::String).collect();
         let flags = toml::Value::Array(flags);
         command.arg("--config").arg(format!("target.'cfg(target_os = \"linux\")'.rustflags={flags}"));
     }
@@ -165,19 +172,22 @@ fn profile(project: &Project) -> String {
     format!("\n{own}")
 }
 
-/// Compiles the program and returns where it is, or nothing if the compiler has complained.
-fn compile(project: &Project, release: bool) -> Result<Option<PathBuf>, String> {
+/// Compiles the program and returns where it is, or nothing if the compiler has complained. With a
+/// processor it is linked with the downloaded libraries, to ship it.
+fn compile(project: &Project, release: bool, processor: Option<Processor>) -> Result<Option<PathBuf>, String> {
     let folder = generate(project)?;
-    let target = target(project);
+    let mut target = target(project);
     let mut build = Command::new("cargo");
     build.current_dir(&folder).arg("build").arg("--target-dir").arg(&target);
-    switch(&mut build);
+    let flags = processor.map(|processor| processor::aim(&mut build, processor)).transpose()?.unwrap_or_default();
+    switch(&mut build, &flags);
     if release {
         build.arg("--release").envs(project.release_settings());
     }
     if !succeeds(build.envs(project.build_env())) {
         return Ok(None);
     }
+    target.extend(processor.map(Processor::target));
     let profile = if release { "release" } else { "debug" };
     Ok(Some(target.join(profile).join(program_name(project))))
 }
@@ -195,7 +205,7 @@ fn write_data(project: &Project, folder: &Path) -> Result<(), String> {
 fn build_now(project: &Project) -> Option<PathBuf> {
     let started = Instant::now();
     println!("Building…");
-    let built = compile(project, false)
+    let built = compile(project, false, None)
         .and_then(|program| write_data(project, &project.generated("gtk").join("data")).map(|()| program));
     match built {
         Ok(Some(program)) => {
@@ -348,50 +358,105 @@ fn flatpak(project: &Project) -> String {
     format!("{manifest:#}\n")
 }
 
-/// `uxide build gtk`: an optimized program in a folder with everything that belongs to it, laid
-/// out as Linux wants it, as an archive, and with a manifest for Flatpak.
-pub fn build() -> Result<(), String> {
-    let gtk = libraries()?;
+/// `uxide build gtk`: for each processor an optimized program in a folder with everything that
+/// belongs to it, laid out as Linux wants it, and packages of that folder.
+pub fn build(chosen: Option<Vec<Processor>>) -> Result<(), String> {
+    if !cfg!(target_os = "linux") {
+        return Err("an app for Linux can only be built on Linux".to_string());
+    }
     let project = Project::find()?.without_packages();
     project.require(Platform::Gtk)?;
-    let (id, started) = (&project.config.app.id, Instant::now());
-    println!("Building with {gtk}…");
-    let Some(program) = compile(&project, true)? else {
-        return Err("the build failed".to_string());
+    let chosen = chosen.or_else(|| project.config.gtk.architectures.clone()).filter(|chosen| !chosen.is_empty());
+    let processors = chosen.map_or_else(|| Processor::own().map(|own| vec![own]), Ok)?;
+    let release = project.generated("gtk-release");
+    remove_folder(&release)?;
+    for processor in processors {
+        build_for(&project, processor, &release)?;
+    }
+    println!("In {}", release.display());
+    println!("  .deb          Debian, Ubuntu, Mint: sudo apt install ./<file>");
+    println!("  .rpm          Fedora: sudo dnf install ./<file>. openSUSE: sudo zypper install ./<file>");
+    println!("  .pkg.tar.gz   Arch, Manjaro: sudo pacman -U <file>");
+    println!("  .tar.gz       others: unpack it into /usr/local, or into ~/.local for one user");
+    println!("  flatpak/      nearly all: flatpak-builder --user --install --force-clean build <folder>/<id>.json");
+    Ok(())
+}
+
+fn build_for(project: &Project, processor: Processor, release: &Path) -> Result<(), String> {
+    let (app, started) = (&project.config.app, Instant::now());
+    // Without the tools for it an app for this computer can still be built, with its own libraries.
+    let own = Processor::own().is_ok_and(|own| own == processor).then(missing_tools).flatten();
+    let program = match &own {
+        Some(missing) => {
+            println!("Building for {} with the libraries of this computer, because {missing}.", processor.name());
+            println!("The app will not start on systems that are older than this one.");
+            libraries()?;
+            compile(project, true, None)?
+        }
+        None => {
+            println!("Building for {}…", processor.name());
+            compile(project, true, Some(processor))?
+        }
     };
-    let folder = project.generated("gtk-release");
-    let app = folder.join("app");
-    remove_folder(&app)?;
-    let installed = app.join("bin").join(id);
-    std::fs::create_dir_all(app.join("bin")).map_err(|error| error.to_string())?;
+    let program = program.ok_or("the build failed")?;
+    let folder = release.join("flatpak").join(processor.name());
+    let whole = folder.join("app");
+    let installed = whole.join("bin").join(&app.id);
+    std::fs::create_dir_all(whole.join("bin")).map_err(|error| error.to_string())?;
     std::fs::copy(&program, &installed).map_err(|error| format!("could not copy the program: {error}"))?;
     // The names of functions are kept for crash reports and are not in what ships.
-    let symbols = project.symbols(&project.config.app.version, project.config.app.build.into()).join("gtk");
+    let symbols = project.symbols(&app.version, app.build.into()).join("gtk").join(processor.name());
     std::fs::create_dir_all(&symbols).map_err(|error| error.to_string())?;
-    std::fs::copy(&program, symbols.join(id)).map_err(|error| error.to_string())?;
-    if !succeeds(Command::new("strip").arg(&installed)) {
-        println!("There is no `strip`, so the program is larger than it has to be.");
+    std::fs::copy(&program, symbols.join(&app.id)).map_err(|error| error.to_string())?;
+    if !processor::strip(&installed, processor) {
+        println!("There is no `llvm-strip` and no `strip` for it, so the program is larger than it has to be.");
     }
 
-    let share = app.join("share");
-    write_data(&project, &share.join(id))?;
-    write_if_changed(&share.join(format!("applications/{id}.desktop")), desktop_file(&project).as_bytes())?;
-    write_if_changed(&share.join(format!("metainfo/{id}.metainfo.xml")), metainfo(&project).as_bytes())?;
-    let icon = icons::load(&project)?;
+    let (id, share) = (&app.id, whole.join("share"));
+    write_data(project, &share.join(id))?;
+    write_if_changed(&share.join(format!("applications/{id}.desktop")), desktop_file(project).as_bytes())?;
+    write_if_changed(&share.join(format!("metainfo/{id}.metainfo.xml")), metainfo(project).as_bytes())?;
+    let icon = icons::load(project)?;
     for size in ICONS {
         icons::write(&icon, size, &share.join(format!("icons/hicolor/{size}x{size}/apps/{id}.png")))?;
     }
-    write_if_changed(&folder.join(format!("{id}.json")), flatpak(&project).as_bytes())?;
+    write_if_changed(&folder.join(format!("{id}.json")), flatpak(project).as_bytes())?;
 
-    let version = &project.config.app.version;
-    let archive = folder.join(format!("{id}-{version}-{}.tar.gz", std::env::consts::ARCH));
-    output(Command::new("tar").arg("-czf").arg(&archive).arg("-C").arg(&app).args(["bin", "share"]))?;
-    let size = std::fs::metadata(&installed).map_or(0, |file| file.len());
-    println!("Built ({:.1} s), {:.1} MB:", started.elapsed().as_secs_f32(), size as f64 / 1e6);
-    println!("  {}", archive.display());
-    println!("Unpack it into /usr/local, or into ~/.local for one user. For a Flatpak:");
-    println!("  cd {} && flatpak-builder --user --install --force-clean build {id}.json", folder.display());
+    let contents = std::fs::read(&installed).map_err(|error| error.to_string())?;
+    let needs = program::needs(&contents).ok_or("the program is not one for Linux")?;
+    let about = about(project);
+    let file = |end: &str| release.join(format!("{id}-{}-{}.{end}", app.version, processor.name()));
+    packages::archive(&whole, &file("tar.gz"), &about)?;
+    packages::deb(&whole, &file("deb"), &about, &needs, processor)?;
+    packages::rpm(&whole, &file("rpm"), &about, &needs, processor)?;
+    packages::pacman(&whole, &file("pkg.tar.gz"), &about, &needs, processor)?;
+    let (seconds, size) = (started.elapsed().as_secs_f32(), contents.len() as f64 / 1e6);
+    println!(
+        "Built for {} ({seconds:.1} s), {size:.1} MB. Needs glibc {}.{}.",
+        processor.name(),
+        needs.glibc.0,
+        needs.glibc.1
+    );
     Ok(())
+}
+
+fn about(project: &Project) -> packages::About {
+    let (app, gtk) = (&project.config.app, &project.config.gtk);
+    let summary = gtk.summary.clone().unwrap_or_else(|| app.name.clone());
+    // A build that has to give the same bytes each time sets it.
+    let set = std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|time| time.parse().ok());
+    let now = || std::time::UNIX_EPOCH.elapsed().map_or(0, |time| time.as_secs());
+    packages::About {
+        id: app.id.clone(),
+        version: app.version.clone(),
+        build: app.build,
+        description: gtk.description.clone().unwrap_or_else(|| summary.clone()),
+        summary,
+        license: gtk.license.clone().unwrap_or_else(|| "LicenseRef-proprietary".to_string()),
+        developer: gtk.developer.clone().unwrap_or_else(|| app.name.clone()),
+        homepage: gtk.homepage.clone(),
+        time: set.unwrap_or_else(now),
+    }
 }
 
 #[cfg(test)]

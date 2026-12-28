@@ -6,7 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
-- [Desktop apps for Linux](https://k18k.github.io/uxide/guide/desktop.html) with the widgets of GTK 4: `uxide run gtk` opens the app in a window, and `uxide build gtk` makes an archive and a manifest for Flatpak. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
+- [Desktop apps for Linux](https://k18k.github.io/uxide/guide/desktop.html) with the widgets of GTK 4: `uxide run gtk` opens the app in a window, and `uxide build gtk` makes packages for Debian and Ubuntu, Fedora and openSUSE, and Arch, and a manifest for Flatpak, for `x86_64`, `aarch64` and `armv7` with `--arch`. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
 - [Components for some targets](https://k18k.github.io/uxide/guide/targets.html): `#[component(ios, android)]` or `#[component(not(web))]`. The compiler refuses such a component elsewhere, unless `Name {} else { … }` says what takes its place. `#[component(gtk)]` without a body, and `gtk` in `#[native_module]`, take a native half in Rust from the folder `gtk`.
 - `Split`: two areas with a line between them that the user drags. `IconButton`: a button that is only an icon. `Handler`: a handler as a property of your own component.
 - `spans` of a `Text` gives its parts colors, weights and fonts of their own, and `font` a `TextInput` its font: on Linux for now, see the roadmap.
