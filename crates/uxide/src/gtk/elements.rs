@@ -618,6 +618,13 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
         native.set_ellipsize(pango::EllipsizeMode::End);
     }
     native.set_selectable(text.selectable);
+    if text.selectable {
+        // The first of a window gets the focus, and with it GTK marks all of its text.
+        native.connect_map(|native| {
+            let native = native.clone();
+            soon(move || native.select_region(0, 0));
+        });
+    }
     // A tap on a text is one on the container around it.
     native.set_can_target(text.selectable);
     let color = text.color.clone().unwrap_or(Prop::Static(Color::Text));
