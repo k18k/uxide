@@ -144,10 +144,13 @@ fn keep(picture: &Picture) -> Result<gio::File, String> {
     let folder = glib::user_cache_dir().join(crate::app_info().id).join("photos");
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     let path = folder.join(format!("photo-{}.jpg", glib::real_time()));
-    let line = picture.bytes.len() as i32 / picture.height;
     let (width, height) = (picture.width, picture.height);
+    let line = picture.bytes.len() / height as usize;
+    // JPEG has no alpha, and newer systems refuse to write a picture that has.
+    let points = picture.bytes.chunks_exact(line).flat_map(|line| line[..width as usize * 4].as_chunks::<4>().0);
+    let bytes = glib::Bytes::from_owned(points.flat_map(|point| [point[0], point[1], point[2]]).collect::<Vec<u8>>());
     let colors = gtk4::gdk_pixbuf::Colorspace::Rgb;
-    let photo = gtk4::gdk_pixbuf::Pixbuf::from_bytes(&picture.bytes, colors, true, 8, width, height, line);
+    let photo = gtk4::gdk_pixbuf::Pixbuf::from_bytes(&bytes, colors, false, 8, width, height, width * 3);
     photo.savev(&path, "jpeg", &[("quality", "92")]).map_err(|error| error.message().to_string())?;
     Ok(gio::File::for_path(path))
 }
