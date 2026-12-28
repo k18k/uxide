@@ -32,5 +32,18 @@ if [ "${1:-}" = --show ]; then
     "$uxide" run mac --env SERVER="$address" --env SHOW=1
     exit
 fi
-"$uxide" run mac --env SERVER="$address" || fail "see above; the last picture is target/pictures/failed.png"
+# With this variable an app prints what it otherwise only writes into the log of the system. That is
+# where UIKit complains.
+"$uxide" run mac --env SERVER="$address" --env OS_ACTIVITY_DT_MODE=YES 2>&1 | tee target/log | grep -Ev '^[0-9]{4}-[0-9]{2}-[0-9]{2} .* App\[' \
+    || fail "see above; the last picture is target/pictures/failed.png"
+# Not everything there is about us: AppKit and the network complain about themselves.
+if grep -E 'App\[[0-9:a-z]+\] (\[(SwiftUI|LayoutConstraints|TableView|CollectionView|UICollectionView[A-Za-z]*|UIKit[A-Za-z]*|Layout|Views?|Presentation|Assert)\]|Warning|\*\*\*|-\[)' target/log \
+    | grep -Ev 'Invalid returned hit test result|unrecognized keys|selectionView. now returns nil' >target/warnings; then
+    cat target/warnings
+    fail "UIKit complains about the app, see above"
+fi
+
+echo "== uxide test mac"
+cd ../driver
+"$uxide" test mac
 echo "The backend for the Mac is fine."

@@ -11,12 +11,17 @@ New:
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
 - A phone no longer loads the packages of a patch that it has already.
+- `uxide test mac` runs the tests of an app in a window that nobody sees.
 
 Fixed:
 
 - An `if`, `match` or `for` no longer stops following a signal that something inside of it changes while it is built, such as an `effect` in a row that writes into the list.
 - Linux: a text with `selectable` was marked as a whole when the window opened.
 - Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
+- macOS: `asset(…)` and `read_asset` did not find the files of the app.
+- Web: after a long press the `on_click` of the same element ran too, when the finger was lifted later than a moment after it.
+- iOS and macOS: with `on_key` or `shortcut` an empty view was put where SwiftUI allows none, and UIKit complained.
+- `uxide test`: `tap` answers a dialog in a browser too, and `back` leaves the screen on Android also while the keyboard is open.
 
 ## 0.5.0 (2026-12-28)
 

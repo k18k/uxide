@@ -554,7 +554,7 @@ Test every screen with `Headless`; it needs no device. Mount a component, act, c
 
 `click`, `tap`, `type_text` and `respond` return `false` when they find nothing, so wrap them in `assert!`.
 
-To run a test on real views too, write it for a `Driver`. `cargo test` runs it without a device, `uxide test web` (or `ios`, `android`, `all`) with real touches:
+To run a test on real views too, write it for a `Driver`. `cargo test` runs it without a device, `uxide test web` (or `ios`, `android`, `mac`, `all`) with real touches:
 
 ```rust
 use uxide::prelude::*;

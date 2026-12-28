@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::project::{Platform, Project};
 use crate::util::{VERBOSE, output, relative, remove_folder};
-use crate::{android, ios, template, web};
+use crate::{android, ios, mac, template, web};
 
 /// Where the app reports to.
 const PLACE: &str = "/__uxide_test";
@@ -76,7 +76,14 @@ fn run_on(project: &Project, platform: &str, wanted: Option<&str>, device: Optio
         "ios" => Box::new(Simulator::new(project, device, pictures.clone())?),
         "android" => Box::new(Android::new(project, device, pictures.clone())?),
         "web" => Box::new(Browser::new(project)?),
-        other => return Err(format!("unknown platform `{other}`: choose from ios, android, web")),
+        "mac" => Box::new(Mac::new(project, pictures.clone())?),
+        "gtk" => {
+            return Err(
+                "`uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window"
+                    .to_string(),
+            );
+        }
+        other => return Err(format!("unknown platform `{other}`: choose from ios, android, web, gtk, mac")),
     };
 
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| format!("could not listen: {error}"))?;
@@ -121,9 +128,14 @@ fn run_tests(
         print!("test {name} ... ");
         let _ = std::io::stdout().flush();
         let started = Instant::now();
+        // An app on a Mac sends its picture along.
+        let mut png = Value::Null;
         let problem = match start(name) {
             Ok(report) if report["done"].is_string() => None,
-            Ok(report) => Some(report["failed"].as_str().unwrap_or("the app stopped").to_string()),
+            Ok(mut report) => {
+                png = report["png"].take();
+                Some(report["failed"].as_str().unwrap_or("the app stopped").to_string())
+            }
             Err(error) => Some(error),
         };
         let Some(problem) = problem else {
@@ -136,7 +148,7 @@ fn run_tests(
             println!("    {line}");
         }
         let picture = pictures.join(format!("{name}.png"));
-        if lock(device).act(&json!({ "act": "screenshot", "name": name })).is_ok() && picture.is_file() {
+        if lock(device).act(&json!({ "act": "screenshot", "name": name, "png": png })).is_ok() && picture.is_file() {
             println!("    The screen: {}", relative(&picture, &project.workspace_root));
         }
     }
@@ -418,6 +430,79 @@ fn android_key(name: &str) -> String {
         other => &other.to_uppercase(),
     };
     format!("KEYCODE_{name}")
+}
+
+// ---------------------------------------------------------------------------
+// macOS
+// ---------------------------------------------------------------------------
+
+/// This computer. The app hides its window and clicks in it by itself, so nobody loses the
+/// pointer while the tests run.
+struct Mac {
+    project: Project,
+    pictures: PathBuf,
+    running: Option<Child>,
+}
+
+impl Mac {
+    fn new(project: &Project, pictures: PathBuf) -> Result<Mac, String> {
+        if !cfg!(target_os = "macos") {
+            return Err("an app for the Mac can only be tested on a Mac".to_string());
+        }
+        project.require(Platform::Mac)?;
+        let mut project = Project::find()?.with_tests().for_mac();
+        // No icon in the Dock, and it does not come to the front of what somebody is doing.
+        project.config.ios.info.insert("LSUIElement".to_string(), true.into());
+        println!("Building for the Mac…");
+        if !mac::build_here(&project)? {
+            return Err("the build failed".to_string());
+        }
+        Ok(Mac { project, pictures, running: None })
+    }
+}
+
+impl Device for Mac {
+    fn stop(&mut self) {
+        if let Some(mut running) = self.running.take() {
+            let _ = running.kill();
+            let _ = running.wait();
+        }
+    }
+
+    fn start(&mut self, env: &BTreeMap<String, String>) -> Result<(), String> {
+        self.stop();
+        let program = mac::app(&self.project).join("Contents/MacOS/App");
+        let mut start = Command::new(&program);
+        start.envs(env).stdin(Stdio::null());
+        if !VERBOSE.load(Ordering::Relaxed) {
+            start.stdout(Stdio::null()).stderr(Stdio::null());
+        }
+        let running = start.spawn().map_err(|error| format!("could not start {}: {error}", program.display()))?;
+        self.running = Some(running);
+        Ok(())
+    }
+
+    fn act(&mut self, order: &Value) -> Result<(), String> {
+        let png = order["png"].as_str().filter(|png| !png.is_empty()).ok_or("the app has sent no picture")?;
+        std::fs::write(picture(&self.pictures, order), from_base64(png)).map_err(|error| error.to_string())
+    }
+}
+
+fn from_base64(text: &str) -> Vec<u8> {
+    let digit = |letter: u8| match letter {
+        b'A'..=b'Z' => Some(letter - b'A'),
+        b'a'..=b'z' => Some(letter - b'a' + 26),
+        b'0'..=b'9' => Some(letter - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let digits: Vec<u8> = text.bytes().filter_map(digit).collect();
+    let bytes = digits.chunks(4).flat_map(|four| {
+        let number = four.iter().fold(0_u32, |number, digit| number << 6 | u32::from(*digit)) << (6 * (4 - four.len()));
+        number.to_be_bytes().into_iter().skip(1).take(four.len().saturating_sub(1))
+    });
+    bytes.collect()
 }
 
 // ---------------------------------------------------------------------------

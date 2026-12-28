@@ -319,7 +319,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["symbolicate", report] => symbolicate::run(report),
         ["build", "web"] => web::build(),
         ["test"] => {
-            Err("say where: `uxide test ios`, `android`, `web` or `all`. `cargo test` needs no device.".to_string())
+            Err("say where: `uxide test ios`, `android`, `web`, `mac` or `all`. `cargo test` needs no device."
+                .to_string())
         }
         ["check"] => check(),
         ["fmt"] if from_stdin => fmt::stdin(),

@@ -32,9 +32,17 @@ class Testing {
         else screen.postDelayed({ ready(call) }, 50)
     }
 
-    fun look(call: Call) {
+    fun look(call: Call) = look(call, 20)
+
+    private fun look(call: Call, tries: Int) {
         val windows = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) WindowInspector.getGlobalWindowViews()
         else listOf(call.activity.window.decorView)
+        // A sheet that has just been closed takes touches until the window under it has the focus. After a
+        // second it is something else, such as a question of the system.
+        if (tries > 0 && windows.none { it.hasWindowFocus() }) {
+            call.activity.window.decorView.postDelayed({ look(call, tries - 1) }, 50)
+            return
+        }
         val found = mutableListOf<View>()
         val seen = windows.flatMap { window -> mutableListOf<Map<String, Any>>().also { walk(window, found, it) } }
         views = found

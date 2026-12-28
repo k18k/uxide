@@ -77,7 +77,9 @@ final class UxideAppDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
         // By name, since a module the app never calls is not in it.
-        (NSClassFromString("UxideNotificationCenter") as? UxideStartsWithApp.Type)?.appStarted()
+        for name in ["UxideNotificationCenter", "UxideTesting"] {
+            (NSClassFromString(name) as? UxideStartsWithApp.Type)?.appStarted()
+        }
         return true
     }
 }

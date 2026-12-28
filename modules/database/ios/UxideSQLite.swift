@@ -90,7 +90,16 @@ final class UxideSQLite {
 
     /// Application Support, where the databases are.
     static func folder() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        #if targetEnvironment(macCatalyst)
+        // As `folder` in ios.rs: a test finds nothing of the one before it.
+        let process = ProcessInfo.processInfo
+        if process.environment["UXIDE_TEST_NAME"] != nil {
+            let own = FileManager.default.temporaryDirectory.appendingPathComponent("uxidetest-\(process.processIdentifier)/Library/Application Support")
+            try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+            return own
+        }
+        #endif
+        return try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     }
 
     static func check(_ file: String) throws {

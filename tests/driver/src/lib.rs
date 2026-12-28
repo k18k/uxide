@@ -1,0 +1,208 @@
+//! Every step of a `Driver`, on the views that it has to find: `cargo test`, and
+//! `uxide test` on a platform.
+
+use uxide::prelude::*;
+
+const TEA: &str = "https://example.com/tea";
+
+#[component]
+fn App() -> impl IntoView {
+    ux! {
+        Tabs {
+            Tab { title: "Shop", icon: icons::HOME, Stack { title: "Shop", Shop {} } }
+            Tab { title: "More", icon: icons::SETTINGS, Stack { title: "More", More {} } }
+        }
+    }
+}
+
+#[component]
+fn Shop() -> impl IntoView {
+    let (name, count) = (signal(String::new()), signal(0));
+    let (color, sent) = (signal(Some("r")), signal(String::from("nothing")));
+    let kept = signal(storage::get_json::<u32>("kept").unwrap_or(0));
+    effect(move || storage::set_json("kept", &kept.get()));
+    ux! {
+        ScrollView {
+            padding: 16,
+            gap: 12,
+            TextInput {
+                value: name,
+                placeholder: "Name",
+                on_submit: move || sent.set(format!("{} by return", name.get_untracked())),
+            }
+            Text { "Hello, {name}!" }
+            Text { "Sent: {sent}" }
+            Button {
+                on_click: move || {
+                    count.update(|count| *count += 1);
+                    kept.update(|kept| *kept += 1);
+                },
+                "Count"
+            }
+            Text { "Counted {count}, kept {kept}" }
+            Row {
+                padding: 8,
+                on_click: move || sent.set("a row".into()),
+                on_long_press: move || sent.set("a long press".into()),
+                Text { "A row" }
+            }
+            Select { label: "Color", value: color, options: [(Some("r"), "Red"), (Some("g"), "Green")] }
+            Text { text: move || format!("Color: {}", color.get().unwrap_or("none")) }
+            Button { menu: [MenuItem::new("Rename", move || sent.set("renamed".into()))], "Actions" }
+            Button { on_click: move || confirm("Delete?", "For ever.", move || sent.set("deleted".into())), "Delete" }
+            Button { on_click: || push("Details", Details), "Details" }
+            Button { on_click: || sheet(Terms), "Terms" }
+            View { height: 2000 }
+            Button { on_click: move || sent.set("far away".into()), "Far below" }
+        }
+    }
+}
+
+#[component]
+fn Details() -> impl IntoView {
+    let note = signal(String::new());
+    ux! {
+        View {
+            padding: 16,
+            Text { "All about it" }
+            TextInput { value: note, multiline: true, placeholder: "Note", height: 80 }
+            Text { "Note: {note}" }
+        }
+    }
+}
+
+#[component]
+fn Terms() -> impl IntoView {
+    let agreed = signal(false);
+    ux! {
+        View {
+            padding: 16,
+            Text { "The terms" }
+            Checkbox { value: agreed, "I agree" }
+            if agreed.get() { Text { "Thank you" } }
+            Button { on_click: dismiss, "Close" }
+        }
+    }
+}
+
+#[component]
+fn More() -> impl IntoView {
+    let answer = signal(String::from("no answer"));
+    let (key, chosen) = (signal(String::from("none")), signal(0));
+    shortcut("Ctrl+K", "Look for something", move || key.set("a shortcut".into()));
+    on_key(move |pressed| {
+        key.set(format!("{pressed:?}"));
+        false
+    });
+    let ask = move || {
+        Request::get(TEA).send(move |result| answer.set(result.map_or_else(|error| error, |answer| answer.text())))
+    };
+    ux! {
+        View {
+            padding: 16,
+            Button { on_click: ask, "Ask" }
+            List { count: 50, height: 150, row: |index| ux! { Text { "Row {index}" } }, on_select: move |index| chosen.set(index) }
+            Text { "Chosen: {chosen}" }
+            Text { "Answer: {answer}" }
+            Text { "Key: {key}" }
+        }
+    }
+}
+
+#[uxide::main]
+fn main() {
+    uxide::launch(App);
+}
+
+#[uxide::tests]
+mod tests {
+    use uxide::testing::Driver;
+
+    async fn it_taps_and_presses_long(app: Driver) {
+        app.tap("Count").await;
+        app.tap("Count").await;
+        app.see("Counted 2, kept 2").await;
+        app.tap("A row").await;
+        app.see("Sent: a row").await;
+        app.long_press("A row").await;
+        app.see("Sent: a long press").await;
+    }
+
+    async fn each_test_starts_with_nothing_stored(app: Driver) {
+        app.see("Counted 0, kept 0").await;
+        app.tap("Count").await;
+        app.see("kept 1").await;
+    }
+
+    async fn it_types_in_a_field_and_presses_return(app: Driver) {
+        app.type_into("Name", "Ada").await;
+        app.see("Hello, Ada!").await;
+        app.type_into("Name", "Zoë").await;
+        app.see("Hello, Zoë!").await;
+        app.submit("Name").await;
+        app.see("Sent: Zoë by return").await;
+        app.type_into("Name", "").await;
+        app.see("Hello, !").await;
+    }
+
+    async fn it_chooses_in_a_select_and_in_a_menu(app: Driver) {
+        app.choose("Color", "Green").await;
+        app.see("Color: g").await;
+        app.choose("Actions", "Rename").await;
+        app.see("Sent: renamed").await;
+    }
+
+    async fn it_answers_a_dialog(app: Driver) {
+        app.tap("Delete").await;
+        app.see("For ever.").await;
+        app.tap("OK").await;
+        app.see("Sent: deleted").await;
+        app.see_no("For ever.").await;
+    }
+
+    async fn it_opens_a_screen_and_goes_back(app: Driver) {
+        app.tap("Details").await;
+        app.see("All about it").await;
+        app.type_into("Note", "Two bottles").await;
+        app.see("Note: Two bottles").await;
+        app.back().await;
+        app.see("Counted 0").await;
+        app.see_no("All about it").await;
+    }
+
+    async fn it_works_in_a_sheet(app: Driver) {
+        app.tap("Terms").await;
+        app.see("The terms").await;
+        app.tap("I agree").await;
+        app.see("Thank you").await;
+        app.tap("Close").await;
+        app.see_no("The terms").await;
+        app.tap("Count").await;
+        app.see("Counted 1").await;
+    }
+
+    async fn it_scrolls_to_what_it_taps(app: Driver) {
+        app.tap("Far below").await;
+        app.see("Sent: far away").await;
+    }
+
+    async fn it_answers_a_request_and_keeps_a_picture(app: Driver) {
+        app.tap("More").await;
+        app.tap("Ask").await;
+        app.respond(super::TEA, Ok((200, "green"))).await;
+        app.see("Answer: green").await;
+        assert!(app.size("Ask").await.is_none_or(|(width, height)| width > 10.0 && height > 10.0));
+        app.screenshot("asked").await;
+        app.tap("Row 2").await;
+        app.see("Chosen: 2").await;
+    }
+
+    async fn it_presses_keys(app: Driver) {
+        app.tap("More").await;
+        app.see("Key: none").await;
+        app.press_key("Ctrl+K").await;
+        app.see("Key: a shortcut").await;
+        app.press_key("a").await;
+        app.see_no("a shortcut").await;
+    }
+}
