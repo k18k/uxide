@@ -9,7 +9,7 @@ use crate::platform::platform;
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", gtk = gtk)]
+#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", gtk = gtk, mac)]
 trait Exports {
     fn share(name: String, mime: String, data: Bytes) -> Result<(), String>;
     fn save(name: String, mime: String, data: Bytes) -> Result<bool, String>;

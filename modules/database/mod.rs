@@ -102,7 +102,7 @@ mod gtk;
 /// # app.reply_native("Database.run", [vec![], vec![(1, "Milk")]]);
 /// # assert_eq!(app.texts(), ["1 Milk"]);
 /// ```
-#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk)]
+#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk, mac)]
 pub trait Database {
     /// Runs the statements in one transaction: all of them, or none if one
     /// fails. Answers with the rows of each. The file is created if it is not

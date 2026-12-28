@@ -157,7 +157,7 @@ let sending = Request::get("https://example.com/report").start(|answer| println!
 sending.cancel();
 ```
 
-A desktop app for Linux closes the connection. Other platforms let the request end and throw the answer away. The server may have done its work in any case.
+iOS, macOS and Linux close the connection. Android and the web let the request end and throw the answer away. The server may have done its work in any case.
 
 ## Headers of an answer
 

@@ -36,8 +36,13 @@ final class UxideRadioGroup: UIStackView {
 
     private func button(_ index: Int) -> UIButton {
         var look = UIButton.Configuration.plain()
-        look.imagePadding = 10
-        look.contentInsets = NSDirectionalEdgeInsets(top: 11, leading: 0, bottom: 11, trailing: 0)
+        #if targetEnvironment(macCatalyst)
+        let (space, gap) = (3.0, 6.0)
+        #else
+        let (space, gap) = (11.0, 10.0)
+        #endif
+        look.imagePadding = gap
+        look.contentInsets = NSDirectionalEdgeInsets(top: space, leading: 0, bottom: space, trailing: 0)
         look.background.backgroundColor = .clear
         look.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
             var text = $0
@@ -45,6 +50,8 @@ final class UxideRadioGroup: UIStackView {
             return text
         }
         let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.onEvent?("{\"picked\":\(index)}") })
+        // AppKit would draw it on a Mac, without these looks.
+        button.preferredBehavioralStyle = .pad
         button.contentHorizontalAlignment = .leading
         return button
     }

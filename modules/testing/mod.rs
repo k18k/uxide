@@ -20,7 +20,7 @@ mod gtk;
 
 /// The native half: it looks at the views from inside the app. Only an app
 /// built by `uxide test` contains it.
-#[native_module(ios = "UxideTesting", android = "dev.uxide.Testing", web = "UxideTesting", gtk = gtk)]
+#[native_module(ios = "UxideTesting", android = "dev.uxide.Testing", web = "UxideTesting", gtk = gtk, mac)]
 trait Testing {
     /// Forgets what the app has stored.
     fn clear();

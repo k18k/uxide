@@ -22,7 +22,7 @@ mod gtk;
 
 /// Reports `{"open": true}`, `{"text": "…"}` and, once at the end, `{"closed": "why"}`
 /// or, without any of the others, `{"refused": 401, "body": "…"}`.
-#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk)]
+#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk, mac)]
 trait Streams {
     fn open(url: String, headers: Vec<(String, String)>) -> Events<Value>;
 }

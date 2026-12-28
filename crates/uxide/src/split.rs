@@ -154,4 +154,13 @@ fn show_where_it_moves(_handle: ElementRef, _vertical: bool) {
             }
         }),
     );
+    #[cfg(target_abi = "macabi")]
+    crate::platform::platform().timeout(
+        0,
+        Box::new(move || {
+            if let Some(view) = crate::ios::view_of(_handle) {
+                crate::ios::mac::show_resizing(&view, _vertical);
+            }
+        }),
+    );
 }

@@ -28,8 +28,9 @@ pub fn run(platform: &str, track: Option<&str>) -> Result<(), String> {
     }
     match platform {
         "ios" => ios::submit(&project)?,
+        "mac" => crate::mac::submit()?,
         "android" => google(&project, track.unwrap_or("internal"))?,
-        _ => return Err("there are two stores: `uxide submit ios` and `uxide submit android`".to_string()),
+        _ => return Err("this can be `uxide submit ios`, `mac` or `android`".to_string()),
     }
     crate::util::write_if_changed(&mark, app.build.to_string().as_bytes())
 }

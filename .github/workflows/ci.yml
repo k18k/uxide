@@ -43,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         # Clippy does not link, so the iOS code needs no Mac here.
-        target: [wasm32-unknown-unknown, aarch64-linux-android, aarch64-apple-ios-sim]
+        target: [wasm32-unknown-unknown, aarch64-linux-android, aarch64-apple-ios-sim, aarch64-apple-ios-macabi]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

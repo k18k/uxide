@@ -33,7 +33,7 @@ mod gtk;
 ///
 /// The answer only tells your code what to show. A value that must stay closed
 /// without the user belongs into [`GuardedSecrets`].
-#[native_module(ios = "UxideBiometrics", android = "dev.uxide.Biometrics", web = "UxideBiometrics", gtk = gtk)]
+#[native_module(ios = "UxideBiometrics", android = "dev.uxide.Biometrics", web = "UxideBiometrics", gtk = gtk, mac)]
 pub trait Biometrics {
     /// Whether the device has a sensor and the user has set it up.
     fn available() -> bool;

@@ -80,19 +80,22 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### Desktop
 
-Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github.com/k18k/uxide/issues/138).
+Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://github.com/k18k/uxide/issues/138).
 
 - [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
-- [~] Linux: modules, tested with a made-up camera, microphone, browser and place. Calls, `Lottie`, contacts, messages from a server, patches, encrypted databases and `uxide test` are [missing](docs/src/guide/desktop.md#what-is-not-there).
+- [~] Linux: modules, tested with a made-up camera, microphone, browser and place. Calls, `Lottie`, contacts, messages from a server, patches, encrypted databases and `uxide test` are [missing](docs/src/guide/desktop.md#what-is-missing-on-linux).
 - [x] Components for some targets, checked by the compiler, with `else` for the others
+- [x] macOS through Mac Catalyst: all elements, navigation, dialogs, the menu bar, keys, files, folders, databases, sockets and the rest that [an app in a window](tests/mac) tries by itself
+- [~] macOS: camera, microphone, location, contacts, notifications, Touch ID, films and `WebView` compile and are not tried. Patches and `uxide test` are missing.
+- [~] `uxide run mac` with `--watch` and `--hot`, `uxide build mac`, `uxide submit mac`. Signing with a team, notarization and the App Store have not been tried.
 - [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
 - [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [ ] `spans` of a `Text` and `font` of a `TextInput` on iOS, Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
-- [ ] Windows, macOS
+- [ ] `spans` of a `Text` and `font` of a `TextInput` on Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
+- [ ] Windows
 
 ### Navigation
 

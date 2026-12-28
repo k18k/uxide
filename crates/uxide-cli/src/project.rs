@@ -28,6 +28,10 @@ pub struct Config {
     pub web: Web,
     #[serde(default)]
     pub gtk: Gtk,
+    #[serde(default)]
+    pub mac: Mac,
+    #[serde(default)]
+    pub desktop: Desktop,
     /// Where the app gets patches from, and who may make them.
     pub patchable: Option<Patchable>,
     #[serde(default)]
@@ -42,7 +46,8 @@ pub struct Config {
 
 /// The sections that a variant can change; everything else in it is a key of
 /// `[app]`.
-const SECTIONS: [&str; 10] = ["app", "font", "splash", "ios", "android", "web", "gtk", "patchable", "run", "values"];
+const SECTIONS: [&str; 12] =
+    ["app", "font", "splash", "ios", "android", "web", "gtk", "mac", "desktop", "patchable", "run", "values"];
 
 /// The variant given with `--variant`, or in the environment.
 pub static VARIANT: OnceLock<String> = OnceLock::new();
@@ -97,6 +102,7 @@ pub enum Platform {
     Android,
     Web,
     Gtk,
+    Mac,
 }
 
 impl Platform {
@@ -106,11 +112,13 @@ impl Platform {
             Platform::Android => "android",
             Platform::Web => "web",
             Platform::Gtk => "gtk",
+            Platform::Mac => "mac",
         }
     }
 }
 
-/// Without Linux, which needs its libraries on the computer: an app says that it is for it.
+/// Without the desktops: an app says that it is for them. Linux needs its libraries on the computer,
+/// and a window wants more of a layout than a phone.
 fn all_platforms() -> Vec<Platform> {
     vec![Platform::Ios, Platform::Android, Platform::Web]
 }
@@ -142,6 +150,38 @@ pub struct Gtk {
 impl Default for Gtk {
     fn default() -> Self {
         toml::from_str("").expect("every key has a default")
+    }
+}
+
+/// `[mac]` in `uxide.toml`. What an app for the Mac shares with the one for the iPhone, such as its
+/// Swift packages and the texts for permissions, stands under `[ios]`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mac {
+    /// The bundle id, if it is not the one for the iPhone.
+    pub id: Option<String>,
+    /// Where the App Store and the Finder sort the app in, such as `public.app-category.productivity`.
+    pub category: Option<String>,
+    /// `Info.plist` entries beside those of `[ios.info]`, or in their place.
+    #[serde(default)]
+    pub info: BTreeMap<String, toml::Value>,
+    /// What the app may use of the system, beside what Uxide sets.
+    #[serde(default)]
+    pub entitlements: BTreeMap<String, toml::Value>,
+}
+
+/// `[desktop]` in `uxide.toml`: the window.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Desktop {
+    /// How small people can make the window, in points.
+    pub min_width: u32,
+    pub min_height: u32,
+}
+
+impl Default for Desktop {
+    fn default() -> Self {
+        Desktop { min_width: 360, min_height: 300 }
     }
 }
 
@@ -432,6 +472,8 @@ pub struct Project {
     pub variant: Option<String>,
     /// Whether the app is built with its tests, for `uxide test`.
     pub is_test: bool,
+    /// Whether the Xcode project is the one for the Mac; see [`Project::for_mac`].
+    pub is_mac: bool,
 }
 
 impl Project {
@@ -521,6 +563,7 @@ impl Project {
             is_patchable,
             variant,
             is_test: false,
+            is_mac: false,
         };
         // Said once, also when `--watch` reads everything again.
         static SAID: Once = Once::new();
@@ -541,9 +584,27 @@ impl Project {
     /// not touch the app that may be on the device already.
     pub fn with_tests(mut self) -> Project {
         self.is_test = true;
-        let ids = [Some(&mut self.config.app.id), self.config.ios.id.as_mut(), self.config.android.id.as_mut()];
+        let Config { app, ios, android, mac, .. } = &mut self.config;
+        let ids = [Some(&mut app.id), ios.id.as_mut(), android.id.as_mut(), mac.id.as_mut()];
         ids.into_iter().flatten().for_each(|id| id.push_str(".uxidetest"));
         self.config.app.name.push_str(" (test)");
+        self
+    }
+
+    /// The same app for the Mac. Its Xcode project is made like the one for the iPhone, so what
+    /// `[mac]` says takes the place of what `[ios]` does.
+    pub fn for_mac(mut self) -> Project {
+        self.is_mac = true;
+        // A patch is made for the phones.
+        self.is_patchable = false;
+        let Config { ios, mac, .. } = &mut self.config;
+        if mac.id.is_some() {
+            ios.id = mac.id.clone();
+        }
+        // Texts and settings that mean something else on a phone can be said again.
+        ios.info.extend(std::mem::take(&mut mac.info));
+        // Those of the iPhone are other rights, which Apple gives out one by one.
+        ios.entitlements = std::mem::take(&mut mac.entitlements);
         self
     }
 
@@ -602,10 +663,10 @@ impl Project {
         for module in &self.modules {
             // Kotlin finds files by their package's folders, the others may clash.
             let folder = if platform == Platform::Android { PathBuf::new() } else { PathBuf::from(&module.name) };
-            let files = crate::util::copy_sources(&module.dir.join(platform.name()), &to.join(&folder), extensions)?;
+            let files = crate::util::copy_native(&module.dir, platform, &to.join(&folder), extensions)?;
             copied.extend(files.into_iter().map(|file| folder.join(file).display().to_string()));
         }
-        copied.extend(crate::util::copy_sources(&self.dir.join(platform.name()), to, extensions)?);
+        copied.extend(crate::util::copy_native(&self.dir, platform, to, extensions)?);
         Ok(copied)
     }
 
@@ -818,7 +879,7 @@ impl Config {
             table.remove("variant");
             if changes.contains_key("id") {
                 // It is for every platform, unless the variant has others too.
-                for platform in ["ios", "android"] {
+                for platform in ["ios", "android", "mac"] {
                     if let Some(toml::Value::Table(own)) = table.get_mut(platform) {
                         own.remove("id");
                     }
@@ -1097,6 +1158,9 @@ id = "com.example.shop.beta"
             "[android]",
             "[android.signing]",
             "[web]",
+            "[gtk]",
+            "[mac]",
+            "[desktop]",
             "[patchable]",
             "[run]",
         ] {

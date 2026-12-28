@@ -15,7 +15,7 @@ mod gtk;
 
 /// Both report `{"bytes": 10, "total": 100}` and, once at the end,
 /// `{"file": …}`, `{"status": 200, "body": "…"}` or `{"error": "…"}`.
-#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", gtk = gtk)]
+#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", gtk = gtk, mac)]
 trait Transfers {
     fn download(url: String, method: String, headers: Vec<(String, String)>, name: String) -> Events<Value>;
     fn upload(url: String, method: String, headers: Vec<(String, String)>, file: String) -> Events<Value>;

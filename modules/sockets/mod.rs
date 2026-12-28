@@ -20,7 +20,7 @@ mod gtk;
 
 /// Reports `{"open": true}`, `{"text": "…"}`, `{"bytes": "…"}` and, once at the
 /// end, `{"closed": "why"}`.
-#[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets", gtk = gtk)]
+#[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets", gtk = gtk, mac)]
 trait Sockets {
     fn connect(id: u32, url: String) -> Events<Value>;
     fn send(id: u32, text: String);

@@ -29,7 +29,13 @@ final class UxideSelect: UIButton {
         var look = UIButton.Configuration.gray()
         look.indicator = .popup
         look.titleLineBreakMode = .byTruncatingTail
+        #if targetEnvironment(macCatalyst)
+        look.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 10, bottom: 5, trailing: 8)
+        // AppKit would draw it, without these looks.
+        preferredBehavioralStyle = .pad
+        #else
         look.contentInsets = NSDirectionalEdgeInsets(top: 11, leading: 14, bottom: 11, trailing: 14)
+        #endif
         configuration = look
         contentHorizontalAlignment = .fill
         showsMenuAsPrimaryAction = true

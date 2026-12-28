@@ -6,6 +6,8 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::time::SystemTime;
 
+use crate::project::Platform;
+
 /// Whether to show what Xcode and Gradle print.
 pub static VERBOSE: AtomicBool = AtomicBool::new(false);
 
@@ -145,6 +147,19 @@ pub fn relative(path: &Path, root: &Path) -> String {
 /// Escapes text for XML and HTML.
 pub fn xml(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Copies the native code that a package has for a platform. The Mac runs what is written for iOS, unless the folder
+/// `mac` has a file of the same name.
+pub fn copy_native(package: &Path, platform: Platform, to: &Path, extensions: &[&str]) -> Result<Vec<String>, String> {
+    let folders: &[Platform] = if platform == Platform::Mac { &[Platform::Ios, Platform::Mac] } else { &[platform] };
+    let mut copied = Vec::new();
+    for folder in folders {
+        copied.extend(copy_sources(&package.join(folder.name()), to, extensions)?);
+    }
+    copied.sort();
+    copied.dedup();
+    Ok(copied)
 }
 
 /// Copies the files with one of `extensions` from `from` into `to`, keeping

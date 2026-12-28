@@ -8,3 +8,6 @@
 [android.dependencies]
 # Apache-2.0. The guide says what an app has to mention: change it there too.
 "Codes.kt" = ["com.google.zxing:core:3.6.0"]
+
+[mac.entitlements]
+"UxideScanner.swift" = { "com.apple.security.device.camera" = true }

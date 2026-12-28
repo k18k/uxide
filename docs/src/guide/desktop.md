@@ -1,12 +1,113 @@
 # Desktop apps
 
-This page shows how the same app becomes a program for Linux, with the widgets of GTK 4. Since the next version. Windows and macOS [come later](https://github.com/k18k/uxide/issues/138).
+This page shows how the same app becomes a program for [macOS](#macos), with the controls of the Mac, and for [Linux](#linux), with the widgets of GTK 4. Since the next version. Windows [comes later](https://github.com/k18k/uxide/issues/138).
+
+The components stay as they are. Each element becomes a view of the system, and a click calls your closure directly: there is no browser and no second process in it.
+
+## What is different on a computer
+
+- `Tabs` are a list at the side of a wide window. `wide()` [follows the window](wide.md).
+- A pushed screen has an arrow back, and keys go back too: `⌘[` on a Mac, `Alt+Left`, `Escape` and the side button of a mouse on Linux. `Escape` closes a sheet.
+- Nobody swipes with a mouse. In a `List` the right button offers what `on_swipe` and `on_move` do, and a row can be dragged. `context_menu` opens with the right button.
+- `shortcut` and `on_key` hear a key while the window is in front. [Keys](keys.md) has more. `shortcut_label("Ctrl+S")` is `⌘S` on a Mac, for a hint in the app.
+- The `label` of an `IconButton` appears when the pointer rests on it.
+- Text without a `font_size` is as large as the system writes it: 13 on a Mac, where the controls are smaller than on a phone. Sizes that you name stay.
+- `haptic` and `lock_orientation` do nothing.
+
+## The window
+
+`window_title` says what stands over the window, and `before_close` may keep it open. Both do nothing on phones and in browsers so far.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Editor() -> impl IntoView {
+    let (text, saved) = (signal(String::new()), signal(String::new()));
+    let is_saved = move || text.get() == saved.get();
+    window_title(move || if is_saved() { "Letter" } else { "Letter (not saved)" });
+    before_close(move || is_saved());
+    ux! { TextInput { value: text, multiline: true, grow: 1, label: "Letter" } }
+}
+```
+
+The next click on the button that closes the window asks again. `close_window()` closes it without asking. The app ends with its window. At the next start the window is as large as it was.
+
+How small people can make it stands in `uxide.toml`:
+
+```toml
+[desktop]
+min_width = 480     # 360 without this
+min_height = 400    # 300 without this
+```
+
+## Files of the user
+
+`Folders` works in a folder that the user has chosen, only on macOS and Linux so far:
+
+```rust
+use uxide::prelude::*;
+
+async fn first_note() -> Result<String, String> {
+    let Some(folder) = Folders::pick().or(|| None).await else { return Ok(String::new()) };
+    let files = Folders::files(folder.clone(), vec![".md".into()]).or(|| Ok(Vec::new())).await?;
+    let Some(first) = files.first() else { return Ok(String::new()) };
+    let contents = Folders::read(folder, &first.name).or(|| Err("not here".into())).await?;
+    Ok(String::from_utf8_lossy(&contents.0).into_owned())
+}
+```
+
+`Folders::changes` tells when another program has changed something. The example [`folio`](https://github.com/k18k/uxide/tree/main/examples/folio) is an app for notes that is built on it.
+
+## macOS
+
+<img src="../images/gallery-mac.jpg" alt="The gallery example in a window on a Mac">
+
+An app for the Mac is built on a Mac, with Xcode, like one for the iPhone:
+
+```bash
+uxide run mac
+uxide run mac --watch   # builds and starts again after every saved change
+uxide run mac --hot     # loads the change into the running app, which keeps its state
+```
+
+It is made with Apple's Mac Catalyst: the views are those of iOS, drawn with the controls of the Mac. So your own Swift in `ios/` works there too, with `#[native_module(ios, mac)]`. `mac` is a [target](targets.md) of its own all the same, because a Mac has other hardware and other customs: `#[component(mac)]`, `#[component(not(mac))]` and `else` tell the two apart. A Swift file in `mac/` takes the place of the one with the same name in `ios/`.
+
+To make `uxide check` compile for the Mac too, and to build an app to ship, add it to the platforms in `uxide.toml`:
+
+```toml
+[app]
+platforms = ["ios", "android", "web", "mac"]
+```
+
+### What the Mac adds
+
+- Shortcuts with `Ctrl` or `Alt` in their keys stand in the File menu with their names, and `Ctrl` is `⌘`. The other menus are those of the system.
+- The title and the buttons of the first `Stack` are in the bar of the window.
+- The app is in a sandbox, as the App Store wants it: it reaches the network and its own files. Modules that need more, such as the camera or `Folders`, add the right to do it. `[mac.entitlements]` adds others.
+- `Secrets` are in the Keychain, which is only for apps with a `team` under `[ios]`. Without one a build of `uxide run` keeps them in a plain file and says so; a build to ship gives an error instead.
+
+### Ship it for the Mac
+
+```bash
+uxide build mac              # an image (.dmg) that people download from you
+uxide build mac --archive    # signed for the App Store
+uxide submit mac             # uploads it
+```
+
+The app runs on Macs with processors from Apple and from Intel. macOS opens an app from the internet only if Apple knows who made it and has looked at it. For that set `team` under `[ios]` to the id of your team in the Apple Developer Program, and the [three variables of a key](ship.md#ios) for App Store Connect: then `uxide build mac` signs the app, asks Apple, waits for the answer and puts it into the image. Without a team the image works on your Mac only.
+
+Under [`[mac]`](../reference/config.md#mac) stands what differs from the iPhone, such as the category in the store.
+
+### What is missing on a Mac
+
+- [Patches](patches.md) and `uxide test` do not work there yet.
+- `uxide build mac` was tried without a team. Signing, the question to Apple and the App Store were not, for want of an account: tell us [what you find](https://github.com/k18k/uxide/issues/141).
+- An app that checks itself in a window tries the elements, navigation, dialogs, menus, keys, requests, sockets, files, folders, databases, dates and formats. The camera, the microphone, location, contacts, notifications, Touch ID, films and `WebView` compile and were not tried.
+
+## Linux
 
 The target is called `gtk`, after its toolkit: in commands, in `uxide.toml` and in the lists of components and modules.
-
-The components stay as they are. Each element becomes a widget of the system, and a click calls your closure directly: there is no browser and no second process in it.
-
-## Try it
 
 An app for Linux is built on Linux. It needs two libraries for developers:
 
@@ -34,19 +135,16 @@ platforms = ["ios", "android", "web", "gtk"]
 
 An app that has its [server](server.md#on-the-network) in the same crate keeps the feature `server` in a table of its own in `Cargo.toml`, as that page shows. A server and a desktop app are separate builds.
 
-## What is different on a computer
+Only on Linux:
 
-- `Tabs` are a list at the side of a wide window and a row below in a narrow one. `wide()` [follows the window](wide.md).
-- A pushed screen has an arrow back. `Alt+Left`, `Escape` and the side button of a mouse go back too.
-- Nobody swipes with a mouse. In a `List` the right button offers what `on_swipe` and `on_move` do, and a row can be dragged. A long press works, and so does `context_menu` with the right button.
+- In a narrow window `Tabs` are a row below.
 - `share` offers to copy the text, and a file that is shared asks where to save it: a desktop has no sheet for sharing.
-- `haptic`, `lock_orientation` and the splash screen do nothing.
-- `shortcut` and `on_key` hear a key while the window is in front. [Keys](keys.md) has more.
+- The splash screen does nothing.
 - A notification for later comes only if the app still runs then.
 
 `storage` is a file in `~/.local/share/<id>`, the folder that `data_dir()` returns. `Secrets` are in the keyring of the desktop, such as GNOME Keyring or KWallet.
 
-## Ship it
+### Ship it for Linux
 
 ```bash
 uxide build gtk                       # for the processor of this computer
@@ -87,44 +185,7 @@ Without Clang the app is built for this computer alone, with its own libraries, 
 
 Under [`[gtk]`](../reference/config.md#gtk) stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app. The tests of Uxide install the packages in Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora, openSUSE Tumbleweed and Arch, and start an app there, on `x86_64` and, but for Arch, on `aarch64`. They build the Flatpak too. `armv7` is only built. Nobody has tried the program on a real desktop with a graphics card yet: tell us [what you find](https://github.com/k18k/uxide/issues/140).
 
-## The window
-
-`window_title` says what stands over the window, and `before_close` may keep it open. Both do nothing on phones and in browsers so far.
-
-```rust
-use uxide::prelude::*;
-
-#[component]
-fn Editor() -> impl IntoView {
-    let (text, saved) = (signal(String::new()), signal(String::new()));
-    let is_saved = move || text.get() == saved.get();
-    window_title(move || if is_saved() { "Letter" } else { "Letter (not saved)" });
-    before_close(move || is_saved());
-    ux! { TextInput { value: text, multiline: true, grow: 1, label: "Letter" } }
-}
-```
-
-The next click on the cross asks again. `close_window()` closes it without asking.
-
-## Files of the user
-
-`Folders` works in a folder that the user has chosen, only on Linux so far:
-
-```rust
-use uxide::prelude::*;
-
-async fn first_note() -> Result<String, String> {
-    let Some(folder) = Folders::pick().or(|| None).await else { return Ok(String::new()) };
-    let files = Folders::files(folder.clone(), vec![".md".into()]).or(|| Ok(Vec::new())).await?;
-    let Some(first) = files.first() else { return Ok(String::new()) };
-    let contents = Folders::read(folder, &first.name).or(|| Err("not here".into())).await?;
-    Ok(String::from_utf8_lossy(&contents.0).into_owned())
-}
-```
-
-`Folders::changes` tells when another program has changed something. The example [`folio`](https://github.com/k18k/uxide/tree/main/examples/folio) is an app for notes that is built on it.
-
-## Widgets of your own
+### Widgets of your own
 
 A component without a body, for `gtk` alone, is a widget of GTK:
 
@@ -165,7 +226,7 @@ pub fn print(text: String, reply: uxide::module::Reply<bool>) {
 
 A function that returns `Events<T>` calls its `Reply<T>` for every value, and returns a `Box<dyn FnOnce()>` that stops it.
 
-## Camera, films and pages
+### Camera, films and pages
 
 These use libraries that most desktops have. The app looks for them when it needs them, and says which one is missing:
 
@@ -184,7 +245,7 @@ Another camera or microphone is chosen with a description for GStreamer: `UXIDE_
 
 These are tested with a made-up camera, microphone, browser and place, and not with real devices.
 
-## What is not there
+### What is missing on Linux
 
 - The compiler refuses `CallPicture`, `Lottie`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
 - Patches, encrypted databases and `uxide test` do not work for desktop apps yet, and `on_crash_report` hears only of panics.

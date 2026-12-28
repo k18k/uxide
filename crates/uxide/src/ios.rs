@@ -41,41 +41,53 @@ use objc2_core_graphics::{
 };
 use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
-    NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableURLRequest,
-    NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRunLoop, NSRunLoopCommonModes,
-    NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy, NSURLResponse, NSURLSession,
-    NSURLSessionConfiguration, NSURLSessionDataTask, NSUserDefaults, NSValue,
+    NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableAttributedString,
+    NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRunLoop,
+    NSRunLoopCommonModes, NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy,
+    NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask, NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
     CABasicAnimation, CACornerMask, CADisplayLink, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction,
     CATransaction, CATransform3D, kCAGradientLayerAxial, kCAGradientLayerRadial, kCAMediaTimingFunctionEaseInEaseOut,
 };
 use objc2_ui_kit::{
-    NSAttributedStringNSStringDrawing, NSFontAttributeName, NSForegroundColorAttributeName, NSIndexPathUIKitAdditions,
-    NSMutableParagraphStyle, NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName,
-    NSTextAlignment, NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
-    UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
-    UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
-    UIButtonType, UIColor, UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState,
-    UIDragItem, UIDragSession, UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute,
-    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
-    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
-    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
-    UILabel, UILongPressGestureRecognizer, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
-    UIPinchGestureRecognizer, UIPresentationController, UIRefreshControl, UIResponder, UIReturnKeyType, UIScreen,
-    UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDelegate,
-    UISheetPresentationControllerDetent, UISheetPresentationControllerDetentResolutionContext,
-    UISwipeActionsConfiguration, UISwitch, UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode,
-    UITabBarItem, UITableView, UITableViewCell, UITableViewCellSeparatorStyle, UITableViewCellStyle,
-    UITableViewDataSource, UITableViewDelegate, UITableViewDragDelegate, UITableViewScrollPosition,
-    UITableViewSeparatorInsetReference, UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle,
-    UITextContentTypeEmailAddress, UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode,
-    UITextContentTypePassword, UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UITraitCollection,
+    NSAttributedStringNSStringDrawing, NSBackgroundColorAttributeName, NSFontAttributeName,
+    NSForegroundColorAttributeName, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
+    NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSStrikethroughStyleAttributeName,
+    NSTextAlignment, NSUnderlineStyleAttributeName, NSValueUIGeometryExtensions, UIAccessibilityContainerType,
+    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
+    UIActivityViewController, UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle,
+    UIAlertController, UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem,
+    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
+    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
+    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
+    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
+    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
+    UIMenuElement, UIMenuElementAttributes, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
+    UIPinchGestureRecognizer, UIPopoverArrowDirection, UIPresentationController, UIRefreshControl, UIResponder,
+    UIReturnKeyType, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
+    UISheetPresentationControllerDetentResolutionContext, UISwipeActionsConfiguration, UISwitch, UISwitchStyle,
+    UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
+    UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
+    UITableViewDragDelegate, UITableViewScrollPosition, UITableViewSeparatorInsetReference,
+    UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
+    UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
+    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UIToolTipInteraction, UITraitCollection,
     UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
     UIViewAutoresizing, UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert, UIWindowScene,
 };
+
+#[cfg(not(target_abi = "macabi"))]
+use objc2_ui_kit::UIScreen;
+
+#[cfg(target_abi = "macabi")]
+pub(crate) mod mac;
+
+/// Whether the app runs on a Mac.
+const ON_MAC: bool = cfg!(target_abi = "macabi");
 
 use crate::canvas::{Mark, Point, Shape, Size};
 use crate::gradient::{Fill, Gradient};
@@ -98,7 +110,7 @@ use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, permanent_signal, 
 use crate::theme::{Mode, Rgb, Theme, theme, theme_mode};
 use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Pinch, Prop,
-    Refresh, ReturnKey, Scrolling, Separators, SwipeAction, Weight, moved_index,
+    Refresh, ReturnKey, Scrolling, Separators, Span, SwipeAction, Weight, moved_index,
 };
 use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
 
@@ -125,8 +137,9 @@ const REGION: NSInteger = 0x4B56;
 const EDGE: NSInteger = 0x4B57;
 /// How see-through a tappable container is while a finger is on it.
 const PRESSED_ALPHA: f64 = 0.55;
-/// The size of text that does not say otherwise.
-const TEXT_SIZE: f64 = 17.0;
+/// The size of text that does not say otherwise: what the system itself uses, on a phone and on a
+/// Mac.
+const TEXT_SIZE: f64 = if ON_MAC { 13.0 } else { 17.0 };
 
 thread_local! {
     /// The controller handed to the iOS project.
@@ -137,6 +150,14 @@ thread_local! {
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// A panic message from before there was a screen to show it on.
     static EARLY_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// The view of an element, while it is on the screen.
+#[cfg(target_abi = "macabi")]
+pub(crate) fn view_of(element: crate::ElementRef) -> Option<Retained<UIView>> {
+    let modules = AnyClass::get(c"UxideModules")?;
+    // SAFETY: `UxideModules` in UxideModules.swift has this method.
+    unsafe { msg_send![modules, view: element.id() as NSInteger] }
 }
 
 fn text(value: &str) -> Retained<NSString> {
@@ -258,6 +279,10 @@ fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
     let Some(family) = family else {
         return UIFont::systemFontOfSize_weight(size, weight);
     };
+    if family == "monospace" {
+        // What the web and Linux call it; no family has that name here.
+        return UIFont::monospacedSystemFontOfSize_weight(size, weight);
+    }
     // Ask for the family's face at this weight; UIKit picks the closest one.
     // SAFETY: the keys are UIKit's constants and the values have the types
     // those keys expect (a dictionary of traits, a string).
@@ -270,6 +295,75 @@ fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
         );
         UIFont::fontWithDescriptor_size(&UIFontDescriptor::fontDescriptorWithFontAttributes(&attributes), size)
     }
+}
+
+/// The same font, leaning. One that has no such letters stays as it is.
+fn italic(font: &UIFont) -> Retained<UIFont> {
+    // SAFETY: both only read what the font is.
+    let (descriptor, traits) = unsafe {
+        let descriptor = font.fontDescriptor();
+        let traits = descriptor.symbolicTraits();
+        (descriptor, traits | UIFontDescriptorSymbolicTraits::TraitItalic)
+    };
+    let leaning = descriptor.fontDescriptorWithSymbolicTraits(traits);
+    // 0 keeps the size.
+    leaning.map_or_else(|| font.retain(), |leaning| UIFont::fontWithDescriptor_size(&leaning, 0.0))
+}
+
+/// What a text looks like where none of its parts says otherwise.
+struct TextLook<'a> {
+    size: f64,
+    weight: Weight,
+    family: Option<&'a str>,
+    color: Color,
+    paragraph: Option<Retained<NSMutableParagraphStyle>>,
+    /// The text size of the user that this text follows, as a part of the one that others follow.
+    scale: f64,
+}
+
+/// A text made of parts, each with a look of its own.
+fn styled_parts(spans: &[Span], look: &TextLook, theme: &Theme) -> Retained<NSMutableAttributedString> {
+    let whole = NSMutableAttributedString::new();
+    for span in spans {
+        let size = span.font_size.map_or(look.size, |size| size * look.scale);
+        let mut own = font(size, span.weight.unwrap_or(look.weight), span.font.as_deref().or(look.family));
+        if span.italic {
+            own = italic(&own);
+        }
+        let color = ui_color(span.color.unwrap_or(look.color), theme);
+        let one = NSNumber::new_isize(1);
+        // SAFETY: constants exported by UIKit.
+        let mut looks: Vec<(&NSString, Retained<AnyObject>)> =
+            unsafe { vec![(NSFontAttributeName, own.into()), (NSForegroundColorAttributeName, color.into())] };
+        // SAFETY: as above.
+        unsafe {
+            if let Some(background) = span.background {
+                looks.push((NSBackgroundColorAttributeName, ui_color(background, theme).into()));
+            }
+            if span.underline {
+                looks.push((NSUnderlineStyleAttributeName, one.clone().into()));
+            }
+            if span.strike {
+                looks.push((NSStrikethroughStyleAttributeName, one.into()));
+            }
+            if let Some(paragraph) = &look.paragraph {
+                looks.push((NSParagraphStyleAttributeName, paragraph.clone().into()));
+            }
+        }
+        let (keys, values): (Vec<&NSString>, Vec<&AnyObject>) =
+            looks.iter().map(|(key, value)| (*key, &**value)).unzip();
+        let attributes = NSDictionary::<NSString, AnyObject>::from_slices(&keys, &values);
+        // SAFETY: each key is UIKit's constant, with a value of its type.
+        let part = unsafe {
+            NSAttributedString::initWithString_attributes(
+                NSAttributedString::alloc(),
+                &text(&span.text),
+                Some(&attributes),
+            )
+        };
+        whole.appendAttributedString(&part);
+    }
+    whole
 }
 
 /// Draws SVG path data as a tintable image of `size` points.
@@ -361,6 +455,17 @@ impl ScreenView {
         content.as_ref().map(|content| content.measure(Space::Exactly(width)).height.ceil())
     }
 
+    /// Makes the window of a sheet on a Mac as large as its content.
+    fn fit_window(&self, controller: &UIViewController) {
+        const WIDTH: f64 = 480.0;
+        /// More of it scrolls.
+        const MOST: f64 = 640.0;
+        const LEAST: f64 = 80.0;
+        if let Some(height) = self.content_height(WIDTH) {
+            controller.setPreferredContentSize(CGSize::new(WIDTH, height.clamp(LEAST, MOST)));
+        }
+    }
+
     /// Lets the sheet around it follow a content that got larger or smaller.
     fn fit_sheet(&self) {
         let width = self.safeAreaLayoutGuide().layoutFrame().size.width;
@@ -371,6 +476,9 @@ impl ScreenView {
             return;
         }
         let controller = self.nextResponder().and_then(|next| next.downcast::<UIViewController>().ok());
+        if ON_MAC {
+            return controller.iter().for_each(|controller| self.fit_window(controller));
+        }
         if let Some(sheet) = controller.and_then(|controller| controller.sheetPresentationController()) {
             let fit = sheet.clone();
             sheet.animateChanges(&RcBlock::new(move || fit.invalidateDetents()));
@@ -566,6 +674,8 @@ define_class!(
         fn layout_subviews(&self) {
             // SAFETY: calls the method this one overrides.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
+            #[cfg(target_abi = "macabi")]
+            mac::dress(self.window().and_then(|window| window.windowScene()));
             let size = self.bounds().size;
             // Not now: a new layout must not be built while this one is measured.
             Ios { mtm: self.mtm() }.timeout(0, Box::new(move || set_window_size(size.width, size.height)));
@@ -899,6 +1009,10 @@ pub(crate) fn build_button(button: &crate::Button) -> Retained<UIView> {
 pub(crate) fn build_switch(switch: &crate::Switch) -> Retained<UIView> {
     let mtm = main_thread();
     let native = UISwitch::new(mtm);
+    if ON_MAC {
+        // Otherwise it is a box to tick there, which `Checkbox` is for.
+        native.setPreferredStyle(UISwitchStyle::Sliding);
+    }
     if let Some(value) = switch.value {
         let target = native.clone();
         effect(move || target.setOn_animated(value.get(), true));
@@ -1004,11 +1118,12 @@ pub(crate) fn build_text_input(input: &crate::TextInput) -> Retained<UIView> {
 fn text_area(input: &crate::TextInput) -> Retained<UIView> {
     let mtm = main_thread();
     let field = UITextView::new(mtm);
-    // Grows with its text instead of scrolling inside itself.
-    field.setScrollEnabled(false);
+    // Grows with its text instead of scrolling inside itself, unless its height comes from outside.
+    field.setScrollEnabled(input.frame.grow > 0.0 || input.frame.height.is_some());
     let (target, size, weight) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE), input.weight);
+    let own_font = input.font.clone();
     effect(move || {
-        target.setFont(Some(&font(size, weight, theme().font_family())));
+        target.setFont(Some(&font(size, weight, own_font.as_deref().or(theme().font_family()))));
         changed(&target);
     });
     if input.bare {
@@ -1043,8 +1158,12 @@ fn text_area(input: &crate::TextInput) -> Retained<UIView> {
         unsafe { hint.setTextColor(Some(&UIColor::placeholderTextColor())) };
         hint.setIsAccessibilityElement(false, mtm);
         let target = hint.clone();
-        // SAFETY: the font is a valid, non-null UIFont.
-        effect(move || unsafe { target.setFont(Some(&font(size, weight, theme().font_family()))) });
+        let own_font = input.font.clone();
+        effect(move || {
+            let font = font(size, weight, own_font.as_deref().or(theme().font_family()));
+            // SAFETY: the font is a valid, non-null UIFont.
+            unsafe { target.setFont(Some(&font)) }
+        });
         hint.setTranslatesAutoresizingMaskIntoConstraints(false);
         field.addSubview(&hint);
         // Where the text begins: UITextView's own insets.
@@ -1072,8 +1191,9 @@ fn text_field(input: &crate::TextInput) -> Retained<UIView> {
     field.setPlaceholder(Some(&text(&input.placeholder)));
     field.setSecureTextEntry(input.secure);
     let (target, size, weight) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE), input.weight);
+    let own_font = input.font.clone();
     effect(move || {
-        target.setFont(Some(&font(size, weight, theme().font_family())));
+        target.setFont(Some(&font(size, weight, own_font.as_deref().or(theme().font_family()))));
         changed(&target);
     });
     input_traits(&field, input);
@@ -1275,6 +1395,8 @@ pub fn begin() {
         unsafe { NSOperationQueue::mainQueue().addOperationWithBlock(&go_on) };
     });
     set_platform(Rc::new(Ios { mtm }));
+    #[cfg(target_abi = "macabi")]
+    mac::begin();
 }
 
 /// Runs the root component once and returns the controller that shows it.
@@ -1289,9 +1411,12 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     }
     // The first guess; `SizeView` corrects it when the app has only a part of
     // the screen.
+    #[cfg(not(target_abi = "macabi"))]
     #[allow(deprecated)]
-    let screen_size = UIScreen::mainScreen(mtm).bounds().size;
-    set_window_size(screen_size.width, screen_size.height);
+    let CGSize { width, height } = UIScreen::mainScreen(mtm).bounds().size;
+    #[cfg(target_abi = "macabi")]
+    let (width, height) = (mac::WIDTH, mac::HEIGHT);
+    set_window_size(width, height);
     // SAFETY: called on the main thread; the traits are read at once.
     let traits = unsafe { UITraitCollection::currentTraitCollection() };
     report_text_size(&traits);
@@ -1333,6 +1458,16 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     }
     ROOT.set(Some(controller.clone()));
     controller
+}
+
+/// Ends the app's effects, timers and connections before the program ends.
+#[cfg(target_abi = "macabi")]
+fn end() {
+    for sheet in SHEETS.take() {
+        drop(sheet.screen.ivars().scope.take());
+    }
+    COVERS.take();
+    drop(APP_SCOPE.take());
 }
 
 /// Calls `run` with the text that comes with a system-wide notification.
@@ -1450,6 +1585,20 @@ fn stack_in(controller: &UIViewController) -> Option<Retained<UINavigationContro
     controller.childViewControllers().to_vec().iter().rev().find_map(|child| stack_in(child))
 }
 
+/// Closes the sheet on top as the user would, unless the app holds it or a dialog is over it.
+/// Returns whether there was one.
+#[cfg(target_abi = "macabi")]
+fn close_top_sheet() -> bool {
+    let top = SHEETS.with_borrow(|sheets| sheets.last().cloned());
+    let Some(top) = top.filter(|top| top.controller.presentedViewController().is_none()) else {
+        return false;
+    };
+    if !top.controller.isModalInPresentation() {
+        crate::sheets::dismiss();
+    }
+    true
+}
+
 /// The window with the app itself, below the covers.
 fn app_window() -> Option<Retained<UIWindow>> {
     ROOT.with_borrow(Clone::clone)?.view()?.window()
@@ -1458,6 +1607,10 @@ fn app_window() -> Option<Retained<UIWindow>> {
 impl OpenSheet {
     /// Says how high the sheet is. UIKit forgets it when the sheet closes.
     fn prepare(&self, mtm: MainThreadMarker) {
+        if ON_MAC && self.screen.ivars().content.borrow().is_some() {
+            // There it is a window of its own, which does not know these heights.
+            self.screen.fit_window(&self.controller);
+        }
         let Some(sheet) = self.controller.sheetPresentationController() else {
             return;
         };
@@ -1488,9 +1641,22 @@ impl OpenSheet {
             ]
         };
         sheet.setDetents(&NSArray::from_retained_slice(&detents));
-        sheet.setPrefersGrabberVisible(true);
+        // Nobody pulls at it with a mouse.
+        sheet.setPrefersGrabberVisible(!ON_MAC);
         // SAFETY: the watcher lives in `SHEETS` for as long as the sheet is open.
         unsafe { sheet.setDelegate(Some(ProtocolObject::from_ref(&*self.watcher))) };
+    }
+}
+
+/// On an iPad and a Mac some screens of the system are bubbles, and UIKit ends an app that does not
+/// say what they point at.
+fn point_at_middle(shown: &UIViewController, over: &UIViewController) {
+    if let (Some(bubble), Some(view)) = (shown.popoverPresentationController(), over.view()) {
+        let CGSize { width, height } = view.bounds().size;
+        let middle = CGPoint::new(width / 2.0, height / 2.0);
+        bubble.setSourceView(Some(&view));
+        bubble.setSourceRect(CGRect::new(middle, CGSize::new(0.0, 0.0)));
+        bubble.setPermittedArrowDirections(UIPopoverArrowDirection::empty());
     }
 }
 
@@ -1768,13 +1934,18 @@ impl Platform for Ios {
             )
         };
         self.dress(&share);
+        point_at_middle(&share, &top);
         top.presentViewController_animated_completion(&share, true, None);
     }
 
     fn http(&self, request: Request, done: HttpDone) {
+        drop(self.http_to_stop(request, done));
+    }
+
+    fn http_to_stop(&self, request: Request, done: HttpDone) -> Box<dyn FnOnce()> {
         let Some(address) = NSURL::URLWithString(&text(&request.url)) else {
             done(Err(format!("Not a valid address: {}", request.url)));
-            return;
+            return Box::new(|| {});
         };
         let native = NSMutableURLRequest::requestWithURL(&address);
         native.setHTTPMethod(&text(&request.method));
@@ -1821,6 +1992,7 @@ impl Platform for Ios {
         // SAFETY: `handler` is a valid block with the signature the session expects.
         let task = unsafe { NSURLSession::sharedSession().dataTaskWithRequest_completionHandler(&native, &handler) };
         task.resume();
+        Box::new(move || task.cancel())
     }
 
     fn asset(&self, path: &str) -> String {
@@ -1866,6 +2038,16 @@ impl Platform for Ios {
                 );
             }
         }
+    }
+
+    #[cfg(target_abi = "macabi")]
+    fn set_window_title(&self, title: Option<&str>) {
+        mac::set_title(title);
+    }
+
+    #[cfg(target_abi = "macabi")]
+    fn close_window(&self) {
+        mac::close();
     }
 
     fn clipboard_set(&self, value: &str) {
@@ -1967,6 +2149,10 @@ impl Platform for Ios {
     }
 
     fn show_error(&self, message: &str) {
+        if ON_MAC {
+            // `uxide run mac` shows it in the terminal too.
+            eprintln!("{message}");
+        }
         if ROOT.with_borrow(Option::is_none) {
             EARLY_ERROR.set(Some(message.to_string()));
             return;
@@ -2343,6 +2529,10 @@ fn on_pinch(view: &UIView, handler: Rc<dyn Fn(Pinch)>, mtm: MainThreadMarker) {
 
 /// Adds the system's wheel for pulling down to something that scrolls.
 fn on_refresh(scroll: &UIScrollView, refresh: &Refresh, mtm: MainThreadMarker) {
+    if ON_MAC {
+        // UIKit has no such wheel on a Mac, and nobody pulls with a mouse.
+        return;
+    }
     let wheel = UIRefreshControl::new(mtm);
     let turning = wheel.clone();
     if let Some(pulled) = refresh.connect(move || turning.endRefreshing()) {
@@ -2565,6 +2755,17 @@ define_class!(
             self.swipe_action_for(path.row() as usize)
         }
 
+        #[unsafe(method_id(tableView:contextMenuConfigurationForRowAtIndexPath:point:))]
+        fn menu(
+            &self,
+            table: &UITableView,
+            path: &NSIndexPath,
+            _point: CGPoint,
+        ) -> Option<Retained<UIContextMenuConfiguration>> {
+            // On a phone the row is swiped, and holding it is for what the app does with that.
+            if ON_MAC { self.menu_for(table, path.row() as usize) } else { None }
+        }
+
         #[unsafe(method(tableView:didSelectRowAtIndexPath:))]
         fn selected(&self, table: &UITableView, path: &NSIndexPath) {
             table.deselectRowAtIndexPath_animated(path, true);
@@ -2597,6 +2798,56 @@ impl ListSource {
                 on_move(from, to);
             });
         });
+    }
+
+    /// A mouse cannot swipe. The right button offers the same, and moving a row for people who
+    /// cannot drag.
+    fn menu_for(&self, table: &UITableView, position: usize) -> Option<Retained<UIContextMenuConfiguration>> {
+        let mtm = self.mtm();
+        let state = self.ivars();
+        let entry = |title: &str, destructive: bool, is_off: bool, run: Rc<dyn Fn()>| {
+            let run = RcBlock::new(move |_: NonNull<UIAction>| guard(|| run()));
+            // SAFETY: `run` is a valid block; UIAction copies it.
+            let action = unsafe {
+                UIAction::actionWithTitle_image_identifier_handler(&text(title), None, None, RcBlock::as_ptr(&run), mtm)
+            };
+            let mut looks = UIMenuElementAttributes::empty();
+            looks.set(UIMenuElementAttributes::Destructive, destructive);
+            looks.set(UIMenuElementAttributes::Disabled, is_off);
+            action.setAttributes(looks);
+            Retained::into_super(action)
+        };
+        let mut entries: Vec<Retained<UIMenuElement>> = Vec::new();
+        if state.on_move.is_some() {
+            let (words, last) = (words(), state.count.get().saturating_sub(1));
+            let move_to = |to: usize| -> Rc<dyn Fn()> {
+                let (source, table) = (self.retain(), table.retain());
+                Rc::new(move || {
+                    let place = |row: usize| NSIndexPath::indexPathForRow_inSection(row as NSInteger, 0);
+                    table.moveRowAtIndexPath_toIndexPath(&place(position), &place(to));
+                    source.move_row(&table, position, to);
+                })
+            };
+            entries.push(entry(&words.move_up, false, position == 0, move_to(position.saturating_sub(1))));
+            entries.push(entry(&words.move_down, false, position >= last, move_to((position + 1).min(last))));
+        }
+        if let Some((name, run)) = state.on_swipe.clone() {
+            entries.push(entry(&name, true, false, Rc::new(move || run(position))));
+        }
+        if entries.is_empty() {
+            return None;
+        }
+        let menu = UIMenu::menuWithTitle_children(&text(""), &NSArray::from_retained_slice(&entries), mtm);
+        let give = RcBlock::new(move |_: NonNull<NSArray<UIMenuElement>>| Retained::autorelease_ptr(menu.clone()));
+        // SAFETY: `give` is a valid block that returns a menu; UIKit copies it.
+        Some(unsafe {
+            UIContextMenuConfiguration::configurationWithIdentifier_previewProvider_actionProvider(
+                None,
+                std::ptr::null_mut(),
+                RcBlock::as_ptr(&give),
+                mtm,
+            )
+        })
     }
 
     fn swipe_action_for(&self, position: usize) -> Option<Retained<UISwipeActionsConfiguration>> {
@@ -2779,7 +3030,8 @@ fn natural_size(view: &UIView, space: Space) -> Extent {
             let insets = field.textContainerInset();
             // SAFETY: a plain number of a valid font.
             let line = field.font().map_or(TEXT_SIZE, |font| unsafe { font.lineHeight() });
-            size.height = size.height.max(3.0 * line + insets.top + insets.bottom);
+            let least = 3.0 * line + insets.top + insets.bottom;
+            size.height = if field.isScrollEnabled() { least } else { size.height.max(least) };
         }
         // Half a point less would break the text.
         return Extent { width: size.width.ceil().min(limit), height: size.height.ceil() };
@@ -3231,6 +3483,12 @@ fn apply_frame(view: &UIView, frame: &Frame) {
     }
     if let Some(label) = &frame.label {
         name_for_readers(view, label, mtm);
+        // What a screen reader says of a button without words, the pointer shows when it rests there.
+        if ON_MAC && (TapCatcher::of(view).is_some() || view.downcast_ref::<UIButton>().is_some()) {
+            let tip = UIToolTipInteraction::init(UIToolTipInteraction::alloc(mtm));
+            view.addInteraction(ProtocolObject::from_ref(&*tip));
+            label.bind(move |label| tip.setDefaultToolTip(Some(&text(&label))));
+        }
     }
     if let Some(selected) = &frame.selected {
         let target = view.retain();
@@ -3979,6 +4237,7 @@ fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIV
     let target = view.clone();
     let crate::Text { font_size, weight, line_height, align, max_scale, .. } = *element;
     let (content, own_font, own_color) = (element.content.clone(), element.font.clone(), element.color.clone());
+    let spans = element.spans.clone();
     effect(move || {
         let theme = theme();
         let scale = max_scale.map_or(text_scale(), |max| text_scale().min(max));
@@ -3994,6 +4253,18 @@ fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIV
             Align::End if right_to_left() => NSTextAlignment::Left,
             Align::End => NSTextAlignment::Right,
         });
+        if let Some(spans) = &spans {
+            let look = TextLook {
+                size,
+                weight,
+                family: own_font.as_deref().or(theme.font_family()),
+                color: own_color.as_ref().map_or(Color::Text, Prop::current),
+                paragraph: Some(paragraph),
+                scale: scale / text_scale(),
+            };
+            target.setAttributedText(Some(&styled_parts(&spans.current(), &look, &theme)));
+            return changed(&target);
+        }
         let font = font(size, weight, own_font.as_deref().or(theme.font_family()));
         let color = ui_color(own_color.as_ref().map_or(Color::Text, Prop::current), &theme);
         // SAFETY: the keys are UIKit's constants, each with a value of its type.
@@ -4173,6 +4444,32 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
                 unsafe { target.setFont(Some(&font(size, weight, family))) };
                 changed(&target);
             });
+            if let Some(spans) = element.spans.clone() {
+                let (target, color, own_font) = (label.clone(), element.color.clone(), element.font.clone());
+                let line_height = element.line_height;
+                effect(move || {
+                    let theme = theme();
+                    let scale = max_scale.map_or(1.0, |max| (max / text_scale()).min(1.0));
+                    let paragraph = line_height.map(|height| {
+                        let paragraph = NSMutableParagraphStyle::new();
+                        paragraph.setMinimumLineHeight(height * scale * text_scale());
+                        paragraph.setMaximumLineHeight(height * scale * text_scale());
+                        paragraph.setAlignment(target.textAlignment());
+                        paragraph
+                    });
+                    let look = TextLook {
+                        size: size * scale,
+                        weight,
+                        family: own_font.as_deref().or(theme.font_family()),
+                        color: color.as_ref().map_or(Color::Text, Prop::current),
+                        paragraph,
+                        scale,
+                    };
+                    target.setAttributedText(Some(&styled_parts(&spans.current(), &look, &theme)));
+                    changed(&target);
+                });
+                return Retained::into_super(label);
+            }
             let target = label.clone();
             let color = element.color.clone().unwrap_or(Prop::Static(Color::Text));
             // SAFETY: the color is a valid, non-null UIColor.

@@ -7,8 +7,15 @@ set -eu
 export PATH="$HOME/.cargo/bin:$PATH"
 
 case "$PLATFORM_NAME" in
-  iphonesimulator) triple=aarch64-apple-ios-sim ;;
-  iphoneos) triple=aarch64-apple-ios ;;
+  iphonesimulator) triples=aarch64-apple-ios-sim ;;
+  iphoneos) triples=aarch64-apple-ios ;;
+  macosx)
+    # A release is for Macs with either kind of processor.
+    triples=
+    for arch in ${ARCHS:-arm64}; do
+      case "$arch" in arm64) arch=aarch64 ;; esac
+      triples="$triples $arch-apple-ios-macabi"
+    done ;;
   *) echo "error: build-rust.sh: unsupported platform '$PLATFORM_NAME'" >&2; exit 1 ;;
 esac
 
@@ -30,11 +37,15 @@ if [ "$RUST_PROFILE" = release ]; then
 {{release_settings}}  # The dynamic library is only for looking into it: in the static one the
   # linker has not yet dropped what the app never calls. The app must not be
   # linked to it, so the Xcode project names the static one by its full path.
-  cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release -- \
-    -C link-arg=-Wl,-undefined,dynamic_lookup
+  for triple in $triples; do
+    cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release -- \
+      -C link-arg=-Wl,-undefined,dynamic_lookup
+  done
   linked="{{target_dir}}/$triple/release/lib{{lib}}.dylib"
 else
-  cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
+  for triple in $triples; do
+    cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
+  done
   linked=
   static="{{target_dir}}/$triple/debug/lib{{lib}}.a"
 fi

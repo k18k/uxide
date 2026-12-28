@@ -6,13 +6,15 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
+- [Desktop apps for macOS](https://k18k.github.io/uxide/guide/desktop.html#macos) with the controls of the Mac: `uxide run mac` opens the app in a window, also with `--watch` and `--hot`, and `uxide build mac` makes an image for Macs with processors from Apple and Intel, signed and shown to Apple if there is a team. Shortcuts stand in the menu bar. `mac` is a target of its own. Not tried: signing with a team, the App Store, and modules such as the camera.
+- `[desktop]` in `uxide.toml`: how small people can make the window. `shortcut_label("Ctrl+S")`: `⌘S` or `Ctrl+S`, as the user knows it.
 - [Desktop apps for Linux](https://k18k.github.io/uxide/guide/desktop.html) with the widgets of GTK 4: `uxide run gtk` opens the app in a window, and `uxide build gtk` makes packages for Debian and Ubuntu, Fedora and openSUSE, and Arch, and a manifest for Flatpak, for `x86_64`, `aarch64` and `armv7` with `--arch`. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
 - [Components for some targets](https://k18k.github.io/uxide/guide/targets.html): `#[component(ios, android)]` or `#[component(not(web))]`. The compiler refuses such a component elsewhere, unless `Name {} else { … }` says what takes its place. `#[component(gtk)]` without a body, and `gtk` in `#[native_module]`, take a native half in Rust from the folder `gtk`.
 - `Split`: two areas with a line between them that the user drags. `IconButton`: a button that is only an icon. `Handler`: a handler as a property of your own component.
-- `spans` of a `Text` gives its parts colors, weights and fonts of their own, and `font` a `TextInput` its font: on Linux for now, see the roadmap.
-- `Request::start` returns something to `cancel()` the request with.
-- `Folders`: works in a folder that the user has chosen. `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. All only on Linux so far.
-- A `TextInput` with `multiline` and `grow` or a `height` scrolls in itself on Linux.
+- `spans` of a `Text` gives its parts colors, weights and fonts of their own, and `font` a `TextInput` its font: on iOS, macOS and Linux for now, see the roadmap.
+- `Request::start` returns something to `cancel()` the request with. iOS, macOS and Linux close the connection.
+- `Folders`: works in a folder that the user has chosen. `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. All only on macOS and Linux so far.
+- A `TextInput` with `multiline` and `grow` or a `height` scrolls in itself on iOS, macOS and Linux.
 - The examples `courier`, an app that tries the API of a server, and `folio`, notes in Markdown.
 
 ## 0.4.1 (2026-12-28)

@@ -32,7 +32,7 @@ use crate::{language, locale};
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxideFormats", android = "dev.uxide.Formats", web = "UxideFormats", gtk = gtk)]
+#[native_module(ios = "UxideFormats", android = "dev.uxide.Formats", web = "UxideFormats", gtk = gtk, mac)]
 trait Formats {
     /// Answers at once, on every platform.
     fn write(what: Value) -> String;

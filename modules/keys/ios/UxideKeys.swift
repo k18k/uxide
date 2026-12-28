@@ -6,7 +6,7 @@ import UIKit
 /// UIKit gives keys to the first responder. While the user writes that is the
 /// text field, and otherwise an empty view of this module.
 @objc(UxideKeys)
-final class UxideKeys: NSObject {
+final class UxideKeys: NSObject, UxideFillsMenuBar {
     private struct Event: Encodable { let key: String; let ctrl, shift, alt, field: Bool }
     fileprivate struct Shortcut: Decodable { let key, name: String; let ctrl, shift, alt: Bool }
     private struct Shown: Decodable { let shortcuts: [Shortcut] }
@@ -18,6 +18,9 @@ final class UxideKeys: NSObject {
     private var isTaken = false
     private let catcher = KeyCatcher()
     private var commands: [UIKeyCommand] = []
+    /// On a Mac those with ⌘ or ⌥ stand in the menu bar, which finds their keys by itself.
+    private var inMenuBar: [UIKeyCommand] = []
+    static var commands: [UIKeyCommand] { current?.inMenuBar ?? [] }
     private weak var root: UIViewController?
 
     @objc func listen(_ call: UxideCall) {
@@ -40,6 +43,14 @@ final class UxideKeys: NSObject {
     /// Hands the shortcuts to the system, which lists them while ⌘ is held.
     @objc func show(_ call: UxideCall) {
         commands = ((try? call.decode(Shown.self).shortcuts) ?? []).map(command)
+        #if targetEnvironment(macCatalyst)
+        // Two screens may have the same one, and a menu takes each only once.
+        var seen: Set<[String]> = []
+        let once = commands.filter { seen.insert($0.propertyList as? [String] ?? []).inserted }
+        inMenuBar = once.filter { !$0.modifierFlags.isDisjoint(with: [.command, .alternate]) }
+        commands = once.filter { $0.modifierFlags.isDisjoint(with: [.command, .alternate]) }
+        UIMenuSystem.main.setNeedsRebuild()
+        #endif
         attach()
         call.reply()
     }
@@ -93,7 +104,7 @@ final class UxideKeys: NSObject {
     /// Whether the system finds this key among the shortcuts by itself.
     fileprivate func isShortcut(_ key: UIKey) -> Bool {
         let held = key.modifierFlags.intersection([.command, .shift, .alternate])
-        return commands.contains { $0.modifierFlags == held && $0.input?.lowercased() == key.charactersIgnoringModifiers.lowercased() }
+        return (commands + inMenuBar).contains { $0.modifierFlags == held && $0.input?.lowercased() == key.charactersIgnoringModifiers.lowercased() }
     }
 
     @discardableResult
@@ -109,6 +120,11 @@ extension UIResponder {
 }
 
 extension UIViewController {
+    @objc fileprivate func uxideShortcut(_ command: UIKeyCommand) { UxideKeys.current?.run(command) }
+}
+
+extension UxideAppDelegate {
+    /// What is chosen in the menu bar arrives here also when nothing in the window has the focus.
     @objc fileprivate func uxideShortcut(_ command: UIKeyCommand) { UxideKeys.current?.run(command) }
 }
 

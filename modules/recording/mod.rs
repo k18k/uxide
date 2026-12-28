@@ -12,7 +12,7 @@ use crate::tasks::{Reply, reply};
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxideRecorder", android = "dev.uxide.Recorder", web = "UxideRecorder", gtk = gtk)]
+#[native_module(ios = "UxideRecorder", android = "dev.uxide.Recorder", web = "UxideRecorder", gtk = gtk, mac)]
 trait Recorder {
     fn start() -> Result<(), String>;
     /// With `keep` it answers with the file.

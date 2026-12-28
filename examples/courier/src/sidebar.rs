@@ -19,7 +19,11 @@ pub fn Sidebar(desk: Desk) -> impl IntoView {
                 gap: 4,
                 align: Align::Center,
                 View { grow: 1, Text { bold: true, font_size: 18, "Courier" } }
-                IconButton { icon: icons::PLUS, label: "New request (Ctrl+N)", on_click: move || desk.clear() }
+                IconButton {
+                    icon: icons::PLUS,
+                    label: format!("New request ({})", shortcut_label("Ctrl+N")),
+                    on_click: move || desk.clear(),
+                }
                 IconButton {
                     icon: icons::FILE,
                     label: "From a curl command",
@@ -57,7 +61,7 @@ pub fn Sidebar(desk: Desk) -> impl IntoView {
                     }
                 } else {
                     if desk.saved.with(Vec::is_empty) {
-                        Hint { text: "Save a request with Ctrl+S to keep it here." }
+                        Hint { text: format!("Save a request with {} to keep it here.", shortcut_label("Ctrl+S")) }
                     }
                     for draft in desk.saved.get() {
                         Entry { draft: draft, about: String::new(), desk: desk, can_delete: true }

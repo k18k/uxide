@@ -19,6 +19,7 @@ use crate::xcode;
 
 pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
+pub const MAC_TARGET: &str = "aarch64-apple-ios-macabi";
 
 pub struct Simulator {
     pub name: String,
@@ -103,22 +104,83 @@ pub fn plist_value(value: &toml::Value, indent: &str) -> String {
     }
 }
 
+/// What the project in Xcode is for.
+fn platform(project: &Project) -> Platform {
+    if project.is_mac { Platform::Mac } else { Platform::Ios }
+}
+
+/// The folder in which Xcode builds.
+fn builds(project: &Project) -> PathBuf {
+    project.generated(&format!("{}-build", platform(project).name()))
+}
+
+/// Where Xcode builds an app for the Mac.
+pub const MAC: &str = "generic/platform=macOS,variant=Mac Catalyst";
+
+/// What the bundle of the app is called. On a Mac people see it: in the menu bar and in the Finder.
+fn product(project: &Project) -> String {
+    if !project.is_mac {
+        return "App".to_string();
+    }
+    // What a file or the format of the project does not take.
+    project.config.app.name.replace(['/', ':', '"', '\\', '$'], "-")
+}
+
+/// The folder that is the app, by its name.
+pub fn bundle(project: &Project) -> String {
+    format!("{}.app", product(project))
+}
+
+/// The settings of the project that an app for the Mac has and one for a phone does not.
+fn mac_settings(project: &Project) -> Vec<(&'static str, String)> {
+    let mut settings = vec![
+        ("SUPPORTS_MACCATALYST", "YES".to_string()),
+        ("DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER", "NO".to_string()),
+        // An app from outside of the App Store is only opened if it has this.
+        ("ENABLE_HARDENED_RUNTIME", "YES".to_string()),
+    ];
+    if project.config.ios.team.is_none() {
+        // Signed for this computer alone. A Mac starts nothing without a signature.
+        settings.push(("CODE_SIGN_IDENTITY", "-".to_string()));
+        // Otherwise only an archive goes without the names of all functions.
+        settings.push(("DEPLOYMENT_POSTPROCESSING[config=Release]", "YES".to_string()));
+    }
+    settings
+}
+
 /// Writes the Xcode project for this app and returns its folder.
 pub fn generate(project: &Project) -> Result<PathBuf, String> {
-    project.require(Platform::Ios)?;
-    let folder = project.generated("ios");
+    let (platform, is_mac) = (platform(project), project.is_mac);
+    // To try an app in a window nobody has to change its configuration, as with Linux.
+    if !is_mac {
+        project.require(platform)?;
+    }
+    let folder = project.generated(platform.name());
     let config = &project.config;
 
     let mut settings = String::new();
     let mut setting = |key: &str, value: &str| {
-        settings.push_str(&format!("\t\t\t\t{key} = \"{}\";\n", value.replace('\\', "\\\\").replace('"', "\\\"")));
+        settings.push_str(&format!("\t\t\t\t\"{key}\" = \"{}\";\n", value.replace('\\', "\\\\").replace('"', "\\\"")));
     };
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
     }
-    let packaged = packaged(&folder);
+    if is_mac {
+        for (key, value) in mac_settings(project) {
+            setting(key, &value);
+        }
+    }
+    let packaged = packaged(project, &folder);
     let mut entitlements = config.ios.entitlements.clone();
-    for (_, wanted) in modules::all().ios_entitlements.iter().filter(|(file, _)| packaged.contains(&file.as_str())) {
+    if is_mac {
+        // The App Store wants the sandbox. It is there in every build, so that an app does not
+        // meet it for the first time when it is shipped.
+        for key in ["com.apple.security.app-sandbox", "com.apple.security.network.client"] {
+            entitlements.entry(key.to_string()).or_insert_with(|| true.into());
+        }
+    }
+    for (_, wanted) in modules::all().entitlements(is_mac).iter().filter(|(file, _)| packaged.contains(&file.as_str()))
+    {
         for (key, value) in wanted {
             entitlements.entry(key.clone()).or_insert_with(|| value.clone());
         }
@@ -168,6 +230,20 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         // Unknown, so they are in the language of the user.
         entries.entry("CFBundleAllowMixedLocalizations".to_string()).or_insert_with(|| true.into());
     }
+    if is_mac {
+        let desktop = config.desktop;
+        let mut smallest = toml::Table::new();
+        smallest.insert("width".into(), i64::from(desktop.min_width).into());
+        smallest.insert("height".into(), i64::from(desktop.min_height).into());
+        entries.insert("UxideSmallestWindow".to_string(), smallest.into());
+        // One window, which is the app.
+        let mut scenes = toml::Table::new();
+        scenes.insert("UIApplicationSupportsMultipleScenes".into(), false.into());
+        entries.insert("UIApplicationSceneManifest".to_string(), scenes.into());
+        if let Some(category) = &config.mac.category {
+            entries.insert("LSApplicationCategoryType".to_string(), category.clone().into());
+        }
+    }
     if !entries.contains_key("UILaunchScreen") && !entries.contains_key("UILaunchStoryboardName") {
         let mut screen = toml::Table::new();
         screen.insert("UIColorName".into(), "SplashBackground".into());
@@ -187,9 +263,14 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     // Swift written for the app's own native elements; Xcode compiles
     // everything in `App/`.
-    project.copy_native(Platform::Ios, &folder.join("App/Native"), &["swift"])?;
+    project.copy_native(platform, &folder.join("App/Native"), &["swift"])?;
 
     let mut values = Values::new();
+    // 6 is the Mac: controls look and measure like those of other programs there. With the number
+    // of the iPad everything would be drawn smaller than it is, and blurred by that.
+    values.insert("product", product(project));
+    values.insert("device_family", if is_mac { "6" } else { "1,2" }.to_string());
+    values.insert("scenes_generated", if is_mac { "NO" } else { "YES" }.to_string());
     values.insert("name", config.app.name.replace('"', "\\\""));
     values.insert("id", config.ios_id().to_string());
     values.insert("version", config.app.version.clone());
@@ -220,8 +301,8 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
     values.insert("ios_libraries", of_system);
-    let sources = modules::all().ios.iter().map(|(file, _)| file.as_str());
-    let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file)).collect();
+    let sources = modules::all().swift(is_mac).iter().map(|(file, _)| file.as_str());
+    let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file, is_mac)).collect();
     values.insert("packaged_modules", that_wait.join(" "));
     values.insert("linked_modules", packaged.join(" "));
     project.copy_assets(&folder.join("assets"))?;
@@ -229,9 +310,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         write_if_changed(&folder.join(XCODE_LOCK), &lock)?;
     }
     template::write(template::IOS, &folder, &values)?;
-    let sources: Vec<_> = modules::all().ios.iter().collect();
+    let sources: Vec<_> = modules::all().swift(is_mac).iter().collect();
     write_if_changed(&folder.join(PRIVACY), config.ios.privacy.manifest(&reasons(&sources)).as_bytes())?;
-    for (name, contents) in &modules::all().ios {
+    for (name, contents) in modules::all().swift(is_mac) {
         write_if_changed(&folder.join("Modules").join(name), contents.as_bytes())?;
         // `build-rust.sh` decides during a build which of them are needed.
         let compiled = folder.join("App/Modules").join(name);
@@ -266,9 +347,10 @@ fn is_used((name, contents): &modules::Source, folder: &Path) -> bool {
 
 /// The modules in the app that change the project: they are built on Swift
 /// packages of others, or need an entitlement.
-fn packaged(folder: &Path) -> Vec<&'static str> {
-    let used = modules::all().ios.iter().filter(|source| is_used(source, folder)).map(|(name, _)| name.as_str());
-    used.filter(|name| modules::all().changes_project(name)).collect()
+fn packaged(project: &Project, folder: &Path) -> Vec<&'static str> {
+    let all = modules::all().swift(project.is_mac).iter();
+    let used = all.filter(|source| is_used(source, folder)).map(|(name, _)| name.as_str());
+    used.filter(|name| modules::all().changes_project(name, project.is_mac)).collect()
 }
 
 /// Why these modules use parts of the system that Apple wants a reason for.
@@ -278,34 +360,35 @@ fn reasons(used: &[&modules::Source]) -> Vec<&'static Reason> {
 }
 
 pub fn derived(project: &Project) -> PathBuf {
-    project.generated("ios-build")
+    builds(project)
 }
 
 /// Compiles the Rust code before Xcode does, with the same script: here cargo
 /// shows what it is doing, and an error is not lost between Xcode's messages.
 /// The compiled code then tells which Swift packages and entitlements belong into
 /// the project.
-fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
+pub fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
     crate::patch::prepare(project, profile == "release")?;
-    let before = packaged(folder);
+    let before = packaged(project, folder);
     let compiled = succeeds(
         Command::new("sh")
             .arg(folder.join("build-rust.sh"))
             .env("PLATFORM_NAME", platform)
             .env("RUST_PROFILE", profile)
+            .env("ARCHS", if project.is_mac && profile == "release" { "x86_64 arm64" } else { "arm64" })
             .env("SRCROOT", folder)
             .env("UXIDE_ADDS_PACKAGES", "YES")
             .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
             .envs(project.build_env()),
     );
-    if compiled && packaged(folder) != before {
+    if compiled && packaged(project, folder) != before {
         generate(project)?;
     }
     Ok(compiled)
 }
 
 /// Builds the app with Xcode. Returns whether it worked.
-fn xcodebuild(
+pub fn xcodebuild(
     project: &Project,
     folder: &Path,
     configuration: &str,
@@ -336,7 +419,7 @@ fn xcodebuild(
 }
 
 /// Runs Xcode without the complaints that it has about every project of this kind.
-fn without_noise(command: &mut Command) -> bool {
+pub fn without_noise(command: &mut Command) -> bool {
     let Ok(mut xcode) = command.stderr(Stdio::piped()).spawn() else {
         println!("could not run xcodebuild");
         return false;
@@ -494,11 +577,12 @@ pub fn run_hot(device: Option<&str>) -> Result<(), String> {
 
 /// Builds the app's code as a dynamic library and makes it the current one.
 /// Returns whether it worked.
-fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &mut usize) -> bool {
+pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &mut usize) -> bool {
+    let target = if project.is_mac { MAC_TARGET } else { SIMULATOR_TARGET };
     let result = (|| -> Result<(), String> {
         let hot = project.target_dir.join("uxide").join("hot-build");
         let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
-        let std_libraries = Path::new(sysroot.trim()).join(format!("lib/rustlib/{SIMULATOR_TARGET}/lib"));
+        let std_libraries = Path::new(sysroot.trim()).join(format!("lib/rustlib/{target}/lib"));
         // Link the standard library and the framework dynamically, so that
         // every version of the app shares the one copy that is already loaded.
         let flags = format!("-C prefer-dynamic -C link-arg=-Wl,-rpath,{}", std_libraries.display());
@@ -508,7 +592,7 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
                 .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib"])
                 // The first time everything is compiled once more, which takes a while.
                 .args((*generation > 0).then_some("--quiet"))
-                .args(["--target", SIMULATOR_TARGET])
+                .args(["--target", target])
                 .env("CARGO_TARGET_DIR", &hot)
                 .env("RUSTFLAGS", flags)
                 .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
@@ -522,7 +606,7 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
         // version gets its own.
         *generation += 1;
         let library = reload.join(format!("app-{generation}.dylib"));
-        let source = hot.join(SIMULATOR_TARGET).join("debug").join(format!("lib{}.dylib", project.lib));
+        let source = hot.join(target).join("debug").join(format!("lib{}.dylib", project.lib));
         std::fs::copy(&source, &library).map_err(|error| format!("could not copy {}: {error}", source.display()))?;
         output(Command::new("install_name_tool").arg("-id").arg(&library).arg(&library))?;
         output(Command::new("codesign").args(["--force", "--sign", "-"]).arg(&library))?;
@@ -542,18 +626,18 @@ fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &m
 }
 
 /// Builds the archive, which holds the app and its symbols.
-fn archive(project: &Project) -> PathBuf {
-    project.generated("ios-build").join("App.xcarchive")
+pub fn archive(project: &Project) -> PathBuf {
+    builds(project).join("App.xcarchive")
 }
 
 /// The app as one file, for the App Store.
 pub fn package(project: &Project) -> PathBuf {
-    project.generated("ios-build").join("export")
+    builds(project).join("export")
 }
 
 /// The options that let Xcode sign with a key of App Store Connect instead of
 /// an account that is signed in, as a CI needs it.
-fn api_key() -> Result<Vec<String>, String> {
+pub fn api_key() -> Result<Vec<String>, String> {
     let read = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     match (read("UXIDE_APPLE_KEY"), read("UXIDE_APPLE_KEY_ID"), read("UXIDE_APPLE_ISSUER")) {
         (None, None, None) => Ok(Vec::new()),
@@ -578,11 +662,14 @@ fn api_key() -> Result<Vec<String>, String> {
 }
 
 /// Keeps the names and lines of the code for `uxide symbolicate`.
-fn keep_symbols(project: &Project, from: &Path) -> Result<(), String> {
+pub fn keep_symbols(project: &Project, from: &Path) -> Result<(), String> {
     let app = &project.config.app;
-    let source = from.join("App.app.dSYM/Contents/Resources/DWARF/App");
+    let source = from.join(format!("{}.dSYM/Contents/Resources/DWARF/App", bundle(project)));
     if let Ok(contents) = std::fs::read(source) {
-        write_if_changed(&project.symbols(&app.version, app.build.into()).join("ios/App"), &contents)?;
+        write_if_changed(
+            &project.symbols(&app.version, app.build.into()).join(platform(project).name()).join("App"),
+            &contents,
+        )?;
     }
     Ok(())
 }
@@ -591,39 +678,63 @@ fn keep_symbols(project: &Project, from: &Path) -> Result<(), String> {
 /// signed file for the App Store.
 pub fn build(as_archive: bool) -> Result<(), String> {
     let project = Project::find()?;
-    let team = project.config.ios.team.as_deref();
-    let key = api_key()?;
-    if as_archive && team.is_none() {
+    let has_team = project.config.ios.team.is_some();
+    if as_archive && !has_team {
         return Err("the App Store takes only signed apps: set `team` under [ios] in uxide.toml, \
                     see https://k18k.github.io/uxide/guide/ship.html#ios"
             .to_string());
     }
     ensure_target(DEVICE_TARGET)?;
-    let folder = generate(&project)?;
     println!("Building for a device (release)…");
-    if !compile(&project, &folder, "iphoneos", "release")? {
+    let app = optimized(&project, as_archive)?;
+    if as_archive {
+        export(&project, "app-store-connect", "export")?;
+        println!("Built and signed for the App Store: {}", package(&project).display());
+        println!("`uxide submit ios` uploads it.");
+        return Ok(());
+    }
+    println!("Built {}", app.display());
+    if !has_team {
+        println!("It is not signed: set `ios.team` in uxide.toml to sign it.");
+    }
+    println!("For the App Store: `uxide build ios --archive`.");
+    Ok(())
+}
+
+/// Makes the optimized app, for a phone or for the Mac, and says what is missing in it. Returns
+/// where it is.
+pub fn optimized(project: &Project, as_archive: bool) -> Result<PathBuf, String> {
+    let is_mac = project.is_mac;
+    let key = api_key()?;
+    let folder = generate(project)?;
+    if !compile(project, &folder, if is_mac { "macosx" } else { "iphoneos" }, "release")? {
         return Err("the build failed".to_string());
     }
-    let used: Vec<_> = modules::all().ios.iter().filter(|source| is_used(source, &folder)).collect();
+    let all = modules::all().swift(is_mac);
+    let used: Vec<_> = all.iter().filter(|source| is_used(source, &folder)).collect();
     let privacy = &project.config.ios.privacy;
     write_if_changed(&folder.join(PRIVACY), privacy.manifest(&reasons(&used)).as_bytes())?;
-    // Without a team the app cannot be signed; it still builds, for checking.
     let mut extra: Vec<&str> = Vec::new();
-    if team.is_none() {
+    if is_mac {
+        extra.push("ONLY_ACTIVE_ARCH=NO");
+    } else if project.config.ios.team.is_none() {
+        // Without a team the app cannot be signed; it still builds, for checking.
         extra.push("CODE_SIGNING_ALLOWED=NO");
     }
-    let archive = archive(&project).display().to_string();
+    let archive = archive(project).display().to_string();
     if as_archive {
         extra.extend(["-archivePath", &archive, "-allowProvisioningUpdates"]);
         extra.extend(key.iter().map(String::as_str));
     }
     let action = if as_archive { "archive" } else { "build" };
-    if !xcodebuild(&project, &folder, "Release", "generic/platform=iOS", action, &extra) {
+    let destination = if is_mac { MAC } else { "generic/platform=iOS" };
+    if !xcodebuild(project, &folder, "Release", destination, action, &extra) {
         return Err("the build failed".to_string());
     }
-    let products = derived(&project).join("Build/Products/Release-iphoneos");
-    crate::patch::released(&project, Platform::Ios, used.iter().map(|(name, _)| name.clone()).collect())?;
-    if let Some(names) = modules::left_out(&modules::all().ios, &used) {
+    if !is_mac {
+        crate::patch::released(project, Platform::Ios, used.iter().map(|(name, _)| name.clone()).collect())?;
+    }
+    if let Some(names) = modules::left_out(all, &used) {
         println!("Not used by the app, so not in it: {names}");
     }
     let has = |file: &str| used.iter().any(|(name, _)| *name == file);
@@ -632,9 +743,11 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     for text in missing {
         println!("The app asks the user for something: say why with {text} under [ios.info] in uxide.toml.");
     }
-    let built =
-        if as_archive { Path::new(&archive).join("Products/Applications/App.app") } else { products.join("App.app") };
-    let code = std::fs::read(built.join("App")).unwrap_or_default();
+    let products =
+        derived(project).join("Build/Products").join(if is_mac { "Release-maccatalyst" } else { "Release-iphoneos" });
+    let place = if as_archive { Path::new(&archive).join("Products/Applications") } else { products.clone() };
+    let built = place.join(bundle(project));
+    let code = std::fs::read(built.join(if is_mac { "Contents/MacOS/App" } else { "App" })).unwrap_or_default();
     for (api, name) in privacy.missing(&reasons(&used), &code) {
         println!(
             "The app uses {} ({api}). The App Store wants the reason: say it with {api} under [ios.privacy.reasons] \
@@ -642,35 +755,24 @@ pub fn build(as_archive: bool) -> Result<(), String> {
             name.trim_start_matches("_OBJC_CLASS_$_").trim_start_matches('_')
         );
     }
-    if as_archive {
-        keep_symbols(&project, &Path::new(&archive).join("dSYMs"))?;
-        export(&project, "export")?;
-        println!("Built and signed for the App Store: {}", package(&project).display());
-        println!("`uxide submit ios` uploads it.");
-        return Ok(());
-    }
-    keep_symbols(&project, &products)?;
-    println!("Built {}", products.join("App.app").display());
-    if team.is_none() {
-        println!("It is not signed: set `ios.team` in uxide.toml to sign it.");
-    }
-    println!("For the App Store: `uxide build ios --archive`.");
-    Ok(())
+    let symbols = if as_archive { Path::new(&archive).join("dSYMs") } else { products };
+    keep_symbols(project, &symbols)?;
+    Ok(built)
 }
 
 /// Makes the file for the App Store out of the archive, or uploads it.
-fn export(project: &Project, destination: &str) -> Result<(), String> {
+pub fn export(project: &Project, method: &str, destination: &str) -> Result<(), String> {
     let team = project.config.ios.team.as_deref().unwrap_or_default();
     let options = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\n\
-         <key>method</key><string>app-store-connect</string>\n\
+         <key>method</key><string>{method}</string>\n\
          <key>destination</key><string>{destination}</string>\n\
          <key>teamID</key><string>{}</string>\n\
          <key>signingStyle</key><string>automatic</string>\n\
          <key>manageAppVersionAndBuildNumber</key><false/>\n</dict></plist>\n",
         xml(team)
     );
-    let file = project.generated("ios-build").join("export.plist");
+    let file = builds(project).join("export.plist");
     write_if_changed(&file, options.as_bytes())?;
     let mut command = Command::new("xcodebuild");
     command
@@ -694,19 +796,20 @@ pub fn submit(project: &Project) -> Result<(), String> {
     };
     let app = &project.config.app;
     let (Ok(version), Ok(build)) = (read("CFBundleShortVersionString"), read("CFBundleVersion")) else {
-        return Err("there is no archive yet: run `uxide build ios --archive` first".to_string());
+        return Err(format!("there is no archive yet: run `uxide build {} --archive` first", platform(project).name()));
     };
     if (version.trim(), build.trim()) != (app.version.as_str(), app.build.to_string().as_str()) {
         return Err(format!(
-            "the archive is version {} ({}), but uxide.toml says {} ({}): run `uxide build ios --archive` again",
+            "the archive is version {} ({}), but uxide.toml says {} ({}): run `uxide build {} --archive` again",
             version.trim(),
             build.trim(),
             app.version,
-            app.build
+            app.build,
+            platform(project).name()
         ));
     }
     println!("Uploading version {} ({}) to App Store Connect…", app.version, app.build);
-    export(project, "upload")?;
+    export(project, "app-store-connect", "upload")?;
     println!("Uploaded. Apple looks at it for some minutes, then it is in TestFlight.");
     Ok(())
 }
@@ -714,12 +817,15 @@ pub fn submit(project: &Project) -> Result<(), String> {
 /// `uxide open ios`: the generated project in Xcode, for signing, archiving
 /// and anything the configuration does not cover.
 pub fn open() -> Result<(), String> {
-    let project = Project::find()?;
     ensure_target(SIMULATOR_TARGET)?;
-    let folder = generate(&project)?;
+    open_project(&Project::find()?)
+}
+
+pub fn open_project(project: &Project) -> Result<(), String> {
+    let folder = generate(project)?;
     // That shows which Swift packages belong into the project. With a mistake in
     // the code it opens as well, and Xcode shows it too.
-    compile(&project, &folder, "iphonesimulator", "debug")?;
+    compile(project, &folder, if project.is_mac { "macosx" } else { "iphonesimulator" }, "debug")?;
     println!("Opening {}", folder.display());
     println!("This project is regenerated from uxide.toml: keep lasting changes there.");
     output(Command::new("open").arg(folder.join("App.xcodeproj"))).map(|_| ())

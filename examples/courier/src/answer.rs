@@ -15,7 +15,12 @@ pub fn AnswerView(desk: Desk) -> impl IntoView {
         View {
             grow: 1,
             match desk.outcome.get() {
-                Outcome::Nothing => { Message { text: "Send the request with Ctrl+Enter, and the answer is here." } }
+                Outcome::Nothing => {
+                    Message {
+                        text:
+                            format!("Send the request with {}, and the answer is here.", shortcut_label("Ctrl+Enter")),
+                    }
+                }
                 Outcome::Waiting => {
                     View {
                         grow: 1,

@@ -1009,13 +1009,13 @@ pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
 /// What the app should know of its `uxide.toml`: the `languages`, a call that
 /// hands over the rest, and code that builds the app again when that file
 /// changes.
-fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
+fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
     else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new());
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
     };
     let Ok(source) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new());
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
     };
     let path = path.to_string_lossy();
     let config = Config::read(&source, config::variant());
@@ -1025,12 +1025,18 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
     let build = value("build", "1").parse::<u32>().unwrap_or(1);
     let id_of = |platform: &str| of(platform, "id").unwrap_or_else(|| id.clone());
     let (ios_id, android_id) = (id_of("ios"), id_of("android"));
+    // As in the command: the app for the Mac is the one for the iPhone, until it says something else.
+    let mac_id = of("mac", "id").unwrap_or_else(|| ios_id.clone());
+    let smallest = |key: &str, usual: i32| of("desktop", key).and_then(|size| size.parse().ok()).unwrap_or(usual);
+    let (min_width, min_height) = (smallest("min_width", 360), smallest("min_height", 300));
     let variant = config::variant().unwrap_or_default();
     let tracked = config::tracked();
     (
         languages_in(&source),
         quote! {
-            let id = if cfg!(target_os = "ios") {
+            let id = if cfg!(target_abi = "macabi") {
+                #mac_id
+            } else if cfg!(target_os = "ios") {
                 #ios_id
             } else if cfg!(target_os = "android") {
                 #android_id
@@ -1043,6 +1049,7 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2) {
             const _: &[u8] = ::core::include_bytes!(#path);
             #tracked
         ),
+        quote!(#min_width, #min_height),
     )
 }
 
@@ -1088,7 +1095,7 @@ pub fn app_value(input: TokenStream) -> TokenStream {
     let name = parse_macro_input!(input as LitStr);
     let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default();
     let source = std::fs::read_to_string(std::path::Path::new(&folder).join("uxide.toml")).unwrap_or_default();
-    let (_, _, tracked) = app_config();
+    let (_, _, tracked, _) = app_config();
     match config::expand(&name, &Config::read(&source, config::variant())) {
         Ok(value) => quote!({ #tracked #value }).into(),
         Err(error) => error.into_compile_error().into(),
@@ -1121,7 +1128,7 @@ pub fn app_value(input: TokenStream) -> TokenStream {
 pub fn t(input: TokenStream) -> TokenStream {
     let call = parse_macro_input!(input as texts::Call);
     let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let (languages, _, tracked) = app_config();
+    let (languages, _, tracked, _) = app_config();
     match texts::expand(&call, std::path::Path::new(&folder), &languages) {
         Ok(text) => quote!({ #tracked #text }).into(),
         Err(error) => error.into_compile_error().into(),
@@ -1158,7 +1165,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         );
         return syn::Error::new(name.span(), message).into_compile_error().into();
     }
-    let (languages, about, tracked) = app_config();
+    let (languages, about, tracked, smallest) = app_config();
     let testing = testing();
     let tested = tested();
     let (carry, describe) = patches::in_main();
@@ -1198,7 +1205,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         // Whether this is a desktop app only `uxide` knows, not the crate of the app.
-        ::uxide::__desktop_main!(__uxide_main);
+        ::uxide::__desktop_main!(__uxide_main, #smallest);
 
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]

@@ -33,9 +33,9 @@ assert_eq!(app.texts(), ["Message 2", "Deleted"]);
 
 ## Shortcuts
 
-`shortcut(keys, name, run)`: the keys are a letter, a sign or a name such as `Enter`, `Escape`, `Up`, `Space` or `PageDown`, with `Ctrl+`, `Shift+` and `Alt+` before it. `Ctrl` is ⌘ on devices from Apple, also in a browser there.
+`shortcut(keys, name, run)`: the keys are a letter, a sign or a name such as `Enter`, `Escape`, `Up`, `Space` or `PageDown`, with `Ctrl+`, `Shift+` and `Alt+` before it. `Ctrl` is ⌘ on devices from Apple, also in a browser there. `shortcut_label("Ctrl+S")` gives it as the user knows it, `⌘S` or `Ctrl+S`, for a hint in the app. Since the next version.
 
-An iPad lists the names while ⌘ is held, and Android for Meta and `/`. In a browser say in the app itself which shortcuts there are.
+An iPad lists the names while ⌘ is held, and Android for Meta and `/`. On a Mac those with `Ctrl` or `Alt` stand in the File menu. In a browser say in the app itself which shortcuts there are.
 
 With `Ctrl` or `Alt`, and for `Escape`, a shortcut works also while the user writes in a field. A single letter does not: there it is a letter.
 

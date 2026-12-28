@@ -180,7 +180,7 @@ macro_rules! permissions {
         }
 
         $(
-            #[native_module(ios = $swift, android = "dev.uxide.Access", web = "UxideAccess", gtk = gtk)]
+            #[native_module(ios = $swift, android = "dev.uxide.Access", web = "UxideAccess", gtk = gtk, mac)]
             trait $module {
                 /// Tells what the user has answered, after asking them if `ask`.
                 fn access(ask: bool, name: String, permissions: Vec<String>) -> String;

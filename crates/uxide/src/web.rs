@@ -1247,6 +1247,13 @@ pub fn listen(target: &EventTarget, event: &str, mut handler: impl FnMut(Event) 
     });
 }
 
+/// Whether the keyboard has ⌘; asked like in `modules/keys/web/`.
+pub(crate) fn is_apple() -> bool {
+    let navigator = web_sys::window().map(|window| property(&window, "navigator"));
+    let platform = navigator.and_then(|navigator| property(&navigator, "platform").as_string()).unwrap_or_default();
+    ["Mac", "iPhone", "iPad"].iter().any(|name| platform.contains(name))
+}
+
 /// Reads `object.name`.
 fn property(object: &JsValue, name: &str) -> JsValue {
     js_sys::Reflect::get(object, &JsValue::from_str(name)).unwrap_or(JsValue::UNDEFINED)

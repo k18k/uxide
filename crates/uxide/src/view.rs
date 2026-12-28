@@ -1568,8 +1568,7 @@ impl Text {
     }
 
     /// The text in parts, each with a look of its own. With a closure it can follow
-    /// signals. Only desktop apps for Linux show the looks so far; elsewhere it is one
-    /// text.
+    /// signals. iOS, macOS and Linux show the looks so far; elsewhere it is one text.
     ///
     /// ```
     /// use uxide::prelude::*;
@@ -1826,7 +1825,7 @@ impl TextInput {
         self
     }
 
-    /// The name of a font, such as `"monospace"` for code. Only in desktop apps for Linux
+    /// The name of a font, such as `"monospace"` for code. Only on iOS, macOS and Linux
     /// so far.
     pub fn font(mut self, family: impl Into<String>) -> Self {
         self.font = Some(family.into());

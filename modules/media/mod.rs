@@ -36,7 +36,7 @@ use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, fr
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxidePlayers", android = "dev.uxide.Players", web = "UxidePlayers", gtk = gtk)]
+#[native_module(ios = "UxidePlayers", android = "dev.uxide.Players", web = "UxidePlayers", gtk = gtk, mac)]
 trait Players {
     /// Loads a film or a sound, and reports `{"state", "position", "duration"}`
     /// or `{"error"}` until it is cancelled, which also stops it.
@@ -46,7 +46,7 @@ trait Players {
     fn sound(url: String);
 }
 
-#[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying", gtk = gtk::remote)]
+#[native_module(ios = "UxideNowPlaying", android = "dev.uxide.NowPlaying", web = "UxideNowPlaying", gtk = gtk::remote, mac)]
 trait NowPlaying {
     fn show(id: u64, title: String, artist: String);
     /// Shows the button `next` or `previous`, and reports each press.

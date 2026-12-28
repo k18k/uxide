@@ -25,7 +25,7 @@ use crate::tasks::{Reply, reply};
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", gtk = gtk)]
+#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", gtk = gtk, mac)]
 trait SignIn {
     /// Adds a state and a challenge to `url`, opens it, and answers with the
     /// address that the page went to in the end, or with `null` if the user closed
@@ -357,7 +357,7 @@ impl<'de> Deserialize<'de> for AppleUser {
 ///
 /// It needs `"com.apple.developer.applesignin" = ["Default"]` under
 /// `[ios.entitlements]` in `uxide.toml`, and a `team`.
-#[native_module(ios = "UxideAppleSignIn")]
+#[native_module(ios = "UxideAppleSignIn", mac)]
 pub trait AppleSignIn {
     /// `nonce` is a text that your server made up for this one time. It comes back
     /// inside of the token.

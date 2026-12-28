@@ -14,7 +14,12 @@ final class UxideDates: NSObject {
         text.dateFormat = format
         let picker = UIDatePicker()
         picker.datePickerMode = mode
+        #if targetEnvironment(macCatalyst)
+        // UIKit has no wheels on a Mac and ends an app that wants them.
+        picker.preferredDatePickerStyle = mode == .time ? .compact : .inline
+        #else
         picker.preferredDatePickerStyle = mode == .time ? .wheels : .inline
+        #endif
         picker.date = text.date(from: call.string("start")) ?? Date()
         picker.translatesAutoresizingMaskIntoConstraints = false
 

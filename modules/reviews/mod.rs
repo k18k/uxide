@@ -2,7 +2,7 @@
 
 use uxide_macros::native_module;
 
-#[native_module(ios = "UxideReviews")]
+#[native_module(ios = "UxideReviews", mac)]
 trait Reviews {
     fn ask();
 }

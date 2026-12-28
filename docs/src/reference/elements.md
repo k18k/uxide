@@ -121,7 +121,7 @@ A button that is only an icon, for a toolbar or a row. Since the next version.
 | Property | Value | Reactive |
 |---|---|---|
 | `icon` | `icons::PLUS`, or path data of an SVG for a grid of 24×24 | |
-| `label` | What it does: a screen reader says it, and on Linux the pointer shows it. The compiler warns without one. | yes |
+| `label` | What it does: a screen reader says it, and on macOS and Linux the pointer shows it. The compiler warns without one. | yes |
 | `on_click` | Handler | |
 | `disabled` | `bool` | yes |
 | `size`, `color` | Those of the icon; 18 points and the color of less important text unless set | `color` |

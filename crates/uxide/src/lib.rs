@@ -53,7 +53,10 @@ compile_error!(
     uxide_desktop,
     not(any(target_os = "linux", target_os = "ios", target_os = "android", target_family = "wasm"))
 ))]
-compile_error!("Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138");
+compile_error!(
+    "`--cfg uxide_desktop` is for Linux only: `uxide run mac` builds an app for macOS without it, and Windows \
+     comes later, see https://github.com/k18k/uxide/issues/138"
+);
 
 mod alarm;
 #[cfg(target_os = "android")]
@@ -124,9 +127,10 @@ mod window;
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
-    ($main:ident) => {
+    ($main:ident, $min_width:literal, $min_height:literal) => {
         #[unsafe(no_mangle)]
         extern "Rust" fn __uxide_desktop() -> ::std::process::ExitCode {
+            ::uxide::desktop::set_smallest($min_width, $min_height);
             ::uxide::desktop::run($main)
         }
     };
@@ -136,7 +140,7 @@ macro_rules! __desktop_main {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
-    ($main:ident) => {};
+    ($main:ident, $min_width:literal, $min_height:literal) => {};
 }
 
 /// The backend of the system that a desktop app is built for.
@@ -245,7 +249,7 @@ pub use icon::{Segment, icons, parse_path};
 pub use icon_button::{Handler, IconButton};
 pub use inspect::open_inspector;
 pub use jobs::{Job, background_job};
-pub use keys::{Key, on_key, shortcut};
+pub use keys::{Key, on_key, shortcut, shortcut_label};
 #[doc(hidden)]
 pub use language::chosen_language;
 pub use language::{Count, Plural, Words, language, right_to_left, set_languages, set_words};
@@ -336,9 +340,9 @@ pub mod prelude {
         pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async,
         query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
         right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
-        stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
-        use_context, ux, web_page, wide, window_size, window_title,
+        share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn,
+        storage, stored, stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
+        update_required, use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 

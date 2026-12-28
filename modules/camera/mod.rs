@@ -9,7 +9,7 @@ use crate::files::{PickedFile, receive};
 pub(crate) mod gtk;
 
 // Tests know this, the photos and the files as "Files".
-#[native_module(ios = "UxideCamera", android = "dev.uxide.Camera", web = "UxideCamera", gtk = gtk)]
+#[native_module(ios = "UxideCamera", android = "dev.uxide.Camera", web = "UxideCamera", gtk = gtk, mac)]
 trait Files {
     fn take_photo() -> Option<Value>;
 }

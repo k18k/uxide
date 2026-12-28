@@ -18,7 +18,7 @@ mod gtk;
 /// [`register`](Self::register).
 ///
 /// The permission Android needs for it is added by itself.
-#[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications", gtk = gtk)]
+#[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications", gtk = gtk, mac)]
 pub trait Notifications {
     /// Asks the user, unless they have answered before. Returns whether the
     /// app may show notifications.
@@ -33,7 +33,7 @@ pub trait Notifications {
 
 /// The native half of [`Notifications::register`] and what belongs to it, under
 /// the name that tests and messages show.
-#[native_module(ios = "UxidePush", android = "dev.uxide.Push", web = "UxidePush")]
+#[native_module(ios = "UxidePush", android = "dev.uxide.Push", web = "UxidePush", mac)]
 pub trait Push {
     #[inline]
     fn register() -> Result<PushToken, String>;
