@@ -174,6 +174,9 @@ pub struct Mac {
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Desktop {
+    /// How large the window is at the first start, in points.
+    pub width: u32,
+    pub height: u32,
     /// How small people can make the window, in points.
     pub min_width: u32,
     pub min_height: u32,
@@ -181,7 +184,7 @@ pub struct Desktop {
 
 impl Default for Desktop {
     fn default() -> Self {
-        Desktop { min_width: 360, min_height: 300 }
+        Desktop { width: 1000, height: 720, min_width: 360, min_height: 300 }
     }
 }
 

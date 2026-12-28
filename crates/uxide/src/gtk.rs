@@ -75,7 +75,8 @@ pub(crate) type BuiltRoot = gtk4::Widget;
 
 thread_local! {
     static WINDOW: RefCell<Option<gtk4::ApplicationWindow>> = const { RefCell::new(None) };
-    static SMALLEST: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
+    /// The size of the window at the first start, and the smallest one.
+    static SIZES: Cell<((i32, i32), (i32, i32))> = const { Cell::new(((1000, 720), (0, 0))) };
     /// The signals and effects of the app.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// What went wrong before there was a window to say it in.
@@ -103,9 +104,9 @@ pub(crate) fn widget_of(element: crate::ElementRef) -> Option<gtk4::Widget> {
 // Start and end
 // ---------------------------------------------------------------------------
 
-/// How small people can make the window: `[desktop]` in `uxide.toml`.
-pub fn set_smallest(width: i32, height: i32) {
-    SMALLEST.set((width, height));
+/// How large the window is at first, and how small people can make it: `[desktop]` in `uxide.toml`.
+pub fn set_sizes(width: i32, height: i32, min_width: i32, min_height: i32) {
+    SIZES.set(((width.max(min_width), height.max(min_height)), (min_width, min_height)));
 }
 
 /// Runs the app until its window is closed. `app_main` is what `#[uxide::main]` makes of the
@@ -211,7 +212,8 @@ fn open(application: &gtk4::Application) {
         window.present();
         return follow_links();
     }
-    let size: (i32, i32, bool) = crate::storage::get_json(WINDOW_KEY).unwrap_or((WIDTH, HEIGHT, false));
+    let ((width, height), smallest) = SIZES.get();
+    let size: (i32, i32, bool) = crate::storage::get_json(WINDOW_KEY).unwrap_or((width, height, false));
     let window = gtk4::ApplicationWindow::builder()
         .application(application)
         .title(crate::app_info().name)
@@ -237,8 +239,7 @@ fn open(application: &gtk4::Application) {
     // Always as large as the inside of the window, whatever is in it.
     let inside = boxes::BoxView::new(boxes::Arrangement::Flow(crate::layout::Flow::column()));
     let root = gtk4::Overlay::builder().child(&inside).build();
-    let (width, height) = SMALLEST.get();
-    root.set_size_request(width, height);
+    root.set_size_request(smallest.0, smallest.1);
     window.set_child(Some(&root));
     WINDOW.set(Some(window.clone()));
     set_window_size(size.0.into(), size.1.into());
@@ -296,11 +297,8 @@ pub(crate) fn all_elements() -> Vec<(u64, gtk4::Widget)> {
     ELEMENTS.with_borrow(|all| all.iter().filter_map(|(id, widget)| Some((*id, widget.upgrade()?))).collect())
 }
 
-/// The size of a new window.
 /// Where the size of the window is kept until the next start.
 const WINDOW_KEY: &str = "uxide.window";
-const WIDTH: i32 = 1000;
-const HEIGHT: i32 = 720;
 
 /// Keeps `window_size()` and `app_state()` up to date.
 fn follow_window(window: &gtk4::ApplicationWindow, inside: &boxes::BoxView) {

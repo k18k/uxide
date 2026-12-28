@@ -2,6 +2,13 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New:
+
+- `width` and `height` under `[desktop]`: how large the window of a desktop app is at the first start.
+- The examples run on computers too, and `folio` on phones.
+
 ## 0.5.0 (2026-12-28)
 
 New:

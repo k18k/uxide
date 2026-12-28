@@ -50,7 +50,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
-      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --target ${{ matrix.target }} --locked -- -D warnings
+      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping ${{ matrix.target != 'wasm32-unknown-unknown' && '-p folio' || '' }} --lib --target ${{ matrix.target }} --locked -- -D warnings
 
   # A desktop app. The job `test` has no GTK, which shows that a server and tests need none.
   linux-desktop:

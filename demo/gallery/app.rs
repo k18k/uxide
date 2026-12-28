@@ -151,13 +151,24 @@ fn Explore() -> impl IntoView {
                 Load::Loading => { Spinner {} }
                 Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
                 Load::Ready(page) => {
-                    for artwork in page.data.clone() {
-                        Card { artwork: artwork }
+                    // On a computer there is room for two beside each other.
+                    for line in lines(&page.data, if wide() { 2 } else { 1 }) {
+                        Row {
+                            gap: 18,
+                            for artwork in line {
+                                View { grow: 1, Card { artwork: artwork } }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/// Cuts a list into lines of this many.
+fn lines<T: Clone>(all: &[T], columns: usize) -> Vec<Vec<T>> {
+    all.chunks(columns).map(<[T]>::to_vec).collect()
 }
 
 #[component]

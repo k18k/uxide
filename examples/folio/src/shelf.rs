@@ -171,6 +171,13 @@ impl Shelf {
         });
     }
 
+    /// Saves at once what waits for the end of the typing.
+    pub fn save_changes(self) {
+        if untrack(|| self.is_changed()) {
+            self.save(|| {});
+        }
+    }
+
     /// Ends a conflict: with the text of the other program, or with the one that is here.
     pub fn decide(self, takes_other: bool) {
         let Some(other) = self.conflict.get_untracked() else { return };

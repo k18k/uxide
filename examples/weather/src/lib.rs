@@ -45,6 +45,8 @@ fn App() -> impl IntoView {
     effect(move || set_theme_mode(if dark.get() { Mode::Dark } else { Mode::System }));
     // Cached for ten minutes: reloading the app does not ask the server again.
     let weather = query_options::<Vec<Place>>("weather", QueryOptions::new().stale_time(600_000), forecast);
+    // On a computer there is room for more than one beside each other.
+    let columns = memo(|| if wide() { 3 } else { 1 });
 
     ux! {
         Stack {
@@ -66,14 +68,24 @@ fn App() -> impl IntoView {
                     Load::Loading => { Spinner {} }
                     Load::Failed(error) => { Text { color: Color::Danger, "{error}" } }
                     Load::Ready(places) => {
-                        for (city, place) in CITIES.into_iter().zip(places.clone()) {
-                            City { name: city.0, place: place }
+                        for line in lines(&CITIES.into_iter().zip(places.clone()).collect::<Vec<_>>(), columns.get()) {
+                            Row {
+                                gap: 12,
+                                for (city, place) in line {
+                                    View { grow: 1, City { name: city.0, place: place } }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/// Cuts a list into lines of this many.
+fn lines<T: Clone>(all: &[T], columns: usize) -> Vec<Vec<T>> {
+    all.chunks(columns).map(<[T]>::to_vec).collect()
 }
 
 // Any SVG icon works: paste its path.

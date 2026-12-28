@@ -232,10 +232,16 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     if is_mac {
         let desktop = config.desktop;
-        let mut smallest = toml::Table::new();
-        smallest.insert("width".into(), i64::from(desktop.min_width).into());
-        smallest.insert("height".into(), i64::from(desktop.min_height).into());
-        entries.insert("UxideSmallestWindow".to_string(), smallest.into());
+        let sizes = [
+            ("UxideFirstWindow", desktop.width, desktop.height),
+            ("UxideSmallestWindow", desktop.min_width, desktop.min_height),
+        ];
+        for (name, width, height) in sizes {
+            let mut size = toml::Table::new();
+            size.insert("width".into(), i64::from(width).into());
+            size.insert("height".into(), i64::from(height).into());
+            entries.insert(name.to_string(), size.into());
+        }
         // One window, which is the app.
         let mut scenes = toml::Table::new();
         scenes.insert("UIApplicationSupportsMultipleScenes".into(), false.into());

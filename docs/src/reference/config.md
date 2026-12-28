@@ -178,6 +178,8 @@ The window of an app for macOS or Linux. Since 0.5.
 
 | Key | Default | |
 |---|---|---|
+| `width` | `1000` | How large the window is at the first start, in points; afterwards as the user left it. Since the next version |
+| `height` | `720` | The same for its height. Since the next version |
 | `min_width` | `360` | How small people can make the window, in points |
 | `min_height` | `300` | The same for its height |
 

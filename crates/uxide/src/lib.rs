@@ -127,10 +127,10 @@ mod window;
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
-    ($main:ident, $min_width:literal, $min_height:literal) => {
+    ($main:ident, $($size:literal),*) => {
         #[unsafe(no_mangle)]
         extern "Rust" fn __uxide_desktop() -> ::std::process::ExitCode {
-            ::uxide::desktop::set_smallest($min_width, $min_height);
+            ::uxide::desktop::set_sizes($($size),*);
             ::uxide::desktop::run($main)
         }
     };
@@ -140,7 +140,7 @@ macro_rules! __desktop_main {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
-    ($main:ident, $min_width:literal, $min_height:literal) => {};
+    ($main:ident, $($size:literal),*) => {};
 }
 
 /// The backend of the system that a desktop app is built for.
