@@ -682,7 +682,10 @@ impl Service {
     }
 
     /// An answer to a request that cannot be read.
-    #[cfg(all(feature = "server", not(any(target_os = "ios", target_os = "android", target_family = "wasm"))))]
+    #[cfg(all(
+        feature = "server",
+        not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))
+    ))]
     pub(crate) fn refuse(&self, request: &Request, refusal: Refusal) -> Reply {
         let mut response = refusal.into();
         allow(&mut response, self.allowed(request).as_deref());

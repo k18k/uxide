@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New:
+
+- The beginning of desktop apps: a backend for Linux with GTK 4, so far with a window, `View`, `Text` and `Button`. The command cannot build for it yet, and only a build with `--cfg uxide_desktop` contains it. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
+
 ## 0.4.1 (2026-12-28)
 
 New:

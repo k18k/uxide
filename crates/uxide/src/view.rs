@@ -56,13 +56,23 @@ pub enum Node {
 }
 
 /// Tells the backend how to build an element of this kind; see `late.rs`.
-#[cfg(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
+#[cfg(any(
+    target_os = "ios",
+    target_os = "android",
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    all(uxide_desktop, target_os = "linux")
+))]
 fn learn<E: crate::late::Late>() {
     E::learn();
 }
 
 /// Tests know every element, and a package builds none by itself.
-#[cfg(not(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi")))))]
+#[cfg(not(any(
+    target_os = "ios",
+    target_os = "android",
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    all(uxide_desktop, target_os = "linux")
+)))]
 fn learn<E>() {}
 
 impl Node {

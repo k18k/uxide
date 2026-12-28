@@ -42,6 +42,19 @@
 // Lets the macros' `::uxide::...` paths resolve inside this crate too.
 extern crate self as uxide;
 
+// A server and a desktop app are two builds, also on one computer. Together they would put the
+// code of the server into the app.
+#[cfg(all(uxide_desktop, feature = "server"))]
+compile_error!(
+    "`--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. \
+     Build the two on their own: the app without the feature, the server without the switch."
+);
+#[cfg(all(
+    uxide_desktop,
+    not(any(target_os = "linux", target_os = "ios", target_os = "android", target_family = "wasm"))
+))]
+compile_error!("Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138");
+
 mod alarm;
 #[cfg(target_os = "android")]
 pub mod android;
@@ -61,10 +74,17 @@ mod icon;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
-#[cfg(any(target_os = "ios", target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
+#[cfg(any(
+    target_os = "ios",
+    target_os = "android",
+    all(target_arch = "wasm32", not(target_os = "wasi")),
+    all(uxide_desktop, target_os = "linux")
+))]
 mod late;
 #[cfg(any(target_os = "ios", test))]
 mod layout;
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+pub mod linux;
 pub mod module;
 #[cfg(test)]
 mod pages;
@@ -76,7 +96,10 @@ mod reactive;
 mod release;
 mod returns;
 pub mod router;
-#[cfg(all(feature = "server", not(any(target_os = "ios", target_os = "android", target_family = "wasm"))))]
+#[cfg(all(
+    feature = "server",
+    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))
+))]
 pub mod server;
 #[cfg(test)]
 mod server_tests;

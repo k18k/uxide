@@ -78,6 +78,9 @@ For the components of the page [Patches](../guide/patches.md).
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
 - `` an argument must be a plain name, like `reason: String` ``: An argument is a pattern.
 
+- ``` `--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds).
+- `Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138`: `--cfg uxide_desktop` is set in a build for Windows or macOS.
+
 ## The compiler: addresses
 
 For `#[derive(Route)]`; see [Addresses](../guide/navigation.md#addresses).
@@ -407,6 +410,7 @@ A text like these stands on the screen where the element should be.
 - ``there is no Kotlin class `…`. Its file belongs in the android folder.``: The name in `.kotlin(…)` has the package in it, as in the first line of the file.
 - ``Uxide: could not create `…`: …``: The class needs a constructor that takes a `Context`.
 - `` `…` is not a valid element name ``: For `.js(…)`: small letters and at least one `-`, like `my-chart`.
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``, `` `if`, `match` and `for` are not there yet in apps for Linux ``: This backend is at its beginning. A function such as `push` fails with the same words in a dialog, and a call of a module writes them to the terminal.
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

@@ -5,6 +5,8 @@ yanked = "deny"
 
 [licenses]
 allow = ["MIT", "Apache-2.0", "BSD-3-Clause", "Unicode-3.0", "Zlib"]
+# Only runs while `gtk4` is compiled for a desktop app, and is in no app.
+exceptions = [{ crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] }]
 # The examples are not published.
 private = { ignore = true }
 

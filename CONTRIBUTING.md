@@ -39,7 +39,7 @@ A new module from Uxide, such as one for a sensor, is a folder in [`modules/`](m
 scripts/check.sh
 ```
 
-It checks what CI checks: formatting, Clippy for every platform, tests and docs. The iOS part runs only on a Mac. CI also builds with Rust 1.88, packages the crates and creates a new app.
+It checks what CI checks: formatting, Clippy for every platform, tests and docs. The iOS part runs only on a Mac. The backend for Linux is checked where GTK 4 is installed (`apt install libgtk-4-dev xvfb`), and the script says when it leaves that out. CI also builds with Rust 1.88, packages the crates and creates a new app.
 
 - Add a test. The `headless` backend can click, type and answer requests without a device.
 - When users will notice the change, add a line to `CHANGELOG.md` and update the documentation in `docs/src/`, `ROADMAP.md` and, for a change to the API, `skills/uxide/SKILL.md`.
