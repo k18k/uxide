@@ -193,8 +193,15 @@ fn Conflict(shelf: Shelf) -> impl IntoView {
 #[component]
 fn Bar(name: String, shelf: Shelf, shows_preview: Signal<bool>) -> impl IntoView {
     let title = signal(name.clone());
-    let own = stored(name);
-    let rename = move || shelf.rename(own.get(), title.get_untracked());
+    let (own, asked) = (stored(name.clone()), signal(name));
+    // Enter asks for it, and then the field loses the focus and would ask again.
+    let rename = move || {
+        let wanted = title.get_untracked();
+        if asked.get_untracked() != wanted {
+            asked.set(wanted.clone());
+            shelf.rename(own.get(), wanted);
+        }
+    };
     let count = move || {
         let words = shelf.text.with(|text| markdown::words(text));
         if words == 1 { "1 word".to_string() } else { format!("{} words", format::number(words as u32)) }
@@ -315,6 +322,19 @@ mod tests {
         assert!(app.texts().contains(&"Another program has changed this note.".to_string()), "{:?}", app.texts());
         assert!(app.click("Take that one"));
         assert!(app.texts().contains(&"theirs".to_string()), "{:?}", app.texts());
+    }
+
+    #[test]
+    fn a_note_gets_its_new_name_once() {
+        let app = app();
+        app.tap("Milk");
+        app.type_text("Name of the note", "Bread");
+        app.submit("Name of the note");
+        assert!(app.reply_native("Folders.rename", ()));
+        assert_eq!(app.window_title().as_deref(), Some("Bread – Folio"));
+        let renames = app.native_calls().iter().filter(|call| call.starts_with("Folders.rename")).count();
+        assert_eq!(renames, 1);
+        assert!(!app.texts().contains(&"Milk".to_string()), "{:?}", app.texts());
     }
 
     #[test]

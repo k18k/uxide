@@ -105,7 +105,8 @@ impl Shelf {
         let all = Folders::files(folder.clone(), vec![END.to_string()]).into_future();
         self.expect(all, move |mut files| {
             files.sort_by(|one, other| other.changed.total_cmp(&one.changed));
-            let names: Vec<_> = files.iter().map(|file| file.name.trim_end_matches(END).to_string()).collect();
+            let names: Vec<_> =
+                files.iter().map(|file| file.name.strip_suffix(END).unwrap_or(&file.name).to_string()).collect();
             self.contents.update(|contents| contents.retain(|name, _| names.contains(name)));
             if self.notes.with_untracked(|notes| *notes != names) {
                 self.notes.set(names.clone());

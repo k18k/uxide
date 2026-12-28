@@ -76,6 +76,33 @@ jobs:
       # A whole app, with a list, a form and charts, must not grow unnoticed.
       - run: python3 bench/compare/size.py android
 
+  # The packages of a desktop app, installed and started in the systems they are for.
+  gtk-packages:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang lld pkg-config curl zstd
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: scripts/gtk-packages.sh
+
+  gtk-flatpak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak flatpak-builder xvfb xauth dbus clang lld pkg-config curl zstd
+      # Ubuntu does not let programs make the sandbox that Flatpak runs apps in.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: scripts/gtk-flatpak.sh
+
   # The workflow that `uxide ci github` writes for apps, as far as it goes
   # without accounts at the stores: the tests, and a signed bundle for Android.
   app-workflow:

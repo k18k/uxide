@@ -45,12 +45,17 @@ struct Now {
     link: gio::DBusConnection,
     interfaces: Vec<gio::RegistrationId>,
     name: Option<gio::OwnerId>,
+    /// Looks for news. It ends with this, or every new title would leave one behind.
+    timer: Option<glib::SourceId>,
     /// What it was told last.
     told: Vec<(&'static str, glib::Variant)>,
 }
 
 impl Drop for Now {
     fn drop(&mut self) {
+        if let Some(timer) = self.timer.take() {
+            timer.remove();
+        }
         for interface in self.interfaces.drain(..) {
             let _ = self.link.unregister_object(interface);
         }
@@ -73,12 +78,12 @@ pub(in super::super) fn show(id: u64, title: String, artist: String, reply: Repl
     });
     if !is_there {
         // A desktop without D-Bus has nowhere to show it, and the music plays all the same.
-        if let Some(now) = begin(id, title, artist) {
-            NOW.set(Some(now));
-            glib::timeout_add_local(std::time::Duration::from_millis(250), || {
+        if let Some(mut now) = begin(id, title, artist) {
+            now.timer = Some(glib::timeout_add_local(std::time::Duration::from_millis(250), || {
                 tell();
-                if NOW.with_borrow(Option::is_some) { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
-            });
+                glib::ControlFlow::Continue
+            }));
+            NOW.set(Some(now));
         }
     }
     tell();
@@ -131,7 +136,7 @@ fn begin(id: u64, title: String, artist: String) -> Option<Now> {
         |_, _| {},
         |_, _| {},
     );
-    Some(Now { id, title, artist, link, interfaces, name: Some(name), told: Vec::new() })
+    Some(Now { id, title, artist, link, interfaces, name: Some(name), timer: None, told: Vec::new() })
 }
 
 fn has(id: u64, name: &str) -> bool {
