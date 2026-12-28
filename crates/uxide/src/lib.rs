@@ -3378,6 +3378,25 @@ mod tests {
         assert_eq!(second.texts()[1], "Count: 0");
     }
 
+    // Clippy looks at this too: the closures that the macro writes are no mistake of the app.
+    #[test]
+    fn a_condition_and_a_match_can_be_a_call_of_a_closure() {
+        let count = signal(0);
+        let last = move || (count.get() > 0).then(|| count.get());
+        let label = move || if count.get() > 1 { "many" } else { "few" };
+        let app = Headless::mount(move || {
+            ux! {
+                View {
+                    if let Some(last) = last() { Text { "{last}" } }
+                    match label() { label => { Text { text: label } } }
+                }
+            }
+        });
+        assert_eq!(app.texts(), ["few"]);
+        count.set(2);
+        assert_eq!(app.texts(), ["2", "many"]);
+    }
+
     #[test]
     fn every_page_with_rust_is_tested_and_a_block_that_does_not_run_says_why() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));

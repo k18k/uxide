@@ -515,7 +515,7 @@ Write `uxide::` before these:
 | `uxide run <platform>…` | `--watch`, `--hot` (iOS, Android, Mac), `--device <name or serial>`, `--inspect`, `--env NAME=value`; for the web `--phone`, `--port <number>`, `--no-open` |
 | `uxide test <platform>…` | `--only <text>`, `--device <name or serial>` |
 | `uxide build ios` | `--archive` for the App Store |
-| `uxide build android` | `--bundle` for Google Play |
+| `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone |
 | `uxide build web` | |
 | `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
 | `uxide build mac` | `--archive` for the App Store |

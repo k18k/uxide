@@ -333,6 +333,9 @@ pub struct Android {
     pub manifest: String,
     /// The key that signs a release.
     pub signing: Option<Signing>,
+    /// Signs a release with the key for debug builds, to try it: `--test-key`.
+    #[serde(skip)]
+    pub test_key: bool,
     /// The `google-services.json` of a Firebase project, for messages of a server.
     pub google_services: Option<PathBuf>,
 }
@@ -415,6 +418,7 @@ impl Default for Android {
             internet: true,
             manifest: String::new(),
             signing: None,
+            test_key: false,
             google_services: None,
         }
     }
@@ -667,6 +671,8 @@ impl Project {
             copied.extend(files.into_iter().map(|file| folder.join(file).display().to_string()));
         }
         copied.extend(crate::util::copy_native(&self.dir, platform, to, extensions)?);
+        // The folder can have files of Uxide too, so only a list knows which ones have gone.
+        forget_gone(to, &self.generated(platform.name()).join("native-files.txt"), &copied)?;
         Ok(copied)
     }
 
@@ -1068,9 +1074,43 @@ impl Project {
     }
 }
 
+/// Deletes what an earlier build has copied to `folder` and this one has not. `list` keeps the names.
+fn forget_gone(folder: &Path, list: &Path, copied: &[String]) -> Result<(), String> {
+    let before = std::fs::read_to_string(list).unwrap_or_default();
+    for gone in before.lines().filter(|name| !copied.iter().any(|copied| copied == name)) {
+        crate::util::remove(&folder.join(gone))?;
+    }
+    crate::util::write_if_changed(list, copied.join("\n").as_bytes())
+}
+
+impl Signing {
+    /// The key for this build. The environment wins, so that a CI can use another one than
+    /// `uxide.toml` names.
+    pub fn choose(
+        own: Option<&Signing>,
+        keystore: Option<String>,
+        alias: Option<String>,
+    ) -> Result<Option<Signing>, String> {
+        let set = |value: Option<String>| value.filter(|value| !value.is_empty());
+        let (keystore, alias) = (set(keystore), set(alias));
+        if keystore.is_none() && alias.is_none() {
+            return Ok(own.cloned());
+        }
+        let keystore = keystore.map(PathBuf::from).or_else(|| own.map(|own| own.keystore.clone()));
+        let alias = alias.or_else(|| own.map(|own| own.alias.clone()));
+        match (keystore, alias) {
+            (Some(keystore), Some(alias)) => Ok(Some(Signing { keystore, alias })),
+            _ => {
+                Err("a key needs both UXIDE_KEYSTORE and UXIDE_KEY_ALIAS, or [android.signing] in uxide.toml"
+                    .to_string())
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Config, SwiftPackage, with_dependencies, with_packages};
+    use super::{Config, Signing, SwiftPackage, forget_gone, with_dependencies, with_packages};
 
     const SOURCE: &str = r##"
 [app]
@@ -1133,6 +1173,37 @@ id = "com.example.shop.beta"
         let own = ["com.example:moves:2.0.0".to_string()];
         let wanted = ["com.example:moves:1.0.0@aar".to_string(), "com.example:moves-core:1.0.0".to_string()];
         assert_eq!(with_dependencies(&own, &wanted), ["com.example:moves:2.0.0", "com.example:moves-core:1.0.0"]);
+    }
+
+    #[test]
+    fn the_environment_can_name_another_key() {
+        let own = Signing { keystore: "own.jks".into(), alias: "own".into() };
+        let choose = |own, keystore: Option<&str>, alias: Option<&str>| {
+            let chosen = Signing::choose(own, keystore.map(str::to_string), alias.map(str::to_string));
+            chosen.map(|key| key.map(|key| (key.keystore.display().to_string(), key.alias)))
+        };
+        let pair = |keystore: &str, alias: &str| Ok(Some((keystore.to_string(), alias.to_string())));
+        assert_eq!(choose(None, None, Some("")), Ok(None));
+        assert_eq!(choose(Some(&own), None, None), pair("own.jks", "own"));
+        assert_eq!(choose(Some(&own), Some("ci.jks"), None), pair("ci.jks", "own"));
+        assert_eq!(choose(None, Some("ci.jks"), Some("upload")), pair("ci.jks", "upload"));
+        assert!(choose(None, Some("ci.jks"), None).is_err());
+    }
+
+    #[test]
+    fn a_native_file_that_has_gone_leaves_the_generated_project() {
+        let base = std::env::temp_dir().join(format!("uxide-gone-{}", std::process::id()));
+        let (folder, list) = (base.join("java"), base.join("native-files.txt"));
+        std::fs::create_dir_all(folder.join("com")).unwrap();
+        for name in ["com/Old.kt", "com/Words.kt", "Bridge.kt"] {
+            std::fs::write(folder.join(name), "").unwrap();
+        }
+        forget_gone(&folder, &list, &["com/Old.kt".to_string(), "com/Words.kt".to_string()]).unwrap();
+        forget_gone(&folder, &list, &["com/Words.kt".to_string()]).unwrap();
+        // Uxide's own file is on no list.
+        let left = ["com/Old.kt", "com/Words.kt", "Bridge.kt"].map(|name| folder.join(name).exists());
+        assert_eq!(left, [false, true, true]);
+        std::fs::remove_dir_all(base).unwrap();
     }
 
     /// The names that serde offers when it meets one it does not know.

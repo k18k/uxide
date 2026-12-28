@@ -102,6 +102,8 @@ Usage: uxide <command>
         manifest for Flatpak; for the Mac an image to open.
         --archive   iOS and Mac: signed for the App Store
         --bundle    Android: signed for Google Play
+        --test-key  Android: signed with the debug key of this computer, to try
+                    it on a phone
         --arch <names>  gtk: x86_64, aarch64, armv7 or all, with commas between
                         them; this computer's without it
 
@@ -197,7 +199,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
     let (mut as_module, mut only_check, mut from_stdin, mut back) = (false, false, false, false);
     let mut port = 9000;
-    let mut architectures = None;
+    let (mut architectures, mut test_key) = (None, false);
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
         match argument.as_str() {
@@ -207,6 +209,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--phone" => phone = true,
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
+            "--test-key" => test_key = true,
             "--arch" => {
                 let names = rest.next().ok_or("`--arch` needs architectures: x86_64, aarch64, armv7 or all")?;
                 architectures = Some(gtk::Processor::read(names)?);
@@ -308,7 +311,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["build", "mac"] => mac::ship(for_store == Some("--archive")),
         ["open", "mac"] => mac::open(),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
-        ["build", "android"] => android::build(for_store == Some("--bundle")),
+        ["build", "android"] => android::build(for_store == Some("--bundle"), test_key),
         ["submit", platform] => submit::run(platform, track),
         ["patch", "keys"] => patch::make_keys(),
         ["patch", platforms @ ..] if !platforms.is_empty() => patch::run(platforms, back),

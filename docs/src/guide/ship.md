@@ -67,9 +67,34 @@ uxide submit android            # to the internal track; --track production
 |---|---|
 | `UXIDE_KEYSTORE_PASSWORD` | The password of the file |
 | `UXIDE_KEY_PASSWORD` | That of the key, if it is another one |
+| `UXIDE_KEYSTORE`, `UXIDE_KEY_ALIAS` | Another file and alias than `uxide.toml` names, for example in a CI. Since 0.5 |
 | `UXIDE_GOOGLE_ACCOUNT` | The path of the JSON file of a [service account](ci.md#keys-for-google-play), for `submit` |
 
 `uxide build android` alone makes an APK for three processor types, signed if there is a key. The first bundle of a new app has to be uploaded by hand in the Play Console.
+
+### Try a release build on a phone
+
+```bash
+uxide build android --test-key
+```
+
+makes `app-release-test.apk`: the optimized app, signed with the debug key of your computer. Copy it to the phone and open it there. No phone installs an APK without a signature. Since 0.5.
+
+It is not for publishing. Android takes an update only with the key that has signed the installed app, so a phone that has your app from the store refuses the test build. **Do not remove the app to get around this: its data goes with it.** Give the test build an `id` of its own, with a [variant](variants.md), and both are there beside each other:
+
+```toml
+[variant.try]
+id = "com.example.notes.try"
+name = "Notes (try)"
+```
+
+```bash
+uxide build android --test-key --variant try
+```
+
+**When your own key is lost**, nobody can make an update for the phones that have the app. If Google Play signs the app for you, which it does for every new one, it can take another upload key; an app that you give out yourself has to start again under a new `id`. So keep a copy of the file and its password in another place.
+
+### Pages of 16 KB
 
 Newer phones have memory pages of 16 KB instead of 4, and from February 2027 [Google Play refuses](https://developer.android.com/guide/practices/page-sizes) updates that do not work there. Uxide links your code for both, with every NDK it works with. A build also looks at the libraries that come with your Gradle dependencies and names those that are too old. Since 0.2.
 

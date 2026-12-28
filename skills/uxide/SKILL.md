@@ -5,7 +5,7 @@ description: Build iOS, Android, web, macOS and Linux apps in Rust with the Uxid
 
 # Building apps with Uxide
 
-Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is at version 0.3 and is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
+Uxide is a Rust framework with native views: UIKit on iOS, Android views on Android, the DOM on the web. It is not React, Leptos or Dioxus: when their API and this page differ, this page is right.
 
 ## The one thing to understand
 
