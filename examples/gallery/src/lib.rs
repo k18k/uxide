@@ -287,13 +287,13 @@ fn Details(artwork: Artwork) -> impl IntoView {
 
 /// Five stars, drawn by each platform's own code: Swift in `ios/`, Kotlin in
 /// `android/`, a custom element in `web/`.
-#[component(not(linux))]
+#[component(not(gtk))]
 fn Rating(value: Signal<f64>) -> impl IntoView {
     Native::new("Rating").swift("Rating").kotlin("com.example.gallery.Rating").js("gallery-rating").value(value)
 }
 
-/// The same with widgets of GTK, in `linux/gtk_rating.rs`.
-#[component(linux)]
+/// The same with widgets of GTK, in `gtk/gtk_rating.rs`.
+#[component(gtk)]
 fn GtkRating(value: Signal<f64>) -> impl IntoView;
 
 #[component]

@@ -2,6 +2,8 @@
 
 This page shows how the same app becomes a program for Linux, with the widgets of GTK 4. Since the next version. Windows and macOS [come later](https://github.com/k18k/uxide/issues/138).
 
+The target is called `gtk`, after its toolkit: in commands, in `uxide.toml` and in the lists of components and modules.
+
 The components stay as they are. Each element becomes a widget of the system, and a click calls your closure directly: there is no browser and no second process in it.
 
 ## Try it
@@ -17,8 +19,8 @@ sudo pacman -S gtk4 libsoup3                               # Arch
 Then, in the folder of your app:
 
 ```bash
-uxide run linux
-uxide run linux --watch   # builds and starts again after every saved change
+uxide run gtk
+uxide run gtk --watch   # builds and starts again after every saved change
 ```
 
 GTK 4.6 or later is enough, which Ubuntu has since 22.04.
@@ -27,7 +29,7 @@ To make `uxide check` compile for Linux too, and to build an app to ship, add it
 
 ```toml
 [app]
-platforms = ["ios", "android", "web", "linux"]
+platforms = ["ios", "android", "web", "gtk"]
 ```
 
 An app that has its [server](server.md#on-the-network) in the same crate keeps the feature `server` in a table of its own in `Cargo.toml`, as that page shows. A server and a desktop app are separate builds.
@@ -47,10 +49,10 @@ An app that has its [server](server.md#on-the-network) in the same crate keeps t
 ## Ship it
 
 ```bash
-uxide build linux
+uxide build gtk
 ```
 
-makes an optimized program and puts everything into `target/uxide/<app>/linux-release`:
+makes an optimized program and puts everything into `target/uxide/<app>/gtk-release`:
 
 | | |
 |---|---|
@@ -58,7 +60,7 @@ makes an optimized program and puts everything into `target/uxide/<app>/linux-re
 | `<id>-<version>-<processor>.tar.gz` | The same as an archive: unpack it into `/usr/local`, or into `~/.local` for one user |
 | `<id>.json` | A manifest that `flatpak-builder` makes a Flatpak from |
 
-The program uses GTK and libsoup of the computer it runs on, so build it on the oldest system that you want to support, or ship a Flatpak, which brings its own. Under [`[linux]`](../reference/config.md#linux) in `uxide.toml` stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app.
+The program uses GTK and libsoup of the computer it runs on, so build it on the oldest system that you want to support, or ship a Flatpak, which brings its own. Under [`[gtk]`](../reference/config.md#gtk) in `uxide.toml` stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app.
 
 A Flatpak that is built like this has not been tried yet, and neither was the program on a real desktop with a graphics card: tell us [what you find](https://github.com/k18k/uxide/issues/140).
 
@@ -101,17 +103,17 @@ async fn first_note() -> Result<String, String> {
 
 ## Widgets of your own
 
-A component without a body, for `linux` alone, is a widget of GTK:
+A component without a body, for `gtk` alone, is a widget of GTK:
 
 ```rust,ignore (its code is in another file)
-#[component(linux)]
+#[component(gtk)]
 fn Level(value: Signal<f64>) -> impl IntoView;
 ```
 
-Its code is in `linux/level.rs`, beside `src/`. Only a desktop app contains it. A function `widget` takes the properties and returns the widget, and an `effect` in it follows your signals:
+Its code is in `gtk/level.rs`, beside `src/`. Only a desktop app contains it. A function `widget` takes the properties and returns the widget, and an `effect` in it follows your signals:
 
 ```rust,ignore (its code is in another file)
-use uxide::linux::gtk4::{self, prelude::*};
+use uxide::gtk::gtk4::{self, prelude::*};
 use uxide::prelude::*;
 
 pub fn widget(value: Signal<f64>) -> gtk4::LevelBar {
@@ -122,17 +124,17 @@ pub fn widget(value: Signal<f64>) -> gtk4::LevelBar {
 }
 ```
 
-`uxide::linux::gtk4` is the crate [`gtk4`](https://docs.rs/gtk4) in the version that Uxide uses. On the other targets [`else`](targets.md) takes its place. The example `gallery` has stars that are made this way.
+`uxide::gtk::gtk4` is the crate [`gtk4`](https://docs.rs/gtk4) in the version that Uxide uses. On the other targets [`else`](targets.md) takes its place. The example `gallery` has stars that are made this way.
 
-A [module](modules.md) with `linux` in its list has its functions in such a file too, `linux/printer.rs` for `Printer`. They take the arguments as they are, and at the end a `Reply` that hands the answer over:
+A [module](modules.md) with `gtk` in its list has its functions in such a file too, `gtk/printer.rs` for `Printer`. They take the arguments as they are, and at the end a `Reply` that hands the answer over:
 
 ```rust,ignore (its code is in another file)
-#[native_module(ios, android, linux)]
+#[native_module(ios, android, gtk)]
 trait Printer {
     fn print(text: String) -> bool;
 }
 
-// linux/printer.rs
+// gtk/printer.rs
 pub fn print(text: String, reply: uxide::module::Reply<bool>) {
     reply(!text.is_empty());
 }

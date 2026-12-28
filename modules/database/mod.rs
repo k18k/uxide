@@ -72,7 +72,7 @@ impl<'de> Deserialize<'de> for Rows {
 }
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// A SQLite database in the app's own folder.
 ///
@@ -102,7 +102,7 @@ mod linux;
 /// # app.reply_native("Database.run", [vec![], vec![(1, "Milk")]]);
 /// # assert_eq!(app.texts(), ["1 Milk"]);
 /// ```
-#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", linux = linux)]
+#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk)]
 pub trait Database {
     /// Runs the statements in one transaction: all of them, or none if one
     /// fails. Answers with the rows of each. The file is created if it is not

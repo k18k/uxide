@@ -194,7 +194,7 @@ fn start() {
         return;
     }
     #[cfg(all(uxide_desktop, target_os = "linux"))]
-    crate::linux::on_keys(|name, ctrl, shift, alt, in_field| {
+    crate::gtk::on_keys(|name, ctrl, shift, alt, in_field| {
         Key::from_name(name).is_some_and(|key| pressed(Press { key, ctrl, shift, alt }, in_field))
     });
     native("listen", &json!({}), true, |event| {

@@ -34,7 +34,7 @@ use uxide_macros::native_module;
 use crate::module::Call;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// How exact a place has to be. The more exact, the longer it takes and the more
 /// of the battery it needs.
@@ -130,7 +130,7 @@ pub fn current() -> Call<Location, Result<Place, String>> {
 }
 
 /// Where the user is.
-#[native_module(ios = "UxideLocation", android = "dev.uxide.Location", web = "UxideLocation", linux = linux)]
+#[native_module(ios = "UxideLocation", android = "dev.uxide.Location", web = "UxideLocation", gtk = gtk)]
 pub trait Location {
     /// The place now. Asks the user for the permission if the app does not have it.
     fn current(accuracy: Accuracy) -> Result<Place, String>;

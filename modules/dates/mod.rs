@@ -155,9 +155,9 @@ stored_as_text!(Date);
 stored_as_text!(Time);
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
-#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates", linux = linux)]
+#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates", gtk = gtk)]
 trait Dates {
     fn pick_date(start: Date) -> Option<Date>;
     fn pick_time(start: Time) -> Option<Time>;

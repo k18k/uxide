@@ -22,7 +22,7 @@ description = "Build iOS, Android and web apps from one Rust codebase, with nati
 readme = "README.md"
 # The native half of the modules goes into the package: the command takes it from
 # there, in the version that the app uses.
-include = ["/crates/uxide/src", "/modules/*/*.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "/modules/*/linux", "/LICENSE-*"]
+include = ["/crates/uxide/src", "/modules/*/*.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "/modules/*/gtk", "/LICENSE-*"]
 categories = ["gui", "wasm"]
 keywords = ["mobile", "ios", "android", "ui", "framework"]
 
@@ -39,7 +39,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uxide_desktop)"] }
 
 [package.metadata.docs.rs]
 features = ["server"]
-# The `ios`, `android` and `web` modules exist only on their platforms. The module `linux` is
+# The `ios`, `android` and `web` modules exist only on their platforms. The module `gtk` is
 # not shown: its switch would hold for the first target too, which has `server`.
 targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-ios", "aarch64-linux-android", "wasm32-unknown-unknown"]
 
@@ -55,13 +55,13 @@ name = "targets"
 path = "crates/uxide/tests/targets.rs"
 
 [[test]]
-name = "linux"
-path = "crates/uxide/tests/linux.rs"
+name = "gtk"
+path = "crates/uxide/tests/gtk.rs"
 harness = false
 
 [[test]]
-name = "linux_app"
-path = "crates/uxide/tests/linux_app.rs"
+name = "gtk_app"
+path = "crates/uxide/tests/gtk_app.rs"
 harness = false
 
 [dependencies]

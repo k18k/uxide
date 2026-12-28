@@ -72,11 +72,11 @@ For the components of the page [Patches](../guide/patches.md).
 
 - `` `…` does not work on the platform this is compiled for ``: A native module has no code for this platform. `needs a fallback here` marks the place: Two notes say what to do: ``say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events``, and ``if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
-- `` `…` is not a target: there are `ios`, `android`, `web` and `linux` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
+- `` `…` is not a target: there are `ios`, `android`, `web` and `gtk` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
 - ``` `…` is not for this target either: give it an `else` too ```: What stands behind an `else` is not for this [target](../guide/targets.md) itself.
-- ``a component without a body has native code in the folder `linux`, so it is for `linux` alone: `#[component(linux)]` ``: Only a widget of GTK is made this way. Give the component a body, or name `linux` alone.
-- `the code for Linux belongs into linux/….rs`: A `#[component(linux)]` without a body, or a `#[native_module]` with `linux` in its list, has its Rust code in this file beside `src/`.
-- `` `…` is not `ios`, `android`, `web` or `linux` ``: Another word stands in the list of `#[native_module(…)]`.
+- ``a component without a body has native code in the folder `gtk`, so it is for `gtk` alone: `#[component(gtk)]` ``: Only a widget of GTK is made this way. Give the component a body, or name `gtk` alone.
+- `the code for Linux belongs into gtk/….rs`: A `#[component(gtk)]` without a body, or a `#[native_module]` with `gtk` in its list, has its Rust code in this file beside `src/`.
+- `` `…` is not `ios`, `android`, `web` or `gtk` ``: Another word stands in the list of `#[native_module(…)]`.
 - `` a native module holds only functions, like `fn unlock(reason: String) -> bool;` ``: The trait has a constant or a type in it.
 - `` the body is written in Swift, Kotlin or JavaScript; say what happens without it where you call it, with `.or(...)` ``: A function of the trait has a body. End it with `;`.
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
@@ -163,9 +163,9 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``…: …. This command needs `uxide` …``: The command does not find its files in the crate `uxide`. Install the version of the command that the app has.
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
-- ``unknown platform `…`: choose from ios, android, web, linux``: Write it in small letters.
+- ``unknown platform `…`: choose from ios, android, web, gtk``: Write it in small letters.
 - `` `--hot` is for iOS and Android; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
-- `the app ended with …`: `uxide run linux` ends with the app. What went wrong is above it.
+- `the app ended with …`: `uxide run gtk` ends with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
 - `the build failed`: Also `the build failed (see above)`: what went wrong is above it. `--verbose` shows all that Xcode and Gradle say.
@@ -421,7 +421,7 @@ A text like these stands on the screen where the element should be.
 - ``there is no Kotlin class `…`. Its file belongs in the android folder.``: The name in `.kotlin(…)` has the package in it, as in the first line of the file.
 - ``Uxide: could not create `…`: …``: The class needs a constructor that takes a `Context`.
 - `` `…` is not a valid element name ``: For `.js(…)`: small letters and at least one `-`, like `my-chart`.
-- `` `…` has no Linux implementation ``: A `Native` element has Swift, Kotlin and JavaScript, but no GTK. Say so at its component with [`#[component(not(linux))]`](../guide/targets.md).
+- `` `…` has no Linux implementation ``: A `Native` element has Swift, Kotlin and JavaScript, but no GTK. Say so at its component with [`#[component(not(gtk))]`](../guide/targets.md).
 - `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which.
 - ``` `uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-not-there).

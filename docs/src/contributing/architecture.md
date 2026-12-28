@@ -68,16 +68,16 @@ A signal changes its views at once, not at the end of a frame, so the next line 
 | `ios.rs` | UIKit | directly, through `objc2` |
 | `android.rs` | Android views | through JNI, with the Kotlin class `dev.uxide.Bridge` and a few others in the CLI's templates |
 | `web.rs` | the DOM | through `web-sys` |
-| `linux.rs` | GTK 4, on a desktop | directly, through `gtk4` |
+| `gtk.rs` | GTK 4, on a desktop | directly, through `gtk4` |
 | `headless.rs` | none, for tests | keeps the tree in memory |
 
 Each file starts with a table of which element becomes which view. Each backend also implements the `Platform` trait (`platform.rs`) for everything that is not a view: navigation, sheets, timers, network, dialogs, storage and the clipboard.
 
 A backend is compiled only for its own target, so `cargo test` on a computer does not see mistakes in the others. `scripts/check.sh` checks them all.
 
-`linux.rs` has its parts in `linux/`: `boxes.rs` is the container that places its children by the rules of `layout.rs`, `elements.rs` has a function `build_…` for each element, `screens.rs` has `Stack`, `Tabs`, sheets and dialogs, `lists.rs` the `List`, `net.rs` the requests. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process, and nothing is written as text between a view and the app.
+`gtk.rs` has its parts in `gtk/`: `boxes.rs` is the container that places its children by the rules of `layout.rs`, `elements.rs` has a function `build_…` for each element, `screens.rs` has `Stack`, `Tabs`, sheets and dialogs, `lists.rs` the `List`, `net.rs` the requests. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process, and nothing is written as text between a view and the app.
 
-The native half of a module is Rust there too, in `modules/<name>/linux/mod.rs`. `#[native_module(…, linux = linux)]` names it (an app writes `linux` alone and has the file in its folder `linux/`), and a call goes to the function of the same name with the values as they are, not as JSON.
+The native half of a module is Rust there too, in `modules/<name>/gtk/mod.rs`. `#[native_module(…, gtk = gtk)]` names it (an app writes `gtk` alone and has the file in its folder `gtk/`), and a call goes to the function of the same name with the values as they are, not as JSON.
 
 ## A server and a desktop app are separate builds
 
@@ -94,7 +94,7 @@ RUSTFLAGS="--cfg uxide_desktop" cargo build
 
 This holds also when both run on one computer: build them one after the other, and let the app talk to its server over the network, as a phone does. `cargo test` and a server never need GTK.
 
-The switch is a `cfg` and not a Cargo feature because Cargo adds up the features of everything in a build: one crate that turns a feature on would turn it on for a server beside it. Only who starts the build sets the `cfg`; `uxide run linux` and `uxide build linux` do. `RUSTFLAGS` in the environment replaces flags in `.cargo/config.toml`, it does not add to them. The switch changes the flags of all crates, so give these builds a folder of their own with `CARGO_TARGET_DIR`.
+The switch is a `cfg` and not a Cargo feature because Cargo adds up the features of everything in a build: one crate that turns a feature on would turn it on for a server beside it. Only who starts the build sets the `cfg`; `uxide run gtk` and `uxide build gtk` do. `RUSTFLAGS` in the environment replaces flags in `.cargo/config.toml`, it does not add to them. The switch changes the flags of all crates, so give these builds a folder of their own with `CARGO_TARGET_DIR`.
 
 `uxide_desktop` is the only name for this question. Code that belongs to a server and must not get into an app asks for it together with the targets of phones and browsers:
 
@@ -106,17 +106,17 @@ The switch is a `cfg` and not a Cargo feature because Cargo adds up the features
 - A macro must not write `uxide_desktop` into the code of an app: the compiler warns there about a name that it does not know. Let the macro call a `macro_rules!` of `uxide` that is defined in two ways, one for each case. Then `uxide` decides, and its `Cargo.toml` knows the name.
 - An app that uses the name itself adds `unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uxide_desktop)"] }` under `[lints.rust]`.
 
-`scripts/desktop.sh` checks all of this and clicks through two apps in real windows: `linux.rs` in `crates/uxide/tests/` is about threads, errors and the window, `linux_app.rs` about everything else. It needs `apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus`. To try one by hand:
+`scripts/desktop.sh` checks all of this and clicks through two apps in real windows: `gtk.rs` in `crates/uxide/tests/` is about threads, errors and the window, `gtk_app.rs` about everything else. It needs `apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus`. To try one by hand:
 
 ```bash
-RUSTFLAGS="--cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop cargo test -p uxide --test linux -- --show
+RUSTFLAGS="--cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop cargo test -p uxide --test gtk -- --show
 ```
 
 ## The command
 
 Modules that come with Uxide have a folder each in [`modules/`](https://github.com/k18k/uxide/tree/main/modules), with their Rust and their native code. They are a part of the package `uxide`, and the command reads the native code from there, so it always fits the version that the app uses. The first line of a file, `// For: …`, names the modules that need it. A build includes a file if one of these names is in the compiled Rust code. On iOS `build-rust.sh` decides that, elsewhere `template::modules::used`.
 
-`uxide run` and `uxide build` read `uxide.toml` (`project.rs`), fill in the templates (`template.rs`, `templates/`), make the icons (`icons.rs`) and write a complete Xcode, Gradle or web project to `target/uxide/`. Then they call `cargo` and the platform's own tools (`ios.rs`, `android.rs`, `web.rs`). For Linux (`linux.rs`) the project is a small program around the library of the app.
+`uxide run` and `uxide build` read `uxide.toml` (`project.rs`), fill in the templates (`template.rs`, `templates/`), make the icons (`icons.rs`) and write a complete Xcode, Gradle or web project to `target/uxide/`. Then they call `cargo` and the platform's own tools (`ios.rs`, `android.rs`, `web.rs`). For Linux (`gtk.rs`) the project is a small program around the library of the app.
 
 The generated projects are not meant to be edited. What an app may need to change belongs in `uxide.toml`.
 
@@ -149,7 +149,7 @@ Some tools look for `llms.txt` and `robots.txt` only at the root of a domain. Th
 **A property on an existing element**
 
 1. `view.rs`: the field, and the methods `name` and, if it can be reactive, `name_with`.
-2. `ios.rs`, `android.rs`, `web.rs`, `linux/`, `headless.rs`: apply it. On Android it may also need a line in `templates/android/app/src/main/java/dev/uxide/Bridge.kt`.
+2. `ios.rs`, `android.rs`, `web.rs`, `gtk/`, `headless.rs`: apply it. On Android it may also need a line in `templates/android/app/src/main/java/dev/uxide/Bridge.kt`.
 3. A test in `crates/uxide/src/lib.rs`.
 
 **A new element**
@@ -157,7 +157,7 @@ Some tools look for `llms.txt` and `robots.txt` only at the root of a domain. Th
 1. `view.rs`: the type, its builder methods, `IntoView`, a `Node` variant, and its name and frame in `impl Node`.
 2. `crates/uxide-macros/src/lib.rs`: its name in the list of built-in elements. Without it, `ux!` takes the element for a component.
 3. `lib.rs`: export it and add it to the prelude.
-4. The five backends, and the table at the top of each. In `ios.rs`, `android.rs`, `web.rs` and `linux/` that is a function `build_…`, with a line in `late.rs`. Do not call it from anywhere else: that is what keeps it out of apps without the element, and `scripts/size.sh` checks it. In `linux.rs` a line under `missing!` is enough for now.
+4. The five backends, and the table at the top of each. In `ios.rs`, `android.rs`, `web.rs` and `gtk/` that is a function `build_…`, with a line in `late.rs`. Do not call it from anywhere else: that is what keeps it out of apps without the element, and `scripts/size.sh` checks it. In `gtk.rs` a line under `missing!` is enough for now.
 
 **A new platform function**, such as the clipboard
 

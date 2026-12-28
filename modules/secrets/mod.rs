@@ -6,7 +6,7 @@ use uxide_macros::native_module;
 use crate::biometrics::Biometrics;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// A small safe for secrets, such as the key a server gave the user: the
 /// Keychain on iOS, an encrypted file with its key in the Keystore on Android.
@@ -23,7 +23,7 @@ mod linux;
 ///     Secrets::get("token").then(move |saved| token.set(saved));
 /// }
 /// ```
-#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets", web = "UxideSecrets", linux = linux)]
+#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets", web = "UxideSecrets", gtk = gtk)]
 pub trait Secrets {
     fn get(key: String) -> Option<String>;
     fn set(key: String, value: String);

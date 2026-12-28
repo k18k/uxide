@@ -66,7 +66,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `cargo test` | Runs the tests. No device needed. Do this first. |
 | `uxide build web` | Release build. Also `ios` and `android`; signed for the stores with `ios --archive` and `android --bundle`. `uxide submit` uploads them: only when asked to. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
-| `uxide run linux`, `uxide build linux` | A desktop app with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html) |
+| `uxide run gtk`, `uxide build gtk` | A desktop app with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
 | `uxide run ios --hot`, `uxide run android --hot` | Loads changes into the running app and keeps its state and the open screens |

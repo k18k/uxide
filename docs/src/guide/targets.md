@@ -2,7 +2,7 @@
 
 This page shows how a component says where it can be used, and what is there instead. Since the next version.
 
-A component without a list is for every target: `ios`, `android`, `web` and `linux`. With a list it is for these only:
+A component without a list is for every target: `ios`, `android`, `web` and `gtk`. With a list it is for these only:
 
 ```rust
 use uxide::prelude::*;
@@ -35,7 +35,7 @@ What stands behind `else` takes its place on the other targets; `else {}` shows 
 A component that uses something a target does not have, such as a [module without code for it](modules.md#platforms-without-the-module) or the element `Lottie` on Linux, does not compile for that target. There are three ways on:
 
 - say what happens without it, right there: `.or(…)` for a call, `else { … }` for an element;
-- take the target from the list of your component, with `#[component(not(linux))]`. Then whoever uses it has to say what takes its place;
+- take the target from the list of your component, with `#[component(not(gtk))]`. Then whoever uses it has to say what takes its place;
 - take the target from `platforms` in `uxide.toml`, if the app is not for it.
 
 When the missing part arrives later, put the target back into the list. The rest of the app stays as it is.
@@ -47,12 +47,12 @@ The first component of an app is one like the others:
 ```rust
 use uxide::prelude::*;
 
-#[component(linux)]
+#[component(gtk)]
 fn Desk() -> impl IntoView {
     ux! { Text { "Two areas and a menu" } }
 }
 
-#[component(not(linux))]
+#[component(not(gtk))]
 fn Pocket() -> impl IntoView {
     ux! { Text { "One screen after the other" } }
 }

@@ -70,7 +70,7 @@ pub(crate) fn runs_on(name: &str) {
     });
 }
 
-/// `ios`, `android`, `web` or `linux`; `headless` in tests.
+/// `ios`, `android`, `web` or `gtk`; `headless` in tests.
 pub(crate) fn platform_name() -> &'static str {
     // A package is the same for all phones, and is told where it runs.
     #[cfg(target_os = "wasi")]
@@ -83,7 +83,7 @@ pub(crate) fn platform_name() -> &'static str {
     } else if cfg!(target_arch = "wasm32") {
         "web"
     } else if cfg!(all(uxide_desktop, target_os = "linux")) {
-        "linux"
+        "gtk"
     } else {
         "headless"
     }

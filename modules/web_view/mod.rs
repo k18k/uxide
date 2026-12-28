@@ -11,9 +11,9 @@ use crate::prop::IntoProp;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
-#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", linux = linux)]
+#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", gtk = gtk)]
 trait WebViews {
     fn run(view: ElementRef, script: String);
     fn post(view: ElementRef, text: String);
@@ -194,7 +194,7 @@ impl IntoView for WebView {
             });
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         {
-            native = native.widget(move || linux::page(element, (media, asks), wanted, hear));
+            native = native.widget(move || gtk::page(element, (media, asks), wanted, hear));
         }
         native.frame = frame;
         native.into_view()

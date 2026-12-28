@@ -88,7 +88,7 @@ Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github
 - [x] Components for some targets, checked by the compiler, with `else` for the others
 - [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
 - [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web
-- [~] `uxide run linux`, `uxide build linux`. The manifest for Flatpak has not been tried.
+- [~] `uxide run gtk`, `uxide build gtk`. The manifest for Flatpak has not been tried.
 - [ ] `spans` of a `Text` and `font` of a `TextInput` on iOS, Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
 - [ ] Windows, macOS
 

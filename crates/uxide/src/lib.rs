@@ -67,6 +67,8 @@ pub mod endpoint;
 pub mod feeds;
 mod frames;
 mod gradient;
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+pub mod gtk;
 mod handles;
 mod header;
 pub mod headless;
@@ -84,8 +86,6 @@ mod language;
 mod late;
 #[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
 mod layout;
-#[cfg(all(uxide_desktop, target_os = "linux"))]
-pub mod linux;
 pub mod module;
 #[cfg(test)]
 mod pages;
@@ -142,7 +142,7 @@ macro_rules! __desktop_main {
 /// The backend of the system that a desktop app is built for.
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 #[doc(hidden)]
-pub use linux as desktop;
+pub use gtk as desktop;
 
 // Modules with native code, in a folder each. An app contains the native half
 // of those that it calls.

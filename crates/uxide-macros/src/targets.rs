@@ -8,14 +8,14 @@ use syn::spanned::Spanned;
 use syn::{Error, FnArg, Ident, ItemFn, Meta, Pat, Signature, Token};
 
 /// In the order that `__on_target!` expects.
-const ALL: [&str; 4] = ["ios", "android", "web", "linux"];
+const ALL: [&str; 4] = ["ios", "android", "web", "gtk"];
 
 /// Targets in the order of [`ALL`].
 pub struct Targets(Vec<&'static str>);
 
 fn known(name: &Ident) -> syn::Result<&'static str> {
     ALL.into_iter().find(|own| name == own).ok_or_else(|| {
-        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web` and `linux`"))
+        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web` and `gtk`"))
     })
 }
 
@@ -63,9 +63,9 @@ impl Targets {
                 let Ok(syn::TraitItem::Fn(described)) = syn::parse2(without_visibility(item.clone())) else {
                     return Err(error);
                 };
-                if self.0 != ["linux"] {
-                    let message = "a component without a body has native code in the folder `linux`, so it is for \
-                                   `linux` alone: `#[component(linux)]`";
+                if self.0 != ["gtk"] {
+                    let message = "a component without a body has native code in the folder `gtk`, so it is for \
+                                   `gtk` alone: `#[component(gtk)]`";
                     return Err(Error::new(described.sig.span(), message));
                 }
                 (native_component(&item, &described.sig)?, Some(described.sig))
@@ -75,7 +75,7 @@ impl Targets {
         let others = stand_in(&function)?;
         let chosen = self.choose(&here, &others);
         let Some(described) = native else { return Ok(chosen) };
-        let half = linux_file(&described.ident.to_string(), described.ident.span())?;
+        let half = gtk_file(&described.ident.to_string(), described.ident.span())?;
         Ok(quote!(#chosen #half))
     }
 }
@@ -115,21 +115,21 @@ fn file_name(name: &str) -> String {
 
 /// The name of the module that the file becomes.
 pub fn half_name(name: &str) -> Ident {
-    format_ident!("__{}_in_linux", file_name(name))
+    format_ident!("__{}_in_gtk", file_name(name))
 }
 
 /// The file with the native half for Linux, which only a desktop app contains.
-pub fn linux_file(name: &str, at: proc_macro2::Span) -> syn::Result<TokenStream> {
+pub fn gtk_file(name: &str, at: proc_macro2::Span) -> syn::Result<TokenStream> {
     let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let path = std::path::Path::new(&folder).join("linux").join(format!("{}.rs", file_name(name)));
+    let path = std::path::Path::new(&folder).join("gtk").join(format!("{}.rs", file_name(name)));
     if !path.is_file() {
-        return Err(Error::new(at, format!("the code for Linux belongs into linux/{}.rs", file_name(name))));
+        return Err(Error::new(at, format!("the code for Linux belongs into gtk/{}.rs", file_name(name))));
     }
     let (path, half) = (path.display().to_string(), half_name(name));
-    Ok(quote!(::uxide::__on_linux! { { #[path = #path] mod #half; } {} }))
+    Ok(quote!(::uxide::__on_gtk! { { #[path = #path] mod #half; } {} }))
 }
 
-/// A component whose widget comes from the folder `linux`.
+/// A component whose widget comes from the folder `gtk`.
 fn native_component(item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
     let (visibility, name, inputs, output) =
         (visibility_of(item), &described.ident, &described.inputs, &described.output);
@@ -148,7 +148,7 @@ fn native_component(item: &TokenStream, described: &Signature) -> syn::Result<It
     syn::parse2(quote! {
         #(#attributes)*
         #visibility fn #name(#inputs) #output {
-            ::uxide::__on_linux! {
+            ::uxide::__on_gtk! {
                 { ::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*)) }
                 { { #(let _ = #names;)* ::uxide::Native::new(#text) } }
             }
@@ -202,8 +202,8 @@ mod tests {
     #[test]
     fn targets_are_listed_or_left_out() {
         let read = |text: &str| Targets::of(&text.parse().unwrap()).map(|found| found.map(|found| found.0));
-        assert_eq!(read("linux, ios").unwrap(), Some(vec!["ios", "linux"]));
-        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "linux"]));
+        assert_eq!(read("gtk, ios").unwrap(), Some(vec!["ios", "gtk"]));
+        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "gtk"]));
         assert_eq!(read("patchable").unwrap(), None);
         assert_eq!(read("").unwrap(), None);
         assert!(read("windows").unwrap_err().to_string().contains("`windows` is not a target"));

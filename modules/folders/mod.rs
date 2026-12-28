@@ -44,11 +44,11 @@ use uxide_macros::native_module;
 use crate::bytes::Bytes;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// Reads and writes in a folder that the user has chosen. Every name is that of a file directly in
 /// the folder, without a `/`.
-#[native_module(linux = linux)]
+#[native_module(gtk = gtk)]
 pub trait Folders {
     /// Asks the user for a folder. `None` if they changed their mind.
     fn pick() -> Option<UserFolder>;

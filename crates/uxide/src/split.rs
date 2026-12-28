@@ -149,7 +149,7 @@ fn show_where_it_moves(_handle: ElementRef, _vertical: bool) {
         0,
         Box::new(move || {
             use gtk4::prelude::WidgetExt;
-            if let Some(widget) = crate::linux::widget_of(_handle) {
+            if let Some(widget) = crate::gtk::widget_of(_handle) {
                 widget.set_cursor_from_name(Some(if _vertical { "row-resize" } else { "col-resize" }));
             }
         }),

@@ -15,8 +15,8 @@ pub struct Platforms {
     ios: Option<Name>,
     android: Option<Name>,
     web: Option<Name>,
-    /// The Rust module with the functions; the file in the folder `linux` unless given.
-    linux: Option<Option<syn::Path>>,
+    /// The Rust module with the functions; the file in the folder `gtk` unless given.
+    gtk: Option<Option<syn::Path>>,
 }
 
 /// What the module is called on a platform, if not like the trait.
@@ -24,13 +24,13 @@ type Name = Option<String>;
 
 impl Parse for Platforms {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut platforms = Platforms { ios: None, android: None, web: None, linux: None };
+        let mut platforms = Platforms { ios: None, android: None, web: None, gtk: None };
         while !input.is_empty() {
             let platform: Ident = input.parse()?;
-            if platform == "linux" {
-                // Uxide itself says where its functions are: `linux = linux`.
+            if platform == "gtk" {
+                // Uxide itself says where its functions are: `gtk = gtk`.
                 let path = input.parse::<Option<Token![=]>>()?.map(|_| input.parse()).transpose()?;
-                platforms.linux = Some(path);
+                platforms.gtk = Some(path);
                 if !input.is_empty() {
                     input.parse::<Token![,]>()?;
                 }
@@ -47,7 +47,7 @@ impl Parse for Platforms {
                 other => {
                     return Err(Error::new(
                         platform.span(),
-                        format!("`{other}` is not `ios`, `android`, `web` or `linux`"),
+                        format!("`{other}` is not `ios`, `android`, `web` or `gtk`"),
                     ));
                 }
             }
@@ -55,10 +55,7 @@ impl Parse for Platforms {
                 input.parse::<Token![,]>()?;
             }
         }
-        if platforms.ios.is_none()
-            && platforms.android.is_none()
-            && platforms.web.is_none()
-            && platforms.linux.is_none()
+        if platforms.ios.is_none() && platforms.android.is_none() && platforms.web.is_none() && platforms.gtk.is_none()
         {
             return Err(input.error("list the platforms this module has code for: `#[native_module(ios, android)]`"));
         }
@@ -90,7 +87,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         platforms.ios.is_some().then_some("ios"),
         platforms.android.is_some().then_some("android"),
         platforms.web.is_some().then_some("web"),
-        platforms.linux.is_some().then_some("linux"),
+        platforms.gtk.is_some().then_some("gtk"),
     ];
     let targets = targets::Targets::new(names.into_iter().flatten().collect());
     let phones: Vec<&str> = [("ios", &platforms.ios), ("android", &platforms.android)]
@@ -176,15 +173,15 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         let mut body = quote! {
             ::uxide::module::#kind::new(#target, ::uxide::module::Arguments::default() #(#arguments)*, #decode)
         };
-        if let Some(linux) = &platforms.linux {
+        if let Some(gtk) = &platforms.gtk {
             let own = targets::half_name(&module_name);
-            let linux = linux.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
+            let gtk = gtk.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
             let names: Vec<_> = (0..values.len()).map(|position| quote::format_ident!("argument_{position}")).collect();
             body = quote! {
-                ::uxide::__on_linux! {
+                ::uxide::__on_gtk! {
                     {
                         #(let #names = #values;)*
-                        ::uxide::module::#kind::direct(#target, move |reply| #linux::#function_name(#(#names,)* reply))
+                        ::uxide::module::#kind::direct(#target, move |reply| #gtk::#function_name(#(#names,)* reply))
                     }
                     { #body }
                 }
@@ -199,8 +196,8 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
     }
 
     let works = targets.choose(&quote!(impl ::uxide::module::WorksHere for #name {}), &TokenStream::new());
-    let half = match platforms.linux {
-        Some(None) => targets::linux_file(&module_name, name.span())?,
+    let half = match platforms.gtk {
+        Some(None) => targets::gtk_file(&module_name, name.span())?,
         _ => TokenStream::new(),
     };
     Ok(quote! {

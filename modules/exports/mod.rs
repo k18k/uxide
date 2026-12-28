@@ -7,9 +7,9 @@ use crate::files::{PickedFile, file_name};
 use crate::platform::platform;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
-#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", linux = linux)]
+#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", gtk = gtk)]
 trait Exports {
     fn share(name: String, mime: String, data: Bytes) -> Result<(), String>;
     fn save(name: String, mime: String, data: Bytes) -> Result<bool, String>;

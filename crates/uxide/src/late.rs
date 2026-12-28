@@ -9,10 +9,10 @@ use std::cell::Cell;
 
 #[cfg(target_os = "android")]
 use crate::android as backend;
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+use crate::gtk as backend;
 #[cfg(target_os = "ios")]
 use crate::ios as backend;
-#[cfg(all(uxide_desktop, target_os = "linux"))]
-use crate::linux as backend;
 #[cfg(target_arch = "wasm32")]
 use crate::web as backend;
 

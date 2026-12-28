@@ -34,12 +34,12 @@
 //! ```
 //! use uxide::prelude::*;
 //!
-//! #[component(linux)]
+//! #[component(gtk)]
 //! fn Desk() -> impl IntoView {
 //!     ux! { Text { "Desk" } }
 //! }
 //!
-//! #[component(not(linux))]
+//! #[component(not(gtk))]
 //! fn Pocket() -> impl IntoView {
 //!     ux! { Text { "Pocket" } }
 //! }
@@ -104,7 +104,7 @@ pub const fn fits_with<Props, V: Fits, F: Fn(Props) -> V + Copy>(_component: F) 
 
 /// `__on_target! { [ios web] { code } { other code } }`: the first code if this target is in the
 /// list, and the second one if not. The macros write it, always with the targets in the order ios,
-/// android, web, linux. The crate of an app cannot ask by itself: it does not know the name of the
+/// android, web, gtk. The crate of an app cannot ask by itself: it does not know the name of the
 /// switch for desktop apps.
 #[cfg(target_os = "ios")]
 #[doc(hidden)]
@@ -144,7 +144,7 @@ macro_rules! __on_target {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
-    ([linux] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
+    ([gtk] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
     ([] { $($here:tt)* } { $($others:tt)* }) => { $($others)* };
     ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
 }
@@ -167,13 +167,13 @@ macro_rules! __on_target {
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __on_linux {
-    ({ $($linux:tt)* } { $($others:tt)* }) => { $($linux)* };
+macro_rules! __on_gtk {
+    ({ $($gtk:tt)* } { $($others:tt)* }) => { $($gtk)* };
 }
 
 #[cfg(not(all(uxide_desktop, target_os = "linux")))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __on_linux {
-    ({ $($linux:tt)* } { $($others:tt)* }) => { $($others)* };
+macro_rules! __on_gtk {
+    ({ $($gtk:tt)* } { $($others:tt)* }) => { $($others)* };
 }

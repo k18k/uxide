@@ -23,9 +23,9 @@ use crate::router::{decode, encode};
 use crate::tasks::{Reply, reply};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
-#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", linux = linux)]
+#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", gtk = gtk)]
 trait SignIn {
     /// Adds a state and a challenge to `url`, opens it, and answers with the
     /// address that the page went to in the end, or with `null` if the user closed

@@ -3,12 +3,12 @@
 
 use uxide::prelude::*;
 
-#[component(linux)]
+#[component(gtk)]
 fn Desk() -> impl IntoView {
     ux! { Text { "Desk" } }
 }
 
-#[component(not(linux))]
+#[component(not(gtk))]
 fn Pocket(title: String) -> impl IntoView {
     ux! { Text { text: title } }
 }

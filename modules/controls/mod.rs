@@ -42,7 +42,7 @@ use crate::reactive::Signal;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// The colors that Android needs to draw a control. iOS and browsers have the
 /// theme at hand.
@@ -192,7 +192,7 @@ impl IntoView for Slider {
             let now = move || {
                 let (min, max) = (least.current(), most.current());
                 let value = value.map_or(min, |value| value.get());
-                linux::Range { value, min, max, disabled: is(disabled.as_ref()) }
+                gtk::Range { value, min, max, disabled: is(disabled.as_ref()) }
             };
             let (low, high, on_release) = (min.clone(), max.clone(), on_release.clone());
             let moved = move |moved: f64, released: bool| {
@@ -204,8 +204,8 @@ impl IntoView for Slider {
                     run(moved);
                 }
             };
-            let (now, moved): (linux::Now<_>, linux::Moved) = (Rc::new(now), Rc::new(moved));
-            move || linux::slider(step, now.clone(), moved.clone())
+            let (now, moved): (gtk::Now<_>, gtk::Moved) = (Rc::new(now), Rc::new(moved));
+            move || gtk::slider(step, now.clone(), moved.clone())
         };
         let mut native = Native::new("Slider")
             .swift("UxideSlider")
@@ -359,17 +359,17 @@ macro_rules! choice_element {
                 #[cfg(all(uxide_desktop, target_os = "linux"))]
                 let widget = {
                     let (shown, disabled, placeholder) = (options.clone(), disabled.clone(), placeholder.clone());
-                    let now: linux::Now<linux::Choice> = Rc::new(move || {
+                    let now: gtk::Now<gtk::Choice> = Rc::new(move || {
                         let options = shown.current();
                         let chosen = value.map(|value| value.get());
-                        linux::Choice {
+                        gtk::Choice {
                             picked: chosen.and_then(|chosen| options.iter().position(|(own, _)| *own == chosen)),
                             titles: options.iter().map(|(_, title)| title.clone()).collect(),
                             disabled: is(disabled.as_ref()),
                         }
                     });
                     let options = options.clone();
-                    let pick: linux::Told<usize> = Rc::new(move |picked| {
+                    let pick: gtk::Told<usize> = Rc::new(move |picked| {
                         let options = crate::untrack(|| options.current());
                         if let (Some(value), Some((picked, _))) = (value, options.get(picked))
                             && value.is_alive()
@@ -379,8 +379,8 @@ macro_rules! choice_element {
                         }
                     });
                     move || match $name {
-                        "Select" => linux::select(&placeholder, now.clone(), pick.clone()),
-                        name => linux::group(name == "Segments", now.clone(), pick.clone()),
+                        "Select" => gtk::select(&placeholder, now.clone(), pick.clone()),
+                        name => gtk::group(name == "Segments", now.clone(), pick.clone()),
                     }
                 };
                 let mut native = Native::new($name)
@@ -565,8 +565,8 @@ impl IntoView for Checkbox {
                     value.set(checked);
                 }
             };
-            let (now, set): (linux::Checked, linux::Told<bool>) = (Rc::new(now), Rc::new(set));
-            move || linux::checkbox(now.clone(), set.clone())
+            let (now, set): (gtk::Checked, gtk::Told<bool>) = (Rc::new(now), Rc::new(set));
+            move || gtk::checkbox(now.clone(), set.clone())
         };
         let mut native = Native::new("Checkbox")
             .swift("UxideCheckbox")
@@ -640,9 +640,9 @@ impl IntoView for ProgressBar {
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         let widget = {
             let value = value.clone();
-            let now: linux::Now<Option<f64>> =
+            let now: gtk::Now<Option<f64>> =
                 Rc::new(move || value.as_ref().map(|value| value.current().clamp(0.0, 1.0)));
-            move || linux::progress(now.clone())
+            move || gtk::progress(now.clone())
         };
         let mut native = Native::new("ProgressBar")
             .swift("UxideProgressBar")

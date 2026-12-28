@@ -128,8 +128,8 @@ impl Menu {
     /// Gives it to the widget, which asks for the entries when it opens.
     #[cfg(all(uxide_desktop, target_os = "linux"))]
     fn attach(self: &Rc<Self>, on_tap: bool) {
-        use crate::linux::menus::Entry;
-        let Some(widget) = crate::linux::widget_of(self.element.get()) else { return };
+        use crate::gtk::menus::Entry;
+        let Some(widget) = crate::gtk::widget_of(self.element.get()) else { return };
         let menu = Rc::downgrade(self);
         let entries = move || {
             let Some(menu) = menu.upgrade() else { return Vec::new() };
@@ -149,7 +149,7 @@ impl Menu {
             };
             menu.items.borrow().iter().enumerate().map(entry).collect()
         };
-        self.cancel.set(Some(crate::linux::menus::attach(&widget, on_tap, Rc::new(entries))));
+        self.cancel.set(Some(crate::gtk::menus::attach(&widget, on_tap, Rc::new(entries))));
     }
 
     /// Hands it to the platform, in place of what that had before.

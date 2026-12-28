@@ -33,9 +33,9 @@ echo "== Tests, and clicks in a window"
 run=()
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || run=(xvfb-run --auto-servernum)
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || run+=(dbus-run-session --)
-cargo test -p uxide --lib --locked linux::
+cargo test -p uxide --lib --locked gtk::
 cargo test -p uxide --test targets --locked
-cargo test -p uxide --test linux --test linux_app --locked --no-run
+cargo test -p uxide --test gtk --test gtk_app --locked --no-run
 # Both at once, each on a screen and a bus of its own, and with folders that are thrown away.
 home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
@@ -43,16 +43,16 @@ window() {
     XDG_DATA_HOME="$home/$1/data" XDG_CACHE_HOME="$home/$1/cache" XDG_CONFIG_HOME="$home/$1/config" \
         "${run[@]}" cargo test -p uxide --test "$1" --locked >"$home/$1.txt" 2>&1
 }
-window linux & counter=$!
-window linux_app & elements=$!
-wait $counter || { wait || true; fail "the counter failed: $(cat "$home/linux.txt")"; }
-wait $elements || fail "the elements failed: $(cat "$home/linux_app.txt")"
+window gtk & counter=$!
+window gtk_app & elements=$!
+wait $counter || { wait || true; fail "the counter failed: $(cat "$home/gtk.txt")"; }
+wait $elements || fail "the elements failed: $(cat "$home/gtk_app.txt")"
 # A computer without a service for screen readers is no mistake of the app.
-! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/linux.txt" "$home/linux_app.txt" |
+! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/gtk.txt" "$home/gtk_app.txt" |
     grep -v 'address of the accessibility bus' || fail "see above"
 
 echo "== Keys, values and texts of the modules"
-cargo test -p uxide --lib --locked database::linux
-cargo test -p uxide --lib --locked streams::linux
+cargo test -p uxide --lib --locked database::gtk
+cargo test -p uxide --lib --locked streams::gtk
 
 echo "The backend for Linux is fine."

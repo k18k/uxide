@@ -301,7 +301,7 @@ impl Call {
 /// container around it.
 ///
 /// Not on Linux, where the systems leave WebRTC out of WebKitGTK.
-#[component(not(linux))]
+#[component(not(gtk))]
 pub fn CallPicture(call: Call) -> impl IntoView {
     ux! {
         WebView {

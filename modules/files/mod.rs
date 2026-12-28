@@ -9,9 +9,9 @@ use crate::context::Context;
 use crate::platform::{HttpDone, Request, guard, platform};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-pub(crate) mod linux;
+pub(crate) mod gtk;
 
-#[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles", linux = linux)]
+#[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles", gtk = gtk)]
 trait Files {
     fn pick_file() -> Option<Value>;
 }

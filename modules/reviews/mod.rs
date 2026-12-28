@@ -29,7 +29,7 @@ trait Reviews {
 /// says nothing about it. So call it after something went well, never from a
 /// button. While developing it appears every time, and in TestFlight never.
 pub fn ask_for_review() -> bool {
-    let has_window = !matches!(crate::release::platform_name(), "android" | "web" | "linux");
+    let has_window = !matches!(crate::release::platform_name(), "android" | "web" | "gtk");
     if has_window {
         Reviews::ask().or(|| ()).run();
     }

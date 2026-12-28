@@ -18,11 +18,11 @@ use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
 use crate::window::app_active;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+mod gtk;
 
 /// Reports `{"open": true}`, `{"text": "…"}` and, once at the end, `{"closed": "why"}`
 /// or, without any of the others, `{"refused": 401, "body": "…"}`.
-#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", linux = linux)]
+#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk)]
 trait Streams {
     fn open(url: String, headers: Vec<(String, String)>) -> Events<Value>;
 }
