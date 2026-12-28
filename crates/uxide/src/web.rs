@@ -503,6 +503,27 @@ fn css_family(family: &str) -> String {
 
 /// The width of a text, how far it goes above its line, and the height of a line.
 pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, family: Option<&str>) -> (f64, f64, f64) {
+    thread_local! {
+        static PEN: RefCell<Option<JsValue>> = const { RefCell::new(None) };
+        /// Counts the fonts that have arrived.
+        static FONTS: Signal<u32> = crate::reactive::permanent_signal(0);
+    }
+    // The browser fetches a font when a text needs it. Until then this measures another one.
+    let _ = FONTS.with(|fonts| *fonts).get();
+    let method = |object: &JsValue, name: &str| property(object, name).dyn_into::<js_sys::Function>().ok();
+    let make_pen = |page: &web_sys::Document| {
+        let canvas = page.create_element("canvas").ok()?;
+        let arrived = Closure::<dyn FnMut()>::new(|| {
+            let fonts = FONTS.with(|fonts| *fonts);
+            fonts.set(fonts.get_untracked() + 1);
+        });
+        if let Ok(fonts) = property(page, "fonts").dyn_into::<EventTarget>() {
+            let _ = fonts.add_event_listener_with_callback("loadingdone", arrived.as_ref().unchecked_ref());
+            // For as long as the page is open, like the pen.
+            arrived.forget();
+        }
+        method(&canvas, "getContext")?.call1(&canvas, &"2d".into()).ok()
+    };
     let run = || {
         let page = web_sys::window()?.document()?;
         let look = |element: &web_sys::Element, name: &str| {
@@ -514,9 +535,12 @@ pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, family:
             Some(family) => css_family(family),
             None => look(page.body()?.as_ref(), "font-family")?,
         };
-        let canvas = page.create_element("canvas").ok()?;
-        let method = |object: &JsValue, name: &str| property(object, name).dyn_into::<js_sys::Function>().ok();
-        let pen = method(&canvas, "getContext")?.call1(&canvas, &"2d".into()).ok()?;
+        let pen = PEN.with_borrow_mut(|pen| {
+            if pen.is_none() {
+                *pen = make_pen(&page);
+            }
+            pen.clone()
+        })?;
         let font = format!("{} {}px {family}", weight.number(), size / ROOT_SIZE * root);
         js_sys::Reflect::set(&pen, &"font".into(), &font.into()).ok()?;
         let found = method(&pen, "measureText")?.call1(&pen, &text.into()).ok()?;
