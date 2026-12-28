@@ -39,6 +39,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `--env NAME=value` | all | What `uxide::env("NAME")` returns in the app. May be repeated |
 | `--phone` | web | Also serves the app to other devices in your network, and shows a QR code that opens it on a phone |
 | `--port <number>` | web | The local port; 9000 by default |
+| `--no-server` | all | Leaves out the [server](../guide/server.md#run-both) of the app. Since the next version |
 | `--no-open` | web | Does not open the browser |
 
 Since 0.1.1: `--device` for Android. Since 0.1.2: `--hot` for Android, `--inspect`, `--env`, `--phone`.

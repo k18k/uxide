@@ -235,4 +235,5 @@ API_URL = "http://localhost:8008"
 
 | Key | Default | |
 |---|---|---|
+| `server` | the program of the app's package, if its `uxide` has the feature `server` | The [server](../guide/server.md#run-both) that starts with the app: the name of a package in the workspace, or `false` for none. Since the next version |
 | `env` | | What `uxide::env("API_URL")` returns; see [values for development](commands.md#values-for-development) |

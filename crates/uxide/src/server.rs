@@ -18,6 +18,7 @@
 use std::convert::Infallible;
 use std::future::{Future, poll_fn};
 use std::io;
+use std::net::SocketAddr;
 use std::pin::{Pin, pin};
 use std::task::{Context, Poll};
 use std::time::{Duration, Instant};
@@ -60,10 +61,46 @@ const PATIENCE: Patience = Patience {
 ///
 /// Fails only at the start, for example when another program has the address.
 pub async fn run(service: Service, address: impl ToSocketAddrs) -> io::Result<()> {
-    let listener = TcpListener::bind(address).await?;
+    let listener = match std::env::var("UXIDE_RUN") {
+        Ok(way) => {
+            end_with_the_command();
+            bind_for(&way, address).await?
+        }
+        Err(_) => TcpListener::bind(address).await?,
+    };
     println!("Listening on http://{}", listener.local_addr()?);
     serve(service, listener, told_to_end(), PATIENCE).await;
     Ok(())
+}
+
+/// `uxide run` has started this server, and holds its standard input: that ends with the command,
+/// also when somebody kills it.
+fn end_with_the_command() {
+    std::thread::spawn(|| {
+        let _ = io::copy(&mut io::stdin(), &mut io::sink());
+        std::process::exit(0);
+    });
+}
+
+/// With `uxide run web --phone` a phone in the network has to reach the server too, which listens for
+/// this computer alone otherwise. And when another program has the port, the next free one will do if
+/// the command can tell the app.
+async fn bind_for(way: &str, address: impl ToSocketAddrs) -> io::Result<TcpListener> {
+    let all: Vec<SocketAddr> = tokio::net::lookup_host(address).await?.collect();
+    let can_move = std::env::var_os("UXIDE_RUN_ELSEWHERE").is_some();
+    let place = |own: &SocketAddr, further: u16| {
+        let port = own.port().saturating_add(further);
+        let is_wide = way == "phone" && own.ip().is_loopback();
+        if is_wide { SocketAddr::from(([0, 0, 0, 0], port)) } else { SocketAddr::new(own.ip(), port) }
+    };
+    for further in 0.. {
+        let places: Vec<_> = all.iter().map(|own| place(own, further)).collect();
+        match TcpListener::bind(&places[..]).await {
+            Err(error) if can_move && further < 50 && error.kind() == io::ErrorKind::AddrInUse => {}
+            result => return result,
+        }
+    }
+    unreachable!("the last try returns")
 }
 
 /// Like [`run`], for a plain `main`: it starts the runtime of tokio itself.

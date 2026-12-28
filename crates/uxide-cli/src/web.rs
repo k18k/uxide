@@ -432,7 +432,7 @@ pub fn run(watch: bool, port: u16, open: bool, phone: bool) -> Result<(), String
                 folder: site(&project, false),
                 base: base.clone(),
                 version: version.clone(),
-                extra: extra(&project, watch),
+                extra: extra(&project, watch, phone),
             });
             std::thread::spawn(move || {
                 for connection in listener.incoming().flatten() {
@@ -515,8 +515,17 @@ fn show_code(place: &str) {
 
 /// What `uxide run` adds to the page: the values for `uxide::env`, and in
 /// `--watch` mode the script that loads it again.
-fn extra(project: &Project, watch: bool) -> String {
-    let mut extra = env_script(&project.env());
+fn extra(project: &Project, watch: bool, phone: bool) -> String {
+    let mut values = project.env();
+    if let Some(own) = own_address().filter(|_| phone) {
+        // On a phone `localhost` is the phone.
+        for value in values.values_mut() {
+            for here in ["://127.0.0.1:", "://localhost:"] {
+                *value = value.replace(here, &format!("://{own}:"));
+            }
+        }
+    }
+    let mut extra = env_script(&values);
     if watch {
         extra.push_str(RELOAD_SCRIPT);
     }

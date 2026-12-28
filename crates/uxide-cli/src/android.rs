@@ -589,6 +589,10 @@ impl Target {
             // The port of the device leads to this computer.
             output(self.adb().args(["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]))?;
         }
+        // So does that of a server on this computer: an address with `localhost` works everywhere.
+        for port in crate::server::ports(env) {
+            let _ = output(self.adb().args(["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]));
+        }
         let mut start = self.adb();
         start.args(["shell", "am", "start", "-n", &format!("{id}/dev.uxide.host.MainActivity")]);
         if !env.is_empty() {

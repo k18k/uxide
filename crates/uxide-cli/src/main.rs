@@ -17,6 +17,7 @@ mod patch;
 mod privacy;
 mod project;
 mod qr;
+mod server;
 mod splash;
 mod submit;
 mod symbolicate;
@@ -54,6 +55,10 @@ Usage: uxide <command>
         --watch`. Each line of output says which platform it is about.
         `--device` is for the iOS simulator here, or for Android when iOS
         is not among the platforms.
+
+        An app with a server in Rust: the server starts first, on every
+        platform, and ends with this command. `server` under [run] in
+        uxide.toml says which one, and --no-server leaves it out.
 
   run ios [--watch | --hot] [--device <simulator>]
         Build the app, install it in an iOS simulator and launch it.
@@ -198,6 +203,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut only = None;
     let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
     let (mut as_module, mut only_check, mut from_stdin, mut back) = (false, false, false, false);
+    let mut with_server = true;
     let mut port = 9000;
     let (mut architectures, mut test_key) = (None, false);
     let mut rest = arguments.iter();
@@ -206,6 +212,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--watch" | "-w" => watch = true,
             "--hot" => hot = true,
             "--no-open" => open = false,
+            "--no-server" => with_server = false,
             "--phone" => phone = true,
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
@@ -280,6 +287,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
             let _ = project::ENV.set(env);
             return test::run(platforms, only.as_deref(), device.as_deref());
         }
+        let _ = project::ENV.set(env);
+        let _server = if with_server { server::start(&project::Project::find()?, watch || hot, phone)? } else { None };
         return run_together(platforms, &options);
     }
 
@@ -290,6 +299,12 @@ fn run(arguments: &[String]) -> Result<(), String> {
         let _ = project::INSPECT.set(port);
     }
     let _ = project::ENV.set(env);
+    // It ends when this function does.
+    let server = match words.as_slice() {
+        ["run", _] if with_server => server::start(&project::Project::find()?, watch || hot, phone)?,
+        _ => None,
+    };
+    let stays = inspect || server.is_some();
 
     match words.as_slice() {
         ["new", folder] if as_module => new::run_module(folder),
@@ -299,9 +314,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
         ["ci", host] => ci::run(host),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
-        ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(inspect)),
+        ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(stays)),
         ["run", "android"] if hot => android::run_hot(device.as_deref()),
-        ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
+        ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(stays)),
         ["run", "web"] => web::run(watch, port, open, phone),
         ["run", "gtk"] if hot => Err("`--hot` is for iOS, Android and the Mac; `--watch` works on Linux".to_string()),
         ["run", "gtk"] => gtk::run(watch),
@@ -338,10 +353,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
     }
 }
 
-/// Keeps the inspector's page going after the app has started.
-fn stay(inspect: bool) {
-    if inspect {
-        println!("Press Ctrl-C to stop the inspector.");
+/// Keeps the inspector's page and the server going after the app has started.
+fn stay(stays: bool) {
+    if stays {
+        println!("Press Ctrl-C to stop.");
         loop {
             std::thread::park();
         }
@@ -485,6 +500,7 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
         let mut child = command
             // The child stops when this pipe closes, that is when this command ends.
             .env(FOLLOW, "1")
+            .env(server::STARTED, server::started())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
