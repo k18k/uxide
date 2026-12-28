@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.3.
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.5. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://k18k.github.io/uxide/reference/support.html).
 
 ## Principles
 
@@ -35,7 +35,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ## Status
 
-`[x]` done, `[~]` partly, `[ ]` missing. It holds for iOS, Android and the web unless a line says otherwise; for computers see [Desktop](#desktop).
+`[x]` done, `[~]` partly, `[ ]` missing. What is missing only on some platforms is not here but in [the table](https://k18k.github.io/uxide/reference/support.html).
 
 ### Core
 
@@ -57,7 +57,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] `Icon`, drawn from SVG path data, with a starter set in `uxide::icons`
 - [x] `Canvas` for charts and drawings, drawn by each platform itself: lines, areas, bars, dots, paths and texts, filled with colors or gradients. No pictures in it.
 - [x] `TextInput` bound both ways to a signal: keyboards, autofill hints, secure entry, multiline, submit, focus from code, names for the return key
-- [x] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. GIF, WebP and, except on Android, APNG move.
+- [x] `Image` from the network, picked files and assets, with `alt`, `on_load` and `on_error`, kept on the device and decoded for their size. Those that move, move.
 - [x] `List` with reused rows, also in columns. Tried with a million rows on iOS and 90,000 on the web; on Android only with short lists.
 - [x] `alert`, `confirm`, dialogs with your own buttons and bottom sheets
 - [x] `Slider`, `Select`, `Segments`, `RadioGroup`, `Checkbox`, `ProgressBar`, and menus of the system on a tap or a long press. No pictures in menus and no menus in menus.
@@ -84,19 +84,14 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 
 - [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
-- [~] Linux: modules, tested with a made-up camera, microphone, browser and place. Calls, `Lottie`, contacts, messages from a server, patches, encrypted databases and `uxide test` are [missing](docs/src/guide/desktop.md#what-is-missing-on-linux).
+- [~] Linux: [most modules](https://k18k.github.io/uxide/reference/support.html#modules), tested with a made-up camera, microphone, browser and place
 - [x] Components for some targets, checked by the compiler, with `else` for the others
 - [x] macOS through Mac Catalyst: all elements, navigation, dialogs, the menu bar, keys, files, folders, databases, sockets and the rest that [an app in a window](tests/mac) tries by itself
-- [~] macOS: camera, microphone, location, contacts, notifications, Touch ID, films and `WebView` compile and are not tried. Patches and `uxide test` are missing.
+- [~] macOS: modules that need a camera, a microphone, a finger or a permission [compile and are not tried](https://k18k.github.io/uxide/reference/support.html#modules)
 - [~] `uxide run mac` with `--watch` and `--hot`, `uxide build mac`, `uxide submit mac`. Signing with a team, notarization and the App Store have not been tried.
-- [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
-- [x] `Folders` on iOS and Android too
-- [ ] `Folders`, `window_title` and `before_close` on the web
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [x] `spans` of a `Text` and `font` of a `TextInput` on Android and the web too
-- [ ] `Sending::cancel` that closes the connection on Android and the web
 - [ ] Windows
 
 ### Navigation
@@ -112,12 +107,12 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [~] Network: one `Request` everywhere, a shared base URL and headers, forms with files, WebSockets that connect again by themselves, streams that miss nothing, downloads and uploads of large files with progress. No transfers in the background.
 - [x] Local storage (`storage`), `Secrets` in the Keychain, the Keystore or encrypted in the browser, and folders for crates that keep files
 - [x] Clipboard, haptics, opening URLs, sharing text, device language, timers
-- [~] Keeping the screen on, locking the orientation of a screen, asking for a review. The last one on iOS only: Android's window for it needs a library of Google.
+- [~] Keeping the screen on, locking the orientation of a screen, asking for a review.
 - [~] Films and sounds, also with the screen off, and recording from the microphone. Picture in picture, and buttons for the next title on the lock screen. No picture on the lock screen.
 - [x] Lottie animations, in JSON and as `.lottie`, with the libraries of Airbnb. Not tried on a phone yet.
-- [~] Scanning QR codes and barcodes on iOS, Android and in browsers based on Chromium. Not tried with the camera of a phone yet.
+- [~] Scanning QR codes and barcodes. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file
-- [~] A database: SQLite on iOS and Android, with transactions, bytes and migrations, also encrypted with SQLCipher. None on the web.
+- [x] A database: SQLite with transactions, bytes and migrations, also encrypted with SQLCipher
 - [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. Not tried with a real key of Apple and a Firebase project yet. No buttons in them, and none that wake the app without a notification.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, secrets that need them

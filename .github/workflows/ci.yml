@@ -34,6 +34,8 @@ jobs:
       - run: cargo run -q -p uxide-cli --locked -- fmt --check
       # The recording demo and examples/gallery hold the same app.
       - run: python3 demo/make-steps.py gallery
+      # Every element and module has a row in the table of what works where.
+      - run: python3 scripts/support.py --check
       - run: cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings

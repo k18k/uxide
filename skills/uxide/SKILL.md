@@ -604,10 +604,12 @@ fn sign_in(open: Signal<bool>) {
 
 When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
+Before you use an element or a module on a platform for the first time, look it up in [What works where](https://k18k.github.io/uxide/reference/support.html) ([as Markdown](https://k18k.github.io/uxide/reference/support.md)). It has every element, module and command for iOS, Android, the web, Linux and macOS, says which gaps will stay and what to use instead, and how well each was tried. Tell the user when something they rely on was never tried there.
+
 ## Before you say it works
 
 1. `cargo test` passes.
 2. `uxide build web` passes. `cargo test` does not compile the platform backends, and this one needs only Rust. With Chrome installed, `uxide test web` says more.
 3. Say which platforms you ran the app on, and which you did not.
 
-More: the [documentation](https://k18k.github.io/uxide/), with [every key of `uxide.toml`](https://k18k.github.io/uxide/reference/config.html) and the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.
+More: the [documentation](https://k18k.github.io/uxide/), with [every key of `uxide.toml`](https://k18k.github.io/uxide/reference/config.html) and the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html), [what works where](https://k18k.github.io/uxide/reference/support.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.

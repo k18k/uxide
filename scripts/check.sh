@@ -44,6 +44,8 @@ step cargo clippy --manifest-path docs/send-push/Cargo.toml --all-targets --lock
 step cargo test --manifest-path docs/send-push/Cargo.toml --locked
 # Links between the pages, and what programs read of them.
 step python3 scripts/docs.py
+# Every element and module has a row in the table of what works where.
+step python3 scripts/support.py --check
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"

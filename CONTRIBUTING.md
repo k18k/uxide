@@ -4,7 +4,7 @@ Thank you for looking at Uxide. It is at version 0.3, so the API still moves and
 
 - **A bug or an idea:** open an [issue](https://github.com/k18k/uxide/issues).
 - **A small fix:** open a pull request directly.
-- **A new element, API or dependency:** open an issue first, so that we agree on the shape before you write the code. [ROADMAP.md](ROADMAP.md) lists what is missing.
+- **A new element, API or dependency:** open an issue first, so that we agree on the shape before you write the code. [ROADMAP.md](ROADMAP.md) lists what is missing, and [What works where](https://k18k.github.io/uxide/reference/support.html) the gaps of single platforms.
 - **A security problem:** see [SECURITY.md](SECURITY.md).
 
 ## Set up
@@ -43,6 +43,7 @@ It checks what CI checks: formatting, Clippy for every platform, tests and docs.
 
 - Add a test. The `headless` backend can click, type and answer requests without a device.
 - When users will notice the change, add a line to `CHANGELOG.md` and update the documentation in `docs/src/`, `ROADMAP.md` and, for a change to the API, `skills/uxide/SKILL.md`.
+- When an element, a property, a module, a platform API or a command works on another platform than before, or was tried in another way, change its row in [`docs/support.toml`](docs/support.toml) in the same pull request and run `python3 scripts/support.py`. People trust [this table](https://k18k.github.io/uxide/reference/support.html), so it must not fall behind. Have you run something on a real phone? That is worth a pull request of its own.
 - Keep a pull request to one topic.
 
 Pull requests written with the help of an AI tool are welcome. You are responsible for the change: read it, run it, and be able to explain it.

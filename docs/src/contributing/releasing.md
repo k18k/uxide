@@ -14,23 +14,26 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 3. In the documentation, what is new says "Since the next version". Write the number there, such as `0.3` for 0.3.0, or `0.3.1`:
 
    ```bash
-   grep -rl "Since the next version" docs/src --include='*.md' --exclude=releasing.md | xargs perl -pi -e 's/Since the next version/Since 0.3/g'
+   grep -rl "Since the next version" docs/src docs/support.toml --include='*.md' --include='*.toml' --exclude=releasing.md | xargs perl -pi -e 's/Since the next version/Since 0.3/g'
    ```
 
+   Then run `python3 scripts/support.py`, which makes the page of `docs/support.toml` again.
+
    Read `git diff` after it. While you work on the next version, write exactly these words beside everything new, so that this step finds it.
-4. Run the checks, commit, push, and wait for CI to pass:
+4. Read `docs/support.toml` beside the entry in `CHANGELOG.md`: everything new has a row, and what was missing before and is there now says so. Write `device` for what somebody has tried on a real phone or computer since the last version, with the version and the date in its note. CI finds a missing element or module, but not a state that is no longer true.
+5. Run the checks, commit, push, and wait for CI to pass:
 
    ```bash
    scripts/check.sh
    ```
 
-5. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
+6. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
 
    ```bash
    gh workflow run weekly.yml
    ```
 
-6. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
+7. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
 
 ## Publish
 
