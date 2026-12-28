@@ -13,7 +13,8 @@ New:
 - `Split`: two areas with a line between them that the user drags. `IconButton`: a button that is only an icon. `Handler`: a handler as a property of your own component.
 - `spans` of a `Text` gives its parts colors, weights and fonts of their own, and `font` a `TextInput` its font: on iOS, macOS and Linux for now, see the roadmap.
 - `Request::start` returns something to `cancel()` the request with. iOS, macOS and Linux close the connection.
-- `Folders`: works in a folder that the user has chosen. `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. All only on macOS and Linux so far.
+- `Folders`: works in a folder that the user has chosen, everywhere but in a browser.
+- `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. Only on macOS and Linux.
 - A `TextInput` with `multiline` and `grow` or a `height` scrolls in itself on iOS, macOS and Linux.
 - The examples `courier`, an app that tries the API of a server, and `folio`, notes in Markdown.
 - A text in a `Canvas` takes a `font`, and `Shape::bounds()` says how large a shape or a text is, so that a box fits around it. Patches that are made with this version do not go to apps with 0.4.1.

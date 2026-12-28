@@ -90,7 +90,8 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [~] macOS: camera, microphone, location, contacts, notifications, Touch ID, films and `WebView` compile and are not tried. Patches and `uxide test` are missing.
 - [~] `uxide run mac` with `--watch` and `--hot`, `uxide build mac`, `uxide submit mac`. Signing with a team, notarization and the App Store have not been tried.
 - [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
-- [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web
+- [x] `Folders` on iOS and Android too
+- [ ] `Folders`, `window_title` and `before_close` on the web
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
