@@ -20,7 +20,7 @@ SOURCE = ROOT / "docs/src"
 SITE = "https://k18k.github.io/uxide/"
 
 ABOUT = """\
-> One Rust codebase for iOS, Android and the web, with each platform's own views: UIKit, Android views, the DOM.
+> One Rust codebase for iOS, Android, the web, macOS and Linux, with each platform's own views: UIKit, Android views, the DOM, GTK 4.
 
 Uxide has no virtual DOM and draws nothing itself. A component is a function that runs once; signals update the \
 single views they are read in. The macro is `ux!`. It looks like Dioxus and Leptos and works differently, so do not \

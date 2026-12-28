@@ -10,7 +10,7 @@ On an iPad the system decides between its own sidebar and a bar at the top.
 
 ## Areas that the user makes larger
 
-`Split` puts two areas beside each other with a line that can be dragged. Since the next version.
+`Split` puts two areas beside each other with a line that can be dragged. Since 0.5.
 
 ```rust
 use uxide::prelude::*;

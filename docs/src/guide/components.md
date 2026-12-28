@@ -152,7 +152,7 @@ Signals are small and `Copy`, so you can hand one to as many components and clos
 
 ## Passing a handler
 
-A component takes a handler as a `Handler`, and any closure becomes one. Since the next version.
+A component takes a handler as a `Handler`, and any closure becomes one. Since 0.5.
 
 ```rust
 use uxide::prelude::*;

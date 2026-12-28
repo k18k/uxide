@@ -79,7 +79,7 @@ fn PrimaryButton(label: String, action: fn()) -> impl IntoView {
 
 ## Several looks in one text
 
-`spans` gives a text in parts, each with a color, a weight or a font of its own. With a closure it follows signals. Since the next version, and only on iOS, macOS and Linux so far: on Android and the web the parts are one text with one look.
+`spans` gives a text in parts, each with a color, a weight or a font of its own. With a closure it follows signals. Since 0.5, and only on iOS, macOS and Linux so far: on Android and the web the parts are one text with one look.
 
 ```rust
 use uxide::prelude::*;

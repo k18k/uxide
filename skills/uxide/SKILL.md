@@ -1,6 +1,6 @@
 ---
 name: uxide
-description: Build iOS, Android and web apps in Rust with the Uxide framework. Use when a project depends on the `uxide` crate or has a `uxide.toml`, or when asked to write, change, test or run a Uxide app, a `ux!` block or a `#[component]` of Uxide.
+description: Build iOS, Android, web, macOS and Linux apps in Rust with the Uxide framework. Use when a project depends on the `uxide` crate or has a `uxide.toml`, or when asked to write, change, test or run a Uxide app, a `ux!` block or a `#[component]` of Uxide.
 ---
 
 # Building apps with Uxide

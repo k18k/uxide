@@ -16,6 +16,8 @@ What else you need depends on the platform:
 |---|---|
 | Web | Nothing but Rust. No Node, no bundler. |
 | iOS | A Mac with Xcode and an iOS simulator |
+| macOS | A Mac with Xcode; see [Desktop apps](guide/desktop.md#macos) |
+| Linux | Linux with GTK 4 for developers; see [Desktop apps](guide/desktop.md#linux) |
 | Android | Android Studio with the NDK (SDK Tools > NDK), Java 17 or newer, and an emulator or a connected device. The Java in Android Studio is enough: set `JAVA_HOME` to it. |
 
 Start with the web: it is the quickest to set up. `uxide doctor` tells what is missing for the others. Since 0.1.2.

@@ -1,6 +1,6 @@
 # Desktop apps
 
-This page shows how the same app becomes a program for [macOS](#macos), with the controls of the Mac, and for [Linux](#linux), with the widgets of GTK 4. Since the next version. Windows [comes later](https://github.com/k18k/uxide/issues/138).
+This page shows how the same app becomes a program for [macOS](#macos), with the controls of the Mac, and for [Linux](#linux), with the widgets of GTK 4. Since 0.5. Windows [comes later](https://github.com/k18k/uxide/issues/138).
 
 The components stay as they are. Each element becomes a view of the system, and a click calls your closure directly: there is no browser and no second process in it.
 

@@ -1,6 +1,6 @@
 # uxide-cli
 
-The `uxide` command: create, run and build [Uxide](https://github.com/k18k/uxide) apps for iOS, Android and the web, without maintaining an Xcode or Gradle project.
+The `uxide` command: create, run and build [Uxide](https://github.com/k18k/uxide) apps for iOS, Android, the web, macOS and Linux, without maintaining an Xcode or Gradle project.
 
 ```bash
 cargo install uxide-cli

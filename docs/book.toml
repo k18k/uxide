@@ -1,6 +1,6 @@
 [book]
 title = "Uxide"
-description = "Build iOS, Android and web apps from one Rust codebase, with native views and no virtual DOM."
+description = "Build iOS, Android, web, macOS and Linux apps from one Rust codebase, with native views and no virtual DOM."
 language = "en"
 
 [output.html]
