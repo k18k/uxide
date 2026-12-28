@@ -311,6 +311,14 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 
 ## The command: web
 
+- `the server does not compile (see above)`: The [server](../guide/server.md#run-both) of the app has a mistake. `--no-server` runs the app without it.
+- `` `server` under [run] names `…`, and this workspace has no such package ``: Write the `name` from the server's `Cargo.toml`.
+- `` the package `…` has no program that could be the server: write `src/main.rs` ``: See [the server](../guide/server.md#the-server).
+- `` the package `…` has several programs (…): name the server in `default-run` in its Cargo.toml ``: `default-run = "my-server"` under `[package]`.
+- `the server is gone`: Its package was taken out while `uxide run` was starting.
+- `error: could not start the server: …`: The system says why.
+- `The server has ended with …. The app starts without it.`: Its last lines, marked with `server |`, say why.
+- `The server does not say where it listens. The app starts all the same.`: A server that is not made with `uxide::server` should print its address, or listen where `[run.env]` says.
 - `could not listen on port …: …`: Something else uses the port, often another `uxide run web`. Stop it, or add `--port 9001`.
 - `could not install wasm-bindgen`: `cargo install` failed; the reason is above. The first build needs the network.
 - `could not find the wasm-bindgen version in Cargo.lock`: The file is not complete. `cargo update` writes it anew.

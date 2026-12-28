@@ -49,7 +49,7 @@ There are no `ios/`, `android/` or `web/` projects to maintain. Uxide generates 
 |---|---|
 | `tabs` | Two tabs. A list whose rows open, each with an address, and settings that stay |
 | `sign-in` | A form that asks your server, a token in `Secrets`, and tabs that are there only after it |
-| `server` | A list with search and details, and [its server in Rust](guide/server.md) in the same project: `cargo run` starts it |
+| `server` | A list with search and details, and [its server in Rust](guide/server.md) in the same project: `uxide run` starts both |
 
 All of them have tests. They are yours from the first line on: change what you like.
 

@@ -1,4 +1,4 @@
-//! The server: `cargo run`.
+//! The server. `uxide run` starts it with the app, and `cargo run` alone.
 
 fn main() -> std::io::Result<()> {
     // Pages of any address may ask. Name your own instead: https://app.example.com

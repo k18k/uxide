@@ -69,6 +69,8 @@ pub struct Run {
     /// What `uxide::env` returns.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+    /// The server that starts with the app, see `server.rs`.
+    pub server: Option<crate::server::Wanted>,
 }
 
 /// The values given with `--env`; they win over those in `uxide.toml`.
@@ -584,6 +586,7 @@ impl Project {
     pub fn env(&self) -> BTreeMap<String, String> {
         let mut values = self.config.run.env.clone();
         values.extend(ENV.get().cloned().unwrap_or_default());
+        values.values_mut().for_each(crate::server::follow);
         values
     }
 

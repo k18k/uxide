@@ -10,7 +10,7 @@ Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.
 | [`folio`](folio) | Notes in Markdown in a folder of the user, for computers and phones: the list, the text and the preview beside each other, or one screen after another. With search, and a question before unsaved words are lost. |
 | [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin, JavaScript and GTK. |
 | [`shopping`](shopping) | The app of the [tutorial](https://k18k.github.io/uxide/tutorial/index.html), with one file for each chapter. |
-| [`todos`](todos) | An app and its server in one crate, with one set of types. `cargo run -p todos` starts the server. |
+| [`todos`](todos) | An app and its server in one crate, with one set of types. `uxide run` starts both. |
 | [`tour`](tour) | Most of the framework in one app: posts with comments, a sign-in form, a counter, a long list, and a native slider. |
 
 `courier` is for computers only, and `folio` for everything but the web. The others run everywhere: in a wide window `weather` and `gallery` put more beside each other, and `Tabs` move to the side by themselves.

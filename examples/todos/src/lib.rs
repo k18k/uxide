@@ -67,8 +67,7 @@ fn App() -> impl IntoView {
 
 #[uxide::main]
 fn main() {
-    // `uxide run android --env API_URL=http://10.0.2.2:8790`: an emulator has a
-    // network of its own.
+    // `uxide run` starts the server too, and says where it is: see [run.env] in uxide.toml.
     http::set_base_url(&env("API_URL").unwrap_or("http://127.0.0.1:8790".into()));
     uxide::launch(App);
 }

@@ -384,8 +384,7 @@ const TEMPLATES: [Template; 3] = [
     },
     Template {
         name: "server",
-        about: "A list with details, and its server in Rust. Start the server first, in another terminal: cargo run\n\
-                For an Android emulator, add --env API_URL=http://10.0.2.2:8080 to the command.",
+        about: "A list with details, and its server in Rust. `uxide run` starts both; `cargo run` the server alone.",
         files: sources!("server": "lib.rs", "api.rs", "list.rs", "details.rs", "server.rs", "main.rs"),
         config: "\n# What the app reads with app_value!: the server of the app you ship.\n[values]\nserver = \
                  \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \

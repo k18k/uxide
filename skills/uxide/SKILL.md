@@ -445,7 +445,7 @@ app.answer_from(&service(Topic::new())); // both together, without a network
 assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 ```
 
-- `uxide::server::run_blocking(service, "127.0.0.1:8080")` in `main` starts it, with `features = ["server"]` for `uxide`. HTTPS is the work of what stands before it.
+- `uxide::server::run_blocking(service, "127.0.0.1:8080")` in `main` starts it, with `features = ["server"]` for `uxide`. `uxide run <platform>` starts this server with the app; put its address into `[run.env]` and read it with `env("API_URL")`. HTTPS is the work of what stands before it.
 - `?` in a handler turns any error into a plain 500 for the app, and the reason goes to the log. `Refusal::new(404, "…")` is for what the user should read.
 - Never put a check into single handlers: make a step, and take its context in the handler.
 - For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new endpoint.

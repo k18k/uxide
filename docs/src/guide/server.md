@@ -356,6 +356,23 @@ fn main() -> std::io::Result<()> {
 }
 ```
 
+### Run both
+
+`uxide run ios`, or any other platform, also builds and starts the server, and ends it with the app. Since the next version; before, start it with `cargo run` in another terminal.
+
+```text
+$ uxide run android --hot
+Building the server…
+server | Listening on http://127.0.0.1:8080
+Building…
+```
+
+- **Which program:** the one of the app's own package, if its `uxide` has the feature `server`. For a package of its own write `server = "my-server"` under [`[run]`](../reference/config.md#run). `server = false` there, or `--no-server`, leaves it to you.
+- **The address:** put the one of the server into `[run.env]` and read it with [`env`](../reference/commands.md#values-for-development). `http://127.0.0.1:8080` works in simulators, on Android emulators and phones on a cable, in browsers and in desktop apps. When another program has the port, the server takes the next free one, and the app is told.
+- **With `--watch` and `--hot`** the server starts again when its own code has changed. A change of a screen leaves it alone, with everything it holds in memory.
+- **With `uxide run web --phone`** everybody in your network can reach the server too, as they can the app.
+- A server made with something else than `uxide::server` works as well, if it prints its address or listens where `[run.env]` says. It does not move to another port by itself.
+
 In an `async fn main` with tokio, for example to connect to a database first, write `uxide::server::run(service, "127.0.0.1:8080").await`.
 
 - **Put something before it that speaks HTTPS**, such as Caddy or nginx. The server speaks HTTP/1.1 without encryption. With nginx, streams need `proxy_buffering off;`.
@@ -447,7 +464,7 @@ assert_eq!(app.dialogs(), ["Not added: A todo needs a title"]);
 
 ## Where the code goes
 
-The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/main.rs` starts the server with `cargo run`. `uxide new my-app --template server` starts with the same parts. Since 0.2. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
+The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/main.rs` is the server, which `uxide run` starts with it. `uxide new my-app --template server` starts with the same parts. Since 0.2. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
 
 ```toml
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
