@@ -297,6 +297,19 @@ fn font(size: f64, weight: Weight, family: Option<&str>) -> Retained<UIFont> {
     }
 }
 
+/// The width of a text, how far it goes above its line, and the height of a line.
+pub(crate) fn measure_text(content: &str, size: f64, weight: Weight, family: Option<&str>) -> (f64, f64, f64) {
+    let font = font(size, weight, family);
+    // SAFETY: the key is a constant of UIKit with a value of its type, and the others are plain
+    // numbers of a valid font.
+    unsafe {
+        let attributes = NSDictionary::<NSString, AnyObject>::from_slices(&[NSFontAttributeName], &[&**font]);
+        let label = NSAttributedString::alloc();
+        let label = NSAttributedString::initWithString_attributes(label, &text(content), Some(&attributes));
+        (label.size().width, font.ascender(), font.lineHeight())
+    }
+}
+
 /// The same font, leaning. One that has no such letters stays as it is.
 fn italic(font: &UIFont) -> Retained<UIFont> {
     // SAFETY: both only read what the font is.
@@ -888,8 +901,8 @@ fn draw(shape: &Shape) {
                 path.stroke();
             }
         }
-        Mark::Label { text: content, at, size, weight, color, align } => {
-            let font = font(*size, *weight, theme.font_family());
+        Mark::Label { text: content, at, size, weight, font: family, color, align } => {
+            let font = font(*size, *weight, family.as_deref().or(theme.font_family()));
             let color = ui_color(color.alpha(shape.opacity), &theme);
             // SAFETY: the keys are UIKit's constants, each with its value type.
             let label = unsafe {

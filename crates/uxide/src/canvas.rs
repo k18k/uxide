@@ -28,6 +28,15 @@ impl<X: Into<f64>, Y: Into<f64>> From<(X, Y)> for Point {
     }
 }
 
+/// The rectangle around a [`Shape`], from [`Shape::bounds`], in points of the canvas.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Bounds {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 /// What a shape draws. The backends and tests read it; build shapes with the
 /// functions of [`Shape`].
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +55,8 @@ pub enum Mark {
         at: Point,
         size: f64,
         weight: Weight,
+        /// The family; without one that of the theme.
+        font: Option<String>,
         color: Color,
         align: Align,
     },
@@ -109,6 +120,48 @@ fn through<P: Into<Point>>(points: impl IntoIterator<Item = P>) -> Vec<Segment> 
     points.into_iter().enumerate().map(place).collect()
 }
 
+/// The rectangle around all points, also those that only bend a curve.
+fn around(segments: &[Segment]) -> Bounds {
+    let mut points = Vec::new();
+    for segment in segments {
+        match *segment {
+            Segment::MoveTo(x, y) | Segment::LineTo(x, y) => points.push((x, y)),
+            Segment::CurveTo(a, b, c, d, x, y) => points.extend([(a, b), (c, d), (x, y)]),
+            Segment::Close => {}
+        }
+    }
+    let Some(first) = points.first().copied() else { return Bounds::default() };
+    let least = points.iter().fold(first, |least, point| (least.0.min(point.0), least.1.min(point.1)));
+    let most = points.iter().fold(first, |most, point| (most.0.max(point.0), most.1.max(point.1)));
+    Bounds { x: least.0, y: least.1, width: most.0 - least.0, height: most.1 - least.1 }
+}
+
+/// How wide a text is on this platform, how far it goes above the line it stands on, and how high
+/// a line of its font is. Only an app that asks contains the code for it.
+pub(crate) fn measure(text: &str, size: f64, weight: Weight, font: Option<&str>) -> (f64, f64, f64) {
+    #[cfg(target_os = "ios")]
+    return crate::ios::measure_text(text, size, weight, font);
+    #[cfg(target_os = "android")]
+    return crate::android::measure_text(text, size, weight, font);
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+    return crate::web::measure_text(text, size, weight, font);
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    return crate::gtk::measure_text(text, size, weight, font);
+    #[cfg(target_os = "wasi")]
+    return crate::patches::measure_text(text, size, weight, font);
+    #[cfg(not(any(
+        target_os = "ios",
+        target_os = "android",
+        target_arch = "wasm32",
+        all(uxide_desktop, target_os = "linux")
+    )))]
+    {
+        let _ = (weight, font);
+        let size = size * crate::text_scale();
+        (text.chars().count() as f64 * size * 0.55, size * 0.95, size * 1.2)
+    }
+}
+
 impl Shape {
     fn outline(segments: Vec<Segment>, fill: Option<Fill>, stroke: Option<(f64, Color)>) -> Shape {
         Shape { mark: Mark::Outline { segments, fill, stroke, dash: 0.0 }, opacity: 1.0 }
@@ -152,6 +205,7 @@ impl Shape {
             at: Point { x: x.into(), y: y.into() },
             size: 13.0,
             weight: Weight::Regular,
+            font: None,
             color: Color::SecondaryText,
             align: Align::Start,
         };
@@ -233,6 +287,58 @@ impl Shape {
             *weight = new;
         }
         self
+    }
+
+    /// The font of a text: a family from `[[font]]` in `uxide.toml`, or `"monospace"`. Without it
+    /// that of the theme.
+    pub fn font(mut self, family: impl Into<String>) -> Shape {
+        if let Mark::Label { font, .. } = &mut self.mark {
+            *font = Some(family.into());
+        }
+        self
+    }
+
+    /// The rectangle around the shape, for example to put a box behind a text or to keep it inside
+    /// of the canvas. A text is as large as it will be on this device, with the size of texts that
+    /// the user has set, and as high as a line of its font. The width of a line around a shape does
+    /// not count.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// fn card(text: &str, x: f64, size: Size) -> Vec<Shape> {
+    ///     let label = |x: f64| Shape::text(text, x, 24).fill(Color::Text);
+    ///     let width = label(0.0).bounds().width;
+    ///     // In the middle over the finger, and never out of the canvas.
+    ///     let label = label((x - width / 2.0).clamp(8.0, (size.width - width - 8.0).max(8.0)));
+    ///     let area = label.bounds();
+    ///     let around = Shape::bar(area.x - 8.0, area.y - 4.0, area.width + 16.0, area.height + 8.0);
+    ///     vec![around.corner_radius(6).fill(Color::Surface), label]
+    /// }
+    /// # let app = uxide::headless::Headless::mount(|| "");
+    /// # let shapes = card("4 Aug", 0.0, Size { width: 300.0, height: 200.0 });
+    /// # assert_eq!(shapes[1].bounds().x, 8.0);
+    /// ```
+    ///
+    /// Call it in `shapes` of a [`Canvas`](crate::Canvas): then it follows the theme and the size
+    /// of texts. In a test every letter is 0.55 times as wide as the font is high.
+    pub fn bounds(&self) -> Bounds {
+        match &self.mark {
+            Mark::Outline { segments, .. } => around(segments),
+            Mark::Label { text, at, size, weight, font, align, .. } => {
+                // Both change how large it is.
+                let _ = crate::text_scale();
+                let theme = crate::theme::theme();
+                let family = font.as_deref().or(theme.font_family());
+                let (width, above, height) = measure(text, *size, *weight, family);
+                let before = match align {
+                    Align::Start | Align::Stretch => 0.0,
+                    Align::Center => width / 2.0,
+                    Align::End => width,
+                };
+                Bounds { x: at.x - before, y: at.y - above, width, height }
+            }
+        }
     }
 
     /// Whether a text starts, is centered or ends at its place.

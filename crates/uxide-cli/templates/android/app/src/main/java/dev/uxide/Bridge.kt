@@ -575,6 +575,20 @@ object Bridge {
         families
     }
 
+    /** Draws a text of a canvas in points, as large as the user wants texts. */
+    internal fun letters(label: JSONObject, metrics: android.util.DisplayMetrics) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, label.getDouble("size").toFloat(), metrics)
+        textSize = scaled / metrics.density
+        typeface = typeface(if (label.isNull("font")) null else label.getString("font"), label.getInt("weight"))
+    }
+
+    /** The width of a text, how far it goes above its line, and the height of a line. */
+    private fun textSize(label: JSONObject): String? {
+        val paint = letters(label, (activity ?: return null).resources.displayMetrics)
+        val (above, below) = paint.fontMetrics.let { -it.ascent to it.descent }
+        return "${paint.measureText(label.getString("text"))} $above ${above + below}"
+    }
+
     /** The typeface for a family (the system's when null or unknown) at a weight. */
     internal fun typeface(family: String?, weight: Int): Typeface {
         val files = family?.let { fonts[it] }
@@ -582,8 +596,9 @@ object Bridge {
             // The file with the closest weight.
             return files.minByOrNull { kotlin.math.abs(it.key - weight) }!!.value
         }
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(Typeface.DEFAULT, weight, false)
-        else if (weight >= 600) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        val usual = if (family == "monospace") Typeface.MONOSPACE else Typeface.DEFAULT
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(usual, weight, false)
+        else Typeface.create(usual, if (weight >= 600) Typeface.BOLD else Typeface.NORMAL)
     }
 
     /** Rebuilds a view's background from its color, corners and border. */
@@ -894,6 +909,7 @@ object Bridge {
             "cacheFolder" -> activity?.cacheDir?.path
         "storage" -> activity?.getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
         "locale" -> Locale.getDefault().toLanguageTag()
+        "textSize" -> textSize(JSONObject(text ?: "{}"))
         "localTime" -> java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
             .format(java.util.Date(text?.toDouble()?.toLong() ?: System.currentTimeMillis()))
         "now" -> SystemClock.elapsedRealtime().toString()
@@ -1344,10 +1360,8 @@ internal class CanvasView(context: Context) : View(context) {
         }
         if (shape.has("text")) {
             val text = shape.getString("text")
-            val label = paint("fill").apply {
-                val scaled = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, shape.getDouble("size").toFloat(), resources.displayMetrics)
-                textSize = scaled / density
-                typeface = Bridge.typeface(if (shape.isNull("font")) null else shape.getString("font"), shape.getInt("weight"))
+            val label = Bridge.letters(shape, resources.displayMetrics).apply {
+                color = shape.getInt("fill")
                 textAlign = listOf(Paint.Align.LEFT, Paint.Align.CENTER, Paint.Align.RIGHT)[shape.getInt("align")]
             }
             val (x, y) = shape.getDouble("x").toFloat() to shape.getDouble("y").toFloat()

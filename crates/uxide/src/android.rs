@@ -272,6 +272,15 @@ fn ask(name: &str, text: Option<&str>) -> Option<String> {
     )
 }
 
+/// The width of a text, how far it goes above its line, and the height of a line.
+pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, font: Option<&str>) -> (f64, f64, f64) {
+    let label = serde_json::json!({ "text": text, "size": size, "weight": weight.number(), "font": font });
+    let answer = ask("textSize", Some(&label.to_string())).unwrap_or_default();
+    let mut numbers = answer.split(' ').map(|number| number.parse().unwrap_or(0.0));
+    let mut next = || numbers.next().unwrap_or(0.0);
+    (next(), next(), next())
+}
+
 /// Registers a handler for events from the Kotlin side and returns its id.
 /// It is forgotten when the screen being built now goes away.
 fn on_event(handler: impl Fn(Option<String>, f64) + 'static) -> u64 {
@@ -1226,14 +1235,14 @@ fn drawing(shapes: &[Shape]) -> String {
             "width": stroke.map_or(0.0, |(width, _)| width),
             "dash": dash,
         }),
-        Mark::Label { text, at, size, weight, color, align } => serde_json::json!({
+        Mark::Label { text, at, size, weight, font, color, align } => serde_json::json!({
             "text": text,
             "x": at.x,
             "y": at.y,
             "size": size,
             "weight": weight.number(),
             "fill": argb(color.alpha(shape.opacity)),
-            "font": theme().font_family(),
+            "font": font.as_deref().or(theme().font_family()),
             "align": match align {
                 Align::Start | Align::Stretch => 0,
                 Align::Center => 1,

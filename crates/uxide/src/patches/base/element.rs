@@ -21,7 +21,7 @@ use super::{Base, Place};
 
 const ALIGNS: [Align; 4] = [Align::Start, Align::Center, Align::End, Align::Stretch];
 const JUSTIFIES: [Justify; 4] = [Justify::Start, Justify::Center, Justify::End, Justify::SpaceBetween];
-const WEIGHTS: [Weight; 4] = [Weight::Regular, Weight::Medium, Weight::Semibold, Weight::Bold];
+pub(super) const WEIGHTS: [Weight; 4] = [Weight::Regular, Weight::Medium, Weight::Semibold, Weight::Bold];
 const APPEARS: [Appear; 3] = [Appear::Fade, Appear::Rise, Appear::Grow];
 const KEYBOARDS: [Keyboard; 6] =
     [Keyboard::Text, Keyboard::Number, Keyboard::Decimal, Keyboard::Email, Keyboard::Phone, Keyboard::Url];
@@ -107,11 +107,12 @@ fn shape(shape: &crate::patches::protocol::Shape) -> Shape {
             stroke: stroke.as_ref().map(|(width, color)| (*width, plain(color))),
             dash: *dash,
         },
-        crate::patches::protocol::Mark::Label { text, at, size, weight, color, align } => Mark::Label {
+        crate::patches::protocol::Mark::Label { text, at, size, weight, font, color, align } => Mark::Label {
             text: text.clone(),
             at: Point::from(*at),
             size: *size,
             weight: one(&WEIGHTS, *weight),
+            font: font.clone(),
             color: plain(color),
             align: one(&ALIGNS, *align),
         },

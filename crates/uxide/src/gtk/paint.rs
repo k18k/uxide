@@ -281,6 +281,27 @@ pub(super) fn pango_weight(weight: Weight) -> pango::Weight {
     }
 }
 
+/// A text of a canvas, laid out as it is drawn.
+fn letters(on: &gtk4::Widget, text: &str, size: f64, weight: Weight, font: Option<&str>) -> pango::Layout {
+    let layout = on.create_pango_layout(Some(text));
+    let mut look = on.pango_context().font_description().unwrap_or_default();
+    if let Some(font) = font {
+        look.set_family(font);
+    }
+    look.set_weight(pango_weight(weight));
+    look.set_size(pango_size(size));
+    layout.set_font_description(Some(&look));
+    layout
+}
+
+/// The width of a text, how far it goes above its line, and the height of a line.
+pub(crate) fn measure_text(text: &str, size: f64, weight: Weight, font: Option<&str>) -> (f64, f64, f64) {
+    let Some(window) = super::app_window() else { return (0.0, 0.0, 0.0) };
+    let layout = letters(window.upcast_ref(), text, size, weight, font);
+    let (width, height) = layout.pixel_size();
+    (f64::from(width), f64::from(layout.baseline()) / f64::from(pango::SCALE), f64::from(height))
+}
+
 /// Draws the shapes of a canvas. `on` makes the layouts for its texts.
 pub(super) fn draw_shapes(snapshot: &gtk4::Snapshot, on: &gtk4::Widget, shapes: &[Drawn]) {
     let bounds = rect(on.width() as f32, on.height() as f32);
@@ -309,15 +330,8 @@ pub(super) fn draw_shapes(snapshot: &gtk4::Snapshot, on: &gtk4::Widget, shapes: 
                     let _ = to.stroke();
                 }
             }
-            Mark::Label { text, at, size, weight, align, .. } => {
-                let layout = on.create_pango_layout(Some(text));
-                let mut look = on.pango_context().font_description().unwrap_or_default();
-                if let Some(font) = font {
-                    look.set_family(font);
-                }
-                look.set_weight(pango_weight(*weight));
-                look.set_size(pango_size(*size));
-                layout.set_font_description(Some(&look));
+            Mark::Label { text, at, size, weight, font: own, align, .. } => {
+                let layout = letters(on, text, *size, *weight, own.as_deref().or(font.as_deref()));
                 let (width, _) = layout.pixel_size();
                 let part = match align {
                     Align::Start | Align::Stretch => 0.0,

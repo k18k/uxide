@@ -228,7 +228,7 @@ pub use assets::{asset, read_asset};
 pub use biometrics::Biometrics;
 pub use bytes::Bytes;
 pub use camera::take_photo;
-pub use canvas::{Point, Shape, Size};
+pub use canvas::{Bounds, Point, Shape, Size};
 pub use context::{Context, provide_context, try_use_context, use_context};
 pub use controls::{Checkbox, ProgressBar, RadioGroup, Segments, Select, Slider};
 pub use covers::cover;
@@ -3376,6 +3376,22 @@ mod tests {
         first.click("Add");
         assert_eq!(first.texts()[1], "Count: 1");
         assert_eq!(second.texts()[1], "Count: 0");
+    }
+
+    #[test]
+    fn a_box_fits_around_a_text_of_a_canvas() {
+        let _app = Headless::mount(|| "");
+        let label = || Shape::text("4 Aug 2026", 100, 50).font_size(20).font("Barlow Condensed");
+        let width = 10.0 * 20.0 * 0.55;
+        let expected = |x: f64| crate::Bounds { x, y: 50.0 - 19.0, width, height: 24.0 };
+        assert_eq!(label().bounds(), expected(100.0));
+        assert_eq!(label().align(Align::Center).bounds(), expected(100.0 - width / 2.0));
+        assert_eq!(label().align(Align::End).bounds(), expected(100.0 - width));
+        let bar = Shape::bar(10, 20, 30, 40).corner_radius(8).bounds();
+        assert_eq!(bar, crate::Bounds { x: 10.0, y: 20.0, width: 30.0, height: 40.0 });
+        assert_eq!(Shape::line([(5, 9), (1, 3)], 2, Color::Accent).bounds().height, 6.0);
+        let nothing: [(f64, f64); 0] = [];
+        assert_eq!(Shape::line(nothing, 2, Color::Accent).bounds(), crate::Bounds::default());
     }
 
     // Clippy looks at this too: the closures that the macro writes are no mistake of the app.

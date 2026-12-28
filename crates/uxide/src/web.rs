@@ -467,7 +467,7 @@ fn svg_shape(shape: &Shape) -> Element {
                 }
             }
         }
-        Mark::Label { text, at, size, weight, color, align } => {
+        Mark::Label { text, at, size, weight, font, color, align } => {
             let label = svg_element("text");
             label.set_text_content(Some(text));
             let anchor = match align {
@@ -475,12 +475,15 @@ fn svg_shape(shape: &Shape) -> Element {
                 Align::Center => "middle",
                 Align::End => "end",
             };
-            let look = format!(
+            let mut look = format!(
                 "fill:{};font-size:{}rem;font-weight:{};text-anchor:{anchor}",
                 css_color(*color),
                 size / ROOT_SIZE,
                 weight.number()
             );
+            if let Some(family) = font {
+                look.push_str(&format!(";font-family:{}", css_family(family)));
+            }
             let _ = label.set_attribute("x", &at.x.to_string());
             let _ = label.set_attribute("y", &at.y.to_string());
             let _ = label.set_attribute("style", &look);
@@ -491,6 +494,37 @@ fn svg_shape(shape: &Shape) -> Element {
         let _ = created.set_attribute("opacity", &shape.opacity.to_string());
     }
     created
+}
+
+/// A family for CSS. The names of browsers for a kind of font have no quotes.
+fn css_family(family: &str) -> String {
+    if family == "monospace" { family.into() } else { format!("'{}', system-ui, sans-serif", family.replace('\'', "")) }
+}
+
+/// The width of a text, how far it goes above its line, and the height of a line.
+pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, family: Option<&str>) -> (f64, f64, f64) {
+    let run = || {
+        let page = web_sys::window()?.document()?;
+        let look = |element: &web_sys::Element, name: &str| {
+            web_sys::window()?.get_computed_style(element).ok()??.get_property_value(name).ok()
+        };
+        // The size that the user has set in the browser.
+        let root = look(&page.document_element()?, "font-size")?.trim_end_matches("px").parse::<f64>().ok()?;
+        let family = match family {
+            Some(family) => css_family(family),
+            None => look(page.body()?.as_ref(), "font-family")?,
+        };
+        let canvas = page.create_element("canvas").ok()?;
+        let method = |object: &JsValue, name: &str| property(object, name).dyn_into::<js_sys::Function>().ok();
+        let pen = method(&canvas, "getContext")?.call1(&canvas, &"2d".into()).ok()?;
+        let font = format!("{} {}px {family}", weight.number(), size / ROOT_SIZE * root);
+        js_sys::Reflect::set(&pen, &"font".into(), &font.into()).ok()?;
+        let found = method(&pen, "measureText")?.call1(&pen, &text.into()).ok()?;
+        let number = |name: &str| property(&found, name).as_f64();
+        let (above, below) = (number("fontBoundingBoxAscent")?, number("fontBoundingBoxDescent")?);
+        Some((number("width")?, above, above + below))
+    };
+    run().unwrap_or_default()
 }
 
 pub(crate) fn build_canvas(canvas: &crate::Canvas) -> HtmlElement {
@@ -3269,7 +3303,7 @@ fn build_element(node: &Node) -> HtmlElement {
                 style(&native, "line-height", &text_length(line_height, text.max_scale));
             }
             if let Some(family) = &text.font {
-                style(&native, "font-family", &format!("'{}', system-ui, sans-serif", family.replace('\'', "")));
+                style(&native, "font-family", &css_family(family));
             }
             match text.align {
                 Align::Center => style(&native, "text-align", "center"),

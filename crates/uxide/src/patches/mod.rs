@@ -15,6 +15,8 @@ mod base;
 mod offer;
 #[cfg(all(feature = "patchable", target_os = "wasi"))]
 mod package;
+#[cfg(target_os = "wasi")]
+pub(crate) use package::measure_text;
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
 mod protocol;
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
