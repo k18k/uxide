@@ -45,7 +45,7 @@ final class UxideAppDelegate: UIResponder, UIApplicationDelegate {
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)
         guard builder.system == .main else { return }
-        // It would only say that there is no help.
+        // It would only say that there is no help. macOS 26 keeps the word, with a search in the menus.
         builder.remove(menu: .help)
         let commands = (NSClassFromString("UxideKeys") as? UxideFillsMenuBar.Type)?.commands ?? []
         if !commands.isEmpty {

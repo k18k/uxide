@@ -352,12 +352,14 @@ async fn window_itself() {
     println!("mac: the window");
     until("the window", || window().is_some()).await;
     let native = native_window();
-    sleep(200).await;
-    // SAFETY: methods of NSWindow without arguments.
-    let (size, content, title): (CGSize, CGSize, Retained<NSString>) =
-        unsafe { (msg_send![&native, minSize], msg_send![&native, contentMinSize], msg_send![&native, title]) };
-    println!("mac: at least {size:?} {content:?}");
-    assert_eq!((content.width, content.height), (480.0, 360.0), "[desktop] in uxide.toml");
+    let least = || -> CGSize {
+        // SAFETY: a method of NSWindow without arguments.
+        unsafe { msg_send![&native, contentMinSize] }
+    };
+    // UIKit of macOS 26 has the window a moment without it.
+    until("[desktop] in uxide.toml", || least() == CGSize { width: 480.0, height: 360.0 }).await;
+    // SAFETY: a method of NSWindow without arguments.
+    let title: Retained<NSString> = unsafe { msg_send![&native, title] };
     let shown = window_size();
     assert_eq!(title.to_string(), "Uxide on a Mac");
     println!("mac: {shown:?}, text scale {}", text_scale());
@@ -425,7 +427,6 @@ async fn fields() {
 
     let names = menu_titles();
     assert!(names.contains(&"Save".to_string()), "a shortcut stands in the menu bar: {names:?}");
-    assert!(!names.contains(&"Help".to_string()), "{names:?}");
     press_menu("Save");
     until("what the menu does", || noted() == ["saved"]).await;
 }
