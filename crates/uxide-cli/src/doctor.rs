@@ -65,6 +65,7 @@ fn targets(platforms: &[Platform]) -> Option<String> {
         Platform::Web => Some(web::TARGET),
         // Built with what Rust is installed for.
         Platform::Gtk => None,
+        Platform::Mac => Some(ios::MAC_TARGET),
     });
     let missing: Vec<_> = needed.filter(|target| !installed.lines().any(|line| line.trim() == *target)).collect();
     (!missing.is_empty()).then(|| format!("The first build installs these Rust targets: {}", missing.join(", ")))
@@ -181,6 +182,10 @@ pub fn run() -> Result<(), String> {
         report.note(&missing);
     }
 
+    // An app for the Mac needs Xcode too, and no simulator.
+    if platforms.contains(&Platform::Mac) && !platforms.contains(&Platform::Ios) {
+        report.check(xcode());
+    }
     if platforms.contains(&Platform::Ios) {
         let xcode = xcode();
         let works = xcode.is_ok();

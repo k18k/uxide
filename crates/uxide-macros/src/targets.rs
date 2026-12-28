@@ -8,14 +8,14 @@ use syn::spanned::Spanned;
 use syn::{Error, FnArg, Ident, ItemFn, Meta, Pat, Signature, Token};
 
 /// In the order that `__on_target!` expects.
-const ALL: [&str; 4] = ["ios", "android", "web", "gtk"];
+const ALL: [&str; 5] = ["ios", "android", "web", "gtk", "mac"];
 
 /// Targets in the order of [`ALL`].
 pub struct Targets(Vec<&'static str>);
 
 fn known(name: &Ident) -> syn::Result<&'static str> {
     ALL.into_iter().find(|own| name == own).ok_or_else(|| {
-        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web` and `gtk`"))
+        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web`, `gtk` and `mac`"))
     })
 }
 
@@ -203,7 +203,7 @@ mod tests {
     fn targets_are_listed_or_left_out() {
         let read = |text: &str| Targets::of(&text.parse().unwrap()).map(|found| found.map(|found| found.0));
         assert_eq!(read("gtk, ios").unwrap(), Some(vec!["ios", "gtk"]));
-        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "gtk"]));
+        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "gtk", "mac"]));
         assert_eq!(read("patchable").unwrap(), None);
         assert_eq!(read("").unwrap(), None);
         assert!(read("windows").unwrap_err().to_string().contains("`windows` is not a target"));

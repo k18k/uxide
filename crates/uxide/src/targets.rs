@@ -104,9 +104,9 @@ pub const fn fits_with<Props, V: Fits, F: Fn(Props) -> V + Copy>(_component: F) 
 
 /// `__on_target! { [ios web] { code } { other code } }`: the first code if this target is in the
 /// list, and the second one if not. The macros write it, always with the targets in the order ios,
-/// android, web, gtk. The crate of an app cannot ask by itself: it does not know the name of the
+/// android, web, gtk, mac. The crate of an app cannot ask by itself: it does not know the name of the
 /// switch for desktop apps.
-#[cfg(target_os = "ios")]
+#[cfg(all(target_os = "ios", not(target_abi = "macabi")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
@@ -140,11 +140,21 @@ macro_rules! __on_target {
     ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
 }
 
+/// The Mac has the system of an iPhone for the compiler, and is a target of its own for an app.
+#[cfg(target_abi = "macabi")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_target {
+    ([mac] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
+    ([] { $($here:tt)* } { $($others:tt)* }) => { $($others)* };
+    ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
+}
+
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
-    ([gtk] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
+    ([gtk $($more:ident)*] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
     ([] { $($here:tt)* } { $($others:tt)* }) => { $($others)* };
     ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
 }

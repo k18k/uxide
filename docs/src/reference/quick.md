@@ -400,6 +400,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `scroll_handle()` | `Scroll` | For a `List` or a `ScrollView`: `to_start()`, `to_end()`, `to(points)`, `to_row(index)` |
 | `on_key(\|key: Key\| …)` | | Hears a real keyboard |
 | `shortcut("Ctrl+S", "Save", \|\| …)` | | Keys pressed together |
+| `shortcut_label("Ctrl+S")` | `String` | `⌘S` on devices from Apple, for a hint |
 | `window_title(\|\| …)`, `before_close(\|\| bool)`, `close_window()` | | The window of a desktop app |
 | `keep_screen_on(true)` | | The screen stays on while the component is there |
 | `lock_orientation(Orientation::Landscape)` | | Turns the app while the component is there |
@@ -511,25 +512,26 @@ Write `uxide::` before these:
 | Command | Options |
 |---|---|
 | `uxide new <folder>` | `--template tabs`, `sign-in` or `server`; `--ci github`; `--module` for a crate with native code |
-| `uxide run <platform>…` | `--watch`, `--hot` (iOS, Android), `--device <name or serial>`, `--inspect`, `--env NAME=value`; for the web `--phone`, `--port <number>`, `--no-open` |
+| `uxide run <platform>…` | `--watch`, `--hot` (iOS, Android, Mac), `--device <name or serial>`, `--inspect`, `--env NAME=value`; for the web `--phone`, `--port <number>`, `--no-open` |
 | `uxide test <platform>…` | `--only <text>`, `--device <name or serial>` |
 | `uxide build ios` | `--archive` for the App Store |
 | `uxide build android` | `--bundle` for Google Play |
 | `uxide build web` | |
 | `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
-| `uxide submit ios` | |
+| `uxide build mac` | `--archive` for the App Store |
+| `uxide submit ios`, `uxide submit mac` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
 | `uxide patch <platform>…` | `ios`, `android`; `--back` takes patches back |
 | `uxide patch keys` | |
 | `uxide check` | |
 | `uxide fmt [<file>…]` | `--check`, `--stdin` |
 | `uxide doctor` | |
-| `uxide open ios`, `uxide open android` | |
+| `uxide open ios`, `uxide open android`, `uxide open mac` | |
 | `uxide symbolicate <file>` | |
 | `uxide upgrade [<version>]` | |
 | `uxide ci github` | |
 
-A platform is `ios`, `android` or `web`; `run` and `test` also take several, or `all`. `--variant <name>` works with `run`, `build`, `submit`, `test`, `check`, `open` and `symbolicate`, `--verbose` with every command. `uxide --version` and `uxide --help` stand alone.
+A platform is `ios`, `android` or `web`, and for desktop apps `mac` or `gtk`; `run` and `test` also take several, or `all`. `--variant <name>` works with `run`, `build`, `submit`, `test`, `check`, `open` and `symbolicate`, `--verbose` with every command. `uxide --version` and `uxide --help` stand alone.
 
 Read from the environment:
 
@@ -556,7 +558,7 @@ Paths are relative to `uxide.toml`.
 | `version` | text | `"1.0.0"` |
 | `build` | whole number | `1` |
 | `icon` | path of a square image | a gray icon |
-| `platforms` | list of `"ios"`, `"android"`, `"web"`, `"gtk"` | the first three |
+| `platforms` | list of `"ios"`, `"android"`, `"web"`, `"gtk"`, `"mac"` | the first three |
 | `scheme` | text like `notes` | none |
 | `domains` | list of texts like `example.com` | none |
 | `languages` | list of codes like `pl` | none |
@@ -662,6 +664,22 @@ Paths are relative to `uxide.toml`.
 | `head` | HTML for `<head>` | none |
 | `splash` | path of a file with HTML | `[splash]` |
 | `push_key` | text: the public VAPID key | none |
+
+### [desktop]
+
+| Key | Type | Default |
+|---|---|---|
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
+
+### [mac]
+
+| Key | Type | Default |
+|---|---|---|
+| `id` | text | `ios.id` |
+| `category` | text like `"public.app-category.productivity"` | none |
+| `info` | table: `[mac.info]` | |
+| `entitlements` | table: `[mac.entitlements]` | |
 
 ### [gtk]
 

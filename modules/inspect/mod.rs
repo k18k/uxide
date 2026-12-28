@@ -251,7 +251,7 @@ pub(crate) fn changed(name: Option<&str>, place: &Location, readers: Vec<u64>) {
 // Pointing at an element
 // ---------------------------------------------------------------------------
 
-#[native_module(ios = "UxideInspecting", android = "dev.uxide.Inspecting", web = "UxideInspecting", gtk = gtk)]
+#[native_module(ios = "UxideInspecting", android = "dev.uxide.Inspecting", web = "UxideInspecting", gtk = gtk, mac)]
 trait Inspecting {
     /// Waits for a touch and answers with the numbers of the elements there,
     /// the smallest first. Nothing under the finger gets the touch.

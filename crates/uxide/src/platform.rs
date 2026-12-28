@@ -229,8 +229,8 @@ pub struct Sending(Rc<RefCell<Option<Stop>>>);
 type Stop = Box<dyn FnOnce()>;
 
 impl Sending {
-    /// Stops it, and `done` never runs. An app for Linux closes the connection; other platforms let
-    /// the request end and throw its answer away. Whether the server has done something already
+    /// Stops it, and `done` never runs. On iOS, macOS and Linux the connection is closed; Android and
+    /// the web let the request end and throw its answer away. Whether the server has done something already
     /// nobody knows.
     pub fn cancel(&self) {
         let cancel = self.0.take();

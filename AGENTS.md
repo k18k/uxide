@@ -4,14 +4,14 @@ This file is about changing the framework itself. To build an app with it, use [
 
 Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [the architecture page](docs/src/contributing/architecture.md) explains how the parts fit together.
 
-Uxide is a Rust framework for iOS, Android and web apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
+Uxide is a Rust framework for iOS, Android, web and desktop apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
 
 ## Where things are
 
 | Path | What it is |
 |---|---|
 | `crates/uxide/src/view.rs` | The elements and their properties |
-| `crates/uxide/src/{ios,android,web,gtk,headless}.rs` | One backend per platform; `headless` is for tests |
+| `crates/uxide/src/{ios,android,web,gtk,headless}.rs` | One backend per platform; `headless` is for tests. macOS uses `ios.rs`, with what only a computer has in `ios/mac.rs` |
 | `crates/uxide/src/gtk.rs` | Desktop apps with GTK 4, only with `--cfg uxide_desktop`; `gtk/` has its parts. A server for Linux is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds) |
 | `crates/uxide/src/layout.rs` | Where children of a container go, used on iOS. `BoxView.kt` and the styles in `web.rs` follow the same rules |
 | `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |
@@ -34,6 +34,7 @@ Uxide is a Rust framework for iOS, Android and web apps with native views. A com
 ```bash
 cargo test -p uxide        # the framework, no device needed
 scripts/check.sh           # what CI checks: format, Clippy for every platform, tests, docs
+scripts/mac.sh             # on a Mac: an app that checks itself in an invisible window (check.sh runs it too)
 scripts/desktop.sh         # a part of it: the backend for Linux, in a real window; needs GTK 4 and libsoup
 ```
 
@@ -57,5 +58,16 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - Do not publish crates, push tags or change the version unless asked to. See [the release steps](docs/src/contributing/releasing.md).
 - When users will notice a change, add a line to `CHANGELOG.md` and update `docs/src/`, `ROADMAP.md` and `skills/uxide/SKILL.md`. `README.md` stays short: details go into the documentation.
 - Say what you did not test. Simulators and emulators do not count as phones.
+
+## How to decide
+
+When two ways of doing something, or two pieces of code that conflict, exclude each other, the one wins that is better in this order:
+
+1. for the people who use the app: speed, few bugs, and a UI that feels right on their device
+2. for developers who build with Uxide: less to write, clear errors
+3. technical correctness
+4. other good patterns
+
+A later point never outweighs an earlier one. Say in the commit or the pull request what you have chosen and why.
 
 Code, comments and docs are in plain English. Comments explain why, not what.

@@ -8,3 +8,6 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 '''
+
+[mac.entitlements]
+"UxideExports.swift" = { "com.apple.security.files.user-selected.read-write" = true }

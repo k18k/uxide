@@ -59,7 +59,7 @@ mod gtk;
 /// mention: see the [guide](https://k18k.github.io/uxide/guide/media.html#scanning-codes).
 /// Among browsers, those based on Chromium can read codes on Android and on a Mac;
 /// in others it fails with a reason.
-#[native_module(ios = "UxideScanner", android = "dev.uxide.Scanner", web = "UxideScanner", gtk = gtk)]
+#[native_module(ios = "UxideScanner", android = "dev.uxide.Scanner", web = "UxideScanner", gtk = gtk, mac)]
 pub trait Scanner {
     /// `hint` stands below the picture. `None` if the user closed it.
     fn scan(hint: String) -> Result<Option<ScannedCode>, String>;

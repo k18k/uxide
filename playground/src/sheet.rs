@@ -42,6 +42,16 @@ pub const SNIPPETS: &[(&str, &str)] = &[
     ),
     ("Text", r#"Text { font_size: 20, bold: true, color: Color::Accent, "Hello" }"#),
     ("Button", r#"Button { on_click: || alert("Hello", "You pressed it."), "Press me" }"#),
+    ("IconButton", r#"IconButton { icon: icons::HEART, label: "Like", on_click: || {} }"#),
+    (
+        "Split",
+        r#"Split {
+    height: 120,
+    size: signal(140.0),
+    View { Text { "Drag the line" } }
+    View { Text { "The rest" } }
+}"#,
+    ),
     ("TextInput", r#"TextInput { value: signal(String::new()), placeholder: "Your name" }"#),
     ("Switch", r#"Switch { value: signal(true), label: "Wi-Fi" }"#),
     ("Checkbox", r#"Checkbox { value: signal(false), "I agree" }"#),

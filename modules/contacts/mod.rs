@@ -57,7 +57,7 @@ impl<'de> Deserialize<'de> for Picked {
 
 /// The contacts of the phone. Browsers have none, so an app for the web too
 /// needs a fallback.
-#[native_module(ios = "UxideContacts", android = "dev.uxide.Contacts")]
+#[native_module(ios = "UxideContacts", android = "dev.uxide.Contacts", mac)]
 pub trait Contacts {
     /// Lets the user choose a phone number.
     fn pick_phone() -> Option<Picked>;

@@ -72,18 +72,19 @@ For the components of the page [Patches](../guide/patches.md).
 
 - `` `…` does not work on the platform this is compiled for ``: A native module has no code for this platform. `needs a fallback here` marks the place: Two notes say what to do: ``say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events``, and ``if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
-- `` `…` is not a target: there are `ios`, `android`, `web` and `gtk` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
+- `` `…` is not a target: there are `ios`, `android`, `web`, `gtk` and `mac` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
 - ``` `…` is not for this target either: give it an `else` too ```: What stands behind an `else` is not for this [target](../guide/targets.md) itself.
 - ``a component without a body has native code in the folder `gtk`, so it is for `gtk` alone: `#[component(gtk)]` ``: Only a widget of GTK is made this way. Give the component a body, or name `gtk` alone.
 - `the code for Linux belongs into gtk/….rs`: A `#[component(gtk)]` without a body, or a `#[native_module]` with `gtk` in its list, has its Rust code in this file beside `src/`.
-- `` `…` is not `ios`, `android`, `web` or `gtk` ``: Another word stands in the list of `#[native_module(…)]`.
+- `` `…` is not `ios`, `android`, `web`, `gtk` or `mac` ``: Another word stands in the list of `#[native_module(…)]`.
+- ``the class has one name on both: the Mac runs the Swift for iOS``: `#[native_module]` has another name behind `mac =` than behind `ios =`. Write `mac` alone.
 - `` a native module holds only functions, like `fn unlock(reason: String) -> bool;` ``: The trait has a constant or a type in it.
 - `` the body is written in Swift, Kotlin or JavaScript; say what happens without it where you call it, with `.or(...)` ``: A function of the trait has a body. End it with `;`.
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
 - `` an argument must be a plain name, like `reason: String` ``: An argument is a pattern.
 
 - ``` `--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds).
-- `Uxide has desktop apps only for Linux so far: https://github.com/k18k/uxide/issues/138`: `--cfg uxide_desktop` is set in a build for Windows or macOS.
+- `` `--cfg uxide_desktop` is for Linux only: `uxide run mac` builds an app for macOS without it, and Windows comes later, see https://github.com/k18k/uxide/issues/138 ``: The switch is set in a build for Windows or macOS.
 
 ## The compiler: addresses
 
@@ -163,9 +164,9 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``…: …. This command needs `uxide` …``: The command does not find its files in the crate `uxide`. Install the version of the command that the app has.
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
-- ``unknown platform `…`: choose from ios, android, web, gtk``: Write it in small letters.
-- `` `--hot` is for iOS and Android; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
-- `the app ended with …`: `uxide run gtk` ends with the app. What went wrong is above it.
+- ``unknown platform `…`: choose from ios, android, web, gtk, mac``: Write it in small letters.
+- `` `--hot` is for iOS, Android and the Mac; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
+- `the app ended with …`: `uxide run gtk` and `uxide run mac` end with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
 - `the build failed`: Also `the build failed (see above)`: what went wrong is above it. `--verbose` shows all that Xcode and Gradle say.
@@ -256,13 +257,20 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not list simulators (…). Is Xcode installed?`: The command line tools alone are not enough. `uxide doctor` says how to choose Xcode.
 - `Could not reload: …. Waiting for the next change.`: `--hot` goes on with the old code. Save again, or restart the command.
 - ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#ios``: For `uxide build ios --archive`.
-- ``there is no archive yet: run `uxide build ios --archive` first``: `uxide submit ios` uploads what that command made.
-- ``the archive is version … (…), but uxide.toml says … (…): run `uxide build ios --archive` again``: `uxide.toml` was changed after the build.
+- ``there is no archive yet: run `uxide build … --archive` first``: `uxide submit` uploads what that command made.
+- ``the archive is version … (…), but uxide.toml says … (…): run `uxide build … --archive` again``: `uxide.toml` was changed after the build.
 - `the … failed (see above)`: Xcode could not export or upload the app. Its reason is above.
 - `a key of App Store Connect needs all of UXIDE_APPLE_KEY, UXIDE_APPLE_KEY_ID and UXIDE_APPLE_ISSUER`: Only some of the three variables are set.
 - `UXIDE_APPLE_KEY names …, which is not a file`: It is the path of the `.p8` file.
 - `The app asks the user for something: say why with … under [ios.info] in uxide.toml.`: The App Store refuses an app without these texts.
 - `The app uses … (…). The App Store wants the reason: say it with … under [ios.privacy.reasons] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know`: Code of yours or of a dependency uses a part of the system that Apple asks about.
+
+## The command: macOS
+
+- `an app for the Mac can only be built on a Mac`: Leave `mac` out of `app.platforms` on other computers.
+- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/desktop.html#macos``: For `uxide build mac --archive`.
+- ``Apple did not accept the app (see above); `xcrun notarytool log` has the reasons``: The app is built and signed, but other Macs would refuse to open it.
+- ``the Keychain of a Mac wants a signed app: set `team` under [ios] in uxide.toml``: From `Secrets`, in an app that nobody has signed.
 
 ## The command: Android
 
@@ -294,7 +302,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not sign with openssl: …`: `openssl` is missing or does not start.
 - `openssl does not take the key: …`: The `private_key` in the file of the account is damaged.
 - `could not run curl: …`: `curl` is missing.
-- `` there are two stores: `uxide submit ios` and `uxide submit android` ``: The web is not submitted; see [Hosting a web app](../guide/hosting.md).
+- `` this can be `uxide submit ios`, `mac` or `android` ``: The web is not submitted; see [Hosting a web app](../guide/hosting.md).
 - ``The app registers for messages of a server, but has no Firebase project, so on Android it gets an error instead of a token: name its google-services.json with `google_services` under [android] in uxide.toml, see https://k18k.github.io/uxide/guide/push.html#android``: The build goes on.
 
 ## The command: web
@@ -429,8 +437,8 @@ A text like these stands on the screen where the element should be.
 - `` `…` has no Linux implementation ``: A `Native` element has Swift, Kotlin and JavaScript, but no GTK. Say so at its component with [`#[component(not(gtk))]`](../guide/targets.md).
 - `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which.
-- ``` `uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-not-there).
-- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-not-there).
+- ``` `uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-missing-on-linux).
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-missing-on-linux).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

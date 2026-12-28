@@ -29,7 +29,9 @@ final class UxideTurning: NSObject {
                 }
             }
             // Refused on an iPad with several windows, where nothing turns.
+            #if !targetEnvironment(macCatalyst)
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: next))
+            #endif
         }
         call.reply()
     }

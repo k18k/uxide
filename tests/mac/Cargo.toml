@@ -1,0 +1,18 @@
+[package]
+name = "mac_app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+uxide = { path = "../.." }
+# In the versions that Uxide uses.
+block2 = "0.6.2"
+objc2-core-foundation = "0.3.2"
+objc2-core-graphics = "0.3.2"
+
+# On its own, since nothing but `scripts/mac.sh` builds it.
+[workspace]

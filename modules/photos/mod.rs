@@ -9,7 +9,7 @@ use crate::files::{PickedFile, receive};
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 pub(crate) mod gtk;
 
-#[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", gtk = gtk)]
+#[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", gtk = gtk, mac)]
 trait Files {
     fn pick_photo() -> Option<Value>;
 }

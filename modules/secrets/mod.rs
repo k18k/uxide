@@ -23,7 +23,7 @@ mod gtk;
 ///     Secrets::get("token").then(move |saved| token.set(saved));
 /// }
 /// ```
-#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets", web = "UxideSecrets", gtk = gtk)]
+#[native_module(ios = "UxideSecrets", android = "dev.uxide.Secrets", web = "UxideSecrets", gtk = gtk, mac)]
 pub trait Secrets {
     fn get(key: String) -> Option<String>;
     fn set(key: String, value: String);
@@ -47,7 +47,7 @@ pub trait Secrets {
 /// when they turn the lock of the phone off. So keep another way to the data,
 /// such as signing in again. Browsers cannot do this, so an app for the web too
 /// adds `.or(…)`.
-#[native_module(ios = "UxideGuardedSecrets", android = "dev.uxide.GuardedSecrets")]
+#[native_module(ios = "UxideGuardedSecrets", android = "dev.uxide.GuardedSecrets", mac)]
 pub trait GuardedSecrets {
     /// Whether there is a value, without asking the user.
     fn has(key: String) -> bool;

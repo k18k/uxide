@@ -106,6 +106,9 @@ pub mod modules {
     #[derive(Default)]
     pub struct Modules {
         pub ios: Vec<Source>,
+        /// All that an app for the Mac may need: those for iOS, and what the folder `mac` has beside
+        /// them or in their place.
+        pub mac: Vec<Source>,
         pub android: Vec<Source>,
         pub web: Vec<Source>,
         /// Service workers, which a browser wants in files of their own.
@@ -124,6 +127,8 @@ pub mod modules {
         pub ios_libraries: Vec<(String, Vec<String>)>,
         /// What a file may use of the system only if the app is signed with it.
         pub ios_entitlements: Vec<(String, BTreeMap<String, toml::Value>)>,
+        /// What a file may do in the sandbox of a Mac only if the app is signed with it.
+        pub mac_entitlements: Vec<(String, BTreeMap<String, toml::Value>)>,
         /// The permissions a file needs by itself.
         pub android_permissions: Vec<(String, Vec<String>)>,
         /// What a file adds to the manifest, inside `<application>`.
@@ -142,8 +147,15 @@ pub mod modules {
     #[serde(deny_unknown_fields, default)]
     struct Needs {
         ios: Ios,
+        mac: Mac,
         android: Android,
         web: Web,
+    }
+
+    #[derive(Default, Deserialize)]
+    #[serde(deny_unknown_fields, default)]
+    struct Mac {
+        entitlements: BTreeMap<String, BTreeMap<String, toml::Value>>,
     }
 
     #[derive(Default, Deserialize)]
@@ -191,9 +203,18 @@ pub mod modules {
     impl Modules {
         /// Whether a Swift file changes the Xcode project, so that it is in one only
         /// if the app is seen to call it, in a debug build too.
-        pub fn changes_project(&self, file: &str) -> bool {
+        pub fn changes_project(&self, file: &str, is_mac: bool) -> bool {
             self.ios_packages.iter().any(|(own, _)| own == file)
-                || self.ios_entitlements.iter().any(|(own, _)| own == file)
+                || self.entitlements(is_mac).iter().any(|(own, _)| own == file)
+        }
+
+        pub fn swift(&self, is_mac: bool) -> &[Source] {
+            if is_mac { &self.mac } else { &self.ios }
+        }
+
+        /// What the files need the app to be signed with.
+        pub fn entitlements(&self, is_mac: bool) -> &[(String, BTreeMap<String, toml::Value>)] {
+            if is_mac { &self.mac_entitlements } else { &self.ios_entitlements }
         }
     }
 
@@ -208,6 +229,7 @@ pub mod modules {
             };
             for (platform, extension, sources) in [
                 ("ios", ".swift", &mut all.ios),
+                ("mac", ".swift", &mut all.mac),
                 ("android", ".kt", &mut all.android),
                 ("android", ".xml", &mut all.drawables),
                 ("web", WORKER, &mut all.web_workers),
@@ -240,12 +262,16 @@ pub mod modules {
             all.ios_packages.extend(needs.ios.packages);
             all.ios_libraries.extend(needs.ios.libraries);
             all.ios_entitlements.extend(needs.ios.entitlements);
+            all.mac_entitlements.extend(needs.mac.entitlements);
             all.android_permissions.extend(needs.android.permissions);
             all.android_manifest.extend(needs.android.manifest);
             all.android_dependencies.extend(needs.android.dependencies);
             all.asked_on_android.extend(needs.android.asked);
         }
-        for sources in [&mut all.ios, &mut all.android, &mut all.web, &mut all.web_workers] {
+        let shared = all.ios.iter().filter(|(name, _)| !all.mac.iter().any(|(own, _)| own == name));
+        let shared: Vec<_> = shared.cloned().collect();
+        all.mac.extend(shared);
+        for sources in [&mut all.ios, &mut all.mac, &mut all.android, &mut all.web, &mut all.web_workers] {
             sources.sort();
         }
         Ok(all)
@@ -350,7 +376,8 @@ pub mod modules {
             assert_eq!(names(&own.ios, "UxidePush"), ["UxideNotificationCenter.swift", "UxidePush.swift"]);
             assert_eq!(names(&own.web, "UxidePush"), ["push.js"]);
             assert_eq!(names(&own.web_workers, "UxidePush"), ["uxide-push.worker.js"]);
-            assert!(own.changes_project("UxidePush.swift") && !own.changes_project("UxideNotifications.swift"));
+            assert!(own.changes_project("UxidePush.swift", false));
+            assert!(!own.changes_project("UxideNotifications.swift", false));
         }
 
         #[test]

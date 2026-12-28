@@ -28,7 +28,7 @@ pub fn run(report: &str) -> Result<(), String> {
     }
     let folder = project.symbols(version, build).join(platform);
     let (mut tool, symbols) = match platform {
-        "ios" => {
+        "ios" | "mac" => {
             let symbols = folder.join("App");
             let mut atos = Command::new("atos");
             // Apps begin at this address before the system moves them.
@@ -77,7 +77,7 @@ pub fn run(report: &str) -> Result<(), String> {
         "__rust",
     ];
     let mut lines = output(&mut tool)?;
-    if platform == "ios" {
+    if platform != "android" {
         lines = readable(&lines).unwrap_or(lines);
     }
     for line in lines.lines().filter(|line| !line.trim().is_empty()) {

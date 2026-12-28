@@ -130,7 +130,7 @@ pub fn current() -> Call<Location, Result<Place, String>> {
 }
 
 /// Where the user is.
-#[native_module(ios = "UxideLocation", android = "dev.uxide.Location", web = "UxideLocation", gtk = gtk)]
+#[native_module(ios = "UxideLocation", android = "dev.uxide.Location", web = "UxideLocation", gtk = gtk, mac)]
 pub trait Location {
     /// The place now. Asks the user for the permission if the app does not have it.
     fn current(accuracy: Accuracy) -> Result<Place, String>;

@@ -4,3 +4,6 @@
 
 [android.permissions]
 "Recorder.kt" = ["android.permission.RECORD_AUDIO"]
+
+[mac.entitlements]
+"UxideRecorder.swift" = { "com.apple.security.device.audio-input" = true }

@@ -11,3 +11,6 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 '''
+
+[mac.entitlements]
+"UxideCamera.swift" = { "com.apple.security.device.camera" = true }

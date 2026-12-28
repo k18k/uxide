@@ -68,6 +68,7 @@ A signal changes its views at once, not at the end of a frame, so the next line 
 | `ios.rs` | UIKit | directly, through `objc2` |
 | `android.rs` | Android views | through JNI, with the Kotlin class `dev.uxide.Bridge` and a few others in the CLI's templates |
 | `web.rs` | the DOM | through `web-sys` |
+| `ios.rs` with `ios/mac.rs` | UIKit on macOS, through Mac Catalyst | like iOS |
 | `gtk.rs` | GTK 4, on a desktop | directly, through `gtk4` |
 | `headless.rs` | none, for tests | keeps the tree in memory |
 
@@ -79,6 +80,8 @@ A backend is compiled only for its own target, so `cargo test` on a computer doe
 
 The native half of a module is Rust there too, in `modules/<name>/gtk/mod.rs`. `#[native_module(…, gtk = gtk)]` names it (an app writes `gtk` alone and has the file in its folder `gtk/`), and a call goes to the function of the same name with the values as they are, not as JSON.
 
+macOS has no backend of its own: `ios.rs` is compiled for `aarch64-apple-ios-macabi`, where `target_os` is `ios` and `target_abi` is `macabi`, and `ios/mac.rs` does what only a computer needs, such as the window and its keys. In code for both, `ON_MAC` or `cfg(target_abi = "macabi")` tells them apart. The command makes the same Xcode project with other settings (`Project::for_mac`); `mac.rs` starts the app and makes the image. In a module, a Swift file in `mac/` takes the place of the one with the same name in `ios/`, and `[mac.entitlements]` in `module.toml` names what the sandbox has to allow. `scripts/mac.sh` runs the app in `tests/mac`, which clicks, types and looks at itself in a transparent window.
+
 ## A server and a desktop app are separate builds
 
 A phone and a browser have a target of their own, and the target chooses the backend. A desktop app for Linux and a server on Linux have the same one, so a switch tells them apart:
@@ -89,7 +92,7 @@ RUSTFLAGS="--cfg uxide_desktop" cargo build
 
 | Build | Views | Feature `server` |
 |---|---|---|
-| with `--cfg uxide_desktop` | GTK 4 on Linux; other computers have no backend yet, which is an error of the compiler | an error of the compiler |
+| with `--cfg uxide_desktop` | GTK 4 on Linux; an error of the compiler on other computers. macOS needs no switch: it has a target of its own | an error of the compiler |
 | without it | none: tests with `headless`, tools, a server | as you like |
 
 This holds also when both run on one computer: build them one after the other, and let the app talk to its server over the network, as a phone does. `cargo test` and a server never need GTK.

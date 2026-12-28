@@ -66,6 +66,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `cargo test` | Runs the tests. No device needed. Do this first. |
 | `uxide build web` | Release build. Also `ios` and `android`; signed for the stores with `ios --archive` and `android --bundle`. `uxide submit` uploads them: only when asked to. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
+| `uxide run mac`, `uxide build mac` | A desktop app for macOS, only on a Mac with Xcode: `--watch`, `--hot`; `build` makes a `.dmg`, `--archive` one for the App Store. `mac` is a target of its own beside `ios`; its Swift comes from `ios/` and `mac/`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html#macos) |
 | `uxide run gtk`, `uxide build gtk` | A desktop app with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
@@ -77,7 +78,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | Element | Properties |
 |---|---|
 | `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …`, `on_pinch: move \|pinch: Pinch\| …` |
-| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `selectable`, `text`, `spans: ["a ".into(), Span::new("b").bold().color(Color::Danger)]` (looks only on Linux so far) |
+| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `selectable`, `text`, `spans: ["a ".into(), Span::new("b").bold().color(Color::Danger)]` (looks only on iOS, macOS and Linux so far) |
 | `Button` | `on_click`, `disabled`, `text` |
 | `IconButton` | `icon: icons::PLUS`, `label`, `on_click`, `disabled`, `size`, `color` |
 | `Split` | Two children with a line to drag between them, for wide windows: `size` (a `Signal<f64>`), `min`, `max`, `vertical` |
@@ -506,7 +507,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
 - `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
 - `Database::encrypted("records.db")` has the same `run(steps)` and `migrate(changes)` on a file that SQLCipher encrypts, with a key the app never sees; `encrypt_from("notes.db")` before the first call moves a plain database into it. It is in no backup. When `is_lost()` answers `Ok(true)` the key is gone: ask the user, then `delete()`. The app must show the license of SQLCipher. Tests: `app.reply_native("EncryptedDatabase.run", …)`.
-- A real keyboard: `shortcut("Ctrl+S", "Save", || …)` (Ctrl is ⌘ on Apple devices) and `on_key(move |key| match key { Key::Char('a') => …, Key::Enter => …, _ => {} })` in a component, for as long as it is there. Return `true` for a key you have used. Tests: `app.press_key("Ctrl+S")`.
+- A real keyboard: `shortcut("Ctrl+S", "Save", || …)` (Ctrl is ⌘ on Apple devices; `shortcut_label("Ctrl+S")` writes it for the user) and `on_key(move |key| match key { Key::Char('a') => …, Key::Enter => …, _ => {} })` in a component, for as long as it is there. Return `true` for a key you have used. Tests: `app.press_key("Ctrl+S")`.
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.
 - `cover(locked, || ux! { … })` in the root component shows a lock over everything and keeps what is under it.
 - `timestamp()` is the time of day in milliseconds since 1970, on the web too; `app.set_time(ms)` in tests.

@@ -75,6 +75,8 @@ pub fn numbered(pairs: Vec<Pair>) -> Vec<(u64, Pair)> {
     pairs
 }
 
+// Clippy does not see the `const` in what the macro makes for Android.
+#[cfg_attr(target_os = "android", allow(clippy::missing_const_for_thread_local))]
 pub fn next_id() -> u64 {
     thread_local! {
         static LAST: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };

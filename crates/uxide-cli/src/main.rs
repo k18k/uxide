@@ -11,6 +11,7 @@ mod gtk;
 mod icons;
 mod inspector;
 mod ios;
+mod mac;
 mod new;
 mod patch;
 mod privacy;
@@ -77,6 +78,11 @@ Usage: uxide <command>
         Build the app as a program for this computer and open its window.
         --watch   rebuild and restart after every saved change
 
+  run mac [--watch | --hot]
+        Build the app as a program for this Mac and open its window.
+        --watch   rebuild and restart after every saved change
+        --hot     load changes of the app's code into the running app
+
   With every `run`:
         --inspect  show the elements and signals of the running app, and what
                   has changed why, on a page in your browser
@@ -90,16 +96,16 @@ Usage: uxide <command>
         --only <text>   only the tests with this in their name
         --device        as with `run`
 
-  build ios | android | web | gtk
+  build ios | android | web | gtk | mac
         Make an optimized build to ship. For Linux packages for Debian and
         Ubuntu, Fedora and openSUSE, and Arch, an archive for others, and a
-        manifest for Flatpak.
-        --archive   iOS: signed for the App Store
+        manifest for Flatpak; for the Mac an image to open.
+        --archive   iOS and Mac: signed for the App Store
         --bundle    Android: signed for Google Play
         --arch <names>  gtk: x86_64, aarch64, armv7 or all, with commas between
                         them; this computer's without it
 
-  submit ios | android
+  submit ios | mac | android
         Upload that build: to TestFlight, or to a track of Google Play.
         --track <name>  Android: internal (the default), alpha, beta or
                         production
@@ -135,7 +141,7 @@ Usage: uxide <command>
         `ux!` too. --check changes nothing and fails if there is something to do.
         --stdin formats what an editor sends.
 
-  open ios | android
+  open ios | android | mac
         Open the generated project in Xcode or Android Studio (for signing
         and uploading).
 
@@ -294,9 +300,13 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "android"] if hot => android::run_hot(device.as_deref()),
         ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "web"] => web::run(watch, port, open, phone),
-        ["run", "gtk"] if hot => Err("`--hot` is for iOS and Android; `--watch` works on Linux".to_string()),
+        ["run", "gtk"] if hot => Err("`--hot` is for iOS, Android and the Mac; `--watch` works on Linux".to_string()),
         ["run", "gtk"] => gtk::run(watch),
         ["build", "gtk"] => gtk::build(architectures),
+        ["run", "mac"] if hot => mac::run_hot(),
+        ["run", "mac"] => mac::run(watch),
+        ["build", "mac"] => mac::ship(for_store == Some("--archive")),
+        ["open", "mac"] => mac::open(),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
         ["build", "android"] => android::build(for_store == Some("--bundle")),
         ["submit", platform] => submit::run(platform, track),
@@ -352,6 +362,7 @@ fn check() -> Result<(), String> {
             project::Platform::Android => android::CHECK_TARGET,
             project::Platform::Web => web::TARGET,
             project::Platform::Gtk => "",
+            project::Platform::Mac => ios::MAC_TARGET,
         };
         println!("Checking {}…", platform.name());
         let mut check = Command::new("cargo");
@@ -409,8 +420,9 @@ struct Together<'a> {
 /// with every line of their output marked with the platform's name.
 fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
     let Together { watch, hot, open, phone, inspect, port, device, ref env } = *options;
-    if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web", "gtk"].contains(platform)) {
-        return Err(format!("unknown platform `{unknown}`: choose from ios, android, web, gtk"));
+    if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web", "gtk", "mac"].contains(platform))
+    {
+        return Err(format!("unknown platform `{unknown}`: choose from ios, android, web, gtk, mac"));
     }
     let program = std::env::current_exe().map_err(|error| format!("could not find this command: {error}"))?;
     let width = platforms.iter().map(|platform| platform.len()).max().unwrap_or(0);

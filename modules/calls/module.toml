@@ -4,3 +4,6 @@
 
 [android.permissions]
 "Calls.kt" = ["android.permission.CAMERA", "android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS"]
+
+[mac.entitlements]
+"UxideCalls.swift" = { "com.apple.security.device.camera" = true, "com.apple.security.device.audio-input" = true }

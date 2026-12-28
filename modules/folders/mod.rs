@@ -36,7 +36,7 @@
 //! # assert_eq!(app.texts(), ["Backups go to My files"]);
 //! ```
 //!
-//! Only desktop apps for Linux have it so far.
+//! Only desktop apps, for Linux and macOS, have it so far.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uxide_macros::native_module;
@@ -48,7 +48,7 @@ mod gtk;
 
 /// Reads and writes in a folder that the user has chosen. Every name is that of a file directly in
 /// the folder, without a `/`.
-#[native_module(gtk = gtk)]
+#[native_module(gtk = gtk, mac = "UxideFolders")]
 pub trait Folders {
     /// Asks the user for a folder. `None` if they changed their mind.
     fn pick() -> Option<UserFolder>;

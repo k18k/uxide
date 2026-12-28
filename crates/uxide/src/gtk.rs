@@ -75,6 +75,7 @@ pub(crate) type BuiltRoot = gtk4::Widget;
 
 thread_local! {
     static WINDOW: RefCell<Option<gtk4::ApplicationWindow>> = const { RefCell::new(None) };
+    static SMALLEST: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
     /// The signals and effects of the app.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// What went wrong before there was a window to say it in.
@@ -101,6 +102,11 @@ pub(crate) fn widget_of(element: crate::ElementRef) -> Option<gtk4::Widget> {
 // ---------------------------------------------------------------------------
 // Start and end
 // ---------------------------------------------------------------------------
+
+/// How small people can make the window: `[desktop]` in `uxide.toml`.
+pub fn set_smallest(width: i32, height: i32) {
+    SMALLEST.set((width, height));
+}
 
 /// Runs the app until its window is closed. `app_main` is what `#[uxide::main]` makes of the
 /// function under it. The program that `uxide build gtk` generates calls it, on the main thread.
@@ -231,6 +237,8 @@ fn open(application: &gtk4::Application) {
     // Always as large as the inside of the window, whatever is in it.
     let inside = boxes::BoxView::new(boxes::Arrangement::Flow(crate::layout::Flow::column()));
     let root = gtk4::Overlay::builder().child(&inside).build();
+    let (width, height) = SMALLEST.get();
+    root.set_size_request(width, height);
     window.set_child(Some(&root));
     WINDOW.set(Some(window.clone()));
     set_window_size(size.0.into(), size.1.into());

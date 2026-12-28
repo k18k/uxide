@@ -1,0 +1,18 @@
+# An app that checks itself in a window on a Mac: scripts/mac.sh builds and starts it.
+[app]
+name = "Uxide on a Mac"
+id = "dev.uxide.mac"
+version = "1.0.0"
+build = 1
+platforms = ["mac"]
+
+[desktop]
+min_width = 480
+min_height = 360
+
+[mac]
+category = "public.app-category.developer-tools"
+
+[mac.info]
+# No icon in the Dock, and it does not come to the front of what somebody is doing.
+LSUIElement = true

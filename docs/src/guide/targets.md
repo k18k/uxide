@@ -2,7 +2,7 @@
 
 This page shows how a component says where it can be used, and what is there instead. Since the next version.
 
-A component without a list is for every target: `ios`, `android`, `web` and `gtk`. With a list it is for these only:
+A component without a list is for every target: `ios`, `android`, `web`, `gtk` and `mac`. With a list it is for these only:
 
 ```rust
 use uxide::prelude::*;
@@ -62,6 +62,8 @@ fn App() -> impl IntoView {
     ux! { Desk {} else { Pocket {} } }
 }
 ```
+
+A Mac shows [the views of iOS](desktop.md#macos) with the controls of the Mac, and is a target of its own: `#[component(ios)]` is not for it. Write `#[component(ios, mac)]` for both.
 
 ## In tests
 

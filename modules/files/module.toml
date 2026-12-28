@@ -2,3 +2,6 @@
 [ios.privacy]
 # The size of a file that the user has chosen.
 "UxideFiles.swift" = [{ api = "FileTimestamp", reason = "3B52.1" }]
+
+[mac.entitlements]
+"UxideFiles.swift" = { "com.apple.security.files.user-selected.read-write" = true }

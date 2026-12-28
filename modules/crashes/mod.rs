@@ -11,7 +11,7 @@ use uxide_macros::native_module;
 use crate::release::{AppInfo, app_info, platform_name};
 use crate::{storage, timestamp};
 
-#[native_module(ios = "UxideCrashes", android = "dev.uxide.Crashes")]
+#[native_module(ios = "UxideCrashes", android = "dev.uxide.Crashes", mac)]
 trait Crashes {
     /// Writes what Swift or Kotlin code could not handle to the file, together
     /// with `about`.

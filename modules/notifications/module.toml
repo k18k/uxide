@@ -3,6 +3,9 @@
 # Xcode writes `production` into what it signs for the App Store and TestFlight.
 "UxidePush.swift" = { "aps-environment" = "development" }
 
+[mac.entitlements]
+"UxidePush.swift" = { "com.apple.developer.aps-environment" = "development" }
+
 [android.permissions]
 "Notifications.kt" = ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"]
 "Push.kt" = ["android.permission.POST_NOTIFICATIONS"]

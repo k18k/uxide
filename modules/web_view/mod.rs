@@ -13,7 +13,7 @@ use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, fr
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
 
-#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", gtk = gtk)]
+#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", gtk = gtk, mac)]
 trait WebViews {
     fn run(view: ElementRef, script: String);
     fn post(view: ElementRef, text: String);

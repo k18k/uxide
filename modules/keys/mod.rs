@@ -100,6 +100,33 @@ impl Press {
         Some(press)
     }
 
+    fn label(self, is_apple: bool) -> String {
+        let key = match self.key {
+            Key::Char(' ') => "Space".to_string(),
+            Key::Char(letter) => letter.to_uppercase().to_string(),
+            key => key.name(),
+        };
+        if !is_apple {
+            let held = [(self.ctrl, "Ctrl+"), (self.shift, "Shift+"), (self.alt, "Alt+")];
+            return held.iter().filter(|(held, _)| *held).map(|(_, name)| *name).collect::<String>() + &key;
+        }
+        let sign = match self.key {
+            Key::Enter => "↩",
+            Key::Backspace => "⌫",
+            Key::Delete => "⌦",
+            Key::Escape => "⎋",
+            Key::Tab => "⇥",
+            Key::Up => "↑",
+            Key::Down => "↓",
+            Key::Left => "←",
+            Key::Right => "→",
+            _ => &key,
+        };
+        // In the order of Apple's menus.
+        let held = [(self.alt, "⌥"), (self.shift, "⇧"), (self.ctrl, "⌘")];
+        held.iter().filter(|(held, _)| *held).map(|(_, name)| *name).collect::<String>() + sign
+    }
+
     /// Whether the user has pressed what this one describes.
     fn is(self, pressed: Press) -> bool {
         let same_key = match (self.key, pressed.key) {
@@ -250,6 +277,18 @@ fn pressed(press: Press, in_field: bool) -> bool {
     })
 }
 
+/// Whether somebody on top waits for these keys, so that they mean what the app says.
+#[cfg(target_abi = "macabi")]
+pub(crate) fn hears(text: &str) -> bool {
+    let press = read(text);
+    LISTENERS.with_borrow(|all| {
+        all.iter().filter(|listener| listener.here.is_on_top()).any(|listener| match &listener.wanted {
+            Wanted::Shortcut { press: own, .. } => own.is(press),
+            Wanted::Every(_) => !press.ctrl && !press.alt,
+        })
+    })
+}
+
 /// For `Headless`: `text` as in [`shortcut`].
 pub(crate) fn press(text: &str, in_field: bool) -> bool {
     pressed(read(text), in_field)
@@ -349,6 +388,33 @@ pub fn shortcut(keys: &str, name: impl Into<String>, run: impl Fn() + 'static) {
     listen(Wanted::Shortcut { press: read(keys), name: name.into(), run });
 }
 
+/// How the people who use this device write a shortcut: `⌘S` for `Ctrl+S` on devices from Apple,
+/// `Ctrl+S` elsewhere. For a label or a hint in the app, with the same text as in [`shortcut`].
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// assert_eq!(shortcut_label("Ctrl+Shift+S"), "Ctrl+Shift+S"); // ⇧⌘S on a Mac
+/// ```
+///
+/// # Panics
+///
+/// If `keys` cannot be read.
+#[track_caller]
+pub fn shortcut_label(keys: &str) -> String {
+    read(keys).label(is_apple())
+}
+
+/// Also a browser on a device from Apple, where the web half listens to ⌘.
+fn is_apple() -> bool {
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+    {
+        crate::web::is_apple()
+    }
+    #[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    matches!(crate::release::platform_name(), "ios" | "mac")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Key, Press};
@@ -368,6 +434,16 @@ mod tests {
         assert!(Press::parse("Ctrl+s").unwrap().is(Press::parse("Ctrl+S").unwrap()));
         assert!(!Press::parse("S").unwrap().is(Press::parse("Shift+S").unwrap()));
         assert!(Press::parse("?").unwrap().is(Press::parse("Shift+?").unwrap()));
+    }
+
+    #[test]
+    fn a_label_is_written_as_on_the_keyboard_of_the_user() {
+        let label = |keys, is_apple| Press::parse(keys).unwrap().label(is_apple);
+        assert_eq!(label("ctrl+s", true), "⌘S");
+        assert_eq!(label("Ctrl+Shift+Alt+Left", true), "⌥⇧⌘←");
+        assert_eq!(label("Ctrl+Enter", true), "⌘↩");
+        assert_eq!(label("alt+ctrl+s", false), "Ctrl+Alt+S");
+        assert_eq!(label("space", false), "Space");
     }
 
     /// Notes every key under a name.

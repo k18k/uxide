@@ -81,7 +81,11 @@ fn Desk(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: u
                     padding: 10,
                     align: Align::Center,
                     View { grow: 1, Text { bold: true, max_lines: 1, "{name}" } }
-                    IconButton { icon: icons::PLUS, label: "New note (Ctrl+N)", on_click: move || shelf.create() }
+                    IconButton {
+                        icon: icons::PLUS,
+                        label: format!("New note ({})", shortcut_label("Ctrl+N")),
+                        on_click: move || shelf.create(),
+                    }
                     IconButton {
                         icon: icons::MORE,
                         label: "More",
@@ -91,7 +95,12 @@ fn Desk(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: u
                 View {
                     padding_x: 10,
                     padding_bottom: 8,
-                    TextInput { value: shelf.search, focus: search, placeholder: "Search (Ctrl+F)", plain: true }
+                    TextInput {
+                        value: shelf.search,
+                        focus: search,
+                        placeholder: format!("Search ({})", shortcut_label("Ctrl+F")),
+                        plain: true,
+                    }
                 }
                 ScrollView {
                     grow: 1,
@@ -139,7 +148,10 @@ fn Desk(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: u
                         grow: 1,
                         align: Align::Center,
                         justify: Justify::Center,
-                        Text { color: Color::SecondaryText, "Choose a note, or write a new one with Ctrl+N." }
+                        Text {
+                            color: Color::SecondaryText,
+                            text: format!("Choose a note, or write a new one with {}.", shortcut_label("Ctrl+N")),
+                        }
                     }
                 }
             }
@@ -233,7 +245,7 @@ fn Bar(name: String, shelf: Shelf, shows_preview: Signal<bool>) -> impl IntoView
             Text { font_size: 13, color: Color::SecondaryText, text: count }
             IconButton {
                 icon: icons::EYE,
-                label: "Preview (Ctrl+P)",
+                label: format!("Preview ({})", shortcut_label("Ctrl+P")),
                 color: move || if shows_preview.get() { Color::Accent } else { Color::SecondaryText },
                 on_click: move || shows_preview.update(|shows| *shows = !*shows),
             }

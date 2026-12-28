@@ -29,12 +29,31 @@ enum UxideLinks {
     static func cover(_ screen: UIView)
 }
 
+/// A module that puts something into the menu bar of a Mac.
+@objc protocol UxideFillsMenuBar {
+    static var commands: [UIKeyCommand] { get }
+}
+
 /// A module that plays, for others that use the sound of the phone too.
 @objc protocol UxidePlaysSound {
     static var isHeard: Bool { get }
 }
 
-final class UxideAppDelegate: NSObject, UIApplicationDelegate {
+final class UxideAppDelegate: UIResponder, UIApplicationDelegate {
+    #if targetEnvironment(macCatalyst)
+    /// The menus of the system, and the shortcuts of the app where people look for them.
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        guard builder.system == .main else { return }
+        // It would only say that there is no help.
+        builder.remove(menu: .help)
+        let commands = (NSClassFromString("UxideKeys") as? UxideFillsMenuBar.Type)?.commands ?? []
+        if !commands.isEmpty {
+            builder.insertChild(UIMenu(options: .displayInline, children: commands), atStartOfMenu: .file)
+        }
+    }
+    #endif
+
     /// What a screen has asked for with `lock_orientation`, instead of what
     /// `uxide.toml` says.
     static var orientations: UIInterfaceOrientationMask?
