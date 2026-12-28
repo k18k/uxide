@@ -18,6 +18,7 @@ Fixed:
 - An `if`, `match` or `for` no longer stops following a signal that something inside of it changes while it is built, such as an `effect` in a row that writes into the list.
 - Linux: a text with `selectable` was marked as a whole when the window opened.
 - Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
+- macOS 26: at the very first start of an app its window did not have the size and the smallest size from `[desktop]`, nor its title, and `before_close` was not asked.
 - macOS: `asset(…)` and `read_asset` did not find the files of the app.
 - Web: after a long press the `on_click` of the same element ran too, when the finger was lifted later than a moment after it.
 - iOS and macOS: with `on_key` or `shortcut` an empty view was put where SwiftUI allows none, and UIKit complained.

@@ -59,7 +59,7 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
     if WINDOW.with_borrow(Option::is_some) {
         return keep_limits();
     }
-    let Some(scene) = scene else { return };
+    let Some(scene) = scene else { return try_again() };
     // SAFETY: methods of NSApplication and NSWindow without arguments.
     let window = unsafe {
         let windows: Retained<NSArray> = msg_send![&application(), windows];
@@ -68,7 +68,7 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
             is_main.as_bool()
         })
     };
-    let Some(window) = window else { return };
+    let Some(window) = window else { return try_again() };
     WINDOW.set(Some(window.clone()));
     if let Some(limits) = scene.sizeRestrictions() {
         limits.setMinimumSize(smallest_size());
@@ -91,6 +91,24 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
         let _: Bool = msg_send![&window, setFrameAutosaveName: &*key];
     }
     ask_before_the_end(&window);
+}
+
+/// At the very first start of an app macOS 26 has the window of AppKit only after the last layout, so
+/// nothing would call this again.
+fn try_again() {
+    thread_local! {
+        static LEFT: Cell<u32> = const { Cell::new(200) };
+        static WAITS: Cell<bool> = const { Cell::new(false) };
+    }
+    if LEFT.get() == 0 || WAITS.replace(true) {
+        return;
+    }
+    LEFT.set(LEFT.get() - 1);
+    let look = || {
+        WAITS.set(false);
+        dress(app_window().and_then(|window| window.windowScene()));
+    };
+    crate::platform::platform().timeout(25, Box::new(look));
 }
 
 /// UIKit alone takes the limit only for windows that it opens later, and may take back
