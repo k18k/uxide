@@ -405,10 +405,14 @@ async fn window_itself() {
     until("the window", || window().is_some()).await;
     let native = native_window();
     let least = || -> CGSize {
-        // SAFETY: a method of NSWindow without arguments.
-        unsafe { msg_send![&native, contentMinSize] }
+        // SAFETY: methods of NSWindow without arguments.
+        unsafe {
+            // As after every click and key, which nobody sends to a window that is not seen.
+            let () = msg_send![&native, update];
+            msg_send![&native, contentMinSize]
+        }
     };
-    // UIKit of macOS 26 has the window a moment without it.
+    // At the first start of an app, macOS 26 has the window a moment late.
     until("[desktop] in uxide.toml", || least() == CGSize { width: 480.0, height: 360.0 }).await;
     // SAFETY: a method of NSWindow without arguments.
     let title: Retained<NSString> = unsafe { msg_send![&native, title] };
@@ -645,14 +649,18 @@ async fn tools() {
 async fn moving() {
     show(Page::Moving, "What moves").await;
     let named = |name: &str| {
-        let view = all::<UIImageView>()
-            .into_iter()
-            .find(|view| view.accessibilityLabel(mtm()).is_some_and(|label| label.to_string() == name));
+        let mut all = all::<UIImageView>().into_iter();
+        let view = all.find(|view| view.accessibilityLabel(mtm()).is_some_and(|label| label.to_string() == name));
         middle_of(&view.unwrap_or_else(|| panic!("no picture is called {name:?}")))
     };
+    // Who has asked the system for less motion sees only the first picture, and the computers of
+    // GitHub have.
+    let stands_still = UIAccessibilityIsReduceMotionEnabled();
+    println!("mac: less motion {stands_still}");
     for name in ["A GIF", "An APNG"] {
-        for (color, hex) in [("red", [255, 0, 0]), ("blue", [0, 0, 255])] {
-            until(&format!("{name} in {color}"), || is_near(color_at(named(name)), hex)).await;
+        until(&format!("{name} in red"), || is_near(color_at(named(name)), [255, 0, 0])).await;
+        if !stands_still {
+            until(&format!("{name} in blue"), || is_near(color_at(named(name)), [0, 0, 255])).await;
         }
     }
     let film = FILM.get().expect("it is there");
