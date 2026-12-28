@@ -79,6 +79,7 @@ Only for `ScrollView`:
 | `max_lines` | `u32` | |
 | `max_scale` | number | |
 | `selectable` | `bool` | |
+| `spans` | list of `Span` | yes |
 
 ### Button
 
@@ -99,6 +100,7 @@ Only for `ScrollView`:
 | `content` | `ContentType` | |
 | `return_key` | `ReturnKey` | |
 | `font_size` | number | |
+| `font` | text: the name of the family | |
 | `weight` | `Weight` | |
 | `focus` | `Focus`, from `focus_handle()` | |
 | `on_submit`, `on_focus`, `on_blur` | `\|\| …` | |
@@ -140,6 +142,24 @@ Only for `Select`:
 | Property | Type | Follows |
 |---|---|---|
 | `placeholder` | text | |
+
+### IconButton
+
+| Property | Type | Follows |
+|---|---|---|
+| `icon` | text: `icons::PLUS`, or path data | |
+| `size` | number | |
+| `color` | `Color` | yes |
+| `on_click` | `\|\| …` | |
+| `disabled` | `bool` | yes |
+
+### Split
+
+| Property | Type | Follows |
+|---|---|---|
+| `size` | `Signal<f64>`, both ways | |
+| `min`, `max` | number | |
+| `vertical` | `bool` | |
 
 ### ProgressBar
 
@@ -336,6 +356,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `query_endpoint(\|\| call)`, `query_endpoint_with(options, \|\| call)` | `Query<T>` | For an [`endpoint`](../guide/server.md) |
 | `stream_endpoint(\|\| call, \|message: T\| …)` | `Stream` | Listens to an [`endpoint` with `STREAM`](../guide/server.md#streams): `.on_start(\|\| …)`, `is_open()`, `error()`, `reopen()` |
 | `mutation(\|input\| request)` | `Mutation<I>` | A change: `run(input)`, `run_then(input, \|answer: T\| …)`, `pending()`, `error()` |
+| `Request::start(\|answer\| …)` | `Sending` | Sends it like `send`; `cancel()` stops it |
 | `invalidate("prefix")` | | Loads the keys again that start with it |
 | `query_data(key)`, `set_query_data(key, value)` | `Option<T>` | Reads and changes the cache |
 | `fetch_json(url)`, `fetch_json_with(\|\| url)` | `Resource<T>` | Loads without a cache: `get()` is a `Load<T>`, `reload()` |
@@ -460,6 +481,7 @@ A native call starts with `.then(|answer| …)`, `.run()` or `.await`. Where a p
 | `Fill` | A `Color` or a `Gradient` |
 | `Key` | `Char(char)`, `Enter`, `Backspace`, `Delete`, `Escape`, `Tab`, `Up`, `Down`, `Left`, `Right`, `Home`, `End`, `PageUp`, `PageDown` |
 | `MenuItem` | `new("Title", \|\| …)`, then `.checked(bool)`, `.disabled(bool)`, `.destructive()` |
+| `Handler` | A handler as a property of your own component: `on_done: Handler`, then `on_done.run()` |
 | `Job<P>` | What the work of a `background_job` gets: `report(value)`, `is_cancelled()` |
 | `Bytes` | Bytes for native code and from it |
 | `Events<T>` | Many values of a native module: `.each(\|value\| …)` |

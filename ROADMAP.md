@@ -86,6 +86,7 @@ Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
 - [~] Linux: modules. There are controls, menus, keys, files, photos, exports, transfers, sockets, streams, databases, secrets, dates, formats, notifications and `keep_screen_on`; the guide lists what is missing.
 - [~] `uxide run linux`, `uxide build linux`. The manifest for Flatpak has not been tried.
+- [ ] `spans` of a `Text` and `font` of a `TextInput` on iOS, Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
 - [ ] Windows, macOS
 
 ### Navigation

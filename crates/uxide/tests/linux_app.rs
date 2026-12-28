@@ -22,7 +22,7 @@ mod app {
     use uxide::prelude::*;
 
     use gtk4::prelude::{ButtonExt, CheckButtonExt, EditableExt, ListModelExt, RangeExt, ToggleButtonExt, WidgetExt};
-    use gtk4::{glib, graphene};
+    use gtk4::{glib, graphene, prelude::RootExt};
 
     thread_local! {
         static PAGE: Cell<Option<Signal<Page>>> = const { Cell::new(None) };
@@ -41,6 +41,7 @@ mod app {
         Lists,
         Looks,
         Own,
+        Tools,
     }
 
     #[component]
@@ -59,6 +60,7 @@ mod app {
                     Page::Lists => Lists {},
                     Page::Looks => Looks {},
                     Page::Own => Own {},
+                    Page::Tools => Tools {},
                 }
             }
         }
@@ -135,6 +137,7 @@ mod app {
                     placeholder: "Name",
                     on_submit: move || note(format!("sent {}", name.get_untracked())),
                 }
+                if !on.get() { Button { on_click: || {}, "Between" } }
                 Text { "Hello, {name}!" }
                 Button { on_click: move || name.set("Ada".into()), "Fill in" }
                 Switch { value: on }
@@ -285,6 +288,28 @@ mod app {
         ux! { View { { level } Button { on_click: move || full.set(0.75), "Fill" } } }
     }
 
+    #[component]
+    fn Tools() -> impl IntoView {
+        let size = signal(200.0);
+        ux! {
+            Split {
+                size: size,
+                min: 150,
+                grow: 1,
+                View { Text { "First area" } Text { "Size: {size}" } }
+                View {
+                    Text { spans: ["zażółć ".into(), Span::new("bold").bold().color(Color::Danger), " end".into()] }
+                    IconButton { icon: icons::PLUS, label: "Add", on_click: || note("added") }
+                    Button {
+                        menu:
+                            [MenuItem::new("Rename", || note("renamed")), MenuItem::new("Gone", || {}).disabled(true)],
+                        "More"
+                    }
+                }
+            }
+        }
+    }
+
     // The checks
 
     async fn check() {
@@ -295,6 +320,7 @@ mod app {
         lists().await;
         looks().await;
         own_parts().await;
+        tools().await;
         network().await;
         sockets_and_streams().await;
         files().await;
@@ -344,6 +370,13 @@ mod app {
     async fn fields() {
         show(Page::Fields, "Hello, !").await;
         let field = all::<gtk4::Text>().into_iter().next().expect("a text field");
+        let focused = || words(&window().focus().expect("something has the focus"));
+        field.grab_focus();
+        for (forward, expected) in [(true, "Between"), (true, "Fill in"), (false, "Between"), (false, "")] {
+            let direction = if forward { gtk4::DirectionType::TabForward } else { gtk4::DirectionType::TabBackward };
+            window().child_focus(direction);
+            assert_eq!(focused(), expected, "the focus goes in the order of the app, also into an `if`");
+        }
         field.set_text("Grace");
         assert!(is_visible("Hello, Grace!"));
         click("Fill in");
@@ -454,8 +487,26 @@ mod app {
         assert_eq!(noted(), ["stopped"]);
     }
 
+    async fn tools() {
+        show(Page::Tools, "First area").await;
+        until("the areas", || area("zażółć bold end").width() > 0.0).await;
+        assert_eq!(area("zażółć bold end").x(), 209.0, "the first area, and the line with its space");
+        let text = find::<gtk4::Label>("zażółć bold end").expect("it is there");
+        let looks = text.attributes().expect("it has looks").to_string();
+        // In bytes: "zażółć " has eleven of them.
+        assert!(looks.contains("11 15 weight bold"), "{looks}");
+        let add = widgets().into_iter().find(|widget| widget.tooltip_text().as_deref() == Some("Add"));
+        assert!(add.is_some(), "a button without words says at the pointer what it does");
+        click("More");
+        until("the menu", || is_visible("Rename")).await;
+        click("Rename");
+        until("the choice", || noted() == ["renamed"]).await;
+    }
+
     async fn network() {
         println!("linux: requests");
+        let stopped = Request::get(format!("{}/hello", address())).start(|_| note("not stopped"));
+        stopped.cancel();
         let url = |path: &str| format!("{}{path}", address());
         let answer = Request::get(url("/hello")).header("X-Name", "Ada").await.expect("an answer");
         assert_eq!((answer.status, answer.text().as_str()), (200, "GET Ada "));
@@ -467,6 +518,7 @@ mod app {
         // Nobody listens at port 1.
         assert!(Request::get("http://127.0.0.1:1/").await.is_err());
         assert!(Request::get("not an address").await.is_err());
+        assert!(noted().is_empty(), "nobody hears of a request that was stopped");
     }
 
     async fn sockets_and_streams() {
@@ -737,6 +789,10 @@ mod app {
     }
 
     fn is_inside(widget: &gtk4::Widget) -> bool {
+        // A menu has a surface of its own, which can be larger than the window.
+        if widget.ancestor(gtk4::Popover::static_type()).is_some() {
+            return true;
+        }
         let Some(root) = widget.root() else { return false };
         let area = widget.compute_bounds(&root);
         let all = graphene::Rect::new(0.0, 0.0, root.width() as f32, root.height() as f32);
@@ -757,7 +813,12 @@ mod app {
     }
 
     fn click(text: &str) {
-        let button = all::<gtk4::Button>().into_iter().find(|button| words(button.upcast_ref()) == text);
+        let label = |button: &gtk4::Button| {
+            let is_in = |label: &gtk4::Label| label.text() == text && label.is_ancestor(button);
+            words(button.upcast_ref()) == text || all::<gtk4::Label>().iter().any(is_in)
+        };
+        // The innermost: an open menu is a part of its button.
+        let button = all::<gtk4::Button>().into_iter().rfind(label);
         button.unwrap_or_else(|| panic!("there is no button {text:?} in {:?}", texts())).emit_clicked();
     }
 

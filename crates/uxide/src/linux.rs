@@ -200,18 +200,26 @@ fn open(application: &gtk4::Application) {
         window.present();
         return follow_links();
     }
+    let size: (i32, i32, bool) = crate::storage::get_json(WINDOW_KEY).unwrap_or((WIDTH, HEIGHT, false));
     let window = gtk4::ApplicationWindow::builder()
         .application(application)
         .title(crate::app_info().name)
-        .default_width(WIDTH)
-        .default_height(HEIGHT)
+        .default_width(size.0)
+        .default_height(size.1)
+        .maximized(size.2)
         .build();
+    window.connect_close_request(|window| {
+        // Of a window that fills the screen this is the size it goes back to.
+        let (width, height) = window.default_size();
+        crate::storage::set_json(WINDOW_KEY, &(width, height, window.is_maximized()));
+        glib::Propagation::Proceed
+    });
     // Always as large as the inside of the window, whatever is in it.
     let inside = boxes::BoxView::new(boxes::Arrangement::Flow(crate::layout::Flow::column()));
     let root = gtk4::Overlay::builder().child(&inside).build();
     window.set_child(Some(&root));
     WINDOW.set(Some(window.clone()));
-    set_window_size(WIDTH.into(), HEIGHT.into());
+    set_window_size(size.0.into(), size.1.into());
     follow_window(&window, &inside);
     follow_text_size();
     if language::is_known() {
@@ -248,8 +256,10 @@ fn follow_links() {
 }
 
 /// The size of a new window.
-const WIDTH: i32 = 800;
-const HEIGHT: i32 = 600;
+/// Where the size of the window is kept until the next start.
+const WINDOW_KEY: &str = "uxide.window";
+const WIDTH: i32 = 1000;
+const HEIGHT: i32 = 720;
 
 /// Keeps `window_size()` and `app_state()` up to date.
 fn follow_window(window: &gtk4::ApplicationWindow, inside: &boxes::BoxView) {
@@ -537,6 +547,10 @@ impl Platform for Linux {
 
     fn http(&self, request: Request, done: HttpDone) {
         net::send(request, done);
+    }
+
+    fn http_to_stop(&self, request: Request, done: HttpDone) -> Box<dyn FnOnce()> {
+        Box::new(net::send_to_stop(request, done))
     }
 
     fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {

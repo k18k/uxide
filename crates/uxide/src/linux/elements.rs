@@ -144,7 +144,14 @@ fn apply_frame(item: &Rc<Item>, frame: &Frame) {
     }
     if let Some(label) = &frame.label {
         let target = spoken(&item.widget);
-        label.bind(move |label| target.update_property(&[accessible::Property::Label(&label)]));
+        // What a screen reader says of a button without words, the pointer shows when it rests there.
+        let is_button = target.accessible_role() == gtk4::AccessibleRole::Button;
+        label.bind(move |label| {
+            target.update_property(&[accessible::Property::Label(&label)]);
+            if is_button {
+                target.set_tooltip_text(Some(&label));
+            }
+        });
     }
     if let Some(selected) = &frame.selected {
         let target = item.widget.clone();
@@ -398,7 +405,19 @@ fn draggable(native: &BoxView, dragged: Rc<dyn Fn(Drag)>) {
     native.feel();
     let drag = gtk4::GestureDrag::new();
     let run = dragged.clone();
+    // The container may follow the pointer, and with it the place that GTK counts from.
+    let start = Rc::new(Cell::new((0.0, 0.0)));
+    let begins = start.clone();
+    drag.connect_drag_begin(move |drag, x, y| begins.set(in_window(drag, x, y)));
+    let way = move |drag: &gtk4::GestureDrag, x: f64, y: f64| {
+        let Some((from_x, from_y)) = drag.start_point() else { return (x, y) };
+        let (now, start) = (in_window(drag, from_x + x, from_y + y), start.get());
+        (now.0 - start.0, now.1 - start.1)
+    };
+    let way = Rc::new(way);
+    let moved = way.clone();
     drag.connect_drag_update(move |drag, x, y| {
+        let (x, y) = moved(drag, x, y);
         /// Less than this is a click.
         const SLOP: f64 = 6.0;
         let is_drag = drag.current_event().is_some() && x.hypot(y) > SLOP;
@@ -411,12 +430,21 @@ fn draggable(native: &BoxView, dragged: Rc<dyn Fn(Drag)>) {
             guard(|| run(Drag { x, y, done: false }));
         }
     });
-    drag.connect_drag_end(move |_, x, y| {
+    drag.connect_drag_end(move |drag, x, y| {
+        let (x, y) = way(drag, x, y);
         if (x, y) != (0.0, 0.0) {
             guard(|| dragged(Drag { x, y, done: true }));
         }
     });
     native.add_controller(drag);
+}
+
+/// A point of a gesture's widget as one of the window.
+fn in_window(gesture: &impl IsA<gtk4::EventController>, x: f64, y: f64) -> (f64, f64) {
+    let point = gtk4::graphene::Point::new(x as f32, y as f32);
+    let widget = gesture.as_ref().widget();
+    let place = widget.and_then(|widget| widget.compute_point(&widget.root()?, &point));
+    place.map_or((x, y), |place| (place.x().into(), place.y().into()))
 }
 
 fn pinchable(native: &BoxView, pinched: Rc<dyn Fn(Pinch)>) {
@@ -575,6 +603,7 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
     // A tap on a text is one on the container around it.
     native.set_can_target(text.selectable);
     let color = text.color.clone().unwrap_or(Prop::Static(Color::Text));
+    let spans = text.spans.clone();
     let (size, weight, line_height) = (text.font_size, text.weight, text.line_height);
     let (own_font, max_scale) = (text.font.clone(), text.max_scale);
     let target = native.clone();
@@ -595,19 +624,71 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
         if let Some(family) = own_font.as_deref().or(theme().font_family()) {
             look.insert(pango::AttrString::new_family(family));
         }
-        color_text(&look, rgba(color.current()));
+        color_text(&look, rgba(color.current()), 0..u32::MAX);
+        if let Some(spans) = &spans {
+            let spans = spans.current();
+            target.set_text(&spans.iter().map(|span| span.text.as_str()).collect::<String>());
+            let mut start = 0;
+            for span in &spans {
+                let end = start + span.text.len() as u32;
+                look_of_span(&look, span, scale, start..end);
+                start = end;
+            }
+        }
         target.set_attributes(Some(&look));
     });
-    let target = native.clone();
-    text.content.bind(move |content| target.set_text(&content));
+    if text.spans.is_none() {
+        let target = native.clone();
+        text.content.bind(move |content| target.set_text(&content));
+    }
     native.upcast()
 }
 
-fn color_text(look: &pango::AttrList, color: gdk::RGBA) {
-    let part = |value: f32| (value * 65535.0).round() as u16;
-    look.insert(pango::AttrColor::new_foreground(part(color.red()), part(color.green()), part(color.blue())));
+/// Adds something to the look of a part of the text, counted in bytes.
+fn look_at(look: &pango::AttrList, part: &std::ops::Range<u32>, attribute: impl Into<pango::Attribute>) {
+    let mut attribute = attribute.into();
+    attribute.set_start_index(part.start);
+    attribute.set_end_index(part.end);
+    // Over what was said about the whole text.
+    look.change(attribute);
+}
+
+fn color_text(look: &pango::AttrList, color: gdk::RGBA, part: std::ops::Range<u32>) {
+    let share = |value: f32| (value * 65535.0).round() as u16;
+    let (red, green, blue) = (share(color.red()), share(color.green()), share(color.blue()));
+    look_at(look, &part, pango::AttrColor::new_foreground(red, green, blue));
     // 0 would mean that nothing is said about it.
-    look.insert(pango::AttrInt::new_foreground_alpha(part(color.alpha()).max(1)));
+    look_at(look, &part, pango::AttrInt::new_foreground_alpha(share(color.alpha()).max(1)));
+}
+
+fn look_of_span(look: &pango::AttrList, span: &crate::Span, scale: f64, part: std::ops::Range<u32>) {
+    if let Some(color) = span.color {
+        color_text(look, rgba(color), part.clone());
+    }
+    if let Some(color) = span.background.map(rgba) {
+        let share = |value: f32| (value * 65535.0).round() as u16;
+        let (red, green, blue) = (share(color.red()), share(color.green()), share(color.blue()));
+        look_at(look, &part, pango::AttrColor::new_background(red, green, blue));
+        look_at(look, &part, pango::AttrInt::new_background_alpha(share(color.alpha()).max(1)));
+    }
+    if let Some(weight) = span.weight {
+        look_at(look, &part, pango::AttrInt::new_weight(pango_weight(weight)));
+    }
+    if span.italic {
+        look_at(look, &part, pango::AttrInt::new_style(pango::Style::Italic));
+    }
+    if span.underline {
+        look_at(look, &part, pango::AttrInt::new_underline(pango::Underline::Single));
+    }
+    if span.strike {
+        look_at(look, &part, pango::AttrInt::new_strikethrough(true));
+    }
+    if let Some(family) = &span.font {
+        look_at(look, &part, pango::AttrString::new_family(family));
+    }
+    if let Some(size) = span.font_size {
+        look_at(look, &part, pango::AttrSize::new((f64::from(pango_size(size)) * scale).round() as i32));
+    }
 }
 
 /// Builds a `Button`.
@@ -744,13 +825,13 @@ fn purpose(input: &crate::TextInput) -> (gtk4::InputPurpose, gtk4::InputHints) {
 
 /// How the text in a field looks. Reads the theme.
 fn field_font(input: &crate::TextInput) -> impl Fn() -> String + 'static {
-    let (size, weight) = (input.font_size, input.weight);
+    let (size, weight, own) = (input.font_size, input.weight, input.font.clone());
     move || {
         let mut rules = format!("font-weight: {};", weight.number());
         if let Some(size) = size {
             rules += &format!(" font-size: {}pt;", size * 0.75);
         }
-        if let Some(family) = theme().font_family() {
+        if let Some(family) = own.as_deref().or(theme().font_family()) {
             rules += &format!(" font-family: \"{family}\";");
         }
         rules

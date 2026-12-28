@@ -8,6 +8,32 @@ This page shows how one app gets a layout for phones and another for tablets and
 
 On an iPad the system decides between its own sidebar and a bar at the top.
 
+## Areas that the user makes larger
+
+`Split` puts two areas beside each other with a line that can be dragged. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Mail() -> impl IntoView {
+    let list_width = signal(280.0);
+    ux! {
+        Split {
+            size: list_width,
+            min: 200,
+            max: 480,
+            grow: 1,
+            View { Text { "All mail" } }
+            View { Text { "One message" } }
+        }
+    }
+}
+# assert_eq!(uxide::headless::Headless::mount(Mail).texts(), ["All mail", "One message"]);
+```
+
+`vertical: true` puts them above each other. A `Split` can stand in another one. On a phone there is no room for it: show one area at a time there, with `wide()`.
+
 ## `wide()`
 
 `wide()` tells whether there is room for a sidebar: `true` on a computer or a tablet, `false` on a phone, also when it is held sideways. It is reactive, so an `if` follows the window.

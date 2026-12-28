@@ -263,7 +263,7 @@ impl IntoView for &str {
 pub type Children = Vec<Node>;
 
 /// Adds `child` to `children`, unpacking fragments.
-fn push_child(children: &mut Vec<Node>, child: Node) {
+pub(crate) fn push_child(children: &mut Vec<Node>, child: Node) {
     match child {
         Node::Fragment(nodes) => nodes.into_iter().for_each(|node| push_child(children, node)),
         node => children.push(node),
@@ -1393,7 +1393,91 @@ pub struct Text {
     pub max_scale: Option<f64>,
     /// Whether people can select a part of it and copy that.
     pub selectable: bool,
+    /// Parts with looks of their own, in place of `content`, which then has their texts together.
+    pub spans: Option<Prop<Vec<Span>>>,
     pub frame: Frame,
+}
+
+/// A part of a text with a look of its own, for [`Text::spans`].
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Span {
+    pub text: String,
+    pub color: Option<Color>,
+    pub background: Option<Color>,
+    pub weight: Option<Weight>,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub font: Option<String>,
+    /// In points, before the text size the user chose.
+    pub font_size: Option<f64>,
+}
+
+impl Span {
+    /// A part that looks like the text around it, until it is told otherwise.
+    pub fn new(text: impl Into<String>) -> Self {
+        Span { text: text.into(), ..Self::default() }
+    }
+
+    pub fn color(mut self, color: Color) -> Self {
+        self.color = Some(color);
+        self
+    }
+
+    /// The color behind the letters, to mark something that was found.
+    pub fn background(mut self, color: Color) -> Self {
+        self.background = Some(color);
+        self
+    }
+
+    /// Shorthand for `weight(Weight::Bold)`.
+    pub fn bold(self) -> Self {
+        self.weight(Weight::Bold)
+    }
+
+    pub fn weight(mut self, weight: Weight) -> Self {
+        self.weight = Some(weight);
+        self
+    }
+
+    pub fn italic(mut self) -> Self {
+        self.italic = true;
+        self
+    }
+
+    pub fn underline(mut self) -> Self {
+        self.underline = true;
+        self
+    }
+
+    /// A line through the letters, for something that is done or gone.
+    pub fn strike(mut self) -> Self {
+        self.strike = true;
+        self
+    }
+
+    /// The name of a font, such as `"monospace"`.
+    pub fn font(mut self, family: impl Into<String>) -> Self {
+        self.font = Some(family.into());
+        self
+    }
+
+    pub fn font_size(mut self, points: impl Into<f64>) -> Self {
+        self.font_size = Some(points.into());
+        self
+    }
+}
+
+impl From<&str> for Span {
+    fn from(text: &str) -> Self {
+        Span::new(text)
+    }
+}
+
+impl From<String> for Span {
+    fn from(text: String) -> Self {
+        Span::new(text)
+    }
 }
 
 impl Text {
@@ -1475,6 +1559,38 @@ impl Text {
     pub fn max_scale(mut self, times: impl Into<f64>) -> Self {
         self.max_scale = Some(times.into());
         self
+    }
+
+    /// The text in parts, each with a look of its own. With a closure it can follow
+    /// signals. Only desktop apps for Linux show the looks so far; elsewhere it is one
+    /// text.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn Price() -> impl IntoView {
+    ///     ux! { Text { spans: ["Only ".into(), Span::new("12 €").bold().color(Color::Success)] } }
+    /// }
+    /// # assert_eq!(uxide::headless::Headless::mount(Price).texts(), ["Only 12 €"]);
+    /// ```
+    pub fn spans<M>(mut self, spans: impl IntoProp<Vec<Span>, M>) -> Self {
+        let spans = spans.into_prop();
+        let joined = |spans: Vec<Span>| spans.into_iter().map(|span| span.text).collect::<String>();
+        self.content = match &spans {
+            Prop::Static(spans) => Prop::Static(joined(spans.clone())),
+            Prop::Dynamic(spans) => {
+                let spans = spans.clone();
+                Prop::Dynamic(Rc::new(move || joined(spans())))
+            }
+        };
+        self.spans = Some(spans);
+        self
+    }
+
+    #[doc(hidden)]
+    pub fn spans_with<S: Into<Vec<Span>>>(self, spans: impl Fn() -> S + 'static) -> Self {
+        self.spans(Prop::Dynamic(Rc::new(move || spans().into())))
     }
 
     /// The text, also from a signal or a closure. A text in quotes does the same:
@@ -1580,6 +1696,8 @@ pub struct TextInput {
     /// In points; the size of ordinary text when `None`.
     pub font_size: Option<f64>,
     pub weight: Weight,
+    /// A font family for this field alone; the theme's font otherwise.
+    pub font: Option<String>,
     /// Runs when the user presses return.
     pub on_submit: Option<Rc<dyn Fn()>>,
     pub focus: Option<Focus>,
@@ -1699,6 +1817,13 @@ impl TextInput {
     /// How heavy the text is.
     pub fn weight(mut self, weight: Weight) -> Self {
         self.weight = weight;
+        self
+    }
+
+    /// The name of a font, such as `"monospace"` for code. Only in desktop apps for Linux
+    /// so far.
+    pub fn font(mut self, family: impl Into<String>) -> Self {
+        self.font = Some(family.into());
         self
     }
 

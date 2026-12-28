@@ -185,8 +185,55 @@ impl WidgetImpl for BoxState {
             child = widget.next_sibling();
         }
         paint.above(snapshot, width, height, clips);
+        if view.is_focusable() && view.state_flags().contains(gtk4::StateFlags::PRELIGHT) {
+            paint.under_pointer(snapshot, width, height);
+        }
         if self.pressed.get() {
             snapshot.pop();
+        }
+    }
+
+    /// Moves the focus in the order in which the app has the elements. GTK would go by their places,
+    /// and what stands in an `if` or a `for` has none that it knows of.
+    fn focus(&self, direction: gtk4::DirectionType) -> bool {
+        let view = self.obj();
+        let is_forward = match direction {
+            gtk4::DirectionType::TabForward => true,
+            gtk4::DirectionType::TabBackward => false,
+            _ => return self.parent_focus(direction),
+        };
+        let focused = view.root().and_then(|root| root.focus());
+        let is_here = focused.as_ref() == Some(view.upcast_ref());
+        let is_inside = !is_here && focused.as_ref().is_some_and(|focused| focused.is_ancestor(&*view));
+        if is_forward && !is_here && !is_inside && view.is_focusable() {
+            return view.grab_focus();
+        }
+        if is_here && !is_forward {
+            return false;
+        }
+        let mut children = Vec::new();
+        let mut child = view.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            children.push(widget);
+        }
+        if !is_forward {
+            children.reverse();
+        }
+        let has_focus = |child: &gtk4::Widget| {
+            focused.as_ref().is_some_and(|focused| focused == child || focused.is_ancestor(child))
+        };
+        let start = children.iter().position(has_focus).filter(|_| is_inside).unwrap_or(0);
+        children[start..].iter().any(|child| child.child_focus(direction))
+            || !is_forward && view.is_focusable() && view.grab_focus()
+    }
+
+    fn state_flags_changed(&self, before: &gtk4::StateFlags) {
+        self.parent_state_flags_changed(before);
+        let view = self.obj();
+        let is_over = |flags: gtk4::StateFlags| flags.contains(gtk4::StateFlags::PRELIGHT);
+        if view.is_focusable() && is_over(*before) != is_over(view.state_flags()) {
+            view.queue_draw();
         }
     }
 
@@ -232,7 +279,6 @@ pub(super) fn natural_size(widget: &gtk4::Widget, space: Space) -> Extent {
         Space::Open => f64::INFINITY,
         Space::AtMost(width) | Space::Exactly(width) => width,
     };
-    let natural = |orientation, for_size| f64::from(widget.measure(orientation, for_size).1);
     if let Some(scroll) = widget.downcast_ref::<gtk4::ScrolledWindow>() {
         let content = super::elements::content_of(scroll);
         return content.map_or(Extent::default(), |content| content.extent(space));
@@ -244,14 +290,17 @@ pub(super) fn natural_size(widget: &gtk4::Widget, space: Space) -> Extent {
         let (width, height) = text.pixel_size();
         return Extent { width: f64::from(width).min(limit), height: height.into() };
     }
-    let mut width = natural(gtk4::Orientation::Horizontal, -1);
+    let (least, natural_width, ..) = widget.measure(gtk4::Orientation::Horizontal, -1);
+    let mut width = f64::from(natural_width);
     if widget.is::<gtk4::Entry>() || widget.is::<gtk4::Overlay>() {
         /// It would be as wide as what is typed in it, and grow with it.
         const USUAL_FIELD: f64 = 170.0;
         width = USUAL_FIELD;
     }
     let width = if let Space::Exactly(width) = space { width } else { width.min(limit) };
-    Extent { width, height: natural(gtk4::Orientation::Vertical, width.round().max(0.0) as i32) }
+    // GTK refuses to think about less width than a widget needs.
+    let height = widget.measure(gtk4::Orientation::Vertical, (width.round() as i32).max(least)).1;
+    Extent { width, height: height.into() }
 }
 
 impl BoxView {

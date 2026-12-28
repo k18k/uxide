@@ -22,7 +22,9 @@ mod route;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 25] = [
+const BUILT_IN: [&str; 27] = [
+    "IconButton",
+    "Split",
     "Slider",
     "Select",
     "Segments",
@@ -521,7 +523,7 @@ fn may_name(items: &Items) -> bool {
         Item::Prop(name, _) => name == "text",
         Item::Text(_) | Item::Translated(_) | Item::Block(_) | Item::Unfinished(_) | Item::Raw(_) => true,
         Item::Element(child) => match child.name.to_string().as_str() {
-            "View" | "Row" | "Layers" | "ScrollView" => child.has("label") || may_name(&child.items),
+            "View" | "Row" | "Layers" | "ScrollView" | "Split" => child.has("label") || may_name(&child.items),
             "Icon" | "Spinner" | "Canvas" => child.has("label"),
             "Image" => child.has("label") || child.has("alt"),
             _ => true,
@@ -544,6 +546,7 @@ fn missing_name(element: &Element) -> Option<Ident> {
         {
             "button_without_a_name"
         }
+        "IconButton" => "button_without_a_name",
         "TextInput" if !element.has("placeholder") => "text_field_without_a_name",
         "Slider" | "Select" | "Segments" | "RadioGroup" | "ProgressBar" => "control_without_a_name",
         _ => return None,

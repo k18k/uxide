@@ -71,6 +71,7 @@ mod handles;
 mod header;
 pub mod headless;
 mod icon;
+mod icon_button;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod language;
@@ -105,6 +106,7 @@ pub mod server;
 mod server_tests;
 pub mod service;
 pub mod sheets;
+mod split;
 mod stored;
 pub mod tasks;
 mod theme;
@@ -286,6 +288,7 @@ pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
 pub use header::{Header, HeaderAction, HeaderButton, header_action, set_title};
 pub use icon::{Segment, icons, parse_path};
+pub use icon_button::{Handler, IconButton};
 pub use inspect::open_inspector;
 pub use jobs::{Job, background_job};
 pub use keys::{Key, on_key, shortcut};
@@ -300,9 +303,9 @@ pub use notifications::Notifications;
 pub use permissions::{Access, Permission, open_app_settings};
 pub use photos::pick_photo;
 pub use platform::{
-    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, after, alert,
-    cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic, http,
-    locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage, timestamp,
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Load, Platform, Request, Resource, Response, Sending, after,
+    alert, cache_dir, confirm, copy_to_clipboard, data_dir, env, every, fetch_json, fetch_json_with, guard, haptic,
+    http, locale, now, open_url, pop, pop_to_root, push, replace, set_platform, share, sheet, storage, timestamp,
 };
 pub use prop::IntoProp;
 pub use query::{
@@ -324,6 +327,7 @@ pub use sheets::{Dismissed, Sheet, dismiss};
 pub use sign_in::{OAuth, sign_in};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use splash::keep_splash_while;
+pub use split::Split;
 pub use stored::{Stored, stored};
 pub use streams::{Stream, stream_endpoint};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
@@ -332,8 +336,8 @@ pub use transfers::{Progress, Transfer};
 pub use uxide_macros::{Route, app_value, component, endpoint, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
-    Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Spinner, Stack, Switch,
-    Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
+    Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,
+    Switch, Tab, Tabs, Text, TextInput, TextSource, Translucent, View, Weight,
 };
 pub use visits::{Visit, on_screen};
 pub use web_view::{WebPage, WebView, web_page};
@@ -361,24 +365,25 @@ pub mod prelude {
     pub use crate::{
         Access, Align, AnswerOf, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children,
         Color, ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, ErrorOf,
-        Events, Failed, Feed, Fill, Form, Gradient, GuardedSecrets, Icon, Image, IntoProp, IntoView, Job, Justify, Key,
-        Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode, Native, Next, Notifications, OAuth, Orientation,
-        Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, ProgressBar, Prop, QueryOptions, RadioGroup,
-        Refusal, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Segments, Select, Separators,
-        Service, Shape, Sheet, Signal, Size, Slider, Spinner, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme,
-        Time, Topic, Video, View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info,
-        app_state, app_value, ask_for_review, asset, background, background_job, batch, cache_dir, component, confirm,
-        copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
-        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
-        invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
-        lock_orientation, main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key,
-        on_return, on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
-        pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async,
-        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
-        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
-        stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
-        use_context, ux, web_page, wide, window_size,
+        Events, Failed, Feed, Fill, Form, Gradient, GuardedSecrets, Handler, Icon, IconButton, Image, IntoProp,
+        IntoView, Job, Justify, Key, Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode, Native, Next,
+        Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point,
+        ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey, Route, Row,
+        ScrollView, Secrets, Segments, Select, Sending, Separators, Service, Shape, Sheet, Signal, Size, Slider, Span,
+        Spinner, Split, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Topic, Video, View, WebPage,
+        WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review,
+        asset, background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir,
+        dismiss, effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value,
+        focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on,
+        keep_splash_while, keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo,
+        mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return, on_screen,
+        open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time,
+        play_sound, player, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
+        query_endpoint_with, query_options, query_with, read_asset, record_audio, replace, right_to_left, routes,
+        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet,
+        shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, stream_endpoint,
+        t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
+        wide, window_size,
     };
 }
 

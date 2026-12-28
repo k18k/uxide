@@ -1,0 +1,11 @@
+[app]
+name = "Courier"
+id = "com.example.courier"
+version = "1.0.0"
+build = 1
+platforms = ["linux"]
+
+[linux]
+categories = ["Development", "Network"]
+summary = "Try the API of a server"
+description = "Sends requests to a server and shows what it answers. Requests can be saved, and values such as the address of a server stand in variables."

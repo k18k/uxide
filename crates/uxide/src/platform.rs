@@ -4,7 +4,7 @@
 //! Each backend (iOS, Android, web, the headless one for tests) implements
 //! [`Platform`] and installs it when it mounts the app.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -136,6 +136,67 @@ impl Request {
         }
     }
 
+    /// Like [`send`](Request::send), for a request that the user can stop:
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn Report() -> impl IntoView {
+    ///     let running = signal(None::<Sending>);
+    ///     let start = move || {
+    ///         let sending = Request::get("https://example.com/report").start(move |answer| {
+    ///             running.set(None);
+    ///             alert("Report", &answer.map_or_else(|error| error, |answer| answer.text()));
+    ///         });
+    ///         running.set(Some(sending));
+    ///     };
+    ///     let stop = move || {
+    ///         if let Some(sending) = running.get_untracked() {
+    ///             sending.cancel();
+    ///             running.set(None);
+    ///         }
+    ///     };
+    ///     ux! {
+    ///         if running.with(Option::is_some) {
+    ///             Button { on_click: stop, "Stop" }
+    ///         } else {
+    ///             Button { on_click: start, "Load" }
+    ///         }
+    ///     }
+    /// }
+    /// # let app = uxide::headless::Headless::mount(Report);
+    /// # app.click("Load");
+    /// # app.click("Stop");
+    /// # app.respond("https://example.com/report", Ok((200, "late")));
+    /// # assert!(app.dialogs().is_empty());
+    /// # assert_eq!(app.buttons(), ["Load"]);
+    /// ```
+    pub fn start(self, done: impl FnOnce(Result<Response, String>) + 'static) -> Sending {
+        let sending = Sending(Rc::new(RefCell::new(None)));
+        let is_wanted = Rc::new(Cell::new(true));
+        let (own, wanted) = (sending.clone(), is_wanted.clone());
+        let done = move |answer| {
+            own.0.take();
+            if wanted.get() {
+                done(answer);
+            }
+        };
+        let cancel: Box<dyn FnOnce()> = if let Some(message) = unencrypted(&absolute(self.url.clone())) {
+            after(0, move || done(Err(message)));
+            Box::new(|| {})
+        } else if let Some((request, done)) = crate::testing::hold(self.with_defaults(), Box::new(done)) {
+            platform().http_to_stop(request, done)
+        } else {
+            Box::new(|| {})
+        };
+        sending.0.replace(Some(Box::new(move || {
+            is_wanted.set(false);
+            cancel();
+        })));
+        sending
+    }
+
     /// The request with the base address and the headers of the app.
     pub(crate) fn with_defaults(mut self) -> Request {
         self.url = absolute(self.url);
@@ -158,6 +219,24 @@ impl Request {
     /// Sends the request and decodes a successful JSON answer into `T`.
     pub fn send_json<T: DeserializeOwned>(self, done: impl FnOnce(Result<T, String>) + 'static) {
         self.send(move |result| done(result.and_then(decode)));
+    }
+}
+
+/// A request on its way, from [`Request::start`].
+#[derive(Clone)]
+pub struct Sending(Rc<RefCell<Option<Stop>>>);
+
+type Stop = Box<dyn FnOnce()>;
+
+impl Sending {
+    /// Stops it, and `done` never runs. An app for Linux closes the connection; other platforms let
+    /// the request end and throw its answer away. Whether the server has done something already
+    /// nobody knows.
+    pub fn cancel(&self) {
+        let cancel = self.0.take();
+        if let Some(cancel) = cancel {
+            cancel();
+        }
     }
 }
 
@@ -296,6 +375,12 @@ pub trait Platform {
     fn share(&self, text: &str);
     /// Sends a request and calls `done` on the main thread.
     fn http(&self, request: Request, done: HttpDone);
+    /// Like [`http`](Platform::http); the returned function stops it. A platform that cannot do
+    /// that lets the request end, and nobody hears of it.
+    fn http_to_stop(&self, request: Request, done: HttpDone) -> Box<dyn FnOnce()> {
+        self.http(request, done);
+        Box::new(|| {})
+    }
     /// Shows a dialog with one button, or, with `confirmed`, with a cancel
     /// button and a confirm button that runs it.
     fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>);

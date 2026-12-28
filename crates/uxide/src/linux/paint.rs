@@ -206,6 +206,16 @@ impl Paint {
     }
 }
 
+impl Paint {
+    /// What tells that a click here does something.
+    pub(super) fn under_pointer(&self, snapshot: &gtk4::Snapshot, width: f32, height: f32) {
+        const SHADE: f64 = 0.06;
+        snapshot.push_rounded_clip(&self.outline(width, height));
+        snapshot.append_color(&rgba(Color::Text.alpha(SHADE)), &rect(width, height));
+        snapshot.pop();
+    }
+}
+
 /// Draws the outline of an icon or a shape.
 pub(super) fn trace(to: &cairo::Context, segments: &[Segment]) {
     to.new_path();

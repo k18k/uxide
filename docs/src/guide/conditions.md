@@ -89,6 +89,8 @@ fn Person(name: String) -> impl IntoView {
 
 Rows whose item is the same stay as they are and only move. An item that is different under the same key gets a new row. The items need `Clone` and `PartialEq`.
 
+A row that edits its own item would so lose the cursor with every letter. Loop over the ids alone there, and let the row look up what belongs to its id: `for id in people.with(ids) { key: id, Person { id } }`.
+
 ## Long lists
 
 Use `for` for a handful of rows and `List` for anything longer. `List` creates only the rows that fit on the screen and reuses them while scrolling, so its cost does not grow with the number of items.

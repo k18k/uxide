@@ -59,6 +59,12 @@ pub(super) fn send(request: Request, done: HttpDone) {
     start(&session(), request, done);
 }
 
+/// Like [`send`]. The returned function closes the connection.
+pub(super) fn send_to_stop(request: Request, done: HttpDone) -> impl Fn() + 'static {
+    let stop = start(&session(), request, done);
+    move || stop.cancel()
+}
+
 /// Like [`send`], for a picture. The returned function stops it.
 pub(super) fn send_kept(request: Request, done: HttpDone) -> impl Fn() + 'static {
     let stop = start(&keeping().0, request, done);

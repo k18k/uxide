@@ -116,6 +116,8 @@ fn the_quick_reference_has_every_property_of_every_element() {
         (CHOICES, CONTROLS, "    Select, \"Select\""),
         ("Checkbox", CONTROLS, "impl Checkbox {"),
         ("Checkbox", CONTROLS, "macro_rules! disabled"),
+        ("IconButton", "crates/uxide/src/icon_button.rs", "impl IconButton {"),
+        ("Split", "crates/uxide/src/split.rs", "impl Split {"),
         ("ProgressBar", CONTROLS, "impl ProgressBar {"),
         ("Lottie", "modules/lottie/mod.rs", "impl Lottie {"),
         ("Video", "modules/media/mod.rs", "impl Video {"),

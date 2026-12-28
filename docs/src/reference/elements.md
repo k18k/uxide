@@ -74,8 +74,9 @@ There are no margins and no absolute positions. A `ScrollView` scrolls up and do
 | `max_lines` | The most lines to show; 0 means no limit | |
 | `max_scale` | How many times larger the text may get with the size people set in the system | |
 | `selectable` | `true`: people can [select and copy](../guide/elements.md#text-to-copy) the text | |
+| `spans` | The text in parts [with looks of their own](../guide/elements.md#several-looks-in-one-text) | yes |
 
-Since 0.1.2: `max_scale`, `selectable`. A `Text` has one look: for a bold word in a sentence there is nothing yet.
+Since 0.1.2: `max_scale`, `selectable`. Since the next version: `spans`.
 
 ## Button
 
@@ -112,6 +113,29 @@ Since 0.1.2: `max_scale`, `selectable`. A `Text` has one look: for a bold word i
 | Property | Value |
 |---|---|
 | `value` | `Signal<bool>`, both ways |
+
+## IconButton
+
+A button that is only an icon, for a toolbar or a row. Since the next version.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `icon` | `icons::PLUS`, or path data of an SVG for a grid of 24×24 | |
+| `label` | What it does: a screen reader says it, and on Linux the pointer shows it. The compiler warns without one. | yes |
+| `on_click` | Handler | |
+| `disabled` | `bool` | yes |
+| `size`, `color` | Those of the icon; 18 points and the color of less important text unless set | `color` |
+
+## Split
+
+Two areas with a line between them that the user drags, for [wide windows](../guide/wide.md#areas-that-the-user-makes-larger). Since the next version.
+
+| Property | Value |
+|---|---|
+| two children | The areas. The first one has the size, the second gets the rest |
+| `size` | `Signal<f64>`, both ways: the width of the first area in points |
+| `min`, `max` | How small and how large the first one can get |
+| `vertical` | `true`: the first area stands above the second, and `size` is its height |
 
 ## Slider, Select, Segments, RadioGroup, Checkbox, ProgressBar
 

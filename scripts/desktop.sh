@@ -27,7 +27,7 @@ grep -qF 'builds a desktop app, and the feature `server`' <<<"$output" || fail "
 
 echo "== Clippy"
 cargo clippy -p uxide --lib --tests --locked -- -D warnings
-cargo clippy -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --locked -- -D warnings
+cargo clippy -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier --lib --locked -- -D warnings
 
 echo "== Tests, and clicks in a window"
 run=()
