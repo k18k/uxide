@@ -36,7 +36,7 @@
 //! # assert_eq!(app.texts(), ["Backups go to My files"]);
 //! ```
 //!
-//! Only desktop apps, for Linux and macOS, have it so far.
+//! A browser does not have it: say with `.or(…)` what happens there.
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uxide_macros::native_module;
@@ -48,7 +48,7 @@ mod gtk;
 
 /// Reads and writes in a folder that the user has chosen. Every name is that of a file directly in
 /// the folder, without a `/`.
-#[native_module(gtk = gtk, mac = "UxideFolders")]
+#[native_module(ios = "UxideFolders", android = "dev.uxide.Folders", gtk = gtk, mac)]
 pub trait Folders {
     /// Asks the user for a folder. `None` if they changed their mind.
     fn pick() -> Option<UserFolder>;
@@ -61,9 +61,11 @@ pub trait Folders {
     fn write(folder: UserFolder, name: String, contents: Bytes) -> Result<(), String>;
     /// Fails if there is a file with the new name already.
     fn rename(folder: UserFolder, name: String, new_name: String) -> Result<(), String>;
-    /// Moves a file to the trash of the system.
+    /// Moves a file to the trash of the system. Android has none for this, and neither has every
+    /// place on an iPhone: there the file is gone.
     fn remove(folder: UserFolder, name: String) -> Result<(), String>;
-    /// Tells when another program has changed something in the folder, or the app itself.
+    /// Tells when another program has changed something in the folder, or the app itself. On phones
+    /// a change inside of a file is not always told; a new file, and one that is gone, always.
     fn changes(folder: UserFolder) -> Events<()>;
 }
 
@@ -85,7 +87,14 @@ impl UserFolder {
     /// The last part, to show to the user.
     pub fn name(&self) -> String {
         let path = crate::router::decode(self.0.trim_end_matches('/'), false);
-        path.rsplit('/').next().unwrap_or_default().to_string()
+        let last = path.rsplit('/').next().unwrap_or_default();
+        // Android writes `content://…/tree/primary:Notes`, with the disk before the folder.
+        match last.split_once(':') {
+            Some((disk, folder)) if self.0.starts_with("content:") => {
+                if folder.is_empty() { disk } else { folder }.into()
+            }
+            _ => last.to_string(),
+        }
     }
 }
 
@@ -121,5 +130,21 @@ impl<'de> Deserialize<'de> for FolderFile {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let (name, size, changed) = Deserialize::deserialize(deserializer)?;
         Ok(FolderFile { name, size, changed })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UserFolder;
+
+    #[test]
+    fn a_folder_is_called_as_the_user_knows_it() {
+        let name = |url: &str| UserFolder::from_url(url).name();
+        assert_eq!(name("file:///home/ada/My%20files/"), "My files");
+        assert_eq!(name("file:///home/ada/a:b"), "a:b");
+        let android = "content://com.android.externalstorage.documents/tree/";
+        assert_eq!(name(&format!("{android}primary%3ADocuments%2FNotes")), "Notes");
+        assert_eq!(name(&format!("{android}primary%3ADocuments")), "Documents");
+        assert_eq!(name(&format!("{android}1A2B-3C4D%3A")), "1A2B-3C4D");
     }
 }

@@ -43,7 +43,7 @@ min_height = 400    # 300 without this
 
 ## Files of the user
 
-`Folders` works in a folder that the user has chosen, only on macOS and Linux so far:
+`Folders` works in a folder that the user has chosen, on computers and phones; a browser does not have it:
 
 ```rust
 use uxide::prelude::*;

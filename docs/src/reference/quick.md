@@ -427,7 +427,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `Secrets::get(key)`, `set(key, value)`, `remove(key)` | a native call | Encrypted values |
 | `GuardedSecrets::get(key, reason, cancel)`, `set`, `has`, `remove` | a native call | Values behind a face or a finger |
 | `Biometrics::unlock(reason, other_way)`, `available()` | a native call | Asks for a face or a finger |
-| `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/desktop.md#files-of-the-user), only on Linux so far |
+| `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/desktop.md#files-of-the-user), not on the web |
 | `Database::run(file, steps)`, `migrate(file, changes)`, `encrypted(file)` | a native call; `migrate` with `.await` | SQLite, with `Sql::new("… ?").bind(value)` |
 | `data_dir()`, `cache_dir()` | `Option<PathBuf>` | Folders for files; none on the web |
 | `asset("a.png")` | `String` | The address of a file that ships with the app |
