@@ -227,7 +227,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with â
 - **`uxide run --hot`**, Web: `--watch` loads the page again, and the address stays.
 - **`uxide run --hot`**, Linux: `--watch` builds and starts again.
 - **`uxide build`**, iOS: Signing and the App Store were not tried.
-- **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#141](https://github.com/k18k/uxide/issues/141).
+- **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).
 - **`uxide submit`**, Linux: There is no single store. `uxide build gtk` makes the packages.
 

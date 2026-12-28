@@ -28,6 +28,7 @@ Uxide is a Rust framework for iOS, Android, web and desktop apps with native vie
 | `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too. `scripts/docs.py` makes [llms.txt](https://k18k.github.io/uxide/llms.txt) and the Markdown of each page from it |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
+| `tests/` | Apps that check Uxide itself: `mac` in a window, `driver` with every step of `uxide test`, `patches` compiled and from a package, and [`phone`](tests/phone/README.md), a list of what only a person with a device can try |
 | `bench/compare/` | The same app in Uxide and in Expo, and scripts that measure both. See [its page](docs/src/contributing/measurements.md) |
 
 ## Commands

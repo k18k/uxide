@@ -115,5 +115,5 @@ Your own files in `ios/`, `android/` and `web/`, and those of a crate you add, a
 ## Good to know
 
 - The generated projects are written again on every run. Keep lasting changes in `uxide.toml`, not in Xcode or Android Studio.
-- Uploading has not been tried with the real stores yet, for lack of accounts ([#40](https://github.com/k18k/uxide/issues/40)). If you do it, tell us there how it went.
+- Uploading has not been tried with the real stores yet, for lack of accounts ([#156](https://github.com/k18k/uxide/issues/156)). If you do it, tell us there how it went.
 - After the release: [a bug is live, what now?](after-release.md)

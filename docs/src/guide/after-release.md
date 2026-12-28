@@ -97,4 +97,4 @@ Keep that folder for each version you ship. The report has all of Rust, and exce
 - **Google Play:** release to a part of the users first and watch the crashes in the Play Console. A staged rollout can be halted.
 - **Web:** upload the site again. Open pages get the new version when they are loaded again.
 
-Replacing compiled code in an installed app is not planned: Apple does not allow it, and nobody would have reviewed or signed what runs. Updates that an interpreter runs are allowed. They are [planned](https://github.com/k18k/uxide/issues/117), and nothing of it is built.
+Replacing compiled code in an installed app is not planned: Apple does not allow it, and nobody would have reviewed or signed what runs. Code that an interpreter runs is allowed: mark a component as patchable, and a [patch](patches.md) can replace it. Since 0.4.1.

@@ -21,6 +21,7 @@ Fixed:
 - macOS: `asset(…)` and `read_asset` did not find the files of the app.
 - Web: after a long press the `on_click` of the same element ran too, when the finger was lifted later than a moment after it.
 - iOS and macOS: with `on_key` or `shortcut` an empty view was put where SwiftUI allows none, and UIKit complained.
+- `Headless`: a button is found by its `label` too, as on a screen.
 - `uxide test`: `tap` answers a dialog in a browser too, and `back` leaves the screen on Android also while the keyboard is open.
 
 ## 0.5.0 (2026-12-28)

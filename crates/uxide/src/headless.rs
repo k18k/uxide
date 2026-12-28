@@ -967,9 +967,11 @@ impl Headless {
                 found = true;
                 handler = Some(action.on_click);
             }
-            if let Mounted::Button { label: bound, disabled, on_click } = node
+            // By its `label` too, as on a screen: several buttons can have the same text.
+            let named = node.named(label);
+            if let Mounted::Button { label: bound, disabled, on_click } = named.unwrap_or(node)
                 && !found
-                && bound.get() == label
+                && (named.is_some() || bound.get() == label)
             {
                 if disabled.get() {
                     is_disabled = true;

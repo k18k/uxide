@@ -29,7 +29,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 ## Not planned
 
 - **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
-- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Updates that an interpreter runs are another matter: the app as a WebAssembly package on top of a release from the store. That is planned, see [the design](https://github.com/k18k/uxide/issues/117); nothing of it is built.
+- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://k18k.github.io/uxide/guide/patches.html) replace them. A [preview app](https://github.com/k18k/uxide/issues/157) on the same ground is planned.
 - **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
 - **PDF in the framework.** It fits better in a crate of its own, built on native modules.
 
