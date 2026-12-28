@@ -3404,7 +3404,9 @@ mod tests {
             ux! {
                 View {
                     if let Some(last) = last() { Text { "{last}" } }
-                    match label() { label => { Text { text: label } } }
+                    match label() {
+                        label => { Text { text: label } }
+                    }
                 }
             }
         });
