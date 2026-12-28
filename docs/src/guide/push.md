@@ -152,4 +152,4 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 - Buttons, pictures and answers in a notification, except for what the services do by themselves.
 - Setting the number on the icon from the app. Leave `badge` out of your messages, or nobody takes it away.
 
-All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet ([#33](https://github.com/k18k/uxide/issues/33)).
+All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).

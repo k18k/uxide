@@ -36,7 +36,7 @@ assert_eq!(app.is_selected("Open"), Some(false));
 ```
 
 - `label` is what is said for an element. All visible elements take it. Give one to buttons that are only an icon, to text fields and to switches. Since 0.1.1.
-- A `label` on a `View` or a `ScrollView` without `on_click` names the group, and what is in it is read by itself. On iOS nobody has listened to that with VoiceOver on a phone yet, and one tool did not see the texts inside ([#57](https://github.com/k18k/uxide/issues/57)). Leave the `label` out there if you need no name.
+- A `label` on a `View` or a `ScrollView` without `on_click` names the group, and what is in it is read by itself. On iOS nobody has listened to that with VoiceOver on a phone yet, and one tool did not see the texts inside ([#156](https://github.com/k18k/uxide/issues/156)). Leave the `label` out there if you need no name.
 - A container with `on_click` is one button that says the texts in it, unless it has a `label` or other controls inside.
 - `selected` tells that this is the chosen one of several. It does not change how the element looks. Since 0.1.1.
 - An `Image` has [`alt`](../reference/elements.md#image). An `Icon` without a `label` is not read.

@@ -48,7 +48,7 @@ assert_eq!(status.get(), "Welcome");
 
 Uxide makes the state and the proof that this app started the sign-in (PKCE), and refuses an answer that does not fit. You need no secret in the app, and must not put one there.
 
-This has been tried with a provider made for tests, not yet with the real Apple and Google ([#119](https://github.com/k18k/uxide/issues/119)).
+This has been tried with a provider made for tests, not yet with the real Apple and Google ([#156](https://github.com/k18k/uxide/issues/156)).
 
 ## What the provider has to know
 

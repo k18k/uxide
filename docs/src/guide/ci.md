@@ -15,7 +15,7 @@ This writes `.github/workflows/app.yml`. It is yours from then on.
 
 It uses the keys of an environment called `stores` (Settings → Environments). Let that environment wait for an approval, and only people you name can ship.
 
-The tests and a signed bundle for Android have run on GitHub. A signed build for iOS and both uploads have not been tried yet ([#41](https://github.com/k18k/uxide/issues/41)).
+The tests and a signed bundle for Android have run on GitHub. A signed build for iOS and both uploads have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).
 
 ## Keys for Google Play
 

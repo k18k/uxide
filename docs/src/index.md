@@ -50,7 +50,7 @@ State lives in signals. `"Count: {count}"` is tied to that one label: when `coun
 
 ## Is it ready?
 
-Uxide is at version 0.5. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones ([#50](https://github.com/k18k/uxide/issues/50)). [What works where](reference/support.md) says for every element and module on which platforms it is there, how it was tried, and which gaps will stay. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what comes.
+Uxide is at version 0.5. It covers a typical app with lists, forms, tabs and a server behind it, and it has run in simulators, emulators and browsers, not yet on physical phones ([#156](https://github.com/k18k/uxide/issues/156)). [What works where](reference/support.md) says for every element and module on which platforms it is there, how it was tried, and which gaps will stay. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what comes.
 
 It is for apps that people use after they sign in. For a marketing site or a blog use a tool made for websites: Uxide does not render pages on a server and has nothing for search engines, and neither is planned.
 

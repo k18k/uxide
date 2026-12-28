@@ -102,7 +102,7 @@ Under [`[mac]`](../reference/config.md#mac) stands what differs from the iPhone,
 ### What is missing on a Mac
 
 - [Patches](patches.md) do not work there. They are made for the phones.
-- `uxide build mac` was tried without a team. Signing, the question to Apple and the App Store were not, for want of an account: tell us [what you find](https://github.com/k18k/uxide/issues/141).
+- `uxide build mac` was tried without a team. Signing, the question to Apple and the App Store were not, for want of an account: tell us [what you find](https://github.com/k18k/uxide/issues/156).
 - An app that checks itself in a window tries the elements, navigation, dialogs, menus, keys, requests, sockets, files, folders, databases, dates, formats, files in `assets`, films and `WebView`, and fails when UIKit complains about something. The camera, the microphone, location, contacts, notifications and Touch ID compile and were not tried.
 
 ## Linux

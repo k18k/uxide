@@ -533,6 +533,23 @@ mod tests {
     }
 
     #[test]
+    fn a_button_is_found_by_its_label_when_several_have_the_same_text() {
+        let chosen = signal("nothing");
+        let app = Headless::mount(move || {
+            ux! {
+                View {
+                    Button { on_click: move || chosen.set("tea"), label: "Remove tea", "Remove" }
+                    Button { on_click: move || chosen.set("milk"), label: "Remove milk", "Remove" }
+                }
+            }
+        });
+        assert!(app.click("Remove milk"));
+        assert_eq!(chosen.get(), "milk");
+        assert!(app.click("Remove"));
+        assert_eq!(chosen.get(), "tea");
+    }
+
+    #[test]
     fn a_click_updates_only_the_text_bound_to_the_signal() {
         let runs = Rc::new(Cell::new(0));
         let app = Headless::mount({

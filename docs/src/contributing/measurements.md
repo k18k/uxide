@@ -2,7 +2,7 @@
 
 This page compares the same small app in Uxide and in Expo: start, size, memory, scrolling and build time. A script measures it that you can run too. The app lives in [`bench/compare/`](https://github.com/k18k/uxide/tree/main/bench/compare): a list of 1,000 rows with pictures, a form and two charts, in three native tabs. Both use the same pictures and data, and what each documentation recommends: `List` and `Canvas` here, [FlashList](https://docs.expo.dev/versions/latest/sdk/flash-list/), `expo-image`, `react-native-svg` and native tabs there. All are release builds, Expo's with Hermes.
 
-**Nobody has run it on real phones yet** ([#49](https://github.com/k18k/uxide/issues/49)). The numbers on this page come from a simulator and an emulator. If you have an iPhone or a cheap Android phone, your results are welcome as a pull request.
+**Nobody has run it on real phones yet** ([#156](https://github.com/k18k/uxide/issues/156)). The numbers on this page come from a simulator and an emulator. If you have an iPhone or a cheap Android phone, your results are welcome as a pull request.
 
 ## Run it
 
