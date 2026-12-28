@@ -143,6 +143,22 @@ let app = uxide::headless::Headless::mount(Screen);
 assert_eq!(app.texts(), ["Basket", "Total: 2"]);
 ```
 
+A component for some targets has them in its attribute, and `else` says what is there on the others. Without `else` the compiler refuses it there:
+
+```rust
+use uxide::prelude::*;
+
+#[component(ios, android)] // or #[component(not(web))]
+fn Shake() -> impl IntoView {
+    ux! { Text { "Shake to undo" } }
+}
+
+#[component]
+fn Help() -> impl IntoView {
+    ux! { Shake {} else { Text { "Press Ctrl+Z" } } }
+}
+```
+
 ## Conditions and lists
 
 `if`, `if let`, `match` and `for` work inside `ux!`. They read signals and replace only their own children.

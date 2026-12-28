@@ -2,6 +2,8 @@
 
 use proc_macro2::TokenStream;
 use quote::quote;
+
+use crate::targets;
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{
@@ -13,8 +15,8 @@ pub struct Platforms {
     ios: Option<Name>,
     android: Option<Name>,
     web: Option<Name>,
-    /// The Rust module with the functions for desktop apps: `linux = crate::printer`.
-    linux: Option<syn::Path>,
+    /// The Rust module with the functions; the file in the folder `linux` unless given.
+    linux: Option<Option<syn::Path>>,
 }
 
 /// What the module is called on a platform, if not like the trait.
@@ -26,9 +28,9 @@ impl Parse for Platforms {
         while !input.is_empty() {
             let platform: Ident = input.parse()?;
             if platform == "linux" {
-                let expected = "name the Rust module that has the functions: `linux = crate::printer`";
-                input.parse::<Token![=]>().map_err(|error| Error::new(error.span(), expected))?;
-                platforms.linux = Some(input.parse().map_err(|error: Error| Error::new(error.span(), expected))?);
+                // Uxide itself says where its functions are: `linux = linux`.
+                let path = input.parse::<Option<Token![=]>>()?.map(|_| input.parse()).transpose()?;
+                platforms.linux = Some(path);
                 if !input.is_empty() {
                     input.parse::<Token![,]>()?;
                 }
@@ -84,30 +86,18 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
     let kotlin = platforms.android.clone().flatten().unwrap_or_else(|| format!("modules.{module_name}"));
     let js = platforms.web.clone().flatten().unwrap_or_else(|| module_name.clone());
 
-    let mut here = Vec::new();
-    if platforms.ios.is_some() {
-        here.push(quote!(target_os = "ios"));
-    }
-    if platforms.android.is_some() {
-        here.push(quote!(target_os = "android"));
-    }
-    if platforms.web.is_some() {
-        here.push(quote!(all(target_arch = "wasm32", not(target_os = "wasi"))));
-    }
-    // A package of patchable components runs on both phones.
-    if platforms.ios.is_some() && platforms.android.is_some() {
-        here.push(quote!(target_os = "wasi"));
-    }
+    let names = [
+        platforms.ios.is_some().then_some("ios"),
+        platforms.android.is_some().then_some("android"),
+        platforms.web.is_some().then_some("web"),
+        platforms.linux.is_some().then_some("linux"),
+    ];
+    let targets = targets::Targets::new(names.into_iter().flatten().collect());
     let phones: Vec<&str> = [("ios", &platforms.ios), ("android", &platforms.android)]
         .into_iter()
         .filter_map(|(phone, name)| name.is_some().then_some(phone))
         .collect();
-    // Tests run on a computer, where answers are given by the test.
-    let here = quote!(any(
-        #(#here,)*
-        not(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))
-    ));
-
+    let here = targets.choose(&quote!(true), &quote!(false));
     let mut functions = Vec::new();
     for item in &module.items {
         let TraitItem::Fn(function) = item else {
@@ -180,13 +170,15 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
                 kotlin: #kotlin,
                 js: #js,
                 function: #native_name,
-                here: ::uxide::module::is_here(cfg!(#here), &[#(#phones),*]),
+                here: ::uxide::module::is_here(#here, &[#(#phones),*]),
             }
         };
         let mut body = quote! {
             ::uxide::module::#kind::new(#target, ::uxide::module::Arguments::default() #(#arguments)*, #decode)
         };
         if let Some(linux) = &platforms.linux {
+            let own = targets::half_name(&module_name);
+            let linux = linux.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
             let names: Vec<_> = (0..values.len()).map(|position| quote::format_ident!("argument_{position}")).collect();
             body = quote! {
                 ::uxide::__on_linux! {
@@ -206,12 +198,17 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         });
     }
 
+    let works = targets.choose(&quote!(impl ::uxide::module::WorksHere for #name {}), &TokenStream::new());
+    let half = match platforms.linux {
+        Some(None) => targets::linux_file(&module_name, name.span())?,
+        _ => TokenStream::new(),
+    };
     Ok(quote! {
         #(#docs)*
         #visibility struct #name;
 
-        #[cfg(#here)]
-        impl ::uxide::module::WorksHere for #name {}
+        #works
+        #half
 
         impl #name {
             #(#functions)*

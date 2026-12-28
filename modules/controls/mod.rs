@@ -235,7 +235,7 @@ impl IntoView for Slider {
             });
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         {
-            native = native.linux(widget);
+            native = native.widget(widget);
         }
         native.frame = frame;
         native.into_view()
@@ -408,7 +408,7 @@ macro_rules! choice_element {
                     });
                 #[cfg(all(uxide_desktop, target_os = "linux"))]
                 {
-                    native = native.linux(widget);
+                    native = native.widget(widget);
                 }
                 native.frame = frame;
                 native.into_view()
@@ -586,7 +586,7 @@ impl IntoView for Checkbox {
             });
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         {
-            native = native.linux(widget);
+            native = native.widget(widget);
         }
         native.frame = frame;
         native.into_view()
@@ -654,7 +654,7 @@ impl IntoView for ProgressBar {
             });
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         {
-            native = native.linux(widget);
+            native = native.widget(widget);
         }
         native.frame = frame;
         native.into_view()

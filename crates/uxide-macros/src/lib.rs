@@ -18,6 +18,7 @@ use config::Config;
 
 mod module;
 mod route;
+mod targets;
 
 type Items = Vec<Item>;
 
@@ -56,6 +57,8 @@ const BUILT_IN: [&str; 27] = [
 struct Element {
     name: Ident,
     items: Vec<Item>,
+    /// What stands behind `else`: for a target that the component is not for.
+    otherwise: Option<Items>,
 }
 
 enum Item {
@@ -319,7 +322,9 @@ fn parse_element(input: ParseStream) -> syn::Result<Item> {
         ));
     }
     let items = braced_items(input)?;
-    Ok(Item::Element(Element { name, items }))
+    let has_other = input.parse::<Option<Token![else]>>()?.is_some();
+    let otherwise = if has_other { Some(braced_items(input)?) } else { None };
+    Ok(Item::Element(Element { name, items, otherwise }))
 }
 
 /// Whether a text contains `{...}` to interpolate (ignoring `{{` and `}}`).
@@ -554,7 +559,52 @@ fn missing_name(element: &Element) -> Option<Ident> {
     Some(Ident::new(advice, element.name.span()))
 }
 
+thread_local! {
+    /// Of every element whose `else` is being written: the code that tells whether it fits here.
+    static INSTEAD_OF: std::cell::RefCell<Vec<TokenStream2>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// An element, or what stands behind its `else` on a target that it is not for. Only one of the
+/// two is a part of the app, and which one the compiler knows.
 fn expand(element: &Element) -> TokenStream2 {
+    let name = &element.name;
+    let built = expand_alone(element);
+    let is_here = || {
+        if BUILT_IN.contains(&name.to_string().as_str()) {
+            quote_spanned!(name.span()=> <::uxide::#name as ::uxide::targets::Fits>::HERE)
+        } else if element.items.is_empty() {
+            quote_spanned!(name.span()=> ::uxide::targets::fits(#name))
+        } else {
+            quote_spanned!(name.span()=> ::uxide::targets::fits_with(#name))
+        }
+    };
+    let Some(otherwise) = &element.otherwise else {
+        let around = INSTEAD_OF.with_borrow(Clone::clone);
+        if around.is_empty() {
+            return built;
+        }
+        // It has to fit only where it is shown. The type of a branch is checked everywhere, so
+        // this asks for the target by itself.
+        let (own, message) = (is_here(), format!("`{name}` is not for this target either: give it an `else` too"));
+        return quote_spanned!(name.span()=> {
+            const _: () = ::core::assert!(#(#around)||* || #own, #message);
+            ::uxide::targets::Fits::shown(#built)
+        });
+    };
+    let is_here = is_here();
+    INSTEAD_OF.with_borrow_mut(|all| all.push(is_here.clone()));
+    let otherwise = nodes(otherwise);
+    INSTEAD_OF.with_borrow_mut(Vec::pop);
+    quote_spanned!(name.span()=>
+        if #is_here {
+            ::uxide::targets::Fits::shown(#built)
+        } else {
+            ::uxide::Node::Fragment(#otherwise)
+        }
+    )
+}
+
+fn expand_alone(element: &Element) -> TokenStream2 {
     let name = &element.name;
 
     if BUILT_IN.contains(&name.to_string().as_str()) {
@@ -849,6 +899,13 @@ fn name_signals(function: &mut ItemFn) {
 /// ux! { Greeting { name: "Rust" } }
 /// ```
 ///
+/// # Targets
+///
+/// `#[component(ios, android)]` is a component for these targets only, and
+/// `#[component(not(web))]` one for all but that. Using it on another one is an error of
+/// the compiler, unless `else` says what is there instead: `ux! { Scanner {} else { Text { "…" } } }`,
+/// or `else {}` for nothing. See the [guide](https://k18k.github.io/uxide/guide/targets.html).
+///
 /// # Patches
 ///
 /// With the feature `patchable`, `#[component(patchable)]` makes a component that a patch can
@@ -857,6 +914,13 @@ fn name_signals(function: &mut ItemFn) {
 /// [guide](https://k18k.github.io/uxide/guide/patches.html).
 #[proc_macro_attribute]
 pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    let targets = match targets::Targets::of(&attribute.clone().into()) {
+        Ok(targets) => targets,
+        Err(error) => return error.into_compile_error().into(),
+    };
+    if let Some(targets) = targets {
+        return targets.component(item.into()).unwrap_or_else(syn::Error::into_compile_error).into();
+    }
     let mut function = parse_macro_input!(item as ItemFn);
     // What `patches` has made of a component with one of its words.
     let is_compiled = attribute.to_string() == "compiled";

@@ -7,7 +7,7 @@ use crate::files::{PickedFile, receive};
 
 // Tests know this, the camera and the files as "Files".
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-mod linux;
+pub(crate) mod linux;
 
 #[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", linux = linux)]
 trait Files {

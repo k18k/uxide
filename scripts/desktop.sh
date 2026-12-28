@@ -27,13 +27,14 @@ grep -qF 'builds a desktop app, and the feature `server`' <<<"$output" || fail "
 
 echo "== Clippy"
 cargo clippy -p uxide --lib --tests --locked -- -D warnings
-cargo clippy -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier --lib --locked -- -D warnings
+cargo clippy -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier -p folio --lib --locked -- -D warnings
 
 echo "== Tests, and clicks in a window"
 run=()
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || run=(xvfb-run --auto-servernum)
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || run+=(dbus-run-session --)
 cargo test -p uxide --lib --locked linux::
+cargo test -p uxide --test targets --locked
 cargo test -p uxide --test linux --test linux_app --locked --no-run
 # Both at once, each on a screen and a bus of its own, and with folders that are thrown away.
 home=$(mktemp -d)
@@ -46,10 +47,6 @@ window linux & counter=$!
 window linux_app & elements=$!
 wait $counter || { wait || true; fail "the counter failed: $(cat "$home/linux.txt")"; }
 wait $elements || fail "the elements failed: $(cat "$home/linux_app.txt")"
-# What is not there says so in the terminal, and only once.
-silent='the module `Camera` is not there yet'
-[ "$(grep -cF "$silent" "$home/linux.txt")" = 1 ] || fail "the terminal does not say once: $silent
-$(cat "$home/linux.txt")"
 # A computer without a service for screen readers is no mistake of the app.
 ! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/linux.txt" "$home/linux_app.txt" |
     grep -v 'address of the accessibility bus' || fail "see above"

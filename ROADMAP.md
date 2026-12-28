@@ -84,7 +84,9 @@ Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github
 
 - [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
-- [~] Linux: modules. There are controls, menus, keys, files, photos, exports, transfers, sockets, streams, databases, secrets, dates, formats, notifications and `keep_screen_on`; the guide lists what is missing.
+- [~] Linux: modules. Controls, menus, keys, files, folders, photos, camera, codes, exports, transfers, sockets, streams, databases, secrets, dates, formats, notifications and `keep_screen_on` are tried. Films, sounds, media keys, location, signing in and `WebView` are written and not tried. Recording is missing, and the [guide](docs/src/guide/desktop.md#what-is-not-there) has the rest.
+- [x] Components for some targets, checked by the compiler, with `else` for the others
+- [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web
 - [~] `uxide run linux`, `uxide build linux`. The manifest for Flatpak has not been tried.
 - [ ] `spans` of a `Text` and `font` of a `TextInput` on iOS, Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
 - [ ] Windows, macOS

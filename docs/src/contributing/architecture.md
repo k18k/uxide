@@ -77,7 +77,7 @@ A backend is compiled only for its own target, so `cargo test` on a computer doe
 
 `linux.rs` has its parts in `linux/`: `boxes.rs` is the container that places its children by the rules of `layout.rs`, `elements.rs` has a function `build_…` for each element, `screens.rs` has `Stack`, `Tabs`, sheets and dialogs, `lists.rs` the `List`, `net.rs` the requests. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process, and nothing is written as text between a view and the app.
 
-The native half of a module is Rust there too, in `modules/<name>/linux/mod.rs`. `#[native_module(ios, android, web, linux = linux)]` names it, and a call goes to the function of the same name with the values as they are, not as JSON.
+The native half of a module is Rust there too, in `modules/<name>/linux/mod.rs`. `#[native_module(…, linux = linux)]` names it (an app writes `linux` alone and has the file in its folder `linux/`), and a call goes to the function of the same name with the values as they are, not as JSON.
 
 ## A server and a desktop app are separate builds
 

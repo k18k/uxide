@@ -258,34 +258,29 @@ mod app {
         fn pages() -> Events<u32>;
     }
 
-    uxide::on_linux! {
-        mod printer {
-            use uxide::module::{Cancel, Reply};
+    mod printer {
+        use uxide::module::{Cancel, Reply};
 
-            pub fn print(text: String, copies: u32, reply: Reply<Result<usize, String>>) {
-                reply(if text.is_empty() { Err("nothing to print".into()) } else { Ok(text.len() * copies as usize) });
-            }
+        pub fn print(text: String, copies: u32, reply: Reply<Result<usize, String>>) {
+            reply(if text.is_empty() { Err("nothing to print".into()) } else { Ok(text.len() * copies as usize) });
+        }
 
-            pub fn pages(reply: Reply<u32>) -> Cancel {
-                reply(1);
-                reply(2);
-                Box::new(|| super::note("stopped"))
-            }
+        pub fn pages(reply: Reply<u32>) -> Cancel {
+            reply(1);
+            reply(2);
+            Box::new(|| super::note("stopped"))
         }
     }
 
     #[component]
     fn Own() -> impl IntoView {
         let full = signal(0.25);
-        let level = Native::new("Level");
-        uxide::on_linux! {
-            let level = level.linux(move || {
-                let bar = gtk4::LevelBar::new();
-                let shown = bar.clone();
-                effect(move || shown.set_value(full.get()));
-                bar.upcast()
-            });
-        }
+        let level = Native::new("Level").widget(move || {
+            let bar = gtk4::LevelBar::new();
+            let shown = bar.clone();
+            effect(move || shown.set_value(full.get()));
+            bar
+        });
         Printer::pages().each(|page| note(format!("page {page}")));
         ux! { View { { level } Button { on_click: move || full.set(0.75), "Fill" } } }
     }
@@ -357,6 +352,7 @@ mod app {
         own_parts().await;
         tools().await;
         notes().await;
+        devices().await;
         network().await;
         sockets_and_streams().await;
         files().await;
@@ -569,6 +565,71 @@ mod app {
         std::fs::remove_dir_all(folder).expect("it can go");
         // It would not let the window close.
         PAGE.get().expect("the app runs").set(Page::Start);
+    }
+
+    fn has_library(name: &str) -> bool {
+        let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"];
+        folders.iter().any(|folder| std::path::Path::new(folder).join(name).exists())
+    }
+
+    /// The camera of this test is made up by GStreamer.
+    async fn devices() {
+        show(Page::Start, "Start").await;
+        // SAFETY: nothing else reads or changes the environment at this moment.
+        let pretend = |name: &str, value: &str| unsafe { std::env::set_var(name, value) };
+        assert_eq!(Permission::Camera.access(), Access::Granted);
+
+        pretend("UXIDE_CAMERA", "videotestsrc is-live=true pattern=green ! video/x-raw,width=320,height=240");
+        let photo = Rc::new(RefCell::new(None));
+        let taken = photo.clone();
+        take_photo(move |file| drop(taken.replace(Some(file))));
+        let shutter = || {
+            all::<gtk4::Button>()
+                .into_iter()
+                .find(|button| button.icon_name().is_some_and(|name| name == "camera-photo-symbolic"))
+        };
+        until("the picture of the camera", || shutter().is_some_and(|button| button.is_sensitive())).await;
+        shutter().expect("it is there").emit_clicked();
+        until("the photo", || photo.borrow().is_some()).await;
+        let photo = photo.take().expect("it is there");
+        assert_eq!(photo.mime, "image/jpeg");
+        let path = gtk4::gio::File::for_uri(&photo.url).path().expect("a file");
+        let read = gtk4::gdk_pixbuf::Pixbuf::from_file(&path).expect("a picture");
+        assert_eq!((read.width(), read.height()), (320, 240));
+        let color = &read.read_pixel_bytes()[..3];
+        assert!(color[1] > 200 && color[0] < 60 && color[2] < 60, "{color:?}");
+        std::fs::remove_file(path).expect("it can go");
+
+        if has_library("libzbar.so.0") {
+            let goods = data_dir().expect("a folder").join("goods.png");
+            barcode(&goods);
+            let show = format!("filesrc location={} ! pngdec ! imagefreeze", goods.display());
+            pretend("UXIDE_CAMERA", &show);
+            let code = uxide::scanning::Scanner::scan_only("Point at the code", &["ean13"]).await;
+            let code = code.expect("it can scan").expect("a code");
+            assert_eq!((code.text.as_str(), code.kind.as_str()), ("5901234123457", "ean13"));
+        } else {
+            println!("linux: no ZBar, so codes were not checked");
+        }
+    }
+
+    /// Bars like those on goods.
+    fn barcode(file: &std::path::Path) {
+        const BARS: &str =
+            "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101";
+        let (scale, edge) = (4, 40);
+        let (width, height) = (BARS.len() * scale + 2 * edge, 200);
+        let line: Vec<u8> = (0..width)
+            .flat_map(|x| {
+                let bar = x.checked_sub(edge).and_then(|x| BARS.as_bytes().get(x / scale));
+                [if bar == Some(&b'1') { 0 } else { 255 }; 3]
+            })
+            .collect();
+        let bytes = glib::Bytes::from_owned(line.repeat(height));
+        let rgb = gtk4::gdk_pixbuf::Colorspace::Rgb;
+        let (width, height) = (width as i32, height as i32);
+        let picture = gtk4::gdk_pixbuf::Pixbuf::from_bytes(&bytes, rgb, false, 8, width, height, width * 3);
+        picture.savev(file, "png", &[]).expect("it is written");
     }
 
     async fn network() {

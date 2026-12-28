@@ -45,6 +45,8 @@ use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
 
 mod boxes;
 mod elements;
+pub(crate) mod gstreamer;
+pub(crate) mod library;
 mod lists;
 pub(crate) mod menus;
 mod motion;
@@ -79,6 +81,7 @@ thread_local! {
     static EARLY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// Links that arrived before the app was there.
     static LINKS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static WAITS: RefCell<Option<Waits>> = const { RefCell::new(None) };
     /// Whether the app itself closes the window.
     static CLOSES: Cell<bool> = const { Cell::new(false) };
     static ON_KEY: Cell<Option<OnKey>> = const { Cell::new(None) };
@@ -260,10 +263,29 @@ fn open(application: &gtk4::Application) {
 
 fn follow_links() {
     for link in LINKS.take() {
-        guard(|| {
-            crate::router::open_link(&link);
+        let waiting = WAITS.with_borrow(|waiting| {
+            waiting.as_ref().filter(|(start, _)| link.starts_with(start.as_str())).map(|(_, run)| run.clone())
+        });
+        guard(|| match waiting {
+            Some(run) => run(link),
+            None => {
+                crate::router::open_link(&link);
+            }
         });
     }
+}
+
+/// How a link starts, and who gets it.
+type Waits = (String, Rc<dyn Fn(String)>);
+
+/// Links that start like this are not for the screens of the app for now: signing in waits for one.
+pub(crate) fn wait_for_link(waits: Option<Waits>) {
+    WAITS.set(waits);
+}
+
+/// The widgets of all elements that are there, by their number.
+pub(crate) fn all_elements() -> Vec<(u64, gtk4::Widget)> {
+    ELEMENTS.with_borrow(|all| all.iter().filter_map(|(id, widget)| Some((*id, widget.upgrade()?))).collect())
 }
 
 /// The size of a new window.
@@ -379,6 +401,9 @@ fn follow_theme() {
             theme.font_family().map_or(String::new(), |family| format!("window {{ font-family: \"{family}\"; }}"));
         let rules = format!(
             "{font}
+.uxide-glass {{ background: alpha(#007aff, 0.08); }}
+.uxide-mark {{ border: 2px solid #ff2d55; }}
+.uxide-film {{ background: black; }}
 window {{ background-color: {ground}; color: {text}; }}
 listview, listview > row {{ background-color: transparent; color: {text}; }}
 listview > row:hover {{ background-color: alpha({text}, 0.04); }}

@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn unfinished_marks_are_text() {
         for unfinished in ["**", "a ** b", "`", "[a](b", "\\", "~~", "__init__x", "- ", "ż**ó"] {
-            assert_eq!(text(&inline(unfinished)).is_empty(), false, "{unfinished}");
+            assert!(!text(&inline(unfinished)).is_empty(), "{unfinished}");
             blocks(unfinished);
         }
         assert_eq!(words("- [ ] Buy *milk* — now"), 3);

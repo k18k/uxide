@@ -129,7 +129,8 @@ impl Notifications {
     #[inline]
     pub fn on_token(run: impl Fn(PushToken) + 'static) {
         follow_links();
-        Push::tokens().each(run);
+        // Where nothing can `register`, no token comes.
+        Push::tokens().or_nothing().each(run);
     }
 
     /// Runs with every message that comes while the app is in front, and says
@@ -160,10 +161,10 @@ impl Notifications {
     #[inline]
     pub fn on_message(run: impl Fn(PushMessage) -> bool + 'static) {
         follow_links();
-        Push::messages().each(move |message| {
+        Push::messages().or_nothing().each(move |message| {
             // The native side looks at it as soon as this returns.
             if !run(message) {
-                Push::quiet().run();
+                Push::quiet().or(|| ()).run();
             }
         });
     }
@@ -281,6 +282,8 @@ mod tests {
     use crate::headless::Headless;
     use crate::prelude::*;
 
+    // The compiler refuses it in a desktop app for Linux, which has no such module.
+    #[cfg(not(all(uxide_desktop, target_os = "linux")))]
     #[test]
     fn a_token_reaches_whoever_asked_and_whoever_listens() {
         let (seen, answer) = (signal(Vec::new()), signal(None));
@@ -298,6 +301,8 @@ mod tests {
         assert_eq!(seen.get(), ["ab12", "cd34"]);
     }
 
+    // The compiler refuses it in a desktop app for Linux, which has no such module.
+    #[cfg(not(all(uxide_desktop, target_os = "linux")))]
     #[test]
     fn a_refusal_is_an_error_to_show() {
         let answer = signal(String::new());

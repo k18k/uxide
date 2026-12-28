@@ -51,6 +51,10 @@ path = "crates/uxide/src/lib.rs"
 
 # Clicks in a real window; empty without the switch for a desktop app. See scripts/desktop.sh.
 [[test]]
+name = "targets"
+path = "crates/uxide/tests/targets.rs"
+
+[[test]]
 name = "linux"
 path = "crates/uxide/tests/linux.rs"
 harness = false

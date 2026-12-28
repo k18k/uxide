@@ -67,11 +67,16 @@ macro_rules! container {
 }
 
 impl Native {
-    /// Sets what this element is on Linux: a function that makes its GTK widget. It runs once,
-    /// when the element is placed on the screen. What it connects to signals with `effect`
-    /// ends with the element.
-    pub fn linux(mut self, build: impl Fn() -> gtk4::Widget + 'static) -> Self {
-        self.linux = Some(Rc::new(build));
+    /// Sets what this element is on Linux: a function that makes its GTK widget. It runs once, when
+    /// the element is placed on the screen. What it connects to signals with `effect` ends with the
+    /// element. `#[component(linux)]` calls it.
+    #[doc(hidden)]
+    pub fn widget<W: IsA<gtk4::Widget>>(mut self, build: impl FnOnce() -> W + 'static) -> Self {
+        let build = Cell::new(Some(build));
+        self.linux = Some(Rc::new(move || {
+            let build = build.take().expect("an element is placed once");
+            build().upcast()
+        }));
         self
     }
 }

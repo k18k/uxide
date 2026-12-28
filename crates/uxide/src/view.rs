@@ -230,6 +230,12 @@ impl fmt::Debug for Node {
 }
 
 /// Anything that can be placed in the UI tree.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be shown on the target this is compiled for",
+    label = "not a view here",
+    note = "a component that is for other targets needs something in its place: `Name {{ … }} else {{ … }}`, or `else {{}}` for nothing",
+    note = "or the component that uses it is for these targets only: `#[component(ios, android)]`"
+)]
 pub trait IntoView {
     fn into_view(self) -> Node;
 }

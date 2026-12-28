@@ -107,6 +107,8 @@ mod server_tests;
 pub mod service;
 pub mod sheets;
 mod split;
+#[macro_use]
+pub mod targets;
 mod stored;
 pub mod tasks;
 mod theme;
@@ -135,57 +137,6 @@ macro_rules! __desktop_main {
 #[macro_export]
 macro_rules! __desktop_main {
     ($main:ident) => {};
-}
-
-/// How a function of `#[native_module]` starts: the first way in a desktop app for Linux, and the
-/// second one everywhere else.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __on_linux {
-    ({ $($linux:tt)* } { $($others:tt)* }) => { $($linux)* };
-}
-
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
-#[doc(hidden)]
-#[macro_export]
-macro_rules! __on_linux {
-    ({ $($linux:tt)* } { $($others:tt)* }) => { $($others)* };
-}
-
-/// Code that is only in a desktop app for Linux: a module with functions for `#[native_module]`, or
-/// a line that gives an element a widget of GTK. In every other build it is left out, so it can use
-/// `uxide::linux::gtk4`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html#widgets-of-your-own).
-///
-/// ```
-/// use uxide::prelude::*;
-///
-/// fn level(value: Signal<f64>) -> Native {
-///     let level = Native::new("Level").swift("Level").kotlin("modules.Level").value(value);
-///     uxide::on_linux! {
-///         let level = level.linux(move || {
-///             use uxide::linux::gtk4::{self, prelude::*};
-///             let bar = gtk4::LevelBar::new();
-///             let shown = bar.clone();
-///             effect(move || shown.set_value(value.get()));
-///             bar.upcast()
-///         });
-///     }
-///     level
-/// }
-/// ```
-#[cfg(all(uxide_desktop, target_os = "linux"))]
-#[macro_export]
-macro_rules! on_linux {
-    ($($code:tt)*) => { $($code)* };
-}
-
-/// Code that is only in a desktop app for Linux. This build is another one, so it is left out. See
-/// the [guide](https://k18k.github.io/uxide/guide/desktop.html#widgets-of-your-own).
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
-#[macro_export]
-macro_rules! on_linux {
-    ($($code:tt)*) => {};
 }
 
 /// The backend of the system that a desktop app is built for.
@@ -425,6 +376,7 @@ mod documentation {
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
         Desktop: "docs/src/guide/desktop.md",
+        Targets: "docs/src/guide/targets.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",
         Sessions: "docs/src/guide/sessions.md",
@@ -1742,6 +1694,8 @@ mod tests {
         fn beep();
     }
 
+    // The compiler refuses it in a desktop app for Linux, which has no such module.
+    #[cfg(not(all(uxide_desktop, target_os = "linux")))]
     #[test]
     fn a_native_module_answers_fails_or_is_replaced_by_the_fallback() {
         let app = Headless::mount(|| {

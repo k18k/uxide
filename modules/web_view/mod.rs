@@ -10,7 +10,10 @@ use crate::module::{ElementRef, element_ref};
 use crate::prop::IntoProp;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
-#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews")]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod linux;
+
+#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", linux = linux)]
 trait WebViews {
     fn run(view: ElementRef, script: String);
     fn post(view: ElementRef, text: String);
@@ -151,6 +154,25 @@ impl IntoView for WebView {
         let element = page.map(|page| page.element).or(frame.element_ref).unwrap_or_else(element_ref);
         frame.element_ref = Some(element);
         let (talks, asks) = (on_message.is_some(), on_navigate.is_some());
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        let wanted = {
+            let (source, html) = (source.clone(), html.clone());
+            move || (source.as_ref().map(Prop::current), html.as_ref().map(Prop::current))
+        };
+        // "load", or an object with one of the others.
+        let hear = move |event: Value| {
+            if let (Some(url), Some(id)) = (event["navigate"]["url"].as_str(), event["navigate"]["id"].as_u64()) {
+                let go = on_navigate.as_ref().is_none_or(|decide| decide(url));
+                WebViews::decide(element, id as u32, go).run();
+            } else if let (Some(text), Some(run)) = (event["message"].as_str(), &on_message) {
+                run(text.to_string());
+            } else if let (Some(reason), Some(run)) = (event["error"].as_str(), &on_error) {
+                run(reason.to_string());
+            } else if let (Some("load"), Some(run)) = (event.as_str(), &on_load) {
+                run();
+            }
+        };
+        let hear = Rc::new(hear);
         let mut native = Native::new(NAME)
             .swift("UxideWebView")
             .kotlin("dev.uxide.WebPageView")
@@ -166,19 +188,14 @@ impl IntoView for WebView {
                     "asks": asks,
                 })
             })
-            // "load", or an object with one of the others.
-            .on_event(move |event: Value| {
-                if let (Some(url), Some(id)) = (event["navigate"]["url"].as_str(), event["navigate"]["id"].as_u64()) {
-                    let go = on_navigate.as_ref().is_none_or(|decide| decide(url));
-                    WebViews::decide(element, id as u32, go).run();
-                } else if let (Some(text), Some(run)) = (event["message"].as_str(), &on_message) {
-                    run(text.to_string());
-                } else if let (Some(reason), Some(run)) = (event["error"].as_str(), &on_error) {
-                    run(reason.to_string());
-                } else if let (Some("load"), Some(run)) = (event.as_str(), &on_load) {
-                    run();
-                }
+            .on_event({
+                let hear = hear.clone();
+                move |event: Value| hear(event)
             });
+        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        {
+            native = native.widget(move || linux::page(element, (media, asks), wanted, hear));
+        }
         native.frame = frame;
         native.into_view()
     }

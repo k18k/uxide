@@ -130,6 +130,8 @@ enum Item {
     Element {
         name: String,
         body: Body,
+        /// What stands behind `else`.
+        otherwise: Option<Body>,
     },
     /// `{ expression }`
     Block(usize),
@@ -360,7 +362,13 @@ impl Parser<'_> {
                     "match" => self.arms(depth),
                     _ if self.is(1, b'{') => {
                         self.next += 1;
-                        Ok(Item::Element { name: word, body: self.body(depth + 1)? })
+                        let body = self.body(depth + 1)?;
+                        let mut otherwise = None;
+                        if self.is_word("else") {
+                            self.next += 1;
+                            otherwise = Some(self.body(depth + 1)?);
+                        }
+                        Ok(Item::Element { name: word, body, otherwise })
                     }
                     _ if self.is(1, b':') && !self.is(2, b':') => {
                         self.next += 2;
@@ -467,7 +475,13 @@ impl Printer<'_> {
                     _ => None,
                 }
             }
-            Item::Element { name, body } => Some(format!("{name} {}", self.flat_body(body)?)),
+            Item::Element { name, body, otherwise } => {
+                let element = format!("{name} {}", self.flat_body(body)?);
+                Some(match otherwise {
+                    Some(otherwise) => format!("{element} else {}", self.flat_body(otherwise)?),
+                    None => element,
+                })
+            }
             Item::Branches(branches) => {
                 let mut text = String::new();
                 for (index, (head, body)) in branches.iter().enumerate() {
@@ -520,7 +534,11 @@ impl Printer<'_> {
                 format!("{name}:{space}{value}")
             }
             Item::Block(code) => self.rust[*code].clone(),
-            Item::Element { name, body } => format!("{name} {}", self.tall_body(body, depth)),
+            Item::Element { name, body, otherwise: None } => format!("{name} {}", self.tall_body(body, depth)),
+            Item::Element { name, body, otherwise: Some(otherwise) } => {
+                let body = if body.entries.is_empty() { "{}".to_string() } else { self.tall_body(body, depth) };
+                format!("{name} {body} else {}", self.tall_body(otherwise, depth))
+            }
             Item::Branches(branches) => {
                 let mut text = String::new();
                 for (index, (head, body)) in branches.iter().enumerate() {

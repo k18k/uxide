@@ -62,49 +62,102 @@ The program uses GTK and libsoup of the computer it runs on, so build it on the 
 
 A Flatpak that is built like this has not been tried yet, and neither was the program on a real desktop with a graphics card: tell us [what you find](https://github.com/k18k/uxide/issues/140).
 
-## Widgets of your own
+## The window
 
-`Native` takes a closure that makes a widget of GTK. It is Rust like the rest, so it can use your signals. `uxide::linux::gtk4` is the crate [`gtk4`](https://docs.rs/gtk4) in the version that Uxide uses. What stands in `on_linux!` is left out of the builds for phones and browsers, which have no GTK:
+`window_title` says what stands over the window, and `before_close` may keep it open. Both do nothing on phones and in browsers so far.
 
 ```rust
 use uxide::prelude::*;
 
-fn level(value: Signal<f64>) -> Native {
-    let level = Native::new("Level").swift("Level").kotlin("modules.Level").value(value);
-    uxide::on_linux! {
-        let level = level.linux(move || {
-            use uxide::linux::gtk4::{self, prelude::*};
-            let bar = gtk4::LevelBar::new();
-            let shown = bar.clone();
-            effect(move || shown.set_value(value.get()));
-            bar.upcast()
-        });
-    }
-    level
+#[component]
+fn Editor() -> impl IntoView {
+    let (text, saved) = (signal(String::new()), signal(String::new()));
+    let is_saved = move || text.get() == saved.get();
+    window_title(move || if is_saved() { "Letter" } else { "Letter (not saved)" });
+    before_close(move || is_saved());
+    ux! { TextInput { value: text, multiline: true, grow: 1, label: "Letter" } }
 }
 ```
 
-A [module](modules.md) names the Rust functions for Linux in the same way. They take the arguments as they are, and at the end a `Reply` that hands the answer over:
+The next click on the cross asks again. `close_window()` closes it without asking.
+
+## Files of the user
+
+`Folders` works in a folder that the user has chosen, only on Linux so far:
 
 ```rust
 use uxide::prelude::*;
 
-#[native_module(ios, android, linux = printer)]
+async fn first_note() -> Result<String, String> {
+    let Some(folder) = Folders::pick().or(|| None).await else { return Ok(String::new()) };
+    let files = Folders::files(folder.clone(), vec![".md".into()]).or(|| Ok(Vec::new())).await?;
+    let Some(first) = files.first() else { return Ok(String::new()) };
+    let contents = Folders::read(folder, &first.name).or(|| Err("not here".into())).await?;
+    Ok(String::from_utf8_lossy(&contents.0).into_owned())
+}
+```
+
+`Folders::changes` tells when another program has changed something. The example [`folio`](https://github.com/k18k/uxide/tree/main/examples/folio) is an app for notes that is built on it.
+
+## Widgets of your own
+
+A component without a body, for `linux` alone, is a widget of GTK:
+
+```rust,ignore (its code is in another file)
+#[component(linux)]
+fn Level(value: Signal<f64>) -> impl IntoView;
+```
+
+Its code is in `linux/level.rs`, beside `src/`. Only a desktop app contains it. A function `widget` takes the properties and returns the widget, and an `effect` in it follows your signals:
+
+```rust,ignore (its code is in another file)
+use uxide::linux::gtk4::{self, prelude::*};
+use uxide::prelude::*;
+
+pub fn widget(value: Signal<f64>) -> gtk4::LevelBar {
+    let bar = gtk4::LevelBar::new();
+    let shown = bar.clone();
+    effect(move || shown.set_value(value.get()));
+    bar
+}
+```
+
+`uxide::linux::gtk4` is the crate [`gtk4`](https://docs.rs/gtk4) in the version that Uxide uses. On the other targets [`else`](targets.md) takes its place. The example `gallery` has stars that are made this way.
+
+A [module](modules.md) with `linux` in its list has its functions in such a file too, `linux/printer.rs` for `Printer`. They take the arguments as they are, and at the end a `Reply` that hands the answer over:
+
+```rust,ignore (its code is in another file)
+#[native_module(ios, android, linux)]
 trait Printer {
     fn print(text: String) -> bool;
 }
 
-uxide::on_linux! {
-    mod printer {
-        pub fn print(text: String, reply: uxide::module::Reply<bool>) {
-            reply(!text.is_empty());
-        }
-    }
+// linux/printer.rs
+pub fn print(text: String, reply: uxide::module::Reply<bool>) {
+    reply(!text.is_empty());
 }
 ```
 
 A function that returns `Events<T>` calls its `Reply<T>` for every value, and returns a `Box<dyn FnOnce()>` that stops it.
 
+## Camera, films and pages
+
+These use libraries that most desktops have. The app looks for them when it needs them, and says which one is missing:
+
+| | Needs | Tried |
+|---|---|---|
+| `take_photo` | GStreamer | with a made-up camera |
+| `Scanner` | GStreamer and ZBar (`libzbar0`), which reads no `datamatrix`, `pdf417` and `aztec` | with a made-up camera |
+| `player`, `Video`, `play_sound` | GStreamer and its plugins for the format | not yet |
+| `keep_playing` | the media keys of the desktop (MPRIS) | not yet |
+| `Location` | GeoClue | not yet |
+| `sign_in` | the browser of the user. `redirect` is a link of the app or `http://127.0.0.1/…` | not yet |
+| `WebView` | WebKitGTK 6.0 | not yet |
+
+`UXIDE_CAMERA="v4l2src device=/dev/video2"` chooses another camera.
+
 ## What is not there
 
-These modules have no code for Linux yet: `camera`, `scanning`, `recording`, `media`, `location`, `web_view`, `calls`, `sign_in`, `lottie`, `crashes`, `patches`, encrypted databases and `uxide test`.
+- The compiler refuses `CallPicture`, `Lottie`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
+- `record_audio` fails with a reason.
+- Patches, encrypted databases and `uxide test` do not work for desktop apps yet, and `on_crash_report` hears only of panics.

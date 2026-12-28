@@ -1,0 +1,212 @@
+//! What a component or a module is for.
+
+use proc_macro2::TokenStream;
+use quote::{format_ident, quote};
+use syn::parse::Parser;
+use syn::punctuated::Punctuated;
+use syn::spanned::Spanned;
+use syn::{Error, FnArg, Ident, ItemFn, Meta, Pat, Signature, Token};
+
+/// In the order that `__on_target!` expects.
+const ALL: [&str; 4] = ["ios", "android", "web", "linux"];
+
+/// Targets in the order of [`ALL`].
+pub struct Targets(Vec<&'static str>);
+
+fn known(name: &Ident) -> syn::Result<&'static str> {
+    ALL.into_iter().find(|own| name == own).ok_or_else(|| {
+        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web` and `linux`"))
+    })
+}
+
+impl Targets {
+    pub fn new(names: Vec<&'static str>) -> Targets {
+        Targets(ALL.into_iter().filter(|name| names.contains(name)).collect())
+    }
+
+    /// Reads `ios, android` or `not(web)`. `None` if the attribute of a component is about
+    /// something else.
+    pub fn of(attribute: &TokenStream) -> syn::Result<Option<Targets>> {
+        const OTHERS: [&str; 3] = ["patchable", "native", "compiled"];
+        let Ok(listed) = Punctuated::<Meta, Token![,]>::parse_terminated.parse2(attribute.clone()) else {
+            return Ok(None);
+        };
+        if listed.is_empty() || listed.iter().any(|meta| OTHERS.iter().any(|other| meta.path().is_ident(other))) {
+            return Ok(None);
+        }
+        if let (1, Some(Meta::List(list))) = (listed.len(), listed.first())
+            && list.path.is_ident("not")
+        {
+            let left_out = list.parse_args_with(Punctuated::<Ident, Token![,]>::parse_terminated)?;
+            let left_out = left_out.iter().map(known).collect::<syn::Result<Vec<_>>>()?;
+            return Ok(Some(Targets(ALL.into_iter().filter(|name| !left_out.contains(name)).collect())));
+        }
+        let name = |meta: &Meta| match meta {
+            Meta::Path(path) => path.get_ident().ok_or_else(|| Error::new(path.span(), "not a target")).and_then(known),
+            meta => Err(Error::new(meta.span(), "write the targets like `ios, android`, or `not(web)`")),
+        };
+        Ok(Some(Targets::new(listed.iter().map(name).collect::<syn::Result<_>>()?)))
+    }
+
+    /// Takes the first code for these targets and the second one for the others.
+    pub fn choose(&self, here: &TokenStream, others: &TokenStream) -> TokenStream {
+        let names = self.0.iter().map(|name| format_ident!("{name}"));
+        quote!(::uxide::__on_target! { [#(#names)*] { #here } { #others } })
+    }
+
+    /// A component for these targets. On another one it has its name and its properties, and what it
+    /// returns is no view. Its body is left out there.
+    pub fn component(&self, item: TokenStream) -> syn::Result<TokenStream> {
+        let (function, native) = match syn::parse2::<ItemFn>(item.clone()) {
+            Ok(function) => (function, None),
+            Err(error) => {
+                let Ok(syn::TraitItem::Fn(described)) = syn::parse2(without_visibility(item.clone())) else {
+                    return Err(error);
+                };
+                if self.0 != ["linux"] {
+                    let message = "a component without a body has native code in the folder `linux`, so it is for \
+                                   `linux` alone: `#[component(linux)]`";
+                    return Err(Error::new(described.sig.span(), message));
+                }
+                (native_component(&item, &described.sig)?, Some(described.sig))
+            }
+        };
+        let here = quote!(#[::uxide::component] #function);
+        let others = stand_in(&function)?;
+        let chosen = self.choose(&here, &others);
+        let Some(described) = native else { return Ok(chosen) };
+        let half = linux_file(&described.ident.to_string(), described.ident.span())?;
+        Ok(quote!(#chosen #half))
+    }
+}
+
+/// `pub fn name(…) -> …;` as the function of a trait, which has no `pub`.
+fn without_visibility(item: TokenStream) -> TokenStream {
+    let read = |input: syn::parse::ParseStream| {
+        let attributes = input.call(syn::Attribute::parse_outer)?;
+        input.parse::<syn::Visibility>()?;
+        let rest: TokenStream = input.parse()?;
+        Ok(quote!(#(#attributes)* #rest))
+    };
+    read.parse2(item.clone()).unwrap_or(item)
+}
+
+fn visibility_of(item: &TokenStream) -> syn::Visibility {
+    let read = |input: syn::parse::ParseStream| {
+        input.call(syn::Attribute::parse_outer)?;
+        let visibility = input.parse()?;
+        input.parse::<TokenStream>()?;
+        Ok(visibility)
+    };
+    read.parse2(item.clone()).unwrap_or(syn::Visibility::Inherited)
+}
+
+/// `GtkRating` or `Printer` as the name of a file: `gtk_rating`.
+fn file_name(name: &str) -> String {
+    let mut file = String::new();
+    for (index, letter) in name.chars().enumerate() {
+        if letter.is_uppercase() && index > 0 {
+            file.push('_');
+        }
+        file.extend(letter.to_lowercase());
+    }
+    file
+}
+
+/// The name of the module that the file becomes.
+pub fn half_name(name: &str) -> Ident {
+    format_ident!("__{}_in_linux", file_name(name))
+}
+
+/// The file with the native half for Linux, which only a desktop app contains.
+pub fn linux_file(name: &str, at: proc_macro2::Span) -> syn::Result<TokenStream> {
+    let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
+    let path = std::path::Path::new(&folder).join("linux").join(format!("{}.rs", file_name(name)));
+    if !path.is_file() {
+        return Err(Error::new(at, format!("the code for Linux belongs into linux/{}.rs", file_name(name))));
+    }
+    let (path, half) = (path.display().to_string(), half_name(name));
+    Ok(quote!(::uxide::__on_linux! { { #[path = #path] mod #half; } {} }))
+}
+
+/// A component whose widget comes from the folder `linux`.
+fn native_component(item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
+    let (visibility, name, inputs, output) =
+        (visibility_of(item), &described.ident, &described.inputs, &described.output);
+    let (text, half) = (name.to_string(), half_name(&name.to_string()));
+    let mut names = Vec::new();
+    for input in inputs {
+        match input {
+            FnArg::Typed(argument) => match &*argument.pat {
+                Pat::Ident(pattern) => names.push(pattern.ident.clone()),
+                other => return Err(Error::new(other.span(), "a component property must be a plain name")),
+            },
+            FnArg::Receiver(receiver) => return Err(Error::new(receiver.span(), "a component cannot take `self`")),
+        }
+    }
+    let attributes = syn::parse2::<syn::TraitItemFn>(without_visibility(item.clone()))?.attrs;
+    syn::parse2(quote! {
+        #(#attributes)*
+        #visibility fn #name(#inputs) #output {
+            ::uxide::__on_linux! {
+                { ::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*)) }
+                { { #(let _ = #names;)* ::uxide::Native::new(#text) } }
+            }
+        }
+    })
+}
+
+/// What stands for a component on a target that it is not for.
+fn stand_in(function: &ItemFn) -> syn::Result<TokenStream> {
+    let (visibility, name) = (&function.vis, &function.sig.ident);
+    let not_here = quote!(::uxide::targets::NotForThisTarget);
+    if function.sig.inputs.is_empty() {
+        let marker = format_ident!("{name}Component");
+        return Ok(quote! {
+            #[doc(hidden)]
+            #[allow(dead_code)]
+            #visibility enum #marker {}
+
+            #[allow(non_snake_case, dead_code)]
+            #visibility fn #name() -> #not_here<#marker> {
+                #not_here::new()
+            }
+        });
+    }
+    let (mut names, mut types) = (Vec::new(), Vec::new());
+    for input in &function.sig.inputs {
+        if let FnArg::Typed(argument) = input
+            && let Pat::Ident(pattern) = &*argument.pat
+        {
+            names.push(&pattern.ident);
+            types.push(&argument.ty);
+        }
+    }
+    Ok(quote! {
+        #[allow(non_camel_case_types, dead_code)]
+        #visibility struct #name {
+            #(pub #names: #types),*
+        }
+
+        #[allow(non_snake_case, dead_code)]
+        #visibility fn #name(_: #name) -> #not_here<#name> {
+            #not_here::new()
+        }
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn targets_are_listed_or_left_out() {
+        let read = |text: &str| Targets::of(&text.parse().unwrap()).map(|found| found.map(|found| found.0));
+        assert_eq!(read("linux, ios").unwrap(), Some(vec!["ios", "linux"]));
+        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "linux"]));
+        assert_eq!(read("patchable").unwrap(), None);
+        assert_eq!(read("").unwrap(), None);
+        assert!(read("windows").unwrap_err().to_string().contains("`windows` is not a target"));
+        assert_eq!(file_name("GtkRating"), "gtk_rating");
+    }
+}

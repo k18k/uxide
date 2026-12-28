@@ -60,7 +60,7 @@ mod app {
                 }
                 Button { disabled: move || count.get() < 2, on_click: move || count.set(0), "Start again" }
                 Button { on_click: || panic!("a mistake in the app"), "Fail" }
-                Button { on_click: || Camera::scan().run(), "Scan" }
+                Button { on_click: || Camera::scan().otherwise(|| alert("No camera", "")).run(), "Scan" }
                 Button {
                     on_click: async move || {
                         let main = std::thread::current().id();
@@ -179,7 +179,7 @@ mod app {
         click("Fail");
         assert!(shows("a mistake in the app"), "a panic shows its message");
         click("Scan");
-        assert!(shows("`Camera` is not available here"), "what is missing says so");
+        assert!(shows("No camera"), "what is missing has its fallback");
         click("Add one");
         assert_eq!(label.text(), "Count: 3", "the app goes on after a panic");
 

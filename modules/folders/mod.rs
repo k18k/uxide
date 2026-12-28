@@ -6,14 +6,7 @@
 //! #[component]
 //! fn Backup() -> impl IntoView {
 //!     let folder = signal(storage::get_json::<UserFolder>("folder"));
-//!     let choose = async move || {
-//!         if let Some(chosen) = Folders::pick().or(|| None).await {
-//!             storage::set_json("folder", &chosen);
-//!             folder.set(Some(chosen));
-//!         }
-//!     };
-//!     let write = async move || {
-//!         let Some(folder) = folder.get_untracked() else { return };
+//!     let write = async |folder: UserFolder| {
 //!         let written = Folders::write(folder, "backup.csv", Bytes::from("a,b".as_bytes()));
 //!         if let Err(error) = written.or(|| Err("not here".into())).await {
 //!             alert("Not written", &error);
@@ -21,10 +14,18 @@
 //!     };
 //!     ux! {
 //!         View {
-//!             Button { on_click: choose, "Choose a folder" }
-//!             if let Some(folder) = folder.get() {
-//!                 Text { "Backups go to {folder.name()}" }
-//!                 Button { on_click: write, "Write one now" }
+//!             Button {
+//!                 on_click: async move || {
+//!                     if let Some(chosen) = Folders::pick().or(|| None).await {
+//!                         storage::set_json("folder", &chosen);
+//!                         folder.set(Some(chosen));
+//!                     }
+//!                 },
+//!                 "Choose a folder"
+//!             }
+//!             if let Some(chosen) = folder.get() {
+//!                 Text { text: format!("Backups go to {}", chosen.name()) }
+//!                 Button { on_click: async move || write(chosen.clone()).await, "Write one now" }
 //!             }
 //!         }
 //!     }
