@@ -1,0 +1,632 @@
+# What Uxide has, target by target. `python3 scripts/support.py` makes the page
+# docs/src/reference/support.md of it and checks it against the code.
+#
+# A cell is a state, and for "yes" and "partly" how well it was tried:
+#
+#   yes       it works                       tests     only automatic tests, or a virtual screen
+#   partly    with a limit                   sim       a simulator, an emulator or a browser without a window
+#   planned   it will come: name the issue   device    a real phone or computer: say which version and when in the note
+#   no        nobody intends to do it        never     compiled, not tried
+#   impossible  the platform has nothing for it
+#
+# Every cell that is not "yes" needs a note for its target. `usual` is what a row does not say.
+# `parts` are single abilities that differ between targets. The row of the feature then shows the
+# worst of them. `stubs` names the targets where the native code only answers "no".
+
+[usual]
+ios = "yes sim"
+android = "yes sim"
+web = "yes sim"
+gtk = "yes tests"
+mac = "yes tests"
+
+# --- Elements: the names are those of the headings in quick.md ---
+
+[[group]]
+name = "Elements"
+
+[[group.row]]
+elements = ["View", "Row", "ScrollView", "Layers"]
+since = "0.1"
+docs = "../guide/elements.md"
+
+[[group.row]]
+elements = ["Text"]
+since = "0.1"
+docs = "../guide/elements.md"
+[[group.row.parts]]
+name = "`spans`: parts with looks of their own"
+since = "0.5"
+notes = { android = "Since the next version. In 0.5 it is one text with one look.", web = "Since the next version. In 0.5 it is one text with one look." }
+[[group.row.parts]]
+name = "`selectable` with a \"…\" after several lines"
+since = "0.1.2"
+mac = "yes never"
+android = "no"
+notes = { android = "Android draws the \"…\" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign." }
+
+[[group.row]]
+elements = ["Button"]
+since = "0.1"
+docs = "../guide/elements.md#buttons"
+
+[[group.row]]
+elements = ["IconButton"]
+since = "0.5"
+
+[[group.row]]
+elements = ["TextInput"]
+since = "0.1"
+docs = "../guide/elements.md#text-fields-and-switches"
+[[group.row.parts]]
+name = "`font`"
+since = "0.5"
+notes = { android = "Since the next version.", web = "Since the next version." }
+
+[[group.row]]
+elements = ["Switch"]
+since = "0.1"
+docs = "../guide/elements.md#text-fields-and-switches"
+
+[[group.row]]
+elements = ["Checkbox", "Slider", "Select", "Segments", "RadioGroup", "ProgressBar"]
+since = "0.2"
+docs = "../guide/controls.md"
+
+[[group.row]]
+elements = ["Spinner"]
+since = "0.1"
+
+[[group.row]]
+elements = ["Split"]
+since = "0.5"
+docs = "../guide/wide.md#areas-that-the-user-makes-larger"
+
+[[group.row]]
+elements = ["Image"]
+since = "0.1"
+docs = "../guide/elements.md"
+[[group.row.parts]]
+name = "Moving pictures: APNG"
+since = "0.1.2"
+mac = "yes never"
+android = "impossible"
+gtk = "no"
+notes = { android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF." }
+
+[[group.row]]
+elements = ["Icon"]
+since = "0.1"
+
+[[group.row]]
+elements = ["Canvas"]
+since = "0.1.2"
+docs = "../guide/canvas.md"
+
+[[group.row]]
+elements = ["List"]
+since = "0.1"
+docs = "../guide/conditions.md#long-lists"
+[[group.row.parts]]
+name = "`Separators::Inset`"
+since = "0.1.2"
+gtk = "no"
+notes = { gtk = "The lines look like the usual ones, and the terminal says so." }
+
+[[group.row]]
+elements = ["Tabs", "Tab", "Stack"]
+since = "0.1"
+docs = "../guide/navigation.md"
+
+[[group.row]]
+elements = ["Video"]
+module = "media"
+traits = ["media/Players"]
+since = "0.2"
+docs = "../guide/media.md"
+mac = "yes never"
+[[group.row.parts]]
+name = "Picture in picture"
+since = "0.3"
+traits = ["media/SmallWindow"]
+mac = "yes never"
+notes = { android = "Only on devices that have such windows." }
+
+[[group.row]]
+elements = ["Lottie"]
+module = "lottie"
+since = "0.3"
+gtk = "no"
+mac = "yes never"
+notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place." }
+
+[[group.row]]
+elements = ["WebView"]
+module = "web_view"
+traits = ["web_view/WebViews"]
+since = "0.1.2"
+docs = "../guide/web-view.md"
+mac = "yes never"
+
+[[group.row]]
+elements = ["Native"]
+since = "0.1"
+docs = "../guide/native.md"
+
+# --- Modules: every folder in modules/ and every #[native_module] in it ---
+
+[[group]]
+name = "Modules"
+
+[[group.row]]
+name = "Menus, `menu` and `context_menu`"
+module = "menus"
+since = "0.2"
+docs = "../guide/controls.md#menus"
+
+[[group.row]]
+name = "Forms and controls"
+module = "controls"
+since = "0.2"
+docs = "../guide/controls.md"
+
+[[group.row]]
+name = "`on_key`, `shortcut`"
+module = "keys"
+since = "0.2"
+docs = "../guide/keys.md"
+
+[[group.row]]
+name = "`background_job`"
+module = "jobs"
+since = "0.2"
+mac = "yes never"
+docs = "../guide/async.md#long-computations"
+
+[[group.row]]
+name = "`pick_date`, `pick_time`"
+module = "dates"
+traits = ["dates/Dates"]
+since = "0.1.1"
+docs = "../guide/dates.md"
+
+[[group.row]]
+name = "`format`: numbers, amounts, dates"
+module = "format"
+traits = ["format/Formats"]
+since = "0.2"
+docs = "../guide/languages.md"
+
+[[group.row]]
+name = "`Secrets`"
+module = "secrets"
+traits = ["secrets/Secrets"]
+since = "0.1"
+docs = "../guide/files.md"
+web = "partly sim"
+notes = { web = "Encrypted, but every script on the page can read them. For a session use a cookie with `HttpOnly`.", mac = "In the Keychain only with a `team` under `[ios]`; without one a debug build keeps them in a plain file." }
+
+[[group.row]]
+name = "`GuardedSecrets`"
+traits = ["secrets/GuardedSecrets"]
+since = "0.1.2"
+docs = "../guide/permissions.md"
+web = "impossible"
+gtk = "impossible"
+mac = "yes never"
+notes = { web = "A page cannot tie a value to a finger. Passkeys sign in to a server instead.", gtk = "Linux has no way for an app to ask for a face or a finger." }
+
+[[group.row]]
+name = "`Biometrics`"
+module = "biometrics"
+traits = ["biometrics/Biometrics"]
+since = "0.1.2"
+docs = "../guide/permissions.md"
+stubs = ["web", "gtk"]
+web = "impossible"
+gtk = "impossible"
+mac = "yes never"
+notes = { web = "`available()` is `false`. Browsers keep fingerprints for passkeys.", gtk = "`available()` is `false`. Linux has no way for an app to ask." }
+
+[[group.row]]
+name = "`Permission`"
+module = "permissions"
+since = "0.1.2"
+docs = "../guide/permissions.md"
+mac = "yes never"
+notes = { gtk = "Nobody is asked: a program may do what its user may." }
+
+[[group.row]]
+name = "`Database`"
+module = "database"
+traits = ["database/Database"]
+since = "0.1.1"
+docs = "../guide/database.md"
+web = "no"
+notes = { web = "A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`." }
+
+[[group.row]]
+name = "`Database::encrypted`"
+traits = ["database/EncryptedDatabase"]
+since = "0.3"
+docs = "../guide/database.md#an-encrypted-database"
+web = "no"
+gtk = "no"
+mac = "no"
+notes = { web = "As `Database`.", gtk = "SQLCipher is not built for desktop apps.", mac = "SQLCipher is not built for desktop apps." }
+
+[[group.row]]
+name = "`Folders`: a folder of the user"
+module = "folders"
+traits = ["folders/Folders"]
+since = "0.5"
+docs = "../guide/desktop.md#files-of-the-user"
+web = "no"
+notes = { web = "Only browsers based on Chromium have it. `pick_file` and `save_file` work in all.", ios = "The dialog of the system and iCloud were not tried." }
+
+[[group.row]]
+name = "`pick_file`"
+module = "files"
+traits = ["files/Files"]
+since = "0.1"
+gtk = "yes never"
+mac = "yes never"
+docs = "../guide/files.md"
+
+[[group.row]]
+name = "`pick_photo`"
+module = "photos"
+traits = ["photos/Files"]
+since = "0.1"
+gtk = "yes never"
+docs = "../guide/files.md"
+mac = "yes never"
+
+[[group.row]]
+name = "`take_photo`"
+module = "camera"
+traits = ["camera/Files"]
+since = "0.1"
+docs = "../guide/files.md"
+ios = "yes never"
+mac = "yes never"
+notes = { ios = "The simulator has no camera." }
+
+[[group.row]]
+name = "`share`, `share_file`, `save_file`"
+module = "exports"
+traits = ["exports/Exports"]
+since = "0.1"
+mac = "yes never"
+docs = "../guide/files.md"
+gtk = "partly never"
+notes = { ios = "Files since 0.1.1.", gtk = "A desktop has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save." }
+
+[[group.row]]
+name = "`player`, `play_sound`"
+module = "media"
+traits = ["media/Players"]
+since = "0.2"
+mac = "yes never"
+docs = "../guide/media.md"
+[[group.row.parts]]
+name = "`keep_playing` and the buttons on the lock screen"
+traits = ["media/NowPlaying"]
+since = "0.2"
+mac = "yes never"
+notes = { gtk = "In the menu of the desktop, over MPRIS." }
+
+[[group.row]]
+name = "`record_audio`"
+module = "recording"
+traits = ["recording/Recorder"]
+since = "0.2"
+docs = "../guide/media.md"
+mac = "yes never"
+
+[[group.row]]
+name = "`Scanner`: QR codes and barcodes"
+module = "scanning"
+traits = ["scanning/Scanner"]
+since = "0.2"
+docs = "../guide/media.md#scanning-codes"
+ios = "yes tests"
+android = "yes tests"
+web = "partly tests"
+mac = "yes never"
+notes = { ios = "Tried with pictures of codes, not with a camera.", android = "Tried with pictures of codes, not with a camera.", web = "Browsers based on Chromium, on Android and on a Mac. Others answer with a reason." }
+
+[[group.row]]
+name = "`location`"
+module = "location"
+traits = ["location/Location"]
+since = "0.1.1"
+docs = "../guide/location.md"
+mac = "yes never"
+notes = { gtk = "Through GeoClue, tried with a made-up place." }
+
+[[group.row]]
+name = "`contacts`"
+module = "contacts"
+traits = ["contacts/Contacts"]
+since = "0.1.1"
+docs = "../guide/location.md"
+web = "no"
+gtk = "no"
+mac = "yes never"
+notes = { web = "Only Chrome on Android lets a page ask for a contact, and nobody has built it.", gtk = "Each desktop keeps contacts in a program of its own." }
+
+[[group.row]]
+name = "`calls`"
+module = "calls"
+since = "0.1.1"
+docs = "../guide/location.md#voice-and-video-calls"
+gtk = "no"
+mac = "no"
+notes = { gtk = "WebRTC for GTK is a large library that few systems have.", mac = "The library for WebRTC was not tried on a Mac." }
+
+[[group.row]]
+name = "`Notifications` that the app plans"
+module = "notifications"
+traits = ["notifications/Notifications"]
+since = "0.1"
+docs = "../guide/files.md"
+web = "impossible"
+gtk = "partly never"
+mac = "yes never"
+notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then." }
+
+[[group.row]]
+name = "Messages from a server, `Notifications::register`"
+traits = ["notifications/Push"]
+since = "0.3"
+docs = "../guide/push.md"
+ios = "yes tests"
+android = "yes tests"
+web = "yes tests"
+gtk = "impossible"
+mac = "yes never"
+notes = { ios = "Not tried with a key of Apple.", android = "Not tried with a project of Firebase.", web = "Not tried with the services of the browsers.", gtk = "Linux has no service that would wake an app. `socket` works while it runs." }
+
+[[group.row]]
+name = "`sign_in`"
+module = "sign_in"
+traits = ["sign_in/SignIn"]
+since = "0.2"
+mac = "yes never"
+docs = "../guide/sign-in.md"
+notes = { ios = "Tried with a server of our own, not with Google or Apple.", android = "Tried with a server of our own, not with Google." }
+
+[[group.row]]
+name = "Sign in with Apple"
+traits = ["sign_in/AppleSignIn"]
+since = "0.2"
+docs = "../guide/sign-in.md"
+ios = "yes never"
+android = "impossible"
+web = "impossible"
+gtk = "impossible"
+mac = "yes never"
+notes = { ios = "It needs a team at Apple.", android = "Apple has it only for its own systems. Its web page works through `sign_in` and a server of yours.", web = "As on Android.", gtk = "As on Android." }
+
+[[group.row]]
+name = "`ask_for_review`"
+module = "reviews"
+traits = ["reviews/Reviews"]
+since = "0.2"
+android = "no"
+web = "impossible"
+gtk = "impossible"
+mac = "yes never"
+notes = { android = "It needs a library of Google, which we do not want in every app. `open_store()` opens the page of the app.", web = "There is no store.", gtk = "There is no store that an app could ask." }
+
+[[group.row]]
+name = "`keep_screen_on`"
+module = "screen"
+traits = ["screen/Awake"]
+since = "0.2"
+gtk = "yes never"
+mac = "yes never"
+docs = "../guide/device.md"
+notes = { web = "Only on pages with HTTPS." }
+
+[[group.row]]
+name = "`lock_orientation`"
+traits = ["screen/Turning"]
+since = "0.2"
+docs = "../guide/device.md"
+stubs = ["gtk", "mac"]
+gtk = "impossible"
+mac = "impossible"
+notes = { gtk = "The screen of a computer does not turn. The call does nothing.", mac = "The screen of a computer does not turn. The call does nothing." }
+
+[[group.row]]
+name = "`socket`"
+module = "sockets"
+traits = ["sockets/Sockets"]
+since = "0.1.1"
+docs = "../guide/network.md"
+
+[[group.row]]
+name = "`stream_endpoint`"
+module = "streams"
+traits = ["streams/Streams"]
+since = "0.4"
+docs = "../guide/server.md#streams"
+
+[[group.row]]
+name = "Downloads and uploads of large files"
+module = "transfers"
+traits = ["transfers/Transfers"]
+since = "0.1.2"
+docs = "../guide/network.md"
+
+[[group.row]]
+name = "`keep_splash_while`"
+module = "splash"
+traits = ["splash/Splash"]
+since = "0.2"
+mac = "yes never"
+docs = "../guide/splash.md"
+stubs = ["gtk"]
+gtk = "impossible"
+notes = { gtk = "A desktop app has no picture before its window. The call does nothing." }
+
+[[group.row]]
+name = "`on_crash_report`"
+module = "crashes"
+traits = ["crashes/Crashes"]
+since = "0.1.2"
+mac = "yes never"
+docs = "../guide/after-release.md"
+web = "partly sim"
+gtk = "partly never"
+notes = { web = "Panics of Rust. A browser tells a page nothing else.", gtk = "Panics of Rust, not crashes in other code." }
+
+[[group.row]]
+name = "Patches"
+module = "patches"
+traits = ["patches/Seals"]
+since = "0.4.1"
+docs = "../guide/patches.md"
+web = "impossible"
+gtk = "no"
+mac = "no"
+notes = { web = "Not needed: a new version is there with the next visit.", gtk = "People get new versions without a store in between.", mac = "People get new versions without a store in between." }
+
+[[group.row]]
+name = "`uxide test`"
+module = "testing"
+traits = ["testing/Testing"]
+since = "0.1.2"
+docs = "../guide/testing.md"
+stubs = ["gtk", "mac"]
+gtk = "no"
+mac = "planned"
+notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "See #141. `Headless` tests work everywhere." }
+
+[[group.row]]
+name = "The inspector"
+module = "inspect"
+traits = ["inspect/Inspecting"]
+since = "0.1.2"
+mac = "yes never"
+docs = "../guide/inspector.md"
+
+# --- What is neither an element nor a module, by hand ---
+
+[[group]]
+name = "The platform"
+
+[[group.row]]
+name = "`Request`, `query`"
+since = "0.1"
+docs = "../guide/data.md"
+[[group.row.parts]]
+name = "`Sending::cancel` closes the connection"
+since = "0.5"
+mac = "yes never"
+android = "no"
+web = "no"
+notes = { android = "The request ends by itself, and its answer is thrown away.", web = "The request ends by itself, and its answer is thrown away." }
+
+[[group.row]]
+name = "`storage`"
+since = "0.1"
+docs = "../guide/device.md#storage"
+
+[[group.row]]
+name = "`data_dir`, `cache_dir`"
+since = "0.1.2"
+docs = "../guide/files.md#a-folder-for-your-own-files"
+web = "impossible"
+notes = { web = "Both are `None`: `std::fs` does not work in a browser. Use `storage`." }
+
+[[group.row]]
+name = "`copy_to_clipboard`, `open_url`"
+since = "0.1"
+gtk = "yes never"
+mac = "yes never"
+docs = "../guide/device.md"
+
+[[group.row]]
+name = "`haptic`"
+since = "0.1"
+docs = "../guide/device.md"
+web = "partly sim"
+gtk = "impossible"
+mac = "impossible"
+notes = { web = "Where the browser can. Those from Apple cannot.", gtk = "A computer does not vibrate. The call does nothing.", mac = "A computer does not vibrate. The call does nothing." }
+
+[[group.row]]
+name = "Screens, sheets, dialogs, `routes`"
+since = "0.1"
+docs = "../guide/navigation.md"
+
+[[group.row]]
+name = "Links that open the app"
+since = "0.1.1"
+mac = "yes never"
+docs = "../guide/navigation.md#links-on-phones"
+ios = "partly sim"
+android = "partly sim"
+notes = { ios = "A scheme of its own works. Domains were not tried with a real site.", android = "A scheme of its own works. Domains were not tried with a real site." }
+
+[[group.row]]
+name = "`window_title`, `before_close`"
+since = "0.5"
+docs = "../guide/desktop.md#the-window"
+ios = "impossible"
+android = "impossible"
+web = "no"
+notes = { ios = "An app on a phone has no window. The calls do nothing.", android = "An app on a phone has no window. The calls do nothing.", web = "The calls do nothing. The title of the tab is that of the screen." }
+
+[[group.row]]
+name = "`set_theme`, dark mode"
+since = "0.1"
+docs = "../guide/theme.md"
+
+[[group.row]]
+name = "Languages, from right to left too"
+since = "0.1.2"
+docs = "../guide/languages.md"
+
+[[group.row]]
+name = "`#[native_module]` of your own"
+since = "0.1"
+docs = "../guide/modules.md"
+
+[[group]]
+name = "The command"
+
+[[group.row]]
+name = "`uxide run --watch`"
+since = "0.1"
+docs = "commands.md"
+
+[[group.row]]
+name = "`uxide run --hot`"
+since = "0.1"
+docs = "../guide/hot-reload.md"
+web = "no"
+gtk = "no"
+notes = { ios = "Only in the simulator: a phone loads no new code.", web = "`--watch` loads the page again, and the address stays.", gtk = "`--watch` builds and starts again." }
+
+[[group.row]]
+name = "`uxide build`"
+since = "0.1"
+docs = "../guide/ship.md"
+ios = "yes never"
+mac = "partly never"
+notes = { ios = "Signing and the App Store were not tried.", mac = "An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see #141." }
+
+[[group.row]]
+name = "`uxide submit`"
+since = "0.2"
+docs = "../guide/ship.md"
+ios = "yes never"
+android = "yes never"
+web = "impossible"
+gtk = "impossible"
+mac = "yes never"
+notes = { web = "There is no store: [upload the folder](../guide/hosting.md).", gtk = "There is no single store. `uxide build gtk` makes the packages." }

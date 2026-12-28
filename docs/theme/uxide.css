@@ -49,3 +49,7 @@
     display: none;
   }
 }
+
+/* Seven columns, on the page about what works where. */
+.uxide-support table { font-size: 0.85em; margin-inline: 0; }
+.uxide-support table td, .uxide-support table th { padding: 4px 8px; }

@@ -69,6 +69,7 @@
 
 # Reference
 
+- [What works where](reference/support.md)
 - [Quick reference](reference/quick.md)
 - [Elements](reference/elements.md)
 - [uxide.toml](reference/config.md)

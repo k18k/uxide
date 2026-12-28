@@ -6,6 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
+- [What works where](https://k18k.github.io/uxide/reference/support.html): a table of every element, module and command for each platform, with how it was tried, and which gaps will stay.
 - `width` and `height` under `[desktop]`: how large the window of a desktop app is at the first start.
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
@@ -13,6 +14,7 @@ New:
 Fixed:
 
 - An `if`, `match` or `for` no longer stops following a signal that something inside of it changes while it is built, such as an `effect` in a row that writes into the list.
+- Linux: a text with `selectable` was marked as a whole when the window opened.
 - Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
 
 ## 0.5.0 (2026-12-28)

@@ -85,7 +85,7 @@ The same idea for paper. [**uxpdf**](https://k18k.github.io/uxide/uxpdf/) makes 
 
 ## Status
 
-Version 0.4: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. The [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
+Version 0.5: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. [What works where](https://k18k.github.io/uxide/reference/support.html) has every element and module for each platform, the [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
 
 ## Contributing
 

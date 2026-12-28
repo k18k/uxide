@@ -23,6 +23,7 @@ Uxide is a Rust framework for iOS, Android, web and desktop apps with native vie
 | `crates/uxpdf/`, `crates/uxpdf-macros/` | PDF documents as components: a project of its own that does not use `uxide`, with its own version. Its documentation is the mdBook in `crates/uxpdf/docs/`; its code blocks run as doctests, and `playground/` in it, which runs documents without a compiler, draws their pictures. A new element or property goes into `view.rs`, `playground/src/views.rs`, `playground/src/page.html` and the book |
 | `modules/` | Everything with native code, a folder for each module: `camera`, `database`, `sockets` and others are a part of `uxide` (`uxide::camera`) and go into an app only if it calls them. A new module is a folder here, never a crate. See [its README](modules/README.md) |
 | `Cargo.toml` | The package `uxide` and the workspace. The package is here so that it can contain `modules/` |
+| `docs/support.toml` | What works where, for every element, module and command. `scripts/support.py` makes [the page](docs/src/reference/support.md) of it and fails when an element or a module has no row |
 | `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
 | `docs/src/` | The [documentation site](https://k18k.github.io/uxide/), an mdBook; Rust blocks of the listed pages run as doctests too. `scripts/docs.py` makes [llms.txt](https://k18k.github.io/uxide/llms.txt) and the Markdown of each page from it |
 | `examples/` | Complete apps |
@@ -44,7 +45,8 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 
 ## Rules
 
-- A change to an element or a property covers all four backends, or says in `ROADMAP.md` where it is missing.
+- A change to an element, a property, a module, a platform API or a command updates [`docs/support.toml`](docs/support.toml) in the same commit: is it there on each target, how was it tried, and why is a gap a gap. Then run `python3 scripts/support.py`. A state is what somebody has seen, not what should work. Only a person fills in `device`.
+- A change to an element or a property covers all backends, or says in that table where it is missing.
 - Never rebuild or diff views. A reactive property gets one effect that sets one native property.
 - Wrap every event handler and callback that runs app code in `platform::guard`, so that a panic shows a message instead of closing the app.
 - An app contains only what it uses. Code of an element is named only in `late.rs`; `scripts/size.sh` fails when the smallest app contains more.
@@ -56,7 +58,7 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 - Ask before adding a dependency. `deny.toml` lists the allowed licenses and sources.
 - In workflows, pin every action to a full commit hash, with its version in a comment; GitHub refuses others.
 - Do not publish crates, push tags or change the version unless asked to. See [the release steps](docs/src/contributing/releasing.md).
-- When users will notice a change, add a line to `CHANGELOG.md` and update `docs/src/`, `ROADMAP.md` and `skills/uxide/SKILL.md`. `README.md` stays short: details go into the documentation.
+- When users will notice a change, add a line to `CHANGELOG.md` and update `docs/src/`, `docs/support.toml`, `ROADMAP.md` and `skills/uxide/SKILL.md`. `README.md` stays short: details go into the documentation.
 - Say what you did not test. Simulators and emulators do not count as phones.
 
 ## How to decide
