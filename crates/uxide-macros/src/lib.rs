@@ -1021,10 +1021,10 @@ pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
 fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
     else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
     };
     let Ok(source) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
     };
     let path = path.to_string_lossy();
     let config = Config::read(&source, config::variant());
