@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::elf;
 use crate::firebase;
 use crate::icons;
-use crate::project::{INSPECT, Orientation, Platform, Project, with_dependencies};
+use crate::project::{INSPECT, Orientation, Platform, Project, Signing, with_dependencies};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -165,7 +165,9 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
         )
     });
     values.insert("android_signing", key.unwrap_or_default());
-    let uses_key = signing.map(|_| "            signingConfig = signingConfigs.getByName(\"release\")\n".to_string());
+    // Gradle makes the key for debug builds if this computer has none yet.
+    let key = if config.android.test_key { Some("debug") } else { signing.map(|_| "release") };
+    let uses_key = key.map(|key| format!("            signingConfig = signingConfigs.getByName(\"{key}\")\n"));
     values.insert("android_release", uses_key.unwrap_or_default());
     let internet = "android.permission.INTERNET".to_string();
     let asked = asked_for(&compiled).filter(|_| is_used("Access.kt"));
@@ -711,9 +713,20 @@ fn check_signing(project: &Project) -> Result<(), String> {
 }
 
 /// `uxide build android`: an optimized build for every phone architecture, as an
-/// APK, or as the bundle that Google Play wants.
-pub fn build(as_bundle: bool) -> Result<(), String> {
-    let project = Project::find()?;
+/// APK, or as the bundle that Google Play wants. With `test_key` an APK for trying it on a phone.
+pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
+    if as_bundle && test_key {
+        return Err("`--test-key` is for an APK that you try on a phone, and `--bundle` for Google Play".to_string());
+    }
+    let mut project = Project::find()?;
+    let signing = &mut project.config.android.signing;
+    if test_key {
+        *signing = None;
+        project.config.android.test_key = true;
+    } else {
+        let read = |name: &str| std::env::var(name).ok();
+        *signing = Signing::choose(signing.as_ref(), read("UXIDE_KEYSTORE"), read("UXIDE_KEY_ALIAS"))?;
+    }
     let is_signed = project.config.android.signing.is_some();
     check_signing(&project)?;
     if as_bundle && !is_signed {
@@ -744,10 +757,30 @@ pub fn build(as_bundle: bool) -> Result<(), String> {
         println!("`uxide submit android` uploads it to Google Play.");
         return Ok(());
     }
+    let outputs = folder.join("app/build/outputs/apk/release");
+    if test_key {
+        // The name says what it is, so that nobody publishes it by mistake.
+        let app = outputs.join("app-release-test.apk");
+        std::fs::rename(outputs.join("app-release.apk"), &app)
+            .map_err(|error| format!("{}: {error}", app.display()))?;
+        println!("Built {}", app.display());
+        println!("Signed with the debug key of this computer: for trying it on a phone, not for publishing.");
+        println!(
+            "A phone that has the app with another key refuses it. Do not remove that app to get around this: its"
+        );
+        println!("data goes with it. Another `id` puts both beside each other, see");
+        println!("https://k18k.github.io/uxide/guide/ship.html#try-a-release-build-on-a-phone");
+        return Ok(());
+    }
     let name = if is_signed { "app-release.apk" } else { "app-release-unsigned.apk" };
-    println!("Built {}", folder.join("app/build/outputs/apk/release").join(name).display());
+    println!("Built {}", outputs.join(name).display());
     if !is_signed {
-        println!("It is not signed: name your key under [android.signing] in uxide.toml.");
+        println!("It is not signed, so no phone installs it.");
+        println!("To try it on a phone: `uxide build android --test-key`");
+        println!(
+            "To publish it: name your key under [android.signing] in uxide.toml, see \
+             https://k18k.github.io/uxide/guide/ship.html#android"
+        );
     }
     println!("For Google Play make a bundle: `uxide build android --bundle`.");
     Ok(())

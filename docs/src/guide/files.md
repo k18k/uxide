@@ -49,7 +49,7 @@ fn Receipt() -> impl IntoView {
 - On phones a photo arrives as an upright JPEG, at most 2560 pixels long, without the place where it was taken. In a browser you get the file as it is.
 - `Request::post(url).body("text/xml", document)` sends anything else, such as XML or bytes. Since 0.1.2.
 - `send_form` sends fields and files the way a web form does (`multipart/form-data`). It reads the files into memory, so it is meant for photos and documents, not for films. Those go with [`upload`](network.md#uploads).
-- Uxide has nothing to make or show a PDF. Making one fits into a crate or your [own native code](modules.md).
+- [`uxpdf`](pdf.md) makes PDF documents from components. Uxide has nothing to show one: hand it to `share_file` or `save_file`.
 
 ## Handing out files
 

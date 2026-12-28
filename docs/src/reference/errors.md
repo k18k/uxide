@@ -284,6 +284,8 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not start the emulator: …`: Start it once in Android Studio to see why.
 - `the emulator did not finish starting in four minutes`: Start it in Android Studio, then run the command again.
 - `Google Play takes only signed bundles: name your key under [android.signing] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#android`: For `uxide build android --bundle`.
+- `` `--test-key` is for an APK that you try on a phone, and `--bundle` for Google Play ``: Choose one of them.
+- `a key needs both UXIDE_KEYSTORE and UXIDE_KEY_ALIAS, or [android.signing] in uxide.toml`: One of the two is not set, and `uxide.toml` does not name it either.
 - `the keystore … is not there`: The path under `[android.signing]` starts at `uxide.toml`.
 - `the password of the keystore is not known: set UXIDE_KEYSTORE_PASSWORD`: It is read from the environment, so that it is in no file.
 - ``the app's code would not start on phones with memory pages of 16 KB, because …. Does your Cargo configuration set `max-page-size`?``: Remove that setting from `.cargo/config.toml`.

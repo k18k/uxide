@@ -449,13 +449,18 @@ fn node(item: &Item) -> TokenStream2 {
         Item::IfLet { keyword, pattern, value, then, otherwise } => {
             let (then, otherwise) = (nodes(then), nodes(otherwise));
             quote_spanned!(keyword.span=>
-                ::uxide::Node::switch(move || #value, move |__value| {
-                    #[allow(unreachable_patterns)]
-                    match __value {
-                        #pattern => #then,
-                        _ => #otherwise,
-                    }
-                })
+                {
+                    // It may be nothing but a call of a closure of the app.
+                    #[allow(clippy::redundant_closure)]
+                    let __value = move || #value;
+                    ::uxide::Node::switch(__value, move |__value| {
+                        #[allow(unreachable_patterns)]
+                        match __value {
+                            #pattern => #then,
+                            _ => #otherwise,
+                        }
+                    })
+                }
             )
         }
         Item::Match { keyword, value, arms } => {
@@ -466,7 +471,11 @@ fn node(item: &Item) -> TokenStream2 {
                 quote!(#pattern #guard => #body,)
             });
             quote_spanned!(keyword.span=>
-                ::uxide::Node::switch(move || #value, move |__value| match __value { #(#arms)* })
+                {
+                    #[allow(clippy::redundant_closure)]
+                    let __value = move || #value;
+                    ::uxide::Node::switch(__value, move |__value| match __value { #(#arms)* })
+                }
             )
         }
         Item::For { keyword, pattern, list, body } => {

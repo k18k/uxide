@@ -16,6 +16,13 @@ New:
 - `Folders`: works in a folder that the user has chosen. `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. All only on macOS and Linux so far.
 - A `TextInput` with `multiline` and `grow` or a `height` scrolls in itself on iOS, macOS and Linux.
 - The examples `courier`, an app that tries the API of a server, and `folio`, notes in Markdown.
+- `uxide build android --test-key` makes an optimized APK that a phone installs, without a key of your own. `UXIDE_KEYSTORE` and `UXIDE_KEY_ALIAS` name another key than `uxide.toml`.
+
+Fixed:
+
+- Android: `Database` deleted a damaged file and went on with an empty one. Now every call is an error, and the file stays.
+- A Swift or Kotlin file that was deleted from `ios/` or `android/` stayed in the generated project and was still compiled.
+- `if let … = f()` and `match f()` in `ux!` no longer set off `clippy::redundant_closure`.
 
 ## 0.4.1 (2026-12-28)
 

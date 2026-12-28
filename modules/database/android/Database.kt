@@ -4,6 +4,7 @@ package dev.uxide
 
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteCursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteProgram
@@ -12,6 +13,9 @@ import java.util.concurrent.Executors
 /** SQLite databases in the app's own folder. */
 class Database {
     private val open = HashMap<String, Sqlite>()
+
+    /** Android's own one deletes a damaged file. The app hears of it instead, and the file stays. */
+    private val keep = DatabaseErrorHandler { }
 
     /** One call after another, away from the main thread. */
     private val worker = Executors.newSingleThreadExecutor()
@@ -22,7 +26,7 @@ class Database {
             Sqlite.check(file)
             val database = open.getOrPut(file) {
                 Sqlite.plain.add(file)
-                System(call.activity.applicationContext.openOrCreateDatabase(file, Context.MODE_PRIVATE, null))
+                System(call.activity.applicationContext.openOrCreateDatabase(file, Context.MODE_PRIVATE, null, keep))
             }
             call.reply(database.run(call.arguments.getJSONArray("steps")))
         } catch (error: Exception) {

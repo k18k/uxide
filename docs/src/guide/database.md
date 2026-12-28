@@ -76,6 +76,12 @@ fn App() -> impl IntoView {
 - Only add to the end of the list. A published statement has run on somebody's phone and must stay as it is.
 - One text holds one statement. All new ones run in one transaction: after an error the tables are as before.
 
+## A damaged file
+
+A file can be damaged, by a full disk or a fault in the storage of the phone. `run` and `migrate` answer with an error then, on every platform, and the file stays where it is, so that something can still be saved from it. Until 0.4.1 Android deleted such a file and went on with an empty one.
+
+Tell the user, and offer to begin again only if there is a copy elsewhere or they agree to lose the data.
+
 ## An encrypted database
 
 The files of an app are encrypted by the phone as long as it is locked, and other apps cannot read them. That is enough for most apps. For records that nobody may read even with a copy of the files, such as those of patients, encrypt the whole database. Since 0.3.
