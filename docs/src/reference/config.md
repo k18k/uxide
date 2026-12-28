@@ -174,7 +174,7 @@ Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/varian
 
 ## [desktop]
 
-The window of an app for macOS or Linux. Since the next version.
+The window of an app for macOS or Linux. Since 0.5.
 
 | Key | Default | |
 |---|---|---|
@@ -183,7 +183,7 @@ The window of an app for macOS or Linux. Since the next version.
 
 ## [mac]
 
-What an app for the Mac has of its own; see [Desktop apps](../guide/desktop.md#macos). Everything else comes from `[ios]`: `team`, `frameworks`, packages and the texts of `[ios.info]`. Since the next version.
+What an app for the Mac has of its own; see [Desktop apps](../guide/desktop.md#macos). Everything else comes from `[ios]`: `team`, `frameworks`, packages and the texts of `[ios.info]`. Since 0.5.
 
 | Key | Default | |
 |---|---|---|
@@ -194,7 +194,7 @@ What an app for the Mac has of its own; see [Desktop apps](../guide/desktop.md#m
 
 ## [gtk]
 
-What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). Since the next version.
+What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). Since 0.5.
 
 | Key | Default | |
 |---|---|---|

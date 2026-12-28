@@ -76,7 +76,7 @@ There are no margins and no absolute positions. A `ScrollView` scrolls up and do
 | `selectable` | `true`: people can [select and copy](../guide/elements.md#text-to-copy) the text | |
 | `spans` | The text in parts [with looks of their own](../guide/elements.md#several-looks-in-one-text) | yes |
 
-Since 0.1.2: `max_scale`, `selectable`. Since the next version: `spans`.
+Since 0.1.2: `max_scale`, `selectable`. Since 0.5: `spans`.
 
 ## Button
 
@@ -116,7 +116,7 @@ Since 0.1.2: `max_scale`, `selectable`. Since the next version: `spans`.
 
 ## IconButton
 
-A button that is only an icon, for a toolbar or a row. Since the next version.
+A button that is only an icon, for a toolbar or a row. Since 0.5.
 
 | Property | Value | Reactive |
 |---|---|---|
@@ -128,7 +128,7 @@ A button that is only an icon, for a toolbar or a row. Since the next version.
 
 ## Split
 
-Two areas with a line between them that the user drags, for [wide windows](../guide/wide.md#areas-that-the-user-makes-larger). Since the next version.
+Two areas with a line between them that the user drags, for [wide windows](../guide/wide.md#areas-that-the-user-makes-larger). Since 0.5.
 
 | Property | Value |
 |---|---|

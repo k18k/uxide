@@ -25,7 +25,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 - Since 0.1.2: `new --module`, `new .`, `new --ci`, `doctor`, `test`, `submit`, `ci`, `symbolicate`, `fmt`, `build ios --archive`, `build android --bundle`.
 - Since 0.2: `new --template`, `upgrade`.
 - Since 0.4.1: `patch`.
-- Since the next version: `mac` and `gtk`.
+- Since 0.5: `mac` and `gtk`.
 
 ## Options of `run`
 

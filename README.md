@@ -3,7 +3,7 @@
 [![CI](https://github.com/k18k/uxide/actions/workflows/ci.yml/badge.svg)](https://github.com/k18k/uxide/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-k18k.github.io%2Fuxide-d9480f)](https://k18k.github.io/uxide/)
 
-Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser.
+Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser, the controls of the Mac on macOS and GTK 4 on Linux.
 
 | iOS | Android | Web |
 |---|---|---|
@@ -40,7 +40,7 @@ fn main() {
 - **Native views.** A component runs once. A signal is tied to the one view that shows it, with no virtual DOM and no diffing.
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
-- **Phones and computers.** Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
+- **Phones and computers.** Apps for [macOS and Linux](https://k18k.github.io/uxide/guide/desktop.html) are new in 0.5. Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
 - **A server in the same project.** One description of an address gives the app a function and the server a handler, with the same types.
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.

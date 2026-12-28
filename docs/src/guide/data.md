@@ -147,7 +147,7 @@ On the web, the server must allow requests from your site (CORS), as with any we
 
 ## Stopping a request
 
-`Request::start` sends a request like `send`, and returns a `Sending`. After its `cancel()` the closure never runs, for a report that takes long or an answer that nobody waits for any more. Since the next version.
+`Request::start` sends a request like `send`, and returns a `Sending`. After its `cancel()` the closure never runs, for a report that takes long or an answer that nobody waits for any more. Since 0.5.
 
 ```rust
 use uxide::prelude::*;
