@@ -16,6 +16,8 @@ New:
 - `Folders`: works in a folder that the user has chosen. `window_title`, `before_close` and `close_window`: the title of the window, and what happens before it closes. All only on macOS and Linux so far.
 - A `TextInput` with `multiline` and `grow` or a `height` scrolls in itself on iOS, macOS and Linux.
 - The examples `courier`, an app that tries the API of a server, and `folio`, notes in Markdown.
+- A text in a `Canvas` takes a `font`, and `Shape::bounds()` says how large a shape or a text is, so that a box fits around it. Patches that are made with this version do not go to apps with 0.4.1.
+- `"monospace"` is a font on Android and the web too.
 - `uxide build android --test-key` makes an optimized APK that a phone installs, without a key of your own. `UXIDE_KEYSTORE` and `UXIDE_KEY_ALIAS` name another key than `uxide.toml`.
 
 Fixed:

@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use describe::describe_all;
+pub(crate) use phone::measure_text;
 
 type OnFrame = Box<dyn FnOnce(f64)>;
 type Handler = Rc<dyn Fn(Argument)>;

@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 
 /// The first number that a package gives out.
 #[cfg(target_os = "wasi")]
@@ -68,6 +68,7 @@ pub enum Mark {
         at: (f64, f64),
         size: f64,
         weight: u8,
+        font: Option<String>,
         color: Paint,
         align: u8,
     },
@@ -520,6 +521,8 @@ pub enum Wanted {
     Timestamp,
     Locale,
     LocalTime(Option<f64>),
+    /// The text, its size, weight and font.
+    TextSize(String, f64, u8, Option<String>),
     Env(String),
     Asset(String),
     HasModule(String),
@@ -535,6 +538,8 @@ pub enum Reply {
     Nothing,
     Number(f64),
     Text(Option<String>),
+    /// Width, height above the line of the letters, height.
+    Size(f64, f64, f64),
 }
 
 pub use super::wire::{read, write};
@@ -552,6 +557,6 @@ mod tests {
         let shapes = [shape_of::<Change>(), shape_of::<Event>(), shape_of::<Wanted>(), shape_of::<Reply>()];
         let add = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         let hash = shapes.concat().bytes().fold(0xcbf2_9ce4_8422_2325, add);
-        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (1, "1b1b584b0bc2e415"));
+        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (2, "6b36bc44e2c58d62"));
     }
 }

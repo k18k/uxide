@@ -38,6 +38,13 @@ fn number(wanted: Wanted) -> f64 {
     number
 }
 
+/// How large a text of a canvas will be; the base knows the fonts.
+pub fn measure_text(text: &str, size: f64, weight: crate::Weight, font: Option<&str>) -> (f64, f64, f64) {
+    let wanted = Wanted::TextSize(text.into(), size, weight as u8, font.map(Into::into));
+    let Reply::Size(width, above, height) = ask(&wanted) else { return (0.0, 0.0, 0.0) };
+    (width, above, height)
+}
+
 fn text(wanted: Wanted) -> Option<String> {
     let Reply::Text(text) = ask(&wanted) else { return None };
     text

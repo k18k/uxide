@@ -54,9 +54,31 @@ assert_eq!(app.shapes("Sales in 2026, rising").len(), 4);
 | `Shape::bar(x, y, width, height)` | A rectangle, in the accent color; `.corner_radius(4)` rounds it |
 | `Shape::dot(x, y, radius, color)` | A filled circle |
 | `Shape::path("M3 12…", color)` | Any outline as SVG path data |
-| `Shape::text("Jan", x, y)` | A text whose baseline starts there; `.align(Align::Center)` centers it, and `.font_size(11)` and `.weight(…)` change it |
+| `Shape::text("Jan", x, y)` | A text whose baseline starts there; `.align(Align::Center)` centers it, and `.font_size(11)`, `.weight(…)` and `.font("Barlow Condensed")` change it. The font is one of [`[[font]]`](../reference/config.md#font), or `"monospace"`; without it that of the theme. `font` since 0.5 |
 
 Every shape takes `.fill(color)` and `.opacity(0.5)`. Instead of a color, `area`, `dot`, `path` and `fill` also take a [gradient](theme.md#gradients) over the area of the shape: `Gradient::vertical([Color::Accent, Color::Clear])` under a line is the usual look of a chart. Outlines also take `.stroke(width, color)`, `.dashed(4)` and `.hollow()`, which leaves the inside empty.
+
+## A box around a text
+
+`bounds()` says where a shape is and how large. A text gets the size that it will have on this device, so a box fits around it, and it can be kept inside of the canvas. Since 0.5.
+
+```rust
+use uxide::prelude::*;
+
+/// A card with a text, in the middle over `x` as long as there is space.
+fn card(text: &str, x: f64, size: Size) -> Vec<Shape> {
+    let label = |x: f64| Shape::text(text, x, 24).fill(Color::Text);
+    let width = label(0.0).bounds().width;
+    let label = label((x - width / 2.0).clamp(8.0, (size.width - width - 8.0).max(8.0)));
+    let area = label.bounds();
+    let around = Shape::bar(area.x - 8.0, area.y - 4.0, area.width + 16.0, area.height + 8.0);
+    vec![around.corner_radius(6).fill(Color::Surface), label]
+}
+# let app = uxide::headless::Headless::mount(|| "");
+# assert_eq!(card("4 Aug", 0.0, Size { width: 300.0, height: 200.0 }).len(), 2);
+```
+
+For digits that all have a cell of the same width, take the widest of them: `('0'..='9').map(|digit| Shape::text(digit, 0, 0).bounds().width)`. A browser that is still loading a font measures the one it shows until then. In a test every letter is 0.55 times as wide as the font is high.
 
 ## A finger on the canvas
 

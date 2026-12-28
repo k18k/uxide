@@ -707,6 +707,8 @@ impl Platform for Gtk {
 // For the modules.
 
 /// The window of the app, for dialogs that belong to it.
+pub(crate) use paint::measure_text;
+
 pub(crate) fn app_window() -> Option<gtk4::ApplicationWindow> {
     window()
 }

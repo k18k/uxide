@@ -198,7 +198,7 @@ It has only the properties of every visible element.
 | `shapes` | `\|size: Size\| vec![Shape::…, …]` | yes |
 | `on_hold` | `\|place: Option<Point>\| …` | |
 
-`Shape`: `line(points, width, color)`, `area(points, fill)`, `dot(x, y, radius, fill)`, `bar(x, y, width, height)`, `path(data, fill)`, `text(text, x, y)`; then `.fill(…)`, `.hollow()`, `.stroke(width, color)`, `.dashed(length)`, `.corner_radius(…)`, `.opacity(…)`, `.font_size(…)`, `.weight(…)`, `.align(…)`.
+`Shape`: `line(points, width, color)`, `area(points, fill)`, `dot(x, y, radius, fill)`, `bar(x, y, width, height)`, `path(data, fill)`, `text(text, x, y)`; then `.fill(…)`, `.hollow()`, `.stroke(width, color)`, `.dashed(length)`, `.corner_radius(…)`, `.opacity(…)`, `.font_size(…)`, `.weight(…)`, `.font("…")`, `.align(…)`. `.bounds()` is a `Bounds` with `x`, `y`, `width` and `height`.
 
 ### List
 

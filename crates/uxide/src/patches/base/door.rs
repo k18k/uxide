@@ -140,6 +140,11 @@ fn answer(wanted: Wanted) -> Reply {
         Wanted::Timestamp => Reply::Number(platform.timestamp()),
         Wanted::Locale => Reply::Text(Some(platform.locale())),
         Wanted::LocalTime(at) => Reply::Text(Some(platform.local_time(at))),
+        Wanted::TextSize(text, size, weight, font) => {
+            let weight = super::element::WEIGHTS.get(usize::from(weight)).copied().unwrap_or(crate::Weight::Regular);
+            let (width, above, height) = crate::canvas::measure(&text, size, weight, font.as_deref());
+            Reply::Size(width, above, height)
+        }
         Wanted::Env(name) => Reply::Text(platform.env(&name)),
         Wanted::Asset(path) => Reply::Text(Some(platform.asset(&path))),
         Wanted::HasModule(name) => Reply::Number(f64::from(platform.has_module(&name))),

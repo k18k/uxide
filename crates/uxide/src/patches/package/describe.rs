@@ -95,11 +95,12 @@ fn shape(shape: Shape) -> crate::patches::protocol::Shape {
             stroke: stroke.map(|(width, color)| (width, plain(color))),
             dash,
         },
-        Mark::Label { text, at, size, weight, color, align } => crate::patches::protocol::Mark::Label {
+        Mark::Label { text, at, size, weight, font, color, align } => crate::patches::protocol::Mark::Label {
             text,
             at: (at.x, at.y),
             size,
             weight: weight as u8,
+            font,
             color: plain(color),
             align: align as u8,
         },
