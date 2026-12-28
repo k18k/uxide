@@ -10,6 +10,7 @@ New:
 - `width` and `height` under `[desktop]`: how large the window of a desktop app is at the first start.
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
+- A phone no longer loads the packages of a patch that it has already.
 
 Fixed:
 
