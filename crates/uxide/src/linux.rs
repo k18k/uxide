@@ -79,6 +79,8 @@ thread_local! {
     static EARLY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     /// Links that arrived before the app was there.
     static LINKS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    /// Whether the app itself closes the window.
+    static CLOSES: Cell<bool> = const { Cell::new(false) };
     static ON_KEY: Cell<Option<OnKey>> = const { Cell::new(None) };
     /// Whether the user has been in the app.
     static HAD_FOCUS: Cell<bool> = const { Cell::new(false) };
@@ -209,6 +211,15 @@ fn open(application: &gtk4::Application) {
         .maximized(size.2)
         .build();
     window.connect_close_request(|window| {
+        let mut may = CLOSES.get();
+        if !may {
+            // A mistake in there must not keep the window open for ever.
+            may = true;
+            guard(|| may = crate::may_close());
+        }
+        if !may {
+            return glib::Propagation::Stop;
+        }
         // Of a window that fills the screen this is the size it goes back to.
         let (width, height) = window.default_size();
         crate::storage::set_json(WINDOW_KEY, &(width, height, window.is_maximized()));
@@ -598,6 +609,19 @@ impl Platform for Linux {
                 }
             },
         );
+    }
+
+    fn set_window_title(&self, title: Option<&str>) {
+        if let Some(window) = window() {
+            window.set_title(Some(title.unwrap_or(&crate::app_info().name)));
+        }
+    }
+
+    fn close_window(&self) {
+        if let Some(window) = window() {
+            CLOSES.set(true);
+            window.close();
+        }
     }
 
     fn clipboard_set(&self, text: &str) {

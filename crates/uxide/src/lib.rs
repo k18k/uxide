@@ -215,6 +215,8 @@ pub mod dates;
 pub mod exports;
 #[path = "../../../modules/files/mod.rs"]
 pub mod files;
+#[path = "../../../modules/folders/mod.rs"]
+pub mod folders;
 #[path = "../../../modules/format/mod.rs"]
 pub mod format;
 #[path = "../../../modules/inspect/mod.rs"]
@@ -282,6 +284,7 @@ pub use endpoint::{AnswerOf, ErrorOf, Failed, query_endpoint, query_endpoint_wit
 pub use exports::{save_file, share_file};
 pub use feeds::{Feed, Topic};
 pub use files::{Form, PickedFile, pick_file};
+pub use folders::{FolderFile, Folders, UserFolder};
 pub use format::DateStyle;
 pub use frames::{next_frame, on_frame};
 pub use gradient::{Fill, Gradient, Stop};
@@ -342,8 +345,9 @@ pub use view::{
 pub use visits::{Visit, on_screen};
 pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
-    AppState, WindowSize, app_active, app_state, hide_keyboard, keyboard_visible, set_app_state, set_keyboard_visible,
-    set_text_scale, set_window_size, text_scale, wide, window_size,
+    AppState, WindowSize, app_active, app_state, before_close, close_window, hide_keyboard, keyboard_visible,
+    may_close, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide, window_size,
+    window_title,
 };
 
 /// Called by `ux!` where an element has no name for screen readers. The
@@ -365,25 +369,25 @@ pub mod prelude {
     pub use crate::{
         Access, Align, AnswerOf, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children,
         Color, ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, ErrorOf,
-        Events, Failed, Feed, Fill, Form, Gradient, GuardedSecrets, Handler, Icon, IconButton, Image, IntoProp,
-        IntoView, Job, Justify, Key, Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode, Native, Next,
-        Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point,
-        ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey, Route, Row,
-        ScrollView, Secrets, Segments, Select, Sending, Separators, Service, Shape, Sheet, Signal, Size, Slider, Span,
-        Spinner, Split, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Topic, Video, View, WebPage,
-        WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review,
-        asset, background, background_job, batch, cache_dir, component, confirm, copy_to_clipboard, cover, data_dir,
-        dismiss, effect, element_ref, endpoint, env, every, fetch_json, fetch_json_with, flag, flag_value,
-        focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on,
-        keep_splash_while, keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo,
-        mutation, native_module, next_frame, on_crash_report, on_frame, on_key, on_return, on_screen,
-        open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time,
-        play_sound, player, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_endpoint,
-        query_endpoint_with, query_options, query_with, read_asset, record_audio, replace, right_to_left, routes,
-        save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet,
-        shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored, stream_endpoint,
-        t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required, use_context, ux, web_page,
-        wide, window_size,
+        Events, Failed, Feed, Fill, FolderFile, Folders, Form, Gradient, GuardedSecrets, Handler, Icon, IconButton,
+        Image, IntoProp, IntoView, Job, Justify, Key, Keyboard, Layer, Layers, List, Load, Lottie, MenuItem, Mode,
+        Native, Next, Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural,
+        Point, ProgressBar, Prop, QueryOptions, RadioGroup, Refusal, Request, Resource, Response, ReturnKey, Route,
+        Row, ScrollView, Secrets, Segments, Select, Sending, Separators, Service, Shape, Sheet, Signal, Size, Slider,
+        Span, Spinner, Split, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Topic, UserFolder, Video,
+        View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value,
+        ask_for_review, asset, background, background_job, batch, before_close, cache_dir, close_window, component,
+        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
+        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
+        invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
+        lock_orientation, main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key,
+        on_return, on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
+        pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async,
+        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
+        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
+        share_file, sheet, shortcut, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn, storage, stored,
+        stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
+        use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 

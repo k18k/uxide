@@ -42,6 +42,7 @@ mod app {
         Looks,
         Own,
         Tools,
+        Notes,
     }
 
     #[component]
@@ -61,6 +62,7 @@ mod app {
                     Page::Looks => Looks {},
                     Page::Own => Own {},
                     Page::Tools => Tools {},
+                    Page::Notes => Notes {},
                 }
             }
         }
@@ -288,6 +290,39 @@ mod app {
         ux! { View { { level } Button { on_click: move || full.set(0.75), "Fill" } } }
     }
 
+    /// Long enough to scroll in its field.
+    fn long_note() -> String {
+        (0..200).map(|line| format!("Line {line}\n")).collect()
+    }
+
+    fn chosen_folder() -> (std::path::PathBuf, UserFolder) {
+        let folder = data_dir().expect("a folder").join("chosen");
+        std::fs::create_dir_all(&folder).expect("it can be made");
+        let chosen = UserFolder::from_url(format!("file://{}", folder.display()));
+        (folder, chosen)
+    }
+
+    #[component]
+    fn Notes() -> impl IntoView {
+        Folders::changes(chosen_folder().1).each(|()| note("changed"));
+        let (text, is_open) = (signal(long_note()), signal(false));
+        window_title(move || if is_open.get() { "Open" } else { "Closed" });
+        before_close(move || {
+            note("asked");
+            !is_open.get_untracked()
+        });
+        ux! {
+            View {
+                grow: 1,
+                Button { on_click: move || is_open.update(|open| *open = !*open), "Open or close" }
+                if is_open.get() {
+                    TextInput { value: text, multiline: true, bare: true, grow: 1, label: "Note" }
+                    View { height: 40, background: Color::hex(0x00ff00) }
+                }
+            }
+        }
+    }
+
     #[component]
     fn Tools() -> impl IntoView {
         let size = signal(200.0);
@@ -321,6 +356,7 @@ mod app {
         looks().await;
         own_parts().await;
         tools().await;
+        notes().await;
         network().await;
         sockets_and_streams().await;
         files().await;
@@ -501,6 +537,38 @@ mod app {
         until("the menu", || is_visible("Rename")).await;
         click("Rename");
         until("the choice", || noted() == ["renamed"]).await;
+    }
+
+    async fn notes() {
+        show(Page::Notes, "Open or close").await;
+        let title = || gtk4::prelude::GtkWindowExt::title(&window()).map(String::from);
+        assert_eq!(title().as_deref(), Some("Closed"));
+        click("Open or close");
+        assert_eq!(title().as_deref(), Some("Open"));
+        let bottom = window().height() - 10;
+        until("what an `if` has just shown", || color_at(20, bottom) == [0, 255, 0]).await;
+        let field = &all::<gtk4::TextView>()[0];
+        assert!(field.height() < window().height(), "a field with `grow` scrolls and does not grow");
+        gtk4::prelude::GtkWindowExt::close(&window());
+        assert_eq!(noted(), ["asked"], "the app has kept its window open");
+        assert!(window().is_visible());
+
+        let (folder, chosen) = chosen_folder();
+        assert_eq!(chosen.name(), "chosen");
+        let write = |name: &str| Folders::write(chosen.clone(), name, Bytes::from("zażółć".as_bytes()));
+        write("a.md").await.expect("it is written");
+        write("b.txt").await.expect("it is written");
+        assert!(write("../c.md").await.is_err(), "a name does not lead out of the folder");
+        let files = Folders::files(chosen.clone(), vec![".md".into()]).await.expect("they are listed");
+        assert_eq!(files.iter().map(|file| (file.name.as_str(), file.size)).collect::<Vec<_>>(), [("a.md", 10)]);
+        assert!(files[0].changed > 1.7e12, "{files:?}");
+        assert!(Folders::rename(chosen.clone(), "a.md", "b.txt").await.is_err(), "it does not overwrite");
+        Folders::rename(chosen.clone(), "a.md", "d.md").await.expect("it is renamed");
+        assert_eq!(Folders::read(chosen.clone(), "d.md").await.expect("it is there").0, "zażółć".as_bytes());
+        until("the changes", || noted().contains(&"changed".to_string())).await;
+        std::fs::remove_dir_all(folder).expect("it can go");
+        // It would not let the window close.
+        PAGE.get().expect("the app runs").set(Page::Start);
     }
 
     async fn network() {

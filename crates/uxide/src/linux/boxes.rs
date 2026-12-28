@@ -469,6 +469,10 @@ impl BoxView {
                 item.put(place, width);
             }
         });
+        // A child that has asked for another size while it got its place has marked everything around
+        // it as not placed. GTK takes that back for a widget whose turn it is, and these had theirs:
+        // without this it would not draw them.
+        self.cover_with_regions(width as i32, height as i32);
     }
 
     /// Lets a child that has got another place move there.

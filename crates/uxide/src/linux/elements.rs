@@ -179,6 +179,10 @@ fn spoken(widget: &gtk4::Widget) -> gtk4::Widget {
         if inner.is::<gtk4::TextView>() {
             return inner;
         }
+        let deeper = spoken(&inner);
+        if deeper.is::<gtk4::TextView>() {
+            return deeper;
+        }
         child = inner.next_sibling();
     }
     widget.clone()
@@ -927,7 +931,10 @@ fn text_area(input: &crate::TextInput) -> gtk4::Widget {
     let hint_box = BoxView::new(Arrangement::Flow(Flow { padding, ..Flow::column() }));
     hint_box.insert(Item::new(hint.clone().upcast(), Wish::default(), false, None), None);
     native.update_property(&[accessible::Property::Placeholder(&input.placeholder)]);
-    outer.insert(Item::new(native.clone().upcast(), Wish::default(), false, None), None);
+    // With a height from outside the text scrolls in it, and GTK keeps the cursor in view.
+    let scrolls = input.frame.grow > 0.0 || input.frame.height.is_some();
+    let inner = if scrolls { scrolled(&native).upcast() } else { native.clone().upcast() };
+    outer.insert(Item::new(inner, Wish::default(), scrolls, None), None);
     outer.insert(Item::new(hint_box.upcast(), Wish::default(), false, None), None);
     if !input.bare {
         outer.repaint(|paint| {

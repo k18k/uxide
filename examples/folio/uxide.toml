@@ -1,0 +1,11 @@
+[app]
+name = "Folio"
+id = "com.example.folio"
+version = "1.0.0"
+build = 1
+platforms = ["linux"]
+
+[linux]
+categories = ["Office", "TextEditor"]
+summary = "Write notes in Markdown"
+description = "Edits the Markdown files of a folder, and shows beside the text how it will look. The files stay ordinary files that every other program can read."

@@ -76,6 +76,7 @@ struct State {
     opened: RefCell<Vec<String>>,
     clipboard: RefCell<Option<String>>,
     haptics: Cell<usize>,
+    window_title: RefCell<Option<String>>,
     errors: RefCell<Vec<String>>,
     /// Calls of native modules without an answer yet, and all calls ever made.
     native: RefCell<Vec<(u64, NativeCall)>>,
@@ -429,6 +430,10 @@ impl Platform for State {
 
     fn clipboard_set(&self, text: &str) {
         *self.clipboard.borrow_mut() = Some(text.to_string());
+    }
+
+    fn set_window_title(&self, title: Option<&str>) {
+        *self.window_title.borrow_mut() = title.map(str::to_string);
     }
 
     fn haptic(&self) {
@@ -1723,6 +1728,16 @@ impl Headless {
     /// What the app last copied to the clipboard.
     pub fn clipboard(&self) -> Option<String> {
         self.state.clipboard.borrow().clone()
+    }
+
+    /// The title from [`window_title`](crate::window_title), if there is one.
+    pub fn window_title(&self) -> Option<String> {
+        self.state.window_title.borrow().clone()
+    }
+
+    /// The user closes the window: whether [`before_close`](crate::before_close) lets it go.
+    pub fn try_to_close(&self) -> bool {
+        crate::may_close()
     }
 
     /// How many haptic taps the app has asked for.

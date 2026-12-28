@@ -409,6 +409,10 @@ pub trait Platform {
     fn open_url(&self, url: &str);
     /// Puts `text` on the system clipboard.
     fn clipboard_set(&self, text: &str);
+    /// Sets the title of the window, or that of the app with `None`. Only a computer has one.
+    fn set_window_title(&self, _title: Option<&str>) {}
+    /// Closes the window, and with it the app.
+    fn close_window(&self) {}
     /// A short tap of the device's vibration motor, where there is one.
     fn haptic(&self);
     /// Whether the module has code here; only tests say no.

@@ -50,7 +50,9 @@ wait $elements || fail "the elements failed: $(cat "$home/linux_app.txt")"
 silent='the module `Camera` is not there yet'
 [ "$(grep -cF "$silent" "$home/linux.txt")" = 1 ] || fail "the terminal does not say once: $silent
 $(cat "$home/linux.txt")"
-! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/linux.txt" "$home/linux_app.txt" || fail "see above"
+# A computer without a service for screen readers is no mistake of the app.
+! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/linux.txt" "$home/linux_app.txt" |
+    grep -v 'address of the accessibility bus' || fail "see above"
 
 echo "== Keys, values and texts of the modules"
 cargo test -p uxide --lib --locked database::linux
