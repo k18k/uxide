@@ -716,6 +716,7 @@ fn listen_to_long_press(native: &HtmlElement, held: Rc<dyn Fn()>) {
     // Counts the touches, to tell a late timer that its finger is gone.
     let touch = Rc::new(Cell::new(0_u32));
     let start = Rc::new(Cell::new(Point::default()));
+    let was_held = Rc::new(Cell::new(false));
     {
         let held = held.clone();
         listen(native, "contextmenu", move |event| {
@@ -728,17 +729,18 @@ fn listen_to_long_press(native: &HtmlElement, held: Rc<dyn Fn()>) {
         });
     }
     {
-        let (touch, start, target) = (touch.clone(), start.clone(), native.clone());
+        let (touch, start, was_held) = (touch.clone(), start.clone(), was_held.clone());
         listen(native, "pointerdown", move |event| {
             touch.set(touch.get() + 1);
+            was_held.set(false);
             start.set(pointer(&event));
             if !is_touch(&event) || !is_first_finger(&event) {
                 return;
             }
-            let (mine, touch, held, target) = (touch.get(), touch.clone(), held.clone(), target.clone());
+            let (mine, touch, held, was_held) = (touch.get(), touch.clone(), held.clone(), was_held.clone());
             crate::after(HOLD_TIME, move || {
                 if touch.get() == mine {
-                    skip_next_click(&target);
+                    was_held.set(true);
                     held();
                 }
             });
@@ -754,8 +756,14 @@ fn listen_to_long_press(native: &HtmlElement, held: Rc<dyn Fn()>) {
         });
     }
     for end in ["pointerup", "pointercancel"] {
-        let touch = touch.clone();
-        listen(native, end, move |_| touch.set(touch.get() + 1));
+        let (touch, was_held, target) = (touch.clone(), was_held.clone(), native.clone());
+        listen(native, end, move |_| {
+            touch.set(touch.get() + 1);
+            // However long the finger has rested, the click comes when it is lifted.
+            if was_held.take() {
+                skip_next_click(&target);
+            }
+        });
     }
 }
 
@@ -2308,7 +2316,9 @@ impl Platform for Web {
         let Some(window) = web_sys::window() else {
             return;
         };
-        if dialog.action.is_some() || dialog.cancel.is_some() || dialog.destructive {
+        // Nobody can answer the one of the browser in a test.
+        let is_own = dialog.action.is_some() || dialog.cancel.is_some() || dialog.destructive;
+        if is_own || crate::testing::is_running() {
             return own_dialog(dialog, confirmed);
         }
         let Dialog { title, message, .. } = dialog;
