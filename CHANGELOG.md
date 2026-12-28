@@ -12,6 +12,7 @@ New:
 
 Fixed:
 
+- An `if`, `match` or `for` no longer stops following a signal that something inside of it changes while it is built, such as an `effect` in a row that writes into the list.
 - Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
 
 ## 0.5.0 (2026-12-28)
