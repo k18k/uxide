@@ -30,6 +30,7 @@
 - [Conditions and lists](guide/conditions.md)
 - [Screens](guide/navigation.md)
 - [Phones and computers](guide/wide.md)
+- [Desktop apps](guide/desktop.md)
 - [Data from a server](guide/data.md)
 - [One set of types for app and server](guide/server.md)
 - [Sessions](guide/sessions.md)

@@ -154,7 +154,10 @@ macro_rules! stored_as_text {
 stored_as_text!(Date);
 stored_as_text!(Time);
 
-#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates")]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod linux;
+
+#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates", linux = linux)]
 trait Dates {
     fn pick_date(start: Date) -> Option<Date>;
     fn pick_time(start: Time) -> Option<Time>;

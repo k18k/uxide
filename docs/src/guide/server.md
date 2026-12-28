@@ -342,7 +342,11 @@ With the feature `server` of `uxide`, one line starts it:
 
 ```toml
 [dependencies]
-uxide = { version = "0.4", features = ["server"] } # has no effect in the app
+uxide = "0.4"
+
+# For the server only. `uxide_desktop` stands for desktop apps, which a server cannot be a part of.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+uxide = { version = "0.4", features = ["server"] }
 ```
 
 ```rust,ignore (needs the feature server, and runs until it is stopped)
@@ -446,7 +450,7 @@ assert_eq!(app.dialogs(), ["Not added: A todo needs a title"]);
 The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/main.rs` starts the server with `cargo run`. `uxide new my-app --template server` starts with the same parts. Since 0.2. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
 
 ```toml
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))'.dependencies]
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
 ```
 

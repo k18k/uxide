@@ -10,9 +10,12 @@ use crate::files::{PickedFile, file_name};
 use crate::module::{Cancel, Events};
 use crate::platform::{Request, Response};
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod linux;
+
 /// Both report `{"bytes": 10, "total": 100}` and, once at the end,
 /// `{"file": …}`, `{"status": 200, "body": "…"}` or `{"error": "…"}`.
-#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers")]
+#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", linux = linux)]
 trait Transfers {
     fn download(url: String, method: String, headers: Vec<(String, String)>, name: String) -> Events<Value>;
     fn upload(url: String, method: String, headers: Vec<(String, String)>, file: String) -> Events<Value>;

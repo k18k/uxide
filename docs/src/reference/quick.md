@@ -491,6 +491,7 @@ Write `uxide::` before these:
 | `uxide build ios` | `--archive` for the App Store |
 | `uxide build android` | `--bundle` for Google Play |
 | `uxide build web` | |
+| `uxide build linux` | |
 | `uxide submit ios` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
 | `uxide patch <platform>…` | `ios`, `android`; `--back` takes patches back |
@@ -530,7 +531,7 @@ Paths are relative to `uxide.toml`.
 | `version` | text | `"1.0.0"` |
 | `build` | whole number | `1` |
 | `icon` | path of a square image | a gray icon |
-| `platforms` | list of `"ios"`, `"android"`, `"web"` | all three |
+| `platforms` | list of `"ios"`, `"android"`, `"web"`, `"linux"` | the first three |
 | `scheme` | text like `notes` | none |
 | `domains` | list of texts like `example.com` | none |
 | `languages` | list of codes like `pl` | none |
@@ -636,6 +637,19 @@ Paths are relative to `uxide.toml`.
 | `head` | HTML for `<head>` | none |
 | `splash` | path of a file with HTML | `[splash]` |
 | `push_key` | text: the public VAPID key | none |
+
+### [linux]
+
+| Key | Type | Default |
+|---|---|---|
+| `categories` | list of names from freedesktop.org | `["Utility"]` |
+| `summary` | text | `app.name` |
+| `description` | text | `summary` |
+| `license` | text, like `"MIT"` | none |
+| `developer` | text | none |
+| `homepage` | text: an address | none |
+| `gnome` | text: a version of the GNOME runtime | `"49"` |
+| `flatpak_permissions` | list of options for `finish-args` | none |
 
 ### [patchable]
 

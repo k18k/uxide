@@ -1,16 +1,22 @@
 //! Linux backend: creates one GTK 4 widget per element, once.
 //!
-//! | Element      | GTK                                          |
-//! |--------------|----------------------------------------------|
-//! | `View`       | vertical `gtk::Box`                          |
-//! | `Text`       | `gtk::Label`                                 |
-//! | `Button`     | `gtk::Button`                                |
-//!
-//! It is the first part of a backend, see <https://github.com/k18k/uxide/issues/140>. In
-//! place of every other element, and of an `if` or a `for`, stands a note that says so.
-//! Of the properties these work: `padding` and `gap` of a `View`; the text, `font_size`,
-//! `weight` and `align` of a `Text`; the text, `on_click` and `disabled` of a `Button`. Whoever
-//! sets another one reads in the terminal that it does nothing.
+//! | Element      | GTK                                                              |
+//! |--------------|------------------------------------------------------------------|
+//! | `View`       | a widget of Uxide that places its children by `layout.rs`        |
+//! | `Row`        | the same                                                         |
+//! | `Layers`     | the same, with its children on top of each other                 |
+//! | `ScrollView` | `gtk::ScrolledWindow` around one                                 |
+//! | `Text`       | `gtk::Label`                                                     |
+//! | `Button`     | `gtk::Button`                                                    |
+//! | `TextInput`  | `gtk::Entry`, or `gtk::TextView` for several lines               |
+//! | `Image`      | a widget of Uxide that paints a `gdk::Texture`                   |
+//! | `Switch`     | `gtk::Switch`                                                    |
+//! | `Spinner`    | `gtk::Spinner`                                                   |
+//! | `Icon`       | a widget that draws the path                                     |
+//! | `Canvas`     | a widget that draws the shapes                                   |
+//! | `List`       | `gtk::ListView`, which reuses its rows                           |
+//! | `Tabs`       | `gtk::Stack` with a list at the side, or a row below             |
+//! | `Stack`      | `gtk::Stack` with a bar for the title and a way back             |
 //!
 //! The app is one program with one thread for the interface: the main loop of GLib runs on
 //! the main thread, GTK calls the handler of a `Button` there as a Rust closure, and a
@@ -21,27 +27,45 @@
 //! the same target.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use gtk4::prelude::*;
-use gtk4::{gdk, gio, glib, pango};
+use gtk4::{gdk, gio, glib};
 
-use crate::language::words;
-use crate::late;
+use crate::language::{self, right_to_left, words};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{
-    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, after, guard, set_platform,
-};
-use crate::reactive::{Scope, effect};
-use crate::theme::{Mode, Theme, theme, theme_mode};
-use crate::view::{Align, Edges, Frame, Justify, Node, Padding, Weight};
-use crate::window::{AppState, set_app_state, set_window_size};
+use crate::platform::{BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, guard, set_platform};
+use crate::reactive::{Scope, effect, untrack};
+use crate::theme::theme;
+use crate::view::Color;
+use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
 
-// For what an app does with its widgets, and for tests.
+mod boxes;
+mod elements;
+mod lists;
+pub(crate) mod menus;
+mod motion;
+pub(crate) mod net;
+mod paint;
+mod pictures;
+mod screens;
+mod storage;
+
+pub(crate) use elements::{
+    build_button, build_canvas, build_icon, build_image, build_keyed, build_native, build_spinner, build_switch,
+    build_text_input,
+};
+pub(crate) use lists::build_list;
+pub(crate) use screens::{build_stack, build_tabs};
+
+// For custom native elements, and for tests.
 pub use gtk4;
+
+/// Makes the widget of a custom element on Linux.
+pub type NativeView = Rc<dyn Fn() -> gtk4::Widget>;
 
 /// What an element becomes, and the app's root.
 pub(crate) type Built = gtk4::Widget;
@@ -53,10 +77,20 @@ thread_local! {
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// What went wrong before there was a window to say it in.
     static EARLY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    /// Links that arrived before the app was there.
+    static LINKS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    static ON_KEY: Cell<Option<OnKey>> = const { Cell::new(None) };
     /// Whether the user has been in the app.
     static HAD_FOCUS: Cell<bool> = const { Cell::new(false) };
     /// What the terminal has said already.
     static SAID: RefCell<HashSet<String>> = RefCell::default();
+    /// The widgets of the elements that modules can work with, by their number.
+    static ELEMENTS: RefCell<HashMap<u64, glib::WeakRef<gtk4::Widget>>> = RefCell::default();
+}
+
+/// The widget of an element, while it is on the screen.
+pub(crate) fn widget_of(element: crate::ElementRef) -> Option<gtk4::Widget> {
+    ELEMENTS.with_borrow(|all| all.get(&element.id()).and_then(glib::WeakRef::upgrade))
 }
 
 // ---------------------------------------------------------------------------
@@ -64,21 +98,9 @@ thread_local! {
 // ---------------------------------------------------------------------------
 
 /// Runs the app until its window is closed. `app_main` is what `#[uxide::main]` makes of the
-/// function under it:
-///
-/// ```ignore
-/// #[uxide::main]
-/// fn start() {
-///     uxide::launch(App);
-/// }
-///
-/// fn main() -> uxide::linux::gtk4::glib::ExitCode {
-///     uxide::linux::run(__uxide_main)
-/// }
-/// ```
-///
-/// Call it on the main thread.
-pub fn run(app_main: fn()) -> glib::ExitCode {
+/// function under it. The program that `uxide build linux` generates calls it, on the main thread.
+pub fn run(app_main: fn()) -> std::process::ExitCode {
+    load_fonts();
     set_platform(Rc::new(Linux));
     crate::tasks::set_call_home(|| {
         glib::idle_add_full(glib::Priority::DEFAULT, || {
@@ -89,25 +111,94 @@ pub fn run(app_main: fn()) -> glib::ExitCode {
     // Before the application is made, which needs the id that this sets.
     guard(app_main);
 
-    let application = gtk4::Application::default();
+    let application = gtk4::Application::builder().flags(gio::ApplicationFlags::HANDLES_OPEN).build();
     let id = crate::app_info().id;
     if gio::Application::id_is_valid(&id) {
         application.set_application_id(Some(&id));
     }
     application.connect_activate(|application| guard(|| open(application)));
+    application.connect_open(|application, links, _| {
+        LINKS.with_borrow_mut(|all| all.extend(links.iter().map(|link| link.uri().to_string())));
+        guard(|| open(application));
+    });
     // While GTK and the signals are still there; later they end in any order.
     application.connect_shutdown(|_| {
-        drop(APP_SCOPE.take());
+        guard(|| {
+            screens::end();
+            drop(APP_SCOPE.take());
+            net::end();
+        });
         drop(WINDOW.take());
     });
-    // The arguments belong to the app, not to GTK.
-    application.run_with_args::<&str>(&[])
+    // The other arguments belong to the app, not to GTK.
+    let mut arguments: Vec<String> = std::env::args().take(1).collect();
+    arguments.extend(std::env::args().skip(1).filter(|argument| argument.contains("://")));
+    application.run_with_args(&arguments).into()
+}
+
+/// Makes the fonts that ship with the app known, for this program alone.
+fn load_fonts() {
+    #[link(name = "fontconfig")]
+    unsafe extern "C" {
+        fn FcConfigAppFontAddDir(config: *mut std::ffi::c_void, folder: *const std::ffi::c_char) -> i32;
+    }
+    let folder = pictures::data().join("fonts");
+    let path = std::ffi::CString::new(folder.as_os_str().as_encoded_bytes());
+    if let (true, Ok(path)) = (folder.is_dir(), path) {
+        // SAFETY: null means the configuration in use, and the path is a valid C string that the
+        // function only reads. Nothing else uses fonts yet.
+        unsafe { FcConfigAppFontAddDir(std::ptr::null_mut(), path.as_ptr()) };
+    }
+}
+
+type OnKey = fn(&str, bool, bool, bool, bool) -> bool;
+
+/// Hands keys to the module for them: the name, whether Ctrl, Shift and Alt are held, and whether
+/// the cursor is in a field. It returns whether the key was used.
+pub(crate) fn on_keys(run: OnKey) {
+    ON_KEY.set(Some(run));
+}
+
+/// Listens to the keys of the whole window.
+fn follow_keys(root: &gtk4::Overlay) {
+    let keys = gtk4::EventControllerKey::new();
+    // Before the focused widget: a button would keep the return key for itself, and `pressed`
+    // knows what belongs to a field.
+    keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+    keys.connect_key_pressed(|_, key, _, held| {
+        let Some(run) = ON_KEY.get() else { return glib::Propagation::Proceed };
+        let name = match key {
+            gdk::Key::Return | gdk::Key::KP_Enter => "Enter".to_string(),
+            gdk::Key::Escape => "Escape".to_string(),
+            gdk::Key::Tab | gdk::Key::ISO_Left_Tab => "Tab".to_string(),
+            gdk::Key::BackSpace => "Backspace".to_string(),
+            gdk::Key::Delete | gdk::Key::KP_Delete => "Delete".to_string(),
+            gdk::Key::Up | gdk::Key::KP_Up => "Up".to_string(),
+            gdk::Key::Down | gdk::Key::KP_Down => "Down".to_string(),
+            gdk::Key::Left | gdk::Key::KP_Left => "Left".to_string(),
+            gdk::Key::Right | gdk::Key::KP_Right => "Right".to_string(),
+            gdk::Key::Page_Up => "PageUp".to_string(),
+            gdk::Key::Page_Down => "PageDown".to_string(),
+            key => match key.to_unicode() {
+                Some(letter) if !letter.is_control() => letter.to_string(),
+                _ => key.name().map(String::from).unwrap_or_default(),
+            },
+        };
+        let is_held = |modifier| held.contains(modifier);
+        let focused = window().and_then(|window| gtk4::prelude::GtkWindowExt::focus(&window));
+        let in_field = focused.is_some_and(|field| field.is::<gtk4::Text>() || field.is::<gtk4::TextView>());
+        let ctrl = is_held(gdk::ModifierType::CONTROL_MASK) || is_held(gdk::ModifierType::SUPER_MASK);
+        let (shift, alt) = (is_held(gdk::ModifierType::SHIFT_MASK), is_held(gdk::ModifierType::ALT_MASK));
+        if run(&name, ctrl, shift, alt, in_field) { glib::Propagation::Stop } else { glib::Propagation::Proceed }
+    });
+    root.add_controller(keys);
 }
 
 /// Opens the window with the app. Somebody who starts the app again gets the same window.
 fn open(application: &gtk4::Application) {
     if let Some(window) = WINDOW.with_borrow(Clone::clone) {
-        return window.present();
+        window.present();
+        return follow_links();
     }
     let window = gtk4::ApplicationWindow::builder()
         .application(application)
@@ -115,29 +206,45 @@ fn open(application: &gtk4::Application) {
         .default_width(WIDTH)
         .default_height(HEIGHT)
         .build();
-    // Always as large as the inside of the window, whatever margins the app's root has.
-    let inside = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-    window.set_child(Some(&inside));
+    // Always as large as the inside of the window, whatever is in it.
+    let inside = boxes::BoxView::new(boxes::Arrangement::Flow(crate::layout::Flow::column()));
+    let root = gtk4::Overlay::builder().child(&inside).build();
+    window.set_child(Some(&root));
     WINDOW.set(Some(window.clone()));
     set_window_size(WIDTH.into(), HEIGHT.into());
     follow_window(&window, &inside);
+    follow_text_size();
+    if language::is_known() {
+        // The app may have other languages than the system.
+        gtk4::Widget::set_default_direction(if right_to_left() {
+            gtk4::TextDirection::Rtl
+        } else {
+            gtk4::TextDirection::Ltr
+        });
+    }
+    follow_keys(&root);
+    screens::begin(root);
     // On its own, so that there is a window also when this fails.
     guard(|| {
-        if let Some(root) = crate::take_launched() {
+        if let Some(app) = crate::take_launched() {
             let ((), scope) = Scope::run(|| {
-                effect(|| {
-                    let is_usual = *theme() == Theme::default() && theme_mode() == Mode::System;
-                    if !is_usual {
-                        say(missing_here("The theme does nothing: its colors, its font and its mode are"));
-                    }
-                });
-                inside.append(&build_view(&root()));
+                follow_theme();
+                screens::show_root(&inside, &app());
             });
             APP_SCOPE.set(Some(scope));
         }
     });
     window.present();
     EARLY.take().iter().for_each(|message| Linux.show_error(message));
+    follow_links();
+}
+
+fn follow_links() {
+    for link in LINKS.take() {
+        guard(|| {
+            crate::router::open_link(&link);
+        });
+    }
 }
 
 /// The size of a new window.
@@ -145,7 +252,7 @@ const WIDTH: i32 = 800;
 const HEIGHT: i32 = 600;
 
 /// Keeps `window_size()` and `app_state()` up to date.
-fn follow_window(window: &gtk4::ApplicationWindow, inside: &gtk4::Box) {
+fn follow_window(window: &gtk4::ApplicationWindow, inside: &boxes::BoxView) {
     let inside = inside.downgrade();
     window.connect_realize(move |window| {
         let Some(surface) = window.surface() else { return };
@@ -190,18 +297,139 @@ fn state() -> AppState {
     if windows.iter().any(is_active) { AppState::Active } else { AppState::Covered }
 }
 
-/// Runs `work` as soon as GTK is done with what it does now.
-fn soon(work: impl FnOnce() + 'static) {
-    glib::idle_add_local_full(glib::Priority::DEFAULT, once(work));
+/// Follows the size of texts that people set in the system.
+fn follow_text_size() {
+    let Some(settings) = gtk4::Settings::default() else { return };
+    let tell = |settings: &gtk4::Settings| {
+        /// What GTK takes for 1 inch, in 1024ths.
+        const USUAL: f64 = 96.0 * 1024.0;
+        let set = f64::from(settings.gtk_xft_dpi());
+        guard(|| set_text_scale(if set > 0.0 { set / USUAL } else { 1.0 }));
+    };
+    tell(&settings);
+    settings.connect_gtk_xft_dpi_notify(move |settings| tell(settings));
 }
 
-/// `work` in a source of the main loop that runs one time.
-fn once(work: impl FnOnce() + 'static) -> impl FnMut() -> glib::ControlFlow + 'static {
+/// Runs `work` as soon as GTK is done with what it does now.
+fn soon(work: impl FnOnce() + 'static) {
     let mut work = Some(work);
-    move || {
+    glib::idle_add_local_full(glib::Priority::DEFAULT, move || {
         work.take().into_iter().for_each(guard);
         glib::ControlFlow::Break
+    });
+}
+
+// ---------------------------------------------------------------------------
+// The theme
+// ---------------------------------------------------------------------------
+
+/// Gives GTK's own widgets the colors and the font of the theme, and follows the desktop between
+/// light and dark.
+fn follow_theme() {
+    let Some(settings) = gtk4::Settings::default() else { return };
+    let name = settings.gtk_theme_name().unwrap_or_default().to_lowercase();
+    let is_dark = settings.is_gtk_application_prefer_dark_theme() || name.ends_with("dark");
+    paint::system_dark().set(is_dark);
+    ask_desktop();
+    effect(move || settings.set_gtk_application_prefer_dark_theme(paint::dark()));
+
+    let provider = gtk4::CssProvider::new();
+    if let Some(display) = gdk::Display::default() {
+        gtk4::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            // Under what single widgets have of their own.
+            gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION - 1,
+        );
     }
+    effect(move || {
+        let [ground, text, surface, accent, on_accent, danger, line] = [
+            Color::Background,
+            Color::Text,
+            Color::Surface,
+            Color::Accent,
+            Color::OnAccent,
+            Color::Danger,
+            Color::Separator,
+        ]
+        .map(paint::rgba);
+        let theme = theme();
+        let font =
+            theme.font_family().map_or(String::new(), |family| format!("window {{ font-family: \"{family}\"; }}"));
+        let rules = format!(
+            "{font}
+window {{ background-color: {ground}; color: {text}; }}
+listview, listview > row {{ background-color: transparent; color: {text}; }}
+listview > row:hover {{ background-color: alpha({text}, 0.04); }}
+listview > row:active {{ background-color: alpha({text}, 0.08); }}
+listview.separators > row:not(.separator) {{ border-bottom-color: {line}; }}
+switch:checked {{ background-color: {accent}; background-image: none; border-color: {accent}; }}
+checkbutton > check:checked, checkbutton > radio:checked {{ background-color: {accent}; background-image: none;
+  border-color: {accent}; color: {on_accent}; }}
+scale > trough > highlight, progressbar > trough > progress {{ background-color: {accent}; background-image: none;
+  border-color: {accent}; }}
+button.suggested-action {{ background-color: {accent}; background-image: none; border-color: {accent}; color: {on_accent}; }}
+button.destructive-action:not(.flat) {{ background-color: {danger}; background-image: none; border-color: {danger}; }}
+button.flat.destructive-action, .error {{ color: {danger}; }}
+.uxide-tabs {{ background-color: {surface}; }}
+.title {{ font-weight: bold; }}
+"
+        );
+        #[allow(deprecated, reason = "the function in its place is from GTK 4.12")]
+        provider.load_from_data(&rules);
+    });
+}
+
+/// Asks the desktop whether it is dark, and hears when that changes. Every desktop that has a
+/// setting for it answers here.
+fn ask_desktop() {
+    const NAME: &str = "org.freedesktop.portal.Desktop";
+    const GROUP: &str = "org.freedesktop.appearance";
+    const KEY: &str = "color-scheme";
+    /// The answer for a dark desktop; 0 is for no wish, 2 for light.
+    const DARK: u32 = 1;
+    fn inner(value: glib::Variant) -> Option<u32> {
+        // It stands in one or two envelopes, depending on the function.
+        let mut value = value;
+        while let Some(content) = value.as_variant() {
+            value = content;
+        }
+        value.get()
+    }
+    glib::spawn_future_local(async move {
+        let flags = gio::DBusProxyFlags::NONE;
+        let place = "/org/freedesktop/portal/desktop";
+        let proxy = gio::DBusProxy::for_bus_future(
+            gio::BusType::Session,
+            flags,
+            None,
+            NAME,
+            place,
+            "org.freedesktop.portal.Settings",
+        );
+        // A desktop without portals has no answer, and the theme of GTK stays the guess.
+        let Ok(proxy) = proxy.await else { return };
+        proxy.connect_local("g-signal", false, |values| {
+            let (name, about) = (values[2].get::<String>().ok()?, values[3].get::<glib::Variant>().ok()?);
+            if name == "SettingChanged"
+                && about.n_children() == 3
+                && about.child_value(0).str() == Some(GROUP)
+                && about.child_value(1).str() == Some(KEY)
+                && let Some(scheme) = inner(about.child_value(2))
+            {
+                guard(|| paint::system_dark().set(scheme == DARK));
+            }
+            None
+        });
+        let question = (GROUP, KEY).to_variant();
+        let answer = proxy.call_future("Read", Some(&question), gio::DBusCallFlags::NONE, 2000).await;
+        if let Some(scheme) = answer.ok().and_then(|answer| inner(answer.child_value(0))).filter(|scheme| *scheme != 0)
+        {
+            guard(|| paint::system_dark().set(scheme == DARK));
+        }
+        // It tells of changes for as long as the app runs.
+        std::mem::forget(proxy);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -209,12 +437,6 @@ fn once(work: impl FnOnce() + 'static) -> impl FnMut() -> glib::ControlFlow + 's
 // ---------------------------------------------------------------------------
 
 struct Linux;
-
-/// Ends a call of something that this backend does not have. In a handler `guard` shows the
-/// message in the window.
-fn not_yet(what: &str) -> ! {
-    panic!("{}", missing_here(what))
-}
 
 fn missing_here(what: &str) -> String {
     format!("{what} not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140")
@@ -227,41 +449,62 @@ fn say(line: String) {
     }
 }
 
+fn window() -> Option<gtk4::ApplicationWindow> {
+    WINDOW.with_borrow(Clone::clone)
+}
+
 impl Platform for Linux {
-    fn push(&self, _title: String, _build: BuildScreen) {
-        not_yet("`push` is");
+    fn push(&self, title: String, build: BuildScreen) {
+        screens::push(title, build);
     }
 
     fn pop(&self) {
-        not_yet("`pop` is");
+        screens::pop();
     }
 
-    fn replace(&self, _title: String, _build: BuildScreen) {
-        not_yet("`replace` is");
+    fn replace(&self, title: String, build: BuildScreen) {
+        screens::replace(title, build);
     }
 
     fn pop_to_root(&self) {
-        not_yet("`pop_to_root` is");
+        screens::pop_to_root();
     }
 
-    fn sheet(&self, _id: u64, _over_cover: bool, _build: BuildScreen) {
-        not_yet("Sheets are");
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
+        screens::sheet(id, over_cover, build);
     }
 
-    fn cover(&self, _id: u64, _build: BuildScreen) {
-        not_yet("`cover` is");
+    fn hold_sheet(&self, id: u64, held: bool) {
+        screens::hold_sheet(id, held);
     }
 
-    fn uncover(&self, _id: u64) {
-        not_yet("`cover` is");
+    fn cover(&self, id: u64, build: BuildScreen) {
+        screens::cover(id, build);
     }
 
-    fn dismiss_sheet(&self, _id: u64) {
-        not_yet("Sheets are");
+    fn uncover(&self, id: u64) {
+        screens::uncover(id);
+    }
+
+    fn dismiss_sheet(&self, id: u64) {
+        screens::dismiss_sheet(id);
     }
 
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
         glib::timeout_add_local_once(Duration::from_millis(milliseconds.into()), || guard(done));
+    }
+
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        let Some(window) = window().filter(WidgetExt::is_mapped) else {
+            return self.timeout(16, Box::new(move || done(glib::monotonic_time() as f64 / 1000.0)));
+        };
+        let done = Cell::new(Some(done));
+        window.add_tick_callback(move |_, clock| {
+            if let Some(done) = done.take() {
+                guard(|| done(clock.frame_time() as f64 / 1000.0));
+            }
+            glib::ControlFlow::Break
+        });
     }
 
     fn now(&self) -> f64 {
@@ -280,52 +523,84 @@ impl Platform for Linux {
         glib::language_names().first().map_or_else(|| "en".to_string(), |name| language_code(name))
     }
 
-    fn share(&self, _text: &str) {
-        not_yet("`share` is");
+    /// Linux has no sheet for sharing, so this offers the text to be copied.
+    fn share(&self, text: &str) {
+        let Some(window) = window() else { return };
+        let (own, copy) = (text.to_string(), untrack(copy_word));
+        let words = untrack(words);
+        screens::ask(&window, "", text, (&copy, false), Some(&words.cancel), move |copies| {
+            if copies {
+                Linux.clipboard_set(&own);
+            }
+        });
     }
 
-    fn http(&self, _request: Request, done: HttpDone) {
-        // The app expects the answer after this call, as everywhere.
-        after(0, || done(Err(missing_here("Requests are"))));
+    fn http(&self, request: Request, done: HttpDone) {
+        net::send(request, done);
     }
 
-    fn dialog(&self, _dialog: &Dialog, _confirmed: Option<Confirmed>) {
-        not_yet("Dialogs are");
+    fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
+        let Some(window) = window() else {
+            return EARLY.with_borrow_mut(|early| early.push(format!("{}\n{}", dialog.title, dialog.message)));
+        };
+        let words = untrack(words);
+        let action = dialog.action.as_ref().unwrap_or(&words.ok);
+        let cancel = confirmed.is_some().then(|| dialog.cancel.as_ref().unwrap_or(&words.cancel).as_str());
+        screens::ask(&window, &dialog.title, &dialog.message, (action, dialog.destructive), cancel, move |yes| {
+            if let Some(confirmed) = confirmed.filter(|_| yes) {
+                confirmed();
+            }
+        });
     }
 
-    fn storage_get(&self, _key: &str) -> Option<String> {
-        not_yet("`storage` is")
+    fn storage_get(&self, key: &str) -> Option<String> {
+        storage::get(key)
     }
 
-    fn storage_set(&self, _key: &str, _value: Option<&str>) {
-        not_yet("`storage` is");
+    fn storage_set(&self, key: &str, value: Option<&str>) {
+        storage::set(key, value);
     }
 
-    fn asset(&self, _path: &str) -> String {
-        not_yet("Files that ship with the app are")
+    fn asset(&self, path: &str) -> String {
+        // The path is encoded already.
+        format!("{}/{path}", gio::File::for_path(pictures::assets()).uri())
     }
 
-    fn folder(&self, _kind: Folder) -> Option<PathBuf> {
-        not_yet("The folders for the app's own files are")
+    fn folder(&self, kind: Folder) -> Option<PathBuf> {
+        Some(storage::folder(kind))
     }
 
-    fn open_url(&self, _url: &str) {
-        not_yet("`open_url` is");
+    fn open_url(&self, url: &str) {
+        let url = url.to_string();
+        gio::AppInfo::launch_default_for_uri_async(
+            &url.clone(),
+            gio::AppLaunchContext::NONE,
+            gio::Cancellable::NONE,
+            {
+                move |opened| {
+                    if let Err(error) = opened {
+                        guard(|| Linux.show_error(&format!("{url} could not be opened: {}", error.message())));
+                    }
+                }
+            },
+        );
     }
 
-    fn open_app_settings(&self) {
-        not_yet("`open_app_settings` is");
+    fn clipboard_set(&self, text: &str) {
+        if let Some(display) = gdk::Display::default() {
+            display.clipboard().set_text(text);
+        }
     }
 
-    fn clipboard_set(&self, _text: &str) {
-        not_yet("The clipboard is");
+    fn forget_pictures(&self) {
+        net::forget_pictures();
     }
 
     /// Computers have no motor for it.
     fn haptic(&self) {}
 
-    /// None has code for Linux, so a call goes on with its fallback, or fails without one.
-    /// Events have no way to fail, hence the line in the terminal.
+    /// A call without code for Linux goes on with its fallback, or fails without one. Events have
+    /// no way to fail, hence the line in the terminal.
     fn has_module(&self, module: &str) -> bool {
         say(missing_here(&format!("the module `{module}` is")));
         false
@@ -333,273 +608,43 @@ impl Platform for Linux {
 
     fn native_call(&self, call: NativeCall) -> Cancel {
         // Only for whoever does not ask `has_module` first.
-        not_yet(&format!("The module `{}` is", call.module))
+        panic!("{}", missing_here(&format!("The module `{}` is", call.module)))
     }
 
     fn show_error(&self, message: &str) {
-        let Some(parent) = WINDOW.with_borrow(Clone::clone) else {
+        let Some(window) = window() else {
             return EARLY.with_borrow_mut(|early| early.push(message.to_string()));
         };
-        let content = column(12, Edges { top: 24.0, bottom: 24.0, start: 24.0, end: 24.0 });
-        let text = label(message);
-        text.set_selectable(true);
-        let close = gtk4::Button::with_label(&words().ok);
-        content.append(&text);
-        content.append(&close);
-        let window = gtk4::Window::builder()
-            .title("Something went wrong")
-            .transient_for(&parent)
-            .modal(true)
-            .destroy_with_parent(true)
-            .default_width(420)
-            .child(&content)
-            .build();
-        let target = window.downgrade();
-        close.connect_clicked(move |_| {
-            if let Some(window) = target.upgrade() {
-                window.close();
-            }
-        });
-        // The user may go to another app from here.
-        window.connect_is_active_notify(|_| soon(look_at_state));
-        close.grab_focus();
-        window.present();
+        let ok = untrack(words).ok;
+        screens::ask(&window, "Something went wrong", message, (&ok, false), None, |_| {});
     }
+}
+
+// For the modules.
+
+/// The window of the app, for dialogs that belong to it.
+pub(crate) fn app_window() -> Option<gtk4::ApplicationWindow> {
+    window()
+}
+
+/// Asks the user to choose something in `choice`; `done` learns whether they have.
+pub(crate) fn ask_for(choice: &impl IsA<gtk4::Widget>, done: impl FnOnce(bool) + 'static) {
+    let Some(window) = window() else { return };
+    let words = untrack(words);
+    screens::ask_with(&window, "", "", Some(choice.upcast_ref()), (&words.ok, false), Some(&words.cancel), done);
+}
+
+pub(crate) use net::{headers_of, session};
+
+/// "Copy", from the translations of GTK.
+fn copy_word() -> String {
+    glib::dgettext(Some("gtk40"), "_Copy").replace('_', "")
 }
 
 /// `pl-PL` for the `pl_PL.UTF-8` of a Linux system, and `en` for one without a language.
 fn language_code(name: &str) -> String {
     let code = name.split(['.', '@']).next().unwrap_or_default();
     if matches!(code, "" | "C" | "POSIX") { "en".to_string() } else { code.replace('_', "-") }
-}
-
-// ---------------------------------------------------------------------------
-// Elements
-// ---------------------------------------------------------------------------
-
-/// Says which properties of an element do nothing yet.
-fn check(node: &Node) {
-    let mut unused: Vec<&str> = Vec::new();
-    let mut look = |name, is_set: bool| {
-        if is_set {
-            unused.push(name);
-        }
-    };
-    // A disabled container is dimmed with `opacity`, which the app did not write.
-    let mut is_dimmed = false;
-    match node {
-        Node::View(view) => {
-            is_dimmed = view.disabled.is_some();
-            look("background", view.background.is_some());
-            look("corner_radius", view.corners() != (0.0, 0.0));
-            look("border", view.border != 0.0 || view.borders != Padding::default());
-            look("border_color", view.border_color.is_some());
-            look("shadow", view.shadow != 0.0);
-            look("animate_layout", view.animate_layout.is_some());
-            look("align", view.align != Align::Stretch);
-            look("justify", view.justify != Justify::Start);
-            look("on_click", view.on_click.is_some());
-            look("on_long_press", view.on_long_press.is_some());
-            look("on_drag", view.on_drag.is_some());
-            look("on_pinch", view.on_pinch.is_some());
-            look("disabled", view.disabled.is_some());
-        }
-        Node::Text(text) => {
-            look("line_height", text.line_height.is_some());
-            look("font", text.font.is_some());
-            look("color", text.color.is_some());
-            look("max_lines", text.max_lines != 0);
-            look("max_scale", text.max_scale.is_some());
-            look("selectable", text.selectable);
-        }
-        Node::Button(_) => {}
-        // A note stands in their place.
-        _ => return,
-    }
-    // Without `..`, so that the compiler asks for a new one here.
-    let Some(Frame {
-        grow,
-        width,
-        height,
-        min_width,
-        max_width,
-        // In debug builds every element has one. Only modules use it, and they say it themselves.
-        element_ref: _,
-        opacity,
-        offset_x,
-        offset_y,
-        scale,
-        rotate,
-        flip,
-        spin,
-        pulse,
-        animate,
-        appear,
-        disappear,
-        label,
-        selected,
-        menu,
-        origin: _,
-    }) = node.frame()
-    else {
-        return;
-    };
-    look("grow", *grow != 0.0);
-    let numbers = [
-        ("width", width),
-        ("height", height),
-        ("min_width", min_width),
-        ("max_width", max_width),
-        ("offset_x", offset_x),
-        ("offset_y", offset_y),
-        ("scale", scale),
-        ("rotate", rotate),
-        ("flip", flip),
-        ("spin", spin),
-        ("pulse", pulse),
-    ];
-    numbers.into_iter().for_each(|(name, number)| look(name, number.is_some()));
-    look("opacity", opacity.is_some() && !is_dimmed);
-    look("animate", animate.is_some());
-    look("appear", appear.is_some());
-    look("disappear", disappear.is_some());
-    look("label", label.is_some());
-    look("selected", selected.is_some());
-    look("menu", menu.is_some());
-    let element = node.name();
-    for property in unused {
-        say(missing_here(&format!("`{property}` of `{element}` does nothing: it is")));
-    }
-}
-
-/// Creates the widget for one element and, recursively, its children.
-fn build_view(node: &Node) -> gtk4::Widget {
-    let _inside = crate::inspect::enter(node);
-    check(node);
-    match node {
-        Node::View(view) => {
-            let native = column(view.gap.round() as i32, view.padding.edges());
-            view.children.iter().for_each(|child| native.append(&build_view(child)));
-            native.upcast()
-        }
-        Node::Text(text) => build_text(text),
-        // Several elements without a container around them, such as the ones of a component.
-        Node::Fragment(children) => {
-            let native = column(0, Edges::default());
-            children.iter().for_each(|child| native.append(&build_view(child)));
-            native.upcast()
-        }
-        Node::Button(element) => late::button(element),
-        Node::TextInput(element) => late::text_input(element),
-        Node::Switch(element) => late::switch_(element),
-        Node::Spinner(element) => late::spinner(element),
-        Node::Icon(element) => late::icon(element),
-        Node::Canvas(element) => late::canvas(element),
-        Node::Image(element) => late::image(element),
-        Node::List(element) => late::list(element),
-        Node::Native(element) => late::native(element),
-        Node::Keyed(element) => late::keyed(element),
-        Node::Tabs(element) => late::tabs(element),
-        Node::Stack(element) => late::stack(element),
-        Node::Dynamic(_) => missing("`if`, `match` and `for` are"),
-        Node::Row(_) | Node::ScrollView(_) | Node::Layers(_) | Node::Tab(_) => {
-            missing(&format!("`{}` is", node.name()))
-        }
-    }
-}
-
-fn column(gap: i32, padding: Edges) -> gtk4::Box {
-    let native = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
-    // A box has no space of its own inside. Without a background nobody sees that this is
-    // outside.
-    native.set_margin_top(padding.top.round() as i32);
-    native.set_margin_bottom(padding.bottom.round() as i32);
-    native.set_margin_start(padding.start.round() as i32);
-    native.set_margin_end(padding.end.round() as i32);
-    native
-}
-
-/// A text that goes on in another line where it does not fit.
-fn label(content: &str) -> gtk4::Label {
-    let native = gtk4::Label::new(Some(content));
-    native.set_wrap(true);
-    native.set_wrap_mode(pango::WrapMode::WordChar);
-    native.set_xalign(0.0);
-    native
-}
-
-fn build_text(text: &crate::Text) -> gtk4::Widget {
-    let native = label("");
-    let (across, lines) = match text.align {
-        Align::Start | Align::Stretch => (0.0, gtk4::Justification::Left),
-        Align::Center => (0.5, gtk4::Justification::Center),
-        Align::End => (1.0, gtk4::Justification::Right),
-    };
-    native.set_xalign(across);
-    native.set_justify(lines);
-    let look = pango::AttrList::new();
-    if let Some(size) = text.font_size {
-        // GTK counts in points of 1/72 inch on a screen with 96 to the inch. Unlike a size in
-        // pixels these grow with the size of texts that people set in the system.
-        look.insert(pango::AttrSize::new((size * 72.0 / 96.0 * f64::from(pango::SCALE)).round() as i32));
-    }
-    if text.weight != Weight::Regular {
-        look.insert(pango::AttrInt::new_weight(match text.weight {
-            Weight::Regular => pango::Weight::Normal,
-            Weight::Medium => pango::Weight::Medium,
-            Weight::Semibold => pango::Weight::Semibold,
-            Weight::Bold => pango::Weight::Bold,
-        }));
-    }
-    native.set_attributes(Some(&look));
-    let target = native.clone();
-    text.content.bind(move |content| target.set_text(&content));
-    native.upcast()
-}
-
-/// Builds a `Button`.
-pub(crate) fn build_button(button: &crate::Button) -> gtk4::Widget {
-    let native = gtk4::Button::new();
-    let target = native.clone();
-    button.label.bind(move |label| target.set_label(&label));
-    let target = native.clone();
-    button.disabled.bind(move |disabled| target.set_sensitive(!disabled));
-    if let Some(on_click) = button.on_click.clone() {
-        native.connect_clicked(move |_| guard(|| on_click()));
-    }
-    native.upcast()
-}
-
-/// Elements that this backend does not have yet.
-macro_rules! missing {
-    ($($build:ident: $Element:ty, $what:literal;)*) => {
-        $(
-            pub(crate) fn $build(_: &$Element) -> gtk4::Widget {
-                missing($what)
-            }
-        )*
-    };
-}
-
-missing! {
-    build_text_input: crate::TextInput, "`TextInput` is";
-    build_switch: crate::Switch, "`Switch` is";
-    build_spinner: crate::Spinner, "`Spinner` is";
-    build_icon: crate::Icon, "`Icon` is";
-    build_canvas: crate::Canvas, "`Canvas` is";
-    build_image: crate::Image, "`Image` is";
-    build_list: crate::List, "`List` is";
-    build_native: crate::Native, "`Native` is";
-    build_keyed: crate::view::Keyed, "`for` is";
-    build_tabs: crate::Tabs, "`Tabs` is";
-    build_stack: crate::Stack, "`Stack` is";
-}
-
-/// A visible note in place of an element that cannot be shown here.
-fn missing(what: &str) -> gtk4::Widget {
-    let native = label(&missing_here(what));
-    native.add_css_class("error");
-    native.upcast()
 }
 
 #[cfg(test)]

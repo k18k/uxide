@@ -61,7 +61,7 @@ head = '<meta name="description" content="…">'
 | `version` | `"1.0.0"` | The version people see |
 | `build` | `1` | A number that must grow with every upload |
 | `icon` | a plain gray icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
-| `platforms` | all three | What the app is for. [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
+| `platforms` | `["ios", "android", "web"]` | What the app is for; `"linux"` too for [a desktop app](../guide/desktop.md). [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
 | `languages` | those of the user | The languages the app has texts in, such as `pl`. [`language()`](../guide/device.md) picks one of them for the user, and calendars and other screens of the system follow it on iOS. |
@@ -171,6 +171,20 @@ Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/varian
 ## [variant.…]
 
 [Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is. Since 0.2.
+
+## [linux]
+
+What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). Since the next version.
+
+| Key | Default | |
+|---|---|---|
+| `categories` | `["Utility"]` | Where the app is in the menu: [names of freedesktop.org](https://specifications.freedesktop.org/menu-spec/latest/category-registry.html) such as `Development` |
+| `summary` | the name | One line about the app |
+| `description` | the summary | A paragraph about it |
+| `license` | none | Like `"MIT"` or `"LicenseRef-proprietary"` |
+| `developer`, `homepage` | none | Who makes it, and an address |
+| `gnome` | `"49"` | The version of the GNOME runtime that a Flatpak uses |
+| `flatpak_permissions` | none | What a Flatpak may do besides, like `["--filesystem=xdg-music:ro"]` |
 
 ## [patchable]
 

@@ -2511,6 +2511,8 @@ pub struct Native {
     pub android: Option<crate::android::NativeView>,
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     pub web: Option<crate::web::NativeView>,
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    pub linux: Option<crate::linux::NativeView>,
 }
 
 impl Native {

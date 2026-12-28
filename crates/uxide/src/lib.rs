@@ -81,7 +81,7 @@ mod language;
     all(uxide_desktop, target_os = "linux")
 ))]
 mod late;
-#[cfg(any(target_os = "ios", test))]
+#[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
 mod layout;
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 pub mod linux;
@@ -113,6 +113,83 @@ mod visits;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
+
+/// What `#[uxide::main]` adds for a desktop app: the function that the generated program calls.
+/// Here and not in the macro, because the crate of the app does not know the name of the switch.
+#[cfg(uxide_desktop)]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __desktop_main {
+    ($main:ident) => {
+        #[unsafe(no_mangle)]
+        extern "Rust" fn __uxide_desktop() -> ::std::process::ExitCode {
+            ::uxide::desktop::run($main)
+        }
+    };
+}
+
+#[cfg(not(uxide_desktop))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __desktop_main {
+    ($main:ident) => {};
+}
+
+/// How a function of `#[native_module]` starts: the first way in a desktop app for Linux, and the
+/// second one everywhere else.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_linux {
+    ({ $($linux:tt)* } { $($others:tt)* }) => { $($linux)* };
+}
+
+#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_linux {
+    ({ $($linux:tt)* } { $($others:tt)* }) => { $($others)* };
+}
+
+/// Code that is only in a desktop app for Linux: a module with functions for `#[native_module]`, or
+/// a line that gives an element a widget of GTK. In every other build it is left out, so it can use
+/// `uxide::linux::gtk4`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html#widgets-of-your-own).
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// fn level(value: Signal<f64>) -> Native {
+///     let level = Native::new("Level").swift("Level").kotlin("modules.Level").value(value);
+///     uxide::on_linux! {
+///         let level = level.linux(move || {
+///             use uxide::linux::gtk4::{self, prelude::*};
+///             let bar = gtk4::LevelBar::new();
+///             let shown = bar.clone();
+///             effect(move || shown.set_value(value.get()));
+///             bar.upcast()
+///         });
+///     }
+///     level
+/// }
+/// ```
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[macro_export]
+macro_rules! on_linux {
+    ($($code:tt)*) => { $($code)* };
+}
+
+/// Code that is only in a desktop app for Linux. This build is another one, so it is left out. See
+/// the [guide](https://k18k.github.io/uxide/guide/desktop.html#widgets-of-your-own).
+#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[macro_export]
+macro_rules! on_linux {
+    ($($code:tt)*) => {};
+}
+
+/// The backend of the system that a desktop app is built for.
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[doc(hidden)]
+pub use linux as desktop;
 
 // Modules with native code, in a folder each. An app contains the native half
 // of those that it calls.
@@ -338,6 +415,7 @@ mod documentation {
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
+        Desktop: "docs/src/guide/desktop.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",
         Sessions: "docs/src/guide/sessions.md",

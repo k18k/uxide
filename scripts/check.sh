@@ -54,10 +54,10 @@ step scripts/size.sh
 
 # The backend for Linux: Clippy, and clicks in a window. Its crates look for GTK also when
 # they are only checked, so another computer cannot do it.
-if [ "$(uname)" = Linux ] && pkg-config --exists gtk4 2>/dev/null; then
+if [ "$(uname)" = Linux ] && pkg-config --exists gtk4 libsoup-3.0 2>/dev/null; then
     step scripts/desktop.sh
     printf '\nAll checks passed.\n'
 else
     printf '\nAll checks passed, but the backend for Linux was NOT checked: it needs Linux with\n'
-    printf '    apt install libgtk-4-dev xvfb dbus\n'
+    printf '    apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus\n'
 fi

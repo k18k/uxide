@@ -10,12 +10,15 @@ use uxide_macros::native_module;
 
 use crate::module::Call;
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod linux;
+
 /// Notifications, also when the app is closed. The app plans them itself with
 /// [`show`](Self::show), or a server sends them after
 /// [`register`](Self::register).
 ///
 /// The permission Android needs for it is added by itself.
-#[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications")]
+#[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications", linux = linux)]
 pub trait Notifications {
     /// Asks the user, unless they have answered before. Returns whether the
     /// app may show notifications.

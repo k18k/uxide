@@ -351,7 +351,8 @@ struct Template {
     config: &'static str,
     manifest: &'static str,
     /// What it turns on in `uxide`.
-    features: &'static [&'static str],
+    /// Of `uxide`, for the server alone: they stand under `manifest`.
+    server_features: &'static [&'static str],
 }
 
 macro_rules! sources {
@@ -370,7 +371,7 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("tabs": "lib.rs", "home.rs", "settings.rs"),
         config: "",
         manifest: "",
-        features: &[],
+        server_features: &[],
     },
     Template {
         name: "sign-in",
@@ -379,7 +380,7 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("sign-in": "lib.rs", "session.rs", "sign_in.rs", "account.rs"),
         config: "\n# What the app reads with app_value!.\n[values]\nserver = \"https://api.example.com\"\n",
         manifest: "",
-        features: &[],
+        server_features: &[],
     },
     Template {
         name: "server",
@@ -389,9 +390,11 @@ const TEMPLATES: [Template; 3] = [
         config: "\n# What the app reads with app_value!: the server of the app you ship.\n[values]\nserver = \
                  \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \
                  \"http://127.0.0.1:8080\"\n",
-        manifest: "\n# What only the server needs, such as a database, goes here and stays out of the app:\n\
-                   # [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\")))'.dependencies]\n",
-        features: &["server"],
+        manifest: "\n# What only the server needs, such as a database, goes here and stays out of the apps. The last\n\
+                   # name stands for those for a desktop.\n\
+                   [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\", \
+                   uxide_desktop)))'.dependencies]\n",
+        server_features: &["server"],
     },
 ];
 
@@ -429,8 +432,11 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     let manifest = format!(
         "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
-        dependency(wanted.map_or(&[], |template| template.features)),
-        wanted.map_or("", |template| template.manifest),
+        dependency(&[]),
+        wanted.map_or(String::new(), |template| match template.server_features {
+            [] => template.manifest.to_string(),
+            features => format!("{}uxide = {}\n", template.manifest, dependency(features)),
+        }),
     );
     let config = fill(CONFIG) + wanted.map_or("", |template| template.config);
     let mut files: Vec<(String, Vec<u8>)> = vec![

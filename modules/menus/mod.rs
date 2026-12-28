@@ -125,6 +125,33 @@ impl Menu {
         }
     }
 
+    /// Gives it to the widget, which asks for the entries when it opens.
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    fn attach(self: &Rc<Self>, on_tap: bool) {
+        use crate::linux::menus::Entry;
+        let Some(widget) = crate::linux::widget_of(self.element.get()) else { return };
+        let menu = Rc::downgrade(self);
+        let entries = move || {
+            let Some(menu) = menu.upgrade() else { return Vec::new() };
+            let entry = |(position, item): (usize, &MenuItem)| {
+                let own = Rc::downgrade(&menu);
+                Entry {
+                    title: item.title.clone(),
+                    destructive: item.destructive,
+                    disabled: item.disabled,
+                    checked: item.checked,
+                    run: Rc::new(move || {
+                        if let Some(menu) = own.upgrade() {
+                            menu.choose(position);
+                        }
+                    }),
+                }
+            };
+            menu.items.borrow().iter().enumerate().map(entry).collect()
+        };
+        self.cancel.set(Some(crate::linux::menus::attach(&widget, on_tap, Rc::new(entries))));
+    }
+
     /// Hands it to the platform, in place of what that had before.
     fn show(self: &Rc<Self>, on_tap: bool) {
         if let Some(cancel) = self.cancel.take() {
@@ -173,6 +200,17 @@ pub(crate) fn attach(frame: &mut Frame, on_tap: bool, items: Build) {
         cancel: Cell::new(None),
     });
     let own = menu.clone();
+    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    {
+        let own = menu.clone();
+        // The widget is made after its properties are known.
+        let show = move || {
+            if own.is_there.get() {
+                own.attach(on_tap);
+            }
+        };
+        platform().timeout(0, Box::new(show));
+    }
     effect(move || {
         own.items.replace(items());
         if cfg!(any(target_os = "ios", target_os = "android", target_arch = "wasm32")) {

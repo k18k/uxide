@@ -1,7 +1,7 @@
 #!/bin/bash
-# The backend for Linux: that its switch keeps an app and a server apart, Clippy, and clicks
-# in a real window. Needs GTK 4 and a screen, also a virtual one:
-#     apt install libgtk-4-dev xvfb dbus
+# The backend for Linux: that its switch keeps an app and a server apart, Clippy, and the
+# elements in a real window. Needs GTK 4 and a screen, also a virtual one:
+#     apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,18 +27,33 @@ grep -qF 'builds a desktop app, and the feature `server`' <<<"$output" || fail "
 
 echo "== Clippy"
 cargo clippy -p uxide --lib --tests --locked -- -D warnings
+cargo clippy -p tour -p gallery -p weather -p cart -p todos -p shopping --lib --locked -- -D warnings
 
 echo "== Tests, and clicks in a window"
 run=()
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || run=(xvfb-run --auto-servernum)
 [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || run+=(dbus-run-session --)
 cargo test -p uxide --lib --locked linux::
-output=$("${run[@]}" cargo test -p uxide --test linux --locked 2>&1) || fail "the counter failed: $output"
-# What does nothing yet says so in the terminal, and only once.
-for silent in '`background` of `View` does nothing' 'the module `Keys` is not there yet'; do
-    [ "$(grep -cF "$silent" <<<"$output")" = 1 ] || fail "the terminal does not say once: $silent
-$output"
-done
-! grep -E 'NOT checked|CRITICAL' <<<"$output" || fail "see above"
+cargo test -p uxide --test linux --test linux_app --locked --no-run
+# Both at once, each on a screen and a bus of its own, and with folders that are thrown away.
+home=$(mktemp -d)
+trap 'rm -rf "$home"' EXIT
+window() {
+    XDG_DATA_HOME="$home/$1/data" XDG_CACHE_HOME="$home/$1/cache" \
+        "${run[@]}" cargo test -p uxide --test "$1" --locked >"$home/$1.txt" 2>&1
+}
+window linux & counter=$!
+window linux_app & elements=$!
+wait $counter || { wait || true; fail "the counter failed: $(cat "$home/linux.txt")"; }
+wait $elements || fail "the elements failed: $(cat "$home/linux_app.txt")"
+# What is not there says so in the terminal, and only once.
+silent='the module `Camera` is not there yet'
+[ "$(grep -cF "$silent" "$home/linux.txt")" = 1 ] || fail "the terminal does not say once: $silent
+$(cat "$home/linux.txt")"
+! grep -hE 'NOT checked|CRITICAL|Gtk-WARNING' "$home/linux.txt" "$home/linux_app.txt" || fail "see above"
+
+echo "== Keys, values and texts of the modules"
+cargo test -p uxide --lib --locked database::linux
+cargo test -p uxide --lib --locked streams::linux
 
 echo "The backend for Linux is fine."

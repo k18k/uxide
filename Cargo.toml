@@ -22,7 +22,7 @@ description = "Build iOS, Android and web apps from one Rust codebase, with nati
 readme = "README.md"
 # The native half of the modules goes into the package: the command takes it from
 # there, in the version that the app uses.
-include = ["/crates/uxide/src", "/modules/*/*.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "/LICENSE-*"]
+include = ["/crates/uxide/src", "/modules/*/*.rs", "/modules/*/module.toml", "/modules/*/ios", "/modules/*/android", "/modules/*/web", "/modules/*/linux", "/LICENSE-*"]
 categories = ["gui", "wasm"]
 keywords = ["mobile", "ios", "android", "ui", "framework"]
 
@@ -55,6 +55,11 @@ name = "linux"
 path = "crates/uxide/tests/linux.rs"
 harness = false
 
+[[test]]
+name = "linux_app"
+path = "crates/uxide/tests/linux_app.rs"
+harness = false
+
 [dependencies]
 uxide-macros = { path = "crates/uxide-macros", version = "=0.4.1" }
 serde = "1"
@@ -84,7 +89,10 @@ objc2-ui-kit = "0.3.2"
 jni = "0.22"
 
 [target.'cfg(all(uxide_desktop, target_os = "linux"))'.dependencies]
-gtk4 = "0.10"
+# From GTK 4.6 on, which is in Ubuntu 22.04.
+gtk4 = { version = "0.10", features = ["v4_6"] }
+# The HTTP client of GNOME: a library of the system, so that an app needs no code for TLS.
+soup3 = "0.8"
 
 [target.'cfg(all(target_arch = "wasm32", not(target_os = "wasi")))'.dependencies]
 js-sys = "0.3"

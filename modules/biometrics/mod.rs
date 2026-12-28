@@ -5,6 +5,9 @@ use uxide_macros::native_module;
 #[cfg(doc)]
 use crate::secrets::GuardedSecrets;
 
+#[cfg(all(uxide_desktop, target_os = "linux"))]
+mod linux;
+
 /// Face ID, Touch ID or a fingerprint.
 ///
 /// ```
@@ -30,7 +33,7 @@ use crate::secrets::GuardedSecrets;
 ///
 /// The answer only tells your code what to show. A value that must stay closed
 /// without the user belongs into [`GuardedSecrets`].
-#[native_module(ios = "UxideBiometrics", android = "dev.uxide.Biometrics", web = "UxideBiometrics")]
+#[native_module(ios = "UxideBiometrics", android = "dev.uxide.Biometrics", web = "UxideBiometrics", linux = linux)]
 pub trait Biometrics {
     /// Whether the device has a sensor and the user has set it up.
     fn available() -> bool;

@@ -6,7 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New:
 
-- The beginning of desktop apps: a backend for Linux with GTK 4, so far with a window, `View`, `Text` and `Button`. The command cannot build for it yet, and only a build with `--cfg uxide_desktop` contains it. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
+- [Desktop apps for Linux](https://k18k.github.io/uxide/guide/desktop.html) with the widgets of GTK 4: `uxide run linux` opens the app in a window, and `uxide build linux` makes an archive and a manifest for Flatpak. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
 
 ## 0.4.1 (2026-12-28)
 

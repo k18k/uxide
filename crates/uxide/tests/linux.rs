@@ -7,7 +7,7 @@
 fn main() {}
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
-fn main() -> uxide::linux::gtk4::glib::ExitCode {
+fn main() -> std::process::ExitCode {
     app::run()
 }
 
@@ -29,6 +29,12 @@ mod app {
     thread_local! {
         static ALL_CHECKED: Cell<bool> = const { Cell::new(false) };
         static HANDLED_ON: Cell<Option<ThreadId>> = const { Cell::new(None) };
+    }
+
+    /// Has no code for Linux.
+    #[native_module(ios, android, web)]
+    trait Camera {
+        fn scan() -> String;
     }
 
     #[component]
@@ -54,7 +60,7 @@ mod app {
                 }
                 Button { disabled: move || count.get() < 2, on_click: move || count.set(0), "Start again" }
                 Button { on_click: || panic!("a mistake in the app"), "Fail" }
-                Button { on_click: || copy_to_clipboard("text"), "Copy" }
+                Button { on_click: || Camera::scan().run(), "Scan" }
                 Button {
                     on_click: async move || {
                         let main = std::thread::current().id();
@@ -77,7 +83,6 @@ mod app {
                 }
                 Text { "Doubled: {doubled}" }
                 Text { text: move || if wide() { "Wide" } else { "Narrow" } }
-                Row { Text { "Beside" } }
             }
         }
     }
@@ -144,7 +149,7 @@ mod app {
         std::env::args().any(|argument| argument == "--show")
     }
 
-    pub fn run() -> glib::ExitCode {
+    pub fn run() -> std::process::ExitCode {
         let ended = uxide::linux::run(__uxide_main);
         if !is_shown() && !ALL_CHECKED.get() {
             fail("the app ended before the checks did");
@@ -173,9 +178,8 @@ mod app {
 
         click("Fail");
         assert!(shows("a mistake in the app"), "a panic shows its message");
-        click("Copy");
-        assert!(shows("The clipboard is not there yet"), "what is missing says so");
-        assert!(shows("`Row` is not there yet"), "so does an element");
+        click("Scan");
+        assert!(shows("`Camera` is not available here"), "what is missing says so");
         click("Add one");
         assert_eq!(label.text(), "Count: 3", "the app goes on after a panic");
 

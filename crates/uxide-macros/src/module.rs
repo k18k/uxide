@@ -13,6 +13,8 @@ pub struct Platforms {
     ios: Option<Name>,
     android: Option<Name>,
     web: Option<Name>,
+    /// The Rust module with the functions for desktop apps: `linux = crate::printer`.
+    linux: Option<syn::Path>,
 }
 
 /// What the module is called on a platform, if not like the trait.
@@ -20,9 +22,18 @@ type Name = Option<String>;
 
 impl Parse for Platforms {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut platforms = Platforms { ios: None, android: None, web: None };
+        let mut platforms = Platforms { ios: None, android: None, web: None, linux: None };
         while !input.is_empty() {
             let platform: Ident = input.parse()?;
+            if platform == "linux" {
+                let expected = "name the Rust module that has the functions: `linux = crate::printer`";
+                input.parse::<Token![=]>().map_err(|error| Error::new(error.span(), expected))?;
+                platforms.linux = Some(input.parse().map_err(|error: Error| Error::new(error.span(), expected))?);
+                if !input.is_empty() {
+                    input.parse::<Token![,]>()?;
+                }
+                continue;
+            }
             let name = match input.parse::<Option<Token![=]>>()? {
                 Some(_) => Some(input.parse::<LitStr>()?.value()),
                 None => None,
@@ -32,14 +43,21 @@ impl Parse for Platforms {
                 "android" => platforms.android = Some(name),
                 "web" => platforms.web = Some(name),
                 other => {
-                    return Err(Error::new(platform.span(), format!("`{other}` is not `ios`, `android` or `web`")));
+                    return Err(Error::new(
+                        platform.span(),
+                        format!("`{other}` is not `ios`, `android`, `web` or `linux`"),
+                    ));
                 }
             }
             if !input.is_empty() {
                 input.parse::<Token![,]>()?;
             }
         }
-        if platforms.ios.is_none() && platforms.android.is_none() && platforms.web.is_none() {
+        if platforms.ios.is_none()
+            && platforms.android.is_none()
+            && platforms.web.is_none()
+            && platforms.linux.is_none()
+        {
             return Err(input.error("list the platforms this module has code for: `#[native_module(ios, android)]`"));
         }
         Ok(platforms)
@@ -108,6 +126,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         let (function_name, attributes) = (&signature.ident, &function.attrs);
         let mut parameters = Vec::new();
         let mut arguments = Vec::new();
+        let mut values = Vec::new();
         for input in &signature.inputs {
             let argument = match input {
                 FnArg::Typed(argument) => argument,
@@ -131,6 +150,7 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
             } else {
                 quote!(#argument_name)
             };
+            values.push(value.clone());
             let key = argument_name.to_string();
             arguments.push(quote!(.with(#key, &#value)));
         }
@@ -153,21 +173,35 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         };
         // Swift, Kotlin and JavaScript write `pickPhoto` where Rust writes `pick_photo`.
         let native_name = camel_case(&function_name.to_string());
+        let target = quote! {
+            ::uxide::module::Target {
+                module: #module_name,
+                swift: #swift,
+                kotlin: #kotlin,
+                js: #js,
+                function: #native_name,
+                here: ::uxide::module::is_here(cfg!(#here), &[#(#phones),*]),
+            }
+        };
+        let mut body = quote! {
+            ::uxide::module::#kind::new(#target, ::uxide::module::Arguments::default() #(#arguments)*, #decode)
+        };
+        if let Some(linux) = &platforms.linux {
+            let names: Vec<_> = (0..values.len()).map(|position| quote::format_ident!("argument_{position}")).collect();
+            body = quote! {
+                ::uxide::__on_linux! {
+                    {
+                        #(let #names = #values;)*
+                        ::uxide::module::#kind::direct(#target, move |reply| #linux::#function_name(#(#names,)* reply))
+                    }
+                    { #body }
+                }
+            };
+        }
         functions.push(quote! {
             #(#attributes)*
             pub fn #function_name(#(#parameters),*) -> #returns {
-                ::uxide::module::#kind::new(
-                    ::uxide::module::Target {
-                        module: #module_name,
-                        swift: #swift,
-                        kotlin: #kotlin,
-                        js: #js,
-                        function: #native_name,
-                        here: ::uxide::module::is_here(cfg!(#here), &[#(#phones),*]),
-                    },
-                    ::uxide::module::Arguments::default() #(#arguments)*,
-                    #decode,
-                )
+                #body
             }
         });
     }

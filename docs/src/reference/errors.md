@@ -72,7 +72,8 @@ For the components of the page [Patches](../guide/patches.md).
 
 - `` `…` does not work on the platform this is compiled for ``: A native module has no code for this platform. `needs a fallback here` marks the place: Two notes say what to do: ``say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events``, and ``if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
-- `` `…` is not `ios`, `android` or `web` ``: Another word stands in the list of `#[native_module(…)]`.
+- ``name the Rust module that has the functions: `linux = crate::printer` ``: `linux` stands alone in the list. For [Linux](../guide/desktop.md#widgets-of-your-own) the native half is Rust too.
+- `` `…` is not `ios`, `android`, `web` or `linux` ``: Another word stands in the list of `#[native_module(…)]`.
 - `` a native module holds only functions, like `fn unlock(reason: String) -> bool;` ``: The trait has a constant or a type in it.
 - `` the body is written in Swift, Kotlin or JavaScript; say what happens without it where you call it, with `.or(...)` ``: A function of the trait has a body. End it with `;`.
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
@@ -159,7 +160,9 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``…: …. This command needs `uxide` …``: The command does not find its files in the crate `uxide`. Install the version of the command that the app has.
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
-- ``unknown platform `…`: choose from ios, android, web``: Write it in small letters.
+- ``unknown platform `…`: choose from ios, android, web, linux``: Write it in small letters.
+- `` `--hot` is for iOS and Android; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
+- `the app ended with …`: `uxide run linux` ends with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
 - `the build failed`: Also `the build failed (see above)`: what went wrong is above it. `--verbose` shows all that Xcode and Gradle say.
@@ -326,6 +329,8 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 
 - `Rust was not found: …`: The address to get it follows.
 - `… is too old, Uxide needs …: rustup update`: Run `rustup update`.
+- `an app for Linux can only be built on Linux`: On another computer a virtual machine or a container with Linux does it.
+- ``… for developers is missing. Ubuntu and Debian: `sudo apt install pkg-config libgtk-4-dev libsoup-3.0-dev`. Fedora: `sudo dnf install gtk4-devel libsoup3-devel`. Arch: `sudo pacman -S gtk4 libsoup3` ``: What an app for Linux is linked with. The command for your system is in the message.
 - `iOS apps can only be built on a Mac`: Leave `ios` out of `app.platforms` on other computers, or build it in [GitHub Actions](../guide/ci.md).
 - ``Xcode does not work: install it from the App Store, open it once, and choose it with `sudo xcode-select -s /Applications/Xcode.app` (…)``: The command line tools alone are not enough.
 - `No iOS simulator: get one …`: In Xcode, under Settings > Components.
@@ -345,7 +350,7 @@ The reason of the system follows after the colon, such as `No such file or direc
 - `could not create …: …`: The same for a folder.
 - `could not remove …: …`: Another program may use a file in it.
 - `could not delete …: …`: The same.
-- `could not copy …: …`: The same.
+- `could not copy …: …`, `could not copy the program: …`: The same.
 - `could not find …: …`: A path that was built before is gone. Build again.
 - ``could not run `…`: …``, `could not run cargo: …`, `could not run xcodebuild: …`, `could not run adb: …`: The program is not installed, or not in the `PATH`.
 - `could not run …: …`: The same, such as for the browser of the tests.
@@ -365,6 +370,9 @@ The reason of the system follows after the colon, such as `No such file or direc
 
 A panic in a handler shows `Something went wrong` with the message, the file and the line, and the app goes on. In a browser it stops. Some other mistakes use the same dialog.
 
+- `a value could not be stored in …: …`: On Linux: the disk is full, or the folder belongs to somebody else.
+- `… could not be opened: …`, `The file could not be opened: …`: On Linux: no program is set for this address, or the file is gone. The words of the system follow.
+- `A secret could not be …. The keyring of this computer said: …. It needs a program such as GNOME Keyring or KWallet.`: `Secrets` on Linux. Without a desktop, as on a server or in a container, no keyring runs.
 - ``a signal was read after the screen, or the `if` branch, that created it was removed: create it further up, or check `is_alive()` first``: Code that runs later, such as an answer or a timer of another screen, read a signal that is gone.
 - ``a signal was used on another thread: read its value before the work starts, and come back with `main_thread().run(…)` to change it``: A signal belongs to the thread of the screen. Read its value before `background(move || …)` or `std::thread::spawn`, and take the result out: [Async code](../guide/async.md#long-computations).
 - ``a signal was changed inside of `with` or `update` of the same signal: do it after that``: The closure of `with` still holds the value. Take a copy with `get()`, or compute the new value first and call `set` after it.
@@ -410,7 +418,8 @@ A text like these stands on the screen where the element should be.
 - ``there is no Kotlin class `…`. Its file belongs in the android folder.``: The name in `.kotlin(…)` has the package in it, as in the first line of the file.
 - ``Uxide: could not create `…`: …``: The class needs a constructor that takes a `Context`.
 - `` `…` is not a valid element name ``: For `.js(…)`: small letters and at least one `-`, like `my-chart`.
-- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``, `` `if`, `match` and `for` are not there yet in apps for Linux ``: This backend is at its beginning. A function such as `push` fails with the same words in a dialog. The terminal has them for a module, and for a property or a theme that does nothing, once for each: `` uxide: `background` of `View` does nothing: it is not there yet in apps for Linux … ``.
+- `` `…` has no Linux implementation ``: A `Native` element without `.linux(…)`.
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-not-there).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

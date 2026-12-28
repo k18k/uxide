@@ -10,6 +10,7 @@ mod fmt;
 mod icons;
 mod inspector;
 mod ios;
+mod linux;
 mod new;
 mod patch;
 mod privacy;
@@ -72,6 +73,10 @@ Usage: uxide <command>
         --phone   also serve it to other devices in your network, and show a
                   QR code that opens it on a phone
 
+  run linux [--watch]
+        Build the app as a program for this computer and open its window.
+        --watch   rebuild and restart after every saved change
+
   With every `run`:
         --inspect  show the elements and signals of the running app, and what
                   has changed why, on a page in your browser
@@ -85,8 +90,9 @@ Usage: uxide <command>
         --only <text>   only the tests with this in their name
         --device        as with `run`
 
-  build ios | android | web
-        Make an optimized build to ship.
+  build ios | android | web | linux
+        Make an optimized build to ship. For Linux an archive, and a manifest
+        for Flatpak.
         --archive   iOS: signed for the App Store
         --bundle    Android: signed for Google Play
 
@@ -280,6 +286,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "android"] if hot => android::run_hot(device.as_deref()),
         ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(inspect)),
         ["run", "web"] => web::run(watch, port, open, phone),
+        ["run", "linux"] if hot => Err("`--hot` is for iOS and Android; `--watch` works on Linux".to_string()),
+        ["run", "linux"] => linux::run(watch),
+        ["build", "linux"] => linux::build(),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
         ["build", "android"] => android::build(for_store == Some("--bundle")),
         ["submit", platform] => submit::run(platform, track),
@@ -327,11 +336,20 @@ fn check() -> Result<(), String> {
             project::Platform::Ios => ios::SIMULATOR_TARGET,
             project::Platform::Android => android::CHECK_TARGET,
             project::Platform::Web => web::TARGET,
+            project::Platform::Linux => "",
         };
-        util::ensure_target(target)?;
         println!("Checking {}…", platform.name());
         let mut check = Command::new("cargo");
-        check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib", "--target", target]);
+        check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib"]);
+        if *platform == project::Platform::Linux {
+            linux::libraries()?;
+            linux::switch(&mut check);
+            // Apart from the builds without the switch, which would be thrown away each time.
+            check.arg("--target-dir").arg(linux::target(&project));
+        } else {
+            util::ensure_target(target)?;
+            check.args(["--target", target]);
+        }
         check.envs(project.build_env());
         let compiles = match platform {
             project::Platform::Web => web::run_cargo(&mut check)?,
@@ -374,8 +392,8 @@ struct Together<'a> {
 /// with every line of their output marked with the platform's name.
 fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
     let Together { watch, hot, open, phone, inspect, port, device, ref env } = *options;
-    if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web"].contains(platform)) {
-        return Err(format!("unknown platform `{unknown}`: choose from ios, android, web"));
+    if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web", "linux"].contains(platform)) {
+        return Err(format!("unknown platform `{unknown}`: choose from ios, android, web, linux"));
     }
     let program = std::env::current_exe().map_err(|error| format!("could not find this command: {error}"))?;
     let width = platforms.iter().map(|platform| platform.len()).max().unwrap_or(0);

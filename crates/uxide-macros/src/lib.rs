@@ -1073,7 +1073,8 @@ pub fn t(input: TokenStream) -> TokenStream {
 ///
 /// On iOS this exports the `uxide_main` symbol that the Xcode project
 /// calls; on Android, the `JNI_OnLoad` that connects the app to its
-/// activity; on the web it becomes the function that runs when the page loads.
+/// activity; on the web it becomes the function that runs when the page loads; in a desktop
+/// app, the one that the program of the generated project calls.
 #[proc_macro_attribute]
 pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let function = parse_macro_input!(item as ItemFn);
@@ -1128,6 +1129,9 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             __uxide_main();
             ::uxide::ios::mount_launched()
         }
+
+        // Whether this is a desktop app only `uxide` knows, not the crate of the app.
+        ::uxide::__desktop_main!(__uxide_main);
 
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]
