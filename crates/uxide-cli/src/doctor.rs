@@ -208,6 +208,9 @@ pub fn run() -> Result<(), String> {
 
     if platforms.contains(&Platform::Gtk) {
         report.check(gtk::libraries());
+        if let Some(missing) = gtk::missing_tools() {
+            report.note(&format!("To ship for other computers than this one: {missing}"));
+        }
     }
 
     match report.missing {

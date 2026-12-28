@@ -85,7 +85,7 @@ An app that is linked with the libraries of a new system does not start on an ol
 
 Without Clang the app is built for this computer alone, with its own libraries, and the command says so.
 
-Under [`[gtk]`](../reference/config.md#gtk) stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app. A Flatpak that is built like this has not been tried yet, and neither was the program on a real desktop with a graphics card: tell us [what you find](https://github.com/k18k/uxide/issues/140).
+Under [`[gtk]`](../reference/config.md#gtk) stands what shops show, and what a Flatpak may do. A `scheme` in `[app]` makes links like `myapp://order/7` open the installed app. The tests of Uxide install the packages in Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora, openSUSE Tumbleweed and Arch, and start an app there, on `x86_64` and, but for Arch, on `aarch64`. They build the Flatpak too. `armv7` is only built. Nobody has tried the program on a real desktop with a graphics card yet: tell us [what you find](https://github.com/k18k/uxide/issues/140).
 
 ## The window
 
