@@ -9,11 +9,11 @@ use gtk4::{gdk, gio, glib};
 
 use super::boxes::{Arrangement, BoxView, Item};
 use super::elements::{build, follow_scrolling, on_refresh, scrolled};
-use super::paint::{rgba, styled};
+use super::paint::styled;
 use crate::layout::{Flow, Wish};
 use crate::platform::guard;
 use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
-use crate::view::{Color, Edges, List, Separators};
+use crate::view::{Edges, List, Separators};
 
 /// A list that only knows how long it is. What a row shows comes from its position.
 #[derive(Default)]
@@ -77,6 +77,7 @@ pub(crate) fn build_list(list: &List) -> gtk4::Widget {
         row: list.row.clone(),
         on_swipe: list.on_swipe.clone(),
         on_move: list.on_move.clone(),
+        rows: model.clone(),
         padding: Edges { top: above, bottom: above, start: beside, end: beside },
     });
     let key = |entry: &gtk4::ListItem| entry.as_ptr() as usize;
@@ -132,21 +133,12 @@ pub(crate) fn build_list(list: &List) -> gtk4::Widget {
     if let Some(on_select) = list.on_select.clone() {
         native.connect_activate(move |_, position| guard(|| on_select(position as usize)));
     }
-    let (target, inset) = (
-        native.clone(),
-        match list.separators {
-            None | Some(Separators::Usual) => Some(0.0),
-            Some(Separators::None) => None,
-            Some(Separators::Inset(start)) => Some(start.max(0.0)),
-        },
-    );
-    effect(move || {
-        // The color of a line between the rows, and where it begins.
-        let line = inset.map_or(String::new(), |_| format!("--uxide-line: {};", rgba(Color::Separator)));
-        let _ = line;
-        styled(&target, "background: none; color: inherit;");
-    });
-    native.set_show_separators(inset.is_some());
+    if matches!(list.separators, Some(Separators::Inset(_))) {
+        super::say(super::missing_here("`Separators::Inset` is"));
+    }
+    let target = native.clone();
+    effect(move || styled(&target, "background: none; color: inherit;"));
+    native.set_show_separators(!matches!(list.separators, Some(Separators::None)));
     let scroll = scrolled(&native);
     let target = native.clone();
     follow_scrolling(&scroll, &list.scrolling, move |row| {
@@ -167,6 +159,8 @@ struct Handlers {
     row: Option<Rc<dyn Fn(Signal<usize>) -> crate::Node>>,
     on_swipe: Option<crate::view::SwipeAction>,
     on_move: Option<Rc<dyn Fn(usize, usize)>>,
+    /// How many there are.
+    rows: Count,
     padding: Edges,
 }
 
@@ -194,6 +188,7 @@ impl Handlers {
         if swipe.is_none() && moves.is_none() {
             return;
         }
+        let rows = self.rows.clone();
         let entries = move || {
             let mut entries: Vec<super::menus::Entry> = Vec::new();
             if let Some(moves) = &moves {
@@ -208,6 +203,7 @@ impl Handlers {
                 });
                 entries.push(super::menus::Entry {
                     title: words.move_down,
+                    disabled: now + 1 >= rows.n_items() as usize,
                     run: Rc::new(move || down(now, now + 1)),
                     ..Default::default()
                 });

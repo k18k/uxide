@@ -332,6 +332,13 @@ fn check() -> Result<(), String> {
     let project = project::Project::find()?;
     let mut failed = Vec::new();
     for platform in &project.config.app.platforms {
+        if *platform == project::Platform::Linux
+            && let Err(reason) = linux::libraries()
+        {
+            // The others can be checked all the same, on a Mac for example.
+            println!("Linux was NOT checked: {reason}");
+            continue;
+        }
         let target = match platform {
             project::Platform::Ios => ios::SIMULATOR_TARGET,
             project::Platform::Android => android::CHECK_TARGET,
@@ -342,7 +349,6 @@ fn check() -> Result<(), String> {
         let mut check = Command::new("cargo");
         check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib"]);
         if *platform == project::Platform::Linux {
-            linux::libraries()?;
             linux::switch(&mut check);
             // Apart from the builds without the switch, which would be thrown away each time.
             check.arg("--target-dir").arg(linux::target(&project));
@@ -351,6 +357,9 @@ fn check() -> Result<(), String> {
             check.args(["--target", target]);
         }
         check.envs(project.build_env());
+        if *platform == project::Platform::Linux {
+            check.env("UXIDE_PACKAGES", "");
+        }
         let compiles = match platform {
             project::Platform::Web => web::run_cargo(&mut check)?,
             _ => util::succeeds(&mut check),

@@ -120,7 +120,7 @@ mod window;
 
 /// What `#[uxide::main]` adds for a desktop app: the function that the generated program calls.
 /// Here and not in the macro, because the crate of the app does not know the name of the switch.
-#[cfg(uxide_desktop)]
+#[cfg(all(uxide_desktop, target_os = "linux"))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
@@ -132,7 +132,7 @@ macro_rules! __desktop_main {
     };
 }
 
-#[cfg(not(uxide_desktop))]
+#[cfg(not(all(uxide_desktop, target_os = "linux")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
@@ -1685,6 +1685,25 @@ mod tests {
         app.resize(1280, 800);
         app.click("Orders");
         assert_eq!((app.address().as_str(), app.texts()), ("/orders", vec!["Orders, wide".to_string()]));
+    }
+
+    #[test]
+    fn the_title_of_the_window_goes_back_to_whoever_is_still_there() {
+        #[component]
+        fn Settings() -> impl IntoView {
+            window_title("Settings");
+            ""
+        }
+        let is_open = crate::global_signal(false);
+        let app = Headless::mount(move || {
+            window_title("Letter");
+            ux! { View { if is_open.get() { Settings {} } } }
+        });
+        assert_eq!(app.window_title().as_deref(), Some("Letter"));
+        is_open.set(true);
+        assert_eq!(app.window_title().as_deref(), Some("Settings"));
+        is_open.set(false);
+        assert_eq!(app.window_title().as_deref(), Some("Letter"));
     }
 
     #[native_module(ios, android)]

@@ -177,6 +177,8 @@ type MayClose = Rc<dyn Fn() -> bool>;
 
 thread_local! {
     static CLOSING: RefCell<Vec<(u64, MayClose)>> = const { RefCell::new(Vec::new()) };
+    /// The titles of everybody who has set one and is still there.
+    static TITLES: RefCell<Vec<(u64, String)>> = const { RefCell::new(Vec::new()) };
     static LAST: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -185,8 +187,32 @@ thread_local! {
 /// is the name of the app. Phones have none, and in a browser the title of the
 /// [`Stack`](crate::Stack) is that of the page.
 pub fn window_title<M>(title: impl IntoProp<String, M>) {
-    title.into_prop().bind(|title| platform().set_window_title(Some(&title)));
-    on_cleanup(|| platform().set_window_title(None));
+    let id = next_id();
+    title.into_prop().bind(move |title| {
+        TITLES.with_borrow_mut(|all| match all.iter_mut().find(|(own, _)| *own == id) {
+            Some((_, own)) => *own = title,
+            None => all.push((id, title)),
+        });
+        show_title();
+    });
+    on_cleanup(move || {
+        let _ = TITLES.try_with(|all| all.borrow_mut().retain(|(own, _)| *own != id));
+        show_title();
+    });
+}
+
+/// The one who came last has the word.
+fn show_title() {
+    let title = TITLES.try_with(|all| all.borrow().last().map(|(_, title)| title.clone())).ok().flatten();
+    // The platform may be gone when the app closes.
+    if let Some(platform) = crate::platform::try_platform() {
+        platform.set_window_title(title.as_deref());
+    }
+}
+
+fn next_id() -> u64 {
+    LAST.set(LAST.get() + 1);
+    LAST.get()
 }
 
 /// Asks before the window closes, for as long as the component that calls this is
@@ -215,8 +241,7 @@ pub fn window_title<M>(title: impl IntoProp<String, M>) {
 /// # assert!(app.try_to_close());
 /// ```
 pub fn before_close(run: impl Fn() -> bool + 'static) {
-    let id = LAST.get() + 1;
-    LAST.set(id);
+    let id = next_id();
     CLOSING.with_borrow_mut(|all| all.push((id, Rc::new(run))));
     on_cleanup(move || {
         let _ = CLOSING.try_with(|all| all.borrow_mut().retain(|(own, _)| *own != id));

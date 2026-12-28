@@ -42,9 +42,50 @@ pub fn switch(command: &mut Command) {
     } else if let Some(own) = std::env::var("RUSTFLAGS").ok().filter(|own| !own.trim().is_empty()) {
         command.env("RUSTFLAGS", format!("{own} {}", FLAGS.join(" ")));
     } else {
-        // Joins those for a target in `.cargo/config.toml`.
-        command.args(["--config", "target.'cfg(target_os = \"linux\")'.rustflags=[\"--cfg\", \"uxide_desktop\"]"]);
+        // Joins those for a target in `.cargo/config.toml`, and makes Cargo pass over `build.rustflags`.
+        let folder = command.get_current_dir().map(Path::to_path_buf).unwrap_or_default();
+        let own = build_flags(&configs(&folder), std::env::var("CARGO_BUILD_RUSTFLAGS").ok());
+        let flags: Vec<_> = own.into_iter().chain(FLAGS.map(String::from)).map(toml::Value::String).collect();
+        let flags = toml::Value::Array(flags);
+        command.arg("--config").arg(format!("target.'cfg(target_os = \"linux\")'.rustflags={flags}"));
     }
+}
+
+/// The settings of Cargo for a folder, the most general ones first.
+fn configs(folder: &Path) -> Vec<toml::Table> {
+    let home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
+    let home = home.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".cargo")));
+    let mut places: Vec<PathBuf> = folder.ancestors().map(|folder| folder.join(".cargo")).collect();
+    if let Some(home) = home.filter(|home| !places.contains(home)) {
+        places.push(home);
+    }
+    let read = |place: &PathBuf| {
+        // Cargo prefers the old name if both are there.
+        let text = ["config", "config.toml"].iter().find_map(|name| std::fs::read_to_string(place.join(name)).ok())?;
+        text.parse().ok()
+    };
+    places.iter().rev().filter_map(read).collect()
+}
+
+/// The flags that Cargo would take from `build.rustflags`: none if there are some for this target.
+fn build_flags(configs: &[toml::Table], variable: Option<String>) -> Vec<String> {
+    let list = |value: &toml::Value| match value {
+        toml::Value::String(text) => text.split_whitespace().map(String::from).collect(),
+        toml::Value::Array(all) => all.iter().filter_map(|flag| flag.as_str().map(String::from)).collect(),
+        _ => Vec::new(),
+    };
+    let is_for_here = |name: &str| {
+        const OTHERS: [&str; 6] = ["windows", "macos", "ios", "android", "wasm", "apple"];
+        let is_named = name.starts_with(std::env::consts::ARCH) && name.contains("linux-gnu");
+        is_named || name.starts_with("cfg(") && !OTHERS.iter().any(|other| name.contains(other))
+    };
+    let targets = configs.iter().filter_map(|config| config.get("target")?.as_table()).flatten();
+    if targets.into_iter().any(|(name, target)| is_for_here(name) && target.get("rustflags").is_some()) {
+        return Vec::new();
+    }
+    let own = configs.iter().filter_map(|config| config.get("build")?.get("rustflags"));
+    let own = own.flat_map(list);
+    own.chain(variable.iter().flat_map(|flags| flags.split_whitespace().map(String::from))).collect()
 }
 
 /// The name of the program while it is built. Later it gets the app's id, which Cargo does not take.
@@ -191,7 +232,7 @@ fn stop(running: &mut Option<Child>) {
 /// starts again after every change.
 pub fn run(watch: bool) -> Result<(), String> {
     libraries()?;
-    let mut project = Project::find()?;
+    let mut project = Project::find()?.without_packages();
     let mut seen = snapshot(&project.workspace_root);
     let program = build_now(&project);
     let Some(program) = program else {
@@ -204,7 +245,7 @@ pub fn run(watch: bool) -> Result<(), String> {
     if watch {
         // What the build itself has written is no change.
         seen = snapshot(&project.workspace_root);
-        project = Project::find()?;
+        project = Project::find()?.without_packages();
         return watching(project, Some(app), seen);
     }
     let ended = app.wait().map_err(|error| error.to_string())?;
@@ -220,7 +261,7 @@ fn watching(
     loop {
         let Some(changed) = wait_for_change(&project.workspace_root, &mut seen) else { continue };
         println!("\n{} changed.", relative(&changed, &project.workspace_root));
-        match Project::find() {
+        match Project::find().map(Project::without_packages) {
             Ok(new) => project = new,
             Err(error) => {
                 println!("error: {error}");
@@ -311,7 +352,7 @@ fn flatpak(project: &Project) -> String {
 /// out as Linux wants it, as an archive, and with a manifest for Flatpak.
 pub fn build() -> Result<(), String> {
     let gtk = libraries()?;
-    let project = Project::find()?;
+    let project = Project::find()?.without_packages();
     project.require(Platform::Linux)?;
     let (id, started) = (&project.config.app.id, Instant::now());
     println!("Building with {gtk}…");
@@ -351,4 +392,23 @@ pub fn build() -> Result<(), String> {
     println!("Unpack it into /usr/local, or into ~/.local for one user. For a Flatpak:");
     println!("  cd {} && flatpak-builder --user --install --force-clean build {id}.json", folder.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flags_of_the_user_for_every_build_stay() {
+        let read = |text: &str| text.parse::<toml::Table>().unwrap();
+        let general = read("[build]\nrustflags = \"-C target-cpu=native\"");
+        let own = read("[build]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=mold\"]");
+        let all = build_flags(&[general.clone(), own], Some("-O".to_string()));
+        assert_eq!(all, ["-C", "target-cpu=native", "-C", "link-arg=-fuse-ld=mold", "-O"]);
+        // Cargo takes only those for the target if there are some, and joins them itself.
+        let target = read("[target.'cfg(unix)']\nrustflags = [\"-g\"]");
+        assert!(build_flags(&[general.clone(), target], None).is_empty());
+        let windows = read("[target.'cfg(windows)']\nrustflags = [\"-g\"]");
+        assert_eq!(build_flags(&[general, windows], None).len(), 2);
+    }
 }

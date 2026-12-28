@@ -386,7 +386,10 @@ fn clickable(native: &BoxView, on_click: Rc<dyn Fn()>) {
     click.connect_released(move |click, _, x, y| {
         up(false);
         let inside = click.widget().is_some_and(|own| {
-            (0.0..f64::from(own.width())).contains(&x) && (0.0..f64::from(own.height())).contains(&y)
+            // One that is disabled cannot have the focus.
+            own.is_focusable()
+                && (0.0..f64::from(own.width())).contains(&x)
+                && (0.0..f64::from(own.height())).contains(&y)
         });
         if inside {
             // A tap belongs to the innermost element that wants it.
@@ -400,7 +403,7 @@ fn clickable(native: &BoxView, on_click: Rc<dyn Fn()>) {
     let target = native.downgrade();
     keys.connect_key_pressed(move |_, key, _, _| {
         // Not for a field inside of it.
-        let has_focus = target.upgrade().is_some_and(|target| target.has_focus());
+        let has_focus = target.upgrade().is_some_and(|target| target.has_focus() && target.is_focusable());
         if has_focus && matches!(key, gdk::Key::Return | gdk::Key::KP_Enter | gdk::Key::space) {
             guard(|| on_click());
             return glib::Propagation::Stop;

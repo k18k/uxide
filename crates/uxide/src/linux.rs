@@ -225,7 +225,7 @@ fn open(application: &gtk4::Application) {
         }
         // Of a window that fills the screen this is the size it goes back to.
         let (width, height) = window.default_size();
-        crate::storage::set_json(WINDOW_KEY, &(width, height, window.is_maximized()));
+        guard(|| crate::storage::set_json(WINDOW_KEY, &(width, height, window.is_maximized())));
         glib::Propagation::Proceed
     });
     // Always as large as the inside of the window, whatever is in it.

@@ -164,6 +164,7 @@ fn film(contents: &[u8], most: Option<(f64, f64)>, scale: f64) -> Option<Film> {
     const MOST_FRAMES: usize = 400;
     let mut now = std::time::SystemTime::now();
     let frames = animation.iter(Some(now));
+    let count = pictures_of_gif(contents);
     let mut film = Film::new();
     let mut seen = Duration::ZERO;
     while film.len() < MOST_FRAMES {
@@ -177,14 +178,52 @@ fn film(contents: &[u8], most: Option<(f64, f64)>, scale: f64) -> Option<Film> {
         now += time;
         seen += time;
         frames.advance(now);
-        if starts_again(&film, &texture(&frames.pixbuf())) || seen > Duration::from_secs(60) {
+        let is_over = match count {
+            Some(count) => film.len() >= count,
+            None => starts_again(&film, &texture(&frames.pixbuf())),
+        };
+        if is_over || seen > Duration::from_secs(60) {
             break;
         }
     }
     Some(film)
 }
 
-/// Whether the film is back at its first picture.
+/// How many pictures a GIF has. GDK does not tell, and a film can show its first one again in the
+/// middle, so the pictures do not say where it ends.
+fn pictures_of_gif(contents: &[u8]) -> Option<usize> {
+    /// The colors that a byte of settings announces.
+    fn colors(settings: u8) -> usize {
+        if settings & 0x80 == 0 { 0 } else { 3 << ((settings & 7) + 1) }
+    }
+    if !contents.starts_with(b"GIF8") {
+        return None;
+    }
+    let mut place = 13 + colors(*contents.get(10)?);
+    let mut count = 0;
+    // A file that was cut off ends where it ends.
+    while let Some(kind) = contents.get(place) {
+        match kind {
+            // More about what follows.
+            0x21 => place += 2,
+            0x2c => {
+                count += 1;
+                place += 11 + colors(*contents.get(place + 9)?);
+            }
+            _ => break,
+        }
+        // Parts with their length before them, up to an empty one.
+        while let Some(length) = contents.get(place) {
+            place += 1 + usize::from(*length);
+            if *length == 0 {
+                break;
+            }
+        }
+    }
+    (count > 0).then_some(count)
+}
+
+/// Whether a film of another kind is back at its first picture.
 fn starts_again(film: &Film, next: &gdk::Texture) -> bool {
     let bytes = |picture: &gdk::Texture| {
         let row = picture.width() as usize * 4;
@@ -209,4 +248,29 @@ pub(super) fn data() -> PathBuf {
 
 pub(super) fn assets() -> PathBuf {
     data().join("assets")
+}
+
+#[cfg(test)]
+mod tests {
+    /// A GIF of one point, which has these colors one after another.
+    fn gif(colors: &[u8]) -> Vec<u8> {
+        let mut all = b"GIF89a\x01\0\x01\0\x81\0\0".to_vec();
+        all.extend([255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0]);
+        for color in colors {
+            all.extend([0x21, 0xf9, 4, 0, 5, 0, 0, 0]);
+            // Clear, the color and the end, in three bits each.
+            all.extend([0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 4 | color << 3 | 0x40, 1, 0]);
+        }
+        all.push(0x3b);
+        all
+    }
+
+    #[test]
+    fn a_film_that_shows_its_first_picture_again_has_all_of_them() {
+        assert_eq!(super::pictures_of_gif(&gif(&[0, 1, 0, 2])), Some(4));
+        assert_eq!(super::pictures_of_gif(&gif(&[0, 1, 0, 1, 0, 2])), Some(6));
+        assert_eq!(super::pictures_of_gif(b"RIFF"), None);
+        let film = super::film(&gif(&[0, 1, 0, 2]), None, 1.0).expect("a film");
+        assert_eq!(film.len(), 4);
+    }
 }

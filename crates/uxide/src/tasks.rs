@@ -316,7 +316,8 @@ pub fn run_ready() {
     /// Milliseconds before the screen gets its turn, for threads that never stop
     /// sending. Half of a frame, or a frame of a fast screen.
     const TURN: u128 = 8;
-    let started = cfg!(any(target_os = "ios", target_os = "android", uxide_desktop)).then(std::time::Instant::now);
+    let started = cfg!(any(target_os = "ios", target_os = "android", all(uxide_desktop, target_os = "linux")))
+        .then(std::time::Instant::now);
     let is_late = || started.is_some_and(|started| started.elapsed().as_millis() >= TURN);
     if RUNNING.replace(true) {
         return;
@@ -689,7 +690,7 @@ pub struct Background<T> {
 /// ```
 pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Background<T> {
     let desk = Arc::new(Mutex::new(Desk { result: None, waker: None }));
-    if !cfg!(any(target_os = "ios", target_os = "android", uxide_desktop)) {
+    if !cfg!(any(target_os = "ios", target_os = "android", all(uxide_desktop, target_os = "linux"))) {
         return Background { desk, here: Some(Box::new(work)), waited: !cfg!(target_arch = "wasm32") };
     }
     let own = desk.clone();
