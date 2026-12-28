@@ -7,11 +7,13 @@ Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.
 | [`weather`](weather) | Six cities from one request: a query, a theme with custom colors, a detail screen, dark mode. The shortest one, so start here. |
 | [`cart`](cart) | English, Polish and Arabic: texts from files, plural forms, amounts and dates of the region, a layout from right to left. |
 | [`courier`](courier) | A desktop app for macOS and Linux: tries the API of a server. Areas to drag, menus on the right button, keys, tokens in the keyring, JSON in colors, a request to stop. `cargo app run mac` or `cargo app run gtk` starts it. |
-| [`folio`](folio) | A desktop app for macOS and Linux: notes in Markdown in a folder of the user, with a preview, search, and a question before unsaved words are lost. |
+| [`folio`](folio) | Notes in Markdown in a folder of the user, for computers and phones: the list, the text and the preview beside each other, or one screen after another. With search, and a question before unsaved words are lost. |
 | [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin, JavaScript and GTK. |
 | [`shopping`](shopping) | The app of the [tutorial](https://k18k.github.io/uxide/tutorial/index.html), with one file for each chapter. |
 | [`todos`](todos) | An app and its server in one crate, with one set of types. `cargo run -p todos` starts the server. |
 | [`tour`](tour) | Most of the framework in one app: posts with comments, a sign-in form, a counter, a long list, and a native slider. |
+
+`courier` is for computers only, and `folio` for everything but the web. The others run everywhere: in a wide window `weather` and `gallery` put more beside each other, and `Tabs` move to the side by themselves.
 
 Run one from its folder:
 
@@ -19,7 +21,7 @@ Run one from its folder:
 cd examples/weather && cargo app run web
 ```
 
-`cargo app run ios --hot` and `cargo app run android --hot` work the same way. The tests need no device:
+`cargo app run ios --hot` and `cargo app run android --hot` work the same way, and `mac` and `gtk` open a window. The tests need no device:
 
 ```bash
 cargo test -p weather

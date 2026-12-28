@@ -21,9 +21,6 @@ use crate::platform::guard;
 
 /// Where AppKit keeps the place and the size of the window until the next start.
 const WINDOW_KEY: &str = "uxide.window";
-/// The size of the first window.
-pub(super) const WIDTH: f64 = 1000.0;
-pub(super) const HEIGHT: f64 = 720.0;
 
 thread_local! {
     /// The window of AppKit around that of UIKit.
@@ -87,7 +84,7 @@ pub(super) fn dress(scene: Option<Retained<UIWindowScene>>) {
     unsafe {
         let had: Bool = msg_send![&window, setFrameUsingName: &*key];
         if !had.as_bool() {
-            let () = msg_send![&window, setContentSize: CGSize::new(WIDTH, HEIGHT)];
+            let () = msg_send![&window, setContentSize: first_size()];
             let () = msg_send![&window, center];
         }
         // From now on it writes down every change.
@@ -112,13 +109,23 @@ fn keep_limits() {
 
 /// `[desktop]` in `uxide.toml`, which the command writes into the app.
 fn smallest_size() -> CGSize {
-    let entry = NSBundle::mainBundle().objectForInfoDictionaryKey(&text("UxideSmallestWindow"));
+    size_of("UxideSmallestWindow", CGSize::new(360.0, 300.0))
+}
+
+/// The size of the window at the first start.
+pub(super) fn first_size() -> CGSize {
+    let (first, smallest) = (size_of("UxideFirstWindow", CGSize::new(1000.0, 720.0)), smallest_size());
+    CGSize::new(first.width.max(smallest.width), first.height.max(smallest.height))
+}
+
+fn size_of(name: &str, usual: CGSize) -> CGSize {
+    let entry = NSBundle::mainBundle().objectForInfoDictionaryKey(&text(name));
     let size = entry.and_then(|entry| entry.downcast::<NSDictionary>().ok());
     let side = |name: &str| {
         let value = size.as_ref()?.objectForKey(&*text(name))?;
         Some(value.downcast::<NSNumber>().ok()?.as_f64())
     };
-    CGSize::new(side("width").unwrap_or(360.0), side("height").unwrap_or(300.0))
+    CGSize::new(side("width").unwrap_or(usual.width), side("height").unwrap_or(usual.height))
 }
 
 // ---------------------------------------------------------------------------

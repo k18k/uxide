@@ -1021,10 +1021,10 @@ pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
 fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
     else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
     };
     let Ok(source) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
     };
     let path = path.to_string_lossy();
     let config = Config::read(&source, config::variant());
@@ -1036,8 +1036,9 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let (ios_id, android_id) = (id_of("ios"), id_of("android"));
     // As in the command: the app for the Mac is the one for the iPhone, until it says something else.
     let mac_id = of("mac", "id").unwrap_or_else(|| ios_id.clone());
-    let smallest = |key: &str, usual: i32| of("desktop", key).and_then(|size| size.parse().ok()).unwrap_or(usual);
-    let (min_width, min_height) = (smallest("min_width", 360), smallest("min_height", 300));
+    let side = |key: &str, usual: i32| of("desktop", key).and_then(|size| size.parse().ok()).unwrap_or(usual);
+    let (width, height) = (side("width", 1000), side("height", 720));
+    let (min_width, min_height) = (side("min_width", 360), side("min_height", 300));
     let variant = config::variant().unwrap_or_default();
     let tracked = config::tracked();
     (
@@ -1058,7 +1059,7 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
             const _: &[u8] = ::core::include_bytes!(#path);
             #tracked
         ),
-        quote!(#min_width, #min_height),
+        quote!(#width, #height, #min_width, #min_height),
     )
 }
 
@@ -1174,7 +1175,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         );
         return syn::Error::new(name.span(), message).into_compile_error().into();
     }
-    let (languages, about, tracked, smallest) = app_config();
+    let (languages, about, tracked, window) = app_config();
     let testing = testing();
     let tested = tested();
     let (carry, describe) = patches::in_main();
@@ -1214,7 +1215,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         // Whether this is a desktop app only `uxide` knows, not the crate of the app.
-        ::uxide::__desktop_main!(__uxide_main, #smallest);
+        ::uxide::__desktop_main!(__uxide_main, #window);
 
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]

@@ -669,6 +669,8 @@ Paths are relative to `uxide.toml`.
 
 | Key | Type | Default |
 |---|---|---|
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
 | `min_width` | whole number, in points | `360` |
 | `min_height` | whole number, in points | `300` |
 

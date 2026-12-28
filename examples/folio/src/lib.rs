@@ -32,6 +32,14 @@ pub fn App() -> impl IntoView {
         }
         is_saved
     });
+    // A phone may end an app that nobody looks at, without a question.
+    effect(move || {
+        if app_state() != AppState::Active {
+            shelf.save_changes();
+        }
+    });
+    // Beside the text where there is room for both. A phone shows one of them, first the text.
+    effect(move || shows_preview.set(wide()));
     shortcut("Ctrl+N", "New note", move || shelf.create());
     shortcut("Ctrl+S", "Save", move || shelf.save(|| {}));
     shortcut("Ctrl+F", "Search", move || search.take());
@@ -39,7 +47,7 @@ pub fn App() -> impl IntoView {
 
     ux! {
         if let Some(folder) = shelf.folder.get() {
-            Desk { folder: folder, shelf: shelf, shows_preview: shows_preview, search: search }
+            Open { folder: folder, shelf: shelf, shows_preview: shows_preview, search: search }
         } else {
             Welcome { shelf }
         }
@@ -62,96 +70,151 @@ fn Welcome(shelf: Shelf) -> impl IntoView {
     }
 }
 
+/// The folder: with everything beside each other, or on a phone one screen over another.
 #[component]
-fn Desk(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: uxide::Focus) -> impl IntoView {
+fn Open(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: uxide::Focus) -> impl IntoView {
     shelf.look();
     Folders::changes(folder.clone()).each(move |()| shelf.look());
-    let (list, editor) = (signal(250.0), signal(400.0));
-    let name = folder.name();
+    let name = stored(folder.name());
+    ux! {
+        if wide() {
+            Desk { name: name.get(), shelf: shelf, shows_preview: shows_preview, search: search }
+        } else {
+            Stack {
+                title: name.get(),
+                Notes { name: name.get(), shelf: shelf, shows_preview: shows_preview, search: search }
+            }
+        }
+    }
+}
+
+/// The notes and the open one beside each other.
+#[component]
+fn Desk(name: String, shelf: Shelf, shows_preview: Signal<bool>, search: uxide::Focus) -> impl IntoView {
+    let list = signal(250.0);
     ux! {
         Split {
             size: list,
             min: 180,
             max: 420,
             grow: 1,
-            View {
-                grow: 1,
-                background: Color::Surface,
-                Row {
-                    padding: 10,
-                    align: Align::Center,
-                    View { grow: 1, Text { bold: true, max_lines: 1, "{name}" } }
-                    IconButton {
-                        icon: icons::PLUS,
-                        label: format!("New note ({})", shortcut_label("Ctrl+N")),
-                        on_click: move || shelf.create(),
-                    }
-                    IconButton {
-                        icon: icons::MORE,
-                        label: "More",
-                        menu: [MenuItem::new("Another folder…", move || spawn(shelf.choose_folder()))],
-                    }
-                }
-                View {
-                    padding_x: 10,
-                    padding_bottom: 8,
-                    TextInput {
-                        value: shelf.search,
-                        focus: search,
-                        placeholder: format!("Search ({})", shortcut_label("Ctrl+F")),
-                        plain: true,
-                    }
-                }
-                ScrollView {
-                    grow: 1,
-                    padding_x: 6,
-                    gap: 2,
-                    if shelf.found_notes().is_empty() {
-                        View {
-                            padding: 16,
-                            Text {
-                                color: Color::SecondaryText,
-                                align: Align::Center,
-                                text: move || {
-                                    if shelf.search.with(String::is_empty) { "No notes yet" } else { "Nothing found" }
-                                },
-                            }
-                        }
-                    }
-                    for name in shelf.found_notes() {
-                        key: name.clone(),
-                        Entry { name, shelf }
-                    }
+            Notes { name: name, shelf: shelf, shows_preview: shows_preview, search: search }
+            Note { shelf: shelf, shows_preview: shows_preview }
+        }
+    }
+}
+
+/// A name with its key, which only a computer is sure to have.
+fn with_key(name: &str, keys: &str) -> String {
+    if uxide::untrack(wide) { format!("{name} ({})", shortcut_label(keys)) } else { name.to_string() }
+}
+
+/// Every note in the folder.
+#[component]
+fn Notes(name: String, shelf: Shelf, shows_preview: Signal<bool>, search: uxide::Focus) -> impl IntoView {
+    // Without space beside the list, a note is a screen over it.
+    let open = move || {
+        if !uxide::untrack(wide) {
+            push("", move || ux! { Note { shelf: shelf, shows_preview: shows_preview } });
+        }
+    };
+    let create = move || {
+        shelf.create();
+        open();
+    };
+    ux! {
+        View {
+            grow: 1,
+            background: move || if wide() { Color::Surface } else { Color::Background },
+            Row {
+                padding: 10,
+                align: Align::Center,
+                View { grow: 1, if wide() { Text { bold: true, max_lines: 1, "{name}" } } }
+                IconButton { icon: icons::PLUS, label: with_key("New note", "Ctrl+N"), on_click: create }
+                IconButton {
+                    icon: icons::MORE,
+                    label: "More",
+                    menu: [MenuItem::new("Another folder…", move || spawn(shelf.choose_folder()))],
                 }
             }
             View {
-                grow: 1,
-                if let Some(error) = shelf.error.get() {
-                    View {
-                        padding: 10,
-                        background: Color::Danger.alpha(0.12),
-                        Text { color: Color::Danger, selectable: true, "{error}" }
-                    }
+                padding_x: 10,
+                padding_bottom: 8,
+                TextInput {
+                    value: shelf.search,
+                    focus: search,
+                    placeholder: with_key("Search", "Ctrl+F"),
+                    plain: true,
                 }
-                if let Some(name) = shelf.open.get() {
-                    if shelf.conflict.with(Option::is_some) {
-                        Conflict { shelf }
-                    }
-                    Bar { name: name, shelf: shelf, shows_preview: shows_preview }
-                    if shows_preview.get() {
-                        Split { size: editor, min: 200, grow: 1, Editor { shelf } Preview { text: shelf.text } }
-                    } else {
-                        Editor { shelf }
-                    }
-                } else {
+            }
+            ScrollView {
+                grow: 1,
+                padding_x: 6,
+                gap: 2,
+                Problem { shelf }
+                if shelf.found_notes().is_empty() {
                     View {
-                        grow: 1,
-                        align: Align::Center,
-                        justify: Justify::Center,
+                        padding: 16,
                         Text {
                             color: Color::SecondaryText,
-                            text: format!("Choose a note, or write a new one with {}.", shortcut_label("Ctrl+N")),
+                            align: Align::Center,
+                            text: move || {
+                                if shelf.search.with(String::is_empty) { "No notes yet" } else { "Nothing found" }
+                            },
                         }
+                    }
+                }
+                for name in shelf.found_notes() {
+                    key: name.clone(),
+                    Entry { name: name, shelf: shelf, on_open: open }
+                }
+            }
+        }
+    }
+}
+
+/// What went wrong last.
+#[component]
+fn Problem(shelf: Shelf) -> impl IntoView {
+    ux! {
+        if let Some(error) = shelf.error.get() {
+            View {
+                padding: 10,
+                background: Color::Danger.alpha(0.12),
+                Text { color: Color::Danger, selectable: true, "{error}" }
+            }
+        }
+    }
+}
+
+/// The open note.
+#[component]
+fn Note(shelf: Shelf, shows_preview: Signal<bool>) -> impl IntoView {
+    let editor = signal(400.0);
+    ux! {
+        View {
+            grow: 1,
+            Problem { shelf }
+            if let Some(name) = shelf.open.get() {
+                if shelf.conflict.with(Option::is_some) {
+                    Conflict { shelf }
+                }
+                Bar { name: name, shelf: shelf, shows_preview: shows_preview }
+                if shows_preview.get() && wide() {
+                    Split { size: editor, min: 200, grow: 1, Editor { shelf } Preview { text: shelf.text } }
+                } else if shows_preview.get() {
+                    Preview { text: shelf.text }
+                } else {
+                    Editor { shelf }
+                }
+            } else {
+                View {
+                    grow: 1,
+                    align: Align::Center,
+                    justify: Justify::Center,
+                    Text {
+                        color: Color::SecondaryText,
+                        text: format!("Choose a note, or write a new one with {}.", shortcut_label("Ctrl+N")),
                     }
                 }
             }
@@ -159,17 +222,27 @@ fn Desk(folder: UserFolder, shelf: Shelf, shows_preview: Signal<bool>, search: u
     }
 }
 
+/// Phones have no trash for the files of a user.
+const TRASH: &str = if cfg!(any(target_os = "android", all(target_os = "ios", not(target_abi = "macabi")))) {
+    "This cannot be undone."
+} else {
+    "It goes into the trash."
+};
+
 #[component]
-fn Entry(name: String, shelf: Shelf) -> impl IntoView {
+fn Entry(name: String, shelf: Shelf, on_open: Handler) -> impl IntoView {
     let own = stored(name.clone());
     let is_open = move || shelf.open.with(|open| open.as_ref() == Some(&own.get()));
     let remove = move || {
         let name = own.get();
-        confirm(&format!("Delete “{name}”?"), "It goes into the trash.", move || shelf.remove(name));
+        confirm(&format!("Delete “{name}”?"), TRASH, move || shelf.remove(name));
     };
     ux! {
         View {
-            on_click: move || shelf.show(own.get()),
+            on_click: move || {
+                shelf.show(own.get());
+                on_open.run();
+            },
             context_menu: [MenuItem::new("Delete", remove).destructive()],
             selected: is_open,
             padding_x: 10,
@@ -245,7 +318,7 @@ fn Bar(name: String, shelf: Shelf, shows_preview: Signal<bool>) -> impl IntoView
             Text { font_size: 13, color: Color::SecondaryText, text: count }
             IconButton {
                 icon: icons::EYE,
-                label: format!("Preview ({})", shortcut_label("Ctrl+P")),
+                label: with_key("Preview", "Ctrl+P"),
                 color: move || if shows_preview.get() { Color::Accent } else { Color::SecondaryText },
                 on_click: move || shows_preview.update(|shows| *shows = !*shows),
             }
@@ -347,6 +420,19 @@ mod tests {
         let renames = app.native_calls().iter().filter(|call| call.starts_with("Folders.rename")).count();
         assert_eq!(renames, 1);
         assert!(!app.texts().contains(&"Milk".to_string()), "{:?}", app.texts());
+    }
+
+    #[test]
+    fn a_phone_shows_a_note_on_a_screen_of_its_own() {
+        let app = app();
+        app.resize(390, 844);
+        assert!(app.texts().contains(&"Milk".to_string()));
+        assert!(app.tap("Milk"));
+        assert_eq!(app.pushed_titles(), [""]);
+        app.type_text("Write here", "# Bread");
+        assert!(!app.texts().contains(&"Bread".to_string()), "only the text at first: {:?}", app.texts());
+        assert!(app.click("Preview"));
+        assert!(app.texts().contains(&"Bread".to_string()), "{:?}", app.texts());
     }
 
     #[test]

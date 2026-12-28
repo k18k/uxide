@@ -1428,7 +1428,7 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     #[allow(deprecated)]
     let CGSize { width, height } = UIScreen::mainScreen(mtm).bounds().size;
     #[cfg(target_abi = "macabi")]
-    let (width, height) = (mac::WIDTH, mac::HEIGHT);
+    let CGSize { width, height } = mac::first_size();
     set_window_size(width, height);
     // SAFETY: called on the main thread; the traits are read at once.
     let traits = unsafe { UITraitCollection::currentTraitCollection() };

@@ -14,6 +14,8 @@ step cargo run -q -p uxide-cli --locked -- fmt --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
     step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier --lib --target "$target" --locked -- -D warnings
+    # A browser has no folder of the user.
+    [ "$target" = wasm32-unknown-unknown ] || step cargo clippy -p folio --lib --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked
 # Patches: the framework with them, inside of a package too, and the same screens compiled
