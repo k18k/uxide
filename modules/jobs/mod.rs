@@ -161,7 +161,7 @@ where
 /// how to end it elsewhere.
 type Started<P, O> = (Option<Work<P, O>>, Option<crate::module::Cancel>);
 
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(any(target_os = "ios", target_os = "android", all(uxide_desktop, not(target_family = "wasm"))))]
 fn start<P, I, O>(work: fn(&Job<P>, I) -> O, input: I, shared: Arc<Shared<P, O>>) -> Started<P, O>
 where
     P: Send + 'static,
@@ -201,7 +201,10 @@ where
 
 /// In a test there is one thread, so that it always goes the same way, and a package has
 /// only one.
-#[cfg(any(target_os = "wasi", not(any(target_os = "ios", target_os = "android", target_arch = "wasm32"))))]
+#[cfg(any(
+    target_os = "wasi",
+    not(any(target_os = "ios", target_os = "android", target_arch = "wasm32", uxide_desktop))
+))]
 fn start<P: 'static, I: 'static, O: 'static>(
     work: fn(&Job<P>, I) -> O,
     input: I,

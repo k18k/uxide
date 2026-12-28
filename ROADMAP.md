@@ -83,8 +83,8 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github.com/k18k/uxide/issues/138).
 
 - [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
-- [~] Linux: one window with `View`, `Text` and `Button`, timers, async code and work on other threads. Of `View` only `padding` and `gap` work, of `Text` the text, `font_size`, `weight` and `align`, of `Button` the text, `on_click` and `disabled`. Other properties do nothing yet, also those that every element has, such as `width`, `opacity`, `label` and `menu`. Tried only on a virtual screen.
-- [ ] Linux: all other elements, `if`, `match` and `for`, the colors and the font of the theme, the size and the state of the window (`window_size()`, `wide()`, `app_state()`), navigation, dialogs, network, storage, files of the app, the clipboard, modules
+- [~] Linux: one window with `View`, `Text` and `Button`, its size and state (`window_size()`, `wide()`, `app_state()`), timers, async code and work on other threads. Of `View` only `padding` and `gap` work, of `Text` the text, `font_size`, `weight` and `align`, of `Button` the text, `on_click` and `disabled`. Every other property does nothing yet and says so in the terminal, also those that every element has, such as `width`, `opacity`, `label` and `menu`. Tried only on virtual screens, with X11 and Wayland and with GTK 4.6 and 4.14.
+- [ ] Linux: all other elements, `if`, `match` and `for`, the colors and the font of the theme, keys (`on_key`, `shortcut`), navigation, dialogs, network, storage, files of the app, the clipboard, modules
 - [ ] `uxide run linux`, `uxide build linux`
 - [ ] Windows, macOS
 

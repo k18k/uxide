@@ -410,7 +410,7 @@ A text like these stands on the screen where the element should be.
 - ``there is no Kotlin class `…`. Its file belongs in the android folder.``: The name in `.kotlin(…)` has the package in it, as in the first line of the file.
 - ``Uxide: could not create `…`: …``: The class needs a constructor that takes a `Context`.
 - `` `…` is not a valid element name ``: For `.js(…)`: small letters and at least one `-`, like `my-chart`.
-- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``, `` `if`, `match` and `for` are not there yet in apps for Linux ``: This backend is at its beginning. A function such as `push` fails with the same words in a dialog, and a call of a module writes them to the terminal.
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``, `` `if`, `match` and `for` are not there yet in apps for Linux ``: This backend is at its beginning. A function such as `push` fails with the same words in a dialog. The terminal has them for a module, and for a property or a theme that does nothing, once for each: `` uxide: `background` of `View` does nothing: it is not there yet in apps for Linux … ``.
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

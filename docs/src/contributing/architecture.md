@@ -75,7 +75,7 @@ Each file starts with a table of which element becomes which view. Each backend 
 
 A backend is compiled only for its own target, so `cargo test` on a computer does not see mistakes in the others. `scripts/check.sh` checks them all.
 
-`linux.rs` is at its beginning (since the next version): it has a window with `View`, `Text` and `Button`, and the command cannot run or build for Linux yet. A note stands in place of every other element, and what is missing of `Platform` fails with a message. [ROADMAP.md](https://github.com/k18k/uxide/blob/main/ROADMAP.md#desktop) has the list. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process and nothing is written as text between a view and the app.
+`linux.rs` is at its beginning (since the next version): it has a window with `View`, `Text` and `Button`, and the command cannot run or build for Linux yet. A note stands in place of every other element, what is missing of `Platform` fails with a message, and a property that does nothing says so in the terminal. [ROADMAP.md](https://github.com/k18k/uxide/blob/main/ROADMAP.md#desktop) has the list. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process and nothing is written as text between a view and the app.
 
 ## A server and a desktop app are separate builds
 
@@ -104,7 +104,7 @@ The switch is a `cfg` and not a Cargo feature because Cargo adds up the features
 - A macro must not write `uxide_desktop` into the code of an app: the compiler warns there about a name that it does not know. Let the macro call a `macro_rules!` of `uxide` that is defined in two ways, one for each case. Then `uxide` decides, and its `Cargo.toml` knows the name.
 - An app that uses the name itself adds `unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uxide_desktop)"] }` under `[lints.rust]`.
 
-`scripts/desktop.sh` checks all of this and clicks through a counter in a real window. It needs `apt install libgtk-4-dev xvfb`. To try the counter by hand:
+`scripts/desktop.sh` checks all of this and clicks through a counter in a real window. It needs `apt install libgtk-4-dev xvfb dbus`. To try the counter by hand:
 
 ```bash
 RUSTFLAGS="--cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop cargo test -p uxide --test linux -- --show

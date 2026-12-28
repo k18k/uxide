@@ -1,7 +1,7 @@
 #!/bin/bash
 # The backend for Linux: that its switch keeps an app and a server apart, Clippy, and clicks
 # in a real window. Needs GTK 4 and a screen, also a virtual one:
-#     apt install libgtk-4-dev xvfb
+#     apt install libgtk-4-dev xvfb dbus
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,5 +31,14 @@ cargo clippy -p uxide --lib --tests --locked -- -D warnings
 echo "== Tests, and clicks in a window"
 run=()
 [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || run=(xvfb-run --auto-servernum)
+[ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || run+=(dbus-run-session --)
 cargo test -p uxide --lib --locked linux::
-"${run[@]}" cargo test -p uxide --test linux --locked
+output=$("${run[@]}" cargo test -p uxide --test linux --locked 2>&1) || fail "the counter failed: $output"
+# What does nothing yet says so in the terminal, and only once.
+for silent in '`background` of `View` does nothing' 'the module `Keys` is not there yet'; do
+    [ "$(grep -cF "$silent" <<<"$output")" = 1 ] || fail "the terminal does not say once: $silent
+$output"
+done
+! grep -E 'NOT checked|CRITICAL' <<<"$output" || fail "see above"
+
+echo "The backend for Linux is fine."

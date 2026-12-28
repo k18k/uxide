@@ -9,7 +9,8 @@
 //! It is the first part of a backend, see <https://github.com/k18k/uxide/issues/140>. In
 //! place of every other element, and of an `if` or a `for`, stands a note that says so.
 //! Of the properties these work: `padding` and `gap` of a `View`; the text, `font_size`,
-//! `weight` and `align` of a `Text`; the text, `on_click` and `disabled` of a `Button`.
+//! `weight` and `align` of a `Text`; the text, `on_click` and `disabled` of a `Button`. Whoever
+//! sets another one reads in the terminal that it does nothing.
 //!
 //! The app is one program with one thread for the interface: the main loop of GLib runs on
 //! the main thread, GTK calls the handler of a `Button` there as a Rust closure, and a
@@ -19,13 +20,14 @@
 //! This module is compiled only with `--cfg uxide_desktop`, because a server for Linux has
 //! the same target.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
 use gtk4::prelude::*;
-use gtk4::{gio, glib, pango};
+use gtk4::{gdk, gio, glib, pango};
 
 use crate::language::words;
 use crate::late;
@@ -33,8 +35,10 @@ use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, after, guard, set_platform,
 };
-use crate::reactive::Scope;
-use crate::view::{Align, Edges, Node, Weight};
+use crate::reactive::{Scope, effect};
+use crate::theme::{Mode, Theme, theme, theme_mode};
+use crate::view::{Align, Edges, Frame, Justify, Node, Padding, Weight};
+use crate::window::{AppState, set_app_state, set_window_size};
 
 // For what an app does with its widgets, and for tests.
 pub use gtk4;
@@ -49,6 +53,10 @@ thread_local! {
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     /// What went wrong before there was a window to say it in.
     static EARLY: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    /// Whether the user has been in the app.
+    static HAD_FOCUS: Cell<bool> = const { Cell::new(false) };
+    /// What the terminal has said already.
+    static SAID: RefCell<HashSet<String>> = RefCell::default();
 }
 
 // ---------------------------------------------------------------------------
@@ -104,19 +112,96 @@ fn open(application: &gtk4::Application) {
     let window = gtk4::ApplicationWindow::builder()
         .application(application)
         .title(crate::app_info().name)
-        .default_width(800)
-        .default_height(600)
+        .default_width(WIDTH)
+        .default_height(HEIGHT)
         .build();
+    // Always as large as the inside of the window, whatever margins the app's root has.
+    let inside = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    window.set_child(Some(&inside));
     WINDOW.set(Some(window.clone()));
+    set_window_size(WIDTH.into(), HEIGHT.into());
+    follow_window(&window, &inside);
     // On its own, so that there is a window also when this fails.
     guard(|| {
         if let Some(root) = crate::take_launched() {
-            let ((), scope) = Scope::run(|| window.set_child(Some(&build_view(&root()))));
+            let ((), scope) = Scope::run(|| {
+                effect(|| {
+                    let is_usual = *theme() == Theme::default() && theme_mode() == Mode::System;
+                    if !is_usual {
+                        say(missing_here("The theme does nothing: its colors, its font and its mode are"));
+                    }
+                });
+                inside.append(&build_view(&root()));
+            });
             APP_SCOPE.set(Some(scope));
         }
     });
     window.present();
     EARLY.take().iter().for_each(|message| Linux.show_error(message));
+}
+
+/// The size of a new window.
+const WIDTH: i32 = 800;
+const HEIGHT: i32 = 600;
+
+/// Keeps `window_size()` and `app_state()` up to date.
+fn follow_window(window: &gtk4::ApplicationWindow, inside: &gtk4::Box) {
+    let inside = inside.downgrade();
+    window.connect_realize(move |window| {
+        let Some(surface) = window.surface() else { return };
+        let inside = inside.clone();
+        surface.connect_layout(move |_, _, _| {
+            let inside = inside.clone();
+            // GTK gives the widgets their places now, so none may change before it is done.
+            soon(move || {
+                if let Some(inside) = inside.upgrade().filter(|inside| inside.width() > 0) {
+                    set_window_size(inside.width().into(), inside.height().into());
+                }
+            });
+        });
+        if let Some(toplevel) = surface.downcast_ref::<gdk::Toplevel>() {
+            toplevel.connect_state_notify(|_| soon(look_at_state));
+        }
+    });
+    window.connect_is_active_notify(|_| soon(look_at_state));
+}
+
+/// Tells the app when `app_state()` has changed.
+fn look_at_state() {
+    let state = state();
+    // A new window gets the focus only after it is shown. That is no way out of the app.
+    if state == AppState::Active {
+        HAD_FOCUS.set(true);
+    }
+    if HAD_FOCUS.get() || state == AppState::Background {
+        set_app_state(state);
+    }
+}
+
+/// What the user sees of the app. A dialog of the app in front of its window is still the app.
+fn state() -> AppState {
+    let shown = WINDOW.with_borrow(|window| window.as_ref().and_then(|window| window.surface()));
+    let toplevel = shown.and_then(|surface| surface.downcast::<gdk::Toplevel>().ok());
+    if toplevel.is_some_and(|toplevel| toplevel.state().contains(gdk::ToplevelState::MINIMIZED)) {
+        return AppState::Background;
+    }
+    let windows = gtk4::Window::list_toplevels();
+    let is_active = |window: &gtk4::Widget| window.downcast_ref::<gtk4::Window>().is_some_and(|it| it.is_active());
+    if windows.iter().any(is_active) { AppState::Active } else { AppState::Covered }
+}
+
+/// Runs `work` as soon as GTK is done with what it does now.
+fn soon(work: impl FnOnce() + 'static) {
+    glib::idle_add_local_full(glib::Priority::DEFAULT, once(work));
+}
+
+/// `work` in a source of the main loop that runs one time.
+fn once(work: impl FnOnce() + 'static) -> impl FnMut() -> glib::ControlFlow + 'static {
+    let mut work = Some(work);
+    move || {
+        work.take().into_iter().for_each(guard);
+        glib::ControlFlow::Break
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -133,6 +218,13 @@ fn not_yet(what: &str) -> ! {
 
 fn missing_here(what: &str) -> String {
     format!("{what} not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140")
+}
+
+/// Writes a line to the terminal, but not again for the hundredth row.
+fn say(line: String) {
+    if SAID.with_borrow_mut(|said| said.insert(line.clone())) {
+        eprintln!("uxide: {line}");
+    }
 }
 
 impl Platform for Linux {
@@ -235,7 +327,7 @@ impl Platform for Linux {
     /// None has code for Linux, so a call goes on with its fallback, or fails without one.
     /// Events have no way to fail, hence the line in the terminal.
     fn has_module(&self, module: &str) -> bool {
-        eprintln!("uxide: {}", missing_here(&format!("the module `{module}` is")));
+        say(missing_here(&format!("the module `{module}` is")));
         false
     }
 
@@ -268,6 +360,8 @@ impl Platform for Linux {
                 window.close();
             }
         });
+        // The user may go to another app from here.
+        window.connect_is_active_notify(|_| soon(look_at_state));
         close.grab_focus();
         window.present();
     }
@@ -283,9 +377,105 @@ fn language_code(name: &str) -> String {
 // Elements
 // ---------------------------------------------------------------------------
 
+/// Says which properties of an element do nothing yet.
+fn check(node: &Node) {
+    let mut unused: Vec<&str> = Vec::new();
+    let mut look = |name, is_set: bool| {
+        if is_set {
+            unused.push(name);
+        }
+    };
+    // A disabled container is dimmed with `opacity`, which the app did not write.
+    let mut is_dimmed = false;
+    match node {
+        Node::View(view) => {
+            is_dimmed = view.disabled.is_some();
+            look("background", view.background.is_some());
+            look("corner_radius", view.corners() != (0.0, 0.0));
+            look("border", view.border != 0.0 || view.borders != Padding::default());
+            look("border_color", view.border_color.is_some());
+            look("shadow", view.shadow != 0.0);
+            look("animate_layout", view.animate_layout.is_some());
+            look("align", view.align != Align::Stretch);
+            look("justify", view.justify != Justify::Start);
+            look("on_click", view.on_click.is_some());
+            look("on_long_press", view.on_long_press.is_some());
+            look("on_drag", view.on_drag.is_some());
+            look("on_pinch", view.on_pinch.is_some());
+            look("disabled", view.disabled.is_some());
+        }
+        Node::Text(text) => {
+            look("line_height", text.line_height.is_some());
+            look("font", text.font.is_some());
+            look("color", text.color.is_some());
+            look("max_lines", text.max_lines != 0);
+            look("max_scale", text.max_scale.is_some());
+            look("selectable", text.selectable);
+        }
+        Node::Button(_) => {}
+        // A note stands in their place.
+        _ => return,
+    }
+    // Without `..`, so that the compiler asks for a new one here.
+    let Some(Frame {
+        grow,
+        width,
+        height,
+        min_width,
+        max_width,
+        // In debug builds every element has one. Only modules use it, and they say it themselves.
+        element_ref: _,
+        opacity,
+        offset_x,
+        offset_y,
+        scale,
+        rotate,
+        flip,
+        spin,
+        pulse,
+        animate,
+        appear,
+        disappear,
+        label,
+        selected,
+        menu,
+        origin: _,
+    }) = node.frame()
+    else {
+        return;
+    };
+    look("grow", *grow != 0.0);
+    let numbers = [
+        ("width", width),
+        ("height", height),
+        ("min_width", min_width),
+        ("max_width", max_width),
+        ("offset_x", offset_x),
+        ("offset_y", offset_y),
+        ("scale", scale),
+        ("rotate", rotate),
+        ("flip", flip),
+        ("spin", spin),
+        ("pulse", pulse),
+    ];
+    numbers.into_iter().for_each(|(name, number)| look(name, number.is_some()));
+    look("opacity", opacity.is_some() && !is_dimmed);
+    look("animate", animate.is_some());
+    look("appear", appear.is_some());
+    look("disappear", disappear.is_some());
+    look("label", label.is_some());
+    look("selected", selected.is_some());
+    look("menu", menu.is_some());
+    let element = node.name();
+    for property in unused {
+        say(missing_here(&format!("`{property}` of `{element}` does nothing: it is")));
+    }
+}
+
 /// Creates the widget for one element and, recursively, its children.
 fn build_view(node: &Node) -> gtk4::Widget {
     let _inside = crate::inspect::enter(node);
+    check(node);
     match node {
         Node::View(view) => {
             let native = column(view.gap.round() as i32, view.padding.edges());

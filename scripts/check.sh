@@ -59,5 +59,5 @@ if [ "$(uname)" = Linux ] && pkg-config --exists gtk4 2>/dev/null; then
     printf '\nAll checks passed.\n'
 else
     printf '\nAll checks passed, but the backend for Linux was NOT checked: it needs Linux with\n'
-    printf '    apt install libgtk-4-dev xvfb\n'
+    printf '    apt install libgtk-4-dev xvfb dbus\n'
 fi

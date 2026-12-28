@@ -186,6 +186,9 @@ fn native(function: &'static str, arguments: &Value, events: bool, reply: impl F
             events,
             reply: Rc::new(reply),
         });
+    } else if cfg!(uxide_desktop) {
+        // Says that no key arrives.
+        let _is_there = crate::platform::platform().has_module("Keys");
     }
 }
 

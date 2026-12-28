@@ -20,7 +20,10 @@ mod app {
     use uxide::linux::gtk4;
     use uxide::prelude::*;
 
-    use gtk4::glib::{self, object::Cast};
+    use gtk4::glib::{
+        self,
+        object::{Cast, CastNone, ObjectExt},
+    };
     use gtk4::prelude::{ButtonExt, GtkWindowExt, WidgetExt};
 
     thread_local! {
@@ -32,9 +35,14 @@ mod app {
     fn Counter() -> impl IntoView {
         let count = signal(0);
         let sum = signal(0);
+        let doubled = signal(0);
+        if is_shown() {
+            effect(|| println!("linux: {:?}, {:?}", app_state(), window_size()));
+        }
         ux! {
             View {
                 padding: 24,
+                background: Color::Surface,
                 gap: 12,
                 Text { font_size: 24, "Count: {count}" }
                 Button {
@@ -58,19 +66,38 @@ mod app {
                     "Compute"
                 }
                 Text { "Computed: {sum}" }
+                Button {
+                    on_click: async move || {
+                        let main = format!("{:?}", std::thread::current().id());
+                        let (there, twice) = background_job(double, 21).await.expect("nobody stops it");
+                        assert_ne!(there, main);
+                        doubled.set(twice);
+                    },
+                    "Double"
+                }
+                Text { "Doubled: {doubled}" }
+                Text { text: move || if wide() { "Wide" } else { "Narrow" } }
                 Row { Text { "Beside" } }
             }
         }
     }
 
+    fn double(_: &Job<u32>, number: u32) -> (String, u32) {
+        (format!("{:?}", std::thread::current().id()), number * 2)
+    }
+
     #[uxide::main]
     fn start() {
+        // From `uxide.toml` in an app.
+        uxide::set_app("Counter", "dev.uxide.Counter", "1.0.0", 1, "");
         uxide::launch(Counter);
+        shortcut("Ctrl+K", "Nothing", || {});
         if !is_shown() {
             after(100, || {
                 // A test that hangs or fails must not leave the window open.
-                glib::timeout_add_seconds_local_once(20, || {
-                    fail("the test hangs: does work in the background come back to the main thread?")
+                glib::timeout_add_seconds_local_once(10, || {
+                    let texts: Vec<_> = widgets().iter().map(words).filter(|text| !text.is_empty()).collect();
+                    fail(&format!("this takes too long; the windows show {texts:?}"))
                 });
                 if let Err(panic) = std::panic::catch_unwind(check_clicks) {
                     fail(panic.downcast_ref::<String>().map_or("see above", String::as_str));
@@ -78,18 +105,38 @@ mod app {
                 // A timer of GLib, because `after` and `sleep` would wake what waits, and hide
                 // that the other thread did not.
                 glib::timeout_add_local(Duration::from_millis(20), || {
-                    if find::<gtk4::Label>("Computed: 1").is_none() {
+                    if !is_done() {
                         return glib::ControlFlow::Continue;
                     }
-                    ALL_CHECKED.set(true);
-                    // The app ends with its window, and `run` returns.
-                    gtk4::Window::list_toplevels().into_iter().for_each(|window| {
-                        window.downcast_ref::<gtk4::Window>().expect("a window").close();
+                    if std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_none() {
+                        println!("linux: no session bus, so the second start was NOT checked");
+                        return end();
+                    }
+                    let again = std::thread::spawn(start_again);
+                    glib::timeout_add_local(Duration::from_millis(20), move || {
+                        if !again.is_finished() {
+                            return glib::ControlFlow::Continue;
+                        }
+                        let windows = gtk4::Window::list_toplevels();
+                        let windows = windows.iter().filter(|window| window.is::<gtk4::ApplicationWindow>()).count();
+                        if windows != 1 {
+                            fail("a second start opened a second window");
+                        }
+                        end()
                     });
                     glib::ControlFlow::Break
                 });
             });
         }
+    }
+
+    /// The app ends with its window, and `run` returns.
+    fn end() -> glib::ControlFlow {
+        ALL_CHECKED.set(true);
+        gtk4::Window::list_toplevels().into_iter().for_each(|window| {
+            window.downcast_ref::<gtk4::Window>().expect("a window").close();
+        });
+        glib::ControlFlow::Break
     }
 
     /// Whether somebody tries the counter by hand.
@@ -133,6 +180,33 @@ mod app {
         assert_eq!(label.text(), "Count: 3", "the app goes on after a panic");
 
         click("Compute");
+        click("Double");
+
+        assert!(shows("Wide"));
+        // Later, because a window that has just opened does not take another size yet.
+        glib::timeout_add_local_once(Duration::from_millis(500), || app_window().set_default_size(500, 560));
+    }
+
+    /// What needs a few turns of the main loop.
+    fn is_done() -> bool {
+        shows("Computed: 1") && shows("Doubled: 42") && shows("Narrow")
+    }
+
+    fn app_window() -> gtk4::Window {
+        let windows = gtk4::Window::list_toplevels();
+        let app = windows.into_iter().find(|window| window.is::<gtk4::ApplicationWindow>());
+        app.and_downcast().expect("the app has a window")
+    }
+
+    /// Whoever starts the app again gets the window that is there. Needs a session bus, over
+    /// which the two find each other.
+    fn start_again() {
+        let program = std::env::current_exe().expect("the test is a program");
+        let again = std::process::Command::new(program).arg("--show").output().expect("it starts");
+        if !again.status.success() {
+            // A panic would end only this thread.
+            fail("a second start does not end well");
+        }
     }
 
     /// As GTK does it for a click, with the handlers connected to the signal.
