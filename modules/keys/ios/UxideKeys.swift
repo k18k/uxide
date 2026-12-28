@@ -85,7 +85,9 @@ final class UxideKeys: NSObject, UxideFillsMenuBar {
         self.root?.keyCommands?.forEach { self.root?.removeKeyCommand($0) }
         self.root = root
         commands.forEach(root.addKeyCommand)
-        if catcher.superview !== root.view { root.view.addSubview(catcher) }
+        // The outermost view belongs to SwiftUI, which wants no other views in it.
+        let home: UIView = root.children.first?.view ?? root.view
+        if catcher.superview !== home { home.addSubview(catcher) }
     }
 
     private var firstResponder: UIResponder? {
