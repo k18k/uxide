@@ -78,7 +78,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | Element | Properties |
 |---|---|
 | `View` (column), `Row`, `ScrollView`, `Layers` (children on top of each other, the first at the bottom) | `padding`, `padding_x`, `padding_y`, `padding_top`, `padding_bottom`, `padding_start`, `padding_end`, `gap`, `align`, `justify`, `background`, `corner_radius` (also `_top`, `_bottom`), `shadow`, `border` (also `_top`, `_bottom`, `_start`, `_end`), `border_color`, `on_click`, `on_long_press`, `on_drag: move \|drag: Drag\| …`, `on_pinch: move \|pinch: Pinch\| …` |
-| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `selectable`, `text`, `spans: ["a ".into(), Span::new("b").bold().color(Color::Danger)]` (looks only on iOS, macOS and Linux so far) |
+| `Text` | `font_size`, `bold`, `weight`, `line_height`, `font`, `color`, `align`, `max_lines`, `selectable`, `text`, `spans: ["a ".into(), Span::new("b").bold().color(Color::Danger)]` |
 | `Button` | `on_click`, `disabled`, `text` |
 | `IconButton` | `icon: icons::PLUS`, `label`, `on_click`, `disabled`, `size`, `color` |
 | `Split` | Two children with a line to drag between them, for wide windows: `size` (a `Signal<f64>`), `min`, `max`, `vertical` |

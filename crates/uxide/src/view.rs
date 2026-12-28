@@ -1568,7 +1568,7 @@ impl Text {
     }
 
     /// The text in parts, each with a look of its own. With a closure it can follow
-    /// signals. iOS, macOS and Linux show the looks so far; elsewhere it is one text.
+    /// signals.
     ///
     /// ```
     /// use uxide::prelude::*;
@@ -1580,6 +1580,8 @@ impl Text {
     /// # assert_eq!(uxide::headless::Headless::mount(Price).texts(), ["Only 12 €"]);
     /// ```
     pub fn spans<M>(mut self, spans: impl IntoProp<Vec<Span>, M>) -> Self {
+        #[cfg(any(target_os = "android", all(target_arch = "wasm32", not(target_os = "wasi"))))]
+        learn::<Text>();
         let spans = spans.into_prop();
         let joined = |spans: Vec<Span>| spans.into_iter().map(|span| span.text).collect::<String>();
         self.content = match &spans {
@@ -1825,8 +1827,7 @@ impl TextInput {
         self
     }
 
-    /// The name of a font, such as `"monospace"` for code. Only on iOS, macOS and Linux
-    /// so far.
+    /// The name of a font, such as `"monospace"` for code.
     pub fn font(mut self, family: impl Into<String>) -> Self {
         self.font = Some(family.into());
         self
