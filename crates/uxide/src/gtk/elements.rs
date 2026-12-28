@@ -598,6 +598,12 @@ pub(super) fn label(content: &str) -> gtk4::Label {
     native
 }
 
+/// Pango limits the lines of each paragraph, not of the whole text. With other signs for the ends of
+/// its lines the text is one paragraph.
+fn one_paragraph(text: String, max_lines: u32) -> String {
+    if max_lines > 0 && text.contains('\n') { text.replace("\r\n", "\n").replace('\n', "\u{2028}") } else { text }
+}
+
 fn build_text(text: &crate::Text) -> gtk4::Widget {
     let native = label("");
     let (across, lines) = match text.align {
@@ -617,7 +623,7 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
     let color = text.color.clone().unwrap_or(Prop::Static(Color::Text));
     let spans = text.spans.clone();
     let (size, weight, line_height) = (text.font_size, text.weight, text.line_height);
-    let (own_font, max_scale) = (text.font.clone(), text.max_scale);
+    let (own_font, max_scale, max_lines) = (text.font.clone(), text.max_scale, text.max_lines);
     let target = native.clone();
     effect(move || {
         let look = pango::AttrList::new();
@@ -638,7 +644,10 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
         }
         color_text(&look, rgba(color.current()), 0..u32::MAX);
         if let Some(spans) = &spans {
-            let spans = spans.current();
+            let mut spans = spans.current();
+            for span in &mut spans {
+                span.text = one_paragraph(std::mem::take(&mut span.text), max_lines);
+            }
             target.set_text(&spans.iter().map(|span| span.text.as_str()).collect::<String>());
             let mut start = 0;
             for span in &spans {
@@ -651,7 +660,7 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
     });
     if text.spans.is_none() {
         let target = native.clone();
-        text.content.bind(move |content| target.set_text(&content));
+        text.content.bind(move |content| target.set_text(&one_paragraph(content, max_lines)));
     }
     native.upcast()
 }

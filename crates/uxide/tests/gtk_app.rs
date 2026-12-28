@@ -250,6 +250,7 @@ mod app {
                 Image { source: format!("{}/dot.svg", address()), width: 40, height: 40, label: "A dot" }
                 Text { font_size: 30, bold: true, "Large" }
                 Text { "Small" }
+                Text { max_lines: 2, "one\ntwo\nthree\nfour" }
             }
         }
     }
@@ -559,6 +560,8 @@ mod app {
         show(Page::Looks, "Large").await;
         until("the colors", || color_at(90, 0) == [255, 0, 0] || color_at(60, 110) == [255, 0, 0]).await;
         assert!(area("Large").height() > area("Small").height() * 1.4);
+        let lines = area("one\u{2028}two\u{2028}three\u{2028}four").height() / area("Small").height();
+        assert!((1.8..2.2).contains(&lines), "two lines of four, not {lines}");
         click("Bigger");
         until("the last frame", || color_at(330, 160) == [0, 0, 255]).await;
         assert_ne!(color_at(60, 160), [0, 0, 255], "it has moved");
