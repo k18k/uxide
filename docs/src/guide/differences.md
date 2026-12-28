@@ -468,6 +468,86 @@ fn People() -> impl IntoView {
 # assert_eq!(app.texts(), ["Ada", "Grace"]);
 ```
 
+A key keeps a row only as long as its item stays equal. An item that is different under the same key gets a **new row**, because a component runs once and an old row would show the old item. In React Native the same key means the same row, whatever is in it.
+
+**Wrong.** It compiles, and the field loses the cursor after one letter: the letter changes the item, so the row is built again, with a new field:
+
+```rust
+# use uxide::prelude::*;
+# thread_local! { static BUILT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+#[derive(Clone, PartialEq)]
+struct User { id: u32, name: String }
+
+#[component]
+fn Users(users: Signal<Vec<User>>) -> impl IntoView {
+    ux! {
+        View {
+            for user in users.get() {
+                key: user.id,
+                UserRow { user, users }
+            }
+        }
+    }
+}
+
+#[component]
+fn UserRow(user: User, users: Signal<Vec<User>>) -> impl IntoView {
+#     BUILT.set(BUILT.get() + 1);
+    let (id, name) = (user.id, signal(user.name));
+    effect(move || {
+        let name = name.get();
+        users.update(|users| users.iter_mut().filter(|user| user.id == id).for_each(|user| user.name = name.clone()));
+    });
+    ux! { TextInput { value: name, placeholder: "Name" } }
+}
+# let users = signal(vec![User { id: 1, name: "Ada".to_string() }]);
+# let app = uxide::headless::Headless::mount(move || ux! { Users { users } });
+# let before = BUILT.get();
+# assert!(app.type_text("Name", "Adam"));
+# assert!(BUILT.get() > before, "the row is a new one");
+```
+
+**Right.** The loop goes over the ids alone, which stay equal, and the row reads its own item, once:
+
+```rust
+use uxide::prelude::*;
+
+# thread_local! { static BUILT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) }; }
+#[derive(Clone, PartialEq)]
+struct User { id: u32, name: String }
+
+#[component]
+fn Users(users: Signal<Vec<User>>) -> impl IntoView {
+    ux! {
+        View {
+            for id in users.with(|users| users.iter().map(|user| user.id).collect::<Vec<_>>()) {
+                key: id,
+                UserRow { id, users }
+            }
+        }
+    }
+}
+
+#[component]
+fn UserRow(id: u32, users: Signal<Vec<User>>) -> impl IntoView {
+#     BUILT.set(BUILT.get() + 1);
+    let own = users.with_untracked(|users| users.iter().find(|user| user.id == id).map(|user| user.name.clone()));
+    let name = signal(own.unwrap_or_default());
+    effect(move || {
+        let name = name.get();
+        users.update(|users| users.iter_mut().filter(|user| user.id == id).for_each(|user| user.name = name.clone()));
+    });
+    ux! { TextInput { value: name, placeholder: "Name" } }
+}
+# let users = signal(vec![User { id: 1, name: "Ada".to_string() }]);
+# let app = uxide::headless::Headless::mount(move || ux! { Users { users } });
+# assert!(app.type_text("Name", "Adam"));
+# assert_eq!(BUILT.get(), 1, "the row stays");
+# assert_eq!(users.with(|users| users[0].name.clone()), "Adam");
+```
+
+Rows that only show their item, or change it with a tap, can take the item itself.
+
 For a long list there is `List`, the counterpart of `FlatList`. It scrolls by itself. Its rows are used again for other items, so `row` gets a **signal** with the index, and reads it in closures:
 
 ```rust

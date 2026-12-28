@@ -28,6 +28,8 @@ There is no virtual DOM, no list of dependencies, and nothing to memoize.
 | React Router, Expo Router | `Stack`, `Tabs`, `push`, `routes` |
 | Testing Library | `Headless`, and `uxide test` for real devices |
 
+A `key` does less than in React: a row whose item has changed is a new row, also under the same key. If a row edits its item, loop over the ids: [the wrong and the right form](differences.md#lists-are-a-for-with-a-key).
+
 ## The habits that break
 
 **Computing in the body.** This runs once and never again:
