@@ -496,6 +496,92 @@ fn svg_shape(shape: &Shape) -> Element {
     created
 }
 
+/// A text with its look, still without a word.
+fn text_view(text: &crate::Text) -> HtmlElement {
+    let native = element("div", if text.selectable { "uxide-text uxide-selectable" } else { "uxide-text" });
+    if let Some(size) = text.font_size {
+        style(&native, "font-size", &text_length(size, text.max_scale));
+    }
+    if text.font_size.is_none() && text.max_scale.is_some() {
+        style(&native, "font-size", &text_length(17.0, text.max_scale));
+    }
+    style(&native, "font-weight", &text.weight.number().to_string());
+    if let Some(line_height) = text.line_height {
+        style(&native, "line-height", &text_length(line_height, text.max_scale));
+    }
+    if let Some(family) = &text.font {
+        style(&native, "font-family", &css_family(family));
+    }
+    match text.align {
+        Align::Center => style(&native, "text-align", "center"),
+        Align::End => style(&native, "text-align", "end"),
+        Align::Start | Align::Stretch => {}
+    }
+    if text.max_lines > 0 {
+        style(&native, "display", "-webkit-box");
+        style(&native, "-webkit-box-orient", "vertical");
+        style(&native, "-webkit-line-clamp", &text.max_lines.to_string());
+        style(&native, "overflow", "hidden");
+    }
+    if let Some(color) = &text.color {
+        let target = native.clone();
+        color.bind(move |color| style(&target, "color", &css_color(color)));
+    }
+    native
+}
+
+/// Tells the style sheet how long a text is.
+fn text_length_changed(native: &HtmlElement, content: &str) {
+    let length = content.chars().count() as f64;
+    style(native, "--uxide-length", &(length * length).max(1.0).to_string());
+}
+
+/// Builds a `Text` whose parts have looks of their own.
+pub(crate) fn build_spans(text: &crate::Text) -> HtmlElement {
+    let native = text_view(text);
+    if let Some(spans) = &text.spans {
+        let (target, max_scale) = (native.clone(), text.max_scale);
+        spans.bind(move |spans| {
+            target.set_text_content(None);
+            for span in &spans {
+                let _ = target.append_child(&build_span(span, max_scale));
+            }
+            text_length_changed(&target, &target.text_content().unwrap_or_default());
+        });
+    }
+    native
+}
+
+/// A part of a text with a look of its own.
+fn build_span(span: &crate::Span, max_scale: Option<f64>) -> HtmlElement {
+    let native = element("span", "");
+    native.set_text_content(Some(&span.text));
+    if let Some(color) = span.color {
+        style(&native, "color", &css_color(color));
+    }
+    if let Some(color) = span.background {
+        style(&native, "background", &css_color(color));
+    }
+    if let Some(weight) = span.weight {
+        style(&native, "font-weight", &weight.number().to_string());
+    }
+    if span.italic {
+        style(&native, "font-style", "italic");
+    }
+    let lines = [(span.underline, "underline"), (span.strike, "line-through")];
+    let lines: Vec<&str> = lines.iter().filter(|(is_on, _)| *is_on).map(|(_, name)| *name).collect();
+    if !lines.is_empty() {
+        style(&native, "text-decoration", &lines.join(" "));
+    }
+    if let Some(family) = &span.font {
+        style(&native, "font-family", &css_family(family));
+    }
+    if let Some(size) = span.font_size {
+        style(&native, "font-size", &text_length(size, max_scale));
+    }
+    native
+}
+
 /// A family for CSS. The names of browsers for a kind of font have no quotes.
 fn css_family(family: &str) -> String {
     if family == "monospace" { family.into() } else { format!("'{}', system-ui, sans-serif", family.replace('\'', "")) }
@@ -3124,6 +3210,9 @@ fn input_hints(field: &HtmlElement, input: &TextInput) {
     if let Some(size) = input.font_size {
         style(field, "font-size", &text_length(size, None));
     }
+    if let Some(family) = &input.font {
+        style(field, "font-family", &css_family(family));
+    }
     if input.weight != crate::Weight::Regular {
         style(field, "font-weight", &input.weight.number().to_string());
     }
@@ -3314,41 +3403,13 @@ fn build_element(node: &Node) -> HtmlElement {
             });
             region
         }
+        Node::Text(text) if text.spans.is_some() => late::spans(text),
         Node::Text(text) => {
-            let native = element("div", if text.selectable { "uxide-text uxide-selectable" } else { "uxide-text" });
-            if let Some(size) = text.font_size {
-                style(&native, "font-size", &text_length(size, text.max_scale));
-            }
-            if text.font_size.is_none() && text.max_scale.is_some() {
-                style(&native, "font-size", &text_length(17.0, text.max_scale));
-            }
-            style(&native, "font-weight", &text.weight.number().to_string());
-            if let Some(line_height) = text.line_height {
-                style(&native, "line-height", &text_length(line_height, text.max_scale));
-            }
-            if let Some(family) = &text.font {
-                style(&native, "font-family", &css_family(family));
-            }
-            match text.align {
-                Align::Center => style(&native, "text-align", "center"),
-                Align::End => style(&native, "text-align", "end"),
-                Align::Start | Align::Stretch => {}
-            }
-            if text.max_lines > 0 {
-                style(&native, "display", "-webkit-box");
-                style(&native, "-webkit-box-orient", "vertical");
-                style(&native, "-webkit-line-clamp", &text.max_lines.to_string());
-                style(&native, "overflow", "hidden");
-            }
-            if let Some(color) = &text.color {
-                let target = native.clone();
-                color.bind(move |color| style(&target, "color", &css_color(color)));
-            }
+            let native = text_view(text);
             let target = native.clone();
             text.content.bind(move |content| {
                 target.set_text_content(Some(&content));
-                let length = content.chars().count() as f64;
-                style(&target, "--uxide-length", &(length * length).max(1.0).to_string());
+                text_length_changed(&target, &content);
             });
             native
         }

@@ -95,7 +95,8 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [ ] `spans` of a `Text` and `font` of a `TextInput` on Android and the web, where they have one look so far, and `Sending::cancel` that closes the connection there
+- [x] `spans` of a `Text` and `font` of a `TextInput` on Android and the web too
+- [ ] `Sending::cancel` that closes the connection on Android and the web
 - [ ] Windows
 
 ### Navigation

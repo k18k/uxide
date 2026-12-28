@@ -31,9 +31,19 @@ import android.os.Looper
 import android.os.SystemClock
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextPaint
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.text.method.NumberKeyListener
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.MetricAffectingSpan
+import android.text.style.StrikethroughSpan
+import android.text.style.StyleSpan
+import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -249,6 +259,35 @@ object Bridge {
         return if (max == null) wanted else minOf(wanted, (points * max).toFloat() * metrics.density)
     }
 
+    /** A text whose parts have looks of their own. */
+    private fun parts(parts: JSONArray) = SpannableStringBuilder().apply {
+        for (part in (0 until parts.length()).map(parts::getJSONObject)) {
+            val looks = ArrayList<Any>()
+            if (!part.isNull("color")) looks += ForegroundColorSpan(part.getInt("color"))
+            if (!part.isNull("background")) looks += BackgroundColorSpan(part.getInt("background"))
+            part.optJSONObject("letters")?.let {
+                looks += LettersSpan(typeface(if (it.isNull("font")) null else it.getString("font"), it.getInt("weight")))
+            }
+            // After the letters, whose typeface it leans.
+            if (part.getBoolean("italic")) looks += StyleSpan(Typeface.ITALIC)
+            if (part.getBoolean("underline")) looks += UnderlineSpan()
+            if (part.getBoolean("strike")) looks += StrikethroughSpan()
+            if (!part.isNull("size")) {
+                val max = if (part.isNull("maxScale")) null else part.getDouble("maxScale")
+                looks += AbsoluteSizeSpan(textPixels(part.getDouble("size"), max).roundToInt())
+            }
+            val start = length
+            append(part.getString("text"))
+            for (look in looks) setSpan(look, start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** Another typeface; `TypefaceSpan` takes one only since Android 9. */
+    private class LettersSpan(private val letters: Typeface) : MetricAffectingSpan() {
+        override fun updateDrawState(paint: TextPaint) { paint.typeface = letters }
+        override fun updateMeasureState(paint: TextPaint) { paint.typeface = letters }
+    }
+
     internal fun note(view: View): Note = notes.getOrPut(view) { Note() }
 
     // --- Creating views -------------------------------------------------
@@ -367,6 +406,7 @@ object Bridge {
         when (property) {
             // Text
             "text" -> (view as TextView).let { if (it.text.toString() != text) it.text = text ?: "" }
+            "spans" -> (view as TextView).text = parts(JSONArray(text))
             "textSize" -> (view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_PX, textPixels(number, text?.toDouble()))
             "weight" -> { note.weight = number.toInt(); (view as TextView).typeface = typeface(note.family, note.weight) }
             "font" -> { note.family = text; (view as TextView).typeface = typeface(note.family, note.weight) }

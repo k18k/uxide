@@ -843,7 +843,7 @@ pub(crate) fn build_text_input(input: &crate::TextInput) -> View {
     if input.weight != crate::Weight::Regular {
         set(&native, "weight", None, f64::from(input.weight.number()));
     }
-    bind_font(&native, None);
+    bind_font(&native, input.font.clone());
     bind_text_size(&native, input.font_size, None, None);
     if input.bare {
         set(&native, "bare", None, 1.0);
@@ -1498,6 +1498,63 @@ fn build_view(node: &Node) -> View {
     view
 }
 
+/// A text with its look, still without a word.
+fn text_view(text: &crate::Text) -> View {
+    let native = create("text", None, 0.0);
+    bind_text_size(&native, text.font_size, text.line_height, text.max_scale);
+    set(&native, "weight", None, f64::from(text.weight.number()));
+    bind_font(&native, text.font.clone());
+    match text.align {
+        Align::Center => set(&native, "align", None, 1.0),
+        Align::End => set(&native, "align", None, 2.0),
+        Align::Start | Align::Stretch => {}
+    }
+    if text.selectable {
+        set(&native, "selectable", None, 1.0);
+        bind_color(&native, "markColor", &Prop::Static(Color::Accent));
+    }
+    if text.max_lines > 0 {
+        set(&native, "maxLines", None, f64::from(text.max_lines));
+    }
+    bind_color(&native, "color", &text.color.clone().unwrap_or(Prop::Static(Color::Text)));
+    native
+}
+
+/// Builds a `Text` whose parts have looks of their own.
+pub(crate) fn build_spans(text: &crate::Text) -> View {
+    let native = text_view(text);
+    if let Some(spans) = text.spans.clone() {
+        let (target, weight, font, max_scale) = (native.clone(), text.weight, text.font.clone(), text.max_scale);
+        // Again too when the theme changes, for its colors and its font.
+        effect(move || {
+            let theme = theme();
+            let family = font.as_deref().or(theme.font_family());
+            let part = |span: &crate::Span| {
+                serde_json::json!({
+                    "text": span.text,
+                    "color": span.color.map(argb),
+                    "background": span.background.map(argb),
+                    // Android has one thing for both, so a part needs all of it.
+                    "letters": (span.weight.is_some() || span.font.is_some()).then(|| {
+                        serde_json::json!({
+                            "weight": span.weight.unwrap_or(weight).number(),
+                            "font": span.font.as_deref().or(family),
+                        })
+                    }),
+                    "size": span.font_size,
+                    "maxScale": max_scale,
+                    "italic": span.italic,
+                    "underline": span.underline,
+                    "strike": span.strike,
+                })
+            };
+            let parts = serde_json::Value::from(spans.current().iter().map(part).collect::<Vec<_>>());
+            set(&target, "spans", Some(&parts.to_string()), 0.0);
+        });
+    }
+    native
+}
+
 fn build_element(node: &Node) -> View {
     match node {
         Node::View(view) => container_of!("column", view),
@@ -1536,24 +1593,9 @@ fn build_element(node: &Node) -> View {
             });
             region
         }
+        Node::Text(text) if text.spans.is_some() => late::spans(text),
         Node::Text(text) => {
-            let native = create("text", None, 0.0);
-            bind_text_size(&native, text.font_size, text.line_height, text.max_scale);
-            set(&native, "weight", None, f64::from(text.weight.number()));
-            bind_font(&native, text.font.clone());
-            match text.align {
-                Align::Center => set(&native, "align", None, 1.0),
-                Align::End => set(&native, "align", None, 2.0),
-                Align::Start | Align::Stretch => {}
-            }
-            if text.selectable {
-                set(&native, "selectable", None, 1.0);
-                bind_color(&native, "markColor", &Prop::Static(Color::Accent));
-            }
-            if text.max_lines > 0 {
-                set(&native, "maxLines", None, f64::from(text.max_lines));
-            }
-            bind_color(&native, "color", &text.color.clone().unwrap_or(Prop::Static(Color::Text)));
+            let native = text_view(text);
             let target = native.clone();
             text.content.bind(move |content| set(&target, "text", Some(&content), 0.0));
             native

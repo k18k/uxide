@@ -24,23 +24,25 @@ pub(crate) trait Late {
 }
 
 macro_rules! late {
-    ($($name:ident: $Element:ty => $Built:ty, $build:ident;)*) => {
+    ($($(#[$where:meta])? $name:ident: $Element:ty => $Built:ty, $build:ident;)*) => {
         #[derive(Clone, Copy)]
         struct Known {
-            $($name: Option<fn(&$Element) -> $Built>),*
+            $($(#[$where])? $name: Option<fn(&$Element) -> $Built>),*
         }
 
         thread_local! {
-            static KNOWN: Cell<Known> = const { Cell::new(Known { $($name: None),* }) };
+            static KNOWN: Cell<Known> = const { Cell::new(Known { $($(#[$where])? $name: None),* }) };
         }
 
         $(
+            $(#[$where])?
             impl Late for $Element {
                 fn learn() {
                     KNOWN.set(Known { $name: Some(backend::$build), ..KNOWN.get() });
                 }
             }
 
+            $(#[$where])?
             pub(crate) fn $name(element: &$Element) -> $Built {
                 KNOWN.get().$name.expect("an element is made by the code that knows how to build it")(element)
             }
@@ -55,6 +57,9 @@ late! {
     spinner: crate::Spinner => Built, build_spinner;
     icon: crate::Icon => Built, build_icon;
     canvas: crate::Canvas => Built, build_canvas;
+    // A text with `spans`. The other two backends have no function of its own for it.
+    #[cfg(any(target_os = "android", target_arch = "wasm32"))]
+    spans: crate::Text => Built, build_spans;
     image: crate::Image => Built, build_image;
     list: crate::List => Built, build_list;
     native: crate::Native => Built, build_native;
