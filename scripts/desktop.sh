@@ -18,7 +18,7 @@ export RUSTFLAGS="${RUSTFLAGS:-} --cfg uxide_desktop" CARGO_TARGET_DIR=target/de
 [ "$(gtk)" != 0 ] || fail "a build with --cfg uxide_desktop does not depend on GTK"
 
 echo "== A desktop app with a server in it does not compile"
-if output=$(cargo check -p uxide --lib --features server --locked 2>&1); then
+if output=$(cargo check -p uxide --lib --features server --locked --color never 2>&1); then
     fail "--cfg uxide_desktop and the feature server compile together"
 fi
 # For this reason and no other.
