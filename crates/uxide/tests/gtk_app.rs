@@ -547,6 +547,15 @@ mod app {
     }
 
     async fn looks() {
+        let label = |text: &str| Shape::text(text, 100, 50).font_size(20);
+        let (short, long) = (label("ill").bounds(), label("www").bounds());
+        assert!(short.width > 3.0 && short.width < long.width && long.width < 100.0, "{short:?} {long:?}");
+        assert!(short.y < 50.0 && short.y + short.height > 50.0 && short.height < 40.0, "{short:?}");
+        let (thin, wide) = (label("ill").font("monospace").bounds(), label("www").font("monospace").bounds());
+        assert_eq!(thin.width, wide.width);
+        let end = label("www").align(Align::End).bounds();
+        assert_eq!(end.x + end.width, 100.0);
+
         show(Page::Looks, "Large").await;
         until("the colors", || color_at(90, 0) == [255, 0, 0] || color_at(60, 110) == [255, 0, 0]).await;
         assert!(area("Large").height() > area("Small").height() * 1.4);
