@@ -78,7 +78,7 @@ fn card(text: &str, x: f64, size: Size) -> Vec<Shape> {
 # assert_eq!(card("4 Aug", 0.0, Size { width: 300.0, height: 200.0 }).len(), 2);
 ```
 
-For digits that all have a cell of the same width, take the widest of them: `('0'..='9').map(|digit| Shape::text(digit, 0, 0).bounds().width)`. A browser that is still loading a font measures the one it shows until then. In a test every letter is 0.55 times as wide as the font is high.
+For digits that all have a cell of the same width, take the widest of them: `('0'..='9').map(|digit| Shape::text(digit, 0, 0).bounds().width)`. A browser fetches a font when a text needs it; the canvas is drawn again when it is there. In a test every letter is 0.55 times as wide as the font is high.
 
 ## A finger on the canvas
 
