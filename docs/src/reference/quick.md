@@ -667,13 +667,14 @@ Paths are relative to `uxide.toml`.
 
 | Key | Type | Default |
 |---|---|---|
+| `architectures` | list: `"x86_64"`, `"aarch64"`, `"armv7"` | that of the computer |
 | `categories` | list of names from freedesktop.org | `["Utility"]` |
 | `summary` | text | `app.name` |
 | `description` | text | `summary` |
 | `license` | text, like `"MIT"` | none |
 | `developer` | text | none |
 | `homepage` | text: an address | none |
-| `gnome` | text: a version of the GNOME runtime | `"49"` |
+| `gnome` | text: a version of the GNOME runtime | `"50"` |
 | `flatpak_permissions` | list of options for `finish-args` | none |
 
 ### [patchable]

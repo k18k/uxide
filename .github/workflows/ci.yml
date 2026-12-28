@@ -78,6 +78,18 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: scripts/gtk-packages.sh
 
+  gtk-flatpak:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends flatpak flatpak-builder xvfb xauth dbus clang lld pkg-config curl zstd
+      # Ubuntu does not let programs make the sandbox that Flatpak runs apps in.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: scripts/gtk-flatpak.sh
+
   patches:
     runs-on: ubuntu-latest
     steps:

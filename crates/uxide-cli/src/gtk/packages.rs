@@ -365,6 +365,8 @@ pub fn rpm(app: &Path, file: &Path, about: &About, needs: &Needs, processor: Pro
         .filter(|library| !is_glibc(library))
         .map(|library| (format!("{library}{bits}"), 0, String::new()))
         .collect();
+    // GTK draws with it and ends the app where it is missing, but the package of Fedora does not say so.
+    requires.push((format!("libGLESv2.so.2{bits}"), 0, String::new()));
     let bits = if needs.is_64 { "(64bit)" } else { "" };
     requires.push((format!("libc.so.6(GLIBC_{}.{}){bits}", needs.glibc.0, needs.glibc.1), 0, String::new()));
     for (feature, since) in

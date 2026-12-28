@@ -366,6 +366,19 @@ fn soon(work: impl FnOnce() + 'static) {
 // The theme
 // ---------------------------------------------------------------------------
 
+/// Tells GTK's own widgets whether to be dark.
+fn prefer(settings: &gtk4::Settings, dark: bool) {
+    // Newer versions have this in place of the other one, and warn about that.
+    let scheme = settings.find_property("gtk-interface-color-scheme").and_then(|scheme| {
+        let all = glib::EnumClass::with_type(scheme.value_type())?;
+        all.to_value_by_nick(if dark { "dark" } else { "light" })
+    });
+    match scheme {
+        Some(scheme) => settings.set_property_from_value("gtk-interface-color-scheme", &scheme),
+        None => settings.set_gtk_application_prefer_dark_theme(dark),
+    }
+}
+
 /// Gives GTK's own widgets the colors and the font of the theme, and follows the desktop between
 /// light and dark.
 fn follow_theme() {
@@ -374,7 +387,7 @@ fn follow_theme() {
     let is_dark = settings.is_gtk_application_prefer_dark_theme() || name.ends_with("dark");
     paint::system_dark().set(is_dark);
     ask_desktop();
-    effect(move || settings.set_gtk_application_prefer_dark_theme(paint::dark()));
+    effect(move || prefer(&settings, paint::dark()));
 
     let provider = gtk4::CssProvider::new();
     if let Some(display) = gdk::Display::default() {

@@ -184,7 +184,7 @@ What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). 
 | `description` | the summary | A paragraph about it |
 | `license` | none | Like `"MIT"` or `"LicenseRef-proprietary"` |
 | `developer`, `homepage` | none | Who makes it, and an address |
-| `gnome` | `"49"` | The version of the GNOME runtime that a Flatpak uses |
+| `gnome` | `"50"` | The version of the GNOME runtime that a Flatpak uses |
 | `flatpak_permissions` | none | What a Flatpak may do besides, like `["--filesystem=xdg-music:ro"]` |
 
 ## [patchable]

@@ -344,7 +344,7 @@ fn flatpak(project: &Project) -> String {
     let manifest = serde_json::json!({
         "id": app.id,
         "runtime": "org.gnome.Platform",
-        "runtime-version": gtk.gnome.as_deref().unwrap_or("49"),
+        "runtime-version": gtk.gnome.as_deref().unwrap_or("50"),
         "sdk": "org.gnome.Sdk",
         "command": app.id,
         "finish-args": arguments,
