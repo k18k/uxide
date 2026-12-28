@@ -40,7 +40,7 @@ cargo test -p uxide --test linux --test linux_app --locked --no-run
 home=$(mktemp -d)
 trap 'rm -rf "$home"' EXIT
 window() {
-    XDG_DATA_HOME="$home/$1/data" XDG_CACHE_HOME="$home/$1/cache" \
+    XDG_DATA_HOME="$home/$1/data" XDG_CACHE_HOME="$home/$1/cache" XDG_CONFIG_HOME="$home/$1/config" \
         "${run[@]}" cargo test -p uxide --test "$1" --locked >"$home/$1.txt" 2>&1
 }
 window linux & counter=$!

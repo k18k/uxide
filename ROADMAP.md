@@ -84,7 +84,7 @@ Apps for Linux with GTK 4, then Windows and macOS: see [the plan](https://github
 
 - [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
-- [~] Linux: modules. Controls, menus, keys, files, folders, photos, camera, codes, exports, transfers, sockets, streams, databases, secrets, dates, formats, notifications and `keep_screen_on` are tried. Films, sounds, media keys, location, signing in and `WebView` are written and not tried. Recording is missing, and the [guide](docs/src/guide/desktop.md#what-is-not-there) has the rest.
+- [~] Linux: modules, tested with a made-up camera, microphone, browser and place. Calls, `Lottie`, contacts, messages from a server, patches, encrypted databases and `uxide test` are [missing](docs/src/guide/desktop.md#what-is-not-there).
 - [x] Components for some targets, checked by the compiler, with `else` for the others
 - [ ] Linux: `Separators::Inset`, which looks like the usual lines so far
 - [ ] `Folders`, `window_title` and `before_close` on iOS, Android and the web

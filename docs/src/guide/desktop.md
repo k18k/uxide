@@ -144,20 +144,22 @@ A function that returns `Events<T>` calls its `Reply<T>` for every value, and re
 
 These use libraries that most desktops have. The app looks for them when it needs them, and says which one is missing:
 
-| | Needs | Tried |
-|---|---|---|
-| `take_photo` | GStreamer | with a made-up camera |
-| `Scanner` | GStreamer and ZBar (`libzbar0`), which reads no `datamatrix`, `pdf417` and `aztec` | with a made-up camera |
-| `player`, `Video`, `play_sound` | GStreamer and its plugins for the format | not yet |
-| `keep_playing` | the media keys of the desktop (MPRIS) | not yet |
-| `Location` | GeoClue | not yet |
-| `sign_in` | the browser of the user. `redirect` is a link of the app or `http://127.0.0.1/…` | not yet |
-| `WebView` | WebKitGTK 6.0 | not yet |
+| | Needs |
+|---|---|
+| `take_photo` | GStreamer. Without a camera the user chooses a photo |
+| `Scanner` | GStreamer and ZBar (`libzbar0`), which reads no `datamatrix`, `pdf417` and `aztec` |
+| `record_audio` | GStreamer. It makes a WebM file with Opus |
+| `player`, `Video`, `play_sound` | GStreamer and its plugins for the format: `gstreamer1.0-plugins-good`, and `gstreamer1.0-libav` for H.264 and AAC |
+| `keep_playing` | nothing more. The desktop shows the title, and media keys work (MPRIS) |
+| `Location` | GeoClue |
+| `sign_in` | the browser of the user. `redirect` is a link of the app, such as `notes://signed-in`, or `http://127.0.0.1/signed-in`: then the app listens there itself |
+| `WebView` | WebKitGTK 6.0 (`libwebkitgtk-6.0-4`) |
 
-`UXIDE_CAMERA="v4l2src device=/dev/video2"` chooses another camera.
+Another camera or microphone is chosen with a description for GStreamer: `UXIDE_CAMERA="v4l2src device=/dev/video2"`, `UXIDE_MICROPHONE="pulsesrc device=…"`.
+
+These are tested with a made-up camera, microphone, browser and place, and not with real devices.
 
 ## What is not there
 
 - The compiler refuses `CallPicture`, `Lottie`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
-- `record_audio` fails with a reason.
 - Patches, encrypted databases and `uxide test` do not work for desktop apps yet, and `on_crash_report` hears only of panics.

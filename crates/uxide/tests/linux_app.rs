@@ -43,6 +43,7 @@ mod app {
         Own,
         Tools,
         Notes,
+        Pictures,
     }
 
     #[component]
@@ -63,6 +64,7 @@ mod app {
                     Page::Own => Own {},
                     Page::Tools => Tools {},
                     Page::Notes => Notes {},
+                    Page::Pictures => Pictures {},
                 }
             }
         }
@@ -285,6 +287,51 @@ mod app {
         ux! { View { { level } Button { on_click: move || full.set(0.75), "Fill" } } }
     }
 
+    #[component]
+    fn Pictures() -> impl IntoView {
+        let page = uxide::web_view::web_page();
+        let film = player(asset("nothing.webm"));
+        provide(film);
+        let said = move |text: String| {
+            note(&text);
+            match text.as_str() {
+                "ready" => page.post("zażółć \"'"),
+                _ => page.run("document.getElementById('a').click()"),
+            }
+        };
+        ux! {
+            View {
+                grow: 1,
+                Text { "Pictures" }
+                Video { player: film, controls: true, height: 120 }
+                WebView {
+                    page: page,
+                    grow: 1,
+                    html: r#"<script>
+                        addEventListener("uxide", (event) => uxide.post("heard " + event.detail));
+                        onload = () => uxide.post("ready");
+                    </script><a id=a href="https://example.com/done?id=7">Go</a>"#,
+                    on_message: said,
+                    on_error: |reason: String| note(format!("no page: {reason}")),
+                    on_load: || note("loaded"),
+                    on_navigate: |url: &str| {
+                        note(url);
+                        false
+                    },
+                }
+                Lottie { source: "a.json" } else { Text { "Something else" } }
+            }
+        }
+    }
+
+    thread_local! {
+        static FILM: Cell<Option<uxide::media::Player>> = const { Cell::new(None) };
+    }
+
+    fn provide(film: uxide::media::Player) {
+        FILM.set(Some(film));
+    }
+
     /// Long enough to scroll in its field.
     fn long_note() -> String {
         (0..200).map(|line| format!("Line {line}\n")).collect()
@@ -330,6 +377,7 @@ mod app {
                 View {
                     Text { spans: ["zażółć ".into(), Span::new("bold").bold().color(Color::Danger), " end".into()] }
                     IconButton { icon: icons::PLUS, label: "Add", on_click: || note("added") }
+                    IconButton { icon: icons::PLUS, label: "Off", disabled: true, on_click: || note("off") }
                     Button {
                         menu:
                             [MenuItem::new("Rename", || note("renamed")), MenuItem::new("Gone", || {}).disabled(true)],
@@ -353,6 +401,10 @@ mod app {
         tools().await;
         notes().await;
         devices().await;
+        pictures().await;
+        signing_in().await;
+        places().await;
+        inspector().await;
         network().await;
         sockets_and_streams().await;
         files().await;
@@ -519,6 +571,17 @@ mod app {
         assert_eq!(noted(), ["stopped"]);
     }
 
+    /// A click on a container, as GTK reports it.
+    fn press(name: &str) {
+        let target = widgets().into_iter().find(|widget| widget.tooltip_text().as_deref() == Some(name));
+        let controllers = target.expect("it is there").observe_controllers();
+        for click in
+            controllers.iter::<glib::Object>().flatten().filter_map(|own| own.downcast::<gtk4::GestureClick>().ok())
+        {
+            click.emit_by_name::<()>("released", &[&1i32, &5.0f64, &5.0f64]);
+        }
+    }
+
     async fn tools() {
         show(Page::Tools, "First area").await;
         until("the areas", || area("zażółć bold end").width() > 0.0).await;
@@ -529,6 +592,10 @@ mod app {
         assert!(looks.contains("11 15 weight bold"), "{looks}");
         let add = widgets().into_iter().find(|widget| widget.tooltip_text().as_deref() == Some("Add"));
         assert!(add.is_some(), "a button without words says at the pointer what it does");
+        press("Off");
+        assert!(noted().is_empty(), "what is disabled does nothing");
+        press("Add");
+        assert_eq!(noted(), ["added"]);
         click("More");
         until("the menu", || is_visible("Rename")).await;
         click("Rename");
@@ -572,7 +639,7 @@ mod app {
         folders.iter().any(|folder| std::path::Path::new(folder).join(name).exists())
     }
 
-    /// The camera of this test is made up by GStreamer.
+    /// The camera and the microphone of this test are made up by GStreamer.
     async fn devices() {
         show(Page::Start, "Start").await;
         // SAFETY: nothing else reads or changes the environment at this moment.
@@ -611,6 +678,14 @@ mod app {
         } else {
             println!("linux: no ZBar, so codes were not checked");
         }
+
+        pretend("UXIDE_MICROPHONE", "audiotestsrc is-live=true");
+        let recording = record_audio().await.expect("it records");
+        assert!(record_audio().await.is_err(), "one at a time");
+        sleep(1200).await;
+        let memo = recording.stop().await.expect("a file");
+        assert!(memo.size > 1000, "{} bytes", memo.size);
+        hear(memo.url).await;
     }
 
     /// Bars like those on goods.
@@ -630,6 +705,291 @@ mod app {
         let (width, height) = (width as i32, height as i32);
         let picture = gtk4::gdk_pixbuf::Pixbuf::from_bytes(&bytes, rgb, false, 8, width, height, width * 3);
         picture.savev(file, "png", &[]).expect("it is written");
+    }
+
+    /// Plays what was recorded, also with the keys of a keyboard.
+    async fn hear(url: String) {
+        let (song, scope) = uxide::Scope::run(|| player(url));
+        until("the length", || song.duration().is_some()).await;
+        assert!(song.duration().is_some_and(|length| (0.7..4.0).contains(&length)), "{:?}", song.duration());
+        assert_eq!(song.state(), uxide::media::PlayerState::Paused);
+        song.set_volume(0.0);
+        song.play();
+        until("that it plays", || song.is_playing() && song.position() > 0.2).await;
+        until("the end", || song.state() == uxide::media::PlayerState::Ended).await;
+
+        song.set_repeat(true);
+        song.set_speed(0.5);
+        song.keep_playing("Tone", "Test");
+        song.on_next(|| note("next"));
+        song.play();
+        until("the start again", || song.is_playing() && song.position() < 0.6).await;
+        let bus = gtk4::gio::bus_get_future(gtk4::gio::BusType::Session).await.expect("a bus");
+        // GIO asks for the name in its own time.
+        sleep(300).await;
+        let ask = async |interface: &str, method: &str, values: Option<glib::Variant>| {
+            let name = format!("org.mpris.MediaPlayer2.{}", uxide::app_info().id.replace('.', "_"));
+            let (path, flags) = ("/org/mpris/MediaPlayer2", gtk4::gio::DBusCallFlags::NONE);
+            let called = bus.call_future(Some(&name), path, interface, method, values.as_ref(), None, flags, 3000);
+            called.await.expect("the player answers")
+        };
+        const PLAYER: &str = "org.mpris.MediaPlayer2.Player";
+        let read = async |name: &str| {
+            let values = Some((PLAYER, name).to_variant());
+            ask("org.freedesktop.DBus.Properties", "Get", values).await.child_value(0).as_variant().expect("a value")
+        };
+        assert_eq!(read("PlaybackStatus").await.str(), Some("Playing"));
+        assert_eq!(read("CanGoNext").await.get(), Some(true));
+        assert_eq!(read("CanGoPrevious").await.get(), Some(false));
+        assert!(read("Metadata").await.to_string().contains("Tone"));
+        ask(PLAYER, "Next", None).await;
+        assert_eq!(noted(), ["next"]);
+        ask(PLAYER, "PlayPause", None).await;
+        until("the pause", || !song.is_playing()).await;
+        drop(scope);
+    }
+
+    async fn pictures() {
+        show(Page::Pictures, "Pictures").await;
+        assert!(texts().contains(&"Something else".to_string()), "{:?}", texts());
+        let film = FILM.get().expect("a player");
+        until("that there is no such film", || matches!(film.state(), uxide::media::PlayerState::Failed(_))).await;
+        film.load(format!("file://{}/crates/uxide/tests/green.webm", env!("CARGO_MANIFEST_DIR")));
+        film.set_repeat(true);
+        film.play();
+        until("the film", || film.position() > 0.1).await;
+        let middle = window().width() / 2;
+        until("a green film", || {
+            let color = color_at(middle, 50);
+            color[1] > 100 && color[0] < 60 && color[2] < 60
+        })
+        .await;
+        film.full_screen();
+        let count = || gtk4::Window::list_toplevels().iter().filter(|window| window.is_visible()).count();
+        assert_eq!(count(), 2, "the film has a window of its own");
+        for window in gtk4::Window::list_toplevels() {
+            let window = window.downcast::<gtk4::Window>().expect("a window");
+            if window.has_css_class("uxide-film") {
+                gtk4::prelude::GtkWindowExt::close(&window);
+            }
+        }
+        until("the small film", || count() == 1).await;
+
+        if has_library("libwebkitgtk-6.0.so.4") {
+            let all = RefCell::new(Vec::new());
+            until("the page", || {
+                let mut heard = all.borrow_mut();
+                heard.extend(noted());
+                let all = ["heard zażółć \"'", "loaded", "https://example.com/done?id=7"];
+                all.iter().all(|text| heard.iter().any(|own| own == text))
+            })
+            .await;
+            let heard = all.take();
+            assert!(!heard.iter().any(|text| text.starts_with("no page")), "{heard:?}");
+        } else {
+            println!("linux: no WebKitGTK, so pages were not checked");
+        }
+    }
+
+    /// Signs in with a browser that only writes down which address it gets.
+    async fn signs_in_with(redirect: &'static str, bring: impl AsyncFnOnce(String)) {
+        let seen = data_dir().expect("a folder").join("address.txt");
+        let _ = std::fs::remove_file(&seen);
+        let answer = Rc::new(RefCell::new(None));
+        let kept = answer.clone();
+        spawn(async move {
+            let provider = OAuth::new("http://127.0.0.1:9/authorize", "me").redirect(redirect);
+            drop(kept.replace(Some(sign_in(provider).await)));
+        });
+        let address = || std::fs::read_to_string(&seen).unwrap_or_default();
+        until("the browser", || address().ends_with('\n')).await;
+        let address = address();
+        let value = |name: &str| {
+            let (_, rest) = address.split_once(&format!("&{name}=")).expect("it is in the address");
+            rest.split('&').next().unwrap_or_default().trim().to_string()
+        };
+        assert_eq!((value("code_challenge_method").as_str(), value("code_challenge").len()), ("S256", 43));
+        bring(format!("{redirect}?code=abc&state={}", value("state"))).await;
+        until("the answer", || answer.borrow().is_some()).await;
+        let code = answer.take().expect("it is there").expect("the user is signed in");
+        assert_eq!((code.code.as_str(), code.redirect.as_str()), ("abc", redirect));
+        assert_eq!(code.verifier.len(), 43);
+    }
+
+    /// Makes a program the browser, in folders that belong to this test alone.
+    fn become_browser() -> bool {
+        if std::env::var_os("XDG_CONFIG_HOME").is_none() {
+            println!("linux: XDG_CONFIG_HOME is not set, so the browser stays as it is");
+            return false;
+        }
+        use gtk4::gio::prelude::AppInfoExt;
+        let program = data_dir().expect("a folder").join("browser.sh");
+        let seen = data_dir().expect("a folder").join("address.txt");
+        std::fs::write(&program, format!("echo \"$1\" > '{}'\n", seen.display())).expect("it is written");
+        let line = format!("sh {} %u", program.display());
+        let flags = gtk4::gio::AppInfoCreateFlags::SUPPORTS_URIS;
+        let browser = gtk4::gio::AppInfo::create_from_commandline(line, Some("Browser"), flags).expect("a program");
+        browser.set_as_default_for_type("x-scheme-handler/http").expect("it is the browser");
+        true
+    }
+
+    /// Where this computer is, says a service that the test makes up.
+    async fn places() {
+        const SERVICE: &str = r#"<node>
+            <interface name="org.freedesktop.GeoClue2.Manager">
+              <method name="CreateClient"><arg direction="out" type="o"/></method>
+              <method name="DeleteClient"><arg direction="in" type="o"/></method>
+            </interface>
+            <interface name="org.freedesktop.GeoClue2.Client">
+              <method name="Start"/>
+              <property name="DesktopId" type="s" access="readwrite"/>
+              <property name="RequestedAccuracyLevel" type="u" access="readwrite"/>
+            </interface>
+            <interface name="org.freedesktop.GeoClue2.Location">
+              <property name="Latitude" type="d" access="read"/><property name="Longitude" type="d" access="read"/>
+              <property name="Accuracy" type="d" access="read"/><property name="Altitude" type="d" access="read"/>
+              <property name="Speed" type="d" access="read"/><property name="Heading" type="d" access="read"/>
+              <property name="Timestamp" type="(tt)" access="read"/>
+            </interface></node>"#;
+        const CLIENT: &str = "/org/freedesktop/GeoClue2/Client/1";
+        const PLACE: &str = "/org/freedesktop/GeoClue2/Client/1/Location/0";
+        use gtk4::gio;
+        use uxide::location::{Accuracy, Location};
+        let own_bus = std::env::var("DBUS_SESSION_BUS_ADDRESS").unwrap_or_default();
+        if own_bus.is_empty() {
+            return println!("linux: no bus, so places were not checked");
+        }
+        // SAFETY: nothing else reads or changes the environment at this moment.
+        unsafe { std::env::set_var("DBUS_SYSTEM_BUS_ADDRESS", own_bus) };
+        let error = Location::current(Accuracy::City).await.expect_err("nobody knows it yet");
+        assert!(error.contains("no GeoClue"), "{error}");
+
+        // Of its own, because a program does not hear its own calls on the same one.
+        let bus = gio::bus_get_future(gio::BusType::Session).await.expect("a bus");
+        let node = gio::DBusNodeInfo::for_xml(SERVICE).expect("it is right");
+        let interface =
+            |name: &str| node.lookup_interface(&format!("org.freedesktop.GeoClue2.{name}")).expect("it is there");
+        let (manager, client, place) = (interface("Manager"), interface("Client"), interface("Location"));
+        let manager = bus.register_object("/org/freedesktop/GeoClue2/Manager", &manager);
+        manager
+            .method_call(|_, _, _, _, method, _, call| {
+                note(method);
+                let client = glib::variant::ObjectPath::try_from(CLIENT).expect("a path");
+                call.return_value((method == "CreateClient").then(|| (client,).to_variant()).as_ref());
+            })
+            .build()
+            .expect("it is there");
+        let client = bus.register_object(CLIENT, &client);
+        client
+            .method_call(|bus, _, _, interface, _, _, call| {
+                call.return_value(None);
+                let path = |path: &str| glib::variant::ObjectPath::try_from(path).expect("a path");
+                let news = (path("/"), path(PLACE)).to_variant();
+                let sent = bus.emit_signal(None, CLIENT, interface.expect("a name"), "LocationUpdated", Some(&news));
+                sent.expect("it is sent");
+            })
+            .property(|_, _, _, _, _| "".to_variant())
+            .set_property(|_, _, _, _, name, value| {
+                note(format!("{name} {value}"));
+                true
+            })
+            .build()
+            .expect("it is there");
+        let place = bus.register_object(PLACE, &place);
+        place
+            .property(|_, _, _, _, name| match name {
+                "Latitude" => 54.35.to_variant(),
+                "Longitude" => 18.65.to_variant(),
+                "Accuracy" => 80.0.to_variant(),
+                "Timestamp" => (1_700_000_000u64, 500_000u64).to_variant(),
+                // What it does not know.
+                _ => (-1.797_693_134_862_315_7e308).to_variant(),
+            })
+            .build()
+            .expect("it is there");
+        gio::bus_own_name_on_connection(
+            &bus,
+            "org.freedesktop.GeoClue2",
+            gio::BusNameOwnerFlags::NONE,
+            |_, _| note("there"),
+            |_, _| {},
+        );
+        until("the service", || noted() == ["there"]).await;
+        let place = Location::current(Accuracy::Block).await.expect("a place");
+        assert_eq!((place.latitude, place.longitude, place.accuracy), (54.35, 18.65, 80.0));
+        assert_eq!((place.altitude, place.speed, place.heading), (None, None, None));
+        assert_eq!(place.timestamp, 1_700_000_000_500.0);
+        let asked = RefCell::new(Vec::new());
+        until("that nothing goes on", || {
+            asked.borrow_mut().extend(noted());
+            asked.borrow().iter().any(|call| call == "DeleteClient")
+        })
+        .await;
+        assert!(asked.borrow().contains(&"RequestedAccuracyLevel uint32 6".to_string()), "{asked:?}");
+
+        let ((), scope) = uxide::Scope::run(|| {
+            Location::follow(Accuracy::Exact).each(|place| note(format!("at {}", place.latitude)));
+        });
+        until("a place on the way", || noted().contains(&"at 54.35".to_string())).await;
+        drop(scope);
+        until("the end of the way", || noted().contains(&"DeleteClient".to_string())).await;
+    }
+
+    /// Points at an element with the mouse.
+    async fn inspector() {
+        show(Page::Start, "Start").await;
+        uxide::inspect::open_inspector();
+        until("the inspector", || is_visible("Point at an element")).await;
+        click("Point at an element");
+        let glass = || widgets().into_iter().find(|widget| widget.has_css_class("uxide-glass"));
+        until("the glass", || glass().is_some()).await;
+        let start = area("Start");
+        let (x, y) = (f64::from(start.x()) + 3.0, f64::from(start.y()) + 3.0);
+        for click in glass().expect("it is there").observe_controllers().iter::<glib::Object>().flatten() {
+            if let Ok(click) = click.downcast::<gtk4::GestureClick>() {
+                click.emit_by_name::<()>("pressed", &[&1i32, &x, &y]);
+            }
+        }
+        until("what is there", || texts().iter().any(|text| text.starts_with("Text \"Start\""))).await;
+        dismiss();
+        until("the app", || !is_visible("Point at an element")).await;
+    }
+
+    /// The browser of this test is a program that asks for the address it gets.
+    async fn signing_in() {
+        show(Page::Start, "Start").await;
+        let ask = |redirect: &str| {
+            sign_in(OAuth::new("http://127.0.0.1:9/authorize", "me").redirect(redirect).scopes(["openid"]))
+        };
+        if become_browser() {
+            let bring = async |link: String| assert!(Request::get(link).await.is_ok());
+            signs_in_with("http://127.0.0.1:47114/signed-in", bring).await;
+            // A link of the app, which the system hands to the program that runs.
+            let bring = async |link: String| {
+                let app = gtk4::gio::Application::default().expect("the app");
+                gtk4::gio::prelude::ApplicationExt::open(&app, &[gtk4::gio::File::for_uri(&link)], "");
+            };
+            signs_in_with("notes://signed-in", bring).await;
+        }
+        // Nobody can open the page here, but the server of the app is there and takes the answer.
+        let answer = Rc::new(RefCell::new(None));
+        let kept = answer.clone();
+        let asked = ask("http://127.0.0.1:47113/signed-in");
+        spawn(async move { drop(kept.replace(Some(asked.await))) });
+        sleep(100).await;
+        let page = Request::get("http://127.0.0.1:47113/signed-in?code=abc&state=wrong").await;
+        assert!(page.is_ok_and(|page| page.text().contains('✓')));
+        until("the answer", || answer.borrow().is_some()).await;
+        let answer = answer.take().expect("it is there").expect_err("the state is not the right one");
+        assert_eq!(answer.to_string(), "The answer does not belong to this sign-in");
+        assert!(ask("").await.is_err(), "it needs an address");
+        for window in gtk4::Window::list_toplevels() {
+            // The message that the browser did not open.
+            let window = window.downcast::<gtk4::Window>().expect("a window");
+            if gtk4::prelude::GtkWindowExt::is_modal(&window) {
+                gtk4::prelude::GtkWindowExt::close(&window);
+            }
+        }
     }
 
     async fn network() {

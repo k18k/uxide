@@ -12,7 +12,7 @@ use gtk4::{gdk, gio, glib};
 use serde_json::{Value, json};
 
 use super::Player;
-use crate::linux::gstreamer::{FRAMES, Pipeline, part};
+use crate::linux::gstreamer::{FRAMES, Pipeline, named, part};
 use crate::module::{Cancel, Reply};
 use crate::platform::guard;
 use crate::reactive::{effect, untrack};
@@ -20,6 +20,8 @@ use crate::reactive::{effect, untrack};
 pub(super) mod remote;
 
 struct Film {
+    /// Another one for every film, also of the same player.
+    number: u64,
     pipeline: Pipeline,
     frames: Option<glib::Object>,
     /// Whether it is to play as soon as it can.
@@ -58,7 +60,8 @@ fn prepare(url: &str) -> Result<(Pipeline, Option<glib::Object>), String> {
         player.set_property("audio-filter", &filter);
     }
     player.set_property("uri", address(url));
-    let frames = pipeline.named("frames");
+    // The player has it among its parts only when it plays.
+    let frames = named(&picture, "frames");
     Ok((pipeline, frames))
 }
 
@@ -72,7 +75,12 @@ pub(super) fn open(id: u64, url: String, reply: Reply<Value>) -> Cancel {
         }
     };
     pipeline.pause();
+    thread_local! {
+        static LAST: Cell<u64> = const { Cell::new(0) };
+    }
+    LAST.set(LAST.get() + 1);
     let film = Rc::new(Film {
+        number: LAST.get(),
         pipeline,
         frames,
         plays: Cell::new(false),
@@ -231,11 +239,11 @@ fn screen(id: u64, cover: bool) -> gtk4::Overlay {
     // What lies above takes no part in the size: that is up to the app and not to the film.
     place.set_child(Some(&gtk4::Box::builder().hexpand(true).vexpand(true).build()));
     place.add_overlay(&picture);
-    let shown = Cell::new(std::ptr::null());
+    let shown = Cell::new(0);
     picture.add_tick_callback(move |picture, _| {
         if let Some(film) = film(id) {
             // Another source is another film.
-            if shown.replace(Rc::as_ptr(&film)) != Rc::as_ptr(&film) {
+            if shown.replace(film.number) != film.number {
                 film.screens.borrow_mut().push(picture.downgrade());
             }
             film.paint();

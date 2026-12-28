@@ -101,7 +101,7 @@ async fn watch(accuracy: Accuracy, found: Rc<dyn Fn(Result<Place, String>)>) -> 
     for (name, value) in
         [("DesktopId", crate::app_info().id.to_variant()), ("RequestedAccuracyLevel", level.to_variant())]
     {
-        let values = (CLIENT, name, glib::Variant::from_variant(&value)).to_variant();
+        let values = (CLIENT, name, value).to_variant();
         call(&link, client.as_str(), "org.freedesktop.DBus.Properties", "Set", Some(&values)).await?;
     }
     let flags = gio::DBusSignalFlags::NONE;

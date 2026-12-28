@@ -2,6 +2,7 @@
 //! the app asks for the next picture and for what has happened, and is never called from a thread
 //! of GStreamer.
 
+use std::cell::RefCell;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::ptr::null_mut;
 
@@ -20,6 +21,8 @@ library!(Gst, "libgstreamer-1.0.so.0", {
     fn gst_element_set_state(Object, c_int) -> c_int;
     fn gst_element_get_state(Object, *mut c_int, *mut c_int, u64) -> c_int;
     fn gst_element_get_bus(Object) -> Object;
+    fn gst_element_send_event(Object, *mut c_void) -> c_int;
+    fn gst_event_new_eos() -> *mut c_void;
     fn gst_element_query_position(Object, c_int, *mut i64) -> c_int;
     fn gst_element_query_duration(Object, c_int, *mut i64) -> c_int;
     fn gst_element_seek(Object, f64, c_int, c_uint, c_int, i64, c_int, i64) -> c_int;
@@ -70,11 +73,35 @@ impl Picture {
     }
 }
 
-/// Something that plays. It stops when it is dropped.
+/// The beginning of a `GstMessage`, whose fields are public and stay as they are in 1.x.
+#[repr(C)]
+struct Message {
+    kind_of_object: usize,
+    count: c_int,
+    lock: c_int,
+    flags: c_uint,
+    copy: *const c_void,
+    dispose: *const c_void,
+    free: *const c_void,
+    number: c_uint,
+    data: *const c_void,
+    kind: c_uint,
+}
+
+/// What has happened and nobody has asked for yet.
+#[derive(Default)]
+struct News {
+    error: Option<String>,
+    has_ended: bool,
+    buffered: Option<i32>,
+}
+
+/// Something that plays or records. It stops when it is dropped.
 pub(crate) struct Pipeline {
     gst: &'static Gst,
     element: glib::Object,
     bus: glib::Object,
+    news: RefCell<News>,
 }
 
 impl Drop for Pipeline {
@@ -117,6 +144,13 @@ pub(crate) fn part(description: &str) -> Result<glib::Object, String> {
     make(|error| unsafe { (gst.gst_parse_bin_from_description)(text.as_ptr(), 1, error) })
 }
 
+/// What is called like this in a part that has others in it.
+pub(crate) fn named(inside: &glib::Object, name: &str) -> Option<glib::Object> {
+    let (gst, name) = (Gst::get().ok()?, CString::new(name).ok()?);
+    // SAFETY: the element is a bin, and the answer is null or a reference for the caller.
+    unsafe { glib::translate::from_glib_full((gst.gst_bin_get_by_name)(inside.as_ptr(), name.as_ptr())) }
+}
+
 impl Pipeline {
     /// Makes one from a description like that of `gst-launch-1.0`.
     pub(crate) fn new(description: &str) -> Result<Pipeline, String> {
@@ -126,7 +160,7 @@ impl Pipeline {
         let element = make(|error| unsafe { (gst.gst_parse_launch)(text.as_ptr(), error) })?;
         // SAFETY: `parse_launch` gives a pipeline, which has a bus, and this owns the reference to it.
         let bus = unsafe { glib::translate::from_glib_full((gst.gst_element_get_bus)(element.as_ptr())) };
-        Ok(Pipeline { gst, element, bus })
+        Ok(Pipeline { gst, element, bus, news: RefCell::default() })
     }
 
     pub(crate) fn element(&self) -> &glib::Object {
@@ -135,9 +169,7 @@ impl Pipeline {
 
     /// The part with this name.
     pub(crate) fn named(&self, name: &str) -> Option<glib::Object> {
-        let name = CString::new(name).ok()?;
-        // SAFETY: the element is a bin, and the answer is null or a reference for the caller.
-        unsafe { glib::translate::from_glib_full((self.gst.gst_bin_get_by_name)(self.element.as_ptr(), name.as_ptr())) }
+        named(&self.element, name)
     }
 
     fn set_state(&self, state: c_int) {
@@ -162,47 +194,57 @@ impl Pipeline {
         answer != LATER && answer != FAILED
     }
 
-    /// Takes the next message of a kind.
-    fn message<T>(&self, kind: c_uint, read: impl FnOnce(*mut c_void) -> T) -> Option<T> {
-        // SAFETY: the bus is alive, and the message is ours until it is given back below.
-        let message = unsafe { (self.gst.gst_bus_pop_filtered)(self.bus.as_ptr(), kind) };
-        if message.is_null() {
-            return None;
+    /// Lets a recording come to its end, so that its file is whole. [`Pipeline::has_ended`] says when.
+    pub(crate) fn finish(&self) {
+        // SAFETY: the pipeline takes the new event.
+        unsafe { (self.gst.gst_element_send_event)(self.element.as_ptr(), (self.gst.gst_event_new_eos)()) };
+    }
+
+    /// Reads all messages at once: to ask for one kind would throw the others away.
+    fn news(&self) -> std::cell::RefMut<'_, News> {
+        let mut news = self.news.borrow_mut();
+        loop {
+            const KINDS: c_uint = MESSAGE_EOS | MESSAGE_ERROR | MESSAGE_BUFFERING;
+            // SAFETY: the bus is alive, and the message is ours until it is given back below.
+            let message = unsafe { (self.gst.gst_bus_pop_filtered)(self.bus.as_ptr(), KINDS) };
+            if message.is_null() {
+                return news;
+            }
+            // SAFETY: a message begins like this, and each kind is read with the function for it. The
+            // error is ours, and nothing else is kept.
+            unsafe {
+                match (*message.cast::<Message>()).kind {
+                    MESSAGE_ERROR => {
+                        let mut error = null_mut();
+                        (self.gst.gst_message_parse_error)(message, &mut error, null_mut());
+                        let error: glib::Error = glib::translate::from_glib_full(error);
+                        // The first one is the reason for the others.
+                        news.error.get_or_insert_with(|| error.message().to_string());
+                    }
+                    MESSAGE_BUFFERING => {
+                        let mut percent = 100;
+                        (self.gst.gst_message_parse_buffering)(message, &mut percent);
+                        news.buffered = Some(percent);
+                    }
+                    _ => news.has_ended = true,
+                }
+                (self.gst.gst_mini_object_unref)(message);
+            }
         }
-        let answer = read(message);
-        // SAFETY: `read` has kept nothing of it.
-        unsafe { (self.gst.gst_mini_object_unref)(message) };
-        Some(answer)
     }
 
     /// What has gone wrong since the last time.
     pub(crate) fn error(&self) -> Option<String> {
-        self.message(MESSAGE_ERROR, |message| {
-            let mut error = null_mut();
-            // SAFETY: it is a message of this kind, and the error is ours.
-            let error: glib::Error = unsafe {
-                (self.gst.gst_message_parse_error)(message, &mut error, null_mut());
-                glib::translate::from_glib_full(error)
-            };
-            error.message().to_string()
-        })
+        self.news().error.take()
     }
 
     pub(crate) fn has_ended(&self) -> bool {
-        self.message(MESSAGE_EOS, |_| ()).is_some()
+        std::mem::take(&mut self.news().has_ended)
     }
 
     /// How much of what comes next has arrived from the network, from 0 to 100, if that is new.
     pub(crate) fn buffered(&self) -> Option<i32> {
-        let next = || {
-            self.message(MESSAGE_BUFFERING, |message| {
-                let mut percent = 100;
-                // SAFETY: it is a message of this kind.
-                unsafe { (self.gst.gst_message_parse_buffering)(message, &mut percent) };
-                percent
-            })
-        };
-        std::iter::from_fn(next).last()
+        self.news().buffered.take()
     }
 
     fn time(&self, ask: unsafe extern "C" fn(Object, c_int, *mut i64) -> c_int) -> Option<f64> {
@@ -273,4 +315,9 @@ impl Pipeline {
             is_whole.then(|| Picture { width, height, bytes: glib::Bytes::from_owned(bytes) })
         }
     }
+}
+
+/// A text in quotes, for a description.
+pub(crate) fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
