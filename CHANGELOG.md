@@ -9,6 +9,10 @@ New:
 - `width` and `height` under `[desktop]`: how large the window of a desktop app is at the first start.
 - The examples run on computers too, and `folio` on phones.
 
+Fixed:
+
+- Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
+
 ## 0.5.0 (2026-12-28)
 
 New:

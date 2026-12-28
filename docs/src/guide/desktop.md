@@ -107,6 +107,8 @@ Under [`[mac]`](../reference/config.md#mac) stands what differs from the iPhone,
 
 ## Linux
 
+<img src="../images/gallery-gtk.jpg" alt="The gallery example in a window on Linux">
+
 The target is called `gtk`, after its toolkit: in commands, in `uxide.toml` and in the lists of components and modules.
 
 An app for Linux is built on Linux. It needs two libraries for developers:
