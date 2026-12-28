@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use objc2_core_foundation::{CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{CGBitmapContextCreate, CGColorSpace, CGContext, CGImage};
@@ -37,6 +38,7 @@ enum Page {
     Looks,
     Own,
     Tools,
+    Moving,
     Notes,
 }
 
@@ -55,6 +57,7 @@ fn App() -> impl IntoView {
             Page::Looks => Looks {},
             Page::Own => Own {},
             Page::Tools => Tools {},
+            Page::Moving => Moving {},
             Page::Notes => Notes {},
         }
     }
@@ -318,6 +321,53 @@ fn Tools() -> impl IntoView {
     }
 }
 
+thread_local! {
+    static FILM: Cell<Option<Player>> = const { Cell::new(None) };
+    static WEB: Cell<Option<WebPage>> = const { Cell::new(None) };
+    static AWAKE: Cell<Option<Signal<bool>>> = const { Cell::new(None) };
+}
+
+#[component]
+fn Moving() -> impl IntoView {
+    let file = |name: &str| format!("{}/files/{name}", address());
+    let (film, page, awake) = (player(file("green.mp4")), web_page(), signal(true));
+    FILM.set(Some(film));
+    WEB.set(Some(page));
+    AWAKE.set(Some(awake));
+    film.on_end(|| note("the end"));
+    keep_screen_on(awake);
+    ux! {
+        View {
+            grow: 1,
+            Text { "What moves" }
+            Row {
+                gap: 10,
+                Image { source: asset("turns.gif"), width: 40, height: 40, label: "A GIF" }
+                Image { source: file("turns.png"), width: 40, height: 40, label: "An APNG" }
+                Spinner {}
+                Icon { path: icons::HEART, size: 24 }
+                Text { selectable: true, "To select" }
+            }
+            Video { player: film, controls: true, height: 120 }
+            WebView {
+                page: page,
+                height: 100,
+                html: "<script>addEventListener('uxide', event => uxide.post('heard ' + event.detail))</script>Hello",
+                on_load: || note("loaded"),
+                on_message: |text| note(text),
+            }
+            Layers {
+                Canvas {
+                    label: "A chart",
+                    height: 60,
+                    shapes: |size: Size| vec![Shape::bar(0, 0, size.width, 60).fill(Color::hex(0x00a000))],
+                }
+                View { padding: 10, Text { "On top" } }
+            }
+        }
+    }
+}
+
 // The checks
 
 async fn check() {
@@ -330,6 +380,8 @@ async fn check() {
     looks().await;
     own_parts().await;
     tools().await;
+    moving().await;
+    jobs().await;
     notes().await;
     network().await;
     sockets_and_streams().await;
@@ -590,6 +642,68 @@ async fn tools() {
     assert_eq!(titles, ["Rename", "Gone"]);
 }
 
+async fn moving() {
+    show(Page::Moving, "What moves").await;
+    let named = |name: &str| {
+        let view = all::<UIImageView>()
+            .into_iter()
+            .find(|view| view.accessibilityLabel(mtm()).is_some_and(|label| label.to_string() == name));
+        middle_of(&view.unwrap_or_else(|| panic!("no picture is called {name:?}")))
+    };
+    for name in ["A GIF", "An APNG"] {
+        for (color, hex) in [("red", [255, 0, 0]), ("blue", [0, 0, 255])] {
+            until(&format!("{name} in {color}"), || is_near(color_at(named(name)), hex)).await;
+        }
+    }
+    let film = FILM.get().expect("it is there");
+    until("the length of the film", || film.duration().is_some_and(|all| (2.5..3.5).contains(&all))).await;
+    film.play();
+    until("a film that plays", || film.is_playing() && film.position() > 0.2).await;
+    film.pause();
+    until("a film that waits", || !film.is_playing()).await;
+    film.seek(2.7);
+    film.play();
+    until("the page and the end of the film", || {
+        let seen = SEEN.with_borrow(Clone::clone);
+        ["loaded", "the end"].iter().all(|what| seen.iter().any(|own| own == what))
+    })
+    .await;
+    noted();
+    read_asset("turns.png", |file| note(format!("{:?}", file.map(|bytes| bytes.len()))));
+    until("a file of the app", || noted() == ["Ok(502)"]).await;
+    WEB.get().expect("it is there").post("zażółć");
+    until("the answer of the page", || noted() == ["heard zażółć"]).await;
+    // Whether the screen stays on only the system knows: `pmset -g assertions` names the app.
+    AWAKE.get().expect("it is there").set(false);
+    let chosen = all::<UITextView>().into_iter().find(|view| view.text().to_string() == "To select");
+    assert!(chosen.expect("a text that can be selected").isSelectable());
+    assert!(is_near(color_at(CGPoint::new(400.0, area("On top").origin.y)), [0, 160, 0]), "a chart behind a text");
+    picture("what moves");
+}
+
+async fn jobs() {
+    println!("mac: a long computation");
+    fn sum(job: &Job<u32>, all: Vec<u64>) -> (u64, bool) {
+        job.report(100);
+        (all.iter().sum(), MainThreadMarker::new().is_some())
+    }
+    let done = background_job(sum, vec![1, 2, 3]).on_report(|now| note(format!("{now}%"))).await;
+    assert_eq!(done, Some((6, false)), "on a thread of its own");
+    assert_eq!(noted(), ["100%"]);
+    fn endless(job: &Job<()>, (): ()) {
+        while !job.is_cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+    let job = background_job(endless, ());
+    let stopper = job.stopper();
+    spawn(async move {
+        sleep(100).await;
+        stopper.stop();
+    });
+    job.await;
+}
+
 async fn notes() {
     show(Page::Notes, "Open or close").await;
     let native = native_window();
@@ -817,6 +931,31 @@ fn hide_windows() {
             let () = msg_send![window, setIgnoresMouseEvents: Bool::YES];
             let () = msg_send![window, orderBack: std::ptr::null::<AnyObject>()];
         }
+    }
+    type Fade = unsafe extern "C-unwind" fn(NonNull<AnyObject>, Sel, f64);
+    type Beside = unsafe extern "C-unwind" fn(NonNull<AnyObject>, Sel, isize, isize);
+    static FADE: OnceLock<Fade> = OnceLock::new();
+    static BESIDE: OnceLock<Beside> = OnceLock::new();
+    // Sheets and dialogs fade in, and are not shown by the methods above.
+    unsafe extern "C-unwind" fn fade(this: NonNull<AnyObject>, name: Sel, _: f64) {
+        // SAFETY: the method that this one stands for, with its arguments.
+        unsafe { FADE.get().expect("it is kept")(this, name, 0.0) }
+    }
+    unsafe extern "C-unwind" fn beside(this: NonNull<AnyObject>, name: Sel, how: isize, other: isize) {
+        // SAFETY: as above.
+        unsafe {
+            fade(this, sel!(setAlphaValue:), 0.0);
+            BESIDE.get().expect("it is kept")(this, name, how, other);
+        }
+    }
+    // SAFETY: both methods have these signatures.
+    unsafe {
+        let (alpha, order) = (sel!(setAlphaValue:), sel!(orderWindow:relativeTo:));
+        let method = |name| class!(NSWindow).instance_method(name).expect("AppKit has it");
+        let _ = FADE.set(std::mem::transmute::<Imp, Fade>(method(alpha).implementation()));
+        let _ = BESIDE.set(std::mem::transmute::<Imp, Beside>(method(order).implementation()));
+        method(alpha).set_implementation(std::mem::transmute::<Fade, Imp>(fade));
+        method(order).set_implementation(std::mem::transmute::<Beside, Imp>(beside));
     }
     let class: *const AnyClass = class!(NSWindow);
     type Order = unsafe extern "C-unwind" fn(NonNull<AnyObject>, Sel, *mut AnyObject);

@@ -43,7 +43,12 @@ trait Testing {
     fn press_key(key: String, ctrl: bool, shift: bool, alt: bool);
     /// Tells the command about a panic, which ends the app in a browser.
     fn failed(message: String);
+    /// What the window of an app on a Mac shows, as a PNG in Base64.
+    fn picture() -> String;
 }
+
+/// Nobody touches a page in a browser or a window on a Mac from outside: the app does it itself.
+const TOUCHES_ITSELF: bool = cfg!(any(target_arch = "wasm32", target_abi = "macabi"));
 
 type Run = Pin<Box<dyn Future<Output = ()>>>;
 
@@ -84,7 +89,7 @@ pub struct Test {
 /// ```
 ///
 /// `cargo test` runs it without a device, in no time. `uxide test ios android
-/// web` runs the same test with real touches on real views. Every function
+/// web mac` runs the same test with real touches on real views. Every function
 /// waits up to five seconds for what it needs, and fails the test after that.
 pub struct Driver(Way);
 
@@ -241,7 +246,7 @@ impl Driver {
                     touch(at, "tap", self.find(at, field, true).await).await;
                     sleep(PAUSE).await;
                     Testing::type_text(text.to_string()).await;
-                    if cfg!(target_os = "ios") {
+                    if cfg!(target_os = "ios") && !TOUCHES_ITSELF {
                         act(at, json!({ "act": "type", "text": text })).await;
                     }
                 }
@@ -282,7 +287,7 @@ impl Driver {
                 }
                 Way::Screen => {
                     let (x, y) = self.find(at, control, false).await;
-                    if cfg!(target_arch = "wasm32") && Testing::pick(x, y, option.to_string()).await {
+                    if TOUCHES_ITSELF && Testing::pick(x, y, option.to_string()).await {
                         return;
                     }
                     touch(at, "tap", (x, y)).await;
@@ -304,7 +309,7 @@ impl Driver {
                 }
                 Way::Screen => {
                     let (key, ctrl, shift, alt) = crate::keys::parts(keys);
-                    if cfg!(target_arch = "wasm32") {
+                    if TOUCHES_ITSELF {
                         Testing::press_key(key, ctrl, shift, alt).await;
                     } else {
                         act(at, json!({ "act": "key", "key": key, "ctrl": ctrl, "shift": shift, "alt": alt })).await;
@@ -326,6 +331,9 @@ impl Driver {
                     }
                 }
                 Way::Screen => {
+                    // While it is open, Android closes only the keyboard.
+                    platform().hide_keyboard();
+                    sleep(300).await;
                     touch(at, "back", (0.0, 0.0)).await;
                     // Android sends it a longer way than a touch, which would overtake it.
                     sleep(300).await;
@@ -399,7 +407,8 @@ impl Driver {
         let at = Location::caller();
         async move {
             if self.headless().is_none() && !cfg!(target_arch = "wasm32") {
-                act(at, json!({ "act": "screenshot", "name": name })).await;
+                let png = if TOUCHES_ITSELF { Testing::picture().await } else { String::new() };
+                act(at, json!({ "act": "screenshot", "name": name, "png": png })).await;
             }
         }
     }
@@ -477,6 +486,12 @@ pub(crate) fn hold(request: Request, done: HttpDone) -> Option<(Request, HttpDon
     })
 }
 
+/// Whether `uxide test` has started the app.
+#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+pub(crate) fn is_running() -> bool {
+    HELD.with_borrow(Option::is_some)
+}
+
 fn answer_held(url: &str, result: Result<(u16, &str), &str>) -> bool {
     let found = HELD.with_borrow_mut(|held| {
         let held = held.as_mut()?;
@@ -514,7 +529,7 @@ async fn act(at: &Location<'_>, what: Value) {
 }
 
 async fn touch(at: &Location<'_>, what: &str, (x, y): (f64, f64)) {
-    if cfg!(target_arch = "wasm32") {
+    if TOUCHES_ITSELF {
         Testing::touch(what.to_string(), x, y).await;
     } else {
         act(at, json!({ "act": what, "x": x, "y": y })).await;
@@ -553,6 +568,10 @@ async fn run(tests: &'static [Test], name: String) {
         let names: Vec<_> = tests.iter().map(|test| test.name).collect();
         return tell(&json!({ "tests": names }), drop);
     };
+    if cfg!(target_abi = "macabi") {
+        // The window takes its size a moment after the first screen is in it.
+        Testing::ready().await;
+    }
     RUNNING.set(true);
     let mut work = (test.run)(Driver(Way::Screen));
     // It ends with the app when it fails.
@@ -573,6 +592,14 @@ fn problem(message: &str) -> &str {
 /// Something in the app or in the test has panicked.
 pub(crate) fn panicked(message: &str) {
     if RUNNING.replace(false) {
-        tell(&json!({ "failed": problem(message) }), drop);
+        let mut report = json!({ "failed": problem(message) });
+        if cfg!(target_abi = "macabi") {
+            Testing::picture().then(move |png| {
+                report["png"] = png.into();
+                tell(&report, drop);
+            });
+        } else {
+            tell(&report, drop);
+        }
     }
 }

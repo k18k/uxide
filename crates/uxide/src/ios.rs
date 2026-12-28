@@ -43,8 +43,9 @@ use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
     NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableAttributedString,
     NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRunLoop,
-    NSRunLoopCommonModes, NSString, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled, NSURLRequestCachePolicy,
-    NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask, NSUserDefaults, NSValue,
+    NSRunLoopCommonModes, NSString, NSTemporaryDirectory, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled,
+    NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask,
+    NSUserDefaults, NSValue,
 };
 use objc2_quartz_core::{
     CABasicAnimation, CACornerMask, CADisplayLink, CAGradientLayer, CAMediaTiming, CAMediaTimingFunction,
@@ -2009,7 +2010,8 @@ impl Platform for Ios {
     }
 
     fn asset(&self, path: &str) -> String {
-        let bundle = NSBundle::mainBundle().bundleURL().absoluteString();
+        // On an iPhone this is the bundle itself, on a Mac a folder in it.
+        let bundle = NSBundle::mainBundle().resourceURL().and_then(|url| url.absoluteString());
         format!("{}assets/{path}", bundle.map(|url| url.to_string()).unwrap_or_default())
     }
 
@@ -2018,6 +2020,12 @@ impl Platform for Ios {
             Folder::Data => "Library/Application Support",
             Folder::Cache => "Library/Caches",
         };
+        // On a Mac nothing deletes the files of the test before, so each start gets a new folder in
+        // the one for temporary files, which macOS empties. `UxideSQLite.swift` does the same.
+        if ON_MAC && crate::env("UXIDE_TEST_NAME").is_some() {
+            let own = format!("uxidetest-{}", std::process::id());
+            return Some(PathBuf::from(NSTemporaryDirectory().to_string()).join(own).join(place));
+        }
         Some(PathBuf::from(NSHomeDirectory().to_string()).join(place))
     }
 

@@ -50,9 +50,24 @@ class Handler(BaseHTTPRequestHandler):
             return self.answer(b"x" * 1_000_000)
         if self.path == "/dot.png":
             return self.answer(png((0, 128, 0)), kind="image/png")
+        if self.path.startswith("/files/"):
+            return self.part((pathlib.Path(__file__).parent / "files" / pathlib.Path(self.path).name).read_bytes())
         if self.path == "/page":
             return self.answer(b"<title>A page</title><p>Hello", kind="text/html")
         return self.answer(b"", 404)
+
+    def part(self, body):
+        """A film is asked for in parts."""
+        kind = "video/mp4" if self.path.endswith(".mp4") else "image/" + self.path.rpartition(".")[2]
+        first, _, last = self.headers.get("Range", "").removeprefix("bytes=").partition("-")
+        first, last = int(first or 0), min(int(last or len(body) - 1), len(body) - 1)
+        self.send_response(206 if "Range" in self.headers else 200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {first}-{last}/{len(body)}")
+        self.send_header("Content-Length", str(last + 1 - first))
+        self.end_headers()
+        self.wfile.write(body[first : last + 1])
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))

@@ -1,4 +1,4 @@
-//! `uxide test` does not run desktop apps yet, and the command says so before it builds one. An app
+//! `uxide test` does not run apps for Linux yet, and the command says so before it builds one. An app
 //! that is asked all the same says it too.
 
 use serde_json::Value;
@@ -7,7 +7,7 @@ use crate::module::Reply;
 
 fn refuse() {
     crate::platform::platform()
-        .show_error("`uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window");
+        .show_error("`uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window");
 }
 
 pub(super) fn clear(_reply: Reply<()>) {
@@ -45,5 +45,9 @@ pub(super) fn press_key(_key: String, _ctrl: bool, _shift: bool, _alt: bool, _re
 /// Only a browser tells about a panic this way.
 #[allow(dead_code)]
 pub(super) fn failed(_message: String, _reply: Reply<()>) {
+    refuse();
+}
+
+pub(super) fn picture(_reply: Reply<String>) {
     refuse();
 }

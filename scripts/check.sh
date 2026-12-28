@@ -24,6 +24,9 @@ for target in wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios-sim
     step cargo clippy -p uxide --features patchable --lib --target "$target" --locked -- -D warnings
 done
 step cargo fmt --manifest-path tests/mac/Cargo.toml --check
+# Every step of `uxide test`, without a device; scripts/mac.sh does the same on a Mac.
+step cargo fmt --manifest-path tests/driver/Cargo.toml --check
+step cargo test --manifest-path tests/driver/Cargo.toml --locked
 step cargo fmt --manifest-path tests/patches/Cargo.toml --all --check
 step cargo clippy --manifest-path tests/patches/Cargo.toml --workspace --all-targets --locked -- -D warnings
 step cargo test --manifest-path tests/patches/Cargo.toml --workspace --locked

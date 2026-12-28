@@ -144,7 +144,7 @@ mod tests {
 cargo test
 ```
 
-`uxide test web`, `ios` or `android` runs [the same test](guide/testing.md#the-same-test-on-real-views) with real touches. Tests can also look at one component alone:
+`uxide test web`, `ios`, `android` or `mac` runs [the same test](guide/testing.md#the-same-test-on-real-views) with real touches. Tests can also look at one component alone:
 
 ```rust
 # use uxide::prelude::*;

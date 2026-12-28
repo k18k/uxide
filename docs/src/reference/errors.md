@@ -181,7 +181,7 @@ An option without its value says what is missing:
 - `` `--variant` needs the name of one in uxide.toml, such as `staging` ``: See [Several builds of one app](../guide/variants.md).
 - `` `--only` needs a part of a test's name ``: As in `--only greets`.
 - `` `--port` needs a number ``: As in `--port 9001`.
-- ``say where: `uxide test ios`, `android`, `web` or `all`. `cargo test` needs no device.``: `uxide test` needs a platform.
+- ``say where: `uxide test ios`, `android`, `web`, `mac` or `all`. `cargo test` needs no device.``: `uxide test` needs a platform.
 - `there is a … already`: The workflow of `uxide ci github` exists. Move it away to get a new one.
 - ``there is no template `…`: choose from …``: `uxide new --template` knows `tabs`, `sign-in` and `server`.
 - `` there is a workflow for `github` only, not for `…` ``: For another host, copy the steps from [Building in GitHub Actions](../guide/ci.md).
@@ -268,6 +268,8 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 ## The command: macOS
 
 - `an app for the Mac can only be built on a Mac`: Leave `mac` out of `app.platforms` on other computers.
+- `an app for the Mac can only be tested on a Mac`: `cargo test` runs the same tests on any computer.
+- `the app has sent no picture`: The window of the test was not there yet, or the app has ended.
 - ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/desktop.html#macos``: For `uxide build mac --archive`.
 - ``Apple did not accept the app (see above); `xcrun notarytool log` has the reasons``: The app is built and signed, but other Macs would refuse to open it.
 - ``the Keychain of a Mac wants a signed app: set `team` under [ios] in uxide.toml``: From `Secrets`, in an app that nobody has signed.
@@ -439,7 +441,7 @@ A text like these stands on the screen where the element should be.
 - `` `…` has no Linux implementation ``: A `Native` element has Swift, Kotlin and JavaScript, but no GTK. Say so at its component with [`#[component(not(gtk))]`](../guide/targets.md).
 - `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which.
-- ``` `uxide test` does not run desktop apps yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-missing-on-linux).
+- ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-missing-on-linux).
 - `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-missing-on-linux).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 

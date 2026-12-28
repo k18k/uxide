@@ -34,7 +34,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
+| ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Button`](../guide/elements.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -44,16 +44,16 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
-| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | ✓ Yes, not tried | 0.1.2 |
+| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
 | `Icon` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Canvas`](../guide/canvas.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`List`](../guide/conditions.md#long-lists) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
 | [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
+| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.3 |
-| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, not tried | 0.3 |
-| [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
+| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.3 |
+| [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
 </div>
@@ -80,7 +80,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [Menus, `menu` and `context_menu`](../guide/controls.md#menus) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [Forms and controls](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [`on_key`, `shortcut`](../guide/keys.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`background_job`](../guide/async.md#long-computations) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
+| [`background_job`](../guide/async.md#long-computations) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [`pick_date`, `pick_time`](../guide/dates.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`format`: numbers, amounts, dates](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [`Secrets`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -94,7 +94,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
 | [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, not tried | 0.1 |
-| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
+| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [`record_audio`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [`Scanner`: QR codes and barcodes](../guide/media.md#scanning-codes) | ✓ Yes, tests | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
@@ -106,7 +106,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
-| [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
 | [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | 0.2 |
 | [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`stream_endpoint`](../guide/server.md#streams) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.4 |
@@ -114,7 +114,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [`keep_splash_while`](../guide/splash.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | [`on_crash_report`](../guide/after-release.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ◐ Partly, not tried | ✓ Yes, not tried | 0.1.2 |
 | [Patches](../guide/patches.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | – Not planned | – Not planned | 0.4.1 |
-| [`uxide test`](../guide/testing.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | … Planned | 0.1.2 |
+| [`uxide test`](../guide/testing.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
 | [The inspector](../guide/inspector.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
 
 </div>
@@ -171,7 +171,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 - **Patches**, Linux: People get new versions without a store in between.
 - **Patches**, macOS: People get new versions without a store in between.
 - **`uxide test`**, Linux: `Headless` tests work everywhere. The command says so before it builds.
-- **`uxide test`**, macOS: See [#141](https://github.com/k18k/uxide/issues/141). `Headless` tests work everywhere.
+- **`uxide test`**, macOS: Since the next version. The app clicks by itself in a window that nobody sees.
 
 ## The platform
 

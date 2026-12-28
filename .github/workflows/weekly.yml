@@ -52,6 +52,9 @@ jobs:
       # The runner has Chrome.
       - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- test web
         working-directory: ${{ runner.temp }}/my-app
+      # Every step that a test can do.
+      - run: cargo run --manifest-path ../../Cargo.toml -p uxide-cli -- test web
+        working-directory: tests/driver
 
   # The command itself fails if the app's library is not laid out for memory
   # pages of 16 KB, as Google Play wants; this looks at the whole package.

@@ -101,7 +101,7 @@ Since 0.1.1: `labels`, `is_selected`, `dialog_buttons`, `native_data`. Since 0.1
 
 ## The same test on real views
 
-`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator and in a browser, with real touches and a real keyboard. Since 0.1.2.
+`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator, in a browser and on a Mac, with real touches and a real keyboard. Since 0.1.2, on a Mac since the next version.
 
 ```rust
 use uxide::prelude::*;
@@ -137,7 +137,7 @@ mod tests {
 
 ```bash
 cargo test                       # without a device
-uxide test ios android web       # on real views; also `uxide test all`
+uxide test ios android web mac   # on real views; also `uxide test all`
 uxide test ios --only greets     # the tests with this in their name
 ```
 
@@ -161,7 +161,9 @@ On a device each test starts with an app that has stored nothing. It has an id o
 
 There is one such module in an app. It needs no `#[cfg(test)]`, and ordinary tests with `#[test]` may stay in it; those run with `cargo test` only. For a device the module is compiled into the app, where `dev-dependencies` do not exist.
 
-iOS needs Xcode, a browser means Chrome or a relative of it. Phones on a cable work for Android only.
+On a Mac the window of the test is transparent and stays behind all others, and the app clicks and types in it by itself. So you can go on working, and macOS asks for no permission. Buttons, rows and fields are used directly there, once it is clear that nothing lies over them, and a menu is not opened before an entry is chosen. Files are in a new folder for each test.
+
+iOS and macOS need Xcode, a browser means Chrome or a relative of it. Apps for Linux cannot be tested this way yet. Phones on a cable work for Android only.
 
 ## What tests do not cover
 

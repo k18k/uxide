@@ -41,7 +41,6 @@ notes = { android = "Since the next version. In 0.5 it is one text with one look
 [[group.row.parts]]
 name = "`selectable` with a \"…\" after several lines"
 since = "0.1.2"
-mac = "yes never"
 android = "no"
 notes = { android = "Android draws the \"…\" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign." }
 
@@ -89,7 +88,6 @@ docs = "../guide/elements.md"
 [[group.row.parts]]
 name = "Moving pictures: APNG"
 since = "0.1.2"
-mac = "yes never"
 android = "impossible"
 gtk = "no"
 notes = { android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF." }
@@ -124,7 +122,6 @@ module = "media"
 traits = ["media/Players"]
 since = "0.2"
 docs = "../guide/media.md"
-mac = "yes never"
 [[group.row.parts]]
 name = "Picture in picture"
 since = "0.3"
@@ -137,7 +134,6 @@ elements = ["Lottie"]
 module = "lottie"
 since = "0.3"
 gtk = "no"
-mac = "yes never"
 notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place." }
 
 [[group.row]]
@@ -146,7 +142,6 @@ module = "web_view"
 traits = ["web_view/WebViews"]
 since = "0.1.2"
 docs = "../guide/web-view.md"
-mac = "yes never"
 
 [[group.row]]
 elements = ["Native"]
@@ -180,7 +175,6 @@ docs = "../guide/keys.md"
 name = "`background_job`"
 module = "jobs"
 since = "0.2"
-mac = "yes never"
 docs = "../guide/async.md#long-computations"
 
 [[group.row]]
@@ -307,7 +301,6 @@ name = "`player`, `play_sound`"
 module = "media"
 traits = ["media/Players"]
 since = "0.2"
-mac = "yes never"
 docs = "../guide/media.md"
 [[group.row.parts]]
 name = "`keep_playing` and the buttons on the lock screen"
@@ -426,7 +419,6 @@ module = "screen"
 traits = ["screen/Awake"]
 since = "0.2"
 gtk = "yes never"
-mac = "yes never"
 docs = "../guide/device.md"
 notes = { web = "Only on pages with HTTPS." }
 
@@ -500,10 +492,9 @@ module = "testing"
 traits = ["testing/Testing"]
 since = "0.1.2"
 docs = "../guide/testing.md"
-stubs = ["gtk", "mac"]
+stubs = ["gtk"]
 gtk = "no"
-mac = "planned"
-notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "See #141. `Headless` tests work everywhere." }
+notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "Since the next version. The app clicks by itself in a window that nobody sees." }
 
 [[group.row]]
 name = "The inspector"
