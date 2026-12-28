@@ -176,6 +176,8 @@ fn load(app: &Headless, offered: &Offered, is_ours: bool, hash: &str) -> bool {
     let asked = app.native_calls().last().cloned().unwrap_or_default();
     assert!(asked.starts_with("Seals.fit") && asked.contains(r#""keys":["daily","spare"]"#), "{asked}");
     assert!(app.reply_native("Seals.fit", is_ours));
+    // First it looks at the package that the app was built with.
+    app.reply_native("Seals.hash", "other");
     if app.pending_requests().is_empty() {
         return false;
     }
@@ -278,4 +280,39 @@ fn the_author_can_take_patches_back() {
         load(app, &Offered { note: note("com.example.shop", 200, Some("new.wasm")), file: b"" }, true, "")
     });
     assert!(start(&folder, URL, |app| has(app, OLD)));
+}
+
+#[test]
+fn a_package_that_the_app_has_is_not_loaded_again() {
+    let folder = folder();
+    let shop = "com.example.shop";
+    let offered = |made| Offered { note: note(shop, made, Some("new.wasm")), file: offers("patched") };
+    // What the note names is what the app was built with.
+    let hear = move |app: &Headless, made, hash: &str| {
+        app.advance(1000);
+        let place = format!("{URL}/headless/offer/{FITS}.json");
+        assert!(app.respond(&place, Ok((200, &offered(made).note))));
+        assert!(app.reply_native("Seals.fit", true));
+        app.reply_native("Seals.hash", hash);
+        (app.pending_requests().len(), patches::patch_ready())
+    };
+    assert_eq!(start(&folder, URL, move |app| hear(app, 200, "abcd")), (0, false));
+    assert_eq!(notes(&folder)["patches"][0]["made"], 200);
+    assert!(start(&folder, "", |app| has(app, OLD)));
+
+    // A patch that is loaded, and one with a new date and the same content.
+    let folder = self::folder();
+    assert!(start(&folder, URL, move |app| load(app, &offered(200), true, "abcd")));
+    assert_eq!(start(&folder, URL, move |app| hear(app, 300, "")), (0, false));
+    let files = |folder: &Path| -> Vec<_> {
+        notes(folder)["patches"].as_array().unwrap().iter().map(|patch| patch["file"].clone()).collect()
+    };
+    assert_eq!(files(&folder), ["offer-200.wasm", "offer-200.wasm"]);
+    assert!(start(&folder, "", |app| has(app, NEW)));
+    // The file stays for as long as one of them needs it.
+    for made in [400, 500, 600] {
+        assert_eq!(start(&folder, URL, move |app| hear(app, made, "")), (0, false));
+    }
+    assert!(folder.join("offer-200.wasm").is_file());
+    assert!(start(&folder, "", |app| has(app, NEW)));
 }

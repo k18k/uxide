@@ -118,47 +118,73 @@ fn take(package: &'static str, fits: &str, note: &str) {
     if is_known(&Notes::read(package)) {
         return;
     }
-    let Some(file) = file else { return keep(package, Patch { made, file: None }) };
+    let Some(file) = file else { return keep(package, Patch { made, file: None, sha256 }) };
     // Only a name, so that it cannot lead anywhere else.
     if file.contains(['/', '\\']) {
         return refuse(package, "its file has a wrong name");
     }
+    let Some(folder) = keeper::folder() else { return };
+    // A patch names every package of the app, also those in which nothing has changed.
+    if let Some(same) = Notes::read(package).with(&sha256).filter(|file| folder.join(file).is_file()) {
+        return keep(package, Patch { made, file: Some(same), sha256 });
+    }
+    let (new, copy) = (folder.join(format!("{package}.wasm.new")), folder.join(format!("{package}.wasm.own")));
+    let own = carried.packages.iter().find(|(name, _)| *name == package).map_or(&[][..], |(_, bytes)| bytes);
+    if std::fs::write(&copy, own).is_err() {
+        return refuse(package, "there is no room for it");
+    }
     let address = format!("{}/{package}/{file}", place(&carried));
-    get(address, move |answer| {
-        let Some(folder) = keeper::folder() else { return };
-        let (new, name) = (folder.join(format!("{package}.wasm.new")), format!("{package}-{made}.wasm"));
-        if std::fs::write(&new, &answer.body).is_err() {
-            return refuse(package, "there is no room for it");
+    Seals::hash(copy.display().to_string()).or(String::new).then(move |hash| {
+        let _ = std::fs::remove_file(&copy);
+        if !hash.is_empty() && hash.eq_ignore_ascii_case(&sha256) {
+            // Without a file the package runs that the app was built with.
+            if !is_known(&Notes::read(package)) {
+                keep(package, Patch { made, file: None, sha256 });
+            }
+            return;
         }
-        Seals::hash(new.display().to_string()).or(String::new).then(move |hash| {
-            if hash.is_empty() || !hash.eq_ignore_ascii_case(&sha256) {
-                return refuse(package, "its file has been changed on the way");
+        get(address, move |answer| {
+            let name = format!("{package}-{made}.wasm");
+            if std::fs::write(&new, &answer.body).is_err() {
+                return refuse(package, "there is no room for it");
             }
-            // Better to know now than at the next start.
-            if let Err(why) = open(&answer.body) {
-                return refuse(package, &why);
-            }
-            // Another answer may have been faster.
-            if !is_known(&Notes::read(package)) && std::fs::rename(&new, folder.join(&name)).is_ok() {
-                keep(package, Patch { made, file: Some(name) });
-            }
+            Seals::hash(new.display().to_string()).or(String::new).then(move |hash| {
+                if hash.is_empty() || !hash.eq_ignore_ascii_case(&sha256) {
+                    return refuse(package, "its file has been changed on the way");
+                }
+                // Better to know now than at the next start.
+                if let Err(why) = open(&answer.body) {
+                    return refuse(package, &why);
+                }
+                // Another answer may have been faster.
+                if !is_known(&Notes::read(package)) && std::fs::rename(&new, folder.join(&name)).is_ok() {
+                    keep(package, Patch { made, file: Some(name), sha256 });
+                }
+            });
         });
     });
 }
 
 fn keep(package: &str, patch: Patch) {
     let mut notes = Notes::read(package);
+    let built = keeper::carried().map_or(0, |carried| carried.time());
+    let runs = |notes: &Notes| notes.newest(built).and_then(|patch| patch.file.clone());
+    let before = runs(&notes);
     notes.patches.push(patch);
     // The one before it stays, in case that the new one fails.
     let good: Vec<Patch> = notes.patches.iter().filter(|patch| !notes.bad.contains(&patch.made)).cloned().collect();
     let kept = good[good.len().saturating_sub(3)..].to_vec();
-    let is_gone = |patch: &&Patch| !kept.contains(patch);
+    // Two patches can have the same file.
+    let is_gone = |file: &&String| !kept.iter().any(|patch| patch.file.as_ref() == Some(*file));
     if let Some(folder) = keeper::folder() {
-        for file in notes.patches.iter().filter(is_gone).filter_map(|patch| patch.file.as_ref()) {
+        for file in notes.patches.iter().filter_map(|patch| patch.file.as_ref()).filter(is_gone) {
             let _ = std::fs::remove_file(folder.join(file));
         }
     }
     notes.patches = kept;
     notes.write(package);
-    keeper::has_come();
+    // Nobody has to be asked to load what runs already.
+    if runs(&notes) != before {
+        keeper::has_come();
+    }
 }

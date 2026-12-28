@@ -53,6 +53,9 @@ pub struct Patch {
     /// When it was made: also its name.
     pub made: u64,
     pub file: Option<String>,
+    /// What the author has signed. Empty for one that an older version of Uxide has loaded.
+    #[serde(default)]
+    pub sha256: String,
 }
 
 thread_local! {
@@ -107,8 +110,16 @@ impl Notes {
         }
     }
 
+    /// The file of the good patch with this content, which need not be loaded again.
+    pub fn with(&self, sha256: &str) -> Option<String> {
+        let fits = |patch: &&Patch| {
+            !patch.sha256.is_empty() && patch.sha256.eq_ignore_ascii_case(sha256) && !self.bad.contains(&patch.made)
+        };
+        self.patches.iter().find(fits)?.file.clone()
+    }
+
     /// The newest that is newer than the app itself and has not failed.
-    fn newest(&self, carried: u64) -> Option<&Patch> {
+    pub fn newest(&self, carried: u64) -> Option<&Patch> {
         let fits = |patch: &&Patch| patch.made > carried && !self.bad.contains(&patch.made);
         self.patches.iter().filter(fits).max_by_key(|patch| patch.made)
     }
@@ -133,7 +144,7 @@ fn choose(package: &str, carried: Carried) -> Option<(super::Door, Option<u64>)>
         notes.give_up(made);
     }
     let found = loop {
-        let Some(Patch { made, file: Some(file) }) = notes.newest(carried.time()).cloned() else { break None };
+        let Some(Patch { made, file: Some(file), .. }) = notes.newest(carried.time()).cloned() else { break None };
         // Written down before anything of it runs.
         let times = notes.trying.filter(|(own, _)| *own == made).map_or(0, |(_, times)| times);
         notes.trying = Some((made, times + 1));

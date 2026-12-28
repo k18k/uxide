@@ -124,7 +124,7 @@ Then the change needs a new version in the stores. The older versions stay as th
 
 ## What the phone does
 
-The app looks for a patch a second after its start, and when the user comes back to it, at most once an hour. It checks the signature and the content, keeps the patch, and runs it from the next start on. To offer it at once:
+The app looks for a patch a second after its start, and when the user comes back to it, at most once an hour. It checks the signature and the content, keeps the patch, and runs it from the next start on. A package in which nothing has changed is not loaded again (since the next version), so with several packages a small patch stays small. To offer it at once:
 
 ```rust,ignore (needs the feature patchable)
 if uxide::patches::patch_ready() {
