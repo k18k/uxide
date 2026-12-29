@@ -1048,7 +1048,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uxide"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "block2",
  "gtk4",
@@ -1070,7 +1070,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-macros"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "proc-macro2",
  "quote",
