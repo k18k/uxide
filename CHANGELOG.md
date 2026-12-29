@@ -2,9 +2,13 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.7.0 (2026-12-29)
+
+0.6.0 is not on crates.io, so [what is new in it](https://github.com/k18k/uxide/blob/main/CHANGELOG.md#060-2026-12-29) comes with this version too: the preview on a phone from a QR code, hot reload everywhere, and `uxide run` that starts the server.
 
 To change in your app:
+
+- An app with 0.5 gets no patches that are made with this version. Send it a new version through the stores first.
 
 - The server of an app has a new shape, and the one before is gone: `#[endpoint]`, `#[endpoints]` with `Handlers`, `serve_in`, `Layer`, `query_endpoint`, `mutation_endpoint` and `stream_endpoint`. There is no way to keep both. The [guide](https://k18k.github.io/uxide/guide/server.html) shows the new one. (#172)
 - What belongs to it is in `uxide::rpc` and no longer in the prelude: `rpc::Refusal`, `rpc::Topic`, `rpc::Failed`, `rpc::Service`.
@@ -25,6 +29,8 @@ Fixed:
 - `uxide build gtk --arch` loads the libraries again when a connection breaks.
 
 ## 0.6.0 (2026-12-29)
+
+Not on crates.io: 0.7.0 came on the same day and has all of this but the server, which got its new shape there.
 
 To change in your app:
 
