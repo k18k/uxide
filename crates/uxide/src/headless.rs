@@ -601,7 +601,9 @@ impl Headless {
         let sheets = std::mem::take(&mut *self.state.sheets.borrow_mut());
         drop((old, pushed, sheets));
         router::restore();
-        hot::end()
+        let outcome = hot::end();
+        self.fire(|| {});
+        outcome
     }
 
     /// Makes this app the one that `push`, `fetch_json` and friends talk to.
@@ -650,8 +652,8 @@ impl Headless {
     /// Opens a link as another app would hand it over: `https://…/orders/7` or
     /// `myapp://orders/7`. Returns whether the app has that address.
     pub fn open_link(&self, link: &str) -> bool {
-        let is_open = router::open_link(link);
-        crate::visits::settle();
+        let mut is_open = false;
+        self.fire(|| is_open = router::open_link(link));
         is_open
     }
 
@@ -851,32 +853,31 @@ impl Headless {
     /// Changes the size of texts, as in the settings of the system: 2 is twice
     /// as large as usual.
     pub fn set_text_scale(&self, scale: f64) {
-        crate::window::set_text_scale(scale);
+        self.fire(|| crate::window::set_text_scale(scale));
     }
 
     /// Sends the app to the background, or brings it back.
     pub fn set_active(&self, active: bool) {
-        set_app_state(if active { AppState::Active } else { AppState::Background });
+        self.set_state(if active { AppState::Active } else { AppState::Background });
     }
 
     /// Sets what `app_state()` returns, such as covered by Control Center.
     pub fn set_state(&self, state: AppState) {
-        set_app_state(state);
+        self.fire(|| set_app_state(state));
     }
 
     /// Changes the size of the window, in points. An app starts with the size
     /// of a phone, 390 by 844.
     pub fn resize(&self, width: u32, height: u32) {
-        set_window_size(f64::from(width), f64::from(height));
+        self.fire(|| set_window_size(f64::from(width), f64::from(height)));
     }
 
     /// Closes the topmost sheet the way a user does. Returns `false` if there
     /// is none, or if it is [`modal`](crate::Sheet::modal).
     pub fn swipe_away_sheet(&self) -> bool {
         let top = self.state.sheets.borrow().last().map(|sheet| sheet.id);
-        let closed = top.is_some_and(crate::sheets::close_by_user);
-        crate::returns::settle();
-        crate::visits::settle();
+        let mut closed = false;
+        self.fire(|| closed = top.is_some_and(crate::sheets::close_by_user));
         closed
     }
 
@@ -896,8 +897,7 @@ impl Headless {
                     *delay -= left;
                 }
                 self.state.clock.set(self.state.clock.get() + f64::from(left));
-                self.activate();
-                crate::tasks::run_ready();
+                self.fire(|| {});
                 return;
             };
             self.state.clock.set(self.state.clock.get() + f64::from(next));
@@ -956,6 +956,7 @@ impl Headless {
     }
 
     /// Runs a handler the way a backend does: the app stays alive on a panic.
+    /// Everything that happens to the app goes through here, so that what it starts gets its answers.
     fn fire(&self, handler: impl FnOnce()) {
         self.activate();
         guard(handler);
@@ -1646,9 +1647,8 @@ impl Headless {
 
     /// Presses the back button. Returns whether there was a screen to leave.
     pub fn back(&self) -> bool {
-        let is_back = self.state.pile().pop();
-        crate::returns::settle();
-        crate::visits::settle();
+        let mut is_back = false;
+        self.fire(|| is_back = self.state.pile().pop());
         is_back
     }
 
