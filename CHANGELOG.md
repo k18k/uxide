@@ -2,7 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.6.0 (2026-12-29)
+
+To change in your app:
+
+- `serve_in` returns a `Handler` that knows its endpoint. `Service::new().on(…)` takes it as before; a type that you have written out, such as `Vec<Handler>`, no longer fits.
+- An app with 0.5 gets no patches that are made with this version. Send it a new version through the stores first.
 
 New:
 
@@ -18,8 +23,8 @@ New:
 - `Headless`: `use_database()` runs `Database` in a real SQLite. (#165)
 - `uxide run web --hot` and `uxide run gtk --hot`: hot reload on every platform. The web page loads again and goes on with its state and its open screens; on Linux the window stays. And everywhere a signal with a type of your own keeps its value if the type has `Serialize` and `Deserialize`.
 - `uxide run` starts the server of a full-stack app too, on every platform, and starts it again when its code has changed. If its port is taken, the next free one will do, and the app is told. `server` under `[run]` names one in a package of its own.
-- [`uxide run --preview`](https://k18k.github.io/uxide/guide/preview.html): your app on a phone from a QR code, with native views and without a build for that phone. Changes load by themselves, and the app keeps its state, also on an iPhone. `uxide preview install` puts the app that scans the code on your phone. (#157)
-- `Tabs`, `Stack` and `routes` work inside of a patchable component. Patches that are made with this version do not go to apps with 0.5.
+- [`uxide run --preview`](https://k18k.github.io/uxide/guide/preview.html): your app on a phone from a QR code, with native views and without a build for that phone. Changes load by themselves, and the app keeps its state, also on an iPhone. `uxide preview install` puts the app that scans the code on your phone. Tried in simulators and emulators, not on phones yet. (#157)
+- `Tabs`, `Stack` and `routes` work inside of a patchable component.
 - `uxide test mac` runs the tests of an app in a window that nobody sees.
 
 Fixed:

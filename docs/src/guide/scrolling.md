@@ -81,6 +81,6 @@ A `focus_handle()` belongs to one `TextInput`:
 
 For a form, let `on_submit` of each field take the focus of the next one.
 
-A tap beside the fields closes the keyboard, on iOS and Android since the next version. A tap on a button, a row or anything else with a handler does not, so a chat stays open for the next message. Scrolling with a finger closes it on iOS.
+A tap beside the fields closes the keyboard, on iOS and Android since 0.6. A tap on a button, a row or anything else with a handler does not, so a chat stays open for the next message. Scrolling with a finger closes it on iOS.
 
 `keyboard_visible()` is reactive, and `hide_keyboard()` closes the keyboard whichever field has it. The layout makes room for the keyboard by itself. In a test `app.focused()` names the field that has the cursor.

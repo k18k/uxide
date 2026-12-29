@@ -43,7 +43,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 
 | | |
 |---|---|
-| `click("Text")` | Presses what has this text or `label`: a `Button`, or else a container with `on_click`, a `Switch` (since the next version), a tab or a row. `false` when it is disabled |
+| `click("Text")` | Presses what has this text or `label`: a `Button`, or else a container with `on_click`, a `Switch` (since 0.6), a tab or a row. `false` when it is disabled |
 | `tap("Text")` | Taps only a container with `on_click`, also when a button in it has the same text |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it; the `label` works too |
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
@@ -81,7 +81,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 - Since 0.2: `choose`, `slide`, `press_key`, `sign_in`, and `click` for anything but a `Button`; before, only `tap` pressed other things.
 - Since 0.3: `receive_push`.
 - Since 0.4: `stream_lose`.
-- Since the next version: `use_database`, `use_database_of`, `fail_database`, `database`.
+- Since 0.6: `use_database`, `use_database_of`, `fail_database`, `database`.
 
 ## Looking
 
@@ -105,7 +105,7 @@ Since 0.1.1: `labels`, `is_selected`, `dialog_buttons`, `native_data`. Since 0.1
 
 ## The same test on real views
 
-`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator, in a browser and on a Mac, with real touches and a real keyboard. Since 0.1.2, on a Mac since the next version.
+`Headless` runs your components, not UIKit, Android or the DOM. Tests in a module with `#[uxide::tests]` run on both: `cargo test` runs them without a device, and `uxide test` on a simulator, an emulator, in a browser and on a Mac, with real touches and a real keyboard. Since 0.1.2, on a Mac since 0.6.
 
 ```rust
 use uxide::prelude::*;

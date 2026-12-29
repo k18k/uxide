@@ -11,13 +11,13 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`.
 2. In `CHANGELOG.md`, date the entry: `## 0.3.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
    If a name has changed that apps use, add it to `RENAMED` in `crates/uxide-cli/src/upgrade.rs`, with this version: `uxide upgrade` writes the new one into their code.
-3. In the documentation, what is new says "Since the next version". Write the number there, such as `0.3` for 0.3.0, or `0.3.1`:
+3. In the documentation, what is new says "Since the next version", or "since" inside of a sentence. Write the number there, such as `0.3` for 0.3.0, or `0.3.1`. `index.md` explains these words and keeps them:
 
    ```bash
-   grep -rl "Since the next version" docs/src docs/support.toml --include='*.md' --include='*.toml' --exclude=releasing.md | xargs perl -pi -e 's/Since the next version/Since 0.3/g'
+   grep -rli "since the next version" docs/src docs/support.toml --include='*.md' --include='*.toml' --exclude=releasing.md --exclude=index.md | xargs perl -pi -e 's/(S|s)ince the next version/$1ince 0.3/g'
    ```
 
-   Then run `python3 scripts/support.py`, which makes the page of `docs/support.toml` again.
+   In `docs/support.toml` a new row says `since = "next"`: write the number there too. Then run `python3 scripts/support.py`, which makes the page of `docs/support.toml` again.
 
    Read `git diff` after it. While you work on the next version, write exactly these words beside everything new, so that this step finds it.
 4. Read `docs/support.toml` beside the entry in `CHANGELOG.md`: everything new has a row, and what was missing before and is there now says so. Write `device` for what somebody has tried on a real phone or computer since the last version, with the version and the date in its note. CI finds a missing element or module, but not a state that is no longer true.

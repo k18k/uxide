@@ -61,7 +61,7 @@ ux! {
 
 - What a patchable component calls, functions and components, goes into its package too, and a patch can change it.
 - `#[component(native)]` makes an exception. It stays as it was built, also inside of a patchable component. Use it for a native element of your own or for something that has to be fast.
-- `Tabs`, a `Stack` and `routes` can be inside of a patchable component too, since the next version. Before that only the screens in them can.
+- `Tabs`, a `Stack` and `routes` can be inside of a patchable component too, since 0.6. Before that only the screens in them can.
 - With `#[component(patchable = "shop")]` the component goes into a package of its own, called `shop`. The others are in `main`. When a patch of one package fails, the others go on with theirs. Each package adds about half a megabyte to the app and to a patch, so one is enough for most apps.
 
 ### What goes in and out
@@ -124,7 +124,7 @@ Then the change needs a new version in the stores. The older versions stay as th
 
 ## What the phone does
 
-The app looks for a patch a second after its start, and when the user comes back to it, at most once an hour. It checks the signature and the content, keeps the patch, and runs it from the next start on. A package in which nothing has changed is not loaded again (since the next version), so with several packages a small patch stays small. To offer it at once:
+The app looks for a patch a second after its start, and when the user comes back to it, at most once an hour. It checks the signature and the content, keeps the patch, and runs it from the next start on. A package in which nothing has changed is not loaded again (since 0.6), so with several packages a small patch stays small. To offer it at once:
 
 ```rust,ignore (needs the feature patchable)
 if uxide::patches::patch_ready() {

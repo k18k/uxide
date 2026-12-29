@@ -1,6 +1,6 @@
 # Your app on a phone in a minute
 
-This page shows how to see your app on a real phone from a QR code, without building it for that phone. Since the next version.
+This page shows how to see your app on a real phone from a QR code, without building it for that phone. Since 0.6.
 
 ```bash
 uxide run --preview

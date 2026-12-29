@@ -35,12 +35,12 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 - The statements of one `run` are one transaction: all of them happen, or none if one fails.
 - Give values with `bind`, one for each `?`. Never write them into the text: a quote in a value would change the statement.
 - The answer has the rows of each statement. `read` turns them into tuples; use `Option` for a column that may be `NULL`.
-- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. Since 0.1.2: `Bytes`. A `bool` is stored as 0 or 1, and reads as a `bool` again since the next version. Large pictures are better kept as files.
+- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. Since 0.1.2: `Bytes`. A `bool` is stored as 0 or 1, and reads as a `bool` again since 0.6. Large pictures are better kept as files.
 - Calls run one after another, away from the main thread, so the app does not stutter.
 
 ## One struct for a table
 
-`Sql::insert` and `Sql::insert_or_replace` take anything with `Serialize` that has named fields: their names are the names of the columns. `read` gives the struct back. Since the next version.
+`Sql::insert` and `Sql::insert_or_replace` take anything with `Serialize` that has named fields: their names are the names of the columns. `read` gives the struct back. Since 0.6.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -183,7 +183,7 @@ A browser has no SQLite, so an app that is also for the web [says what happens t
 
 ## In tests
 
-`app.use_database()` lets a real SQLite in memory answer, so a test finds a misspelled column and a wrong `WHERE`. Since the next version. It needs no crate: macOS and most Linux systems have SQLite. On Windows there is none yet.
+`app.use_database()` lets a real SQLite in memory answer, so a test finds a misspelled column and a wrong `WHERE`. Since 0.6. It needs no crate: macOS and most Linux systems have SQLite. On Windows there is none yet.
 
 ```rust
 use uxide::headless::Headless;

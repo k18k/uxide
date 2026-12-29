@@ -116,7 +116,7 @@ Since 0.1.2: `max_scale`, `selectable`. Since 0.5: `spans`.
 | `checked` | In place of `value`: what is [saved elsewhere](../guide/controls.md#saved-elsewhere). Reactive |
 | `on_change` | `\|wanted: bool\| …`, when the user changes it |
 
-Since the next version: `checked`, `on_change`.
+Since 0.6: `checked`, `on_change`.
 
 ## IconButton
 
