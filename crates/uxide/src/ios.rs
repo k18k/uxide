@@ -82,7 +82,7 @@ use objc2_ui_kit::{
 };
 
 #[cfg(not(target_abi = "macabi"))]
-use objc2_ui_kit::UIScreen;
+use objc2_ui_kit::{UIScreen, UITapGestureRecognizer, UITouch};
 
 #[cfg(target_abi = "macabi")]
 pub(crate) mod mac;
@@ -1234,6 +1234,15 @@ fn text_field(input: &crate::TextInput) -> Retained<UIView> {
             on_submit();
         }
     });
+    #[cfg(not(target_abi = "macabi"))]
+    {
+        let own = Weak::from_retained(&field);
+        on_event(&field, UIControlEvents::EditingDidBegin, mtm, move || {
+            if let Some(field) = own.load() {
+                leave_by_tap(&field);
+            }
+        });
+    }
     let changed = Rc::new(input.focus_changed());
     for (events, has_it) in [(UIControlEvents::EditingDidBegin, true), (UIControlEvents::EditingDidEnd, false)] {
         let changed = changed.clone();
@@ -2586,7 +2595,10 @@ define_class!(
         }
 
         #[unsafe(method(textViewDidBeginEditing:))]
-        fn focused(&self, _field: &UITextView) {
+        #[cfg_attr(target_abi = "macabi", allow(unused_variables))]
+        fn focused(&self, field: &UITextView) {
+            #[cfg(not(target_abi = "macabi"))]
+            leave_by_tap(field);
             guard(|| (self.ivars().1)(true));
         }
 
@@ -4676,6 +4688,96 @@ fn input_traits(field: &NSObject, input: &crate::TextInput) {
             send_integer(field, sel!(setAutocorrectionType:), UITextAutocorrectionType::No.0);
         }
     }
+}
+
+#[cfg(not(target_abi = "macabi"))]
+define_class!(
+    /// Closes the keyboard after a tap that nothing else wants.
+    // SAFETY: NSObject has no subclassing requirements; no `Drop` impl.
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideOutside"]
+    struct Outside;
+
+    unsafe impl NSObjectProtocol for Outside {}
+
+    impl Outside {
+        #[unsafe(method(tapped:))]
+        fn tapped(&self, gesture: &UIGestureRecognizer) {
+            if let Some(window) = gesture.view() {
+                window.endEditing(true);
+            }
+        }
+    }
+
+    unsafe impl UIGestureRecognizerDelegate for Outside {
+        /// Not where a button, a row or another field is: who sends a message goes on typing.
+        #[unsafe(method(gestureRecognizer:shouldReceiveTouch:))]
+        fn is_outside(&self, _gesture: &UIGestureRecognizer, touch: &UITouch) -> bool {
+            let mut next = touch.view();
+            let mut is_wanted = false;
+            while let Some(view) = next.filter(|_| !is_wanted) {
+                // What is around a screen belongs to UIKit, which looks for taps of its own there.
+                if view.downcast_ref::<ScreenView>().is_some() || view.downcast_ref::<UIWindow>().is_some() {
+                    break;
+                }
+                let is_row = || view.downcast_ref::<UITableView>().is_some_and(|table| table.allowsSelection());
+                let taps = || {
+                    let all = view.gestureRecognizers();
+                    all.is_some_and(|all| all.iter().any(|one| one.downcast_ref::<UITapGestureRecognizer>().is_some()))
+                };
+                // Whatever takes text has `insertText:`, also a field in a web page.
+                is_wanted = view.downcast_ref::<UIControl>().is_some()
+                    || view.respondsToSelector(sel!(insertText:))
+                    || is_row()
+                    || taps();
+                next = view.superview();
+            }
+            !is_wanted
+        }
+
+        #[unsafe(method(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:))]
+        fn together(&self, _gesture: &UIGestureRecognizer, _other: &UIGestureRecognizer) -> bool {
+            true
+        }
+    }
+);
+
+/// From now on a tap beside the fields of this window closes the keyboard, which iOS leaves to each app.
+#[cfg(not(target_abi = "macabi"))]
+fn leave_by_tap(field: &UIView) {
+    thread_local! {
+        static OUTSIDE: OnceCell<Retained<Outside>> = const { OnceCell::new() };
+        /// Sheets are in the window of the app, and covers in one of their own.
+        static WINDOWS: RefCell<Vec<Weak<UIWindow>>> = const { RefCell::new(Vec::new()) };
+    }
+    let mtm = main_thread();
+    let Some(window) = field.window() else { return };
+    let is_known = WINDOWS.with_borrow_mut(|windows| {
+        windows.retain(|known| known.load().is_some());
+        let is_known = windows.iter().any(|known| known.load().is_some_and(|known| known == window));
+        if !is_known {
+            windows.push(Weak::from_retained(&window));
+        }
+        is_known
+    });
+    if is_known {
+        return;
+    }
+    OUTSIDE.with(|outside| {
+        let outside = outside.get_or_init(|| {
+            // SAFETY: `init` is NSObject's initializer.
+            unsafe { msg_send![super(Outside::alloc(mtm).set_ivars(())), init] }
+        });
+        let tap = UITapGestureRecognizer::new(mtm);
+        // It only watches: everything gets its touches as before.
+        tap.setCancelsTouchesInView(false);
+        tap.setDelaysTouchesEnded(false);
+        tap.setDelegate(Some(ProtocolObject::from_ref(&**outside)));
+        // SAFETY: `tapped:` takes the recognizer.
+        unsafe { tap.addTarget_action(outside, sel!(tapped:)) };
+        window.addGestureRecognizer(&tap);
+    });
 }
 
 /// Connects the focus of a field to its handlers and its handle.

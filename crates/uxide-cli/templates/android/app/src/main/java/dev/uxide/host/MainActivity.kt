@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.system.Os
+import android.view.MotionEvent
 import android.window.OnBackInvokedDispatcher
 import dev.uxide.Bridge
 import java.io.File
@@ -37,6 +38,11 @@ class MainActivity : Activity() {
         if (!isDebuggable) return
         val values = JSONObject(intent?.getStringExtra("uxide.env") ?: return)
         for (name in values.keys()) Os.setenv(name, values.getString(name), true)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        Bridge.touched(window, event)
+        return super.dispatchTouchEvent(event)
     }
 
     override fun onResume() {
