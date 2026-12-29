@@ -15,7 +15,7 @@ impl App {
         let numbers = rpc::Topic::new();
         let sender = numbers.clone();
         std::thread::spawn(move || {
-            for number in 0.. {
+            for number in 0..=u32::MAX {
                 sender.send(number);
                 std::thread::sleep(Duration::from_millis(50));
             }
