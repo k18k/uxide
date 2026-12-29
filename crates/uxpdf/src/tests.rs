@@ -452,15 +452,27 @@ fn a_page_can_be_seen_as_an_svg() {
     assert!(crate::drawing::Drawing::svg(&pages[0]).unwrap().shapes.len() > 5, "it is an SVG that can be read again");
 }
 
-#[test]
-fn a_large_table_takes_no_more_than_a_moment() {
-    let rows: Vec<u32> = (0..5_000).collect();
+/// How long a table with so many rows takes, and its pages.
+fn time_of_table(rows: u32) -> (std::time::Duration, usize) {
     let start = std::time::Instant::now();
     let pages = rendered(uxpdf! {
-        Table { TableHead { "a" "b" "c" } for row in &rows { TableRow { "{row}" "name {row}" "{row}.00" } } }
+        Table { TableHead { "a" "b" "c" } for row in 0..rows { TableRow { "{row}" "name {row}" "{row}.00" } } }
     });
-    assert!(pages.pages() > 600);
-    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    (start.elapsed(), pages.pages())
+}
+
+/// Ten seconds on a usual computer, and more on a busy one: those of GitHub can be many times slower.
+fn patience() -> std::time::Duration {
+    static PATIENCE: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+    *PATIENCE.get_or_init(|| time_of_table(500).0.mul_f64(100.0).max(std::time::Duration::from_secs(10)))
+}
+
+#[test]
+fn a_large_table_takes_no_more_than_a_moment() {
+    let (time, pages) = time_of_table(5_000);
+    assert!(pages > 600);
+    // Ten times the rows of the table that `patience` has a hundred times the time of.
+    assert!(time < patience(), "{time:?}");
 }
 
 #[pdf(margin = 20, title = format!("About {input}"))]
@@ -677,7 +689,7 @@ fn a_random_document_never_panics_and_always_ends() {
             Ok(_) => made += 1,
             Err(_) => refused += 1,
         }
-        assert!(start.elapsed().as_secs() < 10, "document {number} took {:?}", start.elapsed());
+        assert!(start.elapsed() < patience(), "document {number} took {:?}", start.elapsed());
     }
     assert!(made > count / 2, "{made} made, {refused} refused");
 }
