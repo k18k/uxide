@@ -49,6 +49,7 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -62,6 +63,7 @@ import android.view.animation.Animation
 import android.view.animation.AnimationSet
 import android.view.animation.LinearInterpolator
 import android.view.animation.RotateAnimation
+import android.webkit.WebView
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -78,6 +80,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.WeakHashMap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -798,6 +801,46 @@ object Bridge {
         }
     }
 
+    /** Where a finger came down, to tell a tap from everything else. */
+    private var downX = 0f
+    private var downY = 0f
+
+    /**
+     * Every window of the app asks before its views get a touch: a tap beside the fields closes the
+     * keyboard, which Android leaves to each app.
+     */
+    @JvmStatic
+    fun touched(window: Window, event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            downX = event.x
+            downY = event.y
+        }
+        if (event.actionMasked != MotionEvent.ACTION_UP) return
+        val field = window.currentFocus as? EditText ?: return
+        val slop = ViewConfiguration.get(field.context).scaledTouchSlop
+        val isTap = abs(event.x - downX) <= slop && abs(event.y - downY) <= slop &&
+            event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+        if (isTap && !isWanted(window.decorView, event.x, event.y)) hideKeyboard(field)
+    }
+
+    /** Whether something there does a thing of its own: who sends a message goes on typing. */
+    private fun isWanted(view: View, x: Float, y: Float): Boolean {
+        if (view is EditText || view is WebView) return true
+        if (view is ListView) {
+            if (view.onItemClickListener != null && view.pointToPosition(x.toInt(), y.toInt()) >= 0) return true
+        } else if (view.isClickable) {
+            // A list always says that it is.
+            return true
+        }
+        if (view !is ViewGroup) return false
+        return (0 until view.childCount).any { index ->
+            val child = view.getChildAt(index)
+            val (ownX, ownY) = x + view.scrollX - child.left - child.translationX to y + view.scrollY - child.top - child.translationY
+            child.visibility == View.VISIBLE && ownX >= 0 && ownY >= 0 && ownX < child.width && ownY < child.height &&
+                isWanted(child, ownX, ownY)
+        }
+    }
+
     private fun hideKeyboard(view: View) {
         val keyboard = view.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         keyboard.hideSoftInputFromWindow(view.windowToken, 0)
@@ -1026,6 +1069,11 @@ object Bridge {
     private fun showCover(activity: Activity, content: View, id: Long, screen: Long) {
         activity.currentFocus?.let(::hideKeyboard)
         val dialog = object : Dialog(activity, dev.uxide.host.R.style.Theme_Uxide) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                touched(window!!, event)
+                return super.dispatchTouchEvent(event)
+            }
+
             // Only the app takes a cover away, but a screen pushed in it can be left.
             @Deprecated("Deprecated in Java")
             override fun onBackPressed() {
@@ -1051,6 +1099,11 @@ object Bridge {
     /** [id] names the sheet, [screen] what is in it. */
     private fun showSheet(activity: Activity, content: View, id: Long, screen: Long, underCovers: Boolean = false) {
         val dialog = object : Dialog(activity) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                touched(window!!, event)
+                return super.dispatchTouchEvent(event)
+            }
+
             @Deprecated("Deprecated in Java")
             override fun onBackPressed() {
                 @Suppress("DEPRECATION")

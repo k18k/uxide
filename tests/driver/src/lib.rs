@@ -19,6 +19,7 @@ fn App() -> impl IntoView {
 fn Shop() -> impl IntoView {
     let (name, count) = (signal(String::new()), signal(0));
     let (color, sent) = (signal(Some("r")), signal(String::from("nothing")));
+    let typing = signal(false);
     let kept = signal(storage::get_json::<u32>("kept").unwrap_or(0));
     effect(move || storage::set_json("kept", &kept.get()));
     ux! {
@@ -28,10 +29,13 @@ fn Shop() -> impl IntoView {
             TextInput {
                 value: name,
                 placeholder: "Name",
+                on_focus: move || typing.set(true),
+                on_blur: move || typing.set(false),
                 on_submit: move || sent.set(format!("{} by return", name.get_untracked())),
             }
             Text { "Hello, {name}!" }
             Text { "Sent: {sent}" }
+            Text { "Typing: {typing}" }
             Button {
                 on_click: move || {
                     count.update(|count| *count += 1);
@@ -143,6 +147,20 @@ mod tests {
         app.see("Sent: Zoë by return").await;
         app.type_into("Name", "").await;
         app.see("Hello, !").await;
+    }
+
+    async fn a_tap_beside_a_field_closes_the_keyboard_and_a_button_does_not(app: Driver) {
+        if cfg!(not(any(target_os = "ios", target_os = "android"))) || cfg!(target_abi = "macabi") {
+            // A computer has no keyboard on its screen, and browsers do this by themselves.
+            return;
+        }
+        app.type_into("Name", "Ada").await;
+        app.see("Typing: true").await;
+        app.tap("Count").await;
+        app.see("Counted 1").await;
+        app.see("Typing: true").await;
+        app.tap("Hello, Ada!").await;
+        app.see("Typing: false").await;
     }
 
     async fn it_chooses_in_a_select_and_in_a_menu(app: Driver) {
