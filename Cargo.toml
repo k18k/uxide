@@ -32,6 +32,9 @@ keywords = ["mobile", "ios", "android", "ui", "framework"]
 server = ["dep:hyper", "dep:tokio"]
 # Components that a patch can replace past the stores, see docs/src/guide/patches.md.
 patchable = ["dep:wasmi", "serde/derive"]
+# Only for the app that `uxide preview install` makes: it runs packages of others and has none
+# of its own.
+preview = ["patchable"]
 
 [lints.rust]
 # `--cfg uxide_desktop` makes a build a desktop app; see docs/src/contributing/architecture.md.

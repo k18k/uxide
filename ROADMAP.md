@@ -144,7 +144,7 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
 - [x] Which screens are used, for any analytics service (`on_screen`), and the question of App Tracking Transparency
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
-- [~] [Patches](https://k18k.github.io/uxide/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet; no patches for the whole app
+- [~] [Patches](https://k18k.github.io/uxide/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet
 - [x] A splash screen of your own, which can wait for the first data
 - [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them
 - [x] Several builds of one app side by side, such as staging and production (`--variant`)
@@ -158,7 +158,7 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 ### Later
 
 - [x] A server in Rust in the same project, sharing types with the app, with layers, typed errors, limits and streams (`uxide::server`)
-- [ ] A preview app for running a project on a phone
+- [~] A preview app for running a project on a phone from a QR code (`uxide run --preview`). Not in the stores yet, and not tried on a phone
 
 ## Measurements
 

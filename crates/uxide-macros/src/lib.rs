@@ -1222,6 +1222,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let testing = testing();
     let tested = tested();
     let (carry, describe) = patches::in_main();
+    let whole = patches::whole();
     let start_tests = testing.is_some().then(|| {
         quote! {
             unsafe extern "Rust" {
@@ -1248,6 +1249,8 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
         }
 
         #describe
+
+        #whole
 
         #[cfg(target_os = "ios")]
         #[unsafe(no_mangle)]

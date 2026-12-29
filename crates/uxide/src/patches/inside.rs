@@ -175,6 +175,10 @@ pub struct Elsewhere {
     pub wants_returns: fn(u64),
     /// From now on [`visited`] has to be called.
     pub wants_visits: fn(),
+    /// The address, and the route of it, that the app shows while no screen is open.
+    pub is_at: fn(&str, &str),
+    /// A number for a stack or a tab, which the app itself can find again.
+    pub fresh: fn() -> u64,
 }
 
 /// Makes this half the package.

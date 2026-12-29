@@ -212,25 +212,8 @@ fn show(id: u32, build: impl FnOnce() -> Node) {
 fn show_screen(id: u32, build: BuildScreen) {
     show(id, || {
         let (header, node) = Header::build(String::new(), build);
-        let shown = RefCell::new(None::<Scope>);
         let told = Cell::new(false);
-        effect(move || {
-            let (title, actions) = (header.title(), header.actions());
-            drop(shown.take());
-            let (actions, scope) = Scope::run(|| {
-                let action = |action: &crate::HeaderAction| {
-                    let run = action.on_click.clone();
-                    Action {
-                        icon: action.icon.map(str::to_string),
-                        label: action.label.clone(),
-                        leading: action.leading,
-                        destructive: action.destructive,
-                        on_click: listen(move |_| run()),
-                    }
-                };
-                actions.iter().map(action).collect::<Vec<_>>()
-            });
-            shown.replace(Some(scope));
+        follow_header(header, move |title, actions| {
             // Most have none, and a component in the middle of a screen must not take
             // away the title of that.
             if told.get() || !title.is_empty() || !actions.is_empty() {
@@ -239,6 +222,30 @@ fn show_screen(id: u32, build: BuildScreen) {
             }
         });
         node
+    });
+}
+
+/// Runs now and after each change of a title bar.
+fn follow_header(header: Header, run: impl Fn(String, Vec<Action>) + 'static) {
+    let shown = RefCell::new(None::<Scope>);
+    effect(move || {
+        let (title, actions) = (header.title(), header.actions());
+        drop(shown.take());
+        let (actions, scope) = Scope::run(|| {
+            let action = |action: &crate::HeaderAction| {
+                let run = action.on_click.clone();
+                Action {
+                    icon: action.icon.map(str::to_string),
+                    label: action.label.clone(),
+                    leading: action.leading,
+                    destructive: action.destructive,
+                    on_click: listen(move |_| run()),
+                }
+            };
+            actions.iter().map(action).collect::<Vec<_>>()
+        });
+        shown.replace(Some(scope));
+        run(title, actions);
     });
 }
 
@@ -259,6 +266,8 @@ fn start() {
         },
         wants_returns: |screen| tell(Change::Returns(screen as u32)),
         wants_visits: || tell(Change::Visits),
+        is_at: |address, route| tell(Change::At(address.into(), route.into())),
+        fresh: || u64::from(fresh()),
     });
     inside::on_news(|news| tell(Change::News(news.write())));
     let is_known = Cell::new(false);
@@ -294,11 +303,14 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
     let state = state();
     // No borrow is held while the app's own code runs.
     match event {
-        Event::Start(Start { platform, place, news, name, id, version, build, variant }) => {
+        Event::Start(Start { platform, place, news, name, id, version, build, variant, state }) => {
             crate::set_app(&name, &id, &version, build, variant.as_deref().unwrap_or_default());
             crate::release::runs_on(&platform);
             inside::count_from(place.saturating_mul(1 << 20));
             news.iter().filter_map(|news| News::read(news)).for_each(News::hear);
+            if let Some(state) = state {
+                crate::hot::resume(&state);
+            }
         }
         Event::Theme(look) => {
             state.look.replace(Some(look.clone()));
@@ -414,6 +426,20 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
             // As many as the app has routes.
             inside::visited(address, route.leak(), title, is_sheet, is_return);
         }
+        Event::Open(address) => {
+            tell(Change::Opening);
+            let opened = crate::router::open_here(&address);
+            tell(Change::Opened(opened));
+        }
+        Event::Save => {
+            // Released code may have other types behind the same names.
+            if cfg!(debug_assertions) {
+                tell(Change::Saved(crate::hot::save()));
+            }
+        }
+        Event::Resumed => {
+            crate::hot::end();
+        }
     }
     crate::tasks::run_ready();
     state.changes.take()
@@ -484,6 +510,14 @@ fn ask(question: &Wanted) -> Reply {
 #[cfg(not(target_arch = "wasm32"))]
 fn ask(_: &Wanted) -> Reply {
     Reply::Nothing
+}
+
+/// The whole app, after its `main` has run.
+#[doc(hidden)]
+#[cfg(target_arch = "wasm32")]
+pub fn launched() -> Node {
+    let root = crate::take_launched().expect("`#[uxide::main]` calls `uxide::launch`");
+    root()
 }
 
 /// Every event but the first one for a component.

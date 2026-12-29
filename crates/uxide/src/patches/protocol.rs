@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// The first number that a package gives out.
 #[cfg(target_os = "wasi")]
@@ -226,6 +226,27 @@ pub struct Native {
     pub frame: Frame,
 }
 
+/// One of [`Element::Tabs`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tab {
+    /// What screens are opened from here say in `from`.
+    pub place: u32,
+    pub title: String,
+    pub icon: String,
+    pub badge: Option<Value>,
+    pub children: Vec<Element>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Stack {
+    /// The number in [`Change::Header`], and as in [`Tab`].
+    pub place: u32,
+    pub title: String,
+    pub actions: Vec<Action>,
+    pub hide_header: bool,
+    pub children: Vec<Element>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Element {
     Container(Box<Container>),
@@ -266,6 +287,9 @@ pub enum Element {
         frame: Frame,
     },
     Native(Box<Native>),
+    /// The tabs, and which of them is selected.
+    Tabs(Linked<usize>, Vec<Tab>),
+    Stack(Box<Stack>),
     /// A component of the native part of the app, by its name, and what it is given.
     Own(String, Vec<Passed>),
     /// Children that come and go. Its number stands in [`Change::Children`].
@@ -343,7 +367,7 @@ pub enum Change {
     Rows(u32, Vec<(u32, Option<Element>)>),
     Focus(u32, bool),
     Scroll(u32, ScrollWish),
-    /// The title bar of the screen in this place.
+    /// The title bar of the screen in this place, or of the first one of a stack.
     Header(u32, String, Vec<Action>),
     /// A screen on top. The number is for [`Event::Build`], and `from` is the screen or
     /// the place that opens it.
@@ -402,6 +426,15 @@ pub enum Change {
     Returns(u32),
     /// Asks for [`Event::Visited`].
     Visits,
+    /// The app in the package has routes. This is the address, and the route of it, that is
+    /// shown while no screen is open.
+    At(String, String),
+    /// What follows belongs to [`Event::Open`], up to [`Change::Opened`].
+    Opening,
+    /// The address as the app writes it, and its route; nothing for one that it does not have.
+    Opened(Option<(String, String)>),
+    /// The state of the app, for its next version.
+    Saved(String),
     Error(String),
 }
 
@@ -452,6 +485,8 @@ pub struct Start {
     pub version: String,
     pub build: u32,
     pub variant: Option<String>,
+    /// What the version before has said in [`Change::Saved`].
+    pub state: Option<String>,
 }
 
 /// What every part of an app can read.
@@ -512,6 +547,12 @@ pub enum Event {
         is_sheet: bool,
         is_return: bool,
     },
+    /// Opens an address of the app's routes.
+    Open(String),
+    /// New code comes. Only a package for development answers, with [`Change::Saved`].
+    Save,
+    /// Everything of the version before is there again.
+    Resumed,
 }
 
 /// What the package needs at once, while it runs.
@@ -557,6 +598,6 @@ mod tests {
         let shapes = [shape_of::<Change>(), shape_of::<Event>(), shape_of::<Wanted>(), shape_of::<Reply>()];
         let add = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         let hash = shapes.concat().bytes().fold(0xcbf2_9ce4_8422_2325, add);
-        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (2, "6b36bc44e2c58d62"));
+        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (3, "efd22f60cfc5775e"));
     }
 }

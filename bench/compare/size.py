@@ -3,7 +3,7 @@
 
     bench/compare/size.py android|ios
 
-For weekly.yml, and scripts/ios-release.sh on a Mac: it builds a whole app for a phone, which is too slow for every
+For weekly.yml: it builds a whole app for a phone, which is too slow for every
 push. scripts/size.sh checks the smallest app there.
 """
 

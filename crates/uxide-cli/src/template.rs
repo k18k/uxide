@@ -292,7 +292,7 @@ pub mod modules {
     }
 
     /// The modules that need a file, as its first line names them.
-    fn needed_by(source: &Source) -> impl Iterator<Item = &str> {
+    pub fn needed_by(source: &Source) -> impl Iterator<Item = &str> {
         let first = source.1.lines().next().unwrap_or_default();
         first.trim_start_matches("// For:").split_whitespace()
     }

@@ -228,7 +228,13 @@ pub fn note_that_it_works(package: &str, made: u64) {
 /// A package has ended with a panic. A patch that is new gives its place to the version
 /// before it, and the user goes on; in one that has worked it is as in any other app.
 pub fn failed(base: &Base, message: &str) {
-    let Some((package, made)) = base.version() else { return };
+    let Some((package, made)) = base.version() else {
+        // Somebody is writing this app, and reads what is wrong with it.
+        if base.0.preview.is_some() {
+            crate::platform::platform().show_error(message);
+        }
+        return;
+    };
     if let Some(new) = base.unproven() {
         eprintln!("uxide: the patch {new} of `{package}` failed at its start and is not used any more: {message}");
         crate::crashes::panicked(&format!("the patch {new} of `{package}` failed at its start: {message}"));

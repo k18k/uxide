@@ -331,6 +331,14 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not install wasm-bindgen`: `cargo install` failed; the reason is above. The first build needs the network.
 - `could not find the wasm-bindgen version in Cargo.lock`: The file is not complete. `cargo update` writes it anew.
 - `This computer is in no network, so a phone cannot reach it.`: `--phone` needs a network that both are in.
+- `this computer is in no network, so a phone cannot reach it`: `uxide run --preview` needs a network that both are in.
+- ``no port between 4747 and 4796 is free: name one with `--port` ``: Several previews are still running, or `--port` names a port that is free.
+- `` `--preview` is for every phone that scans the code: write `uxide run --preview` ``: It takes no platform.
+- ``say for which phone: `uxide preview install ios` or `android` ``: See [your app on a phone](../guide/preview.md).
+- ``Uxide Preview is for `ios` and `android`, not for `…` ``: On this computer `uxide run` shows the app itself.
+- ``an app on an iPhone has to be signed: set `team` under [ios] in the uxide.toml of your app, and run this in its folder``: Uxide Preview is signed with the same team.
+- `there is no home folder`: Uxide Preview is built in `~/.cache/uxide`. Set `HOME`, or `XDG_CACHE_HOME` for another place.
+- `could not open …: …`: The folder in which Uxide Preview is built. The system says why.
 - `wasm-opt failed, so the code stays as it is: …`: The build is complete, only larger.
 - ``The app registers for messages of a server, but has no key for them, so in a browser it gets an error instead of a token: set `push_key` under [web] in uxide.toml, see https://k18k.github.io/uxide/guide/push.html#web``: The build goes on.
 

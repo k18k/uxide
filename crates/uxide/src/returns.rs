@@ -152,22 +152,37 @@ pub(crate) fn settle() {
     }
 }
 
-/// Called where a `Stack` begins: what follows is its first screen.
-pub(crate) fn begin_stack() {
+/// In a package: a stack or a tab is a place of its own, because what opens from it opens there.
+fn begin_place() -> Option<u64> {
+    let number = (crate::patches::inside::elsewhere()?.fresh)();
+    provide_context(Path([number].into()));
+    Some(number)
+}
+
+/// Called where a `Stack` begins: what follows is its first screen. Returns its number in a
+/// package.
+pub(crate) fn begin_stack() -> Option<u64> {
     provide_context(InStack(true));
+    begin_place()
 }
 
 /// A tab whose content is being built.
-pub(crate) struct NewTab(InTab);
+pub(crate) struct NewTab(InTab, #[cfg_attr(not(target_os = "wasi"), allow(dead_code))] Option<u64>);
 
 /// Called where a `Tab` begins, before its content is built.
 pub(crate) fn begin_tab() -> NewTab {
     let tab = InTab(Rc::new(TabPlace { position: Cell::new(None), around: try_use_context() }));
     provide_context(tab.clone());
-    NewTab(tab)
+    NewTab(tab, begin_place())
 }
 
 impl NewTab {
+    /// Its number in a package.
+    #[cfg(target_os = "wasi")]
+    pub(crate) fn number(&self) -> Option<u64> {
+        self.1
+    }
+
     /// Says where it has ended up.
     pub(crate) fn placed(&self, selected: Signal<usize>, position: usize) {
         self.0.0.position.set(Some((selected, position)));

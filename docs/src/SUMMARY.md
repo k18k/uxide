@@ -56,6 +56,7 @@
 - [Testing](guide/testing.md)
 - [Finding mistakes](guide/inspector.md)
 - [Hot reload](guide/hot-reload.md)
+- [Your app on a phone in a minute](guide/preview.md)
 - [Your editor](guide/editor.md)
 - [The splash screen](guide/splash.md)
 - [Several builds of one app](guide/variants.md)

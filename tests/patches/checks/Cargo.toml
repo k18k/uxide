@@ -10,3 +10,5 @@ serde_json.workspace = true
 shop = { path = "../shop" }
 tour-screens = { path = "../tour" }
 uxide.workspace = true
+uxide-preview = { path = "../preview" }
+whole = { path = "../whole" }

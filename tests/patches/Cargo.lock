@@ -93,6 +93,8 @@ dependencies = [
  "shop",
  "tour-screens",
  "uxide",
+ "uxide-preview",
+ "whole",
 ]
 
 [[package]]
@@ -1149,6 +1151,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "uxide-preview"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "uxide",
+]
+
+[[package]]
 name = "version-compare"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1256,6 +1266,13 @@ checksum = "9c9d4be7b2cd23cc3846041f92aad9858065ac34a8c384770c82e5f6a5a2f937"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "whole"
+version = "0.0.0"
+dependencies = [
+ "uxide",
 ]
 
 [[package]]

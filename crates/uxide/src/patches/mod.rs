@@ -26,12 +26,15 @@ mod wire;
 
 #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
 #[doc(hidden)]
-pub use base::{Base, Carried, Entry, Given, Props as Gift, carry, describe, install, keep_in, package};
+pub use base::{
+    Base, Carried, Entry, Given, Preview, Props as Gift, UXIDE, WHOLE, carry, describe, install, keep_in, package,
+};
+
 #[cfg(feature = "patchable")]
 pub use offer::{apply_patch, patch_ready};
 #[cfg(all(feature = "patchable", target_os = "wasi"))]
 #[doc(hidden)]
-pub use package::{Gift, Props as Given, mount, tell_shape};
+pub use package::{Gift, Props as Given, launched, mount, tell_shape};
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
 #[doc(hidden)]
 pub use {shape::shape_of, wire::write};

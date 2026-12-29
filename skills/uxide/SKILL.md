@@ -71,6 +71,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
 | `uxide run ios --hot`, also `android`, `web`, `mac`, `gtk` | Loads changes into the running app and keeps its state and the open screens |
+| `uxide run --preview` | Prints a QR code that opens the app in Uxide Preview on a phone, and reloads it after changes. It keeps running and serves the network, so start it only when asked. Native code of the project is left out. `uxide preview install ios` or `android` puts Uxide Preview on the phone |
 | `uxide run android --watch` | Runs on an emulator or a connected device; `--device <serial>` chooses one |
 
 ## Elements

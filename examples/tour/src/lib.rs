@@ -345,7 +345,8 @@ fn StepSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
         uxide::android::on_value(slider, move |position| value.set(min + position * (max - min)));
     });
 
-    #[cfg(target_arch = "wasm32")]
+    // Not `target_arch`: a package for `uxide run --preview` is WebAssembly too.
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     let native = native.web(move |document| {
         use uxide::web::wasm_bindgen::JsCast;
         use uxide::web::web_sys::HtmlInputElement;

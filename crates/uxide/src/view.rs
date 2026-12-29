@@ -2550,7 +2550,7 @@ pub struct Tab {
     pub badge: Option<Prop<String>>,
     pub children: Vec<Node>,
     /// Lets the children know in which tab they are.
-    place: NewTab,
+    pub(crate) place: NewTab,
     /// Ends the context in which they do.
     inside: Option<Restore>,
 }
@@ -2621,6 +2621,9 @@ pub struct Stack {
     /// Hides the title bar, for screens that draw their own header.
     pub hide_header: bool,
     pub children: Vec<Node>,
+    /// Its number in a package.
+    #[cfg_attr(not(target_os = "wasi"), allow(dead_code))]
+    pub(crate) place: Option<u64>,
     /// Ends the context in which the children see their header.
     inside: Option<Restore>,
 }
@@ -2630,8 +2633,8 @@ impl Default for Stack {
         let inside = Some(Restore::later());
         let header = Header::new(String::new());
         header.provide();
-        begin_stack();
-        Stack { header, hide_header: false, children: Vec::new(), inside }
+        let place = begin_stack();
+        Stack { header, hide_header: false, children: Vec::new(), place, inside }
     }
 }
 

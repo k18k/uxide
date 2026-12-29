@@ -506,7 +506,7 @@ pub fn build() -> Result<(), String> {
 
 /// The address of this computer in its network. Nothing is sent: the system only
 /// says which of its addresses it would use.
-fn own_address() -> Option<IpAddr> {
+pub fn own_address() -> Option<IpAddr> {
     let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
     socket.connect("192.0.2.1:9").ok()?;
     socket.local_addr().ok().map(|address| address.ip()).filter(|address| !address.is_loopback())
@@ -525,18 +525,23 @@ fn show_code(place: &str) {
     println!("Everyone in this network can open it while this runs.");
 }
 
-/// What `uxide run` adds to the page: the values for `uxide::env`, and in
-/// `--watch` mode the script that loads it again.
-fn extra(project: &Project, way: Way, phone: bool) -> String {
+/// The values for `uxide::env` on another device, where `localhost` is that device.
+pub fn env_for_a_phone(project: &Project) -> BTreeMap<String, String> {
     let mut values = project.env();
-    if let Some(own) = own_address().filter(|_| phone) {
-        // On a phone `localhost` is the phone.
+    if let Some(own) = own_address() {
         for value in values.values_mut() {
             for here in ["://127.0.0.1:", "://localhost:"] {
                 *value = value.replace(here, &format!("://{own}:"));
             }
         }
     }
+    values
+}
+
+/// What `uxide run` adds to the page: the values for `uxide::env`, and in
+/// `--watch` mode the script that loads it again.
+fn extra(project: &Project, way: Way, phone: bool) -> String {
+    let values = if phone { env_for_a_phone(project) } else { project.env() };
     let mut extra = env_script(&values);
     if way == Way::Hot {
         // Tells the app to leave its state for the page that comes next.
@@ -587,7 +592,7 @@ const RELOAD_SCRIPT: &str = "<script>
 /// Reads `%20` and the like in an address.
 /// Whether a path stays in the folder that it is joined to. Others in the network
 /// may ask too, so nothing climbs out of it: no `..`, no `/etc`, and no hidden files.
-fn is_inside(relative: &str) -> bool {
+pub fn is_inside(relative: &str) -> bool {
     let is_plain = |part: std::path::Component| match part {
         std::path::Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
         _ => false,
@@ -595,7 +600,7 @@ fn is_inside(relative: &str) -> bool {
     !relative.contains('\\') && Path::new(relative).components().all(is_plain)
 }
 
-fn decode(path: &str) -> String {
+pub fn decode(path: &str) -> String {
     let mut bytes = Vec::new();
     let mut rest = path;
     while let Some(at) = rest.find('%') {

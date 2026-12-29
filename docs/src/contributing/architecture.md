@@ -135,7 +135,9 @@ An app with the feature `patchable` has its marked components twice: compiled, f
 - `base/keeper.rs` chooses which version runs and takes back one that fails, `base/fetch.rs` loads new ones, and `modules/patches/` checks their signatures with the system's own code.
 - `crates/uxide-cli/src/patch.rs` builds packages and compares them with `patches.lock`. To learn the types of the properties it builds the app for this computer, loads it and asks it.
 
-`tests/patches/` runs the same screens compiled and from a package, and compares the two.
+`uxide run --preview` makes one package of the whole app: with `UXIDE_PREVIEW` set, `#[uxide::main]` gives the package a component called `__app`. `crates/uxide-cli/src/preview.rs` serves it, and the app in `crates/uxide-cli/templates/preview/` shows it with `Base::preview`. The router of the app around it keeps the addresses and asks the package to open one. New code gets the signals of the old one as JSON, as in a browser. `src/modules.txt` of that app names every module that it takes along; a test of the command says when it is out of date.
+
+`tests/patches/` runs the same screens and a whole app compiled and from a package, and compares the two. It tests Uxide Preview too, with a computer that the test plays.
 
 ## The documentation
 
