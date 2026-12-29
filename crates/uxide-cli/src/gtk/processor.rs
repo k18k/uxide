@@ -144,7 +144,9 @@ fn fill(folder: &Path, processor: Processor) -> Result<(), String> {
     let order = folder.join("downloads.txt");
     std::fs::write(&order, wanted).map_err(|error| error.to_string())?;
     let mut curl = Command::new("curl");
-    curl.args(["--silent", "--show-error", "--fail", "--location", "--retry", "3", "--parallel", "--config"]);
+    // Without the second one a connection that breaks is not tried again.
+    curl.args(["--retry", "5", "--retry-all-errors"]);
+    curl.args(["--silent", "--show-error", "--fail", "--location", "--parallel", "--config"]);
     output(curl.arg(&order))?;
     for (digest, path) in packages {
         let file = file_of(path);
