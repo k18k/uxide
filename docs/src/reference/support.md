@@ -215,7 +215,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | | iOS | Android | Web | Linux | macOS | Since |
 |---|---|---|---|---|---|---|
 | [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | ✓ Yes, tests | 0.1 |
+| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, not tried | 0.1 |
 | [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 
@@ -224,8 +224,8 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 ### Notes on the command
 
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
-- **`uxide run --hot`**, Web: `--watch` loads the page again, and the address stays.
-- **`uxide run --hot`**, Linux: `--watch` builds and starts again.
+- **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since the next version.
+- **`uxide run --hot`**, Linux: Since the next version.
 - **`uxide build`**, iOS: Signing and the App Store were not tried.
 - **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).

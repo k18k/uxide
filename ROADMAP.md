@@ -131,7 +131,7 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [x] `--watch` on every platform
 - [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
 - [x] A skill for coding agents, with tested examples, and an `AGENTS.md` in new apps
-- [x] Hot reload that keeps state and the open screens, on Android and in the iOS simulator. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
+- [x] Hot reload that keeps state and the open screens, on every platform; on iOS in the simulator only. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android). On the web it stops the app after showing the message.
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
 - [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why

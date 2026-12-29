@@ -512,7 +512,7 @@ Write `uxide::` before these:
 | Command | Options |
 |---|---|
 | `uxide new <folder>` | `--template tabs`, `sign-in` or `server`; `--ci github`; `--module` for a crate with native code |
-| `uxide run <platform>…` | `--watch`, `--hot` (iOS, Android, Mac), `--device <name or serial>`, `--inspect`, `--env NAME=value`, `--no-server`; for the web `--phone`, `--port <number>`, `--no-open` |
+| `uxide run <platform>…` | `--watch`, `--hot`, `--device <name or serial>`, `--inspect`, `--env NAME=value`, `--no-server`; for the web `--phone`, `--port <number>`, `--no-open` |
 | `uxide test <platform>…` | `--only <text>`, `--device <name or serial>` |
 | `uxide build ios` | `--archive` for the App Store |
 | `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone |

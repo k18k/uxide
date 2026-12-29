@@ -124,6 +124,7 @@ Then, in the folder of your app:
 ```bash
 uxide run gtk
 uxide run gtk --watch   # builds and starts again after every saved change
+uxide run gtk --hot     # loads the change into the running app, which keeps its state
 ```
 
 GTK 4.6 or later is enough, which Ubuntu has since 22.04.

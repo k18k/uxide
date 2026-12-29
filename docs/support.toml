@@ -599,9 +599,7 @@ docs = "commands.md"
 name = "`uxide run --hot`"
 since = "0.1"
 docs = "../guide/hot-reload.md"
-web = "no"
-gtk = "no"
-notes = { ios = "Only in the simulator: a phone loads no new code.", web = "`--watch` loads the page again, and the address stays.", gtk = "`--watch` builds and starts again." }
+notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since the next version.", gtk = "Since the next version." }
 
 [[group.row]]
 name = "`uxide build`"

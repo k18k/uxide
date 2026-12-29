@@ -70,7 +70,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `uxide run gtk`, `uxide build gtk` | A desktop app with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://k18k.github.io/uxide/guide/desktop.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
-| `uxide run ios --hot`, `uxide run android --hot` | Loads changes into the running app and keeps its state and the open screens |
+| `uxide run ios --hot`, also `android`, `web`, `mac`, `gtk` | Loads changes into the running app and keeps its state and the open screens |
 | `uxide run android --watch` | Runs on an emulator or a connected device; `--device <serial>` chooses one |
 
 ## Elements

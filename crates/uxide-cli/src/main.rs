@@ -73,15 +73,17 @@ Usage: uxide <command>
         --device  which one, by its serial in `adb devices`; needed when
                   several are connected
 
-  run web [--watch] [--phone] [--port <number>] [--no-open]
+  run web [--watch | --hot] [--phone] [--port <number>] [--no-open]
         Build the app for the browser and serve it on a local address.
         --watch   rebuild and reload the page after every saved change
+        --hot     the same, and the app keeps its state and its screens
         --phone   also serve it to other devices in your network, and show a
                   QR code that opens it on a phone
 
-  run gtk [--watch]
+  run gtk [--watch | --hot]
         Build the app as a program for this computer and open its window.
         --watch   rebuild and restart after every saved change
+        --hot     load changes of the app's code into the running app
 
   run mac [--watch | --hot]
         Build the app as a program for this Mac and open its window.
@@ -317,8 +319,15 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(stays)),
         ["run", "android"] if hot => android::run_hot(device.as_deref()),
         ["run", "android"] => android::run(device.as_deref(), watch).map(|()| stay(stays)),
-        ["run", "web"] => web::run(watch, port, open, phone),
-        ["run", "gtk"] if hot => Err("`--hot` is for iOS, Android and the Mac; `--watch` works on Linux".to_string()),
+        ["run", "web"] => {
+            let way = match (hot, watch) {
+                (true, _) => web::Way::Hot,
+                (_, true) => web::Way::Watch,
+                _ => web::Way::Once,
+            };
+            web::run(way, port, open, phone)
+        }
+        ["run", "gtk"] if hot => gtk::run_hot(),
         ["run", "gtk"] => gtk::run(watch),
         ["build", "gtk"] => gtk::build(architectures),
         ["run", "mac"] if hot => mac::run_hot(),
@@ -484,8 +493,7 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
                     command.arg("--phone");
                 }
                 if watch || hot {
-                    // A page has no hot reload; it loads again.
-                    command.arg("--watch");
+                    command.arg(if hot { "--hot" } else { "--watch" });
                 }
             }
             _ => {

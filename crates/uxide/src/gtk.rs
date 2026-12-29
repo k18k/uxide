@@ -37,8 +37,10 @@ use gtk4::{gdk, gio, glib};
 
 use crate::language::{self, right_to_left, words};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, guard, set_platform};
-use crate::reactive::{Scope, effect, untrack};
+use crate::platform::{
+    BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, finish_reload, guard, set_platform,
+};
+use crate::reactive::{Scope, effect, hot, untrack};
 use crate::theme::theme;
 use crate::view::Color;
 use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
@@ -75,6 +77,8 @@ pub(crate) type BuiltRoot = gtk4::Widget;
 
 thread_local! {
     static WINDOW: RefCell<Option<gtk4::ApplicationWindow>> = const { RefCell::new(None) };
+    /// What the app is built into.
+    static INSIDE: RefCell<Option<boxes::BoxView>> = const { RefCell::new(None) };
     /// The size of the window at the first start, and the smallest one.
     static SIZES: Cell<((i32, i32), (i32, i32))> = const { Cell::new(((1000, 720), (0, 0))) };
     /// The signals and effects of the app.
@@ -112,6 +116,11 @@ pub fn set_sizes(width: i32, height: i32, min_width: i32, min_height: i32) {
 /// Runs the app until its window is closed. `app_main` is what `#[uxide::main]` makes of the
 /// function under it. The program that `uxide build gtk` generates calls it, on the main thread.
 pub fn run(app_main: fn()) -> std::process::ExitCode {
+    if WINDOW.with_borrow(Option::is_some) {
+        // Newer code in the program that runs already, see `load`.
+        reload(app_main);
+        return std::process::ExitCode::SUCCESS;
+    }
     load_fonts();
     set_platform(Rc::new(Gtk));
     crate::tasks::set_call_home(|| {
@@ -140,12 +149,69 @@ pub fn run(app_main: fn()) -> std::process::ExitCode {
             drop(APP_SCOPE.take());
             net::end();
         });
-        drop(WINDOW.take());
+        drop((WINDOW.take(), INSIDE.take()));
     });
     // The other arguments belong to the app, not to GTK.
     let mut arguments: Vec<String> = std::env::args().take(1).collect();
     arguments.extend(std::env::args().skip(1).filter(|argument| argument.contains("://")));
     application.run_with_args(&arguments).into()
+}
+
+/// Shows newer code in the same window. The framework stays loaded, and carries the state over.
+fn reload(app_main: fn()) {
+    let Some(inside) = INSIDE.with_borrow(Clone::clone) else { return };
+    // Another backend for the router, which notes the open screens then.
+    set_platform(Rc::new(Gtk));
+    guard(app_main);
+    hot::begin();
+    screens::close_all();
+    drop(APP_SCOPE.take());
+    inside.items().iter().for_each(|item| inside.take_away(item));
+    show(&inside);
+    finish_reload();
+}
+
+/// Builds the app that `launch` has got.
+fn show(inside: &boxes::BoxView) {
+    // On its own, so that there is a window also when this fails.
+    guard(|| {
+        if let Some(app) = crate::take_launched() {
+            let ((), scope) = Scope::run(|| {
+                follow_theme();
+                screens::show_root(inside, &app());
+            });
+            APP_SCOPE.set(Some(scope));
+        }
+    });
+}
+
+/// With `uxide run gtk --hot` a file names the library with the newest code of the app.
+fn follow_new_code() {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    let Some(file) = std::env::var_os("UXIDE_HOT") else { return };
+    let mut loaded = std::fs::read_to_string(&file).unwrap_or_default();
+    glib::timeout_add_local(Duration::from_millis(100), move || {
+        let newest = std::fs::read_to_string(&file).unwrap_or_default();
+        if !newest.is_empty() && newest != loaded {
+            guard(|| load(&newest));
+            loaded = newest;
+        }
+        glib::ControlFlow::Continue
+    });
+}
+
+/// Older code stays loaded: values that it has created may live on.
+fn load(path: &str) {
+    let main = library::open(path).and_then(|library| library::find(library, "__uxide_desktop"));
+    let Some(main) = main else {
+        return Gtk.show_error("Could not load the new code. Stop `uxide run` and start it again.");
+    };
+    // SAFETY: `#[uxide::main]` makes a function with this name and type, and the same compiler has
+    // built it a moment ago.
+    let main = unsafe { std::mem::transmute::<*mut std::ffi::c_void, fn() -> std::process::ExitCode>(main) };
+    let _ = main();
 }
 
 /// Makes the fonts that ship with the app known, for this program alone.
@@ -255,16 +321,9 @@ fn open(application: &gtk4::Application) {
     }
     follow_keys(&root);
     screens::begin(root);
-    // On its own, so that there is a window also when this fails.
-    guard(|| {
-        if let Some(app) = crate::take_launched() {
-            let ((), scope) = Scope::run(|| {
-                follow_theme();
-                screens::show_root(&inside, &app());
-            });
-            APP_SCOPE.set(Some(scope));
-        }
-    });
+    show(&inside);
+    INSIDE.set(Some(inside));
+    follow_new_code();
     window.present();
     EARLY.take().iter().for_each(|message| Gtk.show_error(message));
     follow_links();
