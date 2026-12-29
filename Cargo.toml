@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/uxide-macros", "crates/uxide-cli", "crates/uxpdf", "crates/uxpdf-macros", "crates/uxpdf/playground", "examples/*"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.7.1"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -68,7 +68,7 @@ path = "crates/uxide/tests/gtk_app.rs"
 harness = false
 
 [dependencies]
-uxide-macros = { path = "crates/uxide-macros", version = "=0.7.0" }
+uxide-macros = { path = "crates/uxide-macros", version = "=0.7.1" }
 serde = "1"
 serde_json = "1"
 
