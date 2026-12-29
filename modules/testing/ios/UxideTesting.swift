@@ -196,11 +196,7 @@ final class UxideTesting: NSObject {
                 return call.fail("there is nothing at this place any more")
             }
             if what == "tap", use(views[index], at: place) { break }
-            UxideMac.click(window, place, down: true)
-            DispatchQueue.main.asyncAfter(deadline: .now() + (what == "press" ? 0.9 : 0.05)) {
-                UxideMac.click(window, place, down: false)
-                call.reply()
-            }
+            UxideMac.click(window, place, for: what == "press" ? 0.9 : 0.05) { call.reply() }
             return
         }
         call.reply()
@@ -323,7 +319,10 @@ final class UxideTesting: NSObject {
 
 #if targetEnvironment(macCatalyst)
 extension UxideTesting: UxideStartsWithApp {
-    static func appStarted() { UxideMac.hideWindows() }
+    static func appStarted() {
+        UxideMac.hideWindows()
+        UxideMac.ignorePointer()
+    }
 }
 
 /// A pointer and a keyboard for the app's own window. UIKit cannot make events, AppKit can. It is
@@ -385,6 +384,37 @@ enum UxideMac {
         return own ?? windows.last { $0.value(forKey: "isSheet") as? Bool == true }
     }
 
+    /// In the events made here, to tell them from those of the real pointer.
+    private static let own = 0x7578
+
+    /// The app does not hear of the real pointer: when somebody moves it while a test holds something
+    /// down, UIKit ends that touch where the real pointer is.
+    static func ignorePointer() {
+        guard let events = NSClassFromString("NSEvent") else { return }
+        // Buttons down, up and dragged, moves, and in and out of an area.
+        let kinds: UInt64 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 25, 26, 27].reduce(0) { $0 | 1 << $1 }
+        let filter: @convention(block) (NSObject) -> NSObject? = { event in
+            let type = event.value(forKey: "type") as? UInt ?? 0
+            // Of an event for an area AppKit gives no such number away.
+            let isOwn = type != 8 && type != 9 && event.value(forKey: "eventNumber") as? Int == own
+            return isOwn ? event : nil
+        }
+        typealias Watch = @convention(c) (AnyClass, Selector, UInt64, AnyObject) -> AnyObject?
+        let name = NSSelectorFromString("addLocalMonitorForEventsMatchingMask:handler:")
+        guard let method = class_getClassMethod(events, name) else { return }
+        watching = unsafeBitCast(method_getImplementation(method), to: Watch.self)(events, name, kinds, filter as AnyObject)
+    }
+
+    private static var watching: AnyObject?
+
+    static func click(_ window: UIWindow, _ place: CGPoint, for time: Double, then done: @escaping () -> Void) {
+        click(window, place, down: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + time) {
+            click(window, place, down: false)
+            done()
+        }
+    }
+
     static func click(_ window: UIWindow, _ place: CGPoint, down: Bool) {
         guard let native = around(window), let content = native.value(forKey: "contentView") as? NSObject,
               let frame = (content.value(forKey: "frame") as? NSValue)?.cgRectValue, window.bounds.width > 0,
@@ -397,7 +427,7 @@ enum UxideMac {
         guard let method = class_getClassMethod(events, name) else { return }
         let make = unsafeBitCast(method_getImplementation(method), to: Make.self)
         let number = native.value(forKey: "windowNumber") as? Int ?? 0
-        let event = make(events, name, down ? 1 : 2, point, 0, ProcessInfo.processInfo.systemUptime, number, nil, 0, 1, down ? 1 : 0)
+        let event = make(events, name, down ? 1 : 2, point, 0, ProcessInfo.processInfo.systemUptime, number, nil, own, 1, down ? 1 : 0)
         post(event)
     }
 
