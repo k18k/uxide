@@ -13,20 +13,22 @@ use crate::module::{Cancel, Reply};
 /// The server says something at least every 15 seconds.
 const SILENCE: Duration = Duration::from_secs(45);
 
-pub(super) fn open(url: String, headers: Vec<(String, String)>, reply: Reply<Value>) -> Cancel {
+pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, reply: Reply<Value>) -> Cancel {
     let task = glib::spawn_future_local(async move {
-        let end = listen(&url, &headers, &reply).await;
+        let end = listen(&url, &headers, body, &reply).await;
         reply(end.unwrap_or_else(|error| json!({ "closed": error })));
     });
     // What waits in it is stopped too, as it is dropped.
     Box::new(move || task.abort())
 }
 
-async fn listen(url: &str, headers: &[(String, String)], reply: &Reply<Value>) -> Result<Value, String> {
+async fn listen(url: &str, headers: &[(String, String)], body: String, reply: &Reply<Value>) -> Result<Value, String> {
     const PIECE: usize = 16 * 1024;
     let told = |error: glib::Error| error.message().to_string();
     let silent = |_| "the server has said nothing for too long".to_string();
-    let (message, _) = crate::gtk::net::message("GET", url, headers)?;
+    let (message, content_type) = crate::gtk::net::message("POST", url, headers)?;
+    let body = glib::Bytes::from_owned(body.into_bytes());
+    message.set_request_body_from_bytes(content_type.as_deref(), Some(&body));
     let answer = crate::gtk::session().send_future(&message, glib::Priority::DEFAULT);
     let answer: gio::InputStream = glib::future_with_timeout(SILENCE, answer).await.map_err(silent)?.map_err(told)?;
     let status = message.status_code();

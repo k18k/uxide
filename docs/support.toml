@@ -440,11 +440,16 @@ since = "0.1.1"
 docs = "../guide/network.md"
 
 [[group.row]]
-name = "`stream_endpoint`"
+name = "`rpc::query`, `rpc::mutation`"
+since = "next"
+docs = "../guide/server.md"
+
+[[group.row]]
+name = "`rpc::subscription`"
 module = "streams"
 traits = ["streams/Streams"]
-since = "0.4"
-docs = "../guide/server.md#streams"
+since = "next"
+docs = "../guide/server.md#subscriptions"
 
 [[group.row]]
 name = "Downloads and uploads of large files"

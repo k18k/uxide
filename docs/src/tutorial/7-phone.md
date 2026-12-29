@@ -44,7 +44,7 @@ Loading changes into the running app works in the simulator only. After a change
 
 ## Where to go next
 
-- Load the list from a server and share it: [Data from a server](../guide/data.md), [One set of types for app and server](../guide/server.md).
+- Load the list from a server and share it: [Data from a server](../guide/data.md), [One async fn for app and server](../guide/server.md).
 - Take a picture of what you need: [Photos, files, secrets, notifications](../guide/files.md).
 - Two columns on a computer: [Phones and computers](../guide/wide.md).
 - The larger [examples](https://github.com/k18k/uxide/tree/main/examples).

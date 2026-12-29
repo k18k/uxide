@@ -27,6 +27,10 @@ step cargo fmt --manifest-path tests/mac/Cargo.toml --check
 # Every step of `uxide test`, without a device; scripts/mac.sh does the same on a Mac.
 step cargo fmt --manifest-path tests/driver/Cargo.toml --check
 step cargo test --manifest-path tests/driver/Cargo.toml --locked
+# An app and its server in one project, and nothing of the server in the app.
+step cargo fmt --manifest-path tests/rpc/Cargo.toml --all --check
+step cargo clippy --manifest-path tests/rpc/Cargo.toml --all-targets --locked -- -D warnings
+step scripts/rpc.sh
 # The list for people with a phone has to work when they take the time.
 step cargo fmt --manifest-path tests/phone/Cargo.toml --check
 step cargo test --manifest-path tests/phone/Cargo.toml --locked

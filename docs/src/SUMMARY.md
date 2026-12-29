@@ -33,7 +33,7 @@
 - [Phones and computers](guide/wide.md)
 - [Desktop apps](guide/desktop.md)
 - [Data from a server](guide/data.md)
-- [The RPC server: one set of types for app and server](guide/server.md)
+- [The RPC server: one async fn for app and server](guide/server.md)
 - [Sessions](guide/sessions.md)
 - [Async code](guide/async.md)
 - [Live connections and large files](guide/network.md)

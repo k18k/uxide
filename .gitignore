@@ -8,6 +8,7 @@ build/
 /tests/patches/target/
 /tests/mac/target/
 /tests/driver/target/
+/tests/rpc/target/
 /tests/phone/target/
 /.claude/
 # Written from demo/gallery/app.rs by demo/make-steps.py.

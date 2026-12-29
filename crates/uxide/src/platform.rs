@@ -98,13 +98,13 @@ impl Request {
         self
     }
 
-    /// The value of a header, in any spelling. For the server's side of an endpoint.
+    /// The value of a header, in any spelling. For a middleware of a server.
     pub fn header_value(&self, name: &str) -> Option<&str> {
         self.headers.iter().find(|(own, _)| own.eq_ignore_ascii_case(name)).map(|(_, value)| value.as_str())
     }
 
-    /// The token in the header `Authorization: Bearer …`, for the step of a server that
-    /// looks for the session.
+    /// The token in the header `Authorization: Bearer …`, for the middleware of a
+    /// server that looks for the session.
     pub fn bearer(&self) -> Option<&str> {
         let (kind, token) = self.header_value("Authorization")?.split_once(' ')?;
         kind.eq_ignore_ascii_case("Bearer").then(|| token.trim())
@@ -683,9 +683,10 @@ pub fn open_url(url: &str) {
     platform().open_url(url);
 }
 
-/// Shows a message the user has to dismiss.
-pub fn alert(title: &str, message: &str) {
-    Dialog::new(title).message(message).show();
+/// Shows a message the user has to dismiss. The message is a text or anything that has one, such as
+/// an error: `alert("Not saved", &error)`.
+pub fn alert(title: &str, message: &(impl std::fmt::Display + ?Sized)) {
+    Dialog::new(title).message(message.to_string()).show();
 }
 
 /// Asks the user to confirm; `confirmed` runs only if they do.

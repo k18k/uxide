@@ -56,12 +56,9 @@ For the components of the page [Patches](../guide/patches.md).
 - `` a native call starts with `.then(|answer| ...)` or `.run()` ``: Without one of them, or `.await`, a call such as `Secrets::set(…)` does nothing.
 - `` listening starts with `.each(|value| ...)` ``: `Events` do nothing before that.
 - `` a dialog appears with `show` or `ask` ``: Or with `.await`. A `Dialog` alone does nothing.
-- `` nothing is sent without `.await`, `send` or `query_endpoint` ``: The call of an `endpoint` only describes the request.
-- `` nothing is opened without `stream_endpoint` ``: The same for an endpoint with `STREAM`.
-- `` say who may call it: `…::serve_in(&public, async |()…| …)`, with `let public = Layer::new();` ``: `serve` does not say that everybody may call this endpoint. See [the server](../guide/server.md#the-server).
-- `` put what reads the request into a step: `Layer::new().step(require_session)`, and use `serve_in` ``: The same for `serve_with`.
-- `` without `run`, no later step and no handler gets the request ``: A step has a `Next` and does nothing with it.
-- `` return it from the handler of an endpoint with `STREAM` ``: A `Feed` alone sends nothing.
+- `` nothing is sent without `.await`, `send`, or `query`, `mutation` and `subscription` ``: The call of a [procedure](../guide/server.md) only describes the request.
+- `` without `run`, no later middleware and no procedure gets the request ``: A middleware has an `rpc::Next` and does nothing with it.
+- `` return it from a procedure with `#[rpc::subscription]` ``: An `rpc::Feed` alone sends nothing.
 - `` an answer arrives with `.await` ``: `answer(…)` alone waits for nothing.
 - `` a reply arrives with `.await` ``: The same for `sleep`, `fetch`, `next_frame` and others.
 - `` a choice arrives with `.await` ``: The same for a `Dialog` that is awaited.
@@ -101,30 +98,42 @@ For `#[derive(Route)]`; see [Addresses](../guide/navigation.md#addresses).
 - ``only a value after the `?` can be left out``: A field in the path is an `Option`. Move it behind the `?`, or make two variants.
 - `` `…` already has this address ``: Two variants would open for the same link.
 
-For `#[endpoint(…)]`; see [One set of types for app and server](../guide/server.md).
+## The compiler: procedures of a server
 
-- `` expected a method and an address: `#[endpoint(GET, "/todos")]` ``: The attribute has something else in it.
-- `` expected an address after the method: `#[endpoint(…, "/todos")]` ``: Only the method is there.
-- `` the address is a text in quotes, like `"/todos/{id}"` ``: Something else stands after the method.
-- `expected one of GET, POST, PUT, PATCH, DELETE, STREAM`: The method is another word. `` write the method in capitals: `…` `` comes for `get`.
-- `` the address starts with `/` ``: The server's own address does not belong there: set it with `http::set_base_url`.
-- ``the address has no `?`: an argument that is not in it goes there by itself, or into the body``: Leave out the `?` and what follows.
-- `` write the descriptions here, in braces: `#[endpoints] pub mod api { … }` ``: The attribute stands at `mod api;`. See [the description](../guide/server.md#the-description) for one in a file of its own.
-- `` write `pub fn …`: the server and the app are outside of this module ``: An endpoint in `#[endpoints]` without `pub`.
-- `` there is no function with `#[endpoint(…)]` in this module ``: `#[endpoints]` has nothing to collect.
-- `` `#[endpoints]` takes nothing; the address stands at each `#[endpoint(GET, "/todos")]` ``: Leave out the brackets.
-- `` missing field `…` in initializer of `…Handlers` ``: The server has no handler for this endpoint. Add `name: name::serve_in(…)`.
-- `` an endpoint has no body: end it with `;`. The server says what it does with `serve_in` ``: The function has a body.
-- ``end the description of an endpoint with `;` ``: Something else follows the types.
-- ``an endpoint is a plain `fn` without generics``: It is `async`, or has type parameters.
+For [`#[rpc::query]`](../guide/server.md) and what belongs to it.
+
+- `this function takes 2 arguments but 1 argument was supplied` at `query(…)`, or `type mismatch in function arguments` at `mutation(…)`: Those of the prelude are for other servers. Write `use uxide::rpc::{mutation, query};`.
+- `cannot find type …`, `unresolved import …` or `could not find … in …`, only when the app is built for a phone or a browser: Something for the server stands in a file that both share. Put `#[rpc::server]` before it.
+- `` the procedure `…` is not in the router ``, with `nobody can call this`: `` add its name to `rpc::router! { … }`: only what is there has an address ``.
+- `` no middleware makes the context `…` ``, with `a procedure cannot get this`: `` write one: `#[rpc::middleware] async fn check(app: App, request: &rpc::Request) -> rpc::Result<…>` ``, `` or put `#[rpc::root]` at `…` if every request begins with it ``.
+- `` conflicting implementations of trait `Context` ``: Two middlewares make the same type, or one makes the root. Each type comes from one place.
+- `` conflicting implementations of trait `From<…>` for type `uxide::rpc::Error<…>` ``: An error with `derive(rpc::Error)` implements `std::error::Error` too. Leave that out; a `Display` is fine.
+- `` conflicting implementations of trait `Mounted` ``: The procedure is in the router twice.
+- `` `…` cannot be the error of a procedure ``, with `` this has no `derive(rpc::Error)` ``: `` write `#[derive(Serialize, Deserialize, rpc::Error)]` at `…` ``.
+- `non-inline modules in proc macro input are unstable`: `#[rpc::server] mod …;` needs Rust 1.99. See [Procedures](../guide/server.md#procedures) for older ones.
+- `` a procedure is an `async fn` ``, `a procedure has no generics: app and server need one type`, `` a procedure has no `self` ``: What the function has to look like.
+- `` a procedure returns an `rpc::Result<…>`: `rpc::Result<()>` for nothing ``: It returns nothing. For something else, `` this returns `…` and not an `rpc::Result` ``: `` write `rpc::Result<…>` ``, `` `rpc::Result<Todo>`, or `rpc::Result<Todo, AddError>` with an error of its own ``.
+- `` the first argument is the context, like `app: App`: it says who may call this ``: The function has no arguments.
+- `` a procedure gets its context as a value, like `app: App` ``: It is borrowed.
 - `` expected a plain name, like `id: u32` ``: An argument is a pattern.
-- `` an endpoint has no `self` ``: It is not a method.
-- `` this travels between the app and the server: write … ``: An argument or the answer is borrowed or not a type of its own, such as `&str`. The message says what to write: `` `String` ``, `` a `Vec` ``, ``the type without `&` `` or `the type itself`.
-- ``a stream has one type of message; the handler says with a `Refusal` why there is no stream``: An endpoint with `STREAM` gives a `Result`.
-- `` `…` is not one of the arguments; write a whole part of the address as `{name}` ``: The address names something that the function does not take.
-- `` `…` is in the address twice ``: Each argument can stand there once.
-- `this is no step for a layer`: What `Layer::step` got does not fit: ``expected an `async fn(context, request: &Request, next: Next<…>) -> Response` ``. The note says more: ``its first argument is what the layer before it passes on: `()` after `Layer::new()` ``.
-- `mismatched types` at the closure of `serve_in`: The handler does not start with what the layer passes on. `async |()| …` is for a layer that passes on nothing.
+- `` this travels between the app and the server: write … ``: An argument is borrowed or not a type of its own, such as `&str`. The message says what to write: `` `String` ``, `` a `Vec` ``, ``the type without `&` `` or `the type itself`.
+- `` a procedure takes `max_body = 10 << 20` and `time_limit = Duration::from_secs(60)` ``: Another word stands in the brackets of `#[rpc::query(…)]`.
+- `` a subscription returns a feed and not `…` ``: `` write `rpc::Result<rpc::Feed<…>>` ``, `` `Topic::feed` gives one: `Ok(app.news.feed())` ``.
+- `` this needs a procedure with `#[rpc::query]` ``, `` this needs a procedure with `#[rpc::mutation]` ``, `` this needs a procedure with `#[rpc::subscription]` ``: `query` got a mutation, for example. `` this procedure is a `…` `` says what it is.
+- `` `Call<…>` is not a future ``, or `a subscription has no single answer`: `` listen to it with `subscription(…, |message| …)` `` in place of `.await`.
+- `` expected a procedure, not `…` ``: `` expected the name of a function like `api::todos::add`, or a closure that calls one ``.
+- `` `…` is neither a key nor a procedure ``: For `invalidate`: `` expected a text, or a function with `#[rpc::query]` like `api::todos::list` ``.
+- `` a middleware is an `async fn` ``, `a middleware has no generics: it makes one type of context`, `` a middleware has no `self` ``: What the function has to look like.
+- `` a middleware returns the context it makes: `rpc::Result<Session>` ``, `` write the context that this makes: `rpc::Result<Session>` ``: The macro has to see the type in the brackets.
+- `` the first argument is the context that this one is made of, like `app: App` ``, `` a middleware gets its context as a value, like `app: App` ``: The first argument is missing or borrowed.
+- `` after the context a middleware takes `request: &rpc::Request`, and then `next: rpc::Next<Session>` if it wants to see the answer too ``: It has other arguments.
+- `` `#[rpc::root]` stands at the struct that every request begins with ``, `the root has no generics: there is one for the whole server`: It stands somewhere else, or at a struct with type parameters.
+- `` `#[rpc::server]` takes nothing: what follows is for the server alone ``, `` `#[rpc::…]` takes nothing ``: Leave out the brackets.
+- `` a router needs a procedure: `rpc::router! { todos: { list, add } }` ``: It is empty.
+- `` a router has its procedures in braces: `todos: { list, add }` ``, `` expected `,`: a router holds names, like `todos: { list, add }` ``: Something else stands there.
+- `` `…` is in this router twice ``: Each name can stand there once.
+- `this name is a part of an address: write it in ASCII`: Give the function or the module a name without accents.
+- `the error of a procedure has no generics`, `the error of a procedure is an enum or a struct`: For `derive(rpc::Error)`.
 
 ## The compiler: texts and values
 
@@ -321,7 +330,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `Could not load the new code. Stop `uxide run` and start it again.`: On Linux, with `--hot`. The terminal says more.
 - `the server does not compile (see above)`: The [server](../guide/server.md#run-both) of the app has a mistake. `--no-server` runs the app without it.
 - `` `server` under [run] names `…`, and this workspace has no such package ``: Write the `name` from the server's `Cargo.toml`.
-- `` the package `…` has no program that could be the server: write `src/main.rs` ``: See [the server](../guide/server.md#the-server).
+- `` the package `…` has no program that could be the server: write `src/main.rs` ``: See [On the network](../guide/server.md#on-the-network).
 - `` the package `…` has several programs (…): name the server in `default-run` in its Cargo.toml ``: `default-run = "my-server"` under `[package]`.
 - `the server is gone`: Its package was taken out while `uxide run` was starting.
 - `error: could not start the server: …`: The system says why.
@@ -430,7 +439,7 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - `` `…` reported …, which is not a `…`: … ``: The same for `on_event` of a `Native` element.
 - `` `…` is not a key: write a letter or a name such as `Escape`, with `Ctrl+`, `Shift+` or `Alt+` before it ``: The first argument of `shortcut` or `press_key`.
 - `Unexpected message from …: …`: A message of a `socket` does not fit the type. The message is below it. Only debug builds say this.
-- `Unexpected message of a stream: …`: The same for `stream_endpoint`.
+- `Unexpected message of a subscription: …`: The same for `rpc::subscription`.
 - `… could not be shared: …`: `share_file` could not write or open the file.
 - `The animation … cannot be shown: …`: A `Lottie` without `on_error`. The reason follows; see below.
 - ``the Android side failed in `Bridge.…` (see the device log for the Java exception)``: `adb logcat` shows the exception. Please [report it](https://github.com/k18k/uxide/issues).
@@ -490,10 +499,10 @@ These arrive as the `Err` of a `Result` or in `Load::Failed`, for your app to sh
 
 Requests:
 
-- `The server answered …`: The status is not from 200 to 299. For an `endpoint`, the message of the server comes instead if it sent one.
-- `The server refused this`: From an endpoint with an error of its own, which has no `Display`, in a query or in an app that does not know this error yet.
-- `Something went wrong on the server`: A handler has panicked or returned an error with `?`. The log of the server says which one.
-- `The server took too long`, `This is too large: at most … bytes`, `Too many streams are open`, `The server has too many streams open`: The [limits](../guide/server.md#limits) of a `Service`.
+- `The server answered …`: The status is not from 200 to 299. For a [procedure](../guide/server.md), the message of the server comes instead if it sent one.
+- `The server refused this`: From a procedure with an error of its own, which has no `Display`, where only a text is shown, or in an app that does not know this error yet.
+- `Something went wrong on the server`: A procedure has panicked or returned an error with `?`. The log of the server says which one.
+- `The server took too long`, `This is too large: at most … bytes`, `Too many streams are open`, `The server has too many streams open`: The [limits](../guide/server.md#limits) of the server.
 - ``… is not encrypted, and a release build sends nothing there: use https, or `http::allow_unencrypted` ``: `http::set_base_url` has an address with `http://`.
 - `Unexpected answer: …`: The JSON does not fit the type. What serde says follows, such as ``missing field `title` ``.
 - `Could not reach the server`: There is no network, or in a browser the server does not allow requests from this page (CORS).
@@ -502,9 +511,9 @@ Requests:
 - `Loading ended without a result`: The async code of a `query_async` was dropped before its end.
 - `The connection was lost`: A download or an upload was interrupted.
 - `The file is not there any more`: The system has deleted the file to upload. Let the user choose it again.
-- `` `…` is wrong: … ``: From an `endpoint` on the server: a value in the address or the body has the wrong type.
-- `There is no … …`: From an `endpoint` on the server: no address and method like this. Add it with `.on(…)`.
-- `The body is not JSON: …`: From an `endpoint` on the server.
+- `` `…` is wrong: … ``: From the server: an argument of a procedure has the wrong type, or is missing.
+- `There is no /rpc/…`: The server has no such procedure. It is older or newer than the app.
+- `The body is not JSON: …`, `The body has to be application/json`, `Every call is a POST to /rpc/ and the name of a procedure`: The request was not made by the app.
 
 Files, dates and the database:
 

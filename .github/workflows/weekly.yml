@@ -14,6 +14,16 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Nothing of a server in an app, for every target.
+  server-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: scripts/rpc.sh
+
   web-build:
     runs-on: ubuntu-latest
     steps:
@@ -32,6 +42,8 @@ jobs:
       # Every step that a test can do.
       - run: cargo run --manifest-path ../../Cargo.toml -p uxide-cli -- test web
         working-directory: tests/driver
+      # A subscription that loses its connection every second.
+      - run: scripts/rpc.sh web
 
   # The command itself fails if the app's library is not laid out for memory
   # pages of 16 KB, as Google Play wants; this looks at the whole package.

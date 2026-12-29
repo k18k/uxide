@@ -33,14 +33,21 @@ class Streams {
                 for (index in 0 until headers.length()) {
                     headers.getJSONArray(index).let { connection.setRequestProperty(it.getString(0), it.getString(1)) }
                 }
+                // Without the size, Android keeps the body and may send it again by itself.
+                val body = call.string("body").toByteArray()
+                connection.requestMethod = "POST"
+                connection.instanceFollowRedirects = false
+                connection.doOutput = true
+                connection.setFixedLengthStreamingMode(body.size)
+                connection.outputStream.use { it.write(body) }
                 val status = connection.responseCode
                 if (status == 200) {
                     if (!isStopped.get()) call.reply(mapOf("open" to true))
                     read(connection) { if (!isStopped.get()) call.reply(mapOf("text" to it)) }
                     mapOf("closed" to "ended by the server")
                 } else {
-                    val body = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes() }
-                    mapOf("refused" to status, "body" to String(body ?: ByteArray(0)))
+                    val answer = (if (status < 400) connection.inputStream else connection.errorStream)?.use { it.readBytes() }
+                    mapOf("refused" to status, "body" to String(answer ?: ByteArray(0)))
                 }
             } catch (error: Exception) {
                 mapOf("closed" to (error.message ?: error.toString()))

@@ -70,17 +70,16 @@ fn Share(order: Order) -> impl IntoView {
 
 ## On a server
 
-An [endpoint](server.md) can answer with `Bytes`, and the app shares what it gets:
+A [procedure](server.md) can answer with `Bytes`, and the app shares what it gets:
 
 ```rust,ignore (needs the crate uxpdf)
-#[endpoint(GET, "/orders/{id}/receipt")]
-pub fn receipt(id: u32) -> Bytes;
-
-// The server:
-.on(receipt::serve_in(&signed_in, async |session, id| Ok(Receipt(session.order(id).await?).bytes()?.into())))
+#[rpc::query]
+pub async fn receipt(session: Session, id: u32) -> rpc::Result<Bytes> {
+    Ok(Receipt(session.order(id).await?).bytes()?.into())
+}
 
 // The app:
-let file = receipt(7).await?;
+let file = api::orders::receipt(7).await?;
 share_file("receipt.pdf", "application/pdf", file);
 ```
 

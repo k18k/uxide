@@ -350,7 +350,8 @@ struct Template {
     /// What it adds to `uxide.toml` and to `Cargo.toml`.
     config: &'static str,
     manifest: &'static str,
-    /// What it turns on in `uxide`.
+    /// If it needs a newer Rust than `uxide` does.
+    rust: Option<&'static str>,
     /// Of `uxide`, for the server alone: they stand under `manifest`.
     server_features: &'static [&'static str],
 }
@@ -371,6 +372,7 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("tabs": "lib.rs", "home.rs", "settings.rs"),
         config: "",
         manifest: "",
+        rust: None,
         server_features: &[],
     },
     Template {
@@ -380,12 +382,13 @@ const TEMPLATES: [Template; 3] = [
         files: sources!("sign-in": "lib.rs", "session.rs", "sign_in.rs", "account.rs"),
         config: "\n# What the app reads with app_value!.\n[values]\nserver = \"https://api.example.com\"\n",
         manifest: "",
+        rust: None,
         server_features: &[],
     },
     Template {
         name: "server",
         about: "A list with details, and its server in Rust. `uxide run` starts both; `cargo run` the server alone.",
-        files: sources!("server": "lib.rs", "api.rs", "list.rs", "details.rs", "server.rs", "main.rs"),
+        files: sources!("server": "lib.rs", "api.rs", "api/books.rs", "api/context.rs", "list.rs", "details.rs", "main.rs"),
         config: "\n# What the app reads with app_value!: the server of the app you ship.\n[values]\nserver = \
                  \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \
                  \"http://127.0.0.1:8080\"\n",
@@ -393,6 +396,8 @@ const TEMPLATES: [Template; 3] = [
                    # name stands for those for a desktop.\n\
                    [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\", \
                    uxide_desktop)))'.dependencies]\n",
+        // For `#[rpc::server]` at a module with a file of its own.
+        rust: Some("1.99"),
         server_features: &["server"],
     },
 ];
@@ -429,8 +434,9 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     };
 
     let manifest = format!(
-        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
+        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{}\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
+        wanted.and_then(|template| template.rust).map_or(String::new(), |rust| format!("rust-version = \"{rust}\"\n")),
         dependency(&[]),
         wanted.map_or(String::new(), |template| match template.server_features {
             [] => template.manifest.to_string(),

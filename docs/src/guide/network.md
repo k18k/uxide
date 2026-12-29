@@ -4,7 +4,7 @@ This page shows how to keep a WebSocket open, and how to download and upload fil
 
 ## WebSockets
 
-If the messages come only from the server, and the server is in Rust, a [stream](server.md#streams) is less work: it has types, misses nothing after a lost connection, and sends the token of the user.
+If the messages come only from the server, and the server is in Rust, a [subscription](server.md#subscriptions) is less work: it has types, misses nothing after a lost connection, and sends the token of the user.
 
 `socket` opens a connection that stays open while the screen is shown, and runs the closure with every message:
 

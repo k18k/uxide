@@ -378,6 +378,10 @@ impl Device for Android {
     fn start(&mut self, env: &BTreeMap<String, String>) -> Result<(), String> {
         // With everything the app has stored, and its permissions.
         let _ = output(self.target.adb().args(["shell", "pm", "clear", &self.id]));
+        // A server on this computer that `[run.env]` names.
+        for port in crate::server::ports(env) {
+            let _ = output(self.target.adb().args(["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]));
+        }
         self.target.launch(&self.id, env)
     }
 

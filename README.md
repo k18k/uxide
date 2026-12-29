@@ -41,7 +41,7 @@ fn main() {
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
 - **Phones and computers.** Apps for [macOS and Linux](https://k18k.github.io/uxide/guide/desktop.html) are new in 0.5. Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
-- **A built-in RPC server.** The app calls your server like a function, with the same types on both sides, and a forgotten endpoint does not compile. [See below](https://github.com/k18k/uxide#the-server-built-in-rpc).
+- **A built-in RPC server.** One `async fn` is both sides: the app calls it like a function, and nothing of its body is in the app. [See below](https://github.com/k18k/uxide#the-server-built-in-rpc).
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.
 
@@ -65,33 +65,37 @@ cd my-app && uxide run web --watch
 
 ## The server: built-in RPC
 
-App and server share one description, in one project:
+A procedure is one `async fn`, and the app calls it. Like tRPC, in Rust:
 
 ```rust,ignore
-#[endpoints]
-pub mod api {
-    #[endpoint(POST, "/notes")]
-    pub fn add_note(text: String) -> u32;
+// The first argument says who may call: only somebody with a `Session`.
+#[rpc::mutation]
+pub async fn add(session: Session, text: String) -> rpc::Result<Note, AddError> {
+    if text.is_empty() {
+        return Err(AddError::Empty.into());
+    }
+    Ok(session.db.insert(&session.user, text).await?)
 }
 
-// The app calls it.
+rpc::router! { notes: { list, add } }
+
+// The app. Of the body above there is nothing in it.
+let add = mutation(api::notes::add);
 Button {
-    on_click: async move || match api::add_note(text.get()).await {
-        Ok(id) => alert("Saved", &format!("Note {id}")),
-        Err(error) => alert("Not saved", &error),
-    },
+    disabled: add.is_running(),
+    on_click: move || add.run(text.get()).then(|result| match result {
+        Ok(_) => invalidate(api::notes::list),
+        Err(rpc::Failed::Refused(AddError::Empty)) => alert("Not saved", "Write something"),
+        Err(other) => alert("Not saved", &other),
+    }),
     "Save"
 }
 
-// The server answers. Without `add_note` here it does not compile.
-let service = api::Handlers {
-    add_note: api::add_note::serve_in(&signed_in, async |session, text| session.save(text).await),
-}
-.service();
-uxide::server::run_blocking(service, "127.0.0.1:8080")
+// The server.
+uxide::server::run_blocking(api::router(App::connect()?), "127.0.0.1:8080")
 ```
 
-`uxide new my-app --template server` starts such a project. The [guide](https://k18k.github.io/uxide/guide/server.html) has who may call what, errors with types, streams and limits.
+`uxide new my-app --template server` starts such a project, and `uxide run` starts both. The [guide](https://k18k.github.io/uxide/guide/server.html) has who may call what, subscriptions and limits.
 
 ## PDF documents: uxpdf
 

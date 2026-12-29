@@ -1,14 +1,20 @@
-//! Puts a [`Service`] on the network. With the feature `server`, and only on computers:
-//! nothing of it can get into an app.
+//! Puts the [router](crate::rpc) of an app on the network. With the feature `server`, and only on
+//! computers: nothing of it can get into an app.
 //!
 //! ```no_run
-//! # use uxide::{Layer, Service, endpoint};
-//! # #[endpoint(GET, "/posts")]
-//! # fn posts() -> Vec<String>;
+//! # mod api {
+//! #     use uxide::rpc;
+//! #     #[rpc::root]
+//! #     #[derive(Clone)]
+//! #     pub struct App;
+//! #     impl App { pub fn connect() -> std::io::Result<App> { Ok(App) } }
+//! #     #[rpc::query]
+//! #     pub async fn posts(app: App) -> rpc::Result<Vec<String>> { Ok(vec!["First".into()]) }
+//! #     rpc::router! { posts }
+//! # }
+//! # use api::App;
 //! fn main() -> std::io::Result<()> {
-//!     let public = Layer::new();
-//!     let service = Service::new().on(posts::serve_in(&public, async |()| Ok(vec!["First".to_string()])));
-//!     uxide::server::run_blocking(service, "127.0.0.1:8080")
+//!     uxide::server::run_blocking(api::router(App::connect()?), "127.0.0.1:8080")
 //! }
 //! ```
 //!
@@ -33,9 +39,8 @@ use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
 use tokio::sync::watch;
 use tokio::time::{sleep, timeout};
 
-use crate::feeds::Chunks;
 use crate::platform::{Request, Response};
-use crate::service::{Refusal, Reply, Service, report};
+use crate::rpc::{Chunks, Refusal, Reply, Service, report};
 
 /// Times that nobody has to change: what an honest app needs is far below them.
 struct Patience {
@@ -205,7 +210,7 @@ async fn answer(
             request = request.header(name.as_str(), value);
         }
     }
-    let limit = service.body_limit(&request.method, &request.url);
+    let limit = service.body_limit(&request.url);
     let body = timeout(whole, read(body, limit, part)).await.unwrap_or(Err(Unread::TooSlow));
     let refused = match body {
         Ok(body) => {
@@ -391,14 +396,40 @@ mod tests {
     use tokio::sync::oneshot;
 
     use super::*;
-    use crate::{Layer, Topic};
+    use crate::rpc::Topic;
 
-    #[crate::endpoint(POST, "/texts")]
-    fn add(text: String) -> usize;
-    #[crate::endpoint(GET, "/slow")]
-    fn slow() -> u32;
-    #[crate::endpoint(STREAM, "/texts/new")]
-    fn news() -> String;
+    use api::App;
+
+    mod api {
+        use std::time::Duration;
+
+        use crate::rpc;
+
+        #[rpc::root]
+        #[derive(Clone)]
+        pub struct App {
+            pub topic: rpc::Topic<String>,
+        }
+
+        #[rpc::mutation]
+        pub async fn add(app: App, text: String) -> rpc::Result<usize> {
+            app.topic.send(text.clone());
+            Ok(text.len())
+        }
+
+        #[rpc::query]
+        pub async fn slow(_app: App) -> rpc::Result<u32> {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            Ok(1)
+        }
+
+        #[rpc::subscription]
+        pub async fn news(app: App) -> rpc::Result<rpc::Feed<String>> {
+            Ok(app.topic.feed())
+        }
+
+        rpc::router! { add, slow, news }
+    }
 
     struct Running {
         address: SocketAddr,
@@ -410,19 +441,7 @@ mod tests {
     impl Running {
         fn start() -> Running {
             let topic = Topic::new();
-            let public = Layer::with(topic.clone());
-            let service = Service::new()
-                .on(add::serve_in(&public, async |topic: Topic<String>, text: String| {
-                    topic.send(text.clone());
-                    Ok(text.len())
-                }))
-                .on(slow::serve_in(&public, async |_| {
-                    sleep(Duration::from_millis(300)).await;
-                    Ok(1)
-                }))
-                .on(news::serve_in(&public, async |topic: Topic<String>| Ok(topic.feed())))
-                .max_body(1000)
-                .allow_origin("*");
+            let service = api::router(App { topic: topic.clone() }).max_body(1000).allow_origin("*");
             let runtime = tokio::runtime::Runtime::new().unwrap();
             let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
             let address = listener.local_addr().unwrap();
@@ -467,18 +486,21 @@ mod tests {
     }
 
     fn post(body: &str) -> String {
-        format!("POST /texts HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}", body.len())
+        format!(
+            "POST /rpc/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
     }
 
     #[test]
-    fn a_request_over_the_network_reaches_its_handler() {
+    fn a_call_over_the_network_reaches_its_procedure() {
         let server = Running::start();
         let answer = server.ask(&post(r#"{"text":"four"}"#));
         assert!(answer.starts_with("HTTP/1.1 200 OK") && answer.ends_with("\r\n\r\n4"), "{answer}");
         assert!(answer.to_lowercase().contains("content-type: application/json"), "{answer}");
-        assert!(server.ask("GET /no HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").contains("404"));
+        assert!(server.ask("POST /rpc/no HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").contains(" 404 "));
         // In parts, without a length.
-        let parts = "POST /texts HTTP/1.1\r\nHost: x\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n\
+        let parts = "POST /rpc/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n\
                      8\r\n{\"text\":\r\n5\r\n\"ab\"}\r\n0\r\n\r\n";
         assert!(server.ask(parts).ends_with("\r\n\r\n2"));
     }
@@ -487,26 +509,29 @@ mod tests {
     fn a_body_that_is_too_large_is_not_read_to_its_end() {
         let server = Running::start();
         // Only the head: the length says enough.
-        let head = "POST /texts HTTP/1.1\r\nHost: x\r\nOrigin: https://a.b\r\nContent-Length: 5000000000\r\n\r\n";
+        let head = "POST /rpc/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nOrigin: https://a.b\r\nContent-Length: 5000000000\r\n\r\n";
         let start = Instant::now();
         let answer = server.ask(head).to_lowercase();
         assert!(answer.contains(" 413 ") && answer.contains("access-control-allow-origin: *"), "{answer}");
         assert!(start.elapsed() < Duration::from_millis(300));
         let chunk = format!("400\r\n{}\r\n", "x".repeat(0x400));
-        let parts = format!("POST /texts HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n{chunk}{chunk}");
+        let parts = format!(
+            "POST /rpc/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n{chunk}{chunk}"
+        );
         assert!(server.ask(&parts).contains(" 413 "));
     }
 
     #[test]
     fn a_connection_that_says_nothing_is_closed() {
         let server = Running::start();
-        for begin in ["", "GET /texts HT", "GET /slow HTTP/1.1\r\nHost: x\r\n"] {
+        for begin in ["", "POST /rpc/add HT", "POST /rpc/slow HTTP/1.1\r\nHost: x\r\n"] {
             let start = Instant::now();
             server.ask(begin);
             let took = start.elapsed();
             assert!(took > Duration::from_millis(300) && took < Duration::from_secs(3), "{begin:?} took {took:?}");
         }
-        let half = "POST /texts HTTP/1.1\r\nHost: x\r\nContent-Length: 20\r\n\r\n{\"te";
+        let half =
+            "POST /rpc/add HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: 20\r\n\r\n{\"te";
         assert!(server.ask(half).contains(" 408 "));
     }
 
@@ -514,7 +539,7 @@ mod tests {
     fn a_stream_goes_out_at_once_and_ends_with_the_server() {
         let mut server = Running::start();
         let mut stream = server.connect();
-        stream.write_all(b"GET /texts/new HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        stream.write_all(b"POST /rpc/news HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
         let mut lines = BufReader::new(stream).lines().map_while(Result::ok);
         assert!(lines.by_ref().any(|line| line == "event: start"));
         server.topic.send("Hello".to_string());
@@ -529,7 +554,7 @@ mod tests {
     fn an_open_request_is_answered_before_the_server_ends() {
         let mut server = Running::start();
         let mut stream = server.connect();
-        stream.write_all(b"GET /slow HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        stream.write_all(b"POST /rpc/slow HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
         std::thread::sleep(Duration::from_millis(100));
         server.stop();
         let mut answer = String::new();

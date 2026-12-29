@@ -87,6 +87,19 @@ jobs:
       # Nothing that the smallest app does not use may be in it.
       - run: scripts/size.sh
 
+  # An app and its server in one project: nothing of the server may be in the app.
+  server-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Those of Apple take three minutes more: weekly.yml has them.
+      - run: scripts/rpc.sh
+        env:
+          TARGETS: wasm32-unknown-unknown aarch64-linux-android
+
   oldest-rust:
     runs-on: ubuntu-latest
     steps:
@@ -94,7 +107,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88 --profile minimal
-      - run: cargo +1.88 check --workspace --exclude uxpdf-playground --locked
+      - run: cargo +1.88 check --workspace --exclude uxpdf-playground --exclude todos --locked
 
   packages:
     runs-on: ubuntu-latest

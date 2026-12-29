@@ -23,7 +23,7 @@ fn sources(folder: &str) -> Vec<(String, String)> {
             waiting.extend(std::fs::read_dir(&path).unwrap().map(|entry| entry.unwrap().path()));
         } else if path.extension().is_some_and(|extension| extension == "rs")
             && !path.ends_with("pages.rs")
-            && !path.ends_with("server_tests.rs")
+            && !path.ends_with("rpc/tests.rs")
         {
             let code = read(&path);
             let code = code.split("#[cfg(test)]\nmod ").next().unwrap_or_default().to_string();
