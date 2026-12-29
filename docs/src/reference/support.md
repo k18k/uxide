@@ -60,11 +60,11 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 
 ### Notes on elements
 
-- **`spans`: parts with looks of their own**, Android: Since the next version. In 0.5 it is one text with one look.
-- **`spans`: parts with looks of their own**, Web: Since the next version. In 0.5 it is one text with one look.
+- **`spans`: parts with looks of their own**, Android: Since 0.6. In 0.5 it is one text with one look.
+- **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look.
 - **`selectable` with a "…" after several lines**, Android: Android draws the "…" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign.
-- **`font`**, Android: Since the next version.
-- **`font`**, Web: Since the next version.
+- **`font`**, Android: Since 0.6.
+- **`font`**, Web: Since 0.6.
 - **Moving pictures: APNG**, Android: Android has no decoder for APNG and shows the first picture. Use GIF or WebP.
 - **Moving pictures: APNG**, Linux: The library of GTK for pictures shows the first one. Use GIF.
 - **`Separators::Inset`**, Linux: The lines look like the usual ones, and the terminal says so.
@@ -171,7 +171,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 - **Patches**, Linux: People get new versions without a store in between.
 - **Patches**, macOS: People get new versions without a store in between.
 - **`uxide test`**, Linux: `Headless` tests work everywhere. The command says so before it builds.
-- **`uxide test`**, macOS: Since the next version. The app clicks by itself in a window that nobody sees.
+- **`uxide test`**, macOS: Since 0.6. The app clicks by itself in a window that nobody sees.
 
 ## The platform
 
@@ -216,7 +216,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 |---|---|---|---|---|---|---|
 | [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | next |
+| [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | 0.6 |
 | [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, not tried | 0.1 |
 | [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 
@@ -225,8 +225,8 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 ### Notes on the command
 
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
-- **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since the next version.
-- **`uxide run --hot`**, Linux: Since the next version.
+- **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since 0.6.
+- **`uxide run --hot`**, Linux: Since 0.6.
 - **`uxide run --preview`**, iOS: Without native code of your own. Installing on an iPhone was not tried.
 - **`uxide run --preview`**, Android: Without native code of your own.
 - **`uxide run --preview`**, Web: Not needed: `uxide run web --phone` opens the page.

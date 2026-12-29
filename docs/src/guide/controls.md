@@ -47,7 +47,7 @@ Give each a `label` for [screen readers](accessibility.md); the compiler reminds
 
 ## Saved elsewhere
 
-A signal in `value` changes at once. When a database or a server has the last word, give a `Switch` or a `Checkbox` what is saved in `checked`, and do the work in `on_change`. Since the next version.
+A signal in `value` changes at once. When a database or a server has the last word, give a `Switch` or a `Checkbox` what is saved in `checked`, and do the work in `on_change`. Since 0.6.
 
 ```rust
 use uxide::prelude::*;

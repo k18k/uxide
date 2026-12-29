@@ -127,7 +127,7 @@ assert_eq!(app.dialogs(), ["Saved: Post 7"]);
 
 ### More than one step
 
-Signing in is a request, and then a token to keep and an account to store. `mutation_async` takes async code for that, and gives the same `pending()` and `error()`. Since the next version.
+Signing in is a request, and then a token to keep and an account to store. `mutation_async` takes async code for that, and gives the same `pending()` and `error()`. Since 0.6.
 
 ```rust
 use uxide::prelude::*;

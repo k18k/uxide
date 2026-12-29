@@ -37,7 +37,7 @@ docs = "../guide/elements.md"
 [[group.row.parts]]
 name = "`spans`: parts with looks of their own"
 since = "0.5"
-notes = { android = "Since the next version. In 0.5 it is one text with one look.", web = "Since the next version. In 0.5 it is one text with one look." }
+notes = { android = "Since 0.6. In 0.5 it is one text with one look.", web = "Since 0.6. In 0.5 it is one text with one look." }
 [[group.row.parts]]
 name = "`selectable` with a \"…\" after several lines"
 since = "0.1.2"
@@ -60,7 +60,7 @@ docs = "../guide/elements.md#text-fields-and-switches"
 [[group.row.parts]]
 name = "`font`"
 since = "0.5"
-notes = { android = "Since the next version.", web = "Since the next version." }
+notes = { android = "Since 0.6.", web = "Since 0.6." }
 
 [[group.row]]
 elements = ["Switch"]
@@ -494,7 +494,7 @@ since = "0.1.2"
 docs = "../guide/testing.md"
 stubs = ["gtk"]
 gtk = "no"
-notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "Since the next version. The app clicks by itself in a window that nobody sees." }
+notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "Since 0.6. The app clicks by itself in a window that nobody sees." }
 
 [[group.row]]
 name = "The inspector"
@@ -599,11 +599,11 @@ docs = "commands.md"
 name = "`uxide run --hot`"
 since = "0.1"
 docs = "../guide/hot-reload.md"
-notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since the next version.", gtk = "Since the next version." }
+notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since 0.6.", gtk = "Since 0.6." }
 
 [[group.row]]
 name = "`uxide run --preview`"
-since = "next"
+since = "0.6"
 docs = "../guide/preview.md"
 ios = "partly sim"
 android = "partly sim"

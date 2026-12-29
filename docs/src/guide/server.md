@@ -36,7 +36,7 @@ pub mod api {
 # assert_eq!(api::todos(true, None).key(), "/todos?open_only=true");
 ```
 
-`#[endpoints]` is what makes the compiler look for a forgotten one; see [the server](#the-server). Since the next version. In a file of its own, `api.rs`, call the module something else and hand its content on, since Rust lets no attribute see into another file: `pub use described::*;` and `#[endpoints] mod described { … }`.
+`#[endpoints]` is what makes the compiler look for a forgotten one; see [the server](#the-server). Since 0.6. In a file of its own, `api.rs`, call the module something else and hand its content on, since Rust lets no attribute see into another file: `pub use described::*;` and `#[endpoints] mod described { … }`.
 
 Arguments that are not in the address go into the query of a `GET` or `DELETE`, and into a JSON body for `POST`, `PUT` and `PATCH`. A `None` is left out.
 
@@ -157,7 +157,7 @@ pub fn service() -> Service {
 # assert_eq!(ask(Request::get("/todos/8")).status, 404);
 ```
 
-`Handlers` comes from `#[endpoints]` and has a field for each description. Without `todo` the server does not compile, and the error names it: ``missing field `todo` in initializer of `Handlers` ``. Since the next version. `Service::new().on(todo::serve_in(…))` adds endpoints one by one, for a server that answers only a part. **It says nothing about one that you forget**: the app gets a 404 then, so test every endpoint with [`answer_from`](testing.md).
+`Handlers` comes from `#[endpoints]` and has a field for each description. Without `todo` the server does not compile, and the error names it: ``missing field `todo` in initializer of `Handlers` ``. Since 0.6. `Service::new().on(todo::serve_in(…))` adds endpoints one by one, for a server that answers only a part. **It says nothing about one that you forget**: the app gets a 404 then, so test every endpoint with [`answer_from`](testing.md).
 
 The handler gets what the layer passes on, then the arguments with their types, and must return the type of the description.
 
@@ -373,7 +373,7 @@ fn main() -> std::io::Result<()> {
 
 ### Run both
 
-`uxide run ios`, or any other platform, also builds and starts the server, and ends it with the app. Since the next version; before, start it with `cargo run` in another terminal.
+`uxide run ios`, or any other platform, also builds and starts the server, and ends it with the app. Since 0.6; before, start it with `cargo run` in another terminal.
 
 ```text
 $ uxide run android --hot
