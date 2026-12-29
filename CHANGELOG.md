@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+Fixed:
+
+- `uxide test mac`: a tap or a long press got lost when somebody moved the mouse meanwhile. The app no longer hears of the real pointer during a test.
+
 ## 0.7.0 (2026-12-29)
 
 0.6.0 is not on crates.io, so [what is new in it](https://github.com/k18k/uxide/blob/main/CHANGELOG.md#060-2026-12-29) comes with this version too: the preview on a phone from a QR code, hot reload everywhere, and `uxide run` that starts the server.
