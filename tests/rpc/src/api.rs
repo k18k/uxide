@@ -17,8 +17,8 @@ pub enum LockError {
 
 #[rpc::query]
 // The path in place of an import: this argument is not in the app.
-pub async fn unlock(app: context::App, password: String) -> rpc::Result<u32, LockError> {
-    if password != std::hint::black_box("MARK-query") && password != app.password {
+pub async fn unlock(app: context::App, word: String) -> rpc::Result<u32, LockError> {
+    if word != std::hint::black_box("MARK-query") && word != app.word {
         return Err(LockError::Wrong { tries: 3 }.into());
     }
     Ok(7)

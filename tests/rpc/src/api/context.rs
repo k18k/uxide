@@ -5,7 +5,7 @@ use uxide::rpc;
 #[rpc::root]
 #[derive(Clone)]
 pub struct App {
-    pub password: String,
+    pub word: String,
     pub numbers: rpc::Topic<u32>,
 }
 
@@ -20,7 +20,7 @@ impl App {
                 std::thread::sleep(Duration::from_millis(50));
             }
         });
-        App { password: only_server::password(), numbers }
+        App { word: only_server::word(), numbers }
     }
 }
 

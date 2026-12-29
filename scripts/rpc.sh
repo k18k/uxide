@@ -2,6 +2,7 @@
 # An app and its server in one project, tests/rpc. Without an argument: that nothing of the server is
 # in a build of the app, debug or release, for any target that this computer can build a library for.
 #     scripts/rpc.sh web        the app listens to its server on real views: ios, android, web, mac
+# TARGETS names some targets in place of all, for a quick run.
 set -euo pipefail
 cd "$(dirname "$0")/../tests/rpc"
 export CARGO_TARGET_DIR=$PWD/target
@@ -39,7 +40,7 @@ cargo build -q --locked --bin rpc_app
 for mark in "${marks[@]}"; do has "$mark" target/debug/rpc_app || fail "the server lacks $mark: this check would find nothing"; done
 [ "$(tree --target "$(rustc -vV | sed -n 's/^host: //p')" | grep -cE "$crates")" -ge 3 ] || fail "the server lacks its crates"
 
-for target in wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios aarch64-apple-ios-macabi; do
+for target in ${TARGETS:-wasm32-unknown-unknown aarch64-linux-android aarch64-apple-ios aarch64-apple-ios-macabi}; do
     rustup target add "$target" >/dev/null 2>&1
     if tree --target "$target" | grep -E "$crates"; then fail "an app for $target needs a crate of the server"; fi
     # A static library needs no linker, but `uxide` is a shared one too, for hot reload. Nobody uses
