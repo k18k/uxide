@@ -7,6 +7,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 Fixed:
 
 - `uxide test mac`: a tap or a long press got lost when somebody moved the mouse meanwhile. The app no longer hears of the real pointer during a test.
+- `Headless`: a database of `use_database` answers after every event, also after `set_active`, `set_state`, `resize`, `set_text_scale`, `open_link`, `back`, `swipe_away_sheet`, `reload` and `advance`. (#176)
 
 ## 0.7.0 (2026-12-29)
 

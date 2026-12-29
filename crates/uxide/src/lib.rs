@@ -1782,6 +1782,66 @@ mod tests {
         assert_eq!(app.address(), "/orders");
     }
 
+    /// Shows how many calls of a database have been answered. Each of these events starts one: a change
+    /// of the app or its window, and coming back to this screen.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[component]
+    fn Counts(count: Signal<usize>) -> impl IntoView {
+        let load = move || {
+            spawn(async move {
+                let rows = Database::run("a.db", vec![Sql::new("SELECT 1")]).or(|| Err("no database".into())).await;
+                count.update(|count| *count += rows.map_or(0, |rows| rows.len()));
+            });
+        };
+        effect(move || {
+            let _ = (app_state(), window_size(), text_scale());
+            load();
+        });
+        on_return(load);
+        ux! { Text { "{count}" } }
+    }
+
+    #[test]
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    fn a_database_answers_after_everything_that_happens_to_an_app() {
+        let count = signal(0);
+        let mut app = Headless::mount(move || ux! { Counts { count } });
+        app.use_database();
+        let answers = |app: &Headless| {
+            let now = count.get_untracked();
+            count.set(0);
+            app.activate();
+            now
+        };
+        assert_eq!(answers(&app), 1);
+        app.set_active(false);
+        assert_eq!(answers(&app), 1, "set_active");
+        app.set_state(AppState::Active);
+        assert_eq!(answers(&app), 1, "set_state");
+        app.resize(800, 600);
+        assert_eq!(answers(&app), 1, "resize");
+        app.set_text_scale(1.5);
+        assert_eq!(answers(&app), 1, "set_text_scale");
+        app.set_text_scale(1.0);
+        answers(&app);
+
+        push("More", || ux! { Text { "More" } });
+        app.back();
+        assert_eq!(answers(&app), 1, "back");
+        sheet(|| ux! { Text { "Sheet" } });
+        app.swipe_away_sheet();
+        assert_eq!(answers(&app), 1, "swipe_away_sheet");
+
+        spawn(async move {
+            let rows = Database::run("a.db", vec![Sql::new("SELECT 1")]).or(|| Err("no database".into())).await;
+            count.set(rows.map_or(0, |rows| rows.len()));
+        });
+        app.advance(0);
+        assert_eq!(answers(&app), 1, "advance");
+        app.reload(move || ux! { Counts { count } });
+        assert_eq!(answers(&app), 1, "reload");
+    }
+
     #[test]
     fn a_sheet_can_have_an_address_and_a_link_closes_it() {
         let app = Headless::mount(Shop);
