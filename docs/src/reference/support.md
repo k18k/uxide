@@ -216,6 +216,7 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 |---|---|---|---|---|---|---|
 | [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | next |
 | [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, not tried | 0.1 |
 | [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 
@@ -226,6 +227,11 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
 - **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since the next version.
 - **`uxide run --hot`**, Linux: Since the next version.
+- **`uxide run --preview`**, iOS: Without native code of your own. Installing on an iPhone was not tried.
+- **`uxide run --preview`**, Android: Without native code of your own.
+- **`uxide run --preview`**, Web: Not needed: `uxide run web --phone` opens the page.
+- **`uxide run --preview`**, Linux: The app runs on this computer anyway.
+- **`uxide run --preview`**, macOS: The app runs on this computer anyway.
 - **`uxide build`**, iOS: Signing and the App Store were not tried.
 - **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).

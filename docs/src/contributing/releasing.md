@@ -27,19 +27,11 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
    scripts/check.sh
    ```
 
-6. Start the slow checks on GitHub and wait for them. They also run every Monday:
+6. Start the slow checks, a Mac and a web build of a new app, and wait for them. They also run every Monday:
 
    ```bash
    gh workflow run weekly.yml
    ```
-
-   What needs a Mac runs on yours, because one of GitHub is hard to get:
-
-   ```bash
-   scripts/ios-release.sh
-   ```
-
-   GitHub tried macOS 26 too, and a window there differs from one on a newer macOS at the first start of an app. If you have such a Mac, run `scripts/mac.sh` on it.
 
 7. Try a new app on iOS, Android and the web. CI covers only its tests and its web build.
 

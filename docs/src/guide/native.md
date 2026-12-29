@@ -113,7 +113,7 @@ let native = native.ios(move |mtm| { /* create and return a UIView */ });
 #[cfg(target_os = "android")]
 let native = native.android("com.example.myapp.Dial", move |view| { /* connect it to signals */ });
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 let native = native.web(move |document| { /* create and return an Element */ });
 # let app = uxide::headless::Headless::mount(move || native);
 # assert_eq!(app.natives(), ["Dial"]);

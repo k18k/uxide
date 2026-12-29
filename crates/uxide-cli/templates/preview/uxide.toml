@@ -1,0 +1,20 @@
+# Uxide Preview shows an app that is being written, after a scan of the code that
+# `uxide run --preview` prints.
+[app]
+name = "Uxide Preview"
+id = "dev.uxide.preview"
+version = "0.1.0"
+build = 1
+platforms = ["ios", "android"]
+
+[ios]
+
+[ios.info]
+NSLocalNetworkUsageDescription = "Loads your app from your computer."
+NSCameraUsageDescription = "Scans the code that shows your app, and lets your app use the camera."
+NSMicrophoneUsageDescription = "Lets the app that you preview record sound."
+NSLocationWhenInUseUsageDescription = "Lets the app that you preview know where you are."
+NSFaceIDUsageDescription = "Lets the app that you preview ask who you are."
+NSContactsUsageDescription = "Lets the app that you preview read your contacts."
+NSPhotoLibraryUsageDescription = "Lets the app that you preview see your photos."
+UIBackgroundModes = ["audio"]

@@ -11,7 +11,7 @@ use crate::patches::protocol::{
 use crate::view::{
     self, Align, Appear, Button, Canvas, Color, ContentType, Drag, Frame, Icon, Image, IntoView, Justify, Keyboard,
     Layers, List, Native, Node, Padding, Pinch, Prop, Refresh, ReturnKey, Row, ScrollView, Scrolling, Separators,
-    Spinner, Switch, Text, TextInput, View, Weight,
+    Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, View, Weight,
 };
 use crate::{Fill, Gradient, Point, Segment, Shape, Signal, Size, signal};
 use serde::Serialize;
@@ -317,6 +317,9 @@ impl Base {
                 own.into_view()
             }
             Element::List(list) => self.list(list),
+            Element::Native(native) if self.0.preview.is_some() && !is_of_uxide(native) => {
+                super::own::not_here(&native.name)
+            }
             Element::Native(native) => {
                 let mut own = Native::new(native.name.clone());
                 own.swift = native.swift.clone();
@@ -339,6 +342,13 @@ impl Base {
                 own.into_view()
             }
             Element::Canvas { shapes, size, on_hold, frame } => self.canvas(*shapes, *size, *on_hold, frame),
+            Element::Tabs(selected, tabs) => {
+                let mut own = Tabs::new();
+                own.selected = self.shared(selected);
+                own.children = tabs.iter().map(|tab| self.tab(tab)).collect();
+                own.into_view()
+            }
+            Element::Stack(stack) => self.stack(stack),
             Element::Own(name, given) => super::own::build(self, name, given),
             Element::Place(id, elements) => {
                 let place = match self.since(*id) {
@@ -367,6 +377,32 @@ impl Base {
                 Node::each_keyed(move || order.get(), |id| *id, row)
             }
         }
+    }
+
+    fn tab(&self, tab: &crate::patches::protocol::Tab) -> Node {
+        // From here to `into_view` everything is in this tab.
+        let mut own = Tab::new();
+        self.stand(tab.place);
+        own.title = tab.title.clone();
+        own.icon = tab.icon.clone();
+        own.badge = self.maybe(&tab.badge, string);
+        own.children = tab.children.iter().map(|child| self.element(child)).collect();
+        own.into_view()
+    }
+
+    fn stack(&self, stack: &crate::patches::protocol::Stack) -> Node {
+        let (title, actions) = match self.since(stack.place) {
+            Some(Change::Header(_, title, actions)) => (title, actions),
+            _ => (stack.title.clone(), stack.actions.clone()),
+        };
+        let mut own = Stack::new().title(title.clone());
+        self.stand(stack.place);
+        let header = signal((title, actions));
+        self.keep(|inner| &inner.titled, stack.place, header);
+        self.title_bar(header);
+        own.hide_header = stack.hide_header;
+        own.children = stack.children.iter().map(|child| self.element(child)).collect();
+        own.into_view()
     }
 
     fn input(&self, input: &crate::patches::protocol::Input) -> Node {
@@ -470,6 +506,13 @@ impl Base {
             Holder::Layers => fill!(Layers),
         }
     }
+}
+
+/// Whether every app can have this element. The code of others is only in their own app.
+fn is_of_uxide(native: &crate::patches::protocol::Native) -> bool {
+    let (name, own) =
+        if cfg!(target_os = "android") { (&native.kotlin, "dev.uxide.") } else { (&native.swift, "Uxide") };
+    name.as_ref().is_some_and(|name| name.starts_with(own))
 }
 
 /// The controls of Uxide want the colors of the theme from Rust on Android, which a package

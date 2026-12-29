@@ -18,6 +18,8 @@ New:
 - `Headless`: `use_database()` runs `Database` in a real SQLite. (#165)
 - `uxide run web --hot` and `uxide run gtk --hot`: hot reload on every platform. The web page loads again and goes on with its state and its open screens; on Linux the window stays. And everywhere a signal with a type of your own keeps its value if the type has `Serialize` and `Deserialize`.
 - `uxide run` starts the server of a full-stack app too, on every platform, and starts it again when its code has changed. If its port is taken, the next free one will do, and the app is told. `server` under `[run]` names one in a package of its own.
+- [`uxide run --preview`](https://k18k.github.io/uxide/guide/preview.html): your app on a phone from a QR code, with native views and without a build for that phone. Changes load by themselves, and the app keeps its state, also on an iPhone. `uxide preview install` puts the app that scans the code on your phone. (#157)
+- `Tabs`, `Stack` and `routes` work inside of a patchable component. Patches that are made with this version do not go to apps with 0.5.
 - `uxide test mac` runs the tests of an app in a window that nobody sees.
 
 Fixed:
@@ -32,6 +34,7 @@ Fixed:
 - Web: after a long press the `on_click` of the same element ran too, when the finger was lifted later than a moment after it.
 - iOS and macOS: with `on_key` or `shortcut` an empty view was put where SwiftUI allows none, and UIKit complained.
 - `Headless`: a button is found by its `label` too, as on a screen.
+- `uxide test ios`: `tap` finds an element in a window that does not fill the screen.
 - `uxide test`: `tap` answers a dialog in a browser too, and `back` leaves the screen on Android also while the keyboard is open.
 
 ## 0.5.0 (2026-12-28)

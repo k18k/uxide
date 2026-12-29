@@ -90,10 +90,16 @@ final class UxideTesting: NSObject {
         let label = view.accessibilityLabel ?? (view as? UITextField)?.placeholder ?? ""
         if !text.isEmpty || !label.isEmpty || field {
             let middle = CGPoint(x: frame.midX, y: frame.midY)
+            // A touch is given for the whole screen, and a window need not begin where that does.
+            #if targetEnvironment(macCatalyst)
+            let start = CGPoint.zero
+            #else
+            let start = window.frame.origin
+            #endif
             views.append(view)
             seen.append(Seen(
                 text: text, label: label == text ? "" : label, field: field, shown: inside.contains(middle),
-                x: middle.x, y: middle.y, width: frame.width, height: frame.height
+                x: middle.x + start.x, y: middle.y + start.y, width: frame.width, height: frame.height
             ))
         }
         view.subviews.forEach { walk($0, clip: inside, into: &seen) }

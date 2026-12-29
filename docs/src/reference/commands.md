@@ -26,6 +26,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 - Since 0.2: `new --template`, `upgrade`.
 - Since 0.4.1: `patch`.
 - Since 0.5: `mac` and `gtk`.
+- Since the next version: `run --preview` and `preview install`.
 
 ## Options of `run`
 
@@ -38,7 +39,8 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `--inspect` | all | Shows the elements and signals of the running app, and what has changed why, [in your browser](../guide/inspector.md) |
 | `--env NAME=value` | all | What `uxide::env("NAME")` returns in the app. May be repeated |
 | `--phone` | web | Also serves the app to other devices in your network, and shows a QR code that opens it on a phone |
-| `--port <number>` | web | The local port; 9000 by default |
+| `--preview` | in place of a platform | Shows a QR code that opens the app in [Uxide Preview](../guide/preview.md) on a phone. Since the next version |
+| `--port <number>` | web, `--preview` | The local port; 9000 by default, 4747 for a preview |
 | `--no-server` | all | Leaves out the [server](../guide/server.md#run-both) of the app. Since the next version |
 | `--no-open` | web | Does not open the browser |
 
@@ -68,7 +70,7 @@ Values that everybody on the project uses go into [`uxide.toml`](config.md). `--
 
 ## On a phone without a cable
 
-`--phone` lets a phone in the same network open the web version of your app. Since 0.1.2.
+`uxide run --preview` shows the app itself on a phone, with native views: see [Your app on a phone in a minute](../guide/preview.md). `--phone` lets a phone in the same network open the web version of your app. Since 0.1.2.
 
 ```bash
 uxide run web --watch --phone

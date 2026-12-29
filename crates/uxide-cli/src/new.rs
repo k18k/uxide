@@ -273,7 +273,7 @@ pub fn run_module(folder: &str) -> Result<(), String> {
 
 /// The framework dependency: this checkout while Uxide is developed from
 /// source, the published version otherwise.
-fn dependency(features: &[&str]) -> String {
+pub fn dependency(features: &[&str]) -> String {
     let features = if features.is_empty() { String::new() } else { format!(", features = {features:?}") };
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     match checkout.canonicalize() {

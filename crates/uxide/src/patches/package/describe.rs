@@ -13,7 +13,7 @@ use crate::{ElementRef, Fill, Point, Scope, ScrollTo, Segment, Shape, Signal, Si
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use super::{Builder, fresh, keep, link, listen, missing, own_of, tell};
+use super::{Builder, follow_header, fresh, keep, link, listen, missing, own_of, tell};
 
 const ROLES: [Color; 10] = [
     Color::Text,
@@ -555,6 +555,47 @@ fn describe(node: &Node) -> Element {
             Element::Rows(id, rows.into_iter().filter_map(|(id, element)| Some((id, element?))).collect())
         }
         // Tabs, stacks and routes stay in the native part of an app.
+        Node::Tabs(tabs) => {
+            let tabs_of = |child: &Node| if let Node::Tab(tab) = child { Some(describe_tab(tab)) } else { None };
+            Element::Tabs(shared(tabs.selected), tabs.children.iter().filter_map(tabs_of).collect())
+        }
+        Node::Stack(stack) => describe_stack(stack),
         other => missing(other.name()),
     }
+}
+
+/// The number that a stack or a tab has got where it began.
+fn place(number: Option<u64>) -> u32 {
+    number.and_then(|number| number.try_into().ok()).unwrap_or_else(fresh)
+}
+
+fn describe_tab(tab: &view::Tab) -> crate::patches::protocol::Tab {
+    crate::patches::protocol::Tab {
+        place: place(tab.place.number()),
+        title: tab.title.clone(),
+        icon: tab.icon.clone(),
+        badge: maybe(&tab.badge, Scalar::Text),
+        children: describe_all(&tab.children),
+    }
+}
+
+fn describe_stack(stack: &view::Stack) -> Element {
+    let place = place(stack.place);
+    let first = Rc::new(RefCell::new(None));
+    let (slot, is_known) = (first.clone(), Cell::new(false));
+    follow_header(stack.header, move |title, actions| {
+        if is_known.replace(true) {
+            tell(Change::Header(place, title, actions));
+        } else {
+            slot.replace(Some((title, actions)));
+        }
+    });
+    let (title, actions) = first.take().expect("an effect runs at once");
+    Element::Stack(Box::new(crate::patches::protocol::Stack {
+        place,
+        title,
+        actions,
+        hide_header: stack.hide_header,
+        children: describe_all(&stack.children),
+    }))
 }

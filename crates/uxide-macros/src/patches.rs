@@ -95,6 +95,28 @@ pub fn in_main() -> (Tokens, Tokens) {
     (carry.unwrap_or_default(), describe)
 }
 
+/// How an app that is a package as a whole starts, for `uxide run --preview`. Others must not
+/// have it: a patch would contain the app.
+pub fn whole() -> Tokens {
+    let is_whole = std::env::var("UXIDE_PREVIEW").is_ok_and(|value| !value.is_empty());
+    let entry = is_whole.then(|| {
+        quote! {
+            #[cfg(target_os = "wasi")]
+            #[unsafe(no_mangle)]
+            extern "C" fn uxide_component___app() {
+                ::uxide::patches::mount(|_| {
+                    __uxide_main();
+                    ::uxide::patches::launched()
+                });
+            }
+        }
+    });
+    quote! {
+        const _: ::core::option::Option<&str> = ::core::option_env!("UXIDE_PREVIEW");
+        #entry
+    }
+}
+
 /// Without a word in the brackets it is the usual component.
 pub fn component(kind: Tokens, function: ItemFn) -> syn::Result<Tokens> {
     expand(&syn::parse2(kind)?, function)

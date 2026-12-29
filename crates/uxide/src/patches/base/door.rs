@@ -1,7 +1,9 @@
 //! The interpreter, and the functions that a package can call.
 
 use std::fmt::Display;
+use std::rc::Rc;
 
+use super::Preview;
 use crate::patches::protocol::{Change, Event, Reply, Wanted};
 use wasmi::{Caller, Config, Engine, Error, ExternType, Instance, Linker, Memory, Module, Store, TypedFunc, Val};
 
@@ -13,6 +15,7 @@ struct Host {
     /// What the package has printed, for the message of a panic.
     printed: Vec<u8>,
     is_on_top: Option<Box<dyn Fn(u32) -> bool>>,
+    preview: Option<Rc<Preview>>,
 }
 
 /// The components of a package, and those of the app that it uses, with their properties.
@@ -77,6 +80,11 @@ impl Door {
         self.store.data_mut().is_on_top = Some(Box::new(is_on_top));
     }
 
+    /// What the package asks for is that of another app.
+    pub fn is_of(&mut self, preview: Rc<Preview>) {
+        self.store.data_mut().preview = Some(preview);
+    }
+
     pub fn components(&self) -> Vec<String> {
         self.shapes.has.iter().map(|(name, _)| name.clone()).collect()
     }
@@ -131,6 +139,19 @@ fn bytes(caller: &Caller<'_, Host>, at: u32, length: u32) -> Result<Vec<u8>, Err
 fn put(caller: &mut Caller<'_, Host>, at: u32, bytes: &[u8]) -> Result<(), Error> {
     let memory = caller.data().memory.ok_or_else(|| Error::new("the package is not ready"))?;
     memory.write(caller, at as usize, bytes).map_err(|error| Error::new(text(error)))
+}
+
+/// The app has the environment and the assets of its own project, and what it stores must not
+/// meet that of another one.
+fn answer_for(preview: &Preview, wanted: Wanted) -> Reply {
+    let own = |key: String| format!("{}/{key}", preview.id);
+    match wanted {
+        Wanted::Env(name) => Reply::Text(preview.env.get(&name).cloned()),
+        Wanted::Asset(path) => Reply::Text(Some(format!("{}{path}", preview.assets))),
+        Wanted::Load(key) => answer(Wanted::Load(own(key))),
+        Wanted::Save(key, value) => answer(Wanted::Save(own(key), value)),
+        wanted => answer(wanted),
+    }
 }
 
 fn answer(wanted: Wanted) -> Reply {
@@ -190,7 +211,10 @@ fn linker(engine: &Engine, module: &Module) -> Result<Linker<Host>, String> {
                     let is_on_top = caller.data().is_on_top.as_ref().is_none_or(|is_on_top| is_on_top(id));
                     Reply::Number(f64::from(is_on_top))
                 }
-                wanted => answer(wanted),
+                wanted => match caller.data().preview.clone() {
+                    Some(preview) => answer_for(&preview, wanted),
+                    None => answer(wanted),
+                },
             };
             let reply = crate::patches::protocol::write(&reply);
             let length = reply.len() as u32;

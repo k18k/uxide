@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use crate::patches::protocol::{Argument, Event, Passed};
-use crate::view::Node;
+use crate::view::{Color, IntoView, Node, Prop, Text, View};
 use crate::{Signal, signal};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -90,8 +90,24 @@ fn known<T: DeserializeOwned>(bytes: &[u8]) -> T {
 
 /// Builds a component of the app for a package.
 pub fn build(base: &Base, name: &str, given: &[Passed]) -> Node {
-    let entry = entry(name).expect("the package was checked for it");
+    // Only in a preview; the package was checked otherwise.
+    let Some(entry) = entry(name) else { return not_here(name) };
     (entry.build)(&Given { base: base.clone(), all: given.to_vec() })
+}
+
+/// Stands for native code of an app that is looked at in another one.
+pub fn not_here(name: &str) -> Node {
+    let mut text = Text::new();
+    text.content =
+        Prop::Static(format!("`{name}` has native code of its own, which no preview has. See it with `uxide run`."));
+    text.font_size = Some(13.0);
+    text.color = Some(Prop::Static(Color::SecondaryText));
+    let mut place = View::new();
+    place.padding.all = 12.0;
+    place.corner_radius = 8.0;
+    place.background = Some(Prop::Static(Color::Surface.into()));
+    place.children = vec![text.into_view()];
+    place.into_view()
 }
 
 /// Whether a package fits this app: what it has takes the same properties as here, and

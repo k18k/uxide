@@ -302,7 +302,7 @@ fn survives_reload(type_name: &str) -> bool {
 pub mod hot {
     use std::collections::HashMap;
 
-    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     use serde_json::{Value, json};
 
     use super::{Kept, Origin, RUNTIME, plain, survives_reload};
@@ -350,8 +350,9 @@ pub mod hot {
         kept.collect()
     }
 
-    /// The app's state as JSON, for a browser: the page loads again there, and with it all memory.
-    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    /// The app's state as JSON, for a browser and for a package: both start again with new
+    /// memory.
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn save() -> String {
         let signals = written(|_| true)
             .into_iter()
@@ -361,7 +362,7 @@ pub mod hot {
     }
 
     /// Like [`begin`], with what [`save`] has written before the page was loaded again.
-    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn resume(saved: &str) -> Option<()> {
         let saved: Value = serde_json::from_str(saved).ok()?;
         let signals: Vec<(String, usize, String, Value)> = serde_json::from_value(saved["signals"].clone()).ok()?;

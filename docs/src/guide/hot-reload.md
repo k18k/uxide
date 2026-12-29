@@ -15,7 +15,7 @@ On phones it takes less than a second, without a restart. You stay on the same t
 
 The framework is loaded once and holds all state. Only your app's code is built and loaded again; its root component runs once more, and every signal created at the same place as before takes over the old value.
 
-It works on Android emulators and phones, and in the iOS simulator. iOS does not let an app on a phone load new code; a way around that is [planned](https://github.com/k18k/uxide/issues/157).
+It works on Android emulators and phones, and in the iOS simulator. iOS does not let an app on a phone load new code. There [`uxide run --preview`](preview.md) does nearly the same, since the next version.
 
 In a browser the page loads again, which takes the time of a build, two or three seconds for a small app. The app leaves its signals and its open screens for the new page, which goes on from there. `--watch` loads the page again without that: the address stays, and everything else starts fresh.
 

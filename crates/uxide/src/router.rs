@@ -230,14 +230,26 @@ pub(crate) struct Top {
 type OpenAddress = Rc<dyn Fn(&str) -> Option<String>>;
 type PatternOf = fn(&str) -> Option<&'static str>;
 
+/// Who opens an address.
+#[derive(Clone)]
+enum Opens {
+    App(OpenAddress),
+    /// A package has the whole app. It answers with [`end_move`] when its screens are there.
+    #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+    Package(Rc<dyn Fn(&str)>),
+}
+
 #[derive(Default)]
 struct Router {
     last_id: u64,
     screens: Vec<Open>,
     base: String,
     /// The app's own function, and an id that tells whose it is.
-    open: Option<(u64, OpenAddress)>,
+    open: Option<(u64, Opens)>,
     pattern: Option<PatternOf>,
+    /// The routes of addresses that a package has named.
+    #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+    named: std::collections::HashMap<String, &'static str>,
     /// The tab on screen, and the name of what is under all opened screens. Known
     /// only if somebody asked for it with [`on_screen`](crate::on_screen).
     tab: Option<(usize, String)>,
@@ -309,6 +321,10 @@ pub(crate) fn is_open(id: u64) -> bool {
 /// The route of an address, as the app wrote it on its enum. Without the part
 /// after the `?`, which says nothing about the kind of the screen.
 pub(crate) fn pattern(address: &str) -> &'static str {
+    #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+    if let Some(named) = ROUTER.with_borrow(|router| router.named.get(address).copied()) {
+        return named.split('?').next().unwrap_or_default();
+    }
     let found = ROUTER.with_borrow(|router| router.pattern).and_then(|pattern| pattern(address));
     found.and_then(|pattern| pattern.split('?').next()).unwrap_or_default()
 }
@@ -382,13 +398,13 @@ pub(crate) fn remember() {
 }
 
 /// Where the user is, for [`set_trail`] after the page was loaded again.
-#[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn trail() -> serde_json::Value {
     remember();
     TRAIL.take().map_or(serde_json::Value::Null, |trail| serde_json::json!([trail.base, trail.addresses]))
 }
 
-#[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn set_trail(written: &serde_json::Value) {
     if let Ok((base, addresses)) = serde_json::from_value(written.clone()) {
         TRAIL.set(Some(Trail { base, addresses }));
@@ -480,7 +496,7 @@ pub fn routes<R: Route>(current: impl Fn() -> R + 'static, open: impl Fn(R) + 's
     });
     let owner = ROUTER.with_borrow_mut(|router| {
         let owner = router.fresh_id();
-        router.open = Some((owner, open));
+        router.open = Some((owner, Opens::App(open)));
         router.pattern = Some(|address| R::from_address(address).map(|route| route.pattern()));
         owner
     });
@@ -490,6 +506,13 @@ pub fn routes<R: Route>(current: impl Fn() -> R + 'static, open: impl Fn(R) + 's
             router.open.take_if(|(own, _)| *own == owner);
         });
     });
+    if let Some(elsewhere) = crate::patches::inside::elsewhere() {
+        effect(move || {
+            let route = current();
+            (elsewhere.is_at)(&route.address(), route.pattern());
+        });
+        return;
+    }
     effect(move || {
         let base = current().address();
         let same = ROUTER.with_borrow_mut(|router| std::mem::replace(&mut router.base, base.clone()) == base);
@@ -504,7 +527,14 @@ pub fn routes<R: Route>(current: impl Fn() -> R + 'static, open: impl Fn(R) + 's
 fn show(address: &str) -> Option<usize> {
     let (open, last_id) =
         ROUTER.with_borrow(|router| (router.open.as_ref().map(|(_, open)| open.clone()), router.last_id));
-    let address = open?(address)?;
+    let address = match open? {
+        Opens::App(open) => open(address)?,
+        #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+        Opens::Package(open) => {
+            open(address);
+            return None;
+        }
+    };
     Some(ROUTER.with_borrow_mut(|router| {
         let mut new: Vec<_> = router.screens.iter_mut().filter(|screen| screen.id > last_id).collect();
         if let Some(top) = new.last_mut() {
@@ -512,6 +542,81 @@ fn show(address: &str) -> Option<usize> {
         }
         new.len()
     }))
+}
+
+/// In a package: runs the app's own function for an address. Returns how the app writes
+/// it, and its route.
+#[cfg(target_os = "wasi")]
+pub(crate) fn open_here(address: &str) -> Option<(String, String)> {
+    let Some((_, Opens::App(open))) = ROUTER.with_borrow(|router| router.open.clone()) else { return None };
+    let address = open(address)?;
+    let route = pattern(&address).to_string();
+    Some((address, route))
+}
+
+/// What a package that has the whole app tells about its addresses.
+#[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+pub(crate) mod of_package {
+    use std::rc::Rc;
+
+    use super::{Opens, ROUTER, changed, place, platform};
+
+    /// Takes the routes of the app. Returns a number for [`leaves`].
+    pub fn comes(open: impl Fn(&str) + 'static) -> u64 {
+        ROUTER.with_borrow_mut(|router| {
+            let owner = router.fresh_id();
+            router.open = Some((owner, Opens::Package(Rc::new(open))));
+            owner
+        })
+    }
+
+    pub fn leaves(owner: u64) {
+        let is_gone = ROUTER.with_borrow_mut(|router| {
+            let is_own = router.open.take_if(|(own, _)| *own == owner).is_some();
+            if is_own {
+                router.named.clear();
+                router.base.clear();
+            }
+            is_own
+        });
+        if is_gone {
+            changed();
+        }
+    }
+
+    pub fn is_at(address: String, route: &'static str) {
+        let is_same = ROUTER.with_borrow_mut(|router| {
+            router.named.insert(address.clone(), route);
+            std::mem::replace(&mut router.base, address.clone()) == address
+        });
+        if !is_same {
+            changed();
+        }
+    }
+
+    /// The steps up to [`end_move`] are one move. Returns what that wants to know.
+    pub fn begin_move() -> u64 {
+        ROUTER.with_borrow_mut(|router| {
+            router.paused += 1;
+            router.last_id
+        })
+    }
+
+    /// The last screen that has opened since [`begin_move`] gets the address.
+    pub fn end_move(last_id: u64, opened: Option<(String, &'static str)>) {
+        let is_below = opened.is_some_and(|(address, route)| {
+            ROUTER.with_borrow_mut(|router| {
+                router.named.insert(address.clone(), route);
+                let new = router.screens.iter_mut().rfind(|screen| screen.id > last_id);
+                new.map(|screen| screen.address = Some(address)).is_none()
+            })
+        });
+        if is_below && !place().screens.is_empty() {
+            platform().pop_to_root();
+        }
+        ROUTER.with_borrow_mut(|router| router.paused = router.paused.saturating_sub(1));
+        changed();
+    }
 }
 
 /// Opens a route, as a link to its address would.
@@ -523,6 +628,11 @@ pub fn go(route: impl Route) {
 pub fn open_address(address: &str) -> bool {
     if let Some(elsewhere) = crate::patches::inside::elsewhere() {
         (elsewhere.open)(address);
+        return true;
+    }
+    #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
+    if let Some((_, Opens::Package(open))) = ROUTER.with_borrow(|router| router.open.clone()) {
+        open(address);
         return true;
     }
     as_one_move(|| {
@@ -584,7 +694,8 @@ pub fn travel(to: &Place) {
 /// Runs a change that may replace the app's whole layout, and with it the
 /// screens that were open; the one the user was looking at opens again.
 pub(crate) fn keep_address(change: impl FnOnce()) {
-    if ROUTER.with_borrow(|router| router.open.is_none()) {
+    // What is around a package looks after it.
+    if crate::patches::inside::elsewhere().is_some() || ROUTER.with_borrow(|router| router.open.is_none()) {
         return change();
     }
     as_one_move(|| {

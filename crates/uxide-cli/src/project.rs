@@ -754,7 +754,9 @@ fn module_packages(dir: &Path, app: &str, config: &mut Config) -> Result<(Vec<Mo
             let version = package["version"].as_str().unwrap_or_default();
             crate::template::modules::load(&own).map_err(|error| with_versions(error, version))?;
             let features = nodes.iter().find(|node| node["id"] == package["id"]).map(|node| list(&node["features"]));
-            is_patchable = features.is_some_and(|features| features.iter().any(|feature| feature == "patchable"));
+            let has = |wanted: &str| features.as_ref().is_some_and(|all| all.iter().any(|feature| feature == wanted));
+            // The app that shows others has no component of its own that a patch replaces.
+            is_patchable = has("patchable") && !has("preview");
         }
         let needs = &package["metadata"]["uxide"];
         if needs.is_null() {

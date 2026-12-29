@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -124,12 +125,40 @@ fn build(project: &Project, release: bool) -> Result<Vec<(String, Vec<u8>)>, Str
 }
 
 fn build_one(project: &Project, name: &str, release: bool) -> Result<Vec<u8>, String> {
+    compile(project, release, |build| build.env("UXIDE_PACKAGE", name))?
+        .ok_or_else(|| format!("the package `{name}` does not compile (see above)"))
+}
+
+/// The whole app as one package for development. `None` if it does not compile.
+pub fn build_whole(project: &Project) -> Result<Option<Vec<u8>>, String> {
+    /// The `Cargo.lock` of the last build that worked.
+    static LAST: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+    ensure_target(TARGET)?;
+    let lock = std::fs::read(project.workspace_root.join("Cargo.lock")).ok();
+    let is_known = lock.is_some() && *LAST.lock().unwrap_or_else(PoisonError::into_inner) == lock;
+    // The feature is of no use to the app itself, so it need not have it. That is why Cargo looks
+    // for the dependencies of it each time, which after the first build needs no network.
+    let built = compile(project, false, |build| {
+        build.args(["--features", "uxide/patchable"]).env("UXIDE_PREVIEW", "1").env_remove("UXIDE_PACKAGE");
+        if is_known { build.arg("--offline") } else { build }
+    })?;
+    if built.is_some() {
+        let now = std::fs::read(project.workspace_root.join("Cargo.lock")).ok();
+        *LAST.lock().unwrap_or_else(PoisonError::into_inner) = now;
+    }
+    Ok(built)
+}
+
+fn compile(
+    project: &Project,
+    release: bool,
+    with: impl FnOnce(&mut Command) -> &mut Command,
+) -> Result<Option<Vec<u8>>, String> {
     let mut build = Command::new("cargo");
     build
         .current_dir(&project.dir)
         .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--release", "--target", TARGET])
         .envs(project.build_env())
-        .env("UXIDE_PACKAGE", name)
         .env("CARGO_PROFILE_RELEASE_OPT_LEVEL", if release { "3" } else { "1" })
         .env("CARGO_PROFILE_RELEASE_STRIP", if release { "true" } else { "debuginfo" })
         .env("CARGO_PROFILE_RELEASE_DEBUG", "false");
@@ -142,11 +171,12 @@ fn build_one(project: &Project, name: &str, release: bool) -> Result<Vec<u8>, St
             .env("CARGO_PROFILE_RELEASE_INCREMENTAL", "true")
             .env("CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS", "true");
     }
+    with(&mut build);
     if !succeeds(&mut build) {
-        return Err(format!("the package `{name}` does not compile (see above)"));
+        return Ok(None);
     }
     let file = project.target_dir.join(TARGET).join("release").join(format!("{}.wasm", project.lib));
-    std::fs::read(&file).map_err(|error| format!("could not read {}: {error}", file.display()))
+    std::fs::read(&file).map(Some).map_err(|error| format!("could not read {}: {error}", file.display()))
 }
 
 /// Every package has a section with the names of all, one in each line.

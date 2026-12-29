@@ -14,6 +14,7 @@ mod ios;
 mod mac;
 mod new;
 mod patch;
+mod preview;
 mod privacy;
 mod project;
 mod qr;
@@ -89,6 +90,17 @@ Usage: uxide <command>
         Build the app as a program for this Mac and open its window.
         --watch   rebuild and restart after every saved change
         --hot     load changes of the app's code into the running app
+
+  run --preview [--port <number>]
+        Show the app on a phone without building it for that phone: scan the
+        QR code with the app Uxide Preview. Changes load by themselves, and
+        the app keeps its state. Code of your own in Swift or Kotlin is left
+        out.
+
+  preview install ios | android [--device <name or serial>]
+        Put the app Uxide Preview on your phone. On an iPhone that needs
+        `team` under [ios] in the uxide.toml of your app; without an iPhone
+        it goes into a simulator.
 
   With every `run`:
         --inspect  show the elements and signals of the running app, and what
@@ -206,7 +218,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let (mut for_store, mut track, mut ci, mut template) = (None, None, None, None);
     let (mut as_module, mut only_check, mut from_stdin, mut back) = (false, false, false, false);
     let mut with_server = true;
-    let mut port = 9000;
+    let mut as_preview = false;
+    let mut port = None;
     let (mut architectures, mut test_key) = (None, false);
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -216,6 +229,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--no-open" => open = false,
             "--no-server" => with_server = false,
             "--phone" => phone = true,
+            "--preview" => as_preview = true,
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
             "--test-key" => test_key = true,
@@ -253,7 +267,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--only" => only = Some(rest.next().ok_or("`--only` needs a part of a test's name")?.clone()),
             "--port" => {
                 let value = rest.next().ok_or("`--port` needs a number")?;
-                port = value.parse().map_err(|_| format!("`{value}` is not a port number"))?;
+                port = Some(value.parse().map_err(|_| format!("`{value}` is not a port number"))?);
             }
             "--help" | "-h" => {
                 println!("{USAGE}");
@@ -268,6 +282,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
     }
 
+    // It serves the network by itself, and for its own port.
+    phone |= as_preview;
+    let wanted_port = port;
+    let port = port.unwrap_or(9000);
     // The command line wins over the environment, which a CI may prefer.
     if let Some(name) = std::env::var("UXIDE_VARIANT").ok().filter(|name| !name.is_empty()) {
         let _ = project::VARIANT.set(name);
@@ -303,6 +321,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let _ = project::ENV.set(env);
     // It ends when this function does.
     let server = match words.as_slice() {
+        ["run"] if as_preview && with_server => server::start(&project::Project::find()?, true, phone)?,
         ["run", _] if with_server => server::start(&project::Project::find()?, watch || hot, phone)?,
         _ => None,
     };
@@ -314,6 +333,12 @@ fn run(arguments: &[String]) -> Result<(), String> {
             new::run(folder, template)?;
             ci.map_or(Ok(()), |host| ci::write(host, std::path::Path::new(folder), None))
         }
+        ["run"] if as_preview => preview::run(wanted_port),
+        ["run", ..] if as_preview => {
+            Err("`--preview` is for every phone that scans the code: write `uxide run --preview`".to_string())
+        }
+        ["preview", "install", platform] => preview::install(platform, device.as_deref()),
+        ["preview", ..] => Err("say for which phone: `uxide preview install ios` or `android`".to_string()),
         ["ci", host] => ci::run(host),
         ["run", "ios"] if hot => ios::run_hot(device.as_deref()),
         ["run", "ios"] => ios::run(device.as_deref(), watch).map(|()| stay(stays)),

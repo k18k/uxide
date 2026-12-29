@@ -61,7 +61,7 @@ uxide new my-app
 cd my-app && uxide run web --watch
 ```
 
-`uxide run ios --hot` and `uxide run android --hot` work the same way, once Xcode or Android Studio is installed.
+`uxide run ios --hot` and `uxide run android --hot` work the same way, once Xcode or Android Studio is installed. [`uxide run --preview`](https://k18k.github.io/uxide/guide/preview.html) shows the app on your phone from a QR code.
 
 ## The server: built-in RPC
 

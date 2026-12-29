@@ -9,7 +9,7 @@ mod merge;
 mod own;
 
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use std::rc::{Rc, Weak};
 
@@ -20,6 +20,7 @@ use crate::patches::protocol::{
     Action, Around, Change, Deed, Element, Event, Linked, Look, Passed, Scalar, ScrollWish, Start,
 };
 use crate::release::platform_name;
+use crate::router::of_package;
 use crate::view::Node;
 use crate::{
     AppInfo, AppState, Context, Dialog, Dismissed, ElementRef, Focus, Mode, Request, Scope, Scroll, Sheet, Signal,
@@ -80,6 +81,13 @@ struct Root {
     wants_returns: Rc<Cell<bool>>,
 }
 
+/// A stack or a tab of the package: a place that screens open from, like a [`Root`].
+struct Stand {
+    context: Context,
+    here: Rc<Here>,
+    wants_returns: Rc<Cell<bool>>,
+}
+
 /// A signal that both sides have: its value as both know it, and what takes a new one
 /// from the package.
 type Shared = (Rc<RefCell<Vec<u8>>>, Rc<dyn Fn(&[u8])>);
@@ -93,6 +101,27 @@ enum Opened {
     Sheet(Sheet),
     /// Goes away by itself with [`Inner::covers`].
     Cover,
+}
+
+/// The version of this Uxide, for a message when another one does not fit.
+pub const UXIDE: &str = env!("CARGO_PKG_VERSION");
+
+/// The name of the component that is the whole app; see `uxide run --preview`.
+pub const WHOLE: &str = "__app";
+
+/// What an app that is looked at in another one would know by itself.
+#[derive(Debug, Clone, Default, serde::Deserialize)]
+pub struct Preview {
+    pub name: String,
+    pub id: String,
+    pub version: String,
+    pub build: u32,
+    #[serde(default)]
+    pub variant: Option<String>,
+    /// The address of the folder `assets`, with a `/` at its end.
+    pub assets: String,
+    #[serde(default)]
+    pub env: HashMap<String, String>,
 }
 
 /// Which version of which package this is.
@@ -111,6 +140,19 @@ struct Inner {
     is_applying: Cell<bool>,
     last: Cell<u32>,
     roots: RefCell<HashMap<u32, Root>>,
+    stands: RefCell<HashMap<u32, Stand>>,
+    /// Stands that have asked for [`Event::Returned`] before they were built.
+    early: RefCell<HashSet<u32>>,
+    /// The title bars of stacks.
+    titled: RefCell<HashMap<u32, Header>>,
+    /// The number of its routes, if the package has those of the app.
+    routes: Cell<Option<u64>>,
+    /// See [`Change::Opening`].
+    opening: Cell<u64>,
+    /// What the version that goes has said about its state.
+    saved: RefCell<Option<String>>,
+    /// Whose app this is, if it is not a part of this one.
+    preview: Option<Rc<Preview>>,
     values: RefCell<HashMap<u32, Signal<Scalar>>>,
     places: RefCell<HashMap<u32, Place>>,
     rows: RefCell<HashMap<u32, Rows>>,
@@ -145,6 +187,13 @@ struct Inner {
 /// A package that runs.
 #[derive(Clone)]
 pub struct Base(Rc<Inner>);
+
+impl PartialEq for Base {
+    /// Whether both are the same running package.
+    fn eq(&self, other: &Base) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
 
 const STATES: [AppState; 3] = [AppState::Active, AppState::Covered, AppState::Background];
 const MODES: [Mode; 3] = [Mode::System, Mode::Light, Mode::Dark];
@@ -188,7 +237,28 @@ impl Base {
         open(package).map(Base::from)
     }
 
+    /// Another app, to look at in this one. It shows with [`WHOLE`] as the component.
+    pub fn preview(package: &[u8], preview: Preview) -> Result<Base, String> {
+        let mut door = Door::open(package)?;
+        let preview = Rc::new(preview);
+        door.is_of(preview.clone());
+        Ok(Base::new(door, Some(preview)))
+    }
+
+    /// Ends the package. Its screens close, and nothing that it has started goes on.
+    pub fn close(&self) {
+        self.close_opened();
+        self.show_nothing();
+        self.uncover_all();
+        self.leave();
+        self.0.closed.replace(Some("closed".into()));
+    }
+
     fn from(door: Door) -> Base {
+        Base::new(door, None)
+    }
+
+    fn new(door: Door, preview: Option<Rc<Preview>>) -> Base {
         let base = Base(Rc::new(Inner {
             version: RefCell::default(),
             door: RefCell::new(door),
@@ -196,6 +266,13 @@ impl Base {
             is_applying: Cell::new(false),
             last: Cell::new(0),
             roots: RefCell::default(),
+            stands: RefCell::default(),
+            early: RefCell::default(),
+            titled: RefCell::default(),
+            routes: Cell::default(),
+            opening: Cell::default(),
+            saved: RefCell::default(),
+            preview,
             values: RefCell::default(),
             places: RefCell::default(),
             rows: RefCell::default(),
@@ -247,7 +324,11 @@ impl Base {
         let place = LAST_PLACE.get() + 1;
         LAST_PLACE.set(place);
         self.0.place.set(place);
-        let AppInfo { name, id, version, build, variant } = crate::app_info();
+        let AppInfo { mut name, mut id, mut version, mut build, mut variant } = crate::app_info();
+        if let Some(own) = &self.0.preview {
+            (name, id, version) = (own.name.clone(), own.id.clone(), own.version.clone());
+            (build, variant) = (own.build, own.variant.clone());
+        }
         let news = inside::all_news().iter().map(News::write).collect();
         self.send(Event::Start(Start {
             platform: platform_name().into(),
@@ -258,6 +339,7 @@ impl Base {
             version,
             build,
             variant,
+            state: self.0.saved.take(),
         }));
         RUNNING.with_borrow_mut(|all| {
             if !all.iter().any(|base| base.ptr_eq(&Rc::downgrade(&self.0))) {
@@ -270,6 +352,9 @@ impl Base {
     fn leave(&self) {
         let watching = self.0.visits.take();
         drop(watching);
+        if let Some(routes) = self.0.routes.take() {
+            of_package::leaves(routes);
+        }
         merge::leave(self.0.place.get());
     }
 
@@ -354,6 +439,20 @@ impl Base {
         (id, self.children(place))
     }
 
+    /// Notes a stack or a tab of the package, which is being built.
+    fn stand(&self, id: u32) {
+        let wants_returns = Rc::new(Cell::new(self.0.early.borrow_mut().remove(&id)));
+        let wants = wants_returns.clone();
+        let stand = Stand { context: Context::current(), here: Rc::new(inside::here()), wants_returns };
+        self.keep(|inner| &inner.stands, id, stand);
+        let base = self.clone();
+        crate::on_return(move || {
+            if wants.get() {
+                base.send(Event::Returned(id));
+            }
+        });
+    }
+
     fn title_bar(&self, header: Header) {
         let (base, context) = (self.clone(), crate::Context::current());
         let shown = RefCell::new(None::<Scope>);
@@ -386,12 +485,22 @@ impl Base {
     /// Its components stand where they stood and keep what the base has given them. What
     /// they had in signals of their own starts anew, and screens that they had opened
     /// close. A package that does not fit changes nothing.
+    ///
+    /// While developing, signals keep their values and screens with an address open again.
     pub fn swap(&self, package: &[u8]) -> Result<(), String> {
-        self.put_in(open(package)?);
+        let door = match &self.0.preview {
+            Some(preview) => {
+                let mut door = Door::open(package)?;
+                door.is_of(preview.clone());
+                door
+            }
+            None => open(package)?,
+        };
+        self.put_in(door);
         Ok(())
     }
 
-    fn put_in(&self, door: Door) {
+    fn close_opened(&self) {
         let opened: Vec<Opened> = self.0.opened.borrow().iter().rev().map(|(_, opened)| *opened).collect();
         for opened in opened {
             match opened {
@@ -400,6 +509,15 @@ impl Base {
                 Opened::Cover => {}
             }
         }
+    }
+
+    fn put_in(&self, door: Door) {
+        self.send(Event::Save);
+        let has_routes = self.0.routes.get().is_some();
+        if has_routes {
+            crate::router::remember();
+        }
+        self.close_opened();
         // First everything of the old one goes, since the new one counts from 1 again.
         self.show_nothing();
         self.0.waiting.borrow_mut().clear();
@@ -407,6 +525,7 @@ impl Base {
         self.0.calls.borrow_mut().clear();
         self.0.sheets.borrow_mut().clear();
         self.0.elements.borrow_mut().clear();
+        self.0.early.borrow_mut().clear();
         self.uncover_all();
         self.0.door.replace(door);
         knows_screens(&self.0);
@@ -429,6 +548,10 @@ impl Base {
             }
             self.send(Event::Mount { id, component, props });
         }
+        if has_routes {
+            crate::router::restore();
+        }
+        self.send(Event::Resumed);
     }
 
     fn show_nothing(&self) {
@@ -444,8 +567,10 @@ impl Base {
 
     /// What code of the app would find where the package opens something.
     fn at(&self, from: Option<u32>) -> Context {
-        let known = from.and_then(|id| self.0.roots.borrow().get(&id).map(|root| root.context.clone()));
-        known.unwrap_or_default()
+        let Some(id) = from else { return Context::default() };
+        let of_root = self.0.roots.borrow().get(&id).map(|root| root.context.clone());
+        let of_stand = || self.0.stands.borrow().get(&id).map(|stand| stand.context.clone());
+        of_root.or_else(of_stand).unwrap_or_default()
     }
 
     fn uncover_all(&self) {
@@ -671,9 +796,11 @@ impl Base {
                 }
             }
             Change::Header(id, title, actions) => {
-                let header = self.0.roots.borrow().get(&id).map(|root| root.header);
-                if let Some(header) = header {
-                    header.set((title, actions));
+                let of_root = self.0.roots.borrow().get(&id).map(|root| root.header);
+                let header = of_root.or_else(|| self.0.titled.borrow().get(&id).copied());
+                match header {
+                    Some(header) => header.set((title, actions)),
+                    None => self.later(id, Change::Header(id, title, actions)),
                 }
             }
             Change::Push { title, builder, replaces, from } => {
@@ -818,6 +945,10 @@ impl Base {
             Change::Returns(id) => {
                 if let Some(root) = self.0.roots.borrow().get(&id) {
                     root.wants_returns.set(true);
+                } else if let Some(stand) = self.0.stands.borrow().get(&id) {
+                    stand.wants_returns.set(true);
+                } else {
+                    self.0.early.borrow_mut().insert(id);
                 }
             }
             Change::Visits => {
@@ -835,6 +966,25 @@ impl Base {
                     });
                     self.0.visits.replace(Some(scope));
                 }
+            }
+            Change::At(address, route) => {
+                if self.0.routes.get().is_none() {
+                    let base = Rc::downgrade(&self.0);
+                    let open = move |address: &str| {
+                        if let Some(base) = base.upgrade() {
+                            Base(base).send(Event::Open(address.into()));
+                        }
+                    };
+                    self.0.routes.set(Some(of_package::comes(open)));
+                }
+                of_package::is_at(address, name(route));
+            }
+            Change::Opening => self.0.opening.set(of_package::begin_move()),
+            Change::Opened(opened) => {
+                of_package::end_move(self.0.opening.get(), opened.map(|(address, route)| (address, name(route))));
+            }
+            Change::Saved(state) => {
+                self.0.saved.replace(Some(state));
             }
             Change::Error(message) => {
                 platform.show_error(&message);
@@ -921,7 +1071,8 @@ fn knows_screens(inner: &Rc<Inner>) {
     let base = Rc::downgrade(inner);
     inner.door.borrow_mut().is_on_top(move |id| {
         let Some(base) = base.upgrade() else { return false };
-        let here = base.roots.borrow().get(&id).map(|root| root.here.clone());
+        let of_root = base.roots.borrow().get(&id).map(|root| root.here.clone());
+        let here = of_root.or_else(|| base.stands.borrow().get(&id).map(|stand| stand.here.clone()));
         here.is_some_and(|here| here.is_on_top())
     });
 }

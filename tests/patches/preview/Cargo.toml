@@ -1,0 +1,13 @@
+[package]
+name = "uxide-preview"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Compiles and tests the app that `uxide preview install` puts on a phone"
+
+[lib]
+path = "../../../crates/uxide-cli/templates/preview/src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+uxide = { workspace = true, features = ["preview"] }

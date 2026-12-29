@@ -61,7 +61,7 @@ ux! {
 
 - What a patchable component calls, functions and components, goes into its package too, and a patch can change it.
 - `#[component(native)]` makes an exception. It stays as it was built, also inside of a patchable component. Use it for a native element of your own or for something that has to be fast.
-- `Tabs`, `Stack` and the `routes` of an app stay native. The screens in them can be patchable.
+- `Tabs`, a `Stack` and `routes` can be inside of a patchable component too, since the next version. Before that only the screens in them can.
 - With `#[component(patchable = "shop")]` the component goes into a package of its own, called `shop`. The others are in `main`. When a patch of one package fails, the others go on with theirs. Each package adds about half a megabyte to the app and to a patch, so one is enough for most apps.
 
 ### What goes in and out
