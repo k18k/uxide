@@ -3,6 +3,7 @@
 
 mod config;
 mod endpoint;
+mod endpoints;
 mod patches;
 mod texts;
 
@@ -844,6 +845,39 @@ pub fn endpoint(place: TokenStream, item: TokenStream) -> TokenStream {
     endpoint::expand(place, parse_macro_input!(item as endpoint::Description))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// All endpoints of a server in one module, so that the compiler sees when one has no handler. It
+/// adds `Handlers` to the module, a struct with a field for each:
+///
+/// ```text
+/// #[endpoints]
+/// pub mod api {
+///     #[endpoint(POST, "/login")]
+///     pub fn login(name: String, password: String) -> String;
+///
+///     #[endpoint(POST, "/logout")]
+///     pub fn logout();
+/// }
+///
+/// let service = api::Handlers {
+///     login: api::login::serve_in(&public, async |(), name, password| …),
+///     logout: api::logout::serve_in(&signed_in, async |session| …),
+/// }
+/// .service();
+/// ```
+///
+/// Without `login` the error is `missing field \`login\` in initializer of \`Handlers\``, and the
+/// handler of `logout` does not fit there. The rest of the module stays as it is. In a file of its
+/// own write `pub use described::*;` and `#[endpoints] mod described { … }`, since Rust lets no
+/// attribute see into another file. See the [guide](https://k18k.github.io/uxide/guide/server.html).
+#[proc_macro_attribute]
+pub fn endpoints(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    if !attribute.is_empty() {
+        let message = "`#[endpoints]` takes nothing; the address stands at each `#[endpoint(GET, \"/todos\")]`";
+        return syn::Error::new(proc_macro2::Span::call_site(), message).into_compile_error().into();
+    }
+    endpoints::expand(parse_macro_input!(item as syn::ItemMod)).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 /// How an expression creates a signal: `signal(...)` or `memo(...)`.

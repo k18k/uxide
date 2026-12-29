@@ -2,7 +2,7 @@
 
 This page writes out signing in with a server of your own: the endpoints `login`, `logout` and `session`, the step that checks who is asking, and the app that keeps the token. Since 0.4.
 
-Uxide has no session system. What follows is code to copy into your project and to change. Read [One set of types for app and server](server.md) first. For signing in with Google, Apple and others, see [Signing in](sign-in.md); your server then starts the same kind of session.
+Uxide has no session system. What follows is code to copy into your project and to change. Read [The RPC server](server.md) first. For signing in with Google, Apple and others, see [Signing in](sign-in.md); your server then starts the same kind of session.
 
 ## The description
 

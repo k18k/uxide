@@ -4319,8 +4319,11 @@ fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIV
 fn build(node: &Node, mtm: MainThreadMarker) -> Rc<Item> {
     let _inside = crate::inspect::enter(node);
     let view = build_element(node, mtm);
-    let mut wish =
-        Wish { keeps_height: matches!(node, Node::Text(_) | Node::Switch(_) | Node::Spinner(_)), ..Wish::default() };
+    let mut wish = Wish {
+        keeps_height: matches!(node, Node::Text(_) | Node::Switch(_) | Node::Spinner(_)),
+        keeps_width: matches!(node, Node::Switch(_)),
+        ..Wish::default()
+    };
     if let Some(frame) = node.frame() {
         apply_frame(&view, frame);
         let now = |size: &Option<Prop<f64>>| size.as_ref().map(Prop::current);

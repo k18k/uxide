@@ -44,6 +44,9 @@ struct OpenSheet {
     screen: Screen,
 }
 
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+type Databases = Rc<RefCell<HashMap<(bool, String), crate::database::sqlite::Connection>>>;
+
 #[derive(Default)]
 struct State {
     me: RefCell<Weak<State>>,
@@ -83,6 +86,11 @@ struct State {
     /// The streams that a `Service` has opened, by the number of their call.
     streams: RefCell<HashMap<u64, crate::feeds::Chunks>>,
     native_log: RefCell<Vec<String>>,
+    /// The databases of [`Headless::use_database`]: whether one is encrypted, and its name.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    databases: RefCell<Option<Databases>>,
+    /// What the next call of a database is answered with in place of its rows.
+    database_error: RefCell<Option<String>>,
     missing_modules: RefCell<Vec<String>>,
 }
 
@@ -695,6 +703,125 @@ impl Headless {
         quiet() == before
     }
 
+    /// From now on a real SQLite answers every call of [`Database`](crate::Database), and of an
+    /// encrypted one, also those that wait already. The databases are in memory, each app begins
+    /// with none, and nothing is encrypted.
+    ///
+    /// ```
+    /// use uxide::headless::Headless;
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn Notes() -> impl IntoView {
+    ///     let count = signal(0);
+    ///     let add = move || spawn(async move {
+    ///         let steps = vec![
+    ///             Sql::new("CREATE TABLE IF NOT EXISTS notes (text)"),
+    ///             Sql::new("INSERT INTO notes VALUES (?)").bind("Milk"),
+    ///             Sql::new("SELECT count(*) FROM notes"),
+    ///         ];
+    ///         match Database::run("notes.db", steps).or(|| Err("not here".into())).await {
+    ///             Ok(answers) => count.set(answers[2].read::<(i32,)>().unwrap()[0].0),
+    ///             Err(error) => alert("Not saved", &error),
+    ///         }
+    ///     });
+    ///     ux! { View { Button { on_click: add, "Add" } Text { "{count} notes" } } }
+    /// }
+    ///
+    /// let app = Headless::mount(Notes);
+    /// app.use_database();
+    /// app.click("Add");
+    /// assert_eq!(app.texts(), ["1 notes"]);
+    /// assert_eq!(app.database("notes.db").read::<(String,)>("SELECT text FROM notes"), [("Milk".to_string(),)]);
+    ///
+    /// // The same phone after the app was started again.
+    /// let again = Headless::mount(Notes);
+    /// again.use_database_of(&app);
+    /// again.click("Add");
+    /// assert_eq!(again.texts(), ["2 notes"]);
+    ///
+    /// again.fail_database("database or disk is full");
+    /// again.click("Add");
+    /// assert_eq!(again.dialogs(), ["Not saved: database or disk is full"]);
+    /// ```
+    ///
+    /// It is the SQLite of your computer, which macOS has and most Linux systems do; there is none on
+    /// Windows. A phone may have an older one.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    pub fn use_database(&self) {
+        self.state.databases.replace(Some(Databases::default()));
+        self.fire(|| {});
+    }
+
+    /// Like [`use_database`](Self::use_database), with the databases of another app: for what
+    /// happens after a restart. Both use the same ones from then on.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    pub fn use_database_of(&self, other: &Headless) {
+        let databases = other.state.databases.borrow_mut().get_or_insert_default().clone();
+        self.state.databases.replace(Some(databases));
+        self.fire(|| {});
+    }
+
+    /// Looks into a database of [`use_database`](Self::use_database), or prepares it.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    pub fn database(&self, file: &str) -> TestDatabase {
+        TestDatabase { databases: self.databases(), name: (false, file.to_string()) }
+    }
+
+    /// Like [`database`](Self::database), for one of
+    /// [`Database::encrypted`](crate::Database::encrypted).
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    pub fn encrypted_database(&self, file: &str) -> TestDatabase {
+        TestDatabase { databases: self.databases(), name: (true, file.to_string()) }
+    }
+
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    fn databases(&self) -> Databases {
+        self.state.databases.borrow_mut().get_or_insert_default().clone()
+    }
+
+    /// The next call of a database is an error, as when the disk is full.
+    pub fn fail_database(&self, message: &str) {
+        self.state.database_error.replace(Some(message.to_string()));
+    }
+
+    /// The oldest call of a database that waits, with what SQLite says to it.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[allow(clippy::type_complexity)]
+    fn next_from_database(&self) -> Option<(Rc<dyn Fn(&str)>, serde_json::Value)> {
+        let databases = self.state.databases.borrow().clone()?;
+        let call = {
+            let mut open = self.state.native.borrow_mut();
+            let is_one = |call: &NativeCall| match call.module {
+                "Database" => call.function == "run",
+                "EncryptedDatabase" => ["run", "isLost", "delete"].contains(&call.function),
+                _ => false,
+            };
+            let index = open.iter().position(|(_, call)| is_one(call))?;
+            open.remove(index).1
+        };
+        let name = (call.module != "Database", argument(&call, "file").as_str().unwrap_or_default().to_string());
+        let answer = match (self.state.database_error.take(), call.function) {
+            (Some(error), _) => Err(error),
+            (None, "run") => {
+                let steps = argument(&call, "steps");
+                let steps: Vec<_> = steps.as_array().into_iter().flatten().map(crate::Sql::from_call).collect();
+                run_in(&databases, &name, &steps)
+            }
+            .map(|rows| serde_json::json!(rows.into_iter().map(|rows| rows.0).collect::<Vec<_>>())),
+            (None, "delete") => {
+                databases.borrow_mut().remove(&name);
+                Ok(serde_json::Value::Null)
+            }
+            (None, _) => Ok(false.into()),
+        };
+        let answer = match answer {
+            Ok(value) => serde_json::json!({ "Ok": value }),
+            Err(error) => serde_json::json!({ "Err": error }),
+        };
+        Some((call.reply, answer))
+    }
+
     /// Lets the oldest open call of a function fail with `message`.
     pub fn fail_native(&self, function: &str, message: &str) -> bool {
         self.finish_native(function, &serde_json::json!({ "Err": message }))
@@ -832,6 +959,15 @@ impl Headless {
         self.activate();
         guard(handler);
         // Code that another thread woke in the meantime.
+        self.settle();
+        #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+        while let Some((reply, answer)) = self.next_from_database() {
+            guard(|| reply(&answer.to_string()));
+            self.settle();
+        }
+    }
+
+    fn settle(&self) {
         crate::tasks::run_ready();
         crate::returns::settle();
         crate::visits::settle();
@@ -885,7 +1021,7 @@ impl Headless {
     }
 
     /// Presses the first thing with this text or label: a button, or else a
-    /// container with `on_click`, a `Checkbox`, a part of `Segments` or of a
+    /// container with `on_click`, a `Checkbox`, a `Switch`, a part of `Segments` or of a
     /// `RadioGroup`, a tab or a row. Returns whether there was
     /// one that is not disabled.
     pub fn click(&self, label: &str) -> bool {
@@ -895,6 +1031,7 @@ impl Headless {
             };
             self.tap(label)
                 || self.tick(label)
+                || self.flip(label)
                 || self.control(None, pick)
                 || self.select_tab(label)
                 || self.click_row(label)
@@ -921,6 +1058,19 @@ impl Headless {
             return false;
         };
         self.fire(|| report(&event));
+        true
+    }
+
+    /// Flips a `Switch` with this label.
+    fn flip(&self, label: &str) -> bool {
+        let mut found = None;
+        self.visit(&mut |node| {
+            if let Some(Mounted::Switch(Some(value))) = node.named(label) {
+                found.get_or_insert(*value);
+            }
+        });
+        let Some(value) = found else { return false };
+        self.fire(|| value.update(|on| *on = !*on));
         true
     }
 
@@ -1895,6 +2045,52 @@ impl Mounted {
             }
         });
         found
+    }
+}
+
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+fn run_in(databases: &Databases, name: &(bool, String), steps: &[crate::Sql]) -> Result<Vec<crate::Rows>, String> {
+    let mut open = databases.borrow_mut();
+    if !open.contains_key(name) {
+        open.insert(name.clone(), crate::database::sqlite::Connection::open(":memory:")?);
+    }
+    open[name].run(steps)
+}
+
+/// A database of [`Headless::use_database`], for the test itself.
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+pub struct TestDatabase {
+    databases: Databases,
+    name: (bool, String),
+}
+
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+impl TestDatabase {
+    /// Runs a statement, such as one that fills a table before the app is used.
+    ///
+    /// # Panics
+    ///
+    /// If SQLite refuses it.
+    #[track_caller]
+    pub fn run(&self, sql: impl Into<crate::Sql>) -> crate::Rows {
+        match run_in(&self.databases, &self.name, &[sql.into()]) {
+            Ok(mut answers) => answers.pop().unwrap_or_default(),
+            Err(error) => panic!("{}: {error}", self.name.1),
+        }
+    }
+
+    /// The rows of a statement, as tuples or structs like those of
+    /// [`Rows::read`](crate::Rows::read).
+    ///
+    /// # Panics
+    ///
+    /// If SQLite refuses it, or the columns are of other types.
+    #[track_caller]
+    pub fn read<T: serde::de::DeserializeOwned>(&self, sql: impl Into<crate::Sql>) -> Vec<T> {
+        match self.run(sql).read() {
+            Ok(rows) => rows,
+            Err(error) => panic!("{}: {error}", self.name.1),
+        }
     }
 }
 

@@ -36,6 +36,7 @@ use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
 
 use crate::language::{self, right_to_left, words};
+pub(crate) use crate::library;
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{
     BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, finish_reload, guard, set_platform,
@@ -48,7 +49,6 @@ use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
 mod boxes;
 mod elements;
 pub(crate) mod gstreamer;
-pub(crate) mod library;
 mod lists;
 pub(crate) mod menus;
 mod motion;

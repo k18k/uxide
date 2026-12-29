@@ -89,6 +89,8 @@ mod language;
 mod late;
 #[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
 mod layout;
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+mod library;
 pub mod module;
 #[cfg(test)]
 mod pages;
@@ -235,7 +237,7 @@ pub use covers::cover;
 pub use crashes::{CrashReport, on_crash_report};
 pub use database::{Database, EncryptedDatabase, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
-pub use endpoint::{AnswerOf, ErrorOf, Failed, query_endpoint, query_endpoint_with};
+pub use endpoint::{AnswerOf, ErrorOf, Failed, mutation_endpoint, query_endpoint, query_endpoint_with};
 pub use exports::{save_file, share_file};
 pub use feeds::{Feed, Topic};
 pub use files::{Form, PickedFile, pick_file};
@@ -267,8 +269,8 @@ pub use platform::{
 };
 pub use prop::IntoProp;
 pub use query::{
-    Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, query, query_async, query_data, query_options,
-    query_with, set_query_data,
+    AsyncMutation, Mutation, Query, QueryOptions, clear_cache, invalidate, mutation, mutation_async, query,
+    query_async, query_data, query_options, query_with, set_query_data,
 };
 pub use reactive::{Scope, Signal, batch, effect, global_signal, hot, memo, on_cleanup, signal, untrack};
 pub use recording::{Recording, record_audio};
@@ -291,7 +293,7 @@ pub use streams::{Stream, stream_endpoint};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
-pub use uxide_macros::{Route, app_value, component, endpoint, main, native_module, t, tests, ux};
+pub use uxide_macros::{Route, app_value, component, endpoint, endpoints, main, native_module, t, tests, ux};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,
@@ -332,17 +334,17 @@ pub mod prelude {
         Span, Spinner, Split, Sql, Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, Topic, UserFolder, Video,
         View, WebPage, WebView, Weight, Words, after, alert, answer, app_active, app_info, app_state, app_value,
         ask_for_review, asset, background, background_job, batch, before_close, cache_dir, close_window, component,
-        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, env, every, fetch_json,
-        fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard, http, icons,
-        invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
-        lock_orientation, main_thread, memo, mutation, native_module, next_frame, on_crash_report, on_frame, on_key,
-        on_return, on_screen, open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file,
-        pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context, push, query, query_async,
-        query_data, query_endpoint, query_endpoint_with, query_options, query_with, read_asset, record_audio, replace,
-        right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title, share,
-        share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket, socket_bytes, socket_text, spawn,
-        storage, stored, stream_endpoint, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
-        update_required, use_context, ux, web_page, wide, window_size, window_title,
+        confirm, copy_to_clipboard, cover, data_dir, dismiss, effect, element_ref, endpoint, endpoints, env, every,
+        fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go, haptic, header_action, hide_keyboard,
+        http, icons, invalidate, keep_screen_on, keep_splash_while, keyboard_visible, language, load_flags, locale,
+        lock_orientation, main_thread, memo, mutation, mutation_async, mutation_endpoint, native_module, next_frame,
+        on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector, open_store,
+        open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context,
+        push, query, query_async, query_data, query_endpoint, query_endpoint_with, query_options, query_with,
+        read_asset, record_audio, replace, right_to_left, routes, save_file, scroll_handle, set_query_data, set_theme,
+        set_theme_mode, set_title, share, share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket,
+        socket_bytes, socket_text, spawn, storage, stored, stream_endpoint, t, take_photo, text_scale, theme_mode,
+        timestamp, try_use_context, update_required, use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 
@@ -1106,6 +1108,58 @@ mod tests {
         pop();
         assert_eq!(app.texts(), ["Purchases"]);
         assert!(crate::hot::resume("nonsense").is_none());
+    }
+
+    #[test]
+    fn a_switch_shows_what_is_saved_and_goes_back_until_it_is() {
+        let (saved, asked, refuses) = (signal(false), signal(Vec::new()), signal(true));
+        let app = Headless::mount(move || {
+            let change = move |wanted| {
+                asked.update(|asked: &mut Vec<bool>| asked.push(wanted));
+                if !refuses.get() {
+                    saved.set(wanted);
+                }
+            };
+            ux! {
+                View {
+                    Switch { checked: move || saved.get(), on_change: change }
+                    Checkbox { checked: saved, on_change: change, "Box" }
+                }
+            }
+        });
+        let shown = || app.native_data("Checkbox").unwrap()["checked"].clone();
+        let asked = || {
+            let all = asked.get();
+            asked.set(Vec::new());
+            all
+        };
+        app.toggle(0);
+        app.click("Box");
+        assert_eq!((asked(), shown()), (vec![true, true], false.into()));
+        // It is back at "off", so the next click asks for "on" again.
+        refuses.set(false);
+        app.toggle(0);
+        assert_eq!((asked(), saved.get(), shown()), (vec![true], true, true.into()));
+        // What the app changes is nobody's wish.
+        saved.set(false);
+        saved.set(true);
+        assert_eq!(asked(), Vec::<bool>::new());
+        app.click("Box");
+        assert_eq!((asked(), saved.get()), (vec![false], false));
+    }
+
+    #[test]
+    fn a_switch_with_a_signal_tells_only_what_the_user_changes() {
+        let (on, told) = (signal(false), signal(0));
+        let app = Headless::mount(move || {
+            ux! { Switch { value: on, on_change: move |_| told.update(|told| *told += 1) } }
+        });
+        app.toggle(0);
+        assert_eq!((on.get(), told.get()), (true, 1));
+        on.set(false);
+        assert_eq!(told.get(), 1);
+        app.toggle(0);
+        assert_eq!((on.get(), told.get()), (true, 2));
     }
 
     #[test]

@@ -11,6 +11,11 @@ New:
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
 - A phone no longer loads the packages of a patch that it has already.
+- A server that has forgotten an endpoint does not compile: put `#[endpoints]` on the module with the descriptions, and give each a handler in `api::Handlers { … }.service()`. `Service::new().on(…)` stays for a server that answers only a part. (#159)
+- `mutation_async` for a change with several steps, such as signing in, and `mutation_endpoint` for an `#[endpoint]`. Both have `pending()` and `error()`. (#164)
+- `Switch` and `Checkbox`: `checked` with `on_change` for something that is saved elsewhere. The switch moves when it is saved. (#163)
+- `Database`: `Sql::insert` and `Sql::insert_or_replace` write a struct, and `read` gives a `bool` back, also in structs. (#162)
+- `Headless`: `use_database()` runs `Database` in a real SQLite. (#165)
 - `uxide run web --hot` and `uxide run gtk --hot`: hot reload on every platform. The web page loads again and goes on with its state and its open screens; on Linux the window stays. And everywhere a signal with a type of your own keeps its value if the type has `Serialize` and `Deserialize`.
 - `uxide run` starts the server of a full-stack app too, on every platform, and starts it again when its code has changed. If its port is taken, the next free one will do, and the app is told. `server` under `[run]` names one in a package of its own.
 - `uxide test mac` runs the tests of an app in a window that nobody sees.
@@ -20,6 +25,7 @@ Fixed:
 - An `if`, `match` or `for` no longer stops following a signal that something inside of it changes while it is built, such as an `effect` in a row that writes into the list.
 - Linux: a text with `selectable` was marked as a whole when the window opened.
 - Linux: `max_lines` counted the lines of each paragraph. Now it is the whole text, as elsewhere.
+- iOS: a `Switch` in a column took its whole width, so a touch in the middle of it, as VoiceOver sends one, changed nothing.
 - iOS, Android: a tap beside a text field closes the keyboard. One on a button or a row does not, so whoever sends a message can go on typing.
 - macOS 26: at the very first start of an app its window did not have the size and the smallest size from `[desktop]`, nor its title, and `before_close` was not asked.
 - macOS: `asset(…)` and `read_asset` did not find the files of the app.

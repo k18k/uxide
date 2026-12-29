@@ -109,6 +109,11 @@ For `#[endpoint(…)]`; see [One set of types for app and server](../guide/serve
 - `expected one of GET, POST, PUT, PATCH, DELETE, STREAM`: The method is another word. `` write the method in capitals: `…` `` comes for `get`.
 - `` the address starts with `/` ``: The server's own address does not belong there: set it with `http::set_base_url`.
 - ``the address has no `?`: an argument that is not in it goes there by itself, or into the body``: Leave out the `?` and what follows.
+- `` write the descriptions here, in braces: `#[endpoints] pub mod api { … }` ``: The attribute stands at `mod api;`. See [the description](../guide/server.md#the-description) for one in a file of its own.
+- `` write `pub fn …`: the server and the app are outside of this module ``: An endpoint in `#[endpoints]` without `pub`.
+- `` there is no function with `#[endpoint(…)]` in this module ``: `#[endpoints]` has nothing to collect.
+- `` `#[endpoints]` takes nothing; the address stands at each `#[endpoint(GET, "/todos")]` ``: Leave out the brackets.
+- `` missing field `…` in initializer of `…Handlers` ``: The server has no handler for this endpoint. Add `name: name::serve_in(…)`.
 - `` an endpoint has no body: end it with `;`. The server says what it does with `serve_in` ``: The function has a body.
 - ``end the description of an endpoint with `;` ``: Something else follows the types.
 - ``an endpoint is a plain `fn` without generics``: It is `async`, or has type parameters.
@@ -554,6 +559,11 @@ Signing in and messages:
 - `Firebase gives no token: …`: The device has no Google Play services, or no network.
 - ``the app has no key for messages: put the public one into `push_key` under [web] in uxide.toml``: See [Messages from a server](../guide/push.md#web).
 - `this browser takes no messages here. On an iPhone it does once the app is on the home screen`: Or the page has no HTTPS.
+
+Databases:
+
+- `` only a struct with named fields can be a row of `…` ``: `Sql::insert` takes the names of the columns from the fields, which a tuple or a number does not have.
+- `` this cannot be a row of `…`: … ``: serde says why, such as a map with keys that are no texts.
 
 ## Tests
 

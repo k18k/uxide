@@ -1979,10 +1979,73 @@ impl IntoView for Image {
     }
 }
 
-/// An on/off toggle, bound both ways to a `Signal<bool>`.
+/// The signal that a control shows and changes. Without `checked` and `on_change` it is that of the
+/// app. With them it is one of its own, that follows what is saved and tells what the user wants.
+pub(crate) fn wish(
+    value: Option<Signal<bool>>,
+    checked: Option<Prop<bool>>,
+    on_change: Option<Rc<dyn Fn(bool)>>,
+) -> Option<Signal<bool>> {
+    if checked.is_none() && on_change.is_none() {
+        return value;
+    }
+    let own = value.filter(|_| checked.is_none());
+    let own = own.or_else(|| checked.is_none().then(|| signal(false)));
+    let saved = checked.unwrap_or_else(|| Prop::Dynamic(Rc::new(move || own.is_some_and(|own| own.get()))));
+    let shown = signal(untrack(|| saved.current()));
+    let follow = move |now| {
+        if shown.with_untracked(|shown| *shown != now) {
+            shown.set(now);
+        }
+    };
+    saved.bind(follow);
+    effect(move || {
+        let wanted = shown.get();
+        untrack(|| {
+            if wanted == saved.current() {
+                return;
+            }
+            if let Some(own) = own {
+                own.set(wanted);
+            }
+            if let Some(run) = &on_change {
+                run(wanted);
+            }
+            // It is saved by now, or it goes back until it is.
+            follow(saved.current());
+        });
+    });
+    Some(shown)
+}
+
+/// An on/off toggle: bound both ways to a `Signal<bool>`, or for something that is saved elsewhere.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[component]
+/// fn Lock() -> impl IntoView {
+///     let locked = signal(false); // What is saved.
+///     let change = move |wanted| {
+///         Biometrics::unlock("Change the lock", "Code").or(|| false).then(move |is_owner| {
+///             if is_owner {
+///                 locked.set(wanted);
+///             }
+///         });
+///     };
+///     ux! { Row { Text { "Lock the app: {locked}" } Switch { checked: locked, on_change: change } } }
+/// }
+/// # let app = uxide::headless::Headless::mount(Lock);
+/// # app.toggle(0);
+/// # assert_eq!(app.texts(), ["Lock the app: false"]);
+/// # app.reply_native("Biometrics.unlock", true);
+/// # assert_eq!(app.texts(), ["Lock the app: true"]);
+/// ```
 #[derive(Default)]
 pub struct Switch {
     pub value: Option<Signal<bool>>,
+    pub checked: Option<Prop<bool>>,
+    pub on_change: Option<Rc<dyn Fn(bool)>>,
     pub frame: Frame,
 }
 
@@ -2000,11 +2063,34 @@ impl Switch {
         self
     }
 
+    /// Whether it is on, for something that is saved elsewhere, such as in a database or
+    /// on a server: it shows this and nothing else. When the user changes it, [`on_change`](Self::on_change)
+    /// is told, and it goes back until this has the new value.
+    pub fn checked<M>(mut self, checked: impl IntoProp<bool, M>) -> Self {
+        self.checked = Some(checked.into_prop());
+        self
+    }
+
+    /// Like [`checked`](Self::checked), from a closure. `ux!` calls this.
+    #[doc(hidden)]
+    pub fn checked_with(mut self, checked: impl Fn() -> bool + 'static) -> Self {
+        self.checked = Some(Prop::Dynamic(Rc::new(checked)));
+        self
+    }
+
+    /// Runs with what the user wants, and not when the app changes it.
+    #[track_caller]
+    pub fn on_change(mut self, handler: impl Fn(bool) + 'static) -> Self {
+        self.on_change = Some(Rc::new(crate::context::handler_with("on_change", handler)));
+        self
+    }
+
     frame_methods!();
 }
 
 impl IntoView for Switch {
-    fn into_view(self) -> Node {
+    fn into_view(mut self) -> Node {
+        self.value = wish(self.value, self.checked.take(), self.on_change.take());
         learn::<Switch>();
         Node::Switch(self)
     }

@@ -1,6 +1,6 @@
 # Data from a server
 
-This page shows how to load data from a server with `query`, how to change it with `mutation`, and how to set what every request needs.
+This page shows how to load data from a server with `query`, how to change it with `mutation` in a form, and how to set what every request needs.
 
 Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is in Rust too, [share its types](server.md).
 
@@ -124,6 +124,52 @@ app.click("Save");
 app.respond("https://example.com/posts", Ok((201, r#"{"id": 7}"#)));
 assert_eq!(app.dialogs(), ["Saved: Post 7"]);
 ```
+
+### More than one step
+
+Signing in is a request, and then a token to keep and an account to store. `mutation_async` takes async code for that, and gives the same `pending()` and `error()`. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+#[endpoint(POST, "/login")]
+fn login(name: String, password: String) -> String;
+
+#[component]
+fn SignIn() -> impl IntoView {
+    let (name, password) = (signal(String::new()), signal(String::new()));
+    let sign_in = mutation_async(async |(name, password): (String, String)| {
+        let token = login(name, password).await?;
+        Secrets::set("token", token).or(|| ()).await;
+        Ok(())
+    });
+
+    ux! {
+        View {
+            TextInput { value: name, placeholder: "Name" }
+            TextInput { value: password, placeholder: "Password", secure: true }
+            if let Some(error) = sign_in.error() {
+                Text { color: Color::Danger, "{error}" }
+            }
+            Button {
+                disabled: move || sign_in.pending(),
+                on_click: move || sign_in.run((name.get(), password.get())),
+                "Sign in"
+            }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(SignIn);
+# app.click("Sign in");
+# app.respond("/login", Ok((401, r#"{"error": "Wrong password"}"#)));
+# assert_eq!(app.texts(), ["Wrong password"]);
+```
+
+- A second tap does nothing while it is at work, and it goes on when the screen closes.
+- `run_then(input, |answer| …)` gets what the code returns.
+- For a single [endpoint](server.md) there is `mutation_endpoint(login)`. It keeps the type of the error too.
+
+### What is on the screen
 
 `invalidate("posts")` marks every key that starts with `posts` as out of date; what is on the screen is fetched again. To show a change before the server confirms it, write it into the cache with `set_query_data`.
 

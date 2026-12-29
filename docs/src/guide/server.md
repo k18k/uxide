@@ -1,32 +1,42 @@
-# One set of types for app and server
+# The RPC server: one set of types for app and server
 
-This page shows how an app and its server, both in Rust, share one description of the addresses and their types. Since 0.1.2; layers, errors with types, groups, limits and streams since 0.4.
+This page shows the server that Uxide has built in: how an app calls it like a function (RPC), with one description of the addresses and their types for both, and how to run it. Since 0.1.2; layers, errors with types, groups, limits and streams since 0.4.
 
-A renamed field stops both from compiling until they know the new name.
+If your app has a server of its own in Rust, this is the way to write it: there is no other framework to choose, and no request to write by hand. A renamed field stops both from compiling until they know the new name, and so does an endpoint that the server has forgotten.
+
+- [The description](#the-description) says what there is, [the app](#the-app) calls it, and [the server](#the-server) answers.
+- [On the network](#on-the-network) puts the server there: `uxide::server::run_blocking(service(), "127.0.0.1:8080")`.
+- `uxide new my-app --template server` makes a project with all of it.
 
 ## The description
 
 ```rust
-// api.rs
-use serde::{Deserialize, Serialize};
-use uxide::endpoint;
+use uxide::endpoints;
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-pub struct Todo {
-    pub id: u32,
-    pub title: String,
+#[endpoints]
+pub mod api {
+    use serde::{Deserialize, Serialize};
+    use uxide::endpoint;
+
+    #[derive(Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Todo {
+        pub id: u32,
+        pub title: String,
+    }
+
+    #[endpoint(GET, "/todos/{id}")]
+    pub fn todo(id: u32) -> Todo;
+
+    #[endpoint(GET, "/todos")]
+    pub fn todos(open_only: bool, word: Option<String>) -> Vec<Todo>;
+
+    #[endpoint(POST, "/todos")]
+    pub fn add_todo(title: String) -> Todo;
 }
-
-#[endpoint(GET, "/todos/{id}")]
-pub fn todo(id: u32) -> Todo;
-
-#[endpoint(GET, "/todos")]
-pub fn todos(open_only: bool, word: Option<String>) -> Vec<Todo>;
-
-#[endpoint(POST, "/todos")]
-pub fn add_todo(title: String) -> Todo;
-# assert_eq!(todos(true, None).key(), "/todos?open_only=true");
+# assert_eq!(api::todos(true, None).key(), "/todos?open_only=true");
 ```
+
+`#[endpoints]` is what makes the compiler look for a forgotten one; see [the server](#the-server). Since the next version. In a file of its own, `api.rs`, call the module something else and hand its content on, since Rust lets no attribute see into another file: `pub use described::*;` and `#[endpoints] mod described { … }`.
 
 Arguments that are not in the address go into the query of a `GET` or `DELETE`, and into a JSON body for `POST`, `PUT` and `PATCH`. A `None` is left out.
 
@@ -75,7 +85,7 @@ fn App() -> impl IntoView {
 # assert_eq!(app.texts(), ["Buy bread"]);
 ```
 
-The key of the query is the address with its values, such as `/todos/7`, so `invalidate("/todos")` refreshes everything under it. `query_endpoint_with` takes [options](data.md#options). `add_todo(…).send(|result| …)` works without async code, and `add_todo(…).into()` is a `Request` for a `mutation`.
+The key of the query is the address with its values, such as `/todos/7`, so `invalidate("/todos")` refreshes everything under it. `query_endpoint_with` takes [options](data.md#options). `add_todo(…).send(|result| …)` works without async code, and `mutation_endpoint(add_todo)` sends one [change](data.md#changing) at a time and says whether it is at work.
 
 The types have names too: `AnswerOf<add_todo>` is a `Todo`, and `ErrorOf<…>` the error, if the description has one.
 
@@ -84,6 +94,7 @@ The types have names too: `AnswerOf<add_todo>` is a `Todo`, and `ErrorOf<…>` t
 The same names have the other side. `serve_in` takes a **layer**, which says who may call the endpoint, and what answers it:
 
 ```rust
+# #[uxide::endpoints]
 # mod api {
 #     use serde::{Deserialize, Serialize};
 #     use uxide::endpoint;
@@ -97,7 +108,7 @@ The same names have the other side. `serve_in` takes a **layer**, which says who
 // server.rs
 use std::sync::{Arc, Mutex};
 
-use api::{Todo, add_todo, todo};
+use api::{Handlers, Todo, add_todo, todo};
 use uxide::{Layer, Next, Refusal, Request, Response, Service};
 
 /// What every handler needs: here a list, for you a database.
@@ -123,17 +134,19 @@ pub fn service() -> Service {
     let public = Layer::with(Shop::default());
     let signed_in = public.step(require_session);
 
-    Service::new()
-        .on(todo::serve_in(&public, async |shop, id| {
+    Handlers {
+        todo: todo::serve_in(&public, async |shop, id| {
             let todos = shop.todos.lock().unwrap();
             todos.iter().find(|todo| todo.id == id).cloned().ok_or(Refusal::new(404, "This todo is gone"))
-        }))
-        .on(add_todo::serve_in(&signed_in, async |session, title: String| {
+        }),
+        add_todo: add_todo::serve_in(&signed_in, async |session, title: String| {
             let mut todos = session.shop.todos.lock().unwrap();
             let todo = Todo { id: todos.len() as u32 + 1, title: format!("{title} ({})", session.user) };
             todos.push(todo.clone());
             Ok(todo)
-        }))
+        }),
+    }
+    .service()
 }
 # let service = service();
 # let ask = |request: Request| uxide::headless::wait_for(service.answer(request));
@@ -143,6 +156,8 @@ pub fn service() -> Service {
 # assert_eq!(ask(Request::get("/todos/1")).status, 200);
 # assert_eq!(ask(Request::get("/todos/8")).status, 404);
 ```
+
+`Handlers` comes from `#[endpoints]` and has a field for each description. Without `todo` the server does not compile, and the error names it: ``missing field `todo` in initializer of `Handlers` ``. Since the next version. `Service::new().on(todo::serve_in(…))` adds endpoints one by one, for a server that answers only a part. **It says nothing about one that you forget**: the app gets a 404 then, so test every endpoint with [`answer_from`](testing.md).
 
 The handler gets what the layer passes on, then the arguments with their types, and must return the type of the description.
 

@@ -59,6 +59,9 @@ pub struct Wish {
     pub fills: bool,
     /// Keeps its height in a row that would stretch it, as texts do.
     pub keeps_height: bool,
+    /// Keeps its width in a column that would stretch it. A switch draws itself at the start of a
+    /// wider space, and a touch in the middle of that, as screen readers send it, would miss it.
+    pub keeps_width: bool,
 }
 
 impl Wish {
@@ -165,7 +168,7 @@ impl Flow {
         let wish = children.wish(child);
         match wish.width {
             Some(width) => width,
-            None if self.align == Align::Stretch => wish.clamp(space),
+            None if self.align == Align::Stretch && !wish.keeps_width => wish.clamp(space),
             None => wide(children, child, Space::AtMost(space)),
         }
     }
@@ -412,6 +415,13 @@ mod tests {
     fn a_text_in_a_column_in_a_row_wraps() {
         let things = [(Wish::default(), Thing::Box(Flow::column(), vec![text("bob"), text(BUBBLE)]))];
         assert_eq!(row().size(&Things(&things), Space::Exactly(100.0)), Extent { width: 100.0, height: 60.0 });
+    }
+
+    #[test]
+    fn a_switch_in_a_column_is_only_as_wide_as_it_is_drawn() {
+        let switch = (Wish { keeps_width: true, ..Wish::default() }, Thing::Text("abcd"));
+        let places = places(Flow::column(), &[switch, text("abcd")], 300.0, 40.0);
+        assert_eq!(places, [(0.0, 0.0, 40.0, 20.0), (0.0, 20.0, 300.0, 20.0)]);
     }
 
     #[test]

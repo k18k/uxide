@@ -211,7 +211,7 @@ pub fn expand(place: Place, described: Description) -> syn::Result<TokenStream> 
         quote! {
             /// Answers with what `handler` returns, for everybody.
             #[deprecated(since = "0.4.0", note = #advice)]
-            pub fn serve<__Handler, __Work>(handler: __Handler) -> #endpoint::Handler
+            pub fn serve<__Handler, __Work>(handler: __Handler) -> #endpoint::Handler<#name>
             where
                 __Handler: #alone,
                 __Work: #work,
@@ -222,7 +222,7 @@ pub fn expand(place: Place, described: Description) -> syn::Result<TokenStream> 
             /// Like `serve`, and the handler gets the whole request first, for
             /// its headers.
             #[deprecated(since = "0.4.0", note = "put what reads the request into a step: `Layer::new().step(require_session)`, and use `serve_in`")]
-            pub fn serve_with<__Handler, __Work>(handler: __Handler) -> #endpoint::Handler
+            pub fn serve_with<__Handler, __Work>(handler: __Handler) -> #endpoint::Handler<#name>
             where
                 __Handler: #with_request,
                 __Work: #work,
@@ -262,7 +262,7 @@ pub fn expand(place: Place, described: Description) -> syn::Result<TokenStream> 
             pub fn serve_in<__Context, __Handler, __Work>(
                 layer: &#endpoint::Layer<__Context>,
                 handler: __Handler,
-            ) -> #endpoint::Handler
+            ) -> #endpoint::Handler<#name>
             where
                 __Context: ::core::marker::Send + 'static,
                 __Handler: #with_context,

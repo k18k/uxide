@@ -39,7 +39,7 @@ use crate::context::handler_with;
 use crate::module::ElementRef;
 use crate::prop::IntoProp;
 use crate::reactive::Signal;
-use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
+use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number, wish};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 mod gtk;
@@ -516,6 +516,8 @@ choice_element! {
 #[derive(Default)]
 pub struct Checkbox {
     value: Option<Signal<bool>>,
+    checked: Option<Prop<bool>>,
+    on_change: Option<Rc<dyn Fn(bool)>>,
     text: Option<Prop<String>>,
     disabled: Option<Prop<bool>>,
     frame: Frame,
@@ -531,6 +533,28 @@ impl Checkbox {
     /// Whether it is ticked, both ways.
     pub fn value(mut self, value: Signal<bool>) -> Self {
         self.value = Some(value);
+        self
+    }
+
+    /// Whether it is ticked, for something that is saved elsewhere, such as in a database or
+    /// on a server: it shows this and nothing else. When the user changes it, [`on_change`](Self::on_change)
+    /// is told, and it goes back until this has the new value.
+    pub fn checked<M>(mut self, checked: impl IntoProp<bool, M>) -> Self {
+        self.checked = Some(checked.into_prop());
+        self
+    }
+
+    /// Like [`checked`](Self::checked), from a closure. `ux!` calls this.
+    #[doc(hidden)]
+    pub fn checked_with(mut self, checked: impl Fn() -> bool + 'static) -> Self {
+        self.checked = Some(Prop::Dynamic(Rc::new(checked)));
+        self
+    }
+
+    /// Runs with what the user wants, and not when the app changes it.
+    #[track_caller]
+    pub fn on_change(mut self, handler: impl Fn(bool) + 'static) -> Self {
+        self.on_change = Some(Rc::new(crate::context::handler_with("on_change", handler)));
         self
     }
 
@@ -552,7 +576,8 @@ impl Checkbox {
 
 impl IntoView for Checkbox {
     fn into_view(self) -> Node {
-        let Checkbox { value, text, disabled, frame } = self;
+        let Checkbox { value, checked, on_change, text, disabled, frame } = self;
+        let value = wish(value, checked, on_change);
         #[cfg(all(uxide_desktop, target_os = "linux"))]
         let widget = {
             let (text, disabled) = (text.clone(), disabled.clone());
