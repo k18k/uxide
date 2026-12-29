@@ -1,5 +1,4 @@
-//! Streams, on the server: what an endpoint with `STREAM` sends, and how it goes on
-//! after a lost connection.
+//! What a subscription sends, and how it goes on after a lost connection.
 
 use std::collections::hash_map::RandomState;
 use std::collections::{HashMap, VecDeque};
@@ -13,38 +12,48 @@ use std::time::Duration;
 
 use serde::Serialize;
 
-use crate::alarm::Alarm;
-use crate::service::{Refusal, report};
+use super::alarm::Alarm;
+use super::error::Refusal;
+use super::service::report;
 
 /// Messages for everybody who listens. Keep one for as long as the server runs, and
-/// give its [`feed`](Topic::feed) to an endpoint with `STREAM`.
+/// return its [`feed`](Topic::feed) from a subscription.
 ///
 /// It remembers the last messages. An app that has lost its connection gets those it
 /// has missed. If they are too many, or the server was started again, the app is told
-/// to load everything anew: see `on_start` of [`stream_endpoint`](crate::stream_endpoint).
+/// to load everything anew: see `on_start` of [`subscription`](super::subscription).
 ///
 /// ```
-/// use uxide::headless::Headless;
-/// use uxide::prelude::*;
+/// mod api {
+///     use uxide::rpc;
 ///
-/// #[endpoint(STREAM, "/news")]
-/// fn news() -> String;
+///     #[rpc::root]
+///     #[derive(Clone)]
+///     pub struct App { pub lines: rpc::Topic<String> }
+///
+///     #[rpc::subscription]
+///     pub async fn news(app: App) -> rpc::Result<rpc::Feed<String>> {
+///         Ok(app.lines.feed())
+///     }
+///
+///     rpc::router! { news }
+/// }
+/// use uxide::prelude::*;
+/// use uxide::rpc::{Topic, subscription};
 ///
 /// #[component]
 /// fn News() -> impl IntoView {
 ///     let all = signal(Vec::<String>::new());
-///     stream_endpoint(news, move |line| all.update(|all| all.push(line)));
+///     subscription(api::news, move |line| all.update(|all| all.push(line)));
 ///     ux! { View { for line in all.get() { Text { "{line}" } } } }
 /// }
 ///
 /// let lines = Topic::new();
-/// let sent = lines.clone();
-/// let public = Layer::with(lines);
-/// let service = Service::new().on(news::serve_in(&public, async |lines: Topic<String>| Ok(lines.feed())));
-/// let app = Headless::mount(News);
-/// app.answer_from(&service);
-/// sent.send("It rains".to_string());
-/// app.answer_from(&service);
+/// let server = api::router(api::App { lines: lines.clone() });
+/// let app = uxide::headless::Headless::mount(News);
+/// app.answer_from(&server);
+/// lines.send("It rains".to_string());
+/// app.answer_from(&server);
 /// assert_eq!(app.texts(), ["It rains"]);
 /// ```
 pub struct Topic<T>(Arc<Mutex<Kept<T>>>);
@@ -141,8 +150,8 @@ fn number(id: &str, name: u64) -> Option<u64> {
     (own == format!("{name:x}")).then(|| number.parse().ok())?
 }
 
-/// What an endpoint with `STREAM` returns, from [`Topic::feed`].
-#[must_use = "return it from the handler of an endpoint with `STREAM`"]
+/// What a subscription returns, from [`Topic::feed`].
+#[must_use = "return it from a procedure with `#[rpc::subscription]`"]
 pub struct Feed<T> {
     pub(crate) open: Box<dyn FnOnce(Option<String>) -> Box<dyn Follow> + Send>,
     message: std::marker::PhantomData<fn() -> T>,
@@ -222,7 +231,7 @@ impl<T> Drop for Follower<T> {
 /// How often a silent stream says that it is still there.
 const HEARTBEAT: Duration = Duration::from_secs(15);
 
-/// The body of a stream, part by part, from [`Service::reply`](crate::Service::reply).
+/// The body of a stream, part by part, from [`Service::reply`](super::Service::reply).
 pub struct Chunks {
     follow: Box<dyn Follow>,
     heartbeat: Alarm,

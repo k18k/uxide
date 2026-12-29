@@ -1,0 +1,20 @@
+# An app with its server. scripts/rpc.sh looks for the server in the app, and lets the app listen to it.
+[package]
+name = "rpc_app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+uxide = { path = "../.." }
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+uxide = { path = "../..", features = ["server"] }
+only_server = { path = "only_server" }
+
+[workspace]
+members = ["only_server"]

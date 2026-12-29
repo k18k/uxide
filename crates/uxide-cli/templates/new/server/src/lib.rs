@@ -1,13 +1,11 @@
-//! A list with details, and the server behind it: `api.rs` describes the
-//! addresses, the screens ask them, `server.rs` answers.
+//! A list with details, and the server behind it: the screens call the functions in `api/`, and
+//! the compiler leaves what is in them out of the app.
 
 use uxide::prelude::*;
 
 pub mod api;
 mod details;
 mod list;
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
-pub mod server;
 
 use details::Details;
 use list::{AddBook, Books};
@@ -51,12 +49,17 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use uxide::headless::Headless;
+    use uxide::rpc::Service;
 
-    use super::{App, server::service};
+    use super::{App, api};
+
+    fn server() -> Service {
+        api::router(api::context::App::connect().unwrap())
+    }
 
     #[test]
     fn a_book_opens_and_keeps_its_notes() {
-        let (app, server) = (Headless::mount(App), service());
+        let (app, server) = (Headless::mount(App), server());
         app.answer_from(&server);
         app.click("Frankenstein");
         app.answer_from(&server);
@@ -72,7 +75,7 @@ mod tests {
 
     #[test]
     fn a_new_book_is_in_the_list() {
-        let (app, server) = (Headless::mount(App), service());
+        let (app, server) = (Headless::mount(App), server());
         app.answer_from(&server);
         app.click("Add a book");
         app.type_text("Title", "Dracula");
@@ -84,7 +87,7 @@ mod tests {
 
     #[test]
     fn the_server_says_why_it_refuses() {
-        let (app, server) = (Headless::mount(App), service());
+        let (app, server) = (Headless::mount(App), server());
         app.answer_from(&server);
         app.click("Add a book");
         app.click("Add");

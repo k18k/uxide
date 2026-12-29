@@ -1,7 +1,7 @@
 // For: UxideStreams
 uxide.modules.UxideStreams = {
-  // Not an `EventSource`, which cannot send headers.
-  async open({ url, headers }, call) {
+  // Not an `EventSource`, which can neither send headers nor a `POST`.
+  async open({ url, headers, body }, call) {
     const control = new AbortController();
     let isStopped = false;
     let silence;
@@ -18,7 +18,7 @@ uxide.modules.UxideStreams = {
     let end = { closed: "ended by the server" };
     try {
       listen();
-      const answer = await fetch(url, { headers, cache: "no-store", signal: control.signal });
+      const answer = await fetch(url, { method: "POST", headers, body, cache: "no-store", signal: control.signal });
       if (answer.status !== 200) {
         end = { refused: answer.status, body: await answer.text() };
       } else {

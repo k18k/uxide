@@ -357,13 +357,10 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `query_options(key, options, \|\| request)` | `Query<T>` | With `QueryOptions::new()`: `.stale_time(ms)`, `.refetch_every(ms)`, `.retries(n)` |
 | `query_with(\|\| key, options, \|\| request)` | `Query<T>` | With a key that follows signals |
 | `query_async(\|\| key, options, async \|\| …)` | `Query<T>` | With async code |
-| `query_endpoint(\|\| call)`, `query_endpoint_with(options, \|\| call)` | `Query<T>` | For an [`endpoint`](../guide/server.md) |
-| `stream_endpoint(\|\| call, \|message: T\| …)` | `Stream` | Listens to an [`endpoint` with `STREAM`](../guide/server.md#streams): `.on_start(\|\| …)`, `is_open()`, `error()`, `reopen()` |
 | `mutation(\|input\| request)` | `Mutation<I>` | A change: `run(input)`, `run_then(input, \|answer: T\| …)`, `pending()`, `error()` |
 | `mutation_async(async \|input\| …)` | `AsyncMutation<I, T>` | The same for work with several steps, such as signing in |
-| `mutation_endpoint(\|input\| call)` | `AsyncMutation<I, T, E>` | The same for an [`endpoint`](../guide/server.md), with its types |
 | `Request::start(\|answer\| …)` | `Sending` | Sends it like `send`; `cancel()` stops it |
-| `invalidate("prefix")` | | Loads the keys again that start with it |
+| `invalidate("prefix")`, `invalidate(api::todos::list)` | | Loads the keys again that start with it, or every answer of a procedure |
 | `query_data(key)`, `set_query_data(key, value)` | `Option<T>` | Reads and changes the cache |
 | `fetch_json(url)`, `fetch_json_with(\|\| url)` | `Resource<T>` | Loads without a cache: `get()` is a `Load<T>`, `reload()` |
 | `Request::get(url)`, `post`, `put`, `delete`, `new(method, url)` | `Request` | `.header(…)`, `.json(&value)`, `.body(…)`, then `.await`, `.fetch::<T>()`, `.send(…)`, `.send_json(…)`, `.send_form(form, …)`, `.download(…)`, `.upload(…)` |
@@ -372,12 +369,31 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `http::set_base_url(url)`, `http::set_header(name, value)` | | For every request to your server |
 | `socket(url, \|message: T\| …)` | `Socket` | A WebSocket with JSON: `send(&value)`, `is_open()` |
 | `socket_text(url, …)`, `socket_bytes(url, …)` | `Socket` | With texts or bytes: `send_text`, `send_bytes` |
-| `Service::new()` | `Service` | The server's side: `.on(todo::serve_in(&layer, async \|context, id\| …))`, `.merge(other)`, `.nest("/v1", other)`, `.allow_origin(…)`, `.answer(request)`, `.reply(request)`, and the [limits](../guide/server.md#limits) |
-| `Layer::new()`, `Layer::with(value)` | `Layer<C>` | Who may call an endpoint: `.step(require_session)`; a step gets a `Next` |
-| `Refusal::new(status, message)` | `Refusal` | What the app is told; `?` makes one of every error |
-| `Topic::new()` | `Topic<T>` | Messages for a `STREAM`: `.send(message)`, `.feed()`, `.feed_of(\|message\| …)`; both give a `Feed` |
-| `uxide::server::run_blocking(service, address)`, `run(…).await` | `io::Result<()>` | Puts a `Service` [on the network](../guide/server.md#on-the-network); feature `server` |
-| `uxide::on_server_error(\|message\| …)` | | The log of the server |
+
+### A server of your own
+
+Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `use uxide::rpc::{self, mutation, query, subscription};`: the `query` and `mutation` of the prelude are for other servers.
+
+| In the app | Gives | |
+|---|---|---|
+| `query(api::todos::list)`, `query(move \|\| api::todos::list(open.get()))` | `Query<T>` | Loads and caches the answer of a procedure; `query_options(options, call)` with `QueryOptions` |
+| `mutation(api::todos::add)` | `rpc::Mutation` | `run(input).then(\|result\| …)`, `is_running()` is a signal, `error()` |
+| `subscription(api::todos::added, \|message\| …)` | `rpc::Subscription` | `.on_start(\|\| …)`, `is_open()`, `error()`, `reopen()` |
+| `api::todos::add(title)` | `rpc::Call` | `.await`, `.send(\|result\| …)`, `.header(…)`, `.key()` |
+| `rpc::Failed<E>` | | `Refused(error)` is the procedure's own error, `Other(text)` anything else |
+
+| In the server | |
+|---|---|
+| `#[rpc::query]`, `#[rpc::mutation]`, `#[rpc::subscription]` | An `async fn` that the app can call. The first argument is the context. Limits: `(max_body = …, time_limit = …)` |
+| `rpc::router! { todos: { list, add } }` | Every procedure there is; makes `api::router(app)`, an `rpc::Service` |
+| `#[rpc::root]`, `#[rpc::middleware]` | The first context, and a function that makes another one of it; with `next: rpc::Next<C>` it sees the answer too |
+| `#[rpc::server]` | What follows is for the server alone |
+| `rpc::Result<T>`, `rpc::Result<T, E>` | What a procedure returns; `E` has `#[derive(rpc::Error)]` |
+| `rpc::Refusal::new(status, message)` | What the app is told; `?` makes a plain 500 of every other error |
+| `rpc::Topic::new()` | Messages for a subscription: `.send(message)`, `.feed()`, `.feed_of(\|message\| …)`; both give an `rpc::Feed` |
+| `uxide::server::run_blocking(router, address)`, `run(…).await` | Puts it [on the network](../guide/server.md#on-the-network); feature `server` |
+| `.allow_origin(…)`, `.max_body(…)`, `.time_limit(…)`, `.max_streams(…)`, `.stream_time(…)` | Of an `rpc::Service`, see the [limits](../guide/server.md#limits); `.answer(request)` and `.reply(request)` for a web framework |
+| `rpc::on_server_error(\|message\| …)` | The log of the server |
 
 ### Async code and time
 
@@ -474,8 +490,7 @@ A native call starts with `.then(|answer| …)`, `.run()` or `.await`. Where a p
 | `#[component]` | A function that is an element |
 | `#[derive(Route)]` with `#[route("/orders/{id}")]` | Addresses of screens |
 | `#[native_module(ios, android, web)]` | A trait whose functions are written in Swift, Kotlin or JavaScript |
-| `#[endpoint(GET, "/todos/{id}")]` | One description for app and server; `AnswerOf<todo>` and `ErrorOf<todo>` are its types, `Failed<E>` is what a call gives if it has an error of its own |
-| `#[endpoints]` | A module with endpoints: gives it `Handlers { … }.service()`, which does not compile while one has no handler |
+| `#[rpc::query]`, `rpc::router!` and others | [A server of your own](#a-server-of-your-own) |
 | `#[uxide::main]` | The function that calls `uxide::launch(App)` |
 | `#[uxide::tests]` | The module with tests for a `Driver` |
 

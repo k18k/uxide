@@ -2,7 +2,7 @@
 
 This page shows how to load data from a server with `query`, how to change it with `mutation` in a form, and how to set what every request needs.
 
-Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is in Rust too, [share its types](server.md).
+Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is yours and in Rust too, [call it like functions](server.md) instead; this page is for all others.
 
 ## Reading
 
@@ -132,14 +132,11 @@ Signing in is a request, and then a token to keep and an account to store. `muta
 ```rust
 use uxide::prelude::*;
 
-#[endpoint(POST, "/login")]
-fn login(name: String, password: String) -> String;
-
 #[component]
 fn SignIn() -> impl IntoView {
     let (name, password) = (signal(String::new()), signal(String::new()));
     let sign_in = mutation_async(async |(name, password): (String, String)| {
-        let token = login(name, password).await?;
+        let token: String = Request::post("/login").json(&(name, password)).fetch().await?;
         Secrets::set("token", token).or(|| ()).await;
         Ok(())
     });
@@ -161,13 +158,13 @@ fn SignIn() -> impl IntoView {
 }
 # let app = uxide::headless::Headless::mount(SignIn);
 # app.click("Sign in");
-# app.respond("/login", Ok((401, r#"{"error": "Wrong password"}"#)));
-# assert_eq!(app.texts(), ["Wrong password"]);
+# app.respond("/login", Ok((401, "")));
+# assert_eq!(app.texts(), ["The server answered 401"]);
 ```
 
 - A second tap does nothing while it is at work, and it goes on when the screen closes.
 - `run_then(input, |answer| …)` gets what the code returns.
-- For a single [endpoint](server.md) there is `mutation_endpoint(login)`. It keeps the type of the error too.
+- For a procedure of your own [server](server.md) there is `rpc::mutation(api::account::sign_in)`. It keeps the type of the error too.
 
 ### What is on the screen
 

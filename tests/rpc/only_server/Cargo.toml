@@ -1,0 +1,6 @@
+# Stands for a crate such as one for a database.
+[package]
+name = "only_server"
+version = "0.0.0"
+edition = "2024"
+publish = false

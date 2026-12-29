@@ -1,12 +1,14 @@
 use uxide::prelude::*;
+use uxide::rpc::{self, mutation, query};
 
 use crate::Page;
-use crate::api::{Book, add_book, books};
+use crate::api;
+use crate::api::books::{AddError, Book};
 
 #[component]
 pub fn Books() -> impl IntoView {
     let word = signal(String::new());
-    let found = query_endpoint(move || books(Some(word.get()).filter(|word| !word.is_empty())));
+    let found = query(move || api::books::list(Some(word.get()).filter(|word| !word.is_empty())));
     ux! {
         ScrollView {
             padding: 16,
@@ -50,6 +52,7 @@ fn Item(book: Book) -> impl IntoView {
 #[component]
 pub fn AddBook() -> impl IntoView {
     let (title, author) = (signal(String::new()), signal(String::new()));
+    let add = mutation(api::books::add);
     ux! {
         View {
             padding: 24,
@@ -58,13 +61,15 @@ pub fn AddBook() -> impl IntoView {
             TextInput { value: title, placeholder: "Title" }
             TextInput { value: author, placeholder: "Author" }
             Button {
-                on_click: async move || match add_book(title.get(), author.get()).await {
+                disabled: add.is_running(),
+                on_click: move || add.run((title.get(), author.get())).then(|result| match result {
                     Ok(_) => {
-                        invalidate("/books");
+                        invalidate(api::books::list);
                         dismiss();
                     }
-                    Err(error) => alert("Not added", &error),
-                },
+                    Err(rpc::Failed::Refused(AddError::NoTitle)) => alert("Not added", "A book needs a title"),
+                    Err(other) => alert("Not added", &other),
+                }),
                 "Add"
             }
         }

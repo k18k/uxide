@@ -2,9 +2,8 @@
 //! re-exports them; the generated code refers to `::uxide`.
 
 mod config;
-mod endpoint;
-mod endpoints;
 mod patches;
+mod rpc;
 mod texts;
 
 use proc_macro::TokenStream;
@@ -830,54 +829,83 @@ pub fn native_module(platforms: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Describes one address of a server, for the app and for the server:
+/// `#[rpc::query]`: a procedure that reads. The first argument is the context, the others are the input:
 ///
 /// ```ignore
-/// #[endpoint(GET, "/todos/{id}")]
-/// pub fn todo(id: u32) -> Todo;
+/// #[rpc::query]
+/// pub async fn list(app: App, open_only: bool) -> rpc::Result<Vec<Todo>> {
+///     Ok(app.db.todos(open_only).await?)
+/// }
 /// ```
 ///
-/// Arguments that are not in the address go into its query (`GET`, `DELETE`) or
-/// into a JSON body. See `uxide::endpoint`.
+/// The app calls it as `list(open_only)`. Its body is only in the server. See `uxide::rpc`.
 #[proc_macro_attribute]
-pub fn endpoint(place: TokenStream, item: TokenStream) -> TokenStream {
-    let place = parse_macro_input!(place as endpoint::Place);
-    endpoint::expand(place, parse_macro_input!(item as endpoint::Description))
+pub fn rpc_query(limits: TokenStream, item: TokenStream) -> TokenStream {
+    let limits = parse_macro_input!(limits as rpc::Limits);
+    rpc::procedure(rpc::Kind::Query, limits, parse_macro_input!(item as ItemFn))
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
 
-/// All endpoints of a server in one module, so that the compiler sees when one has no handler. It
-/// adds `Handlers` to the module, a struct with a field for each:
-///
-/// ```text
-/// #[endpoints]
-/// pub mod api {
-///     #[endpoint(POST, "/login")]
-///     pub fn login(name: String, password: String) -> String;
-///
-///     #[endpoint(POST, "/logout")]
-///     pub fn logout();
-/// }
-///
-/// let service = api::Handlers {
-///     login: api::login::serve_in(&public, async |(), name, password| …),
-///     logout: api::logout::serve_in(&signed_in, async |session| …),
-/// }
-/// .service();
-/// ```
-///
-/// Without `login` the error is `missing field \`login\` in initializer of \`Handlers\``, and the
-/// handler of `logout` does not fit there. The rest of the module stays as it is. In a file of its
-/// own write `pub use described::*;` and `#[endpoints] mod described { … }`, since Rust lets no
-/// attribute see into another file. See the [guide](https://k18k.github.io/uxide/guide/server.html).
+/// `#[rpc::mutation]`: a procedure that changes something. Uxide never sends it twice.
+/// `#[rpc::mutation(max_body = 10 << 20)]` gives it limits of its own. See `uxide::rpc`.
 #[proc_macro_attribute]
-pub fn endpoints(attribute: TokenStream, item: TokenStream) -> TokenStream {
-    if !attribute.is_empty() {
-        let message = "`#[endpoints]` takes nothing; the address stands at each `#[endpoint(GET, \"/todos\")]`";
-        return syn::Error::new(proc_macro2::Span::call_site(), message).into_compile_error().into();
-    }
-    endpoints::expand(parse_macro_input!(item as syn::ItemMod)).unwrap_or_else(syn::Error::into_compile_error).into()
+pub fn rpc_mutation(limits: TokenStream, item: TokenStream) -> TokenStream {
+    let limits = parse_macro_input!(limits as rpc::Limits);
+    rpc::procedure(rpc::Kind::Mutation, limits, parse_macro_input!(item as ItemFn))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// `#[rpc::subscription]`: a procedure that sends one message after the other, and returns
+/// `rpc::Result<rpc::Feed<T>>`. See `uxide::rpc`.
+#[proc_macro_attribute]
+pub fn rpc_subscription(limits: TokenStream, item: TokenStream) -> TokenStream {
+    let limits = parse_macro_input!(limits as rpc::Limits);
+    rpc::procedure(rpc::Kind::Subscription, limits, parse_macro_input!(item as ItemFn))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// `#[rpc::middleware]`: makes one type of context out of another. A procedure that takes this type
+/// passes through here by itself. See `uxide::rpc`.
+#[proc_macro_attribute]
+pub fn rpc_middleware(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    let function = parse_macro_input!(item as ItemFn);
+    rpc::takes_nothing(&attribute.into(), "middleware")
+        .and_then(|()| rpc::middleware(&function))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// `#[rpc::root]`: the context that every request begins with. The server gives it to `api::router(…)`.
+#[proc_macro_attribute]
+pub fn rpc_root(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    let item = parse_macro_input!(item as syn::Item);
+    rpc::takes_nothing(&attribute.into(), "root")
+        .and_then(|()| rpc::root(&item))
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// `#[rpc::server]`: what follows is for the server alone, an import, a function or a module.
+#[proc_macro_attribute]
+pub fn rpc_server(attribute: TokenStream, item: TokenStream) -> TokenStream {
+    rpc::server(&attribute.into(), &item.into()).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// `rpc::router! { todos: { list, add } }`: which procedures there are. The way to one is its address, and
+/// its module.
+#[proc_macro]
+pub fn rpc_router(input: TokenStream) -> TokenStream {
+    rpc::router(&parse_macro_input!(input as rpc::Router)).unwrap_or_else(syn::Error::into_compile_error).into()
+}
+
+/// `#[derive(rpc::Error)]`: an error of a procedure that reaches the app with its type. If the type has a
+/// `Display`, an app that does not know a variant yet shows its text.
+#[proc_macro_derive(RpcError)]
+pub fn rpc_error(input: TokenStream) -> TokenStream {
+    rpc::error(&parse_macro_input!(input as syn::DeriveInput)).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 /// How an expression creates a signal: `signal(...)` or `memo(...)`.

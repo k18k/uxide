@@ -2,7 +2,8 @@
 name = "todos"
 version = "0.1.0"
 edition.workspace = true
-rust-version.workspace = true
+# For `#[rpc::server]` at a module with a file of its own.
+rust-version = "1.99"
 publish = false
 
 [dependencies]

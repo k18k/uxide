@@ -408,6 +408,7 @@ mod app {
         inspector().await;
         network().await;
         sockets_and_streams().await;
+        a_subscription().await;
         files().await;
         kept().await;
         formats();
@@ -1036,6 +1037,29 @@ mod app {
         until("the bytes", || noted() == ["300000"]).await;
     }
 
+    /// Their bodies are for a server, so this program has only the calls.
+    mod api {
+        use uxide::rpc;
+
+        #[rpc::subscription]
+        pub async fn numbers(app: super::NotHere, step: u32) -> rpc::Result<rpc::Feed<u32>> {
+            Ok(app.feed(step))
+        }
+
+        rpc::router! { numbers }
+    }
+
+    /// The server below ends the first stream after one number, and expects to hear which it was.
+    async fn a_subscription() {
+        println!("gtk: a subscription");
+        http::set_base_url(&address());
+        let numbers = uxide::rpc::subscription(|| api::numbers(7), |number| note(format!("number {number}")));
+        until("both numbers", || SEEN.with_borrow(|seen| seen.len() == 2)).await;
+        assert_eq!(noted(), ["number 1", "number 2"]);
+        assert!(numbers.error().is_none());
+        http::set_base_url("");
+    }
+
     async fn files() {
         println!("gtk: files");
         let name = "a report.txt";
@@ -1153,6 +1177,16 @@ mod app {
                 }
                 "/large" => ("text/plain", "x".repeat(1_000_000)),
                 "/size" => ("text/plain", body.len().to_string()),
+                "/rpc/numbers" => {
+                    assert_eq!(message.method().unwrap_or_default(), "POST");
+                    assert_eq!((header("Content-Type").as_str(), &body[..]), ("application/json", &br#"{"step":7}"#[..]));
+                    let answer = match header("Last-Event-ID").as_str() {
+                        "" => "event: start\nid: a-0\ndata: \n\nid: a-1\ndata: 1\n\n",
+                        "a-1" => "id: a-2\ndata: 2\n\n",
+                        _ => ": nothing new\n\n",
+                    };
+                    ("text/event-stream", answer.to_string())
+                }
                 "/dot.svg" => (
                     "image/svg+xml",
                     "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='#008000'/></svg>"

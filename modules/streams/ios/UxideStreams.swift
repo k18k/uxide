@@ -12,6 +12,8 @@ final class UxideStreams: NSObject {
             return call.reply(["closed": "not a valid address: \(call.string("url"))"])
         }
         var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = Data(call.string("body").utf8)
         for header in (try? call.decode(Wanted.self))?.headers ?? [] where header.count == 2 {
             request.setValue(header[1], forHTTPHeaderField: header[0])
         }

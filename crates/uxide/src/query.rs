@@ -42,6 +42,7 @@ use serde::de::DeserializeOwned;
 
 use crate::platform::{Load, Request, after, every, now};
 use crate::reactive::{Signal, effect, global_signal, signal};
+use crate::rpc::{Function, Mounted, key_of, kind::IsQuery};
 
 /// How a query fetches, kept with a signal that dies with the query's screen.
 type User = (Signal<()>, Rc<dyn Fn()>);
@@ -50,7 +51,7 @@ type BuildRequest<I> = Rc<dyn Fn(&I) -> Request>;
 /// Gets a value and hands it over.
 type Source<T> = Rc<dyn Fn(Done<T>)>;
 /// With the result, and whether it may be asked again after a failure.
-type Done<T> = Box<dyn FnOnce(Result<T, String>, bool)>;
+pub(crate) type Done<T> = Box<dyn FnOnce(Result<T, String>, bool)>;
 
 /// What is known about one key.
 struct Entry {
@@ -325,7 +326,7 @@ pub fn query_async<T: 'static>(
     start(key, options, Rc::new(source))
 }
 
-/// For [`query_endpoint`](crate::query_endpoint), which reads answers in its own way.
+/// For [`rpc::query`](crate::rpc::query()), which reads answers in its own way.
 #[track_caller]
 pub(crate) fn query_from<T: 'static>(
     key: impl Fn() -> String + 'static,
@@ -376,11 +377,43 @@ fn start<T: 'static>(key: impl Fn() -> String + 'static, options: QueryOptions, 
     query
 }
 
-/// Marks every cached key that starts with `prefix` as out of date. Queries
-/// that are on screen fetch again; the others will when they are next shown.
-pub fn invalidate(prefix: &str) {
-    make_stale(prefix);
-    crate::patches::inside::tell(|| crate::patches::inside::News::Stale(prefix.to_string()));
+/// Marks cached answers as out of date: every key that starts with a text, `invalidate("posts")`, or
+/// every answer of a [procedure](crate::rpc), `invalidate(api::posts::list)`, whatever its input was.
+/// Queries that are on screen fetch again; the others will when they are next shown.
+pub fn invalidate<M>(what: impl Stale<M>) {
+    let prefix = what.prefix();
+    make_stale(&prefix);
+    crate::patches::inside::tell(|| crate::patches::inside::News::Stale(prefix));
+}
+
+/// What [`invalidate`] takes. `M` only keeps the two apart; the compiler finds it by itself.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is neither a key nor a procedure",
+    label = "expected a text, or a function with `#[rpc::query]` like `api::todos::list`"
+)]
+pub trait Stale<M> {
+    #[doc(hidden)]
+    fn prefix(self) -> String;
+}
+
+/// Tells a key from a procedure.
+#[doc(hidden)]
+pub enum Key {}
+
+impl<T: AsRef<str> + ?Sized> Stale<Key> for &T {
+    fn prefix(self) -> String {
+        self.as_ref().to_string()
+    }
+}
+
+impl<M, F> Stale<(M,)> for F
+where
+    F: Function<M>,
+    F::Procedure: Mounted<Kind: IsQuery>,
+{
+    fn prefix(self) -> String {
+        key_of::<F::Procedure>()
+    }
 }
 
 pub(crate) fn make_stale(prefix: &str) {
@@ -485,32 +518,31 @@ impl<I: 'static> Mutation<I> {
     }
 }
 
-type Perform<I, T, E> = Rc<dyn Fn(I) -> std::pin::Pin<Box<dyn Future<Output = Result<T, E>>>>>;
+type Perform<I, T> = Rc<dyn Fn(I) -> std::pin::Pin<Box<dyn Future<Output = Result<T, String>>>>>;
 
-/// Work that changes something, one at a time: what [`mutation_async`] and
-/// [`mutation_endpoint`](crate::mutation_endpoint) give. Copy it freely.
-pub struct AsyncMutation<I, T = (), E = String> {
+/// Work that changes something, one at a time, from [`mutation_async`]. Copy it freely.
+pub struct AsyncMutation<I, T = ()> {
     pending: Signal<bool>,
-    error: Signal<Option<E>>,
-    work: Signal<Option<Perform<I, T, E>>>,
+    error: Signal<Option<String>>,
+    work: Signal<Option<Perform<I, T>>>,
 }
 
-impl<I, T, E> Clone for AsyncMutation<I, T, E> {
+impl<I, T> Clone for AsyncMutation<I, T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<I, T, E> Copy for AsyncMutation<I, T, E> {}
+impl<I, T> Copy for AsyncMutation<I, T> {}
 
-impl<I: 'static, T: 'static, E: Clone + 'static> AsyncMutation<I, T, E> {
+impl<I: 'static, T: 'static> AsyncMutation<I, T> {
     /// Whether it is at work; use it to disable the button.
     pub fn pending(&self) -> bool {
         self.pending.get()
     }
 
     /// The last error, cleared when it starts again.
-    pub fn error(&self) -> Option<E> {
+    pub fn error(&self) -> Option<String> {
         self.error.get()
     }
 
@@ -560,14 +592,11 @@ impl<I: 'static, T: 'static, E: Clone + 'static> AsyncMutation<I, T, E> {
 /// ```
 /// use uxide::prelude::*;
 ///
-/// #[endpoint(POST, "/login")]
-/// fn login(name: String, password: String) -> String;
-///
 /// #[component]
 /// fn SignIn() -> impl IntoView {
 ///     let (name, password) = (signal(String::new()), signal(String::new()));
 ///     let sign_in = mutation_async(async |(name, password): (String, String)| {
-///         let token = login(name, password).await?;
+///         let token: String = Request::post("/login").json(&(name, password)).fetch().await?;
 ///         storage::set("token", &token);
 ///         Ok(())
 ///     });
@@ -588,29 +617,22 @@ impl<I: 'static, T: 'static, E: Clone + 'static> AsyncMutation<I, T, E> {
 /// let app = uxide::headless::Headless::mount(SignIn);
 /// app.click("Sign in");
 /// assert!(!app.click("Sign in"), "it is off while it works");
-/// app.respond("/login", Ok((401, r#"{"error": "Wrong password"}"#)));
-/// assert_eq!(app.texts(), ["Wrong password"]);
+/// app.respond("/login", Ok((401, "")));
+/// assert_eq!(app.texts(), ["The server answered 401"]);
 /// app.click("Sign in");
 /// app.respond("/login", Ok((200, r#""a token""#)));
 /// assert_eq!(storage::get("token").as_deref(), Some("a token"));
 /// assert!(app.texts().is_empty());
 /// ```
 ///
-/// It goes on when the screen closes, so that nothing is left half done. For a single endpoint with
-/// an error of its own there is [`mutation_endpoint`](crate::mutation_endpoint).
+/// It goes on when the screen closes, so that nothing is left half done. For a single
+/// procedure of your own server there is [`rpc::mutation`](crate::rpc::mutation()).
 #[track_caller]
 pub fn mutation_async<I: 'static, T: 'static>(
     work: impl AsyncFn(I) -> Result<T, String> + 'static,
 ) -> AsyncMutation<I, T> {
-    perform(work)
-}
-
-#[track_caller]
-pub(crate) fn perform<I: 'static, T: 'static, E: Clone + 'static>(
-    work: impl AsyncFn(I) -> Result<T, E> + 'static,
-) -> AsyncMutation<I, T, E> {
     let work = Rc::new(work);
-    let work: Perform<I, T, E> = Rc::new(move |input| {
+    let work: Perform<I, T> = Rc::new(move |input| {
         let work = work.clone();
         Box::pin(async move { work(input).await })
     });

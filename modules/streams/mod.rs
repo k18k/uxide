@@ -1,4 +1,4 @@
-//! Streams: one message after the other from an endpoint, over plain HTTP.
+//! Subscriptions: one message after the other from a procedure, over plain HTTP.
 //!
 //! Not a WebSocket, because a browser cannot send a header with one. So the token of
 //! the user would have to go into the address, where it ends up in logs.
@@ -6,15 +6,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use serde_json::Value;
 use uxide_macros::native_module;
 
 use crate::context::Context;
-use crate::endpoint::{StreamCall, refusal};
 use crate::module::Cancel;
 use crate::platform::{Request, Response, after, now, platform, timestamp, unencrypted};
 use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
+use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal};
 use crate::window::app_active;
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
@@ -24,26 +23,26 @@ mod gtk;
 /// or, without any of the others, `{"refused": 401, "body": "…"}`.
 #[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk, mac)]
 trait Streams {
-    fn open(url: String, headers: Vec<(String, String)>) -> Events<Value>;
+    fn open(url: String, headers: Vec<(String, String)>, body: String) -> Events<Value>;
 }
 
-/// An open stream, from [`stream_endpoint`].
+/// What listens to a procedure, from [`subscription`].
 #[derive(Clone, Copy)]
-pub struct Stream {
+pub struct Subscription {
     open: Signal<bool>,
     error: Signal<Option<String>>,
     start: Signal<Option<Rc<dyn Fn()>>>,
     again: Signal<u32>,
 }
 
-impl Stream {
+impl Subscription {
     /// Whether there is a connection now. Reactive.
     pub fn is_open(&self) -> bool {
         self.open.is_alive() && self.open.get()
     }
 
     /// Why the server does not let the app listen, such as "Sign in first". Then the
-    /// app does not try again by itself, only with [`reopen`](Stream::reopen).
+    /// app does not try again by itself, only with [`reopen`](Subscription::reopen).
     /// Reactive. A lost connection is no error.
     pub fn error(&self) -> Option<String> {
         self.error.is_alive().then(|| self.error.get()).flatten()
@@ -51,7 +50,7 @@ impl Stream {
 
     /// Runs when the messages begin anew: at the first connection, and when the app was
     /// away for so long that the server does not know any more what it has missed. Load
-    /// there what the messages are about: `.on_start(|| invalidate("/posts"))`.
+    /// there what the messages are about: `.on_start(|| invalidate(api::posts::list))`.
     pub fn on_start(self, run: impl Fn() + 'static) -> Self {
         self.start.set(Some(Rc::new(run)));
         self
@@ -108,7 +107,8 @@ impl Connection {
             request = request.header("Last-Event-ID", last);
         }
         let weak = Rc::downgrade(self);
-        let cancel = Streams::open(request.url, request.headers).listen(move |event| {
+        let body = String::from_utf8(request.body.unwrap_or_default()).unwrap_or_default();
+        let cancel = Streams::open(request.url, request.headers, body).listen(move |event| {
             if let Some(connection) = weak.upgrade() {
                 connection.happened(&event);
             }
@@ -216,52 +216,55 @@ impl Connection {
     }
 }
 
-/// Listens to an endpoint with `STREAM` for as long as the screen (or `if` branch) that
+/// Listens to a procedure with `#[rpc::subscription]` for as long as the screen (or `if` branch) that
 /// called this is shown. `receive` runs on the main thread with every message.
 ///
 /// A lost connection is made again by itself, after about a second at first and at most
 /// every 30 seconds, and at once when the user comes back to the app. The server then
-/// sends what was missed; if it cannot, [`on_start`](Stream::on_start) runs.
+/// sends what was missed; if it cannot, [`on_start`](Subscription::on_start) runs.
 ///
-/// When a signal that the closure reads changes, it switches to the new address.
+/// Give it the procedure, or a closure with arguments. When a signal that the closure reads
+/// changes, it listens to the other one.
 ///
 /// ```
-/// use uxide::headless::Headless;
+/// # mod api {
+/// #     use uxide::rpc;
+/// #     #[rpc::root]
+/// #     #[derive(Clone)]
+/// #     pub struct App { pub lines: rpc::Topic<String> }
+/// #     #[rpc::query]
+/// #     pub async fn lines(app: App, room: u32) -> rpc::Result<Vec<String>> { Ok(vec![format!("Hello from {room}")]) }
+/// #     #[rpc::subscription]
+/// #     pub async fn new_lines(app: App, room: u32) -> rpc::Result<rpc::Feed<String>> { Ok(app.lines.feed()) }
+/// #     rpc::router! { lines, new_lines }
+/// # }
 /// use uxide::prelude::*;
-///
-/// #[endpoint(GET, "/rooms/{room}/lines")]
-/// fn lines(room: u32) -> Vec<String>;
-///
-/// #[endpoint(STREAM, "/rooms/{room}/lines/new")]
-/// fn new_lines(room: u32) -> String;
+/// use uxide::rpc::{query, subscription};
 ///
 /// #[component]
 /// fn Chat(room: Signal<u32>) -> impl IntoView {
-///     let all = query_endpoint(move || lines(room.get()));
+///     let all = query(move || api::lines(room.get()));
 ///     // The simplest way that is always right: load again what has changed.
-///     stream_endpoint(move || new_lines(room.get()), |_| invalidate("/rooms/")).on_start(|| invalidate("/rooms/"));
+///     subscription(move || api::new_lines(room.get()), |_| invalidate(api::lines))
+///         .on_start(|| invalidate(api::lines));
 ///     ux! {
 ///         View { if let Load::Ready(all) = all.get() { for line in all { Text { "{line}" } } } }
 ///     }
 /// }
-/// # let topic = Topic::new();
-/// # let sent = topic.clone();
-/// # let layer = Layer::with(topic);
-/// # let service = Service::new()
-/// #     .on(lines::serve_in(&layer, async |_, room| Ok(vec![format!("Hello from {room}")])))
-/// #     .on(new_lines::serve_in(&layer, async |topic: Topic<String>, _| Ok(topic.feed())));
-/// # let app = Headless::mount(|| ux! { Chat { room: signal(1) } });
-/// # app.answer_from(&service);
-/// # sent.send("Hi".to_string());
-/// # app.answer_from(&service);
+/// # let lines = uxide::rpc::Topic::new();
+/// # let server = api::router(api::App { lines: lines.clone() });
+/// # let app = uxide::headless::Headless::mount(|| ux! { Chat { room: signal(1) } });
+/// # app.answer_from(&server);
+/// # lines.send("Hi".to_string());
+/// # app.answer_from(&server);
 /// # assert_eq!(app.texts(), ["Hello from 1"]);
 /// ```
 #[track_caller]
-pub fn stream_endpoint<T: DeserializeOwned + 'static>(
-    call: impl Fn() -> StreamCall<T> + 'static,
-    receive: impl Fn(T) + 'static,
-) -> Stream {
-    let stream = Stream { open: signal(false), error: signal(None), start: signal(None), again: signal(0) };
+pub fn subscription<P: Mounted<Kind: IsSubscription>>(
+    call: impl Fn() -> Call<P> + 'static,
+    receive: impl Fn(P::Output) + 'static,
+) -> Subscription {
+    let stream = Subscription { open: signal(false), error: signal(None), start: signal(None), again: signal(0) };
     let (context, start) = (Context::current(), stream.start);
     let tell = move |told| {
         context.run(|| match told {
@@ -274,7 +277,7 @@ pub fn stream_endpoint<T: DeserializeOwned + 'static>(
                 Ok(message) => receive(message),
                 // A mistake to find while developing; no reason to disturb a user.
                 Err(error) if cfg!(debug_assertions) => {
-                    platform().show_error(&format!("Unexpected message of a stream: {error}\n\n{text}"));
+                    platform().show_error(&format!("Unexpected message of a subscription: {error}\n\n{text}"));
                 }
                 Err(_) => {}
             },
@@ -297,9 +300,9 @@ pub fn stream_endpoint<T: DeserializeOwned + 'static>(
     let own = connection.clone();
     effect(move || {
         stream.again.get();
-        let request = call().request;
+        let request = call().request();
         untrack(|| {
-            // The numbers of one address mean nothing to another.
+            // The numbers of one call mean nothing to another.
             if *own.request.borrow() != request {
                 own.last.take();
                 own.request.replace(request);
@@ -323,6 +326,8 @@ pub fn stream_endpoint<T: DeserializeOwned + 'static>(
 }
 
 /// The answer of a server in a test, as the native half tells it.
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
 pub(crate) fn as_event(response: &Response, is_stream: bool) -> Value {
+    use serde_json::json;
     if is_stream { json!({ "open": true }) } else { json!({ "refused": response.status, "body": response.text() }) }
 }

@@ -46,4 +46,7 @@ fi
 echo "== uxide test mac"
 cd ../driver
 "$uxide" test mac
+
+echo "== Subscriptions, with a server that ends them every second"
+env -u CARGO_TARGET_DIR ../../scripts/rpc.sh mac
 echo "The backend for the Mac is fine."

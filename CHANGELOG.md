@@ -2,6 +2,24 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+To change in your app:
+
+- The server of an app has a new shape, and the one before is gone: `#[endpoint]`, `#[endpoints]` with `Handlers`, `serve_in`, `Layer`, `query_endpoint`, `mutation_endpoint` and `stream_endpoint`. There is no way to keep both. The [guide](https://k18k.github.io/uxide/guide/server.html) shows the new one. (#172)
+- What belongs to it is in `uxide::rpc` and no longer in the prelude: `rpc::Refusal`, `rpc::Topic`, `rpc::Failed`, `rpc::Service`.
+
+New:
+
+- `#[rpc::query]`, `#[rpc::mutation]` and `#[rpc::subscription]`: a procedure is one `async fn` with its body, its name is its address, and the app calls it. `rpc::router!` names them all, and a call of one that is not there does not compile. (#172)
+- The type of the first argument chooses the checks: `#[rpc::middleware]` makes a `Session`, and a procedure that takes one passes through it by itself.
+- One `rpc::Result`: `?` on any error, a `Refusal`, and an error of the procedure's own that reaches the app with its type.
+- Nothing of a body, a middleware or a crate of the server gets into the app. The target decides it, and a test looks into the apps for iOS, macOS, Android and the web.
+- `query`, `mutation` and `subscription` of `uxide::rpc` take the function, and so does `invalidate(api::todos::list)`.
+- Every call is a `POST` with JSON, subscriptions too, also in a browser.
+- `alert` takes anything that can be shown, such as an error: `alert("Not saved", &error)`.
+- `uxide test android` leads the addresses under `[run.env]` to your computer, as `uxide run` does.
+
 ## 0.6.0 (2026-12-29)
 
 To change in your app:

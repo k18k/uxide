@@ -157,7 +157,7 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 
 ### Later
 
-- [x] A server in Rust in the same project, sharing types with the app, with layers, typed errors, limits and streams (`uxide::server`)
+- [x] A server in Rust in the same project, sharing types with the app, called like functions: `rpc::query`, `rpc::mutation` and `rpc::subscription` with a router, middlewares, typed errors and limits
 - [~] A preview app for running a project on a phone from a QR code (`uxide run --preview`). Not in the stores yet, and not tried on a phone
 
 ## Measurements

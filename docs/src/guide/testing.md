@@ -62,8 +62,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `swipe_away_sheet()` | Closes the top sheet as the user does |
 | `set_time(ms)`, `set_state(AppState::Background)` | The time of day; whether the app is in front |
 | `respond_with(url, Response::new(429).with_header(…))` | An answer with headers |
-| `answer_from(&service)` | Lets your own [server](server.md) answer the waiting requests, and send to the open streams |
-| `stream_lose(url)` | Cuts a [stream](server.md#streams) |
+| `answer_from(&api::router(app))` | Lets your own [server](server.md) answer the waiting calls, and send to the open subscriptions |
+| `stream_lose("/rpc/todos.added")` | Cuts a [subscription](server.md#subscriptions) |
 | `Headless::mount_in("pl-PL", App)` | Mounts the app on a phone in another language |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 | `set_text_scale(2.0)` | [Larger texts](accessibility.md#large-text), as in the settings of the system |

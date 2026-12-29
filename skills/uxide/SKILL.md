@@ -318,7 +318,7 @@ Changing the layout rebuilds what is inside the `if`, so create shared state abo
 
 ## Data from a server
 
-Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`, and for an endpoint `mutation_endpoint(add_post)`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
+Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. For a server of your own see the next part. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -375,78 +375,96 @@ assert_eq!(app.texts(), ["Bread"]);
 
 ## A server in Rust (RPC)
 
-Uxide has an RPC server built in. When the app has a server of its own, use it: no other web framework, and no requests written by hand. One description for both sides. The app calls it as a function; the server answers through a **layer** that says who may call it, and does not compile while an endpoint has no handler:
+Uxide has an RPC server built in, in the shape of tRPC. When the app has a server of its own, use it: no other web framework, and no requests written by hand. A **procedure** is one `async fn` with its body, its name is its address, and the app calls it. The first argument is the **context**, whose type says who may call:
 
 ```rust
 use uxide::headless::Headless;
 use uxide::prelude::*;
+use uxide::rpc::{self, mutation, query, subscription}; // not the `query` of the prelude
 
-#[endpoints] // makes `Handlers`, with a field for each endpoint
-pub mod api {
-    use serde::{Deserialize, Serialize};
-    use uxide::endpoint;
+mod api { // src/api.rs, with a file for each module
+    use uxide::rpc;
 
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-    pub struct Post { pub id: u32, pub title: String }
-    #[derive(Debug, Serialize, Deserialize)]
-    pub enum PostError { TitleTaken }
+    pub mod posts { // src/api/posts.rs
+        use serde::{Deserialize, Serialize};
+        use uxide::rpc;
 
-    #[endpoint(GET, "/posts")]
-    pub fn posts() -> Vec<Post>;
-    #[endpoint(POST, "/posts")]
-    pub fn add_post(title: String) -> Result<Post, PostError>; // an error for the app to match on
-    #[endpoint(STREAM, "/posts/new")]
-    pub fn new_posts() -> Post; // one message after the other
-}
-use api::{Handlers, Post, PostError, add_post, new_posts, posts};
+        #[rpc::server] // what only the server needs: also at a function or a whole module
+        use super::context::{App, Session};
 
-// The server.
-pub struct Session { user: u32, news: Topic<Post> }
+        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+        pub struct Post { pub id: u32, pub title: String }
+        #[derive(Serialize, Deserialize, rpc::Error)] // must not implement `std::error::Error`
+        pub enum AddError { TitleTaken }
 
-async fn require_session(news: Topic<Post>, request: &Request, next: Next<Session>) -> Response {
-    match request.bearer() {
-        Some("token") => next.run(Session { user: 7, news }).await, // look it up in your database
-        _ => Refusal::new(401, "Sign in first").into(),
-    }
-}
-
-fn service(news: Topic<Post>) -> Service {
-    let public = Layer::with(news); // what every handler gets first; `Layer::new()` gives `()`
-    let signed_in = public.step(require_session);
-    Handlers {
-        posts: posts::serve_in(&public, async |_| Ok(vec![Post { id: 1, title: "First".into() }])),
-        add_post: add_post::serve_in(&signed_in, async |session, title: String| {
-            if title == "First" {
-                return Ok(Err(PostError::TitleTaken));
+        #[rpc::query]
+        pub async fn list(app: App) -> rpc::Result<Vec<Post>> {
+            Ok(app.posts.lock().unwrap().clone())
+        }
+        #[rpc::mutation]
+        pub async fn add(session: Session, title: String) -> rpc::Result<Post, AddError> {
+            let mut posts = session.app.posts.lock().unwrap();
+            if posts.iter().any(|post| post.title == title) {
+                return Err(AddError::TitleTaken.into());
             }
             let post = Post { id: session.user, title };
-            session.news.send(post.clone());
-            Ok(Ok(post))
-        }),
-        new_posts: new_posts::serve_in(&public, async |news: Topic<Post>| Ok(news.feed())),
+            posts.push(post.clone());
+            session.app.news.send(post.clone());
+            Ok(post)
+        }
+        #[rpc::subscription] // one message after the other
+        pub async fn added(app: App) -> rpc::Result<rpc::Feed<Post>> {
+            Ok(app.news.feed())
+        }
     }
-    .service()
+
+    #[rpc::server]
+    pub mod context { // src/api/context.rs
+        use std::sync::{Arc, Mutex};
+        use uxide::rpc;
+        use super::posts::Post;
+
+        #[rpc::root] // every request begins with it
+        #[derive(Clone, Default)]
+        pub struct App { pub posts: Arc<Mutex<Vec<Post>>>, pub news: rpc::Topic<Post> }
+        pub struct Session { pub app: App, pub user: u32 }
+
+        #[rpc::middleware] // a procedure that takes a `Session` passes here by itself
+        async fn session(app: App, request: &rpc::Request) -> rpc::Result<Session> {
+            match request.bearer() {
+                Some("token") => Ok(Session { app, user: 7 }), // look it up in your database
+                _ => Err(rpc::Refusal::new(401, "Sign in first").into()),
+            }
+        }
+    }
+
+    rpc::router! { // every procedure there is; the names are those of the modules
+        posts: { list, add, added },
+    }
 }
+use api::posts::AddError;
 
 // `src/main.rs` is the program for your server, and `uxide run` starts it with the app:
 //     fn main() -> std::io::Result<()> {
-//         uxide::server::run_blocking(my_app::server::service(Topic::new()), "127.0.0.1:8080")
+//         uxide::server::run_blocking(api::router(App::default()), "127.0.0.1:8080")
 //     }
 
 // The app.
 #[component]
 fn Posts() -> impl IntoView {
-    let all = query_endpoint(posts);
-    stream_endpoint(new_posts, |_| invalidate("/posts")).on_start(|| invalidate("/posts"));
+    let all = query(api::posts::list); // with arguments: query(move || api::posts::list(page.get()))
+    let add = mutation(api::posts::add);
+    subscription(api::posts::added, |_| invalidate(api::posts::list)).on_start(|| invalidate(api::posts::list));
     ux! {
         View {
             if let Load::Ready(all) = all.get() { for post in all { Text { text: post.title } } }
             Button {
-                on_click: async || match add_post("First".into()).await {
+                disabled: add.is_running(),
+                on_click: move || add.run("First".into()).then(|result| match result {
                     Ok(_) => {}
-                    Err(Failed::Refused(PostError::TitleTaken)) => alert("Not added", "This title is taken"),
-                    Err(Failed::Other(message)) => alert("Not added", &message),
-                },
+                    Err(rpc::Failed::Refused(AddError::TitleTaken)) => alert("Not added", "This title is taken"),
+                    Err(other) => alert("Not added", &other),
+                }),
                 "Add"
             }
         }
@@ -455,17 +473,19 @@ fn Posts() -> impl IntoView {
 
 let app = Headless::mount(Posts);
 app.click("Add");
-app.answer_from(&service(Topic::new())); // both together, without a network
+app.answer_from(&api::router(Default::default())); // both together, without a network
 assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 ```
 
 - `run_blocking` needs `features = ["server"]` for `uxide`. `uxide new my-app --template server` has all of this in place.
-- `Service::new().on(posts::serve_in(…))` instead of `Handlers` is for a server that answers only a part. It does not notice a forgotten endpoint, which is a 404 for the app: test each one with `answer_from`.
+- An app contains only the calls: the target cuts the bodies out. If a build for a phone or the web does not find a name of the server, put `#[rpc::server]` before that import or function.
+- `run` takes several arguments as a tuple, `run((id, done))`, and none as `run(())`. In async code: `api::posts::add(title).await`.
 - `uxide run <platform>` starts this server with the app; put its address into `[run.env]` and read it with `env("API_URL")`. HTTPS is the work of what stands before it.
-- `?` in a handler turns any error into a plain 500 for the app, and the reason goes to the log. `Refusal::new(404, "…")` is for what the user should read.
-- Never put a check into single handlers: make a step, and take its context in the handler.
-- For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new endpoint.
-- The [guide](https://k18k.github.io/uxide/guide/server.html) has the limits, the groups and how it fits into axum, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
+- `?` turns any error into a plain 500 for the app, and the reason goes to the log. `rpc::Refusal::new(404, "…")` is for what the user should read. Functions that several procedures call return `Result<T, rpc::Refusal>`.
+- Never put a check into single procedures: write a middleware that makes another type of context, and take that.
+- Every call is a `POST /rpc/posts.add` with JSON. Do not add methods or addresses.
+- For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new procedure.
+- The [guide](https://k18k.github.io/uxide/guide/server.html) has the limits, a middleware that sees the answer, and how it fits into axum, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
 
 ## Async code
 
