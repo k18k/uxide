@@ -288,6 +288,43 @@ pub fn query_endpoint<T: DeserializeOwned + 'static, E: 'static>(call: impl Fn()
     query_endpoint_with(QueryOptions::default(), call)
 }
 
+/// Sends a change to an endpoint, one at a time, like [`mutation`](crate::mutation), and keeps
+/// its types: `run_then` gets the answer, and `error()` is a text, or [`Failed`] if the
+/// description has an error of its own.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[endpoint(POST, "/posts")]
+/// fn add_post(title: String) -> u32;
+///
+/// #[component]
+/// fn Add() -> impl IntoView {
+///     let title = signal(String::from("Hello"));
+///     let add = mutation_endpoint(add_post);
+///     ux! {
+///         Button {
+///             on_click: move || add.run_then(title.get(), |id| alert("Added", &format!("Number {id}"))),
+///             disabled: move || add.pending(),
+///             "Add"
+///         }
+///     }
+/// }
+/// # let app = uxide::headless::Headless::mount(Add);
+/// # app.click("Add");
+/// # app.respond("/posts", Ok((200, "7")));
+/// # assert_eq!(app.dialogs(), ["Added: Number 7"]);
+/// ```
+///
+/// With several arguments take a tuple:
+/// `mutation_endpoint(|(id, title): (u32, String)| rename(id, title))`.
+#[track_caller]
+pub fn mutation_endpoint<I: 'static, T: DeserializeOwned + 'static, E: Failure + Clone>(
+    call: impl Fn(I) -> Call<T, E> + 'static,
+) -> crate::query::AsyncMutation<I, T, E> {
+    crate::query::perform(async move |input| call(input).await)
+}
+
 /// Like [`query_endpoint`], with [`QueryOptions`]. Only a `GET` is sent again after a
 /// failure, whatever the options say: another one may have done its work.
 #[track_caller]

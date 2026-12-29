@@ -12,6 +12,9 @@ use crate::bytes::MARK;
 use crate::module::Call;
 
 mod encrypted;
+mod read;
+#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+pub(crate) mod sqlite;
 
 pub use encrypted::EncryptedDatabase;
 
@@ -30,6 +33,54 @@ impl Sql {
         Sql { text: text.into(), values: Vec::new() }
     }
 
+    /// Adds `entry` to a table. The names of its fields are the names of the columns: each field
+    /// is bound like with [`bind`](Self::bind), and a list or a struct in it is stored as JSON.
+    ///
+    /// ```
+    /// # use uxide::Sql;
+    /// #[derive(serde::Serialize)]
+    /// struct Note { id: String, text: Option<String>, done: bool }
+    ///
+    /// let note = Note { id: "a".into(), text: None, done: true };
+    /// let by_hand = Sql::new(r#"INSERT INTO "notes" ("done", "id", "text") VALUES (?, ?, ?)"#);
+    /// assert_eq!(Sql::insert("notes", &note), by_hand.bind(true).bind("a").bind(None::<String>));
+    /// ```
+    ///
+    /// # Panics
+    ///
+    /// If `entry` has no named fields.
+    #[track_caller]
+    pub fn insert(table: &str, entry: &impl Serialize) -> Self {
+        Self::write_entry("INSERT", table, entry)
+    }
+
+    /// Like [`insert`](Self::insert), and takes the place of a row with the same key.
+    #[track_caller]
+    pub fn insert_or_replace(table: &str, entry: &impl Serialize) -> Self {
+        Self::write_entry("INSERT OR REPLACE", table, entry)
+    }
+
+    /// For `Headless`, which gets the calls as a phone does.
+    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    pub(crate) fn from_call(step: &Value) -> Self {
+        let values = step["values"].as_array().cloned().unwrap_or_default();
+        Sql { text: step["sql"].as_str().unwrap_or_default().to_string(), values }
+    }
+
+    #[track_caller]
+    fn write_entry(how: &str, table: &str, entry: &impl Serialize) -> Self {
+        let fields = match serde_json::to_value(entry) {
+            Ok(Value::Object(fields)) if !fields.is_empty() => fields,
+            Ok(_) => panic!("only a struct with named fields can be a row of `{table}`"),
+            Err(error) => panic!("this cannot be a row of `{table}`: {error}"),
+        };
+        let quoted = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
+        let names: Vec<_> = fields.keys().map(|name| quoted(name)).collect();
+        let marks = vec!["?"; fields.len()].join(", ");
+        let text = format!("{how} INTO {} ({}) VALUES ({marks})", quoted(table), names.join(", "));
+        fields.into_values().fold(Sql::new(text), Sql::bind)
+    }
+
     /// The value for the next `?`: a number, a text, [`Bytes`], a `bool`
     /// (stored as 0 or 1) or an `Option` of them. Read a column with bytes as
     /// `Bytes` too.
@@ -41,6 +92,12 @@ impl Sql {
             value => value,
         });
         self
+    }
+}
+
+impl From<&str> for Sql {
+    fn from(text: &str) -> Self {
+        Sql::new(text)
     }
 }
 
@@ -58,10 +115,25 @@ impl Serialize for Sql {
 pub struct Rows(pub Vec<Vec<Value>>);
 
 impl Rows {
-    /// The rows as tuples, with a type for each column.
+    /// The rows as tuples or structs, with a type for each column. The fields of a struct take the
+    /// columns in their order, whatever they are called: name them in the `SELECT` in that order,
+    /// and not with `*`.
+    ///
+    /// ```
+    /// # use uxide::Rows;
+    /// #[derive(serde::Deserialize, Debug, PartialEq)]
+    /// struct Note { id: String, text: Option<String>, done: bool }
+    ///
+    /// // What "SELECT id, text, done FROM notes" gives: a `bool` is 0 or 1 in SQLite.
+    /// let rows = Rows(vec![vec!["a".into(), "Milk".into(), 1.into()]]);
+    /// assert_eq!(rows.read(), Ok(vec![Note { id: "a".into(), text: Some("Milk".into()), done: true }]));
+    /// ```
     pub fn read<T: DeserializeOwned>(&self) -> Result<Vec<T>, String> {
-        let row = |row: &Vec<Value>| serde_json::from_value(Value::Array(row.clone()));
-        self.0.iter().map(row).collect::<Result<_, _>>().map_err(|error| format!("the columns are different: {error}"))
+        self.0
+            .iter()
+            .map(|row| read::row(row))
+            .collect::<Result<_, _>>()
+            .map_err(|error| format!("the columns are different: {error}"))
     }
 }
 
@@ -176,6 +248,72 @@ async fn migrate<M>(
 mod tests {
     use super::{Rows, Sql};
     use crate::Bytes;
+
+    #[test]
+    fn a_struct_goes_into_a_table_and_comes_back() {
+        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        enum Kind {
+            Plain,
+            Due { day: u32 },
+        }
+        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        struct Id(i64);
+        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        struct Note {
+            id: Id,
+            order: Option<bool>,
+            done: bool,
+            price: f64,
+            tags: Vec<String>,
+            kind: Kind,
+            other: Option<Kind>,
+            picture: Bytes,
+        }
+        let first = Note {
+            id: Id(1),
+            order: Some(false),
+            done: true,
+            price: 2.0,
+            tags: vec!["a".into(), "\"b\"".into()],
+            kind: Kind::Due { day: 3 },
+            other: None,
+            picture: Bytes(vec![0, 255]),
+        };
+        let second =
+            Note { id: Id(2), order: None, done: false, kind: Kind::Plain, other: Some(Kind::Plain), ..first.clone() };
+        let table = "CREATE TABLE notes (id INTEGER PRIMARY KEY, \"order\", done, price, tags, kind, other, picture)";
+        let changed = Note { price: 0.5, ..first.clone() };
+        let steps = [
+            table.into(),
+            Sql::insert("notes", &first),
+            Sql::insert("notes", &second),
+            Sql::insert_or_replace("notes", &changed),
+            "SELECT id, \"order\", done, price, tags, kind, other, picture FROM notes ORDER BY id".into(),
+        ];
+        #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+        {
+            let answers = super::sqlite::Connection::open(":memory:").unwrap().run(&steps).unwrap();
+            assert_eq!(answers[4].read::<Note>().unwrap(), [changed, second]);
+        }
+    }
+
+    #[test]
+    fn a_flag_is_a_bool_only_when_it_is_0_or_1() {
+        let rows = |value: i64| Rows(vec![vec!["a".into(), value.into()]]);
+        assert_eq!(rows(1).read::<(String, bool)>().unwrap(), [("a".to_string(), true)]);
+        assert_eq!(rows(0).read::<(String, Option<bool>)>().unwrap(), [("a".to_string(), Some(false))]);
+        assert!(rows(2).read::<(String, bool)>().is_err());
+        assert_eq!(rows(1).read::<(String, i64)>().unwrap(), [("a".to_string(), 1)]);
+        let error = rows(1).read::<(String,)>().unwrap_err();
+        assert!(error.starts_with("the columns are different"), "{error}");
+        assert!(rows(1).read::<(String, bool, bool)>().is_err());
+    }
+
+    #[test]
+    #[should_panic(expected = "only a struct with named fields can be a row of `notes`")]
+    fn a_tuple_has_no_names_for_the_columns() {
+        Sql::insert("notes", &(1, 2));
+    }
 
     #[test]
     fn bytes_go_into_a_database_and_come_back() {

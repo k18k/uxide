@@ -83,10 +83,10 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `IconButton` | `icon: icons::PLUS`, `label`, `on_click`, `disabled`, `size`, `color` |
 | `Split` | Two children with a line to drag between them, for wide windows: `size` (a `Signal<f64>`), `min`, `max`, `vertical` |
 | `TextInput` | `value` (a `Signal<String>`), `placeholder`, `secure`, `keyboard`, `content`, `multiline`, `autofocus`, `plain`, `bare` (no frame or line: put it into a `Row` of your own), `font_size`, `weight`, `on_submit`, `on_focus`, `on_blur`, `return_key: ReturnKey::Next`, `focus: handle` (from `focus_handle()`, with `take()` and `release()`) |
-| `Switch` | `value` (a `Signal<bool>`) |
+| `Switch` | `value` (a `Signal<bool>`), or for what is saved elsewhere `checked` and `on_change: move \|wanted\| …`: it moves only when `checked` does |
 | `Slider` | `value` (a `Signal<f64>`), `min`, `max`, `step`, `on_release: move \|value: f64\| …`, `label` |
 | `Select`, `Segments`, `RadioGroup` | `value` (a signal of any `Clone + PartialEq` type), `options: [(value, "Text"), …]` or a closure, `label`; `Select` also `placeholder` |
-| `Checkbox` | `value` (a `Signal<bool>`), a string |
+| `Checkbox` | `value` (a `Signal<bool>`), or `checked` and `on_change`; a string |
 | `ProgressBar` | `value` from 0 to 1; without it the end is unknown |
 | `Image` | `source` (a web address, or the `url` of a `PickedFile`; a closure in the rows of a `List`), `placeholder`, `corner_radius`, `alt`, `on_load`, `on_error`; set `width` and `height` |
 | `Icon` | `path` (`icons::HOME` or SVG path data for a 24×24 grid), `size`, `stroke`, `color` |
@@ -317,7 +317,7 @@ Changing the layout rebuilds what is inside the `if`, so create shared state abo
 
 ## Data from a server
 
-Use `query` to read and `mutation` to write. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
+Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`, and for an endpoint `mutation_endpoint(add_post)`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
 
 ```rust
 use serde::{Deserialize, Serialize};
@@ -372,26 +372,32 @@ assert_eq!(app.texts(), ["Bread"]);
 - `let chat = socket("wss://…", move |message: Message| …)` keeps a WebSocket open while the screen is shown and connects again by itself; `chat.send(&message)` returns `false` while `chat.is_open()` is; `socket_text` and `socket_bytes` for other formats. For large files: `Request::get(url).download("film.mp4", |progress| …, |file| …)` and `Request::put(url).upload(&file, |progress| …, |answer| …)`.
 - `http::set_base_url` applies to every request with a path like `/posts`, and `http::set_header` to every request to that server.
 
-## A server in Rust
+## A server in Rust (RPC)
 
-One description for both sides. The app calls it as a function; the server answers through a **layer** that says who may call it:
+Uxide has an RPC server built in. When the app has a server of its own, use it: no other web framework, and no requests written by hand. One description for both sides. The app calls it as a function; the server answers through a **layer** that says who may call it, and does not compile while an endpoint has no handler:
 
 ```rust
-use serde::{Deserialize, Serialize};
 use uxide::headless::Headless;
 use uxide::prelude::*;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Post { pub id: u32, pub title: String }
-#[derive(Debug, Serialize, Deserialize)]
-pub enum PostError { TitleTaken }
+#[endpoints] // makes `Handlers`, with a field for each endpoint
+pub mod api {
+    use serde::{Deserialize, Serialize};
+    use uxide::endpoint;
 
-#[endpoint(GET, "/posts")]
-pub fn posts() -> Vec<Post>;
-#[endpoint(POST, "/posts")]
-pub fn add_post(title: String) -> Result<Post, PostError>; // an error for the app to match on
-#[endpoint(STREAM, "/posts/new")]
-pub fn new_posts() -> Post; // one message after the other
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct Post { pub id: u32, pub title: String }
+    #[derive(Debug, Serialize, Deserialize)]
+    pub enum PostError { TitleTaken }
+
+    #[endpoint(GET, "/posts")]
+    pub fn posts() -> Vec<Post>;
+    #[endpoint(POST, "/posts")]
+    pub fn add_post(title: String) -> Result<Post, PostError>; // an error for the app to match on
+    #[endpoint(STREAM, "/posts/new")]
+    pub fn new_posts() -> Post; // one message after the other
+}
+use api::{Handlers, Post, PostError, add_post, new_posts, posts};
 
 // The server.
 pub struct Session { user: u32, news: Topic<Post> }
@@ -406,18 +412,25 @@ async fn require_session(news: Topic<Post>, request: &Request, next: Next<Sessio
 fn service(news: Topic<Post>) -> Service {
     let public = Layer::with(news); // what every handler gets first; `Layer::new()` gives `()`
     let signed_in = public.step(require_session);
-    Service::new()
-        .on(posts::serve_in(&public, async |_| Ok(vec![Post { id: 1, title: "First".into() }])))
-        .on(add_post::serve_in(&signed_in, async |session, title: String| {
+    Handlers {
+        posts: posts::serve_in(&public, async |_| Ok(vec![Post { id: 1, title: "First".into() }])),
+        add_post: add_post::serve_in(&signed_in, async |session, title: String| {
             if title == "First" {
                 return Ok(Err(PostError::TitleTaken));
             }
             let post = Post { id: session.user, title };
             session.news.send(post.clone());
             Ok(Ok(post))
-        }))
-        .on(new_posts::serve_in(&public, async |news: Topic<Post>| Ok(news.feed())))
+        }),
+        new_posts: new_posts::serve_in(&public, async |news: Topic<Post>| Ok(news.feed())),
+    }
+    .service()
 }
+
+// `src/main.rs` is the program for your server, and `uxide run` starts it with the app:
+//     fn main() -> std::io::Result<()> {
+//         uxide::server::run_blocking(my_app::server::service(Topic::new()), "127.0.0.1:8080")
+//     }
 
 // The app.
 #[component]
@@ -445,7 +458,9 @@ app.answer_from(&service(Topic::new())); // both together, without a network
 assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 ```
 
-- `uxide::server::run_blocking(service, "127.0.0.1:8080")` in `main` starts it, with `features = ["server"]` for `uxide`. `uxide run <platform>` starts this server with the app; put its address into `[run.env]` and read it with `env("API_URL")`. HTTPS is the work of what stands before it.
+- `run_blocking` needs `features = ["server"]` for `uxide`. `uxide new my-app --template server` has all of this in place.
+- `Service::new().on(posts::serve_in(…))` instead of `Handlers` is for a server that answers only a part. It does not notice a forgotten endpoint, which is a 404 for the app: test each one with `answer_from`.
+- `uxide run <platform>` starts this server with the app; put its address into `[run.env]` and read it with `env("API_URL")`. HTTPS is the work of what stands before it.
 - `?` in a handler turns any error into a plain 500 for the app, and the reason goes to the log. `Refusal::new(404, "…")` is for what the user should read.
 - Never put a check into single handlers: make a step, and take its context in the handler.
 - For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new endpoint.
@@ -505,7 +520,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `WebView { source: url, grow: 1, on_load, on_error, on_navigate: |url: &str| true, on_message: |text| … }`, or `html:`; `page: web_page()` for `run`, `post`, `back`, `reload`. In tests `app.web_message(text)`, `app.web_navigate(url)`.
 - `share_file(name, mime, contents)` and `save_file(name, mime, contents, |saved| …)` hand out a file.
 - `pick_date(Date::today(), |date| …)` and `pick_time(Time::now(), |time| …)` open the system's pickers. `Date` and `Time` have no time zone and are written `2026-12-25` and `08:30`.
-- `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
+- `Database::run("notes.db", vec![Sql::new("SELECT id, text FROM notes WHERE id > ?").bind(0)])` runs SQLite statements in one transaction and answers `Result<Vec<Rows>, String>`; `rows.read::<(i64, String)>()` gives tuples, `read::<Note>()` structs whose fields are in the order of the columns, `Sql::insert("notes", &note)` and `insert_or_replace` write one, and `Bytes(data)` is a value too. `Database::migrate("notes.db", &["CREATE TABLE …", "ALTER TABLE …"]).await` runs the statements this phone has not run yet; only add to the end of the list. The web has none, so add `.or(…)`.
 - `Database::encrypted("records.db")` has the same `run(steps)` and `migrate(changes)` on a file that SQLCipher encrypts, with a key the app never sees; `encrypt_from("notes.db")` before the first call moves a plain database into it. It is in no backup. When `is_lost()` answers `Ok(true)` the key is gone: ask the user, then `delete()`. The app must show the license of SQLCipher. Tests: `app.reply_native("EncryptedDatabase.run", …)`.
 - A real keyboard: `shortcut("Ctrl+S", "Save", || …)` (Ctrl is ⌘ on Apple devices; `shortcut_label("Ctrl+S")` writes it for the user) and `on_key(move |key| match key { Key::Char('a') => …, Key::Enter => …, _ => {} })` in a component, for as long as it is there. Return `true` for a key you have used. Tests: `app.press_key("Ctrl+S")`.
 - `app_active()` is reactive: false in the background or behind something. `app_state()` tells `Covered` (Control Center, Face ID) from `Background`.

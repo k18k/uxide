@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use uxide::{Layer, Refusal, Service};
 
-use crate::api::{Book, add_book, book, books, set_notes};
+use crate::api::{Book, Handlers, add_book, book, books, set_notes};
 
 /// Kept in memory, so everything new is gone when the server stops. A database
 /// goes here.
@@ -32,16 +32,16 @@ pub fn service() -> Service {
     // Who may call an endpoint, and what its handler gets first. Add `signed_in` here once
     // people sign in: https://k18k.github.io/uxide/guide/sessions.html
     let public = Layer::with(Shelf(Arc::new(Mutex::new(first_books()))));
-    Service::new()
-        .on(books::serve_in(&public, async |shelf, word: Option<String>| {
+    Handlers {
+        books: books::serve_in(&public, async |shelf, word: Option<String>| {
             let word = word.unwrap_or_default().to_lowercase();
             let fits = |book: &&Book| format!("{} {}", book.title, book.author).to_lowercase().contains(&word);
             Ok(shelf.books().iter().filter(fits).cloned().collect())
-        }))
-        .on(book::serve_in(&public, async |shelf, id| {
+        }),
+        book: book::serve_in(&public, async |shelf, id| {
             shelf.books().iter().find(|book| book.id == id).cloned().ok_or_else(gone)
-        }))
-        .on(add_book::serve_in(&public, async |shelf, title: String, author| {
+        }),
+        add_book: add_book::serve_in(&public, async |shelf, title: String, author| {
             if title.trim().is_empty() {
                 return Err(Refusal::new(422, "A book needs a title"));
             }
@@ -49,13 +49,15 @@ pub fn service() -> Service {
             let book = Book { id: books.len() as u32 + 1, title, author, notes: String::new() };
             books.push(book.clone());
             Ok(book)
-        }))
-        .on(set_notes::serve_in(&public, async |shelf, id, notes| {
+        }),
+        set_notes: set_notes::serve_in(&public, async |shelf, id, notes| {
             let mut books = shelf.books();
             let book = books.iter_mut().find(|book| book.id == id).ok_or_else(gone)?;
             book.notes = notes;
             Ok(book.clone())
-        }))
+        }),
+    }
+    .service()
 }
 
 fn gone() -> Refusal {

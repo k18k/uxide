@@ -45,6 +45,32 @@ assert_eq!(app.native_data("Select").unwrap()["picked"], 1);
 
 Give each a `label` for [screen readers](accessibility.md); the compiler reminds you. A `Checkbox` has its text. `disabled` works for all but `ProgressBar`, also with a closure.
 
+## Saved elsewhere
+
+A signal in `value` changes at once. When a database or a server has the last word, give a `Switch` or a `Checkbox` what is saved in `checked`, and do the work in `on_change`. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Lock() -> impl IntoView {
+    let locked = signal(false); // What is saved.
+    let save = move |wanted| {
+        Biometrics::unlock("Change the lock", "Use the code").or(|| false).then(move |is_owner| {
+            if is_owner {
+                locked.set(wanted);
+            }
+        });
+    };
+    ux! { Switch { checked: locked, on_change: save, label: "Lock the app" } }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Lock {} });
+# assert!(app.toggle(0));
+# assert!(app.reply_native("Biometrics.unlock", true));
+```
+
+The switch goes back until `checked` has the new value, so it never shows something that is not saved. `on_change` also works beside `value`, and runs only when the user changes it.
+
 ## Options
 
 An option is a pair: the value for your code, and the text for the user. The value can be anything with `Clone` and `PartialEq`, such as an enum. For texts the text alone is enough. With a closure the options follow signals:

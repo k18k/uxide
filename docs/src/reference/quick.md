@@ -110,12 +110,16 @@ Only for `ScrollView`:
 | Property | Type | Follows |
 |---|---|---|
 | `value` | `Signal<bool>`, both ways | |
+| `checked` | `bool`, in place of `value`: what is saved | yes |
+| `on_change` | `\|wanted: bool\| …`, for what the user changes | |
 
 ### Checkbox
 
 | Property | Type | Follows |
 |---|---|---|
 | `value` | `Signal<bool>`, both ways | |
+| `checked` | `bool`, in place of `value`: what is saved | yes |
+| `on_change` | `\|wanted: bool\| …`, for what the user changes | |
 | `text`, or a string | text | yes |
 | `disabled` | `bool` | yes |
 
@@ -356,6 +360,8 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `query_endpoint(\|\| call)`, `query_endpoint_with(options, \|\| call)` | `Query<T>` | For an [`endpoint`](../guide/server.md) |
 | `stream_endpoint(\|\| call, \|message: T\| …)` | `Stream` | Listens to an [`endpoint` with `STREAM`](../guide/server.md#streams): `.on_start(\|\| …)`, `is_open()`, `error()`, `reopen()` |
 | `mutation(\|input\| request)` | `Mutation<I>` | A change: `run(input)`, `run_then(input, \|answer: T\| …)`, `pending()`, `error()` |
+| `mutation_async(async \|input\| …)` | `AsyncMutation<I, T>` | The same for work with several steps, such as signing in |
+| `mutation_endpoint(\|input\| call)` | `AsyncMutation<I, T, E>` | The same for an [`endpoint`](../guide/server.md), with its types |
 | `Request::start(\|answer\| …)` | `Sending` | Sends it like `send`; `cancel()` stops it |
 | `invalidate("prefix")` | | Loads the keys again that start with it |
 | `query_data(key)`, `set_query_data(key, value)` | `Option<T>` | Reads and changes the cache |
@@ -428,7 +434,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `GuardedSecrets::get(key, reason, cancel)`, `set`, `has`, `remove` | a native call | Values behind a face or a finger |
 | `Biometrics::unlock(reason, other_way)`, `available()` | a native call | Asks for a face or a finger |
 | `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/desktop.md#files-of-the-user), not on the web |
-| `Database::run(file, steps)`, `migrate(file, changes)`, `encrypted(file)` | a native call; `migrate` with `.await` | SQLite, with `Sql::new("… ?").bind(value)` |
+| `Database::run(file, steps)`, `migrate(file, changes)`, `encrypted(file)` | a native call; `migrate` with `.await` | SQLite, with `Sql::new("… ?").bind(value)`, or `Sql::insert("table", &entry)` and `insert_or_replace` for a struct |
 | `data_dir()`, `cache_dir()` | `Option<PathBuf>` | Folders for files; none on the web |
 | `asset("a.png")` | `String` | The address of a file that ships with the app |
 | `read_asset("a.json", \|file\| …)` | `Result<Vec<u8>, String>` | Its contents |
@@ -469,6 +475,7 @@ A native call starts with `.then(|answer| …)`, `.run()` or `.await`. Where a p
 | `#[derive(Route)]` with `#[route("/orders/{id}")]` | Addresses of screens |
 | `#[native_module(ios, android, web)]` | A trait whose functions are written in Swift, Kotlin or JavaScript |
 | `#[endpoint(GET, "/todos/{id}")]` | One description for app and server; `AnswerOf<todo>` and `ErrorOf<todo>` are its types, `Failed<E>` is what a call gives if it has an error of its own |
+| `#[endpoints]` | A module with endpoints: gives it `Handlers { … }.service()`, which does not compile while one has no handler |
 | `#[uxide::main]` | The function that calls `uxide::launch(App)` |
 | `#[uxide::tests]` | The module with tests for a `Driver` |
 

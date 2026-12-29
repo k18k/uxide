@@ -43,7 +43,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 
 | | |
 |---|---|
-| `click("Text")` | Presses what has this text or `label`: a `Button`, or else a container with `on_click`, a tab or a row. `false` when it is disabled |
+| `click("Text")` | Presses what has this text or `label`: a `Button`, or else a container with `on_click`, a `Switch` (since the next version), a tab or a row. `false` when it is disabled |
 | `tap("Text")` | Taps only a container with `on_click`, also when a button in it has the same text |
 | `type_text("Placeholder", "…")`, `submit("Placeholder")` | Types into a field, presses return in it; the `label` works too |
 | `toggle(0)`, `select_row(3)` | Flips the first switch, taps a row of a `List` |
@@ -68,6 +68,8 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 | `set_text_scale(2.0)` | [Larger texts](accessibility.md#large-text), as in the settings of the system |
 | `grant(…)`, `deny(Permission::Camera)` | What the user has [allowed](permissions.md) |
+| `use_database()`, `use_database_of(&other)` | Runs every [`Database`](database.md#in-tests) in a real SQLite; the second goes on with that of another app, as after a restart |
+| `fail_database("disk full")` | Lets the next call of a database fail |
 | `reply_native("Module.function", value)`, `fail_native`, `remove_module`, `native_event` | Plays [native code](modules.md#test-it) and native elements |
 | `web_message("text")`, `web_navigate(url)` | Plays the page in a [`WebView`](web-view.md) |
 | `sign_in("notes://signed-in?code=abc")` | Ends the page that [`sign_in`](sign-in.md) has opened |
@@ -79,6 +81,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 - Since 0.2: `choose`, `slide`, `press_key`, `sign_in`, and `click` for anything but a `Button`; before, only `tap` pressed other things.
 - Since 0.3: `receive_push`.
 - Since 0.4: `stream_lose`.
+- Since the next version: `use_database`, `use_database_of`, `fail_database`, `database`.
 
 ## Looking
 
@@ -92,6 +95,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `labels()`, `is_selected("Text")`, `unnamed_controls()` | What [screen readers](accessibility.md) get, and what has no name for them |
 | `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |
 | `shapes("Label")`, `hold("Label", Some((x, y)))` | What a [`Canvas`](canvas.md) draws; a finger resting on it |
+| `database("notes.db").read::<(String,)>("SELECT …")` | What is in a [database](database.md#in-tests); `run` changes it |
 | `native_calls()`, `native_data("Chart")` | What reached [native code](modules.md#test-it) and native elements |
 | `pending_requests()`, `sent_requests()` | Network |
 | `stored("key")`, `clipboard()`, `shared()`, `opened_urls()` | What reached the device |

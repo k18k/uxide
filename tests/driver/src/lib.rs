@@ -20,6 +20,7 @@ fn Shop() -> impl IntoView {
     let (name, count) = (signal(String::new()), signal(0));
     let (color, sent) = (signal(Some("r")), signal(String::from("nothing")));
     let typing = signal(false);
+    let (locked, wishes) = (signal(false), signal(String::new()));
     let kept = signal(storage::get_json::<u32>("kept").unwrap_or(0));
     effect(move || storage::set_json("kept", &kept.get()));
     ux! {
@@ -50,6 +51,16 @@ fn Shop() -> impl IntoView {
                 on_long_press: move || sent.set("a long press".into()),
                 Text { "A row" }
             }
+            Switch {
+                label: "Locked",
+                checked: locked,
+                on_change: move |wanted| {
+                    wishes.update(|wishes| wishes.push_str(if wanted { "+" } else { "-" }));
+                    // Only the second time it is saved.
+                    locked.set(wishes.with(|wishes| wishes == "++"));
+                },
+            }
+            Text { "Wishes: {wishes}, locked: {locked}" }
             Select { label: "Color", value: color, options: [(Some("r"), "Red"), (Some("g"), "Green")] }
             Text { text: move || format!("Color: {}", color.get().unwrap_or("none")) }
             Button { menu: [MenuItem::new("Rename", move || sent.set("renamed".into()))], "Actions" }
@@ -168,6 +179,16 @@ mod tests {
         app.see("Color: g").await;
         app.choose("Actions", "Rename").await;
         app.see("Sent: renamed").await;
+    }
+
+    async fn a_switch_goes_back_until_its_change_is_saved(app: Driver) {
+        app.tap("Locked").await;
+        app.see("Wishes: +, locked: false").await;
+        // It would ask for "off" now if it had stayed.
+        app.tap("Locked").await;
+        app.see("Wishes: ++, locked: true").await;
+        app.tap("Locked").await;
+        app.see("Wishes: ++-, locked: false").await;
     }
 
     async fn it_answers_a_dialog(app: Driver) {

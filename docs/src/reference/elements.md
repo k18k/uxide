@@ -113,6 +113,10 @@ Since 0.1.2: `max_scale`, `selectable`. Since 0.5: `spans`.
 | Property | Value |
 |---|---|
 | `value` | `Signal<bool>`, both ways |
+| `checked` | In place of `value`: what is [saved elsewhere](../guide/controls.md#saved-elsewhere). Reactive |
+| `on_change` | `\|wanted: bool\| …`, when the user changes it |
+
+Since the next version: `checked`, `on_change`.
 
 ## IconButton
 
@@ -146,7 +150,7 @@ Two areas with a line between them that the user drags, for [wide windows](../gu
 | `Slider` | `value` (`Signal<f64>`), `min`, `max`, `step`, `on_release: \|value: f64\| …`, `disabled` |
 | `Select` | `value` (a signal of any type), `options: [(value, "Text"), …]`, `placeholder`, `disabled` |
 | `Segments`, `RadioGroup` | `value`, `options`, `disabled` |
-| `Checkbox` | `value` (`Signal<bool>`), a string or `text`, `disabled` |
+| `Checkbox` | `value` (`Signal<bool>`), or `checked` and `on_change` like a [`Switch`](#switch); a string or `text`, `disabled` |
 | `ProgressBar` | `value` from 0 to 1; without it the end is unknown |
 
 `min`, `max`, `options`, `disabled`, `text` and the `value` of a `ProgressBar` can follow signals.

@@ -485,6 +485,138 @@ impl<I: 'static> Mutation<I> {
     }
 }
 
+type Perform<I, T, E> = Rc<dyn Fn(I) -> std::pin::Pin<Box<dyn Future<Output = Result<T, E>>>>>;
+
+/// Work that changes something, one at a time: what [`mutation_async`] and
+/// [`mutation_endpoint`](crate::mutation_endpoint) give. Copy it freely.
+pub struct AsyncMutation<I, T = (), E = String> {
+    pending: Signal<bool>,
+    error: Signal<Option<E>>,
+    work: Signal<Option<Perform<I, T, E>>>,
+}
+
+impl<I, T, E> Clone for AsyncMutation<I, T, E> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<I, T, E> Copy for AsyncMutation<I, T, E> {}
+
+impl<I: 'static, T: 'static, E: Clone + 'static> AsyncMutation<I, T, E> {
+    /// Whether it is at work; use it to disable the button.
+    pub fn pending(&self) -> bool {
+        self.pending.get()
+    }
+
+    /// The last error, cleared when it starts again.
+    pub fn error(&self) -> Option<E> {
+        self.error.get()
+    }
+
+    /// Starts the work. Ignored while it is still at the one before.
+    pub fn run(&self, input: I) {
+        self.run_then(input, |_| {});
+    }
+
+    /// Starts the work and calls `done` with what it gives, unless that is an error.
+    pub fn run_then(&self, input: I, done: impl FnOnce(T) + 'static) {
+        /// Also after a panic, or the button would stay off for ever.
+        struct AtWork(Signal<bool>);
+        impl Drop for AtWork {
+            fn drop(&mut self) {
+                self.0.set(false);
+            }
+        }
+        if self.pending.get_untracked() {
+            return;
+        }
+        let Some(work) = self.work.get_untracked() else {
+            return;
+        };
+        let (pending, error) = (self.pending, self.error);
+        crate::batch(|| {
+            pending.set(true);
+            error.set(None);
+        });
+        // No screen owns it: half of it done is worse than a screen that is gone.
+        crate::tasks::start(async move {
+            let at_work = AtWork(pending);
+            let result = work(input).await;
+            crate::batch(|| {
+                drop(at_work);
+                match result {
+                    Ok(answer) => done(answer),
+                    Err(reason) => error.set(Some(reason)),
+                }
+            });
+        });
+    }
+}
+
+/// Work with several steps that changes something, such as signing in: it runs one at a time, and
+/// says whether it is at work and why it did not succeed.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// #[endpoint(POST, "/login")]
+/// fn login(name: String, password: String) -> String;
+///
+/// #[component]
+/// fn SignIn() -> impl IntoView {
+///     let (name, password) = (signal(String::new()), signal(String::new()));
+///     let sign_in = mutation_async(async |(name, password): (String, String)| {
+///         let token = login(name, password).await?;
+///         storage::set("token", &token);
+///         Ok(())
+///     });
+///     ux! {
+///         View {
+///             TextInput { value: name, placeholder: "Name" }
+///             TextInput { value: password, placeholder: "Password", secure: true }
+///             if let Some(error) = sign_in.error() { Text { color: Color::Danger, "{error}" } }
+///             Button {
+///                 on_click: move || sign_in.run((name.get(), password.get())),
+///                 disabled: move || sign_in.pending(),
+///                 "Sign in"
+///             }
+///         }
+///     }
+/// }
+///
+/// let app = uxide::headless::Headless::mount(SignIn);
+/// app.click("Sign in");
+/// assert!(!app.click("Sign in"), "it is off while it works");
+/// app.respond("/login", Ok((401, r#"{"error": "Wrong password"}"#)));
+/// assert_eq!(app.texts(), ["Wrong password"]);
+/// app.click("Sign in");
+/// app.respond("/login", Ok((200, r#""a token""#)));
+/// assert_eq!(storage::get("token").as_deref(), Some("a token"));
+/// assert!(app.texts().is_empty());
+/// ```
+///
+/// It goes on when the screen closes, so that nothing is left half done. For a single endpoint with
+/// an error of its own there is [`mutation_endpoint`](crate::mutation_endpoint).
+#[track_caller]
+pub fn mutation_async<I: 'static, T: 'static>(
+    work: impl AsyncFn(I) -> Result<T, String> + 'static,
+) -> AsyncMutation<I, T> {
+    perform(work)
+}
+
+#[track_caller]
+pub(crate) fn perform<I: 'static, T: 'static, E: Clone + 'static>(
+    work: impl AsyncFn(I) -> Result<T, E> + 'static,
+) -> AsyncMutation<I, T, E> {
+    let work = Rc::new(work);
+    let work: Perform<I, T, E> = Rc::new(move |input| {
+        let work = work.clone();
+        Box::pin(async move { work(input).await })
+    });
+    AsyncMutation { pending: signal(false), error: signal(None), work: signal(Some(work)) }
+}
+
 /// Describes a change: `request` turns the input into the request to send.
 #[track_caller]
 pub fn mutation<I: 'static>(request: impl Fn(&I) -> Request + 'static) -> Mutation<I> {

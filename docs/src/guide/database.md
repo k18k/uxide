@@ -35,8 +35,42 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 - The statements of one `run` are one transaction: all of them happen, or none if one fails.
 - Give values with `bind`, one for each `?`. Never write them into the text: a quote in a value would change the statement.
 - The answer has the rows of each statement. `read` turns them into tuples; use `Option` for a column that may be `NULL`.
-- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. Since 0.1.2: `Bytes`. A `bool` is stored as 0 or 1. Large pictures are better kept as files.
+- Columns hold whole numbers, fractions, texts and [`Bytes`](https://docs.rs/uxide/latest/uxide/struct.Bytes.html): `.bind(Bytes(data))`, and `read::<(i64, Bytes)>()`. Since 0.1.2: `Bytes`. A `bool` is stored as 0 or 1, and reads as a `bool` again since the next version. Large pictures are better kept as files.
 - Calls run one after another, away from the main thread, so the app does not stutter.
+
+## One struct for a table
+
+`Sql::insert` and `Sql::insert_or_replace` take anything with `Serialize` that has named fields: their names are the names of the columns. `read` gives the struct back. Since the next version.
+
+```rust
+use serde::{Deserialize, Serialize};
+use uxide::prelude::*;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct Note {
+    id: String,
+    text: Option<String>,
+    done: bool,
+    tags: Vec<String>,
+}
+
+async fn save(note: Note) -> Result<Vec<Note>, String> {
+    let steps = vec![
+        Sql::new("CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, text TEXT, done INTEGER, tags TEXT)"),
+        Sql::insert_or_replace("notes", &note),
+        Sql::new("SELECT id, text, done, tags FROM notes"),
+    ];
+    Database::run("notes.db", steps).or(|| Err("There is no database here.".into())).await?[2].read()
+}
+# let note = Note { id: "a".into(), text: None, done: true, tags: vec!["home".into()] };
+# let (own, read) = (note.clone(), uxide::signal(Vec::new()));
+# let app = uxide::headless::Headless::mount(move || { spawn(async move { read.set(save(own).await.unwrap()) }); "" });
+# app.use_database();
+# assert_eq!(read.get(), [note]);
+```
+
+- `read` goes by the order of the columns, not by their names. So write them in the `SELECT` in the order of the fields, and not `*`.
+- A list or a struct in a field is stored as JSON.
 
 ## When the tables change
 
@@ -147,4 +181,40 @@ The license of [SQLCipher Community Edition](https://www.zetetic.net/sqlcipher/l
 
 A browser has no SQLite, so an app that is also for the web [says what happens there](modules.md#platforms-without-the-module), such as asking a server.
 
-In a test, `app.reply_native("Database.run", …)` gives the rows: a list with one list of rows for each statement. For an encrypted one it is `"EncryptedDatabase.run"`.
+## In tests
+
+`app.use_database()` lets a real SQLite in memory answer, so a test finds a misspelled column and a wrong `WHERE`. Since the next version. It needs no crate: macOS and most Linux systems have SQLite. On Windows there is none yet.
+
+```rust
+use uxide::headless::Headless;
+use uxide::prelude::*;
+
+#[component]
+fn Notes() -> impl IntoView {
+    let save = async || {
+        let steps = vec![
+            Sql::new("CREATE TABLE IF NOT EXISTS notes (text TEXT NOT NULL)"),
+            Sql::new("INSERT INTO notes VALUES (?)").bind("Milk"),
+        ];
+        match Database::run("notes.db", steps).or(|| Err("There is no database here".into())).await {
+            Ok(_) => alert("Saved", ""),
+            Err(error) => alert("Not saved", &error),
+        }
+    };
+    ux! { Button { on_click: move || spawn(save()), "Save" } }
+}
+
+let app = Headless::mount(Notes);
+app.use_database();
+app.click("Save");
+assert_eq!(app.database("notes.db").read::<(i64,)>("SELECT count(*) FROM notes"), [(1,)]);
+
+// The app is started again, with what was saved.
+let again = Headless::mount(Notes);
+again.use_database_of(&app);
+again.fail_database("database or disk is full");
+again.click("Save");
+assert_eq!(again.dialogs(), ["Not saved: database or disk is full"]);
+```
+
+`app.database(file).run("INSERT …")` prepares a table, and `app.encrypted_database(file)` looks into an encrypted one, which is a plain one in a test. To say yourself what the rows are, use `app.reply_native("Database.run", …)` with a list of rows for each statement.

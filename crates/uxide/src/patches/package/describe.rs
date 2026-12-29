@@ -153,7 +153,7 @@ fn every_property(
         frame: _,
     }: view::TextInput,
     view::Image { source: _, corner_radius: _, placeholder: _, headers: _, alt: _, on_load: _, on_error: _, frame: _ }: view::Image,
-    view::Switch { value: _, frame: _ }: view::Switch,
+    view::Switch { value: _, checked: _, on_change: _, frame: _ }: view::Switch,
     view::Spinner { frame: _ }: view::Spinner,
     view::Icon { path: _, size: _, stroke: _, color: _, frame: _ }: view::Icon,
     view::Canvas { shapes: _, on_hold: _, frame: _ }: view::Canvas,

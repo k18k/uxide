@@ -1,11 +1,11 @@
-//! Libraries that only some apps need. They are looked for when a module is used, so an app starts
+//! Libraries of the system on a computer that only some apps need, or only their tests. They are looked for when a module is used, so an app starts
 //! without them, and says which one is missing.
 
 use std::ffi::{CString, c_char, c_int, c_void};
 
 /// Opens a library that stays open for as long as the app runs.
 pub(crate) fn open(file: &str) -> Option<*mut c_void> {
-    #[link(name = "dl")]
+    #[cfg_attr(target_os = "linux", link(name = "dl"))]
     unsafe extern "C" {
         fn dlopen(file: *const c_char, how: c_int) -> *mut c_void;
     }
@@ -31,7 +31,7 @@ pub(crate) fn find(library: *mut c_void, name: &str) -> Option<*mut c_void> {
 /// Makes a struct with functions of a C library. `get` finds them once. The types have to be those
 /// of the header.
 macro_rules! library {
-    ($name:ident, $file:literal, { $(fn $function:ident($($argument:ty),*) $(-> $answer:ty)?;)* }) => {
+    ($name:ident, $file:expr, { $(fn $function:ident($($argument:ty),*) $(-> $answer:ty)?;)* }) => {
         pub(crate) struct $name {
             $(pub(crate) $function: unsafe extern "C" fn($($argument),*) $(-> $answer)?,)*
         }
@@ -40,10 +40,10 @@ macro_rules! library {
             pub(crate) fn get() -> Result<&'static $name, String> {
                 static FOUND: std::sync::OnceLock<Option<$name>> = std::sync::OnceLock::new();
                 let find = || {
-                    let library = $crate::gtk::library::open($file)?;
+                    let library = $crate::library::open($file)?;
                     Some($name {
                         $($function: {
-                            let found = $crate::gtk::library::find(library, stringify!($function))?;
+                            let found = $crate::library::find(library, stringify!($function))?;
                             // SAFETY: the function with this name has this type in the header.
                             unsafe {
                                 std::mem::transmute::<

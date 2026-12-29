@@ -31,6 +31,61 @@
 //! assert_eq!(wait_for(service.answer(request.into())).text(), "\"Second by 7\"");
 //! ```
 //!
+//! With [`#[endpoints]`](crate::endpoints) the compiler also sees whether one is missing:
+//!
+//! ```
+//! # use uxide::{Layer, endpoint, endpoints};
+//! #[endpoints]
+//! pub mod api {
+//!     use uxide::endpoint;
+//!
+//!     #[endpoint(GET, "/posts")]
+//!     pub fn posts() -> Vec<String>;
+//!     #[endpoint(POST, "/posts")]
+//!     pub fn add_post(title: String) -> String;
+//! }
+//!
+//! let public = Layer::new();
+//! let service = api::Handlers {
+//!     posts: api::posts::serve_in(&public, async |()| Ok(vec![])),
+//!     add_post: api::add_post::serve_in(&public, async |(), title| Ok(title)),
+//! }
+//! .service();
+//! # assert_eq!(uxide::headless::wait_for(service.answer(api::posts().into())).status, 200);
+//! ```
+//!
+//! ```compile_fail,E0063
+//! # use uxide::{Layer, endpoints};
+//! # #[endpoints]
+//! # pub mod api {
+//! #     use uxide::endpoint;
+//! #     #[endpoint(GET, "/posts")]
+//! #     pub fn posts() -> Vec<String>;
+//! #     #[endpoint(POST, "/posts")]
+//! #     pub fn add_post(title: String) -> String;
+//! # }
+//! # let public = Layer::new();
+//! // error: missing field `add_post` in initializer of `Handlers`
+//! let service = api::Handlers { posts: api::posts::serve_in(&public, async |()| Ok(vec![])) }.service();
+//! ```
+//!
+//! And the handler of one endpoint is not that of another:
+//!
+//! ```compile_fail,E0308
+//! # use uxide::{Layer, endpoints};
+//! # #[endpoints]
+//! # pub mod api {
+//! #     use uxide::endpoint;
+//! #     #[endpoint(POST, "/in")]
+//! #     pub fn login();
+//! #     #[endpoint(POST, "/out")]
+//! #     pub fn logout();
+//! # }
+//! # let public = Layer::new();
+//! let logout = || api::logout::serve_in(&public, async |()| Ok(()));
+//! let service = api::Handlers { login: logout(), logout: logout() }.service();
+//! ```
+//!
 //! A handler that wants a `Session` does not compile with a layer that has none:
 //!
 //! ```compile_fail,E0308
@@ -45,6 +100,7 @@
 use std::any::Any;
 use std::fmt;
 use std::future::Future;
+use std::marker::PhantomData;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -392,9 +448,21 @@ type Run = Arc<dyn Fn(Arc<Request>, Values, Aside) -> Working<'static, Response>
 
 const STREAM: &str = "text/event-stream";
 
-/// One endpoint and what answers it, from `todo::serve_in(…)`.
+/// One endpoint and what answers it, from `todo::serve_in(…)`. `E` is the name of the endpoint,
+/// so that the handler of another one does not take its place.
+pub struct Handler<E = ()> {
+    own: Answers,
+    endpoint: PhantomData<fn() -> E>,
+}
+
+impl<E> Clone for Handler<E> {
+    fn clone(&self) -> Self {
+        Handler { own: self.own.clone(), endpoint: PhantomData }
+    }
+}
+
 #[derive(Clone)]
-pub struct Handler {
+struct Answers {
     method: &'static str,
     path: String,
     run: Run,
@@ -402,7 +470,7 @@ pub struct Handler {
     time_limit: Option<Duration>,
 }
 
-impl Handler {
+impl<E> Handler<E> {
     #[doc(hidden)]
     pub fn new<C: Send + 'static, W: Future<Output: Send> + Send + 'static>(
         method: &'static str,
@@ -436,29 +504,32 @@ impl Handler {
             });
             (layer.run)(request, end)
         };
-        Handler {
+        let own = Answers {
             method: if method == "STREAM" { "GET" } else { method },
             path: path.to_string(),
             run: Arc::new(run),
             max_body: None,
             time_limit: None,
-        }
+        };
+        Handler { own, endpoint: PhantomData }
     }
 
     /// How many bytes the body of a request may have, in place of what the
     /// [`Service`](Service::max_body) says.
     pub fn max_body(mut self, bytes: usize) -> Self {
-        self.max_body = Some(bytes);
+        self.own.max_body = Some(bytes);
         self
     }
 
     /// How long the handler and the steps before it may take, in place of what the
     /// [`Service`](Service::time_limit) says.
     pub fn time_limit(mut self, time: Duration) -> Self {
-        self.time_limit = Some(time);
+        self.own.time_limit = Some(time);
         self
     }
+}
 
+impl Answers {
     /// The values in the address, if it is one of this endpoint, and which parts of
     /// it are written out.
     fn fits(&self, method: &str, path: &str) -> Option<(Vec<bool>, Values)> {
@@ -480,8 +551,8 @@ impl Handler {
     }
 
     /// Whether both answer exactly the same addresses.
-    fn is_same_place(&self, other: &Handler) -> bool {
-        let parts = |own: &Handler| -> Vec<String> {
+    fn is_same_place(&self, other: &Answers) -> bool {
+        let parts = |own: &Answers| -> Vec<String> {
             own.path.split('/').map(|part| value_name(part).map_or(part, |_| "{}").to_string()).collect()
         };
         self.method == other.method && parts(self) == parts(other)
@@ -522,7 +593,7 @@ fn place(url: &str) -> (&str, &str) {
 /// A handler that panics is answered with 500, and the others go on.
 #[derive(Clone)]
 pub struct Service {
-    handlers: Vec<Handler>,
+    handlers: Vec<Answers>,
     max_body: usize,
     time_limit: Duration,
     stream_time: Duration,
@@ -562,7 +633,11 @@ impl Service {
     /// # Panics
     ///
     /// If there is one with the same method and address: only one could ever answer.
-    pub fn on(mut self, handler: Handler) -> Self {
+    pub fn on<E>(self, handler: Handler<E>) -> Self {
+        self.with(handler.own)
+    }
+
+    fn with(mut self, handler: Answers) -> Self {
         assert!(
             !self.handlers.iter().any(|own| own.is_same_place(&handler)),
             "two handlers for {} {}",
@@ -593,7 +668,7 @@ impl Service {
             handler.path = format!("{prefix}{}", handler.path);
             handler.max_body.get_or_insert(other.max_body);
             handler.time_limit.get_or_insert(other.time_limit);
-            self = self.on(handler);
+            self = self.with(handler);
         }
         self
     }
@@ -697,7 +772,7 @@ impl Service {
         self.origins.iter().find(|own| *own == "*" || own.eq_ignore_ascii_case(origin)).cloned()
     }
 
-    fn find(&self, method: &str, url: &str) -> Option<(&Handler, Values)> {
+    fn find(&self, method: &str, url: &str) -> Option<(&Answers, Values)> {
         let (path, _) = place(url);
         // `/posts/new` goes before `/posts/{id}`, whichever was added first.
         let fitting = self.handlers.iter().filter_map(|own| Some((own, own.fits(method, path)?)));
@@ -708,7 +783,7 @@ impl Service {
         let place = format!("{} {}", request.method, place(&request.url).0);
         let found = self.find(&request.method, &request.url);
         let found = found.map(|(handler, values)| (handler.clone(), values));
-        let limits = |handler: &Handler| {
+        let limits = |handler: &Answers| {
             (handler.max_body.unwrap_or(self.max_body), handler.time_limit.unwrap_or(self.time_limit))
         };
         let (max_body, time_limit) = found.as_ref().map(|(handler, _)| limits(handler)).unwrap_or_default();

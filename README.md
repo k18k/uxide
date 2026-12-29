@@ -41,7 +41,7 @@ fn main() {
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
 - **Phones and computers.** Apps for [macOS and Linux](https://k18k.github.io/uxide/guide/desktop.html) are new in 0.5. Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
-- **A server in the same project.** One description of an address gives the app a function and the server a handler, with the same types.
+- **A built-in RPC server.** The app calls your server like a function, with the same types on both sides, and a forgotten endpoint does not compile. [See below](https://github.com/k18k/uxide#the-server-built-in-rpc).
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.
 
@@ -62,6 +62,36 @@ cd my-app && uxide run web --watch
 ```
 
 `uxide run ios --hot` and `uxide run android --hot` work the same way, once Xcode or Android Studio is installed.
+
+## The server: built-in RPC
+
+App and server share one description, in one project:
+
+```rust,ignore
+#[endpoints]
+pub mod api {
+    #[endpoint(POST, "/notes")]
+    pub fn add_note(text: String) -> u32;
+}
+
+// The app calls it.
+Button {
+    on_click: async move || match api::add_note(text.get()).await {
+        Ok(id) => alert("Saved", &format!("Note {id}")),
+        Err(error) => alert("Not saved", &error),
+    },
+    "Save"
+}
+
+// The server answers. Without `add_note` here it does not compile.
+let service = api::Handlers {
+    add_note: api::add_note::serve_in(&signed_in, async |session, text| session.save(text).await),
+}
+.service();
+uxide::server::run_blocking(service, "127.0.0.1:8080")
+```
+
+`uxide new my-app --template server` starts such a project. The [guide](https://k18k.github.io/uxide/guide/server.html) has who may call what, errors with types, streams and limits.
 
 ## PDF documents: uxpdf
 
