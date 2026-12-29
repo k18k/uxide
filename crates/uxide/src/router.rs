@@ -381,6 +381,20 @@ pub(crate) fn remember() {
     }
 }
 
+/// Where the user is, for [`set_trail`] after the page was loaded again.
+#[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+pub(crate) fn trail() -> serde_json::Value {
+    remember();
+    TRAIL.take().map_or(serde_json::Value::Null, |trail| serde_json::json!([trail.base, trail.addresses]))
+}
+
+#[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+pub(crate) fn set_trail(written: &serde_json::Value) {
+    if let Ok((base, addresses)) = serde_json::from_value(written.clone()) {
+        TRAIL.set(Some(Trail { base, addresses }));
+    }
+}
+
 /// Opens in the new code what [`remember`] noted. Screens without an address
 /// stay closed: only the old code knows how to build them.
 pub(crate) fn restore() {

@@ -311,6 +311,9 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 
 ## The command: web
 
+- `the build has made no …`: On Linux, with `--hot`: the app needs `src/lib.rs` with its code in it.
+- `` could not run `cargo`: … ``: Rust is missing, or not in the `PATH`.
+- `Could not load the new code. Stop `uxide run` and start it again.`: On Linux, with `--hot`. The terminal says more.
 - `the server does not compile (see above)`: The [server](../guide/server.md#run-both) of the app has a mistake. `--no-server` runs the app without it.
 - `` `server` under [run] names `…`, and this workspace has no such package ``: Write the `name` from the server's `Cargo.toml`.
 - `` the package `…` has no program that could be the server: write `src/main.rs` ``: See [the server](../guide/server.md#the-server).

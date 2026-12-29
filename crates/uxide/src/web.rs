@@ -47,7 +47,7 @@ pub(crate) type BuiltRoot = HtmlElement;
 
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, Response, set_platform};
-use crate::reactive::{Scope, Signal, effect, on_cleanup, signal};
+use crate::reactive::{Scope, Signal, effect, hot, on_cleanup, signal};
 use crate::router::{self, Place};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
 use crate::view::{
@@ -1830,6 +1830,8 @@ pub fn begin() {
             let _ = window.alert_with_message(&format!("Something went wrong\n\n{message}"));
         }
     }));
+    // Before the app's `main`, which may create signals.
+    resume();
     set_platform(Rc::new(Web));
 }
 
@@ -1896,6 +1898,10 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     APP_SCOPE.set(Some(scope));
     let _ = app.append_child(&shown);
     start_history();
+    if cfg!(debug_assertions) && RESUMES.take() {
+        // The screens are open already; what is left is to count.
+        crate::platform::finish_reload();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1950,11 +1956,46 @@ fn write_entry(history: &History, new: bool) {
     };
 }
 
+/// Where a page leaves the state of the app for itself, while it is loaded again.
+const SAVED: &str = "uxide.hot";
+
+thread_local! {
+    /// Whether this start is a hot reload.
+    static RESUMES: Cell<bool> = const { Cell::new(false) };
+}
+
+/// With `uxide run web --hot`: takes over what the page before has left, and gives the page a way to
+/// do the same.
+fn resume() {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    let Some(window) = web_sys::window().filter(|window| {
+        // `mount` begins once more.
+        property(window, "uxideHot").is_truthy() && property(window, "uxideSave").is_undefined()
+    }) else {
+        return;
+    };
+    let Some(storage) = window.session_storage().ok().flatten() else { return };
+    if let Ok(Some(saved)) = storage.get_item(SAVED) {
+        let _ = storage.remove_item(SAVED);
+        RESUMES.set(hot::resume(&saved).is_some());
+    }
+    let save = Closure::<dyn FnMut()>::new(move || {
+        let _ = storage.set_item(SAVED, &hot::save());
+    });
+    let _ = js_sys::Reflect::set(&window, &"uxideSave".into(), save.as_ref());
+    save.forget();
+}
+
 /// Opens the address the page was loaded with and listens for "back".
 fn start_history() {
     let address = typed_address();
     HISTORY.set(None);
-    if address != "/" && !address.is_empty() {
+    if cfg!(debug_assertions) && RESUMES.get() {
+        // The address names only the last of the screens that were open.
+        router::restore();
+    } else if address != "/" && !address.is_empty() {
         router::open_address(&address);
     }
     let page = format!("{:x}", (js_sys::Math::random() * 1e15) as u64);

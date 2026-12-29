@@ -15,6 +15,8 @@ use std::panic::Location;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use serde_json::Value;
+
 use crate::inspect;
 
 type EffectFn = Rc<RefCell<dyn FnMut()>>;
@@ -34,6 +36,9 @@ struct SignalSlot {
     changes: usize,
     /// What the app calls it, in debug builds.
     name: Option<Name>,
+    /// The value from before a hot reload, until [`name_signal`] knows how to read it.
+    #[cfg(debug_assertions)]
+    waiting: Option<Value>,
 }
 
 /// A signal's name in the code, and how to write its value.
@@ -41,10 +46,17 @@ struct Name {
     signal: &'static str,
     component: &'static str,
     show: Show,
+    write: Write,
 }
 
 /// Writes the value of a signal, if its type can be written.
 type Show = Rc<dyn Fn(&dyn Any) -> Option<String>>;
+
+/// Writes the value of a signal as JSON, if its type can be written and read again.
+type Write = Rc<dyn Fn(&dyn Any) -> Option<Value>>;
+
+/// How to write a value as JSON, and how to read it again.
+pub(crate) type Keep<T> = (fn(&T) -> Option<Value>, fn(Value) -> Option<T>);
 
 /// Identifies a signal across hot reloads: the source file that created it
 /// and its position among the signals created from that file. Line numbers
@@ -57,8 +69,11 @@ struct Origin {
 
 /// The state kept from before a hot reload, waiting to be picked up.
 struct Kept {
-    value: Rc<dyn Any>,
-    type_name: &'static str,
+    /// `None` in a browser, where the new code starts with an empty memory.
+    value: Option<Rc<dyn Any>>,
+    /// For a type whose shape the new code may have changed.
+    written: Option<Value>,
+    type_name: String,
 }
 
 enum Owned {
@@ -194,11 +209,20 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
         *position += 1;
 
         let type_name = std::any::type_name::<T>();
-        let previous = runtime.kept.as_mut().and_then(|kept| kept.remove(&origin));
+        // Also in a released app: Android can take the screen of an app away and start it again. A
+        // browser does that only for `--hot`.
+        let can_be_kept = cfg!(any(debug_assertions, not(target_family = "wasm")));
+        let previous = runtime.kept.as_mut().filter(|_| can_be_kept).and_then(|kept| kept.remove(&origin));
         let found = previous.is_some();
+        let previous = previous.filter(|kept| kept.type_name == type_name);
+        let written = previous.as_ref().and_then(|kept| kept.written.clone()).filter(|_| cfg!(debug_assertions));
         let kept = previous
-            .filter(|kept| kept.type_name == type_name && survives_reload(type_name))
-            .and_then(|kept| kept.value.downcast::<RefCell<T>>().ok());
+            .and_then(|kept| kept.value)
+            .filter(|_| survives_reload(type_name))
+            .and_then(|kept| kept.downcast::<RefCell<T>>().ok())
+            .or_else(|| Some(Rc::new(RefCell::new(plain::read::<T>(written.as_ref()?)?))));
+        #[cfg(debug_assertions)]
+        let waiting = written.filter(|_| kept.is_none());
         let stored: Rc<dyn Any> = match kept {
             Some(kept) => {
                 runtime.restored += 1;
@@ -220,6 +244,8 @@ pub fn signal<T: 'static>(value: T) -> Signal<T> {
             place,
             changes: 0,
             name: None,
+            #[cfg(debug_assertions)]
+            waiting,
         };
         runtime.signals.insert(id, slot);
         runtime.own(Owned::Signal(id));
@@ -274,7 +300,12 @@ fn survives_reload(type_name: &str) -> bool {
 /// and [`hot::end`] after. In between, every signal created where a signal
 /// existed before takes over that signal's value.
 pub mod hot {
-    use super::{Kept, RUNTIME};
+    use std::collections::HashMap;
+
+    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    use serde_json::{Value, json};
+
+    use super::{Kept, Origin, RUNTIME, plain, survives_reload};
 
     /// What a reload did.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -291,21 +322,59 @@ pub mod hot {
         // Cached query answers are values of the app's types: see there.
         crate::query::forget_for_new_code();
         crate::tasks::forget_for_new_code();
+        let kept = written(|type_name| !survives_reload(type_name));
         RUNTIME.with_borrow_mut(|runtime| {
-            let kept = runtime
-                .signals
-                .values()
-                .filter(|slot| !slot.permanent)
-                .map(|slot| {
-                    let kept = Kept { value: slot.value.clone(), type_name: slot.type_name };
-                    (slot.origin.clone(), kept)
-                })
-                .collect();
             runtime.kept = Some(kept);
             runtime.created.clear();
             runtime.restored = 0;
             runtime.rejected = 0;
         });
+    }
+
+    /// The signals that belong to the app, with their values as JSON where `wanted` says so for the type.
+    fn written(wanted: impl Fn(&str) -> bool) -> HashMap<Origin, Kept> {
+        let found: Vec<_> = RUNTIME.with_borrow(|runtime| {
+            let own = runtime.signals.values().filter(|slot| !slot.permanent);
+            let part = own.map(|slot| {
+                let write = slot.name.as_ref().map(|name| name.write.clone());
+                (slot.origin.clone(), slot.value.clone(), slot.type_name, write)
+            });
+            part.collect()
+        });
+        // Writing a value may read other signals, so the runtime is free by now.
+        let kept = found.into_iter().map(|(origin, value, type_name, write)| {
+            let write = || plain::write(&*value).or_else(|| write?(&*value));
+            let written = if wanted(type_name) { write() } else { None };
+            (origin, Kept { value: Some(value), written, type_name: type_name.to_string() })
+        });
+        kept.collect()
+    }
+
+    /// The app's state as JSON, for a browser: the page loads again there, and with it all memory.
+    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    pub(crate) fn save() -> String {
+        let signals = written(|_| true)
+            .into_iter()
+            .filter_map(|(origin, kept)| Some(json!([origin.file, origin.position, kept.type_name, kept.written?])));
+        let signals: Vec<Value> = signals.collect();
+        json!({ "signals": signals, "trail": crate::router::trail() }).to_string()
+    }
+
+    /// Like [`begin`], with what [`save`] has written before the page was loaded again.
+    #[cfg(any(test, all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    pub(crate) fn resume(saved: &str) -> Option<()> {
+        let saved: Value = serde_json::from_str(saved).ok()?;
+        let signals: Vec<(String, usize, String, Value)> = serde_json::from_value(saved["signals"].clone()).ok()?;
+        let kept = signals.into_iter().map(|(file, position, type_name, written)| {
+            (Origin { file, position }, Kept { value: None, written: Some(written), type_name })
+        });
+        let kept = kept.collect();
+        RUNTIME.with_borrow_mut(|runtime| {
+            runtime.kept = Some(kept);
+            runtime.created.clear();
+        });
+        crate::router::set_trail(&saved["trail"]);
+        Some(())
     }
 
     /// Ends the reload and forgets the values nobody picked up.
@@ -316,6 +385,65 @@ pub mod hot {
         // Dropped outside the runtime borrow, in case a `Drop` uses signals.
         drop(leftover);
         Outcome { kept, dropped }
+    }
+}
+
+/// Values that need nobody to say how to write them, wherever their signal was created.
+mod plain {
+    use std::any::Any;
+    use std::cell::RefCell;
+
+    use serde_json::Value;
+
+    macro_rules! each {
+        ($run:ident) => {
+            $run!(bool, char, String, i8, i16, i32, i64, u8, u16, u32, u64, isize, usize, f32, f64)
+        };
+    }
+
+    /// `value` is the cell of a signal.
+    pub fn write(value: &dyn Any) -> Option<Value> {
+        macro_rules! try_each {
+            ($($plain:ty),*) => { $(
+                if let Some(cell) = value.downcast_ref::<RefCell<$plain>>() {
+                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                }
+                if let Some(cell) = value.downcast_ref::<RefCell<Option<$plain>>>() {
+                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                }
+                if let Some(cell) = value.downcast_ref::<RefCell<Vec<$plain>>>() {
+                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                }
+            )* };
+        }
+        if cfg!(debug_assertions) {
+            each!(try_each);
+        }
+        None
+    }
+
+    pub fn read<T: 'static>(written: &Value) -> Option<T> {
+        fn find<T: 'static, P: serde::de::DeserializeOwned + 'static>(written: &Value) -> Option<T> {
+            if std::any::TypeId::of::<T>() != std::any::TypeId::of::<P>() {
+                return None;
+            }
+            let mut value = serde_json::from_value::<P>(written.clone()).ok();
+            (&mut value as &mut dyn Any).downcast_mut::<Option<T>>()?.take()
+        }
+        macro_rules! try_each {
+            ($($plain:ty),*) => { $(
+                if let Some(value) = find::<T, $plain>(written)
+                    .or_else(|| find::<T, Option<$plain>>(written))
+                    .or_else(|| find::<T, Vec<$plain>>(written))
+                {
+                    return Some(value);
+                }
+            )* };
+        }
+        if cfg!(debug_assertions) {
+            each!(try_each);
+        }
+        None
     }
 }
 
@@ -644,13 +772,28 @@ pub(crate) fn name_signal<T: 'static>(
     name: &'static str,
     component: &'static str,
     show: Option<fn(&T) -> String>,
+    keep: Option<Keep<T>>,
 ) {
     let show: Show = Rc::new(move |value| Some(show?(&*value.downcast_ref::<RefCell<T>>()?.try_borrow().ok()?)));
-    RUNTIME.with_borrow_mut(|runtime| {
-        if let Some(slot) = runtime.signals.get_mut(&signal.id) {
-            slot.name = Some(Name { signal: name, component, show });
-        }
+    let write: Write = Rc::new(move |value| keep?.0(&*value.downcast_ref::<RefCell<T>>()?.try_borrow().ok()?));
+    let waiting = RUNTIME.with_borrow_mut(|runtime| {
+        let slot = runtime.signals.get_mut(&signal.id)?;
+        slot.name = Some(Name { signal: name, component, show, write });
+        #[cfg(debug_assertions)]
+        return slot.waiting.take();
+        #[cfg(not(debug_assertions))]
+        None
     });
+    // Nobody has read the signal yet: it was created in the statement before.
+    if let Some(value) = waiting.zip(keep).and_then(|(waiting, keep)| keep.1(waiting))
+        && let Some(cell) = signal.cell(false)
+    {
+        let _old = cell.replace(value);
+        RUNTIME.with_borrow_mut(|runtime| {
+            runtime.restored += 1;
+            runtime.rejected = runtime.rejected.saturating_sub(1);
+        });
+    }
 }
 
 /// Every named signal that is alive, oldest first.

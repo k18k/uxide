@@ -88,6 +88,19 @@ pub(super) fn end() {
     ROOT.take();
 }
 
+/// Takes sheets and covers away at once, before newer code builds the app again.
+pub(super) fn close_all() {
+    let layers = LAYERS.take();
+    for layer in &layers {
+        drop(layer.scope.take());
+        if let Some(root) = layer.widget.parent().and_downcast::<gtk4::Overlay>() {
+            root.remove_overlay(&layer.widget);
+        }
+    }
+    PILES.take();
+    reach_the_highest();
+}
+
 /// Closes the sheet on top, as a user does.
 fn close_sheet() -> bool {
     let top = LAYERS.with_borrow(|layers| layers.last().filter(|layer| layer.is_sheet).cloned());

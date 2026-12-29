@@ -123,7 +123,7 @@ Modules that come with Uxide have a folder each in [`modules/`](https://github.c
 
 The generated projects are not meant to be edited. What an app may need to change belongs in `uxide.toml`.
 
-**Hot reload** (`uxide run ios --hot`, `uxide run android --hot`) builds the framework as a shared library that stays loaded and holds the state. Only the app's code is built and loaded again. That is why `uxide` has the crate type `dylib` next to `rlib`.
+**Hot reload** (`uxide run … --hot`) builds the framework as a shared library that stays loaded and holds the state. Only the app's code is built and loaded again. That is why `uxide` has the crate type `dylib` next to `rlib`. On Linux a small program without the framework loads both. In a browser nothing can stay loaded, so `hot::save` writes the state as JSON into the storage of the tab, and the page that loads next takes it over with `hot::resume`.
 
 ## Patches
 

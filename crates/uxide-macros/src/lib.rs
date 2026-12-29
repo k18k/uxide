@@ -846,11 +846,12 @@ pub fn endpoint(place: TokenStream, item: TokenStream) -> TokenStream {
         .into()
 }
 
-/// Whether an expression creates a signal: `signal(...)` or `memo(...)`.
-fn creates_signal(value: &Expr) -> bool {
-    let Expr::Call(call) = value else { return false };
-    matches!(&*call.func, Expr::Path(path)
-        if path.path.segments.last().is_some_and(|last| last.ident == "signal" || last.ident == "memo"))
+/// How an expression creates a signal: `signal(...)` or `memo(...)`.
+fn creates_signal(value: &Expr) -> Option<String> {
+    let Expr::Call(call) = value else { return None };
+    let Expr::Path(path) = &*call.func else { return None };
+    let name = path.path.segments.last()?.ident.to_string();
+    (name == "signal" || name == "memo").then_some(name)
 }
 
 /// Adds the names of the component's signals for the inspector, after each
@@ -868,13 +869,13 @@ fn name_signals(function: &mut ItemFn) {
                 pattern => pattern,
             };
             match (pattern, &*start.expr) {
-                (Pat::Ident(name), value) if creates_signal(value) => names.push(name.ident.clone()),
+                (Pat::Ident(name), value) => names.extend(creates_signal(value).map(|how| (name.ident.clone(), how))),
                 (Pat::Tuple(patterns), Expr::Tuple(values)) if patterns.elems.len() == values.elems.len() => {
                     for (pattern, value) in patterns.elems.iter().zip(&values.elems) {
                         if let Pat::Ident(name) = pattern
-                            && creates_signal(value)
+                            && let Some(how) = creates_signal(value)
                         {
-                            names.push(name.ident.clone());
+                            names.push((name.ident.clone(), how));
                         }
                     }
                 }
@@ -882,13 +883,21 @@ fn name_signals(function: &mut ItemFn) {
             }
         }
         statements.push(statement);
-        for name in names {
+        for (name, how) in names {
             let text = name.to_string();
+            // A memo is computed anew after a hot reload.
+            let keep = if how == "memo" {
+                quote!(::core::option::Option::None)
+            } else {
+                quote!((&::uxide::inspect::probe(#name)).keep())
+            };
             statements.push(syn::parse_quote! {
                 if ::core::cfg!(debug_assertions) {
                     #[allow(unused_imports)]
-                    use ::uxide::inspect::{NotWritable as _, Writable as _};
-                    ::uxide::inspect::name(#name, #text, #component, (&::uxide::inspect::probe(#name)).show());
+                    use ::uxide::inspect::{Keepable as _, NotKeepable as _, NotWritable as _, Writable as _};
+                    ::uxide::inspect::name(
+                        #name, #text, #component, (&::uxide::inspect::probe(#name)).show(), #keep
+                    );
                 }
             });
         }

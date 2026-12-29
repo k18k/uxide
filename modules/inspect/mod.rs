@@ -7,11 +7,12 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::panic::Location;
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use uxide_macros::native_module;
 
 use crate::platform::{Request, env, platform};
-use crate::reactive::{Signal, name_signal, named_signals, on_cleanup, signal, signals_by_element, untrack};
+use crate::reactive::{Keep, Signal, name_signal, named_signals, on_cleanup, signal, signals_by_element, untrack};
 use crate::view::{Color, IntoView, Node, Prop, Row, ScrollView, Text, View};
 
 #[cfg(all(uxide_desktop, target_os = "linux"))]
@@ -468,12 +469,41 @@ impl<T> NotWritable<T> for &Probe<T> {
     }
 }
 
+/// The same for a type that a hot reload can write as JSON and read again.
+#[doc(hidden)]
+pub trait Keepable<T> {
+    fn keep(&self) -> Option<Keep<T>>;
+}
+
+// Not for every lifetime: the compiler would choose this for `&'static str` too, and then refuse it.
+impl<T: Serialize + Deserialize<'static>> Keepable<T> for Probe<T> {
+    fn keep(&self) -> Option<Keep<T>> {
+        let read = |written: Value| {
+            // A few bytes for each reload while somebody develops, so that a text may point into it.
+            serde_json::from_str(Box::leak(written.to_string().into_boxed_str())).ok()
+        };
+        Some((|value| serde_json::to_value(value).ok(), read))
+    }
+}
+
+#[doc(hidden)]
+pub trait NotKeepable<T> {
+    fn keep(&self) -> Option<Keep<T>>;
+}
+
+impl<T> NotKeepable<T> for &Probe<T> {
+    fn keep(&self) -> Option<Keep<T>> {
+        None
+    }
+}
+
 #[doc(hidden)]
 pub fn name<T: 'static>(
     signal: Signal<T>,
     name: &'static str,
     component: &'static str,
     show: Option<fn(&T) -> String>,
+    keep: Option<Keep<T>>,
 ) {
-    name_signal(signal, name, component, show);
+    name_signal(signal, name, component, show, keep);
 }

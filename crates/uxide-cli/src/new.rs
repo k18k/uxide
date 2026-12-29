@@ -457,7 +457,7 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
         println!("Created {name} in {folder}/\n");
         println!("  cd {folder}");
     }
-    println!("  uxide run web --watch        in the browser");
+    println!("  uxide run web --hot          in the browser");
     println!("  uxide run ios --hot          in an iOS simulator");
     println!("  uxide run android --hot      on an Android emulator or device");
     println!("  uxide run ios android web    everywhere at once\n");

@@ -503,7 +503,11 @@ pub(crate) fn finish_reload() {
         Box::new(|| {
             guard(router::restore);
             let outcome = crate::hot::end();
-            println!("uxide: hot reload kept {} signals, reset {}", outcome.kept, outcome.dropped);
+            let what = format!("uxide: hot reload kept {} signals, reset {}", outcome.kept, outcome.dropped);
+            #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+            web_sys::console::log_1(&what.into());
+            #[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+            println!("{what}");
         }),
     );
 }

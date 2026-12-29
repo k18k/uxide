@@ -11,6 +11,7 @@ New:
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
 - A phone no longer loads the packages of a patch that it has already.
+- `uxide run web --hot` and `uxide run gtk --hot`: hot reload on every platform. The web page loads again and goes on with its state and its open screens; on Linux the window stays. And everywhere a signal with a type of your own keeps its value if the type has `Serialize` and `Deserialize`.
 - `uxide run` starts the server of a full-stack app too, on every platform, and starts it again when its code has changed. If its port is taken, the next free one will do, and the app is told. `server` under `[run]` names one in a package of its own.
 - `uxide test mac` runs the tests of an app in a window that nobody sees.
 

@@ -1030,6 +1030,84 @@ mod tests {
         assert_eq!(app.texts(), ["Home"]);
     }
 
+    /// A type of the app that can be written, and a signal that has no name.
+    fn basket(word: &'static str) -> impl FnOnce() -> Node {
+        #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+        struct Item {
+            name: String,
+            count: u32,
+        }
+        #[component]
+        fn Basket(word: &'static str) -> impl IntoView {
+            let items = signal(vec![Item { name: "Tea".into(), count: 1 }]);
+            let total = memo(move || items.with(|items| items.iter().map(|item| item.count).sum::<u32>()));
+            let global = crate::global_signal(None::<String>);
+            // Text from the code itself, which nobody owns.
+            let chosen = signal(Some("one"));
+            ux! {
+                View {
+                    Button {
+                        on_click: move || {
+                            items.update(|items| items[0].count += 1);
+                            global.set(Some("noted".into()));
+                            chosen.set(Some("two"));
+                        },
+                        "Add"
+                    }
+                    Text { "{word}: {total}" }
+                    Text { text: move || items.with(|items| items[0].name.clone()) }
+                    Text { text: move || format!("{:?} {:?}", global.get(), chosen.get()) }
+                }
+            }
+        }
+        move || ux! { Basket { word } }.into_view()
+    }
+
+    #[test]
+    fn a_hot_reload_keeps_a_type_of_the_app_that_serde_can_write() {
+        let mut app = Headless::mount(basket("Items"));
+        app.click("Add");
+        app.reload(basket("Pieces"));
+        assert_eq!(app.texts(), ["Pieces: 2", "Tea", "Some(\"noted\") Some(\"two\")"]);
+    }
+
+    #[test]
+    fn a_page_that_loads_again_takes_over_the_state() {
+        let app = Headless::mount(basket("Items"));
+        app.click("Add");
+        let saved = crate::hot::save();
+        drop(app);
+        // A page that loads has no router yet.
+        crate::router::reset();
+        assert!(crate::hot::resume(&saved).is_some());
+        let app = Headless::mount(basket("Pieces"));
+        assert_eq!(app.texts(), ["Pieces: 2", "Tea", "Some(\"noted\") Some(\"two\")"]);
+        let outcome = crate::hot::end();
+        assert!(outcome.kept >= 3, "{outcome:?}");
+        // The kept state is live.
+        app.click("Add");
+        assert_eq!(app.texts()[0], "Pieces: 3");
+    }
+
+    #[test]
+    fn a_page_that_loads_again_opens_all_its_screens() {
+        let app = Headless::mount(deep("Order"));
+        go(Page::Orders);
+        go(Page::Order { id: 7 });
+        app.type_text("Text", "two apples");
+        let saved = crate::hot::save();
+        drop(app);
+        crate::router::reset();
+        assert!(crate::hot::resume(&saved).is_some());
+        let app = Headless::mount(deep("Purchase"));
+        crate::router::restore();
+        crate::hot::end();
+        assert_eq!(app.texts(), ["Purchase 7", "two apples"]);
+        pop();
+        assert_eq!(app.texts(), ["Purchases"]);
+        assert!(crate::hot::resume("nonsense").is_none());
+    }
+
     #[test]
     fn a_signal_whose_type_changed_starts_fresh_after_a_reload() {
         let mut app = Headless::mount(|| {

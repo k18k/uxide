@@ -404,11 +404,23 @@ pub fn build_now(project: &Project, release: bool) -> bool {
     }
 }
 
+/// What `uxide run web` does after a change.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Way {
+    /// Nothing.
+    Once,
+    /// The page loads again.
+    Watch,
+    /// The page loads again, and the app goes on where it was.
+    Hot,
+}
+
 /// `uxide run web`: build and serve on a local address; with `watch`, rebuild
 /// on every change and tell the open page to reload.
 ///
 /// With `phone`, other devices in the network may open it too.
-pub fn run(watch: bool, port: u16, open: bool, phone: bool) -> Result<(), String> {
+pub fn run(way: Way, port: u16, open: bool, phone: bool) -> Result<(), String> {
+    let watch = way != Way::Once;
     let mut project = Project::find()?;
     let mut seen = snapshot(&project.workspace_root);
     if !build_now(&project, false) && !watch {
@@ -432,7 +444,7 @@ pub fn run(watch: bool, port: u16, open: bool, phone: bool) -> Result<(), String
                 folder: site(&project, false),
                 base: base.clone(),
                 version: version.clone(),
-                extra: extra(&project, watch, phone),
+                extra: extra(&project, way, phone),
             });
             std::thread::spawn(move || {
                 for connection in listener.incoming().flatten() {
@@ -457,7 +469,7 @@ pub fn run(watch: bool, port: u16, open: bool, phone: bool) -> Result<(), String
         }
     }
 
-    println!("Watching for changes. Press Ctrl-C to stop.");
+    println!("{} Press Ctrl-C to stop.", if way == Way::Hot { "Hot reload is on." } else { "Watching for changes." });
     loop {
         let changed = wait_for_change(&project.workspace_root, &mut seen);
         println!(
@@ -515,7 +527,7 @@ fn show_code(place: &str) {
 
 /// What `uxide run` adds to the page: the values for `uxide::env`, and in
 /// `--watch` mode the script that loads it again.
-fn extra(project: &Project, watch: bool, phone: bool) -> String {
+fn extra(project: &Project, way: Way, phone: bool) -> String {
     let mut values = project.env();
     if let Some(own) = own_address().filter(|_| phone) {
         // On a phone `localhost` is the phone.
@@ -526,7 +538,11 @@ fn extra(project: &Project, watch: bool, phone: bool) -> String {
         }
     }
     let mut extra = env_script(&values);
-    if watch {
+    if way == Way::Hot {
+        // Tells the app to leave its state for the page that comes next.
+        extra.push_str("<script>globalThis.uxideHot = true;</script>");
+    }
+    if way != Way::Once {
         extra.push_str(RELOAD_SCRIPT);
     }
     extra
@@ -558,7 +574,10 @@ const RELOAD_SCRIPT: &str = "<script>
   setInterval(async () => {
     try {
       const now = await (await fetch('/__uxide_version', { cache: 'no-store' })).text();
-      if (seen !== null && now !== seen) location.reload();
+      if (seen !== null && now !== seen) {
+        globalThis.uxideSave?.();
+        location.reload();
+      }
       seen = now;
     } catch {}
   }, 400);
