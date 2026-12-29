@@ -20,6 +20,10 @@ New:
 - `alert` takes anything that can be shown, such as an error: `alert("Not saved", &error)`.
 - `uxide test android` leads the addresses under `[run.env]` to your computer, as `uxide run` does.
 
+Fixed:
+
+- `uxide build gtk --arch` loads the libraries again when a connection breaks.
+
 ## 0.6.0 (2026-12-29)
 
 To change in your app:
