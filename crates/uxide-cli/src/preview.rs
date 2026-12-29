@@ -31,8 +31,9 @@ struct Served {
 }
 
 struct Desk {
-    /// The first part of every address, which others in the network cannot guess.
-    secret: String,
+    /// The first part of every address. It is random, so that others in the network do not
+    /// find the app by trying. Whoever sees the terminal may have it.
+    start: String,
     served: Mutex<Served>,
     has_changed: Condvar,
     assets: Mutex<Option<PathBuf>>,
@@ -42,12 +43,12 @@ struct Desk {
 pub fn run(port: Option<u16>) -> Result<(), String> {
     let mut project = Project::find()?;
     let own = web::own_address().ok_or("this computer is in no network, so a phone cannot reach it")?;
-    let secret = secret(&project)?;
+    let start = start(&project)?;
     let (listener, port) = listen(port)?;
-    let place = format!("http://{own}:{port}/{secret}/");
+    let place = format!("http://{own}:{port}/{start}/");
     let mut seen = snapshot(&project.workspace_root);
     let desk = Arc::new(Desk {
-        secret,
+        start,
         served: Mutex::default(),
         has_changed: Condvar::new(),
         assets: Mutex::new(assets(&project)),
@@ -90,18 +91,18 @@ fn assets(project: &Project) -> Option<PathBuf> {
 }
 
 /// The same for as long as the project stays, so that a phone finds it again.
-fn secret(project: &Project) -> Result<String, String> {
+fn start(project: &Project) -> Result<String, String> {
     use std::hash::{BuildHasher, RandomState};
-    let file = project.generated("preview").join("secret");
+    let file = project.generated("preview").join("address");
     if let Ok(known) = std::fs::read_to_string(&file)
         && known.len() == 16
     {
         return Ok(known);
     }
     // The standard library asks the system for the seed.
-    let secret = format!("{:016x}", RandomState::new().hash_one(std::process::id()));
-    write_if_changed(&file, secret.as_bytes())?;
-    Ok(secret)
+    let start = format!("{:016x}", RandomState::new().hash_one(std::process::id()));
+    write_if_changed(&file, start.as_bytes())?;
+    Ok(start)
 }
 
 /// The usual port, or the next free one.
@@ -167,8 +168,8 @@ enum Asked<'a> {
     Nothing,
 }
 
-fn read<'a>(path: &'a str, secret: &str) -> Asked<'a> {
-    let Some(rest) = path.strip_prefix('/').and_then(|path| path.strip_prefix(secret)) else { return Asked::Nothing };
+fn read<'a>(path: &'a str, start: &str) -> Asked<'a> {
+    let Some(rest) = path.strip_prefix('/').and_then(|path| path.strip_prefix(start)) else { return Asked::Nothing };
     let (rest, query) = rest.split_once('?').unwrap_or((rest, ""));
     match rest {
         "" | "/" => Asked::Page,
@@ -193,7 +194,7 @@ fn serve(mut connection: TcpStream, desk: &Desk) {
     let path = request.split_whitespace().nth(1).unwrap_or("/");
     let served = || desk.served.lock().unwrap_or_else(PoisonError::into_inner);
     let (json, bytes) = ("application/json", "application/octet-stream");
-    match read(path, &desk.secret) {
+    match read(path, &desk.start) {
         Asked::Page => web::answer(&mut connection, "200 OK", "text/html; charset=utf-8", PAGE.as_bytes()),
         Asked::About => {
             let about = served().about.clone();
@@ -359,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn only_who_knows_the_secret_gets_an_answer() {
+    fn only_who_knows_the_address_gets_an_answer() {
         assert_eq!(read("/abc/", "abc"), Asked::Page);
         assert_eq!(read("/abc/app.wasm?2", "abc"), Asked::Package);
         assert_eq!(read("/abc/changed?after=3", "abc"), Asked::Changed(3));

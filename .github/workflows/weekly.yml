@@ -1,4 +1,5 @@
-# Checks that are too slow for every push. Start it by hand before a release.
+# Checks that are too slow for every push. Start it by hand before a release. What needs a Mac is in
+# scripts/ios-release.sh: a Mac of GitHub is hard to get.
 name: Weekly
 
 on:
@@ -13,30 +14,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  mac:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
-      - run: scripts/check.sh
-      - run: rustup target add aarch64-apple-ios && cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
-      # The framework as it is here, not the last version on crates.io.
-      - run: cargo add uxide --path "$GITHUB_WORKSPACE"
-        working-directory: ${{ runner.temp }}/my-app
-      - run: cargo run --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" -p uxide-cli -- build ios
-        working-directory: ${{ runner.temp }}/my-app
-      # The app must hold its own code, not point at a library on this computer.
-      - run: |
-          app=$(find target/uxide -path "*Release-iphoneos/App.app/App")
-          # What the App Store wants to know about it.
-          plutil -lint "$(dirname "$app")/PrivacyInfo.xcprivacy"
-          otool -L "$app" | tail -n +2 | tee /dev/stderr | { ! grep -v -E "^\s+(/usr/lib|/System)/"; }
-        working-directory: ${{ runner.temp }}/my-app
-      # A whole app, with a list, a form and charts, must not grow unnoticed.
-      - run: python3 bench/compare/size.py ios
-
   web-build:
     runs-on: ubuntu-latest
     steps:
