@@ -1,6 +1,6 @@
 # The RPC server: one async fn for app and server
 
-This page shows the server that Uxide has built in. A procedure is one `async fn` with its body, its name is its address, and the app calls it. If you know tRPC, you know most of it. Since the next version, in place of the endpoints from before.
+This page shows the server that Uxide has built in. A procedure is one `async fn` with its body, its name is its address, and the app calls it. If you know tRPC, you know most of it. Since 0.7, in place of the endpoints from before.
 
 If your app has a server of its own in Rust, this is the way to write it: there is no other framework to choose, and no request to write by hand. A renamed field stops the app from compiling until it knows the new name.
 
@@ -420,11 +420,11 @@ With the feature `server` of `uxide`, one line starts it:
 
 ```toml
 [dependencies]
-uxide = "0.6"
+uxide = "0.7"
 
 # For the server only. `uxide_desktop` stands for desktop apps, which a server cannot be a part of.
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
-uxide = { version = "0.6", features = ["server"] }
+uxide = { version = "0.7", features = ["server"] }
 ```
 
 ```rust,ignore (needs the feature server, and runs until it is stopped)

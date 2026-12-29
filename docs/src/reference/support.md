@@ -109,8 +109,8 @@ macOS and Linux are there since 0.5, whatever the last column says. A row with �
 | [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
 | [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | 0.2 |
 | [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
-| [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | next |
-| [`rpc::subscription`](../guide/server.md#subscriptions) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | next |
+| [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
+| [`rpc::subscription`](../guide/server.md#subscriptions) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
 | [Downloads and uploads of large files](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`keep_splash_while`](../guide/splash.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | [`on_crash_report`](../guide/after-release.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ◐ Partly, not tried | ✓ Yes, not tried | 0.1.2 |

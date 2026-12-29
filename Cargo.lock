@@ -1449,7 +1449,7 @@ checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "uxide"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "block2",
  "gtk4",
@@ -1474,7 +1474,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "image",
  "serde",
@@ -1484,7 +1484,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-macros"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "proc-macro2",
  "quote",

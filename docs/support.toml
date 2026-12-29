@@ -441,14 +441,14 @@ docs = "../guide/network.md"
 
 [[group.row]]
 name = "`rpc::query`, `rpc::mutation`"
-since = "next"
+since = "0.7"
 docs = "../guide/server.md"
 
 [[group.row]]
 name = "`rpc::subscription`"
 module = "streams"
 traits = ["streams/Streams"]
-since = "next"
+since = "0.7"
 docs = "../guide/server.md#subscriptions"
 
 [[group.row]]
