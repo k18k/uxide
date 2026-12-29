@@ -121,8 +121,8 @@ pub fn value<T: Serialize>(argument: &T) -> Value {
 
 /// A call on its way to the server, from calling a procedure: `api::todos::add(title)`.
 ///
-/// Nothing is sent until `.await`, [`send`](Call::send) or one of [`query`], [`mutation`] and
-/// [`subscription`](super::subscription). The base address and the headers are those of
+/// Nothing is sent until `.await`, [`send`](Call::send) or one of [`query`](super::query()), [`mutation`](super::mutation()) and
+/// [`subscription`](super::subscription()). The base address and the headers are those of
 /// [`http`](crate::http).
 #[must_use = "nothing is sent without `.await`, `send`, or `query`, `mutation` and `subscription`"]
 pub struct Call<P> {
@@ -305,7 +305,7 @@ pub fn query<P: Mounted<Kind: kind::IsQuery>>(call: impl Fn() -> Call<P> + 'stat
     query_options(QueryOptions::default(), call)
 }
 
-/// Like [`query`], with [`QueryOptions`].
+/// Like [`query`](super::query()), with [`QueryOptions`].
 #[track_caller]
 pub fn query_options<P: Mounted<Kind: kind::IsQuery>>(
     options: QueryOptions,
@@ -366,7 +366,7 @@ function!((A, B, C, D, E, F, G, H), (a, b, c, d, e, f, g, h) => a: A, b: B, c: C
 
 type Make<I, P> = Rc<dyn Fn(I) -> Call<P>>;
 
-/// A change through a procedure, one at a time, from [`mutation`]. Copy it freely.
+/// A change through a procedure, one at a time, from [`mutation`](super::mutation()). Copy it freely.
 pub struct Mutation<I, P: Procedure> {
     running: Signal<bool>,
     reason: Signal<Option<Reason>>,

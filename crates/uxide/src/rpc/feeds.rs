@@ -21,7 +21,7 @@ use super::service::report;
 ///
 /// It remembers the last messages. An app that has lost its connection gets those it
 /// has missed. If they are too many, or the server was started again, the app is told
-/// to load everything anew: see `on_start` of [`subscription`](super::subscription).
+/// to load everything anew: see `on_start` of [`subscription`](super::subscription()).
 ///
 /// ```
 /// mod api {
