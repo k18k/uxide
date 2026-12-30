@@ -542,7 +542,7 @@ Write `uxide::` before these:
 | `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone |
 | `uxide build web` | |
 | `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
-| `uxide build windows` | |
+| `uxide build windows` | `--msi` for an installer too |
 | `uxide build mac` | `--archive` for the App Store |
 | `uxide submit ios`, `uxide submit mac` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
