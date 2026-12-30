@@ -101,6 +101,14 @@ Set-ItemProperty $policy DisableMSI 0 -Type DWord
 Invoke-AsUser /i
 Assert "it had no more rights than others" (-not (Select-String "Adding Privileged property" "$work\user.log"))
 Assert "it is there without an administrator" ((Test-Path "$folder\$name.exe") -and (Test-Path $link))
+# Asks the Windows Installer: 2 is for this user alone, 4 would be for everybody.
+$installer = New-Object -ComObject WindowsInstaller.Installer
+"Places: " + ((Get-Listed | ForEach-Object PSPath) -join "; ")
+$code = (Get-Listed)[0].PSChildName
+foreach ($context in 1, 2, 4) {
+    $found = $installer.GetType().InvokeMember("ProductsEx", "GetProperty", $null, $installer, @($code, "", $context))
+    "Context ${context}: " + $found.GetType().InvokeMember("Count", "GetProperty", $null, $found, @())
+}
 Assert "it is in the list of this user" ((Get-Listed).Count -eq 1 -and (Get-Listed)[0].PSPath -like "*HKEY_CURRENT_USER*")
 Invoke-AsUser /x
 Assert "it is gone without an administrator" ((Get-Listed).Count -eq 0 -and -not (Test-Path $folder))
