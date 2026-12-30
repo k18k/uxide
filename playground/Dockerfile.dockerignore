@@ -11,4 +11,4 @@
 !docs/src/reference/quick.md
 **/target
 playground/Dockerfile*
-playground/compose.yaml
+playground/compose*.yaml
