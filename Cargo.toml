@@ -111,6 +111,7 @@ soup3 = "0.8"
 windows-collections = "0.101"
 windows-core = "0.101"
 windows-future = "0.101"
+windows-numerics = "0.101"
 windows-reference = "0.101"
 windows-time = "0.101"
 

@@ -5,10 +5,12 @@ use std::cell::OnceCell;
 use windows_core::Interface;
 
 use super::bindings::{
-    Color as Native, ElementTheme, FrameworkElement, Grid, IAppWindowTitleBar3, IWindow2, Panel, SolidColorBrush,
-    TitleBarTheme, Window,
+    Brush, Color as Native, Control, ElementTheme, FrameworkElement, GradientBrush, GradientStop, Grid,
+    IAppWindowTitleBar3, IMap, IWindow2, LinearGradientBrush, Panel, Point, RadialGradientBrush, SolidColorBrush,
+    Thickness, TitleBarTheme, Window,
 };
 use super::{base, did, shown};
+use crate::gradient::Fill;
 use crate::platform::guard;
 use crate::reactive::{Signal, effect, permanent_signal};
 use crate::theme::{Mode, Rgb, theme, theme_mode};
@@ -78,10 +80,15 @@ pub(super) fn follow_theme(window: &Window, root: &Grid) {
     effect(move || did(target.SetBackground(&brush(Color::Background))));
 }
 
-/// Paints with a color. Reads the theme and the appearance, so an effect that calls it follows
+/// A color as WinUI has it. Reads the theme and the appearance, so an effect that calls it follows
 /// both.
-pub(super) fn brush(color: Color) -> SolidColorBrush {
+pub(super) fn color(color: Color) -> Native {
     let (color, alpha) = color.parts();
+    faded(color, alpha)
+}
+
+/// Some of a color that is not see-through itself.
+fn faded(color: Color, alpha: f64) -> Native {
     let (is_dark, theme) = (dark().get(), theme());
     let pick = |(light, in_dark): (Rgb, Rgb)| if is_dark { in_dark } else { light };
     let (r, g, b) = match (theme.colors_of(color), color) {
@@ -96,5 +103,121 @@ pub(super) fn brush(color: Color) -> SolidColorBrush {
     };
     let (in_light, in_dark) = theme.alphas_of(color);
     let a = (alpha * if is_dark { in_dark } else { in_light } * 255.0).round() as u8;
-    did(SolidColorBrush::CreateInstanceWithColor(Native { a, r, g, b }))
+    Native { a, r, g, b }
+}
+
+/// Between two colors.
+pub(super) fn between(from: Native, to: Native, part: f64) -> Native {
+    let mix = |from: u8, to: u8| (f64::from(from) + (f64::from(to) - f64::from(from)) * part).round() as u8;
+    Native { a: mix(from.a, to.a), r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b) }
+}
+
+pub(super) fn solid(color: Native) -> SolidColorBrush {
+    did(SolidColorBrush::CreateInstanceWithColor(color))
+}
+
+/// Paints nothing, and still feels the pointer.
+pub(super) fn nothing() -> SolidColorBrush {
+    solid(Native { a: 0, r: 0, g: 0, b: 0 })
+}
+
+/// Paints with a color. Reads the theme and the appearance.
+pub(super) fn brush(role: Color) -> SolidColorBrush {
+    solid(color(role))
+}
+
+/// Paints with a color or a gradient. Reads the theme and the appearance.
+pub(super) fn fill(fill: &Fill, opacity: f64) -> Brush {
+    let gradient = match fill {
+        Fill::Color(color) => return base(&brush(color.alpha(opacity))),
+        Fill::Gradient(gradient) => gradient,
+    };
+    let stops = gradient.stops().into_iter().map(|(at, color, alpha)| {
+        let stop = did(GradientStop::new());
+        did(stop.SetColor(faded(color, alpha * opacity)));
+        did(stop.SetOffset(at));
+        stop
+    });
+    match gradient.ends() {
+        Some((from, to)) => {
+            let native = did(LinearGradientBrush::new());
+            let point = |(x, y): (f64, f64)| Point { x: x as f32, y: y as f32 };
+            did(native.SetStartPoint(point(from)));
+            did(native.SetEndPoint(point(to)));
+            let all = did(base::<GradientBrush>(&native).GradientStops());
+            stops.for_each(|stop| did(all.Append(&stop)));
+            base(&native)
+        }
+        None => {
+            // Its middle and its size are those of the shape unless said otherwise.
+            let native = did(RadialGradientBrush::new());
+            let all = did(native.GradientStops());
+            stops.for_each(|stop| did(all.Append(&stop)));
+            base(&native)
+        }
+    }
+}
+
+/// What the look of a control is made of, by its names.
+type Resources = IMap<windows_core::IInspectable, windows_core::IInspectable>;
+
+/// Gives a control another value for something that its look is made of.
+fn set(resources: &Resources, name: &str, value: &windows_core::IInspectable) {
+    did(resources.Insert(&super::text_of(name), value));
+}
+
+/// A brush in the look of a control, in a color of the theme. WinUI reads the names once, so the
+/// brush stays the same and its color changes.
+fn paint(resources: &Resources, names: &'static [&'static str], role: Color, alpha: f64) {
+    let brush = nothing();
+    names.iter().for_each(|name| set(resources, name, &base(&brush)));
+    effect(move || did(brush.SetColor(color(role.alpha(alpha)))));
+}
+
+/// The accent color of the theme in a switch that is on.
+pub(super) fn color_switch(native: &Control) {
+    let resources = base(&did(base::<FrameworkElement>(native).Resources()));
+    paint(
+        &resources,
+        &[
+            "ToggleSwitchFillOn",
+            "ToggleSwitchStrokeOn",
+            "ToggleSwitchStrokeOnPointerOver",
+            "ToggleSwitchStrokeOnPressed",
+        ],
+        Color::Accent,
+        1.0,
+    );
+    paint(&resources, &["ToggleSwitchFillOnPointerOver"], Color::Accent, 0.9);
+    paint(&resources, &["ToggleSwitchFillOnPressed"], Color::Accent, 0.8);
+    paint(
+        &resources,
+        &["ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver", "ToggleSwitchKnobFillOnPressed"],
+        Color::OnAccent,
+        1.0,
+    );
+}
+
+/// The colors of the theme in a field. One that is `bare` has nothing around its text, whatever
+/// the pointer does.
+pub(super) fn color_field(native: &FrameworkElement, bare: bool) {
+    let resources = base(&did(native.Resources()));
+    paint(
+        &resources,
+        &["TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused"],
+        Color::Text,
+        1.0,
+    );
+    if bare {
+        let brush = base(&nothing());
+        for name in
+            ["TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled"]
+        {
+            set(&resources, name, &brush);
+        }
+        let none = base(&windows_reference::IReference::from(Thickness::default()));
+        set(&resources, "TextControlBorderThemeThicknessFocused", &none);
+    } else {
+        paint(&resources, &["TextControlBorderBrushFocused"], Color::Accent, 1.0);
+    }
 }

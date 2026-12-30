@@ -23,6 +23,13 @@ fn main() {
     windows_bindgen::builder()
         .input_default()
         .inputs(METADATA.map(|file| Path::new(&runtime).join(file)))
+        // Uxide has a panel and an application of its own.
+        .composes(["Microsoft.UI.Xaml.Controls.Panel", "Microsoft.UI.Xaml.Application"])
+        .implements([
+            "Microsoft.UI.Xaml.IFrameworkElementOverrides",
+            "Microsoft.UI.Xaml.IApplicationOverrides",
+            "Microsoft.UI.Xaml.Markup.IXamlMetadataProvider",
+        ])
         .filter_file(here.join("filter.txt"))
         .output(here.join("../../crates/uxide/src/windows/bindings.rs"))
         .rustfmt("max_width=120")

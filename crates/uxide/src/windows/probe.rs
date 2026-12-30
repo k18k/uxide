@@ -2,7 +2,7 @@
 
 use windows_core::Interface;
 
-use super::bindings::{Panel, SolidColorBrush, TextBlock};
+use super::bindings::{DependencyObject, Panel, SolidColorBrush, TextBlock, UIElement, VisualTreeHelper};
 use super::{base, dialogs, did, shown};
 
 /// A text in the window, as its `TextBlock` has it.
@@ -19,12 +19,24 @@ pub struct Text {
     pub color: (u8, u8, u8),
 }
 
-/// Every text in the window.
+/// Every view in the window, from the outside to the inside.
+fn views() -> Vec<UIElement> {
+    fn walk(view: &DependencyObject, all: &mut Vec<UIElement>) {
+        all.extend(view.cast::<UIElement>());
+        for at in 0..did(VisualTreeHelper::GetChildrenCount(view)) {
+            walk(&did(VisualTreeHelper::GetChild(view, at)), all);
+        }
+    }
+    let mut all = Vec::new();
+    if let Some(shown) = shown() {
+        walk(&base(&shown.root), &mut all);
+    }
+    all
+}
+
+/// Every text in the window, also those in controls.
 pub fn texts() -> Vec<Text> {
-    let Some(shown) = shown() else { return Vec::new() };
-    let children = did(base::<Panel>(&shown.root).Children());
-    let views = (0..did(children.Size())).map(|at| did(children.GetAt(at)));
-    let texts = views.filter_map(|view| view.cast::<TextBlock>().ok());
+    let texts = views().into_iter().filter_map(|view| view.cast::<TextBlock>().ok());
     texts
         .map(|text| {
             let color = did(did(did(text.Foreground()).cast::<SolidColorBrush>()).Color());

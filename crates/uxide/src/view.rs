@@ -2733,6 +2733,8 @@ pub struct Native {
     pub web: Option<crate::web::NativeView>,
     #[cfg(all(uxide_desktop, target_os = "linux"))]
     pub gtk: Option<crate::gtk::NativeView>,
+    #[cfg(all(uxide_desktop, target_os = "windows"))]
+    pub windows: Option<crate::windows::NativeView>,
 }
 
 impl Native {

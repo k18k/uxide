@@ -27,18 +27,20 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-use windows_core::Interface;
+use windows_core::{Interface, implement_decl};
 
 use crate::language::{is_known, right_to_left};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, guard, set_platform};
-use crate::reactive::Scope;
+use crate::reactive::{Scope, on_cleanup};
 use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
 
 use bindings::{
     Application, ApplicationInitializationCallback, DispatcherQueue, DispatcherQueueHandler, DispatcherQueueTimer,
-    FlowDirection, FrameworkElement, Grid, IAppWindow2, IOverlappedPresenter3, IUISettings2, IWindow2, Panel,
-    SizeInt32, UIElement, UISettings, Window, WindowActivationState,
+    FlowDirection, FrameworkElement, Grid, IAppWindow2, IApplicationOverrides, IApplicationOverrides_Impl,
+    IOverlappedPresenter3, IUISettings2, IWindow2, IXamlMetadataProvider, IXamlMetadataProvider_Impl, IXamlType,
+    LaunchActivatedEventArgs, Panel, SizeInt32, TypeName, UIElement, UISettings, Window, WindowActivationState,
+    XamlControlsResources, XamlControlsXamlMetaDataProvider, XmlnsDefinition,
 };
 
 #[allow(
@@ -50,21 +52,31 @@ use bindings::{
     reason = "it is generated: scripts/windows-bindings"
 )]
 mod bindings;
+mod boxes;
 mod dialogs;
+mod drawing;
 mod elements;
+mod here;
 mod look;
+mod motion;
+mod pictures;
 #[doc(hidden)]
 pub mod probe;
 mod runtime;
+mod screens;
+mod touch;
 
+pub(crate) use boxes::Built;
+pub(crate) use drawing::{build_canvas, build_icon, measure_text};
+pub use elements::NativeView;
 pub(crate) use elements::{
-    build_button, build_canvas, build_icon, build_image, build_keyed, build_list, build_native, build_spinner,
-    build_stack, build_switch, build_tabs, build_text_input,
+    build_button, build_image, build_keyed, build_list, build_native, build_spinner, build_stack, build_switch,
+    build_tabs, build_text_input,
 };
+use here::Here;
 
-/// What an element becomes, and the app's root.
-pub(crate) type Built = UIElement;
-pub(crate) type BuiltRoot = UIElement;
+/// The app's root.
+pub(crate) type BuiltRoot = Built;
 
 /// The window, and what fills it.
 #[derive(Clone)]
@@ -95,6 +107,8 @@ thread_local! {
     static HAD_FOCUS: Cell<bool> = const { Cell::new(false) };
     /// What the terminal has said already.
     static SAID: RefCell<HashSet<String>> = RefCell::default();
+    /// The views of the elements that modules can work with, by their number.
+    static ELEMENTS: RefCell<HashMap<u64, UIElement>> = RefCell::default();
 }
 
 /// How other threads reach the main one.
@@ -109,6 +123,87 @@ fn did<T>(result: windows_core::Result<T>) -> T {
 /// A view as one of the classes that it is made of, whose functions it has too.
 fn base<Class: Interface>(view: &impl Interface) -> Class {
     did(view.cast())
+}
+
+/// Listens for as long as the part of the app that is built now is there. The handler may hold the
+/// view that it listens to: it goes with the listening.
+fn keep(heard: windows_core::EventRevoker) {
+    on_cleanup(move || drop(heard));
+}
+
+/// Runs something each time a view comes into the window.
+fn on_loaded(view: &FrameworkElement, run: impl Fn() + 'static) {
+    let run = Here::new(run);
+    keep(did(view.Loaded(move |_, _| guard(|| run()))));
+}
+
+/// A text as WinUI takes any value.
+fn text_of(text: &str) -> windows_core::IInspectable {
+    base(&windows_reference::IReference::from(text))
+}
+
+/// The time since the start, in milliseconds.
+fn now() -> f64 {
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
+}
+
+/// Whether a key is held down now.
+fn is_held(key: bindings::VirtualKey) -> bool {
+    // SAFETY: it takes a number and only reads what the keyboard has told this thread.
+    unsafe { bindings::GetKeyState(key.0) < 0 }
+}
+
+/// The view that fills the window.
+fn host_window() -> Option<UIElement> {
+    Some(base(&shown()?.root))
+}
+
+/// The application of WinUI. It asks this for the types of its own controls, which have the look of
+/// Windows 11 only with them.
+struct App(OnceLock<XamlControlsXamlMetaDataProvider>);
+
+implement_decl! {
+    #[compose]
+    impl App as App_Impl: [IApplicationOverrides, IXamlMetadataProvider]
+}
+
+impl App {
+    fn types(&self) -> windows_core::Result<&XamlControlsXamlMetaDataProvider> {
+        if self.0.get().is_none() {
+            let _ = self.0.set(XamlControlsXamlMetaDataProvider::new()?);
+        }
+        Ok(self.0.get().expect("it was set a line above"))
+    }
+}
+
+impl IApplicationOverrides_Impl for App_Impl {
+    fn OnLaunched(&self, _: windows_core::Ref<LaunchActivatedEventArgs>) -> windows_core::Result<()> {
+        let mut is_open = false;
+        guard(|| {
+            open();
+            is_open = true;
+        });
+        if !is_open {
+            // Without a window nobody could end the app. The terminal has the reason already.
+            std::process::exit(1);
+        }
+        Ok(())
+    }
+}
+
+impl IXamlMetadataProvider_Impl for App_Impl {
+    fn GetXamlType(&self, name: &TypeName) -> windows_core::Result<IXamlType> {
+        self.types()?.GetXamlType(name)
+    }
+
+    fn GetXamlTypeByFullName(&self, name: &windows_core::HSTRING) -> windows_core::Result<IXamlType> {
+        self.types()?.GetXamlTypeByFullName(&name.to_string_lossy())
+    }
+
+    fn GetXmlnsDefinitions(&self) -> windows_core::Result<windows_core::Array<XmlnsDefinition>> {
+        self.types()?.GetXmlnsDefinitions()
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -129,15 +224,8 @@ pub fn run(app_main: fn()) -> ExitCode {
     }
     APP_MAIN.set(Some(app_main));
     let ended = Application::Start(&ApplicationInitializationCallback::new(|_| {
-        let mut is_open = false;
-        guard(|| {
-            open();
-            is_open = true;
-        });
-        if !is_open {
-            // Without a window nobody could end the app. The terminal has the reason already.
-            std::process::exit(1);
-        }
+        // WinUI keeps it, and ends it with the last window.
+        did(Application::compose(App(OnceLock::new())));
     }));
     match ended {
         Ok(()) => ExitCode::SUCCESS,
@@ -150,8 +238,17 @@ pub fn run(app_main: fn()) -> ExitCode {
 
 /// Opens the window with the app.
 fn open() {
-    // WinUI keeps it, and ends it with the last window.
-    did(Application::new());
+    let styles: bindings::ResourceDictionary = base(&did(XamlControlsResources::new()));
+    let application = did(Application::Current());
+    // A mistake that WinUI finds in its own time. It would end the app without a word.
+    did(application.UnhandledException(|_, mistake| {
+        if let Some(mistake) = mistake.as_ref() {
+            let code = mistake.Exception().unwrap_or_default();
+            eprintln!("uxide: WinUI has ended the app: {} ({code:?})", mistake.Message().unwrap_or_default());
+        }
+    }))
+    .into_token();
+    did(did(did(application.Resources()).MergedDictionaries()).Append(&styles));
     let _ = HOME.set(did(DispatcherQueue::GetForCurrentThread()));
     set_platform(Rc::new(Windows));
     crate::tasks::set_call_home(|| call_home(crate::tasks::run_ready));
@@ -173,13 +270,15 @@ fn open() {
         // The app may have other languages than the system.
         did(base::<FrameworkElement>(&root).SetFlowDirection(FlowDirection::RightToLeft));
     }
+    let inside = boxes::BoxView::column();
+    did(did(base::<Panel>(&root).Children()).Append(&inside.element()));
     SHOWN.set(Some(Shown { window: window.clone(), root: root.clone() }));
     // On its own, so that there is a window also when this fails.
     guard(|| {
         if let Some(app) = crate::take_launched() {
             let ((), scope) = Scope::run(|| {
                 look::follow_theme(&window, &root);
-                did(did(base::<Panel>(&root).Children()).Append(&elements::build(&app())));
+                inside.insert(elements::build(&app()));
             });
             APP_SCOPE.set(Some(scope));
         }
@@ -251,6 +350,7 @@ fn follow_window(window: &Window, root: &Grid) {
         guard(|| {
             drop(APP_SCOPE.take());
             dialogs::end();
+            motion::end();
         });
         for (timer, _) in TIMERS.take().into_values() {
             let _ = timer.Stop();
@@ -366,8 +466,17 @@ impl Platform for Windows {
     }
 
     fn now(&self) -> f64 {
-        static START: OnceLock<Instant> = OnceLock::new();
-        START.get_or_init(Instant::now).elapsed().as_secs_f64() * 1000.0
+        now()
+    }
+
+    fn frame(&self, done: Box<dyn FnOnce(f64)>) {
+        let done = Cell::new(Some(done));
+        motion::on_tick(move |time| {
+            if let Some(done) = done.take() {
+                done(time);
+            }
+            false
+        });
     }
 
     fn local_time(&self, at: Option<f64>) -> String {

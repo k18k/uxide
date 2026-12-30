@@ -147,13 +147,15 @@ pub(crate) fn measure(text: &str, size: f64, weight: Weight, font: Option<&str>)
     return crate::web::measure_text(text, size, weight, font);
     #[cfg(all(uxide_desktop, target_os = "linux"))]
     return crate::gtk::measure_text(text, size, weight, font);
+    #[cfg(all(uxide_desktop, target_os = "windows"))]
+    return crate::windows::measure_text(text, size, weight, font);
     #[cfg(target_os = "wasi")]
     return crate::patches::measure_text(text, size, weight, font);
     #[cfg(not(any(
         target_os = "ios",
         target_os = "android",
         target_arch = "wasm32",
-        all(uxide_desktop, target_os = "linux")
+        all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
     )))]
     {
         let _ = (weight, font);

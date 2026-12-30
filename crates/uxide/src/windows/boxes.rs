@@ -1,0 +1,770 @@
+//! The panel behind every container. It places its children by the rules in `layout.rs`, as on
+//! iOS, and has what a container can have: a background, round corners, lines and a shadow.
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::{Rc, Weak};
+
+use windows_core::{Interface, implement_decl};
+use windows_numerics::{Vector2, Vector3};
+
+use super::bindings::{
+    Border, Brush, CompositeTransform, CompositionObject, CornerRadius, ElementCompositionPreview, FrameworkElement,
+    ICompositor7, IFrameworkElementOverrides, IFrameworkElementOverrides_Impl, IUIElementCollection, Panel,
+    PlaneProjection, Point, Rect, RectangleClip, Size, ThemeShadow, Thickness, UIElement,
+};
+use super::here::Here;
+use super::motion::{Look, tween};
+use super::{base, did, look};
+use crate::layout::{self, Extent, Flow, Place, Space, Wish};
+use crate::view::{Appear, Edges, Frame};
+
+/// How a container arranges its children.
+#[derive(Clone, Copy)]
+pub(crate) enum Arrangement {
+    Flow(Flow),
+    /// On top of each other, with a space around them.
+    Layers(Edges),
+}
+
+/// The body of an `if`, `for` or `match`: its views belong to the container around it.
+#[derive(Default)]
+pub(crate) struct Region {
+    items: RefCell<Vec<Rc<Item>>>,
+    host: RefCell<Weak<BoxState>>,
+}
+
+/// What the code of an element makes.
+#[derive(Clone)]
+pub(crate) enum Built {
+    View(UIElement),
+    /// Something to type in.
+    Field(UIElement),
+    Box(BoxView),
+    /// Something that scrolls, and what is in it.
+    Scroll(UIElement, BoxView),
+    Region(Rc<Region>),
+}
+
+impl From<BoxView> for Built {
+    fn from(view: BoxView) -> Self {
+        Built::Box(view)
+    }
+}
+
+impl From<Rc<Region>> for Built {
+    fn from(region: Rc<Region>) -> Self {
+        Built::Region(region)
+    }
+}
+
+/// A view of WinUI as what an element becomes.
+pub(super) fn view(native: &impl Interface) -> Built {
+    Built::View(base(native))
+}
+
+/// An element on screen, with what it asks of the container around it.
+pub(crate) struct Item {
+    pub built: Built,
+    pub wish: Cell<Wish>,
+    /// Whether it takes the height that is left, whatever is in it.
+    pub fills: bool,
+    /// How it is moved and turned.
+    pub look: Cell<Look>,
+    opacity: Cell<f64>,
+    disappear: Option<(Appear, f64)>,
+    /// Where it was placed last.
+    place: Cell<Option<Place>>,
+    /// How far it still is from its place, while it glides there.
+    behind: Cell<(f64, f64)>,
+    transform: OnceCell<CompositeTransform>,
+    projection: OnceCell<PlaneProjection>,
+    /// With how much width it was measured last.
+    measured: Cell<f64>,
+    /// Cuts it off at the round corners of its container.
+    clip: OnceCell<RectangleClip>,
+}
+
+impl Item {
+    pub fn new(built: Built, wish: Wish, fills: bool, frame: Option<&Frame>) -> Rc<Item> {
+        let disappear = frame.and_then(|frame| {
+            let time = frame.animate.unwrap_or(super::motion::APPEAR_TIME);
+            frame.disappear.map(|motion| (motion, time))
+        });
+        Rc::new(Item {
+            built,
+            wish: Cell::new(wish),
+            fills,
+            look: Cell::new(Look::default()),
+            opacity: Cell::new(1.0),
+            disappear,
+            place: Cell::new(None),
+            behind: Cell::new((0.0, 0.0)),
+            transform: OnceCell::new(),
+            projection: OnceCell::new(),
+            measured: Cell::new(f64::NAN),
+            clip: OnceCell::new(),
+        })
+    }
+
+    /// One that is as large as its container lets it be.
+    pub fn plain(built: impl Into<Built>, fills: bool) -> Rc<Item> {
+        Item::new(built.into(), Wish::default(), fills, None)
+    }
+
+    /// The view, which a region does not have.
+    pub fn view(&self) -> Option<UIElement> {
+        match &self.built {
+            Built::View(view) | Built::Field(view) | Built::Scroll(view, _) => Some(view.clone()),
+            Built::Box(view) => Some(view.element()),
+            Built::Region(_) => None,
+        }
+    }
+
+    /// Whether it wants all the height there is.
+    fn wants_height(&self) -> bool {
+        let has_filling = || matches!(&self.built, Built::Box(view) if view.0.fills());
+        self.wish.get().height.is_none() && (self.fills || has_filling())
+    }
+
+    pub fn opacity(&self) -> f64 {
+        self.opacity.get()
+    }
+
+    pub fn set_opacity(&self, opacity: f64) {
+        self.opacity.set(opacity);
+        match &self.built {
+            Built::Box(view) => view.0.show_opacity(Some(opacity)),
+            _ => {
+                if let Some(view) = self.view() {
+                    did(view.SetOpacity(opacity));
+                }
+            }
+        }
+    }
+
+    /// Shows how it is moved now.
+    pub fn moved(&self) {
+        let Some(view) = self.view() else { return };
+        let (look, (x, y)) = (self.look.get(), self.behind.get());
+        if self.transform.get().is_none() && (look, (x, y)) == (Look::default(), (0.0, 0.0)) {
+            return;
+        }
+        let transform = self.transform.get_or_init(|| {
+            let transform = did(CompositeTransform::new());
+            did(view.SetRenderTransformOrigin(Point { x: 0.5, y: 0.5 }));
+            did(view.SetRenderTransform(&transform));
+            transform
+        });
+        did(transform.SetTranslateX(look.x + x));
+        did(transform.SetTranslateY(look.y + y));
+        // Nothing can be drawn at the size 0.
+        let scale = if look.scale.abs() < 0.0001 { 0.0001 } else { look.scale };
+        did(transform.SetScaleX(scale));
+        did(transform.SetScaleY(scale));
+        did(transform.SetRotation(look.turn));
+        if look.flip != 0.0 || self.projection.get().is_some() {
+            let projection = self.projection.get_or_init(|| {
+                let projection = did(PlaneProjection::new());
+                did(view.SetProjection(&projection));
+                projection
+            });
+            // WinUI turns the other way than CSS and GTK.
+            did(projection.SetRotationY(-look.flip));
+        }
+    }
+
+    /// Shows that it asks for another size.
+    pub fn asks_again(&self) {
+        if let Some(view) = self.view() {
+            did(view.InvalidateMeasure());
+            if let Some(host) = host_of(&view) {
+                host.changed();
+            }
+        }
+    }
+
+    /// How large it is with that much width.
+    fn natural_size(&self, space: Space) -> Extent {
+        match &self.built {
+            Built::Box(view) => view.0.extent(space),
+            Built::Scroll(_, content) => content.0.extent(space),
+            Built::Region(_) => Extent::default(),
+            Built::Field(view) => {
+                /// It would be as wide as what is typed in it, and grow with it.
+                const USUAL_FIELD: f64 = 170.0;
+                let width = match space {
+                    Space::Open => USUAL_FIELD,
+                    Space::AtMost(width) => width.min(USUAL_FIELD),
+                    Space::Exactly(width) => width,
+                };
+                // With several widths in turn WinUI would never be done with it, so once it has a
+                // place only the width of that counts.
+                if self.place.get().is_none_or(|place| (place.width - width).abs() < 1.0) {
+                    self.measure(view, self.place.get().map_or(width, |place| place.width.round()));
+                }
+                Extent { width, height: f64::from(did(view.DesiredSize()).height).ceil() }
+            }
+            Built::View(view) => {
+                let limit = match space {
+                    Space::Open => f64::INFINITY,
+                    Space::AtMost(width) | Space::Exactly(width) => width,
+                };
+                self.measure(view, limit);
+                let size = did(view.DesiredSize());
+                // A part of a point less, and the last word of a text would go to another line.
+                let width = f64::from(size.width).ceil();
+                let width = if let Space::Exactly(width) = space { width } else { width.min(limit) };
+                Extent { width, height: f64::from(size.height).ceil() }
+            }
+        }
+    }
+
+    /// Always with an open height: WinUI measures a field again and again when it gets one height
+    /// here and another one there, until it gives up with "Layout cycle detected".
+    fn measure(&self, view: &UIElement, width: f64) {
+        self.measured.set(width);
+        did(view.Measure(Size { width: width as f32, height: f32::INFINITY }));
+    }
+
+    /// Gives the view its place. WinUI mirrors it in a language that runs from right to left.
+    fn put(&self, place: Place, around: Extent, corners: (f64, f64)) {
+        self.place.set(Some(place));
+        let Some(view) = self.view() else { return };
+        let (left, top) = (place.x.round(), place.y.round());
+        let width = ((place.x + place.width).round() - left).max(0.0);
+        let height = ((place.y + place.height).round() - top).max(0.0);
+        match &self.built {
+            Built::View(view) | Built::Field(view) if !self.fills => {
+                if self.measured.get() != width {
+                    let before = did(view.DesiredSize()).height;
+                    self.measure(view, width);
+                    if let (Built::Field(_), true) = (&self.built, did(view.DesiredSize()).height != before) {
+                        // The container has counted with another height.
+                        let host = host_of(view);
+                        super::soon(move || host.iter().for_each(|host| host.changed()));
+                    }
+                }
+            }
+            _ => did(view.Measure(Size { width: width as f32, height: height as f32 })),
+        }
+        did(view.Arrange(rect(left, top, width, height)));
+        if corners != (0.0, 0.0) || self.clip.get().is_some() {
+            self.cut(&view, (left, top), around, corners);
+        }
+    }
+
+    /// The outline of the container, seen from the view.
+    fn cut(&self, view: &UIElement, (left, top): (f64, f64), around: Extent, corners: (f64, f64)) {
+        let clip = self.clip.get_or_init(|| {
+            let visual = did(ElementCompositionPreview::GetElementVisual(view));
+            let clip =
+                did(base::<ICompositor7>(&did(base::<CompositionObject>(&visual).Compositor())).CreateRectangleClip());
+            did(visual.SetClip(&clip));
+            clip
+        });
+        did(clip.SetLeft(-left as f32));
+        did(clip.SetTop(-top as f32));
+        did(clip.SetRight((around.width - left) as f32));
+        did(clip.SetBottom((around.height - top) as f32));
+        let (above, below) = rounded(corners, around);
+        let corner = |radius: f64| Vector2 { x: radius as f32, y: radius as f32 };
+        did(clip.SetTopLeftRadius(corner(above)));
+        did(clip.SetTopRightRadius(corner(above)));
+        did(clip.SetBottomLeftRadius(corner(below)));
+        did(clip.SetBottomRightRadius(corner(below)));
+    }
+}
+
+fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
+    Rect { x: x as f32, y: y as f32, width: width as f32, height: height as f32 }
+}
+
+/// A radius is at most half of the shorter side.
+fn rounded((above, below): (f64, f64), size: Extent) -> (f64, f64) {
+    let most = (size.width.min(size.height) / 2.0).max(0.0);
+    (above.min(most), below.min(most))
+}
+
+pub(crate) struct BoxState {
+    arrangement: Arrangement,
+    /// The panel, without a count of its own: the panel owns this. See `panel`.
+    panel: Cell<*mut std::ffi::c_void>,
+    host: RefCell<Weak<BoxState>>,
+    items: RefCell<Vec<Rc<Item>>>,
+    /// Out of the layout, on their way to disappear.
+    leaving: RefCell<Vec<Rc<Item>>>,
+    /// Under the children, and over them.
+    ground: OnceCell<Border>,
+    cover: OnceCell<Border>,
+    corners: Cell<(f64, f64)>,
+    /// What was measured since something in it has changed.
+    sizes: RefCell<Vec<(Space, Extent)>>,
+    /// The size without a limit, for whoever is around it.
+    natural: Cell<Option<Extent>>,
+    fills: Cell<Option<bool>>,
+    /// How long children glide to a new place, in milliseconds.
+    glide: Cell<Option<f64>>,
+    opacity: Cell<f64>,
+    pressed: Cell<bool>,
+}
+
+struct BoxPanel(Here<Rc<BoxState>>);
+
+implement_decl! {
+    #[compose]
+    impl BoxPanel as BoxPanel_Impl: [IFrameworkElementOverrides]
+}
+
+impl IFrameworkElementOverrides_Impl for BoxPanel_Impl {
+    fn MeasureOverride(&self, available: &Size) -> windows_core::Result<Size> {
+        let state = &*self.0;
+        state.forget();
+        let space = if available.width.is_finite() { Space::AtMost(available.width.into()) } else { Space::Open };
+        let natural = state.extent(Space::Open);
+        if state.natural.replace(Some(natural)).is_some_and(|before| before != natural)
+            && let Some(host) = state.host.borrow().upgrade()
+        {
+            // WinUI tells whoever is around it only when the size with this much width is another.
+            host.changed();
+        }
+        let size = state.extent(space);
+        Ok(Size { width: size.width as f32, height: (size.height as f32).min(available.height) })
+    }
+
+    fn ArrangeOverride(&self, size: &Size) -> windows_core::Result<Size> {
+        self.0.place_children(Extent { width: size.width.into(), height: size.height.into() });
+        Ok(*size)
+    }
+
+    fn OnApplyTemplate(&self) -> windows_core::Result<()> {
+        Ok(())
+    }
+
+    fn GoToElementStateCore(&self, _: &windows_core::HSTRING, _: bool) -> windows_core::Result<bool> {
+        Ok(false)
+    }
+}
+
+/// The items of a container while it is measured or arranged.
+struct Shown {
+    items: Vec<Rc<Item>>,
+    wishes: Vec<Wish>,
+}
+
+impl layout::Children for Shown {
+    fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    fn wish(&self, child: usize) -> Wish {
+        self.wishes[child]
+    }
+
+    fn size(&self, child: usize, space: Space) -> Extent {
+        self.items[child].natural_size(space)
+    }
+}
+
+/// The panel and what Uxide knows about it.
+#[derive(Clone)]
+pub(crate) struct BoxView(pub(super) Rc<BoxState>, Panel);
+
+/// One that does not keep it alive, for its own handlers.
+#[derive(Clone)]
+pub(crate) struct WeakBox(Weak<BoxState>);
+
+impl WeakBox {
+    pub fn upgrade(&self) -> Option<BoxView> {
+        let state = self.0.upgrade()?;
+        let panel = state.panel()?;
+        Some(BoxView(state, panel))
+    }
+}
+
+thread_local! {
+    /// The state of every panel that is there, by its address.
+    static BOXES: RefCell<std::collections::HashMap<usize, Weak<BoxState>>> = RefCell::default();
+}
+
+/// The container that places a view.
+pub(super) fn host_of(view: &UIElement) -> Option<Rc<BoxState>> {
+    let parent = view.cast::<FrameworkElement>().ok()?.Parent().ok()?;
+    let panel: Panel = parent.cast().ok()?;
+    BOXES.with_borrow(|all| all.get(&(panel.as_raw() as usize)).and_then(Weak::upgrade))
+}
+
+impl Drop for BoxPanel {
+    fn drop(&mut self) {
+        let address = self.0.panel.replace(std::ptr::null_mut());
+        let _ = BOXES.try_with(|all| all.borrow_mut().remove(&(address as usize)));
+    }
+}
+
+/// Calls `visit` for every child, and for those of an `if` or `for` instead of it.
+fn each_item(items: &RefCell<Vec<Rc<Item>>>, visit: &mut dyn FnMut(&Rc<Item>)) {
+    for item in &*items.borrow() {
+        match &item.built {
+            Built::Region(region) => each_item(&region.items, visit),
+            _ => visit(item),
+        }
+    }
+}
+
+/// Makes `host` the container of everything in there.
+fn adopt(items: &[Rc<Item>], host: &Weak<BoxState>) {
+    for item in items {
+        match &item.built {
+            Built::Region(region) => {
+                region.host.replace(host.clone());
+                adopt(&region.items.borrow(), host);
+            }
+            Built::Box(view) => {
+                view.0.host.replace(host.clone());
+            }
+            Built::Scroll(_, content) => {
+                content.0.host.replace(host.clone());
+            }
+            Built::View(_) | Built::Field(_) => {}
+        }
+    }
+}
+
+/// Puts an item into a list, at the end or at a position. One that is there already moves.
+fn put_into(items: &RefCell<Vec<Rc<Item>>>, item: Rc<Item>, position: Option<usize>) {
+    let mut items = items.borrow_mut();
+    items.retain(|known| !Rc::ptr_eq(known, &item));
+    let position = position.unwrap_or(items.len()).min(items.len());
+    items.insert(position, item);
+}
+
+impl Region {
+    pub fn insert(&self, item: Rc<Item>, position: Option<usize>) {
+        adopt(std::slice::from_ref(&item), &self.host.borrow());
+        put_into(&self.items, item, position);
+    }
+
+    pub fn items(&self) -> Vec<Rc<Item>> {
+        self.items.borrow().clone()
+    }
+
+    /// Takes a child away, with the motion it has for that.
+    pub fn take_away(&self, item: &Rc<Item>) {
+        self.items.borrow_mut().retain(|known| !Rc::ptr_eq(known, item));
+        if let Some(host) = self.host.borrow().upgrade() {
+            host.leave(item);
+        }
+    }
+
+    /// Shows what has been inserted and taken away.
+    pub fn show(&self) {
+        if let Some(host) = self.host.borrow().upgrade() {
+            host.show_children();
+        }
+    }
+}
+
+impl BoxView {
+    pub fn new(arrangement: Arrangement) -> BoxView {
+        let state = Rc::new(BoxState {
+            arrangement,
+            panel: Cell::new(std::ptr::null_mut()),
+            host: RefCell::default(),
+            items: RefCell::default(),
+            leaving: RefCell::default(),
+            ground: OnceCell::new(),
+            cover: OnceCell::new(),
+            corners: Cell::default(),
+            sizes: RefCell::default(),
+            natural: Cell::default(),
+            fills: Cell::default(),
+            glide: Cell::default(),
+            opacity: Cell::new(1.0),
+            pressed: Cell::default(),
+        });
+        let panel = did(Panel::compose(BoxPanel(Here::new(state.clone()))));
+        state.panel.set(panel.as_raw());
+        BOXES.with_borrow_mut(|all| all.insert(panel.as_raw() as usize, Rc::downgrade(&state)));
+        BoxView(state, panel)
+    }
+
+    pub fn column() -> BoxView {
+        BoxView::new(Arrangement::Flow(Flow::column()))
+    }
+
+    pub fn layers() -> BoxView {
+        BoxView::new(Arrangement::Layers(Edges::default()))
+    }
+
+    pub fn panel(&self) -> &Panel {
+        &self.1
+    }
+
+    pub fn element(&self) -> UIElement {
+        base(&self.1)
+    }
+
+    pub fn downgrade(&self) -> WeakBox {
+        WeakBox(Rc::downgrade(&self.0))
+    }
+
+    pub fn insert(&self, item: Rc<Item>) {
+        self.insert_all(vec![item]);
+    }
+
+    pub fn insert_all(&self, items: Vec<Rc<Item>>) {
+        adopt(&items, &Rc::downgrade(&self.0));
+        self.0.items.borrow_mut().extend(items);
+        self.0.show_children();
+    }
+
+    pub fn take_away(&self, item: &Rc<Item>) {
+        self.0.items.borrow_mut().retain(|known| !Rc::ptr_eq(known, item));
+        self.0.leave(item);
+        self.0.show_children();
+    }
+
+    pub fn glide_for(&self, time: Option<f64>) {
+        self.0.glide.set(time);
+    }
+
+    /// The view that paints the background.
+    pub fn ground(&self) -> &Border {
+        self.0.ground.get_or_init(|| {
+            let ground = did(Border::new());
+            did(did(self.1.Children()).InsertAt(0, &base::<UIElement>(&ground)));
+            self.0.round(&ground, Extent::default());
+            ground
+        })
+    }
+
+    /// The view over the children, for lines and for what the pointer does.
+    pub fn cover(&self) -> &Border {
+        self.0.cover.get_or_init(|| {
+            let cover = did(Border::new());
+            did(base::<UIElement>(&cover).SetIsHitTestVisible(false));
+            did(did(self.1.Children()).Append(&base::<UIElement>(&cover)));
+            cover
+        })
+    }
+
+    pub fn set_corners(&self, corners: (f64, f64)) {
+        self.0.corners.set(corners);
+        did(self.element().InvalidateArrange());
+    }
+
+    pub fn set_ground(&self, brush: &impl Interface) {
+        did(self.ground().SetBackground(&base::<Brush>(brush)));
+    }
+
+    pub fn set_borders(&self, Edges { top, bottom, start, end }: Edges) {
+        did(self.cover().SetBorderThickness(Thickness { left: start, top, right: end, bottom }));
+    }
+
+    /// The shadow of WinUI, which grows with the height over what is behind it.
+    pub fn set_shadow(&self, size: f64) {
+        let ground: UIElement = base(self.ground());
+        did(ground.SetShadow(&did(ThemeShadow::new())));
+        did(ground.SetTranslation(Vector3 { x: 0.0, y: 0.0, z: (size * 2.0) as f32 }));
+    }
+
+    /// Says that it wants the pointer, also where it is empty.
+    pub fn feel(&self) {
+        did(self.1.SetBackground(&look::nothing()));
+    }
+
+    pub fn press(&self, pressed: bool) {
+        self.0.pressed.set(pressed);
+        self.0.show_opacity(None);
+    }
+}
+
+impl BoxState {
+    /// The panel, unless it is about to end.
+    fn panel(&self) -> Option<Panel> {
+        let raw = self.panel.get();
+        // SAFETY: the panel owns this state and is freed together with it. Whoever else has the
+        // state for longer than a call, a `BoxView`, has counted the panel too, so it is still
+        // there. It takes the address back when it ends. `from_raw_borrowed` only borrows it to count it once more.
+        unsafe { Panel::from_raw_borrowed(&raw) }.cloned()
+    }
+
+    fn show_opacity(&self, opacity: Option<f64>) {
+        let opacity = opacity.unwrap_or(self.opacity.get());
+        self.opacity.set(opacity);
+        if let Some(panel) = self.panel() {
+            let part = if self.pressed.get() { 0.6 } else { 1.0 };
+            did(base::<UIElement>(&panel).SetOpacity(opacity * part));
+        }
+    }
+
+    /// Forgets what is not true any more.
+    fn forget(&self) {
+        self.sizes.borrow_mut().clear();
+        self.fills.set(None);
+    }
+
+    /// Something in it wants another size or another place.
+    pub(super) fn changed(&self) {
+        self.forget();
+        if let Some(panel) = self.panel() {
+            did(base::<UIElement>(&panel).InvalidateMeasure());
+        }
+        // One around it has asked for the sizes too.
+        if let Some(host) = self.host.borrow().upgrade() {
+            host.changed();
+        }
+    }
+
+    /// Makes the children of the panel what the items are, in the same order.
+    fn show_children(&self) {
+        let Some(panel) = self.panel() else { return };
+        let mut wanted: Vec<UIElement> = self.ground.get().map(|it| base(it)).into_iter().collect();
+        each_item(&self.items, &mut |item| wanted.extend(item.view()));
+        wanted.extend(self.leaving.borrow().iter().filter_map(|item| item.view()));
+        wanted.extend(self.cover.get().map(|it| base::<UIElement>(it)));
+        let children = did(panel.Children());
+        for (at, view) in (0..).zip(&wanted) {
+            let count = did(children.Size());
+            if at < count && did(children.GetAt(at)) == *view {
+                continue;
+            }
+            let mut known = 0;
+            if at < count && did(children.IndexOf(view, &mut known)) {
+                did(base::<IUIElementCollection>(&children).Move(known, at));
+            } else {
+                did(children.InsertAt(at, view));
+            }
+        }
+        for at in (wanted.len() as u32..did(children.Size())).rev() {
+            did(children.RemoveAt(at));
+        }
+        self.changed();
+    }
+
+    /// Lets a child that was taken away disappear.
+    fn leave(self: &Rc<Self>, item: &Rc<Item>) {
+        let is_shown = || item.view().and_then(|view| view.cast::<FrameworkElement>().ok()?.IsLoaded().ok());
+        let leaves = item.disappear.filter(|_| item.place.get().is_some() && is_shown() == Some(true));
+        let (Some((motion, time)), Some(view)) = (leaves, item.view()) else { return };
+        self.leaving.borrow_mut().push(item.clone());
+        did(view.SetIsHitTestVisible(false));
+        let (from, to) = (item.look.get(), item.look.get().hidden(motion));
+        let (solid, own, host) = (item.opacity(), item.clone(), Rc::downgrade(self));
+        tween(&view, Some(time), move |part| {
+            own.look.set(from.towards(to, part));
+            own.set_opacity(solid * (1.0 - part));
+            own.moved();
+            if part >= 1.0
+                && let Some(host) = host.upgrade()
+            {
+                host.leaving.borrow_mut().retain(|item| !Rc::ptr_eq(item, &own));
+                host.show_children();
+            }
+        });
+    }
+
+    fn shown(&self) -> Shown {
+        let mut items = Vec::new();
+        each_item(&self.items, &mut |item| items.push(item.clone()));
+        let wishes = items.iter().map(|item| Wish { fills: item.wants_height(), ..item.wish.get() }).collect();
+        Shown { items, wishes }
+    }
+
+    /// Whether something in it scrolls or grows upwards.
+    fn fills(&self) -> bool {
+        if let Some(known) = self.fills.get() {
+            return known;
+        }
+        let grows_up = !matches!(self.arrangement, Arrangement::Flow(flow) if flow.horizontal);
+        let mut fills = false;
+        each_item(&self.items, &mut |item| {
+            let wish = item.wish.get();
+            fills |= item.wants_height() || grows_up && wish.height.is_none() && wish.grow > 0.0;
+        });
+        self.fills.set(Some(fills));
+        fills
+    }
+
+    pub(super) fn extent(&self, space: Space) -> Extent {
+        let known = self.sizes.borrow().iter().find(|(known, _)| *known == space).map(|(_, size)| *size);
+        known.unwrap_or_else(|| {
+            let size = self.compute(space);
+            self.sizes.borrow_mut().push((space, size));
+            size
+        })
+    }
+
+    fn compute(&self, space: Space) -> Extent {
+        match self.arrangement {
+            Arrangement::Flow(flow) => flow.size(&self.shown(), space),
+            Arrangement::Layers(padding) => {
+                // Each layer is asked as if it was alone in a column.
+                let alone = Flow { padding, ..Flow::column() };
+                let Shown { items, wishes } = self.shown();
+                items.into_iter().zip(wishes).fold(Extent::default(), |most, (item, wish)| {
+                    let size = alone.size(&Shown { items: vec![item], wishes: vec![wish] }, space);
+                    Extent { width: most.width.max(size.width), height: most.height.max(size.height) }
+                })
+            }
+        }
+    }
+
+    fn round(&self, view: &Border, size: Extent) {
+        let (above, below) = rounded(self.corners.get(), size);
+        did(view.SetCornerRadius(CornerRadius {
+            top_left: above,
+            top_right: above,
+            bottom_right: below,
+            bottom_left: below,
+        }));
+    }
+
+    fn place_children(&self, size: Extent) {
+        let shown = self.shown();
+        let places = match self.arrangement {
+            Arrangement::Flow(flow) => flow.place(&shown, size),
+            Arrangement::Layers(Edges { top, bottom, start, end }) => {
+                let place = |wish: &Wish| Place {
+                    x: start,
+                    y: top,
+                    width: wish.width.unwrap_or(size.width - start - end),
+                    height: wish.height.unwrap_or(size.height - top - bottom),
+                };
+                shown.wishes.iter().map(place).collect()
+            }
+        };
+        for view in [self.ground.get(), self.cover.get()].into_iter().flatten() {
+            self.round(view, size);
+            let view: UIElement = base(view);
+            did(view.Measure(Size { width: size.width as f32, height: size.height as f32 }));
+            did(view.Arrange(rect(0.0, 0.0, size.width, size.height)));
+        }
+        for (item, place) in shown.items.iter().zip(places) {
+            self.glide(item, place);
+            item.put(place, size, self.corners.get());
+        }
+        for item in &*self.leaving.borrow() {
+            if let Some(place) = item.place.get() {
+                item.put(place, size, self.corners.get());
+            }
+        }
+    }
+
+    /// Lets a child that has got another place move there.
+    fn glide(&self, item: &Rc<Item>, place: Place) {
+        let (Some(time), Some(before)) = (self.glide.get(), item.place.get()) else { return };
+        let (x, y) = item.behind.get();
+        let (x, y) = (before.x + x - place.x, before.y + y - place.y);
+        let Some(view) = item.view().filter(|_| (before.x, before.y) != (place.x, place.y)) else { return };
+        item.behind.set((x, y));
+        let own = item.clone();
+        tween(&view, Some(time), move |part| {
+            // A newer one has begun when the place is another.
+            if own.place.get().is_none_or(|now| (now.x, now.y) == (place.x, place.y)) || part == 0.0 {
+                own.behind.set((x * (1.0 - part), y * (1.0 - part)));
+                own.moved();
+            }
+        });
+        item.moved();
+    }
+}

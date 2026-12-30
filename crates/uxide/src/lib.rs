@@ -90,7 +90,7 @@ mod language;
     all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
 ))]
 mod late;
-#[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
+#[cfg(any(target_os = "ios", all(uxide_desktop, any(target_os = "linux", target_os = "windows")), test))]
 mod layout;
 #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
 mod library;

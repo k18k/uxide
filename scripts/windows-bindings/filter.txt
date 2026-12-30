@@ -13,7 +13,7 @@ TryCreatePackageDependency
 AddPackageDependency
 
 // The app, its window and its thread
-Microsoft.UI.Xaml.Application::{CreateInstance, Start, Exit}
+Microsoft.UI.Xaml.Application::{CreateInstance, Current, Start, Exit, Resources, UnhandledException}
 Microsoft.UI.Xaml.ApplicationInitializationCallback
 Microsoft.UI.Dispatching.DispatcherQueue::{GetForCurrentThread, TryEnqueue, CreateTimer}
 Microsoft.UI.Dispatching.DispatcherQueueHandler
@@ -30,8 +30,6 @@ Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMin
 Windows.UI.ViewManagement.UISettings::{CreateInstance, TextScaleFactor, TextScaleFactorChanged}
 
 // What is in the window
-Microsoft.UI.Xaml.UIElement::XamlRoot
-Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded}
 Microsoft.UI.Xaml.ElementTheme
 Microsoft.UI.Xaml.FlowDirection
 Microsoft.UI.Xaml.SizeChangedEventArgs::NewSize
@@ -40,7 +38,6 @@ Microsoft.UI.Xaml.TextTrimming
 Microsoft.UI.Xaml.TextWrapping
 Microsoft.UI.Xaml.LineStackingStrategy
 Microsoft.UI.Xaml.Controls.Grid::CreateInstance
-Microsoft.UI.Xaml.Controls.Panel::{Background, Children}
 Microsoft.UI.Xaml.Controls.UIElementCollection
 Windows.Foundation.Collections.IVector::{Append, Clear, GetAt, Size}
 Microsoft.UI.Xaml.Controls.TextBlock::{CreateInstance, Text, FontSize, FontWeight, FontFamily, Foreground, LineHeight, LineStackingStrategy, MaxLines, TextAlignment, TextTrimming, TextWrapping, IsTextSelectionEnabled}
@@ -53,3 +50,120 @@ Microsoft.UI.Xaml.Controls.ContentControl::Content
 Microsoft.UI.Xaml.Controls.ContentDialogButton
 Microsoft.UI.Xaml.Controls.ContentDialogResult
 Microsoft.UI.Xaml.Controls.ContentDialogClosedEventArgs::Result
+
+// The styles of the controls, which WinUI asks the application for
+Microsoft.UI.Xaml.IApplicationOverrides
+Microsoft.UI.Xaml.LaunchActivatedEventArgs::Arguments
+Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
+Microsoft.UI.Xaml.Markup.IXamlType
+Microsoft.UI.Xaml.Markup.XmlnsDefinition
+Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider
+Microsoft.UI.Xaml.Controls.XamlControlsResources::CreateInstance
+Microsoft.UI.Xaml.ResourceDictionary::{CreateInstance, MergedDictionaries}
+Windows.UI.Xaml.Interop.TypeName
+
+// Every element
+Microsoft.UI.Xaml.UIElement::{XamlRoot, Measure, Arrange, DesiredSize, InvalidateMeasure, InvalidateArrange, Opacity, Visibility, RenderTransform, RenderTransformOrigin, Projection, IsHitTestVisible, IsTabStop, TabIndex, UseSystemFocusVisuals, Focus, FocusState, GotFocus, LostFocus, CapturePointer, ReleasePointerCapture, PointerPressed, PointerMoved, PointerReleased, PointerCanceled, PointerCaptureLost, PointerEntered, PointerExited, PointerWheelChanged, Tapped, RightTapped, Holding, KeyDown, PreviewKeyDown, TransformToVisual}
+Microsoft.UI.Xaml.Visibility
+Microsoft.UI.Xaml.FocusState
+Microsoft.UI.Xaml.RoutedEventArgs::OriginalSource
+Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded, Unloaded, IsLoaded, ActualWidth, ActualHeight, Width, Height, MinWidth, MinHeight, MaxHeight, Margin, HorizontalAlignment, VerticalAlignment, Parent, Style}
+Microsoft.UI.Xaml.HorizontalAlignment
+Microsoft.UI.Xaml.VerticalAlignment
+Microsoft.UI.Xaml.Thickness
+Microsoft.UI.Xaml.CornerRadius
+Microsoft.UI.Xaml.Media.GeneralTransform::{TransformPoint, TransformBounds}
+Microsoft.UI.Xaml.Automation.AutomationProperties::{SetName, SetHelpText, SetItemStatus}
+Microsoft.UI.Xaml.Controls.ToolTipService::SetToolTip
+
+// Containers
+Microsoft.UI.Xaml.Controls.Panel::{CreateInstance, Background, Children}
+Microsoft.UI.Xaml.IFrameworkElementOverrides
+Microsoft.UI.Xaml.Controls.UIElementCollection::Move
+Windows.Foundation.Collections.IVector::{IndexOf, InsertAt, RemoveAt}
+Microsoft.UI.Xaml.Controls.Border::{CreateInstance, Background, BorderBrush, BorderThickness, CornerRadius, Child}
+Microsoft.UI.Xaml.Controls.ScrollViewer::{CreateInstance, HorizontalScrollMode, HorizontalScrollBarVisibility, VerticalScrollMode, VerticalScrollBarVisibility, VerticalOffset, ScrollableHeight, ViewportHeight, ExtentHeight, ChangeView, ViewChanged, ZoomMode}
+Microsoft.UI.Xaml.Controls.ScrollMode
+Microsoft.UI.Xaml.Controls.ScrollBarVisibility
+Microsoft.UI.Xaml.Controls.ZoomMode
+
+// Brushes, movement and shapes
+Microsoft.UI.Xaml.Media.Brush
+Microsoft.UI.Xaml.Media.GradientBrush::GradientStops
+Microsoft.UI.Xaml.Media.GradientStop::{CreateInstance, Color, Offset}
+Microsoft.UI.Xaml.Media.LinearGradientBrush::{CreateInstance, StartPoint, EndPoint}
+Microsoft.UI.Xaml.Media.RadialGradientBrush::{CreateInstance, GradientStops}
+Microsoft.UI.Xaml.Media.CompositeTransform::{CreateInstance, TranslateX, TranslateY, ScaleX, ScaleY, Rotation}
+Microsoft.UI.Xaml.Media.PlaneProjection::{CreateInstance, RotationY}
+Microsoft.UI.Xaml.Media.CompositionTarget::Rendering
+Microsoft.UI.Xaml.Media.RenderingEventArgs::RenderingTime
+Windows.UI.ViewManagement.UISettings::AnimationsEnabled
+Microsoft.UI.Xaml.Shapes.Path::{CreateInstance, Data}
+Microsoft.UI.Xaml.Shapes.Shape::{Fill, Stroke, StrokeThickness, StrokeStartLineCap, StrokeEndLineCap, StrokeLineJoin, StrokeDashArray}
+Microsoft.UI.Xaml.Media.PenLineCap
+Microsoft.UI.Xaml.Media.PenLineJoin
+Microsoft.UI.Xaml.Media.DoubleCollection::CreateInstance
+Microsoft.UI.Xaml.Media.PathGeometry::{CreateInstance, Figures}
+Microsoft.UI.Xaml.Media.PathFigure::{CreateInstance, StartPoint, IsClosed, IsFilled, Segments}
+Microsoft.UI.Xaml.Media.LineSegment::{CreateInstance, Point}
+Microsoft.UI.Xaml.Media.BezierSegment::{CreateInstance, Point1, Point2, Point3}
+Microsoft.UI.Composition.RectangleClip::{Left, Top, Right, Bottom, TopLeftRadius, TopRightRadius, BottomLeftRadius, BottomRightRadius}
+Microsoft.UI.Composition.Compositor::CreateRectangleClip
+Microsoft.UI.Composition.CompositionObject::Compositor
+Microsoft.UI.Composition.Visual::Clip
+Microsoft.UI.Xaml.Hosting.ElementCompositionPreview::{GetElementVisual, SetElementChildVisual}
+
+// The pointer and the keyboard
+Microsoft.UI.Xaml.Input.PointerRoutedEventArgs::{GetCurrentPoint, Pointer, Handled, KeyModifiers}
+Microsoft.UI.Xaml.Input.Pointer::PointerId
+Microsoft.UI.Input.PointerPoint::{Position, Properties}
+Microsoft.UI.Input.PointerPointProperties::{IsLeftButtonPressed, IsRightButtonPressed, MouseWheelDelta}
+Microsoft.UI.Xaml.Input.TappedRoutedEventArgs::Handled
+Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs::Handled
+Microsoft.UI.Xaml.Input.HoldingRoutedEventArgs::{Handled, HoldingState}
+Microsoft.UI.Input.HoldingState
+Microsoft.UI.Xaml.Input.KeyRoutedEventArgs::{Key, Handled}
+Windows.System.VirtualKey
+Windows.System.VirtualKeyModifiers
+
+// The parts of a text
+Microsoft.UI.Xaml.Controls.TextBlock::{Inlines, TextHighlighters}
+Microsoft.UI.Xaml.Documents.Run::{CreateInstance, Text}
+Microsoft.UI.Xaml.Documents.TextElement::{FontSize, FontFamily, FontWeight, FontStyle, Foreground, TextDecorations}
+Microsoft.UI.Xaml.Documents.TextHighlighter::{CreateInstance, Background, Foreground, Ranges}
+Microsoft.UI.Xaml.Documents.TextRange
+Windows.UI.Text.FontStyle
+Windows.UI.Text.TextDecorations
+
+// Controls
+Microsoft.UI.Xaml.Controls.Control::{IsEnabled, Foreground, Padding, FontSize, FontFamily, FontWeight, Background, BorderThickness, HorizontalContentAlignment}
+Microsoft.UI.Xaml.Controls.Button::CreateInstance
+Microsoft.UI.Xaml.Controls.Primitives.ButtonBase::Click
+Microsoft.UI.Xaml.Controls.ToggleSwitch::{CreateInstance, IsOn, Toggled, OnContent, OffContent}
+Microsoft.UI.Xaml.Controls.ProgressRing::{CreateInstance, IsActive}
+Microsoft.UI.Xaml.Controls.TextBox::{CreateInstance, Text, PlaceholderText, AcceptsReturn, TextWrapping, TextChanged, SelectionStart, IsSpellCheckEnabled, InputScope}
+Microsoft.UI.Xaml.Controls.TextChangedEventArgs
+Microsoft.UI.Xaml.Controls.PasswordBox::{CreateInstance, Password, PlaceholderText, PasswordChanged}
+Microsoft.UI.Xaml.Input.InputScope::{CreateInstance, Names}
+Microsoft.UI.Xaml.Input.InputScopeName::CreateInstance
+Microsoft.UI.Xaml.Input.InputScopeName::NameValue
+Microsoft.UI.Xaml.Input.InputScopeNameValue
+Microsoft.UI.Xaml.Controls.RefreshContainer::{CreateInstance, RefreshRequested}
+Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs::GetDeferral
+Windows.Foundation.Deferral::Complete
+Microsoft.UI.Xaml.UIElement::{Shadow, Translation, UpdateLayout, ManipulationMode, ManipulationDelta, ManipulationCompleted}
+Microsoft.UI.Xaml.Media.ThemeShadow::CreateInstance
+Microsoft.UI.Xaml.Input.ManipulationModes
+Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs::Cumulative
+Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs::Cumulative
+Microsoft.UI.Input.ManipulationDelta
+Microsoft.UI.Xaml.FrameworkElement::Resources
+GetKeyState
+Microsoft.UI.Xaml.Controls.Canvas::{CreateInstance, SetLeft, SetTop}
+Microsoft.UI.Xaml.Controls.TextBlock::BaselineOffset
+Microsoft.UI.Xaml.Media.Geometry
+Microsoft.UI.Xaml.Media.PathSegment
+Microsoft.UI.Xaml.Controls.ScrollViewer::ChangeViewWithOptionalAnimation
+Windows.Foundation.Collections.IMap::{Insert, Lookup, HasKey}
+Microsoft.UI.Xaml.UnhandledExceptionEventArgs::{Message, Exception, Handled}
+Microsoft.UI.Xaml.Media.VisualTreeHelper::{GetChildrenCount, GetChild}
