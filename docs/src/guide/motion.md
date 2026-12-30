@@ -134,7 +134,7 @@ This runs in your code, so work that takes long makes it stutter. Where `animate
 
 ### Less motion
 
-People can ask their system for less motion. `animate` and `appear` follow that by themselves, but not what you calculate: ask `reduced_motion()`, and go to the end at once. It is reactive. Since the next version.
+People can ask their system for less motion. `animate` and `appear` follow that by themselves, but not what you calculate: ask `reduced_motion()`, and go to the end at once. It is reactive. Since 0.9.
 
 ```rust
 use uxide::prelude::*;

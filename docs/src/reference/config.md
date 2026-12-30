@@ -105,7 +105,7 @@ What is seen [until the first screen is there](../guide/splash.md), on every pla
 | `frameworks` | none | Frameworks of the system to link, like `["CallKit"]` |
 | `[ios.privacy]` | | [What Apple wants to know](../guide/ship.md#what-apple-wants-to-know): `reasons` by the part of the system, `[[ios.privacy.collected]]`, and `tracking` with `tracking_domains`. Uxide adds its own reasons. |
 
-Since 0.1.2: `id`, `[ios.entitlements]`, `frameworks`. Since 0.2: `[ios.privacy]`. Since the next version: `devices`, and settings that win over those of Uxide.
+Since 0.1.2: `id`, `[ios.entitlements]`, `frameworks`. Since 0.2: `[ios.privacy]`. Since 0.9: `devices`, and settings that win over those of Uxide.
 
 ### [[ios.package]]
 

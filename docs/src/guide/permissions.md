@@ -52,7 +52,7 @@ The system asks the user once. Later `ask` answers at once with what they said, 
 
 ### In other languages
 
-iOS shows these texts before people say yes, so write them in every language of the app. Since the next version.
+iOS shows these texts before people say yes, so write them in every language of the app. Since 0.9.
 
 ```toml
 [app]
@@ -101,7 +101,7 @@ The first text says why, the second is the button for another way in. `Biometric
 
 ### With the code of the phone
 
-An app without a password of its own must not count on a finger alone: whoever removes their fingerprints, or whose sensor breaks, would never get in again. `unlock_with_code` asks for the owner of the phone: a face or a finger, or else the code that opens the phone. Since the next version.
+An app without a password of its own must not count on a finger alone: whoever removes their fingerprints, or whose sensor breaks, would never get in again. `unlock_with_code` asks for the owner of the phone: a face or a finger, or else the code that opens the phone. Since 0.9.
 
 ```rust
 use uxide::prelude::*;

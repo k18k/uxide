@@ -69,7 +69,7 @@ A `scheme` in `[app]` makes links like `myapp://order/7` open the app, once it h
 uxide build windows --msi
 ```
 
-makes an installer too. In 0.8.1 every build made one; the option is there since the next version.
+makes an installer too. In 0.8.1 every build made one; the option is there since 0.9.
 
 Whoever opens the `.msi` file gets the app into the Start menu and the list of installed apps in the settings of Windows, and it starts at once.
 

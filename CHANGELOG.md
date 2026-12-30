@@ -2,7 +2,7 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.9.0 (2026-12-30)
 
 To change in your app:
 
@@ -19,7 +19,6 @@ New:
 Fixed:
 
 - `uxide build ios --archive` works for a team without a registered iPhone. (#184)
-
 - An installer for Windows that could not be made left a folder `….parts` behind.
 
 ## 0.8.1 (2026-12-30)
