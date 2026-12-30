@@ -22,6 +22,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::OnceLock;
@@ -31,7 +32,7 @@ use windows_core::{Interface, implement_decl};
 
 use crate::language::{is_known, right_to_left};
 use crate::module::{Cancel, NativeCall};
-use crate::platform::{BuildScreen, Confirmed, Dialog, HttpDone, Platform, Request, guard, set_platform};
+use crate::platform::{BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, guard, set_platform};
 use crate::reactive::{Scope, on_cleanup};
 use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
 
@@ -57,23 +58,29 @@ mod dialogs;
 mod drawing;
 mod elements;
 mod here;
+mod keys;
+mod lists;
 mod look;
 mod motion;
+mod net;
 mod pictures;
 #[doc(hidden)]
 pub mod probe;
 mod runtime;
 mod screens;
+mod share;
+mod storage;
 mod touch;
 
 pub(crate) use boxes::Built;
 pub(crate) use drawing::{build_canvas, build_icon, measure_text};
 pub use elements::NativeView;
-pub(crate) use elements::{
-    build_button, build_image, build_keyed, build_list, build_native, build_spinner, build_stack, build_switch,
-    build_tabs, build_text_input,
-};
+pub(crate) use elements::{build_button, build_keyed, build_native, build_spinner, build_switch, build_text_input};
 use here::Here;
+pub(crate) use keys::on_keys;
+pub(crate) use lists::build_list;
+pub(crate) use pictures::build_image;
+pub(crate) use screens::{build_stack, build_tabs};
 
 /// The app's root.
 pub(crate) type BuiltRoot = Built;
@@ -134,7 +141,7 @@ fn keep(heard: windows_core::EventRevoker) {
 /// Runs something each time a view comes into the window.
 fn on_loaded(view: &FrameworkElement, run: impl Fn() + 'static) {
     let run = Here::new(run);
-    keep(did(view.Loaded(move |_, _| guard(|| run()))));
+    keep(did(view.Loaded(move |_, _| guard(&*run))));
 }
 
 /// A text as WinUI takes any value.
@@ -270,7 +277,7 @@ fn open() {
         // The app may have other languages than the system.
         did(base::<FrameworkElement>(&root).SetFlowDirection(FlowDirection::RightToLeft));
     }
-    let inside = boxes::BoxView::column();
+    let inside = screens::begin();
     did(did(base::<Panel>(&root).Children()).Append(&inside.element()));
     SHOWN.set(Some(Shown { window: window.clone(), root: root.clone() }));
     // On its own, so that there is a window also when this fails.
@@ -278,7 +285,7 @@ fn open() {
         if let Some(app) = crate::take_launched() {
             let ((), scope) = Scope::run(|| {
                 look::follow_theme(&window, &root);
-                inside.insert(elements::build(&app()));
+                screens::show_root(&inside, &app());
             });
             APP_SCOPE.set(Some(scope));
         }
@@ -313,6 +320,7 @@ fn follow_window(window: &Window, root: &Grid) {
     }))
     .into_token();
     did(root.Loaded(|_, _| guard(dialogs::begin))).into_token();
+    keys::follow(&base(&root));
     did(window.Activated(|_, change| {
         guard(|| {
             let state = did(change.ok().and_then(|change| change.WindowActivationState()));
@@ -348,6 +356,7 @@ fn follow_window(window: &Window, root: &Grid) {
         }
         // While WinUI and the signals are still there; later they end in any order.
         guard(|| {
+            screens::end();
             drop(APP_SCOPE.take());
             dialogs::end();
             motion::end();
@@ -414,35 +423,46 @@ fn say(line: String) {
     }
 }
 
-/// Says that something the user waits for does not happen.
-fn refuse(what: &str) {
-    Windows.show_error(&missing_here(what));
-}
-
 impl Platform for Windows {
-    fn push(&self, _title: String, _build: BuildScreen) {
-        refuse("Screens to go to are");
+    fn push(&self, title: String, build: BuildScreen) {
+        screens::push(title, build);
     }
 
-    fn pop(&self) {}
-
-    fn replace(&self, _title: String, _build: BuildScreen) {
-        refuse("Screens to go to are");
+    fn pop(&self) {
+        screens::pop();
     }
 
-    fn pop_to_root(&self) {}
-
-    fn sheet(&self, _id: u64, _over_cover: bool, _build: BuildScreen) {
-        refuse("Sheets are");
+    fn replace(&self, title: String, build: BuildScreen) {
+        screens::replace(title, build);
     }
 
-    fn cover(&self, _id: u64, _build: BuildScreen) {
-        refuse("Covers are");
+    fn pop_to_root(&self) {
+        screens::pop_to_root();
     }
 
-    fn uncover(&self, _id: u64) {}
+    fn sheet(&self, id: u64, over_cover: bool, build: BuildScreen) {
+        screens::sheet(id, over_cover, build);
+    }
 
-    fn dismiss_sheet(&self, _id: u64) {}
+    fn hold_sheet(&self, id: u64, held: bool) {
+        screens::hold_sheet(id, held);
+    }
+
+    fn cover(&self, id: u64, build: BuildScreen) {
+        screens::cover(id, build);
+    }
+
+    fn uncover(&self, id: u64) {
+        screens::uncover(id);
+    }
+
+    fn dismiss_sheet(&self, id: u64) {
+        screens::dismiss_sheet(id);
+    }
+
+    fn hide_keyboard(&self) {
+        screens::leave_focus();
+    }
 
     fn timeout(&self, milliseconds: u32, done: Box<dyn FnOnce()>) {
         if milliseconds == 0 {
@@ -490,34 +510,41 @@ impl Platform for Windows {
         runtime::language()
     }
 
-    fn share(&self, _text: &str) {
-        refuse("Sharing is");
+    fn share(&self, text: &str) {
+        share::share(text);
     }
 
-    fn http(&self, _request: Request, done: HttpDone) {
-        soon(|| done(Err(missing_here("Requests are"))));
+    fn http(&self, request: Request, done: HttpDone) {
+        let _stop = net::send(request, done);
+    }
+
+    fn http_to_stop(&self, request: Request, done: HttpDone) -> Box<dyn FnOnce()> {
+        Box::new(net::send(request, done))
     }
 
     fn dialog(&self, dialog: &Dialog, confirmed: Option<Confirmed>) {
         dialogs::ask(dialog, confirmed);
     }
 
-    fn storage_get(&self, _key: &str) -> Option<String> {
-        say(missing_here("`storage` is"));
-        None
+    fn storage_get(&self, key: &str) -> Option<String> {
+        storage::get(key)
     }
 
-    fn storage_set(&self, _key: &str, _value: Option<&str>) {
-        say(missing_here("`storage` is"));
+    fn storage_set(&self, key: &str, value: Option<&str>) {
+        storage::set(key, value);
     }
 
     fn asset(&self, path: &str) -> String {
-        say(missing_here("Files in `assets` are"));
-        path.to_string()
+        // The path is encoded already.
+        format!("{}/{path}", net::address_of(&pictures::assets()))
     }
 
-    fn open_url(&self, _url: &str) {
-        refuse("Opening addresses is");
+    fn folder(&self, kind: Folder) -> Option<PathBuf> {
+        Some(storage::folder(kind))
+    }
+
+    fn open_url(&self, url: &str) {
+        share::open(url);
     }
 
     fn set_window_title(&self, title: Option<&str>) {
@@ -536,8 +563,12 @@ impl Platform for Windows {
         });
     }
 
-    fn clipboard_set(&self, _text: &str) {
-        refuse("The clipboard is");
+    fn clipboard_set(&self, text: &str) {
+        share::copy(text);
+    }
+
+    fn forget_pictures(&self) {
+        net::forget_pictures();
     }
 
     /// Computers have no motor for it.

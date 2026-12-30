@@ -221,7 +221,8 @@ fn holds(native: &UIElement, on_hold: Rc<dyn Fn(Option<Point>)>) {
             }
         });
     })));
-    let end = |own: Here<(Rc<Cell<bool>>, Rc<dyn Fn(Option<Point>)>)>| {
+    type End = Here<(Rc<Cell<bool>>, Rc<dyn Fn(Option<Point>)>)>;
+    let end = |own: End| {
         move || {
             guard(|| {
                 if own.0.replace(false) {

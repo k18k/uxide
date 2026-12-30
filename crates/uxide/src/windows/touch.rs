@@ -255,7 +255,8 @@ fn draggable(native: &BoxView, dragged: Rc<dyn Fn(Drag)>) {
             run(Drag { x, y, done: false });
         });
     })));
-    let end = |own: Here<(State, Rc<dyn Fn(Drag)>)>| {
+    type End = Here<(State, Rc<dyn Fn(Drag)>)>;
+    let end = |own: End| {
         move |event: Option<&PointerRoutedEventArgs>| {
             guard(|| {
                 let (Some(event), Some((start, true))) = (event, own.0.take()) else { return };

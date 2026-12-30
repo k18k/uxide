@@ -10,13 +10,14 @@ use windows_numerics::{Vector2, Vector3};
 use super::bindings::{
     Border, Brush, CompositeTransform, CompositionObject, CornerRadius, ElementCompositionPreview, FrameworkElement,
     ICompositor7, IFrameworkElementOverrides, IFrameworkElementOverrides_Impl, IUIElementCollection, Panel,
-    PlaneProjection, Point, Rect, RectangleClip, Size, ThemeShadow, Thickness, UIElement,
+    PlaneProjection, Point, Rect, RectangleClip, Size, ThemeShadow, Thickness, UIElement, Visibility,
 };
 use super::here::Here;
 use super::motion::{Look, tween};
 use super::{base, did, look};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
-use crate::view::{Appear, Edges, Frame};
+use crate::reactive::effect;
+use crate::view::{Appear, Color, Edges, Frame};
 
 /// How a container arranges its children.
 #[derive(Clone, Copy)]
@@ -24,6 +25,10 @@ pub(crate) enum Arrangement {
     Flow(Flow),
     /// On top of each other, with a space around them.
     Layers(Edges),
+    /// A picture, which has a size of its own.
+    Picture,
+    /// One in the middle of the window, as high as it needs to be: a sheet.
+    Sheet,
 }
 
 /// The body of an `if`, `for` or `match`: its views belong to the container around it.
@@ -42,6 +47,9 @@ pub(crate) enum Built {
     Box(BoxView),
     /// Something that scrolls, and what is in it.
     Scroll(UIElement, BoxView),
+    /// Something that takes the place it gets. It must not be asked how large it would like to be: a
+    /// list would make all of its rows for the answer.
+    Rows(UIElement),
     Region(Rc<Region>),
 }
 
@@ -68,6 +76,8 @@ pub(crate) struct Item {
     pub wish: Cell<Wish>,
     /// Whether it takes the height that is left, whatever is in it.
     pub fills: bool,
+    /// Whether it takes no space and is not seen.
+    hidden: Cell<bool>,
     /// How it is moved and turned.
     pub look: Cell<Look>,
     opacity: Cell<f64>,
@@ -94,6 +104,7 @@ impl Item {
             built,
             wish: Cell::new(wish),
             fills,
+            hidden: Cell::new(false),
             look: Cell::new(Look::default()),
             opacity: Cell::new(1.0),
             disappear,
@@ -114,9 +125,19 @@ impl Item {
     /// The view, which a region does not have.
     pub fn view(&self) -> Option<UIElement> {
         match &self.built {
-            Built::View(view) | Built::Field(view) | Built::Scroll(view, _) => Some(view.clone()),
+            Built::View(view) | Built::Field(view) | Built::Scroll(view, _) | Built::Rows(view) => Some(view.clone()),
             Built::Box(view) => Some(view.element()),
             Built::Region(_) => None,
+        }
+    }
+
+    /// Shows or hides it. A hidden one stays as it is, but takes no space.
+    pub fn show(&self, shows: bool) {
+        if self.hidden.replace(!shows) == shows
+            && let Some(view) = self.view()
+        {
+            did(view.SetVisibility(if shows { Visibility::Visible } else { Visibility::Collapsed }));
+            self.asks_again();
         }
     }
 
@@ -189,6 +210,10 @@ impl Item {
             Built::Box(view) => view.0.extent(space),
             Built::Scroll(_, content) => content.0.extent(space),
             Built::Region(_) => Extent::default(),
+            Built::Rows(_) => match space {
+                Space::Open => Extent::default(),
+                Space::AtMost(width) | Space::Exactly(width) => Extent { width, height: 0.0 },
+            },
             Built::Field(view) => {
                 /// It would be as wide as what is typed in it, and grow with it.
                 const USUAL_FIELD: f64 = 170.0;
@@ -279,6 +304,17 @@ fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect { x: x as f32, y: y as f32, width: width as f32, height: height as f32 }
 }
 
+/// The place of a sheet in the window.
+fn sheet(item: &Item, around: Extent) -> Place {
+    /// The widest it gets, in points, and the space it leaves around it.
+    const WIDEST: f64 = 560.0;
+    const SPACE: f64 = 24.0;
+    let width = (around.width - 2.0 * SPACE).clamp(0.0, WIDEST);
+    let most = (around.height - 2.0 * SPACE).max(0.0);
+    let height = if item.wants_height() { most } else { item.natural_size(Space::Exactly(width)).height.min(most) };
+    Place { x: (around.width - width) / 2.0, y: (around.height - height) / 2.0, width, height }
+}
+
 /// A radius is at most half of the shorter side.
 fn rounded((above, below): (f64, f64), size: Extent) -> (f64, f64) {
     let most = (size.width.min(size.height) / 2.0).max(0.0);
@@ -304,6 +340,8 @@ pub(crate) struct BoxState {
     fills: Cell<Option<bool>>,
     /// How long children glide to a new place, in milliseconds.
     glide: Cell<Option<f64>>,
+    /// The size of the picture in points; nothing has none.
+    picture: Cell<(f64, f64)>,
     opacity: Cell<f64>,
     pressed: Cell<bool>,
 }
@@ -424,7 +462,7 @@ fn adopt(items: &[Rc<Item>], host: &Weak<BoxState>) {
             Built::Scroll(_, content) => {
                 content.0.host.replace(host.clone());
             }
-            Built::View(_) | Built::Field(_) => {}
+            Built::View(_) | Built::Field(_) | Built::Rows(_) => {}
         }
     }
 }
@@ -478,6 +516,7 @@ impl BoxView {
             natural: Cell::default(),
             fills: Cell::default(),
             glide: Cell::default(),
+            picture: Cell::default(),
             opacity: Cell::new(1.0),
             pressed: Cell::default(),
         });
@@ -509,6 +548,17 @@ impl BoxView {
 
     pub fn insert(&self, item: Rc<Item>) {
         self.insert_all(vec![item]);
+    }
+
+    /// Puts one between the others.
+    pub fn insert_at(&self, item: Rc<Item>, position: usize) {
+        adopt(std::slice::from_ref(&item), &Rc::downgrade(&self.0));
+        put_into(&self.0.items, item, Some(position));
+        self.0.show_children();
+    }
+
+    pub fn items(&self) -> Vec<Rc<Item>> {
+        self.0.items.borrow().clone()
     }
 
     pub fn insert_all(&self, items: Vec<Rc<Item>>) {
@@ -560,11 +610,25 @@ impl BoxView {
         did(self.cover().SetBorderThickness(Thickness { left: start, top, right: end, bottom }));
     }
 
+    /// A line at the lower edge that begins this far from the start.
+    pub fn line_below(&self, from: f64) {
+        let cover = self.cover().clone();
+        did(base::<FrameworkElement>(&cover).SetMargin(Thickness { left: from, ..Thickness::default() }));
+        self.set_borders(Edges { bottom: 1.0, ..Edges::default() });
+        effect(move || did(cover.SetBorderBrush(&look::brush(Color::Separator))));
+    }
+
     /// The shadow of WinUI, which grows with the height over what is behind it.
     pub fn set_shadow(&self, size: f64) {
         let ground: UIElement = base(self.ground());
         did(ground.SetShadow(&did(ThemeShadow::new())));
         did(ground.SetTranslation(Vector3 { x: 0.0, y: 0.0, z: (size * 2.0) as f32 }));
+    }
+
+    pub fn set_picture(&self, size: (f64, f64)) {
+        if self.0.picture.replace(size) != size {
+            self.0.changed();
+        }
     }
 
     /// Says that it wants the pointer, also where it is empty.
@@ -618,10 +682,10 @@ impl BoxState {
     /// Makes the children of the panel what the items are, in the same order.
     fn show_children(&self) {
         let Some(panel) = self.panel() else { return };
-        let mut wanted: Vec<UIElement> = self.ground.get().map(|it| base(it)).into_iter().collect();
+        let mut wanted: Vec<UIElement> = self.ground.get().map(base).into_iter().collect();
         each_item(&self.items, &mut |item| wanted.extend(item.view()));
         wanted.extend(self.leaving.borrow().iter().filter_map(|item| item.view()));
-        wanted.extend(self.cover.get().map(|it| base::<UIElement>(it)));
+        wanted.extend(self.cover.get().map(base::<UIElement>));
         let children = did(panel.Children());
         for (at, view) in (0..).zip(&wanted) {
             let count = did(children.Size());
@@ -665,21 +729,25 @@ impl BoxState {
 
     fn shown(&self) -> Shown {
         let mut items = Vec::new();
-        each_item(&self.items, &mut |item| items.push(item.clone()));
+        each_item(&self.items, &mut |item| items.extend((!item.hidden.get()).then(|| item.clone())));
         let wishes = items.iter().map(|item| Wish { fills: item.wants_height(), ..item.wish.get() }).collect();
         Shown { items, wishes }
     }
 
     /// Whether something in it scrolls or grows upwards.
-    fn fills(&self) -> bool {
+    pub(super) fn fills(&self) -> bool {
         if let Some(known) = self.fills.get() {
             return known;
+        }
+        if matches!(self.arrangement, Arrangement::Picture) {
+            return false;
         }
         let grows_up = !matches!(self.arrangement, Arrangement::Flow(flow) if flow.horizontal);
         let mut fills = false;
         each_item(&self.items, &mut |item| {
             let wish = item.wish.get();
-            fills |= item.wants_height() || grows_up && wish.height.is_none() && wish.grow > 0.0;
+            fills |=
+                !item.hidden.get() && (item.wants_height() || grows_up && wish.height.is_none() && wish.grow > 0.0);
         });
         self.fills.set(Some(fills));
         fills
@@ -697,6 +765,7 @@ impl BoxState {
     fn compute(&self, space: Space) -> Extent {
         match self.arrangement {
             Arrangement::Flow(flow) => flow.size(&self.shown(), space),
+            Arrangement::Sheet => Extent::default(),
             Arrangement::Layers(padding) => {
                 // Each layer is asked as if it was alone in a column.
                 let alone = Flow { padding, ..Flow::column() };
@@ -705,6 +774,15 @@ impl BoxState {
                     let size = alone.size(&Shown { items: vec![item], wishes: vec![wish] }, space);
                     Extent { width: most.width.max(size.width), height: most.height.max(size.height) }
                 })
+            }
+            Arrangement::Picture => {
+                let (width, height) = self.picture.get();
+                let shown = match space {
+                    Space::Open => width,
+                    Space::AtMost(most) => width.min(most),
+                    Space::Exactly(exact) => exact,
+                };
+                Extent { width: shown, height: if width > 0.0 { height * shown / width } else { 0.0 } }
             }
         }
     }
@@ -732,6 +810,8 @@ impl BoxState {
                 };
                 shown.wishes.iter().map(place).collect()
             }
+            Arrangement::Picture => vec![Place { x: 0.0, y: 0.0, width: size.width, height: size.height }],
+            Arrangement::Sheet => shown.items.iter().map(|item| sheet(item, size)).collect(),
         };
         for view in [self.ground.get(), self.cover.get()].into_iter().flatten() {
             self.round(view, size);

@@ -23,7 +23,7 @@ Microsoft.UI.Xaml.WindowEventArgs::Handled
 Microsoft.UI.Xaml.WindowActivatedEventArgs::WindowActivationState
 Microsoft.UI.Xaml.WindowActivationState
 Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs::Visible
-Microsoft.UI.Windowing.AppWindow::{Presenter, ResizeClient, TitleBar}
+Microsoft.UI.Windowing.AppWindow::{Presenter, ResizeClient, TitleBar, Id}
 Microsoft.UI.Windowing.AppWindowTitleBar::PreferredTheme
 Microsoft.UI.Windowing.TitleBarTheme
 Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMinimumHeight}
@@ -167,3 +167,70 @@ Microsoft.UI.Xaml.Controls.ScrollViewer::ChangeViewWithOptionalAnimation
 Windows.Foundation.Collections.IMap::{Insert, Lookup, HasKey}
 Microsoft.UI.Xaml.UnhandledExceptionEventArgs::{Message, Exception, Handled}
 Microsoft.UI.Xaml.Media.VisualTreeHelper::{GetChildrenCount, GetChild}
+
+// Lists
+Microsoft.UI.Xaml.Controls.ItemsRepeater::{CreateInstance, ItemsSource, ItemTemplate, GetOrCreateElement, TryGetElement}
+Microsoft.UI.Xaml.IElementFactory
+Microsoft.UI.Xaml.ElementFactoryGetArgs::Data
+Microsoft.UI.Xaml.ElementFactoryRecycleArgs::Element
+Microsoft.UI.Xaml.UIElement::{StartBringIntoViewWithOptions, CanDrag, AllowDrop, DragStarting, DragOver, Drop, TabFocusNavigation, ContextFlyout}
+Microsoft.UI.Xaml.BringIntoViewOptions::{CreateInstance, VerticalAlignmentRatio, AnimationDesired}
+Microsoft.UI.Xaml.DragStartingEventArgs::Data
+Microsoft.UI.Xaml.DragEventArgs::{AcceptedOperation, Handled}
+Windows.ApplicationModel.DataTransfer.DataPackageOperation
+Microsoft.UI.Xaml.Controls.MenuFlyout::{CreateInstance, Items}
+Microsoft.UI.Xaml.Controls.MenuFlyoutItem::{CreateInstance, Text, Click}
+Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase::Opening
+
+// Screens
+Microsoft.UI.Xaml.Input.KeyboardNavigationMode
+Microsoft.UI.Xaml.Input.FocusManager::{FindFirstFocusableElement, GetFocusedElementWithRoot}
+Microsoft.UI.Xaml.Automation.AutomationProperties::SetAccessibilityView
+Microsoft.UI.Xaml.Automation.Peers.AccessibilityView
+Microsoft.UI.Input.PointerPointProperties::IsXButton1Pressed
+
+// Pictures
+Microsoft.UI.Xaml.Controls.Image::{CreateInstance, Source, Stretch}
+Microsoft.UI.Xaml.Media.Stretch
+Microsoft.UI.Xaml.Media.ImageSource
+Microsoft.UI.Xaml.Media.Imaging.BitmapImage::{CreateInstance, DecodePixelWidth, DecodePixelType, PixelWidth, PixelHeight}
+Microsoft.UI.Xaml.Media.Imaging.BitmapSource::{SetSource, PixelWidth, PixelHeight}
+Windows.Storage.Streams.InMemoryRandomAccessStream::CreateInstance
+Windows.Storage.Streams.IRandomAccessStream::{Seek, GetOutputStreamAt}
+Windows.Storage.Streams.DataWriter::{CreateDataWriter, WriteBytes, StoreAsync, DetachStream}
+Microsoft.UI.Xaml.XamlRoot::RasterizationScale
+
+// The network
+Windows.Web.Http.HttpClient::{CreateInstance, Create, SendRequestAsync}
+Windows.Web.Http.Filters.HttpBaseProtocolFilter::{CreateInstance, CacheControl, AllowUI}
+Windows.Web.Http.Filters.HttpCacheControl::{ReadBehavior, WriteBehavior}
+Windows.Web.Http.Filters.HttpCacheReadBehavior
+Windows.Web.Http.Filters.HttpCacheWriteBehavior
+Windows.Web.Http.HttpMethod::Create
+Windows.Web.Http.HttpRequestMessage::{Create, Headers, Content}
+Windows.Web.Http.HttpResponseMessage::{StatusCode, Headers, Content}
+Windows.Web.Http.HttpBufferContent::CreateFromBuffer
+Windows.Web.Http.IHttpContent::{Headers, ReadAsBufferAsync}
+Windows.Web.Http.Headers.HttpRequestHeaderCollection::TryAppendWithoutValidation
+Windows.Web.Http.Headers.HttpContentHeaderCollection::TryAppendWithoutValidation
+Windows.Web.Http.Headers.HttpResponseHeaderCollection
+Windows.Foundation.Uri::CreateUri
+Windows.Security.Cryptography.CryptographicBuffer::{CreateFromByteArray, CopyToByteArray}
+DeleteUrlCacheEntryW
+
+// The rest of the system
+Windows.ApplicationModel.DataTransfer.Clipboard::SetContent
+Windows.ApplicationModel.DataTransfer.DataPackage::{CreateInstance, SetText, Properties, RequestedOperation}
+Windows.ApplicationModel.DataTransfer.DataPackagePropertySet::Title
+Windows.ApplicationModel.DataTransfer.DataTransferManager::DataRequested
+Windows.ApplicationModel.DataTransfer.DataRequestedEventArgs::Request
+Windows.ApplicationModel.DataTransfer.DataRequest::Data
+IDataTransferManagerInterop
+ShellExecuteW
+SW_SHOWNORMAL
+MapVirtualKeyW
+MAPVK_VK_TO_CHAR
+Windows.Storage.Streams.IBuffer::Length
+Microsoft.UI.Xaml.Media.VisualTreeHelper::GetParent
+Windows.Web.Http.Filters.IHttpFilter
+Microsoft.UI.Xaml.Media.Imaging.BitmapSource::SetSourceAsync

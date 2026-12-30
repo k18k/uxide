@@ -121,6 +121,11 @@ pub(super) fn nothing() -> SolidColorBrush {
     solid(Native { a: 0, r: 0, g: 0, b: 0 })
 }
 
+/// What makes the app behind a sheet darker.
+pub(super) fn shade() -> SolidColorBrush {
+    solid(Native { a: 0x66, r: 0, g: 0, b: 0 })
+}
+
 /// Paints with a color. Reads the theme and the appearance.
 pub(super) fn brush(role: Color) -> SolidColorBrush {
     solid(color(role))

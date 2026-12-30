@@ -29,6 +29,7 @@ fn main() {
             "Microsoft.UI.Xaml.IFrameworkElementOverrides",
             "Microsoft.UI.Xaml.IApplicationOverrides",
             "Microsoft.UI.Xaml.Markup.IXamlMetadataProvider",
+            "Microsoft.UI.Xaml.IElementFactory",
         ])
         .filter_file(here.join("filter.txt"))
         .output(here.join("../../crates/uxide/src/windows/bindings.rs"))

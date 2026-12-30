@@ -14,7 +14,7 @@ use super::bindings::{
 };
 use super::boxes::{Arrangement, BoxView, Built, Item, Region, view};
 use super::motion::follow_look;
-use super::{ELEMENTS, Here, base, did, keep, look, missing_here, on_loaded, say, soon, text_of, touch};
+use super::{ELEMENTS, Here, base, did, keep, look, on_loaded, say, soon, text_of, touch};
 use crate::handles::ScrollTo;
 use crate::late;
 use crate::layout::{Flow, Wish};
@@ -68,6 +68,11 @@ macro_rules! container {
         fill_with(&native, &$element.children);
         native.into()
     }};
+}
+
+/// A container with the look and the behaviour of a `View`, without its children.
+pub(super) fn surface_of_view(view: &crate::View, arrangement: Arrangement) -> BoxView {
+    surface_of!(view, arrangement)
 }
 
 /// Makes the view of a custom element on Windows.
@@ -298,7 +303,7 @@ pub(super) fn follow_scrolling(
                 now.set(did(scroll.VerticalOffset()) >= end - 1.0);
             }
         });
-        keep(did(scroll.ViewChanged(move |_, _| guard(|| handler()))));
+        keep(did(scroll.ViewChanged(move |_, _| guard(&*handler))));
         let own = did(scroll.downgrade());
         let to_end = Here::new(move || {
             if let (true, Some(scroll)) = (is_at_end.get(), own.upgrade()) {
@@ -308,7 +313,7 @@ pub(super) fn follow_scrolling(
         let to_end = Rc::new(to_end);
         for view in [content, &base::<FrameworkElement>(scroll)] {
             let to_end = Here::new(to_end.clone());
-            keep(did(view.SizeChanged(move |_, _| guard(|| to_end()))));
+            keep(did(view.SizeChanged(move |_, _| guard(&***to_end))));
         }
     }
     if let Some(handle) = scrolling.handle {
@@ -493,7 +498,7 @@ pub(crate) fn build_button(button: &crate::Button) -> Built {
     if let Some(on_click) = button.on_click.clone() {
         let on_click = Here::new(on_click);
         let native: ButtonBase = base(&native);
-        keep(did(native.Click(move |_, _| guard(|| on_click()))));
+        keep(did(native.Click(move |_, _| guard(&**on_click))));
     }
     view(&native)
 }
@@ -686,20 +691,4 @@ fn password_field(input: &crate::TextInput) -> Built {
     }
     follow_field(&base(&native), input);
     Built::Field(base(&native))
-}
-
-/// Stands where an element will be that has no code for Windows yet.
-macro_rules! missing {
-    ($($build:ident: $Element:ident;)*) => {
-        $(pub(crate) fn $build(_: &crate::view::$Element) -> Built {
-            missing(&missing_here(concat!("`", stringify!($Element), "` is")))
-        })*
-    };
-}
-
-missing! {
-    build_image: Image;
-    build_list: List;
-    build_tabs: Tabs;
-    build_stack: Stack;
 }
