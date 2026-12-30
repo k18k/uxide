@@ -87,7 +87,7 @@ Assert "what the user has written stays" (Test-Path "$data\entries.txt")
 
 # Once more with the rights of other people. `runas` does not wait, and takes one plain word.
 function Invoke-AsUser($action) {
-    Set-Content "$work\run.cmd" "msiexec $action `"$work\newer.msi`" /qn /l*v `"$work\user.log`"`r`necho %ERRORLEVEL%> `"$work\code.txt`""
+    Set-Content "$work\run.cmd" "msiexec $action `"$work\newer.msi`" /qn /l*v `"$work\user.log`"`r`n> `"$work\code.txt`" echo %ERRORLEVEL%"
     Remove-Item "$work\code.txt" -ErrorAction Ignore
     runas /trustlevel:0x20000 "$env:ComSpec /c $work\run.cmd"
     for ($i = 0; $i -lt 300 -and -not (Get-Content "$work\code.txt" -ErrorAction Ignore); $i++) { Start-Sleep -Milliseconds 200 }
