@@ -1,5 +1,6 @@
 package dev.uxide
 
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -131,6 +132,7 @@ object Bridge {
     @JvmStatic external fun nativeDark(dark: Boolean)
     @JvmStatic external fun nativeSize(width: Double, height: Double)
     @JvmStatic external fun nativeTextScale(scale: Double)
+    @JvmStatic external fun nativeLessMotion(less: Boolean)
     @JvmStatic external fun nativeLink(link: String)
     /** 0 in the background, 1 covered for a moment, 2 in front. */
     @JvmStatic external fun nativeActive(state: Int)
@@ -162,6 +164,7 @@ object Bridge {
         keepClear(root)
         nativeDark(isDark(activity))
         reportSize(activity)
+        reportMotion()
         watchWindow?.invoke(activity.window)
         nativeStart()
     }
@@ -214,7 +217,11 @@ object Bridge {
     }
 
     @JvmStatic
-    fun active(state: Int) = nativeActive(state)
+    fun active(state: Int) {
+        // Before Android 13 nobody tells of a change, but the user comes back from the settings.
+        if (state == 2) reportMotion()
+        nativeActive(state)
+    }
 
     @JvmStatic
     fun activityResult(request: Int, code: Int, data: Intent?) = Modules.onResult(request, code, data)
@@ -234,6 +241,21 @@ object Bridge {
         nativeSize(configuration.screenWidthDp.toDouble(), configuration.screenHeightDp.toDouble())
         nativeTextScale(configuration.fontScale.toDouble())
     }
+
+    /** Android keeps this only for as long as somebody else does. */
+    private var motionListener: Any? = null
+
+    private fun reportMotion() {
+        nativeLessMotion(!moves())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || motionListener != null) return
+        // Comes on any thread.
+        val listener = ValueAnimator.DurationScaleChangeListener { scale -> main.post { nativeLessMotion(scale == 0f) } }
+        ValueAnimator.registerDurationScaleChangeListener(listener)
+        motionListener = listener
+    }
+
+    /** Whether the user wants things to move. */
+    private fun moves() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()
 
     /** Handles the system back button. Returns false when there is nothing to go back from. */
     @JvmStatic
@@ -694,8 +716,7 @@ object Bridge {
             })
         }
         view.clearAnimation()
-        val moves = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || android.animation.ValueAnimator.areAnimatorsEnabled()
-        if (!view.isAttachedToWindow || !moves) return
+        if (!view.isAttachedToWindow || !moves()) return
         val motions = AnimationSet(false)
         if (note.spin > 0) {
             val middle = Animation.RELATIVE_TO_SELF

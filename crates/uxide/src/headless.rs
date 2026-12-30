@@ -581,6 +581,7 @@ impl Headless {
         set_platform(state.clone());
         // The size of a phone, until the test says otherwise.
         set_window_size(390.0, 844.0);
+        crate::window::set_reduced_motion(false);
         let root = Screen::new(Box::new(move || component().into_view()));
         *state.root.borrow_mut() = Some(root);
         crate::visits::settle();
@@ -854,6 +855,12 @@ impl Headless {
     /// as large as usual.
     pub fn set_text_scale(&self, scale: f64) {
         self.fire(|| crate::window::set_text_scale(scale));
+    }
+
+    /// Asks for less motion, or no longer, as in the settings of the system: what
+    /// [`reduced_motion`](crate::reduced_motion) returns.
+    pub fn set_reduced_motion(&self, less: bool) {
+        self.fire(|| crate::window::set_reduced_motion(less));
     }
 
     /// Sends the app to the background, or brings it back.

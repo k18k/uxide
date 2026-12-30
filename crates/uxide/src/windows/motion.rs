@@ -102,7 +102,7 @@ pub(super) fn end() {
 }
 
 /// Whether the user wants things to move.
-fn moves() -> bool {
+pub(super) fn moves() -> bool {
     UISettings::new().and_then(|settings| settings.AnimationsEnabled()).unwrap_or(true)
 }
 

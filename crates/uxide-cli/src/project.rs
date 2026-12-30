@@ -1,6 +1,6 @@
 //! Finding the app and reading `uxide.toml`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Once, OnceLock};
@@ -316,7 +316,11 @@ pub struct Ios {
     pub deployment_target: String,
     /// The Apple developer team id, needed to run on a device or to ship.
     pub team: Option<String>,
-    /// Extra `Info.plist` entries, such as permission texts.
+    /// What the app is made for; the App Store wants pictures of each.
+    #[serde(default = "all_devices")]
+    pub devices: Vec<Device>,
+    /// Extra `Info.plist` entries, such as permission texts. A table named like a language has
+    /// the texts in it.
     #[serde(default)]
     pub info: BTreeMap<String, toml::Value>,
     /// Extra Xcode build settings.
@@ -337,6 +341,28 @@ pub struct Ios {
     /// Compiled frameworks that are in the project.
     #[serde(default, rename = "xcframework")]
     pub xcframeworks: Vec<Xcframework>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Device {
+    Iphone,
+    Ipad,
+}
+
+fn all_devices() -> Vec<Device> {
+    vec![Device::Iphone, Device::Ipad]
+}
+
+/// What Uxide finds the app by, and what its own Swift is written for.
+const OWN_BUILD_SETTINGS: [&str; 5] =
+    ["PRODUCT_NAME", "PRODUCT_MODULE_NAME", "EXECUTABLE_NAME", "INFOPLIST_FILE", "SWIFT_VERSION"];
+
+/// Whether an entry of `[ios.info]` is a table with texts in a language, such as `pl` or
+/// `pt-BR`. Nothing in an `Info.plist` has such a name.
+fn is_language(key: &str, value: &toml::Value) -> bool {
+    let first = key.split('-').next().unwrap_or_default();
+    value.is_table() && matches!(first.len(), 2 | 3) && first.chars().all(|c| c.is_ascii_lowercase())
 }
 
 /// A Swift package: `[[ios.package]]` in `uxide.toml`. It has a `url` with one
@@ -454,6 +480,7 @@ impl Default for Ios {
             id: None,
             deployment_target: default_ios_target(),
             team: None,
+            devices: all_devices(),
             info: BTreeMap::new(),
             build_settings: BTreeMap::new(),
             entitlements: BTreeMap::new(),
@@ -664,7 +691,21 @@ impl Project {
             ios.id = mac.id.clone();
         }
         // Texts and settings that mean something else on a phone can be said again.
-        ios.info.extend(std::mem::take(&mut mac.info));
+        for (key, value) in std::mem::take(&mut mac.info) {
+            match (ios.info.get_mut(&key), value) {
+                // One text in another language, and not all of them.
+                (Some(toml::Value::Table(texts)), toml::Value::Table(own))
+                    if is_language(&key, &own.clone().into()) =>
+                {
+                    texts.extend(own);
+                }
+                (_, value) => {
+                    ios.info.insert(key, value);
+                }
+            }
+        }
+        // A Mac is another device than those of `devices`.
+        ios.build_settings.remove("TARGETED_DEVICE_FAMILY");
         // Those of the iPhone are other rights, which Apple gives out one by one.
         ios.entitlements = std::mem::take(&mut mac.entitlements);
         self
@@ -998,7 +1039,64 @@ impl Config {
         self.android.id.as_deref().unwrap_or(&self.app.id)
     }
 
+    /// The entries for `Info.plist`, and the texts of `[ios.info.pl]` by their languages.
+    pub fn ios_info(&self) -> (BTreeMap<String, toml::Value>, BTreeMap<String, toml::Table>) {
+        let (mut entries, mut languages) = (BTreeMap::new(), BTreeMap::new());
+        for (key, value) in self.ios.info.clone() {
+            match value {
+                toml::Value::Table(texts) if is_language(&key, &texts.clone().into()) => {
+                    languages.insert(key, texts);
+                }
+                value => {
+                    entries.insert(key, value);
+                }
+            }
+        }
+        (entries, languages)
+    }
+
+    /// A text that lacks a translation would show up in the wrong language, in a question of
+    /// the system that nobody of the developers sees again.
+    fn check_translations(&self) -> Result<(), String> {
+        let (usual, translated) = self.ios_info();
+        for (language, texts) in &translated {
+            if !self.app.languages.contains(language) {
+                return Err(format!(
+                    "uxide.toml: [ios.info.{language}] is for a language that `app.languages` does not name"
+                ));
+            }
+            if let Some((key, _)) = texts.iter().find(|(_, text)| !text.is_str()) {
+                return Err(format!("uxide.toml: `{key}` under [ios.info.{language}] must be a text"));
+            }
+        }
+        let keys: BTreeSet<&String> = translated.values().flat_map(|texts| texts.keys()).collect();
+        for key in keys {
+            // Without one of its own the app is called as in `[app]`.
+            if !usual.contains_key(key) && key != "CFBundleDisplayName" {
+                return Err(format!(
+                    "uxide.toml: `{key}` has a translation and no text under [ios.info], which all other languages get"
+                ));
+            }
+            let lacks = |language: &&String| translated.get(*language).is_none_or(|texts| !texts.contains_key(key));
+            if let Some(language) = self.app.languages.iter().skip(1).find(lacks) {
+                return Err(format!(
+                    "uxide.toml: `{key}` has no text in `{language}`: write it under [ios.info.{language}]"
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn check(&self) -> Result<(), String> {
+        self.check_translations()?;
+        if self.ios.devices.is_empty() {
+            return Err("uxide.toml: `ios.devices` is empty; name `iphone`, `ipad` or both".to_string());
+        }
+        if let Some(name) = OWN_BUILD_SETTINGS.iter().find(|name| self.ios.build_settings.contains_key(**name)) {
+            return Err(format!(
+                "uxide.toml: `{name}` under [ios.build_settings] belongs to Uxide, which would not work with another value"
+            ));
+        }
         // Apple allows a `-` too, as in the ids of some older apps.
         if let Some(id) = &self.ios.id
             && !(id.contains('.') && id.chars().all(|c| c.is_ascii_alphanumeric() || ".-".contains(c)))
@@ -1322,6 +1420,38 @@ id = "com.example.shop.beta"
                 "{section}"
             );
         }
+    }
+
+    #[test]
+    fn a_permission_text_has_a_translation_in_every_language_or_in_none() {
+        let read = |languages: &str, texts: &str| {
+            let source = SOURCE.replace("icon = \"icon.png\"", &format!("languages = {languages}"));
+            Config::read(&format!("{source}\n[ios.info]\nNSCameraUsageDescription = \"Scan\"\n{texts}"), None)
+        };
+        let polish = "[ios.info.pl]\nNSCameraUsageDescription = \"Skanuj\"";
+        let (usual, translated) = read("[\"en\", \"pl\"]", polish).unwrap().ios_info();
+        assert_eq!(usual.keys().collect::<Vec<_>>(), ["NSCameraUsageDescription"]);
+        assert_eq!(translated["pl"]["NSCameraUsageDescription"].as_str(), Some("Skanuj"));
+        // Without any translation nothing is asked for.
+        assert!(read("[\"en\", \"pl\"]", "").is_ok());
+        // Tables that iOS knows are no languages.
+        let scenes = read("[\"en\"]", "[ios.info.UIApplicationSceneManifest]\na = 1").unwrap().ios_info();
+        assert!(scenes.0.contains_key("UIApplicationSceneManifest") && scenes.1.is_empty());
+
+        let error = |languages, texts| read(languages, texts).unwrap_err();
+        assert!(error("[\"en\"]", polish).contains("`app.languages` does not name"));
+        assert!(error("[\"en\", \"pl\", \"de\"]", polish).contains("no text in `de`"));
+        let other = "[ios.info.pl]\nNSCameraUsageDescription = \"a\"\nNSFaceIDUsageDescription = \"b\"";
+        assert!(error("[\"en\", \"pl\"]", other).contains("no text under [ios.info]"));
+        assert!(error("[\"en\", \"pl\"]", "[ios.info.pl]\nNSCameraUsageDescription = 1").contains("must be a text"));
+    }
+
+    #[test]
+    fn a_setting_that_uxide_finds_the_app_by_is_refused() {
+        let with = |setting: &str| Config::read(&format!("{SOURCE}\n[ios.build_settings]\n{setting}"), None);
+        assert!(with("TARGETED_DEVICE_FAMILY = \"1\"").is_ok());
+        assert!(with("PRODUCT_NAME = \"Shop\"").unwrap_err().contains("belongs to Uxide"));
+        assert!(Config::read(&format!("{SOURCE}\n[ios]\ndevices = []"), None).unwrap_err().contains("is empty"));
     }
 
     #[test]

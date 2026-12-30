@@ -44,7 +44,7 @@ use crate::platform::{
 use crate::reactive::{Scope, effect, hot, untrack};
 use crate::theme::theme;
 use crate::view::Color;
-use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
+use crate::window::{AppState, set_app_state, set_reduced_motion, set_text_scale, set_window_size};
 
 mod boxes;
 mod elements;
@@ -311,6 +311,7 @@ fn open(application: &gtk4::Application) {
     set_window_size(size.0.into(), size.1.into());
     follow_window(&window, &inside);
     follow_text_size();
+    follow_motion();
     if language::is_known() {
         // The app may have other languages than the system.
         gtk4::Widget::set_default_direction(if right_to_left() {
@@ -416,6 +417,14 @@ fn follow_text_size() {
     };
     tell(&settings);
     settings.connect_gtk_xft_dpi_notify(move |settings| tell(settings));
+}
+
+/// Follows whether people want things to move.
+fn follow_motion() {
+    let Some(settings) = gtk4::Settings::default() else { return };
+    let tell = |settings: &gtk4::Settings| guard(|| set_reduced_motion(!settings.is_gtk_enable_animations()));
+    tell(&settings);
+    settings.connect_gtk_enable_animations_notify(tell);
 }
 
 /// Runs `work` as soon as GTK is done with what it does now.

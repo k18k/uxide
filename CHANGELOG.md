@@ -7,8 +7,18 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 To change in your app:
 
 - `uxide build windows` makes an installer only when you ask for it: write `uxide build windows --msi` where you need the `.msi` file. The command fails if it cannot make one.
+- A setting under `[ios.build_settings]` that Uxide writes too now wins over that of Uxide; before, it had no effect. Take out what you do not mean. `PRODUCT_NAME`, `PRODUCT_MODULE_NAME`, `EXECUTABLE_NAME`, `INFOPLIST_FILE` and `SWIFT_VERSION` are refused, because the build needs them as they are. (#183)
+
+New:
+
+- `Biometrics::unlock_with_code(reason)` takes the code of the phone too, and `Biometrics::has_code()` says whether there is one: a lock that nobody is shut out of for good. (#180)
+- `reduced_motion()` tells an app whether people want less motion, for movements of its own. In a test `app.set_reduced_motion(true)`. (#181)
+- Permission texts for iOS in several languages: `[ios.info.pl]` beside `[ios.info]`. A missing one stops the build. (#182)
+- `devices = ["iphone"]` under `[ios]` for an app that is not made for the iPad. (#183)
 
 Fixed:
+
+- `uxide build ios --archive` works for a team without a registered iPhone. (#184)
 
 - An installer for Windows that could not be made left a folder `….parts` behind.
 

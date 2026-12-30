@@ -22,6 +22,15 @@ pub(super) fn unlock(reason: String, _other_way: String, reply: Reply<bool>) {
     });
 }
 
+/// Windows Hello always has a PIN beside the face and the finger.
+pub(super) fn has_code(reply: Reply<bool>) {
+    available(reply);
+}
+
+pub(super) fn unlock_with_code(reason: String, reply: Reply<bool>) {
+    unlock(reason, String::new(), reply);
+}
+
 async fn ask(reason: &str) -> windows_core::Result<UserConsentVerificationResult> {
     let asker = factory::<UserConsentVerifier, IUserConsentVerifierInterop>()?;
     let window = crate::windows::window_handle().unwrap_or(std::ptr::null_mut());

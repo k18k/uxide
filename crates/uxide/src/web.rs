@@ -54,7 +54,9 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Pinch,
     Prop, Refresh, ReturnKey, Scrolling, Separators, TextInput, moved_index,
 };
-use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, wide};
+use crate::window::{
+    AppState, set_app_state, set_keyboard_visible, set_reduced_motion, set_text_scale, set_window_size, wide,
+};
 
 // For custom native elements and the code `#[uxide::main]` generates.
 pub use wasm_bindgen;
@@ -1279,10 +1281,12 @@ fn motion_name(motion: Appear) -> &'static str {
     }
 }
 
+fn less_motion() -> Option<web_sys::MediaQueryList> {
+    web_sys::window()?.match_media("(prefers-reduced-motion: reduce)").ok()?
+}
+
 fn wants_less_motion() -> bool {
-    let query =
-        web_sys::window().and_then(|window| window.match_media("(prefers-reduced-motion: reduce)").ok().flatten());
-    query.is_some_and(|query| query.matches())
+    less_motion().is_some_and(|query| query.matches())
 }
 
 /// The container an `if` or `for` is in, whose layout its children take part in.
@@ -1866,6 +1870,7 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
     }
     APP.set(Some(app.clone()));
     measure(&app);
+    set_reduced_motion(wants_less_motion());
 
     let (shown, scope) = Scope::run(|| {
         effect(move || themed.set_text_content(Some(&theme_css())));
@@ -1887,6 +1892,9 @@ pub fn mount(build_root: impl FnOnce() -> Node) {
                     set_keyboard_visible(covered > KEYBOARD);
                 });
             }
+        }
+        if let Some(query) = less_motion() {
+            listen(&query, "change", |_| set_reduced_motion(wants_less_motion()));
         }
         let (page, shown) = (document.clone(), document.clone());
         listen(&page, "visibilitychange", move |_| {

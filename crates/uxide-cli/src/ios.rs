@@ -1,6 +1,6 @@
 //! iOS: generate the Xcode project, build, run in the simulator, hot reload.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -9,11 +9,12 @@ use std::time::Instant;
 
 use crate::icons;
 use crate::privacy::Reason;
-use crate::project::{Orientation, Platform, Project, with_packages};
+use crate::project::{Device, Orientation, Platform, Project, with_packages};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
-    VERBOSE, ensure_target, output, relative, remove, snapshot, succeeds, wait_for_change, write_if_changed, xml,
+    VERBOSE, ensure_target, output, relative, remove, remove_folder, snapshot, succeeds, wait_for_change,
+    write_if_changed, xml,
 };
 use crate::xcode;
 
@@ -148,6 +149,31 @@ fn mac_settings(project: &Project) -> Vec<(&'static str, String)> {
     settings
 }
 
+/// Settings that Uxide needs too, so those of the app come after its own and not in their place.
+const ADDED: [&str; 2] = ["HEADER_SEARCH_PATHS", "OTHER_LDFLAGS"];
+
+/// A text as it stands between quotes in `project.pbxproj` and in a file with texts.
+fn in_quotes(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")
+}
+
+/// The texts of `Info.plist` in other languages: iOS looks for them in a folder for each.
+fn write_translations(app: &Path, translated: &BTreeMap<String, toml::Table>) -> Result<(), String> {
+    for entry in std::fs::read_dir(app).into_iter().flatten().flatten() {
+        let name = entry.file_name().display().to_string();
+        if name.strip_suffix(".lproj").is_some_and(|language| !translated.contains_key(language)) {
+            remove_folder(&entry.path())?;
+        }
+    }
+    for (language, texts) in translated {
+        let lines = texts.iter().filter_map(|(key, text)| Some((key, text.as_str()?)));
+        let lines: String =
+            lines.map(|(key, text)| format!("\"{}\" = \"{}\";\n", in_quotes(key), in_quotes(text))).collect();
+        write_if_changed(&app.join(format!("{language}.lproj/InfoPlist.strings")), lines.as_bytes())?;
+    }
+    Ok(())
+}
+
 /// Writes the Xcode project for this app and returns its folder.
 pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let (platform, is_mac) = (platform(project), project.is_mac);
@@ -160,7 +186,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
 
     let mut settings = String::new();
     let mut setting = |key: &str, value: &str| {
-        settings.push_str(&format!("\t\t\t\t\"{key}\" = \"{}\";\n", value.replace('\\', "\\\\").replace('"', "\\\"")));
+        settings.push_str(&format!("\t\t\t\t\"{key}\" = \"{}\";\n", in_quotes(value)));
     };
     if let Some(team) = &config.ios.team {
         setting("DEVELOPMENT_TEAM", team);
@@ -200,11 +226,16 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n"
         );
         write_if_changed(&folder.join("App.entitlements"), file.as_bytes())?;
+    } else {
+        remove(&folder.join("App.entitlements"))?;
     }
-    for (key, value) in &config.ios.build_settings {
+    // These stand behind those of the template, and in this format the last one wins.
+    for (key, value) in config.ios.build_settings.iter().filter(|(key, _)| !ADDED.contains(&key.as_str())) {
         setting(key, value);
     }
-    let mut entries = config.ios.info.clone();
+    let added = |key: &str| config.ios.build_settings.get(key).map(|value| format!(" {}", in_quotes(value)));
+    let (mut entries, translated) = config.ios_info();
+    write_translations(&folder.join("App"), &translated)?;
     // A server on the developer's computer rarely has HTTPS. This allows plain
     // HTTP for local addresses only.
     entries.entry("NSAppTransportSecurity".to_string()).or_insert_with(|| {
@@ -273,7 +304,11 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     // 6 is the Mac: controls look and measure like those of other programs there. With the number
     // of the iPad everything would be drawn smaller than it is, and blurred by that.
     values.insert("product", product(project));
-    values.insert("device_family", if is_mac { "6" } else { "1,2" }.to_string());
+    let devices = &config.ios.devices;
+    let devices =
+        [(Device::Iphone, "1"), (Device::Ipad, "2")].into_iter().filter(|(device, _)| devices.contains(device));
+    let devices: Vec<_> = devices.map(|(_, number)| number).collect();
+    values.insert("device_family", if is_mac { "6".to_string() } else { devices.join(",") });
     values.insert("scenes_generated", if is_mac { "NO" } else { "YES" }.to_string());
     values.insert("name", config.app.name.replace('"', "\\\""));
     values.insert("id", config.ios_id().to_string());
@@ -288,6 +323,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let orientations: Vec<_> = orientations.iter().map(|name| format!("UIInterfaceOrientation{name}")).collect();
     values.insert("ios_orientations", orientations.join(" "));
     values.insert("ios_build_settings", settings);
+    values.insert("ios_more_headers", added("HEADER_SEARCH_PATHS").unwrap_or_default());
+    values.insert("ios_more_flags", added("OTHER_LDFLAGS").unwrap_or_default());
+    values.insert("regions", languages.iter().map(|language| format!("\t\t\t\t\"{language}\",\n")).collect());
     values.insert("ios_info", info);
     values.insert("lib", project.lib.clone());
     values.insert("package", project.package.clone());
@@ -391,6 +429,24 @@ pub fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) 
     Ok(compiled)
 }
 
+/// How a run of Xcode has ended.
+enum Outcome {
+    Worked,
+    Failed,
+    /// It wanted to sign for developers, and the team has registered no device. With what Xcode
+    /// has said about it, which is not on the screen yet.
+    NoDevice(Vec<String>),
+}
+
+impl Outcome {
+    fn worked(self) -> bool {
+        if let Outcome::NoDevice(said) = &self {
+            said.iter().for_each(|line| println!("{line}"));
+        }
+        matches!(self, Outcome::Worked)
+    }
+}
+
 /// Builds the app with Xcode. Returns whether it worked.
 pub fn xcodebuild(
     project: &Project,
@@ -400,6 +456,17 @@ pub fn xcodebuild(
     action: &str,
     extra: &[&str],
 ) -> bool {
+    try_xcodebuild(project, folder, configuration, destination, action, extra).worked()
+}
+
+fn try_xcodebuild(
+    project: &Project,
+    folder: &Path,
+    configuration: &str,
+    destination: &str,
+    action: &str,
+    extra: &[&str],
+) -> Outcome {
     let mut build = Command::new("xcodebuild");
     build
         .current_dir(folder)
@@ -411,8 +478,8 @@ pub fn xcodebuild(
         .arg("UXIDE_RUST_IS_BUILT=YES")
         .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
         .arg(action);
-    let built = without_noise(&mut build);
-    if built
+    let built = run_xcode(&mut build);
+    if matches!(built, Outcome::Worked)
         && !project.config.ios.packages.is_empty()
         && let Ok(lock) = std::fs::read(folder.join(XCODE_LOCK))
         && let Err(error) = write_if_changed(&project.dir.join(PACKAGE_LOCK), &lock)
@@ -424,23 +491,86 @@ pub fn xcodebuild(
 
 /// Runs Xcode without the complaints that it has about every project of this kind.
 pub fn without_noise(command: &mut Command) -> bool {
-    let Ok(mut xcode) = command.stderr(Stdio::piped()).spawn() else {
+    run_xcode(command).worked()
+}
+
+fn is_noise(line: &str) -> bool {
+    let noise = [
+        "IDERunDestination: Supported platforms",
+        "IDESchemeActionsInvocationRecord",
+        "/SDKExplicitPrecompiledModules/",
+        "Run script build phase 'Build Rust'",
+    ];
+    noise.iter().any(|noise| line.contains(noise))
+}
+
+fn run_xcode(command: &mut Command) -> Outcome {
+    let Ok(mut xcode) = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() else {
         println!("could not run xcodebuild");
-        return false;
+        return Outcome::Failed;
     };
+    let said = xcode.stdout.take().map(BufReader::new);
+    let said = std::thread::spawn(move || {
+        let (mut has_no_device, mut about_signing) = (false, Vec::new());
+        for line in said.into_iter().flat_map(|said| said.split(b'\n').map_while(Result::ok)) {
+            let line = String::from_utf8_lossy(&line).into_owned();
+            let is_no_device = line.contains("has no devices from which to generate a provisioning profile");
+            has_no_device |= is_no_device;
+            // The second follows from the first, and comes after it.
+            if is_no_device || line.contains("error: No profiles for") {
+                about_signing.push(line);
+            } else if !is_noise(&line) {
+                println!("{line}");
+            }
+        }
+        (has_no_device, about_signing)
+    });
     let messages = xcode.stderr.take().map(BufReader::new);
     for line in messages.into_iter().flat_map(|messages| messages.lines().map_while(Result::ok)) {
-        let noise = [
-            "IDERunDestination: Supported platforms",
-            "IDESchemeActionsInvocationRecord",
-            "/SDKExplicitPrecompiledModules/",
-            "Run script build phase 'Build Rust'",
-        ];
-        if !noise.iter().any(|noise| line.contains(noise)) {
+        if !is_noise(&line) {
             eprintln!("{line}");
         }
     }
-    xcode.wait().is_ok_and(|status| status.success())
+    let worked = xcode.wait().is_ok_and(|status| status.success());
+    let (has_no_device, about_signing) = said.join().unwrap_or_default();
+    if has_no_device && !worked {
+        return Outcome::NoDevice(about_signing);
+    }
+    about_signing.iter().for_each(|line| println!("{line}"));
+    if worked { Outcome::Worked } else { Outcome::Failed }
+}
+
+/// Gives the app in an archive without a signature one that says what it may use of the system.
+/// Xcode takes that over into the file for the App Store, and would not know it otherwise.
+fn keep_entitlements(project: &Project, folder: &Path, app: &Path) -> Result<(), String> {
+    let Ok(wanted) = std::fs::read_to_string(folder.join("App.entitlements")) else {
+        return Ok(());
+    };
+    let team = format!("{}.", project.config.ios.team.as_deref().unwrap_or_default());
+    let id = project.config.ios_id();
+    let known = [
+        ("$(AppIdentifierPrefix)", team.as_str()),
+        ("$(TeamIdentifierPrefix)", &team),
+        ("$(PRODUCT_BUNDLE_IDENTIFIER)", id),
+        ("$(CFBundleIdentifier)", id),
+    ];
+    let wanted = known.iter().fold(wanted, |text, (name, value)| text.replace(name, value));
+    if wanted.contains("$(") {
+        return Err(
+            "a value under [ios.entitlements] has a variable that only Xcode knows: connect an iPhone to this \
+                    Mac once, so that Xcode can sign the archive itself"
+                .to_string(),
+        );
+    }
+    let file = builds(project).join("archive.entitlements");
+    write_if_changed(&file, wanted.as_bytes())?;
+    // What is inside comes first: the signature of the app covers it.
+    for part in std::fs::read_dir(app.join("Frameworks")).into_iter().flatten().flatten() {
+        output(Command::new("codesign").args(["--force", "--sign", "-"]).arg(part.path()))?;
+    }
+    let mut sign = Command::new("codesign");
+    sign.args(["--force", "--sign", "-", "--generate-entitlement-der", "--entitlements"]).arg(&file).arg(app);
+    output(&mut sign).map(drop)
 }
 
 pub fn build_for_simulator(project: &Project, simulator: &Simulator) -> Result<bool, String> {
@@ -732,7 +862,17 @@ pub fn optimized(project: &Project, as_archive: bool) -> Result<PathBuf, String>
     }
     let action = if as_archive { "archive" } else { "build" };
     let destination = if is_mac { MAC } else { "generic/platform=iOS" };
-    if !xcodebuild(project, &folder, "Release", destination, action, &extra) {
+    let outcome = try_xcodebuild(project, &folder, "Release", destination, action, &extra);
+    if let (Outcome::NoDevice(_), true) = (&outcome, as_archive && !is_mac) {
+        println!("The team has registered no iPhone, so the archive has no signature for developers.");
+        println!("The file for the App Store does not need it and gets its own.");
+        extra.push("CODE_SIGNING_ALLOWED=NO");
+        if !xcodebuild(project, &folder, "Release", destination, action, &extra) {
+            return Err("the build failed".to_string());
+        }
+        let app = Path::new(&archive).join("Products/Applications").join(bundle(project));
+        keep_entitlements(project, &folder, &app)?;
+    } else if !outcome.worked() {
         return Err("the build failed".to_string());
     }
     if !is_mac {

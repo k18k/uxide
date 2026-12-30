@@ -21,6 +21,8 @@ uxide submit ios             # uploads it to TestFlight
 
 Since 0.1.2: `--archive`, `--bundle` and `uxide submit`.
 
+No iPhone has to be registered for the team: since the next version the archive then goes without a signature for developers, and only the file for the App Store gets one.
+
 Set `team` under `[ios]` to the id of your team in the [Apple Developer Program](https://developer.apple.com/programs/), and create the app in App Store Connect once. Xcode signs with the account that is signed in there. Without one, as in a [CI](ci.md), it uses a key of the App Store Connect API:
 
 | Variable | |

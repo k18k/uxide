@@ -67,6 +67,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `Headless::mount_in("pl-PL", App)` | Mounts the app on a phone in another language |
 | `set_locale("pl-PL")`, `set_env("NAME", "value")` | What `locale`, `language` and `env` return |
 | `set_text_scale(2.0)` | [Larger texts](accessibility.md#large-text), as in the settings of the system |
+| `set_reduced_motion(true)` | [Less motion](motion.md#less-motion), as in the settings of the system |
 | `grant(…)`, `deny(Permission::Camera)` | What the user has [allowed](permissions.md) |
 | `use_database()`, `use_database_of(&other)` | Runs every [`Database`](database.md#in-tests) in a real SQLite; the second goes on with that of another app, as after a restart |
 | `fail_database("disk full")` | Lets the next call of a database fail |
@@ -82,6 +83,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 - Since 0.3: `receive_push`.
 - Since 0.4: `stream_lose`.
 - Since 0.6: `use_database`, `use_database_of`, `fail_database`, `database`.
+- Since the next version: `set_reduced_motion`.
 
 ## Looking
 

@@ -46,6 +46,7 @@ thread_local! {
     static SIZE: OnceCell<Signal<WindowSize>> = const { OnceCell::new() };
     static IS_WIDE: OnceCell<Signal<bool>> = const { OnceCell::new() };
     static TEXT_SCALE: OnceCell<Signal<f64>> = const { OnceCell::new() };
+    static LESS_MOTION: OnceCell<Signal<bool>> = const { OnceCell::new() };
     static ACTIVE: OnceCell<Signal<bool>> = const { OnceCell::new() };
     static STATE: OnceCell<Signal<AppState>> = const { OnceCell::new() };
     static KEYBOARD: OnceCell<Signal<bool>> = const { OnceCell::new() };
@@ -108,6 +109,53 @@ pub fn text_scale() -> f64 {
 pub fn set_text_scale(scale: f64) {
     if text_scale_signal().get_untracked() != scale {
         text_scale_signal().set(scale);
+    }
+}
+
+fn less_motion_signal() -> Signal<bool> {
+    LESS_MOTION.with(|cell| *cell.get_or_init(|| permanent_signal(false)))
+}
+
+/// Whether the user asked their system for less motion. `animate`, `appear` and the other
+/// movements of Uxide follow it by themselves; read it where the app moves something itself,
+/// with [`on_frame`](crate::on_frame) or [`next_frame`](crate::next_frame), and go to the end
+/// at once. Reactive.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// /// Moves a needle to its place, or shows it there.
+/// async fn turn(angle: Signal<f64>, goal: f64) {
+///     let start = next_frame().await;
+///     while angle.get() < goal && !reduced_motion() {
+///         angle.set(goal * ((next_frame().await - start) / 900.0).min(1.0));
+///     }
+///     angle.set(goal);
+/// }
+/// # let angle = signal(0.0);
+/// # let app = uxide::headless::Headless::mount(move || { spawn(turn(angle, 90.0)); "" });
+/// # app.advance(100);
+/// # assert!(angle.get() < 90.0);
+/// # app.set_reduced_motion(true);
+/// # app.advance(16);
+/// # assert_eq!(angle.get(), 90.0);
+/// ```
+pub fn reduced_motion() -> bool {
+    less_motion_signal().get()
+}
+
+/// Reports whether the user wants less motion. Called by a backend.
+pub fn set_reduced_motion(less: bool) {
+    if less_motion_signal().get_untracked() != less {
+        hear_reduced_motion(less);
+        crate::patches::inside::tell(|| crate::patches::inside::News::LessMotion(less));
+    }
+}
+
+/// Takes it over from the other half of an app with patches, without telling it again.
+pub(crate) fn hear_reduced_motion(less: bool) {
+    if less_motion_signal().get_untracked() != less {
+        less_motion_signal().set(less);
     }
 }
 

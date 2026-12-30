@@ -36,6 +36,8 @@ pub enum News {
     Languages(Vec<String>),
     /// The user has answered a question about a permission.
     Permissions,
+    /// Whether the user wants less motion.
+    LessMotion(bool),
     /// Whether a patch waits.
     #[cfg(feature = "patchable")]
     PatchReady(bool),
@@ -72,6 +74,7 @@ pub fn all_news() -> Vec<News> {
     all.extend((!languages.is_empty()).then_some(News::Languages(languages)));
     all.extend(crate::language::own_words().map(|words| News::Words(texts(words))));
     all.extend(release::known().map(News::Flags));
+    all.extend(crate::reactive::untrack(crate::reduced_motion).then_some(News::LessMotion(true)));
     #[cfg(feature = "patchable")]
     all.push(News::PatchReady(super::offer::is_ready()));
     all
@@ -97,6 +100,7 @@ impl News {
             }
             News::Languages(all) => crate::language::offer(all),
             News::Permissions => crate::permissions::look_again(),
+            News::LessMotion(less) => crate::window::hear_reduced_motion(less),
             #[cfg(feature = "patchable")]
             News::PatchReady(is_ready) => super::offer::hear(is_ready),
             #[cfg(all(feature = "patchable", not(target_family = "wasm")))]
@@ -117,6 +121,7 @@ impl News {
             News::Words(words) => ("words", json!(words)),
             News::Languages(all) => ("languages", json!(all)),
             News::Permissions => ("permissions", Value::Null),
+            News::LessMotion(less) => ("less_motion", json!(less)),
             #[cfg(feature = "patchable")]
             News::PatchReady(is_ready) => ("patch_ready", json!(is_ready)),
             #[cfg(feature = "patchable")]
@@ -141,6 +146,7 @@ impl News {
             "words" => News::Words(as_it_was(about)?),
             "languages" => News::Languages(as_it_was(about)?),
             "permissions" => News::Permissions,
+            "less_motion" => News::LessMotion(as_it_was(about)?),
             #[cfg(feature = "patchable")]
             "patch_ready" => News::PatchReady(as_it_was(about)?),
             #[cfg(feature = "patchable")]

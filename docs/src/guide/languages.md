@@ -88,6 +88,8 @@ Elsewhere it is a `String`. **The app does not compile** if a language lacks a t
 
 A text stands on one line, in quotes. `{count:.1}` works like in `format!`; for amounts and dates pass a text from `format`.
 
+The questions of iOS for the camera and the like have [their own texts](permissions.md#in-other-languages) in `uxide.toml`.
+
 ### Plural forms
 
 A text with forms needs `count`, a whole number. English has `one` and `other`, Polish `one`, `few` and `many`, Arabic all six: `zero`, `one`, `two`, `few`, `many`, `other`. The compiler says which ones a language needs.

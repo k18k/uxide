@@ -50,6 +50,25 @@ The system asks the user once. Later `ask` answers at once with what they said, 
 | `Notifications` | none |
 | `Tracking`, only for [advertising across apps](analytics.md#app-tracking-transparency) | `NSUserTrackingUsageDescription`. Since 0.2. |
 
+### In other languages
+
+iOS shows these texts before people say yes, so write them in every language of the app. Since the next version.
+
+```toml
+[app]
+languages = ["en", "pl"]
+
+[ios.info]
+NSCameraUsageDescription = "Scan receipts"
+
+[ios.info.pl]
+NSCameraUsageDescription = "Skanowanie paragonów"
+```
+
+`[ios.info]` has the text of the first language, which people with any other language see too. Once one text has a translation, it needs one in each of `languages`: otherwise the command stops and names what is missing. `CFBundleDisplayName` in such a table is the name under the icon in that language. Android writes its questions itself.
+
+### On each platform
+
 Android's manifest gets the entries for the permissions your code asks for, and no others. `uxide build ios` says which texts are missing.
 
 Android does not tell a "no" from a question that was never asked, so Uxide remembers that it has asked. Someone who allowed something only once is asked again the next time. Browsers have no page with the settings of an app: `open_app_settings` does nothing there.
@@ -79,6 +98,24 @@ assert!(open.get());
 ```
 
 The first text says why, the second is the button for another way in. `Biometrics::available()` answers whether there is a sensor that the user has set up. Browsers answer `false` to both. iOS wants `NSFaceIDUsageDescription`. Together with [`cover`](navigation.md) this makes a lock for the app.
+
+### With the code of the phone
+
+An app without a password of its own must not count on a finger alone: whoever removes their fingerprints, or whose sensor breaks, would never get in again. `unlock_with_code` asks for the owner of the phone: a face or a finger, or else the code that opens the phone. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+fn unlock(open: Signal<bool>) {
+    Biometrics::unlock_with_code("Unlock your notes").then(move |ok| open.set(ok));
+}
+# let open = signal(false);
+# let app = uxide::headless::Headless::mount(move || { unlock(open); "" });
+# app.reply_native("Biometrics.unlockWithCode", true);
+# assert!(open.get());
+```
+
+`Biometrics::has_code()` says whether the phone has a code at all. Offer the lock only then, and do not take `available()` for it: on iOS that is also `false` after a few wrong tries. Android before 10 shows the screen for the code without asking for a finger first. On a Mac it is the password of the user, on Windows the PIN of Windows Hello. Browsers and Linux answer `false` to both.
 
 ## Secrets behind a finger
 

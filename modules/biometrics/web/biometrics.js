@@ -3,4 +3,6 @@
 uxide.modules.UxideBiometrics = {
   available: () => false,
   unlock: () => false,
+  hasCode: () => false,
+  unlockWithCode: () => false,
 };

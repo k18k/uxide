@@ -78,6 +78,10 @@ Texts are as large as people set them in the system, and change at once when the
 
 In a browser the size is the browser's own text size. Tests change it with `app.set_text_scale(2.0)`.
 
+## Less motion
+
+Movements of Uxide stop for people who asked their system for less motion. For those that the app calculates itself, [`reduced_motion()`](motion.md#less-motion) says so. Since the next version.
+
 ## What is missing
 
 Nobody has checked the framework as a whole for accessibility yet. Safari on an iPhone has a text size of its own, which Uxide does not follow.
