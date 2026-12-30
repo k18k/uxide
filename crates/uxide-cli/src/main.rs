@@ -125,13 +125,14 @@ Usage: uxide <command>
 
   build ios | android | web | gtk | windows | mac
         Make an optimized build to ship. For Windows a folder with the app, and
-        an archive of it. For Linux packages for Debian and
+        an archive of it; an installer only with --msi. For Linux packages for Debian and
         Ubuntu, Fedora and openSUSE, and Arch, an archive for others, and a
         manifest for Flatpak; for the Mac an image to open.
         --archive   iOS and Mac: signed for the App Store
         --bundle    Android: signed for Google Play
         --test-key  Android: signed with the debug key of this computer, to try
                     it on a phone
+        --msi       Windows: an installer too
         --arch <names>  gtk: x86_64, aarch64, armv7 or all, with commas between
                         them; this computer's without it
 
@@ -241,7 +242,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut with_server = true;
     let mut as_preview = false;
     let mut port = None;
-    let (mut architectures, mut test_key) = (None, false);
+    let (mut architectures, mut test_key, mut msi) = (None, false, false);
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
         match argument.as_str() {
@@ -254,6 +255,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--inspect" => inspect = true,
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
             "--test-key" => test_key = true,
+            "--msi" => msi = true,
             "--arch" => {
                 let names = rest.next().ok_or("`--arch` needs architectures: x86_64, aarch64, armv7 or all")?;
                 architectures = Some(gtk::Processor::read(names)?);
@@ -381,7 +383,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
             (_, true) => program::Way::Watch,
             _ => program::Way::Once,
         }),
-        ["build", "windows"] => windows::build(),
+        ["build", "windows"] => windows::build(msi),
         ["run", "mac"] if hot => mac::run_hot(),
         ["run", "mac"] => mac::run(watch),
         ["build", "mac"] => mac::ship(for_store == Some("--archive")),

@@ -52,8 +52,8 @@ makes an optimized program in `target/uxide/<app>/windows-release`:
 | | |
 |---|---|
 | `<name>\` | A folder with `<name>.exe`, and your `assets` and fonts beside it. It starts from wherever it is |
-| `<name>-<version>-x86_64.msi` | [The installer](#the-installer). Since 0.8.1 |
-| `<name>-<version>-x86_64.zip` | The folder as one file, for people who do not want to install |
+| `<name>-<version>-x86_64.zip` | The folder as one file |
+| `<name>-<version>-x86_64.msi` | [The installer](#the-installer), only with `--msi` |
 
 The tour of Uxide is 2 MB that way. The program has your icon, and the name and version from `uxide.toml`. [`developer`](../reference/config.md#windows) says who made it. It is for the processor of the computer that builds it.
 
@@ -65,11 +65,17 @@ A `scheme` in `[app]` makes links like `myapp://order/7` open the app, once it h
 
 ### The installer
 
-Whoever opens the `.msi` file gets the app into the Start menu and the list of installed apps in the settings of Windows, and it starts at once. Since 0.8.1.
+```bash
+uxide build windows --msi
+```
+
+makes an installer too. In 0.8.1 every build made one; the option is there since the next version.
+
+Whoever opens the `.msi` file gets the app into the Start menu and the list of installed apps in the settings of Windows, and it starts at once.
 
 - It installs for one user, in `%LOCALAPPDATA%\Programs\<name>`, and asks for no administrator.
 - A newer version takes the place of the older one. Windows knows both by the `id` in `uxide.toml`: with another `id` it is another app.
-- An older version refuses to replace a newer one, so raise `version` for every release. Windows compares three numbers, up to `255.255.65535`; with a larger one, such as `2026.1.0`, `uxide` says so and makes no installer.
+- An older version refuses to replace a newer one, so raise `version` for every release. Windows compares three numbers, up to `255.255.65535`; with a larger one, such as `2026.1.0`, the command fails and makes only the folder and the `.zip`.
 - What the app has saved is in another folder and stays, also when the app is removed.
 - `msiexec /i <file> /qn` installs it without a window, and does not start it.
 

@@ -30,7 +30,8 @@ function Build-App($version, $file) {
     $text = $text -replace '(?m)^(#\s*)?(scheme|platforms) = .*$', ''
     $text = $text -replace '(?m)^\[app\]\s*$', "[app]`nscheme = `"installertest`"`nplatforms = [`"windows`"]"
     [IO.File]::WriteAllText("$PWD\uxide.toml", $text)
-    & $uxide build windows
+    & $uxide build windows --msi
+    if ($LASTEXITCODE -ne 0) { throw "the build failed" }
     Copy-Item (Get-ChildItem target\uxide\my-app\windows-release\*.msi) "$work\$file"
 }
 function Invoke-Installer($action, $file, $look = "/qn", $expected = 0) {
@@ -52,6 +53,8 @@ Add-Content src\lib.rs "`n#[unsafe(no_mangle)]`npub extern `"C`" fn built_again(
 Build-App "1.0.0" "again.msi"
 Build-App "1.1.0" "newer.msi"
 $last = Get-Hash (Get-ChildItem target\uxide\my-app\windows-release\*\*.exe)
+& $uxide build windows
+Assert "only --msi makes an installer" ((Test-Path target\uxide\my-app\windows-release\*.zip) -and -not (Test-Path target\uxide\my-app\windows-release\*.msi))
 
 New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content "$data\entries.txt" "of the user"
