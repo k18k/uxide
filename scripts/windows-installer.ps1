@@ -38,8 +38,12 @@ function Invoke-Installer($action, $file, $look = "/qn", $expected = 0) {
     $run = Start-Process msiexec -ArgumentList $action, "`"$work\$file`"", $look, "/l*v", "`"$log`"" -Wait -PassThru
     if ($run.ExitCode -ne $expected) { Get-Content $log -Tail 80; throw "msiexec $action $file ended with $($run.ExitCode)" }
 }
+# The list in the settings of Windows is made of these places. An administrator, as on the computers
+# of GitHub, gets the entry in another one than other people.
 function Get-Listed {
-    @(Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object DisplayName -eq $name)
+    $places = "HKCU:\Software", "HKLM:\Software", "HKLM:\Software\WOW6432Node"
+    $entries = Get-ChildItem ($places | ForEach-Object { "$_\Microsoft\Windows\CurrentVersion\Uninstall" }) -ErrorAction Ignore
+    @($entries | Get-ItemProperty | Where-Object { $_.PSObject.Properties["DisplayName"] -and $_.DisplayName -eq $name })
 }
 function Assert($what, $is) { if (-not $is) { throw "not so: $what" }; "ok: $what" }
 function Get-Hash($file) { (Get-FileHash $file).Hash }
@@ -54,6 +58,8 @@ New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content "$data\entries.txt" "of the user"
 
 Invoke-Installer /i first.msi /qb
+"In the list: " + (Get-Listed | ForEach-Object { "$($_.PSPath) $($_.DisplayVersion)" })
+Get-Content "$work\msi.log" | Select-String "ALLUSERS|Privileged|MSIINSTALLPERUSER|UserSID|per-user|per-machine|RegisterProduct|Uninstall" | Select-Object -First 40
 Assert "the program is there" (Test-Path "$folder\$name.exe")
 Assert "it is in the Start menu" (Test-Path $link)
 Assert "Windows lists it once, with its version" ((Get-Listed).Count -eq 1 -and (Get-Listed)[0].DisplayVersion -eq "1.0.0")
