@@ -11,8 +11,9 @@ Uxide is a Rust framework for iOS, Android, web and desktop apps with native vie
 | Path | What it is |
 |---|---|
 | `crates/uxide/src/view.rs` | The elements and their properties |
-| `crates/uxide/src/{ios,android,web,gtk,headless}.rs` | One backend per platform; `headless` is for tests. macOS uses `ios.rs`, with what only a computer has in `ios/mac.rs` |
+| `crates/uxide/src/{ios,android,web,gtk,windows,headless}.rs` | One backend per platform; `headless` is for tests. macOS uses `ios.rs`, with what only a computer has in `ios/mac.rs` |
 | `crates/uxide/src/gtk.rs` | Desktop apps with GTK 4, only with `--cfg uxide_desktop`; `gtk/` has its parts. A server for Linux is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds) |
+| `crates/uxide/src/windows.rs` | Desktop apps with WinUI 3, at their beginning, with the same switch; `windows/` has its parts. `bindings.rs` in it is generated: add to `scripts/windows-bindings/filter.txt` and run that program |
 | `crates/uxide/src/layout.rs` | Where children of a container go, used on iOS. `BoxView.kt` and the styles in `web.rs` follow the same rules |
 | `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |
 | `crates/uxide/src/{reactive,context,query,tasks,theme}.rs` | Signals and effects, context, server data, async code, theme |
@@ -38,6 +39,7 @@ cargo test -p uxide        # the framework, no device needed
 scripts/check.sh           # what CI checks: format, Clippy for every platform, tests, docs
 scripts/mac.sh             # on a Mac: an app that checks itself in an invisible window (check.sh runs it too)
 scripts/desktop.sh         # a part of it: the backend for Linux, in a real window; needs GTK 4 and libsoup
+scripts/windows.sh         # the backend for Windows, in a real window; needs Windows 11, check.sh does not run it
 ```
 
 Run `scripts/check.sh` before you call a change finished. A plain `cargo test` does not compile the iOS, Android, web and Linux backends.

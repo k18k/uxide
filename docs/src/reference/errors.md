@@ -81,7 +81,7 @@ For the components of the page [Patches](../guide/patches.md).
 - `` an argument must be a plain name, like `reason: String` ``: An argument is a pattern.
 
 - ``` `--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds).
-- `` `--cfg uxide_desktop` is for Linux only: `uxide run mac` builds an app for macOS without it, and Windows comes later, see https://github.com/k18k/uxide/issues/138 ``: The switch is set in a build for Windows or macOS.
+- `` `--cfg uxide_desktop` is for Linux and Windows only: `uxide run mac` builds an app for macOS without it, see https://github.com/k18k/uxide/issues/138 ``: The switch is set in a build for macOS or another system.
 
 ## The compiler: addresses
 
@@ -476,6 +476,10 @@ A text like these stands on the screen where the element should be.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which.
 - ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-missing-on-linux).
 - `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-missing-on-linux).
+- `` `…` is not there yet in apps for Windows, see https://github.com/k18k/uxide/issues/139 ``: The backend for Windows [is at its beginning](../guide/desktop.md#windows). It stands in the place of an element, in the dialog or in the terminal.
+- `This app needs the Windows App Runtime, which is not on this computer. Install version … from https://aka.ms/windowsappsdk and start the app again. (…)`: Windows says the reason in the brackets.
+- `WinUI does not start: …`: The Windows App Runtime is there, and something in it fails.
+- `Windows refused something: …`: A mistake in Uxide: [tell us](https://github.com/k18k/uxide/issues).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.
 
 ## The running app: native code

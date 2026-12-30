@@ -67,6 +67,11 @@ name = "gtk_app"
 path = "crates/uxide/tests/gtk_app.rs"
 harness = false
 
+[[test]]
+name = "windows"
+path = "crates/uxide/tests/windows.rs"
+harness = false
+
 [dependencies]
 uxide-macros = { path = "crates/uxide-macros", version = "=0.7.1" }
 serde = "1"
@@ -100,6 +105,14 @@ jni = "0.22"
 gtk4 = { version = "0.10", features = ["v4_6"] }
 # The HTTP client of GNOME: a library of the system, so that an app needs no code for TLS.
 soup3 = "0.8"
+
+[target.'cfg(all(uxide_desktop, target_os = "windows"))'.dependencies]
+# Small crates of Microsoft under `windows/bindings.rs`, which scripts/windows-bindings makes.
+windows-collections = "0.101"
+windows-core = "0.101"
+windows-future = "0.101"
+windows-reference = "0.101"
+windows-time = "0.101"
 
 [target.'cfg(all(target_arch = "wasm32", not(target_os = "wasi")))'.dependencies]
 js-sys = "0.3"

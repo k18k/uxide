@@ -51,11 +51,17 @@ compile_error!(
 );
 #[cfg(all(
     uxide_desktop,
-    not(any(target_os = "linux", target_os = "ios", target_os = "android", target_family = "wasm"))
+    not(any(
+        target_os = "linux",
+        target_os = "windows",
+        target_os = "ios",
+        target_os = "android",
+        target_family = "wasm"
+    ))
 ))]
 compile_error!(
-    "`--cfg uxide_desktop` is for Linux only: `uxide run mac` builds an app for macOS without it, and Windows \
-     comes later, see https://github.com/k18k/uxide/issues/138"
+    "`--cfg uxide_desktop` is for Linux and Windows only: `uxide run mac` builds an app for macOS without \
+     it, see https://github.com/k18k/uxide/issues/138"
 );
 
 #[cfg(target_os = "android")]
@@ -81,7 +87,7 @@ mod language;
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, target_os = "linux")
+    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
 ))]
 mod late;
 #[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
@@ -117,10 +123,12 @@ mod visits;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
+#[cfg(all(uxide_desktop, target_os = "windows"))]
+pub mod windows;
 
 /// What `#[uxide::main]` adds for a desktop app: the function that the generated program calls.
 /// Here and not in the macro, because the crate of the app does not know the name of the switch.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(all(uxide_desktop, any(target_os = "linux", target_os = "windows")))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
@@ -133,7 +141,7 @@ macro_rules! __desktop_main {
     };
 }
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(not(all(uxide_desktop, any(target_os = "linux", target_os = "windows"))))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __desktop_main {
@@ -144,6 +152,9 @@ macro_rules! __desktop_main {
 #[cfg(all(uxide_desktop, target_os = "linux"))]
 #[doc(hidden)]
 pub use gtk as desktop;
+#[cfg(all(uxide_desktop, target_os = "windows"))]
+#[doc(hidden)]
+pub use windows as desktop;
 
 // Modules with native code, in a folder each. An app contains the native half
 // of those that it calls.

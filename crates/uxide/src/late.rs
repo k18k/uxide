@@ -15,6 +15,8 @@ use crate::gtk as backend;
 use crate::ios as backend;
 #[cfg(target_arch = "wasm32")]
 use crate::web as backend;
+#[cfg(all(uxide_desktop, target_os = "windows"))]
+use crate::windows as backend;
 
 use backend::{Built, BuiltRoot};
 

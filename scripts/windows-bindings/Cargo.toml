@@ -1,0 +1,13 @@
+# Makes crates/uxide/src/windows/bindings.rs. Only for whoever changes the backend for Windows:
+# apps are built with the file that is in the repository.
+[package]
+name = "windows-bindings"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# The version of `windows-core` that uxide depends on.
+windows-bindgen = "=0.101.0"
+
+[workspace]

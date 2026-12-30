@@ -1,0 +1,55 @@
+// What crates/uxide/src/windows.rs calls. Add a line here, then run src/main.rs.
+
+// The start of a program without a package
+CoInitializeEx
+COINIT_APARTMENTTHREADED
+SetProcessDpiAwarenessContext
+DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+GetDpiForSystem
+GetUserDefaultLocaleName
+MessageBoxW
+MB_ICONERROR
+TryCreatePackageDependency
+AddPackageDependency
+
+// The app, its window and its thread
+Microsoft.UI.Xaml.Application::{CreateInstance, Start, Exit}
+Microsoft.UI.Xaml.ApplicationInitializationCallback
+Microsoft.UI.Dispatching.DispatcherQueue::{GetForCurrentThread, TryEnqueue, CreateTimer}
+Microsoft.UI.Dispatching.DispatcherQueueHandler
+Microsoft.UI.Dispatching.DispatcherQueueTimer::{Interval, IsRepeating, Start, Stop, Tick}
+Microsoft.UI.Xaml.Window::{CreateInstance, Title, Content, AppWindow, Activate, Close, Activated, Closed, VisibilityChanged}
+Microsoft.UI.Xaml.WindowEventArgs::Handled
+Microsoft.UI.Xaml.WindowActivatedEventArgs::WindowActivationState
+Microsoft.UI.Xaml.WindowActivationState
+Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs::Visible
+Microsoft.UI.Windowing.AppWindow::{Presenter, ResizeClient, TitleBar}
+Microsoft.UI.Windowing.AppWindowTitleBar::PreferredTheme
+Microsoft.UI.Windowing.TitleBarTheme
+Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMinimumHeight}
+Windows.UI.ViewManagement.UISettings::{CreateInstance, TextScaleFactor, TextScaleFactorChanged}
+
+// What is in the window
+Microsoft.UI.Xaml.UIElement::XamlRoot
+Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded}
+Microsoft.UI.Xaml.ElementTheme
+Microsoft.UI.Xaml.FlowDirection
+Microsoft.UI.Xaml.SizeChangedEventArgs::NewSize
+Microsoft.UI.Xaml.TextAlignment
+Microsoft.UI.Xaml.TextTrimming
+Microsoft.UI.Xaml.TextWrapping
+Microsoft.UI.Xaml.LineStackingStrategy
+Microsoft.UI.Xaml.Controls.Grid::CreateInstance
+Microsoft.UI.Xaml.Controls.Panel::{Background, Children}
+Microsoft.UI.Xaml.Controls.UIElementCollection
+Windows.Foundation.Collections.IVector::{Append, Clear, GetAt, Size}
+Microsoft.UI.Xaml.Controls.TextBlock::{CreateInstance, Text, FontSize, FontWeight, FontFamily, Foreground, LineHeight, LineStackingStrategy, MaxLines, TextAlignment, TextTrimming, TextWrapping, IsTextSelectionEnabled}
+Microsoft.UI.Xaml.Media.FontFamily::{CreateInstanceWithName, Source}
+Microsoft.UI.Xaml.Media.SolidColorBrush::{CreateInstanceWithColor, Color}
+
+// Dialogs
+Microsoft.UI.Xaml.Controls.ContentDialog::{CreateInstance, Title, PrimaryButtonText, CloseButtonText, DefaultButton, Closed, ShowAsync, Hide}
+Microsoft.UI.Xaml.Controls.ContentControl::Content
+Microsoft.UI.Xaml.Controls.ContentDialogButton
+Microsoft.UI.Xaml.Controls.ContentDialogResult
+Microsoft.UI.Xaml.Controls.ContentDialogClosedEventArgs::Result

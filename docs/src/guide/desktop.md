@@ -1,6 +1,6 @@
 # Desktop apps
 
-This page shows how the same app becomes a program for [macOS](#macos), with the controls of the Mac, and for [Linux](#linux), with the widgets of GTK 4. Since 0.5. Windows [comes later](https://github.com/k18k/uxide/issues/138).
+This page shows how the same app becomes a program for [macOS](#macos), with the controls of the Mac, and for [Linux](#linux), with the widgets of GTK 4. Since 0.5. [Windows](#windows) is at its beginning.
 
 The components stay as they are. Each element becomes a view of the system, and a click calls your closure directly: there is no browser and no second process in it.
 
@@ -252,3 +252,11 @@ These are tested with a made-up camera, microphone, browser and place, and not w
 
 - The compiler refuses `CallPicture`, `Lottie`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
 - Patches, encrypted databases and `uxide test` do not work for desktop apps yet, and `on_crash_report` hears only of panics.
+
+## Windows
+
+There is no app for Windows to ship yet, and no `uxide run windows`. [The plan](https://github.com/k18k/uxide/issues/139) says what comes in which order.
+
+Since the next version the framework has the first part of it, for whoever works on Uxide itself: with the [switch for desktop apps](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds) an app opens a window of WinUI 3 with one `Text`, which follows its signals, the theme, and light and dark. `alert`, `confirm`, `window_title`, `before_close`, `window_size()`, timers and async code work too. Every other element shows a text that says it is not there yet, and a call of a module takes its fallback.
+
+It needs Windows 11 and the [Windows App Runtime](https://aka.ms/windowsappsdk), which many computers have already because other apps bring it. Without it the app says so.

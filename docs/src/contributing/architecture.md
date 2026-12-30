@@ -70,6 +70,7 @@ A signal changes its views at once, not at the end of a frame, so the next line 
 | `web.rs` | the DOM | through `web-sys` |
 | `ios.rs` with `ios/mac.rs` | UIKit on macOS, through Mac Catalyst | like iOS |
 | `gtk.rs` | GTK 4, on a desktop | directly, through `gtk4` |
+| `windows.rs` | WinUI 3, on a desktop; only its beginning | directly, through bindings of its own |
 | `headless.rs` | none, for tests | keeps the tree in memory |
 
 Each file starts with a table of which element becomes which view. Each backend also implements the `Platform` trait (`platform.rs`) for everything that is not a view: navigation, sheets, timers, network, dialogs, storage and the clipboard.
@@ -79,6 +80,8 @@ A backend is compiled only for its own target, so `cargo test` on a computer doe
 `gtk.rs` has its parts in `gtk/`: `boxes.rs` is the container that places its children by the rules of `layout.rs`, `elements.rs` has a function `build_…` for each element, `screens.rs` has `Stack`, `Tabs`, sheets and dialogs, `lists.rs` the `List`, `net.rs` the requests. It is one program like the others: the main loop of GLib runs on the main thread, and GTK calls the closure of a `Button` there. Nothing goes to another process, and nothing is written as text between a view and the app.
 
 The native half of a module is Rust there too, in `modules/<name>/gtk/mod.rs`. `#[native_module(…, gtk = gtk)]` names it (an app writes `gtk` alone and has the file in its folder `gtk/`), and a call goes to the function of the same name with the values as they are, not as JSON.
+
+`windows.rs` has its parts in `windows/`, and `bindings.rs` there declares the functions of Windows and WinUI that it calls. `scripts/windows-bindings` makes that file with `windows-bindgen` from the descriptions that come with the Windows App Runtime: write a class or a function into `filter.txt`, run the program, and commit both. A crate with bindings for all of WinUI would be seventy times as large, and the one there is, `winio-winui3`, lacks what elements need, such as the theme of a view. WinUI wants handlers that are `Send`, so they capture nothing and find the app in `thread_local!`s. An element without code yet stands under `missing!` in `elements.rs`. `scripts/windows.sh` runs `tests/windows.rs`, which looks at a real window; `cargo test` with `-- --show` leaves it open. The Rust for `x86_64-pc-windows-gnu` is enough to build it, without Visual Studio.
 
 macOS has no backend of its own: `ios.rs` is compiled for `aarch64-apple-ios-macabi`, where `target_os` is `ios` and `target_abi` is `macabi`, and `ios/mac.rs` does what only a computer needs, such as the window and its keys. In code for both, `ON_MAC` or `cfg(target_abi = "macabi")` tells them apart. The command makes the same Xcode project with other settings (`Project::for_mac`); `mac.rs` starts the app and makes the image. In a module, a Swift file in `mac/` takes the place of the one with the same name in `ios/`, and `[mac.entitlements]` in `module.toml` names what the sandbox has to allow. `scripts/mac.sh` runs the app in `tests/mac`, which clicks, types and looks at itself in a transparent window.
 
@@ -92,10 +95,10 @@ RUSTFLAGS="--cfg uxide_desktop" cargo build
 
 | Build | Views | Feature `server` |
 |---|---|---|
-| with `--cfg uxide_desktop` | GTK 4 on Linux; an error of the compiler on other computers. macOS needs no switch: it has a target of its own | an error of the compiler |
+| with `--cfg uxide_desktop` | GTK 4 on Linux; WinUI 3 on Windows; an error of the compiler on other computers. macOS needs no switch: it has a target of its own | an error of the compiler |
 | without it | none: tests with `headless`, tools, a server | as you like |
 
-This holds also when both run on one computer: build them one after the other, and let the app talk to its server over the network, as a phone does. `cargo test` and a server never need GTK.
+This holds also when both run on one computer: build them one after the other, and let the app talk to its server over the network, as a phone does. `cargo test` and a server never need GTK or WinUI.
 
 The switch is a `cfg` and not a Cargo feature because Cargo adds up the features of everything in a build: one crate that turns a feature on would turn it on for a server beside it. Only who starts the build sets the `cfg`; `uxide run gtk` and `uxide build gtk` do. `RUSTFLAGS` in the environment replaces flags in `.cargo/config.toml`, it does not add to them. The switch changes the flags of all crates, so give these builds a folder of their own with `CARGO_TARGET_DIR`.
 

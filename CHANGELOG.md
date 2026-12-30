@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New:
+
+- The beginning of a backend for Windows with WinUI 3, behind `--cfg uxide_desktop`: a window with one `Text`, the theme in light and dark, dialogs, timers and async code. The other elements, modules and `uxide run windows` [are not there yet](https://k18k.github.io/uxide/guide/desktop.html#windows). (#139)
+
 ## 0.7.1 (2026-12-29)
 
 Fixed:

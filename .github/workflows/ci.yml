@@ -65,6 +65,18 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: scripts/desktop.sh
 
+  # Clippy does not link, so this needs no Windows. scripts/windows.sh opens a window on one.
+  windows-desktop:
+    runs-on: ubuntu-latest
+    env:
+      RUSTFLAGS: --cfg uxide_desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component clippy --target x86_64-pc-windows-msvc && rustup default stable
+      - run: cargo clippy -p uxide --lib --test windows --target x86_64-pc-windows-msvc --locked -- -D warnings
+
   patches:
     runs-on: ubuntu-latest
     steps:
@@ -108,6 +120,10 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install 1.88 --profile minimal
       - run: cargo +1.88 check --workspace --exclude uxpdf-playground --exclude todos --locked
+      # The backend for Windows, which the line above does not see.
+      - run: rustup target add --toolchain 1.88 x86_64-pc-windows-msvc && cargo +1.88 check -p uxide --lib --target x86_64-pc-windows-msvc --locked
+        env:
+          RUSTFLAGS: --cfg uxide_desktop
 
   packages:
     runs-on: ubuntu-latest

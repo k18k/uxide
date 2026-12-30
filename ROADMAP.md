@@ -92,7 +92,7 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [ ] Windows
+- [~] Windows with WinUI 3: a window with one `Text`, for whoever works on Uxide. The other elements and the command [come next](https://github.com/k18k/uxide/issues/139).
 
 ### Navigation
 

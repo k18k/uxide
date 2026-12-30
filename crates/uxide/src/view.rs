@@ -60,7 +60,7 @@ pub enum Node {
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, target_os = "linux")
+    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
 ))]
 fn learn<E: crate::late::Late>() {
     E::learn();
@@ -71,7 +71,7 @@ fn learn<E: crate::late::Late>() {
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, target_os = "linux")
+    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
 )))]
 fn learn<E>() {}
 
