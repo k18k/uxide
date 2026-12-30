@@ -9,7 +9,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use super::sha256;
+use crate::sha256;
 use crate::util::{ensure_target, output, remove_folder};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

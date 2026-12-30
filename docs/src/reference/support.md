@@ -255,7 +255,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`uxide run --preview`**, Windows: The app runs on this computer anyway.
 - **`uxide run --preview`**, macOS: The app runs on this computer anyway.
 - **`uxide build`**, iOS: Signing and the App Store were not tried.
-- **`uxide build`**, Windows: A folder and a `.zip`, for the processor of the computer that builds it. There is no installer, and the app has no signature.
+- **`uxide build`**, Windows: A folder, an installer (`.msi`, since 0.8.1) and a `.zip`, for the processor of the computer that builds it. Nothing has a signature.
 - **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).
 - **`uxide submit`**, Linux: There is no single store. `uxide build gtk` makes the packages.

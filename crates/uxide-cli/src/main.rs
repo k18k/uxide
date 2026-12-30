@@ -20,6 +20,7 @@ mod program;
 mod project;
 mod qr;
 mod server;
+mod sha256;
 mod splash;
 mod submit;
 mod symbolicate;
