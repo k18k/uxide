@@ -388,8 +388,8 @@ pub(super) fn refreshable(scroll: &ScrollViewer, refresh: &Refresh) -> UIElement
 // Texts
 // ---------------------------------------------------------------------------
 
-fn font_family(family: &str) -> FontFamily {
-    did(FontFamily::CreateInstanceWithName(&super::pictures::font(family)))
+fn font_family(family: &str, weight: u16, italic: bool) -> FontFamily {
+    did(FontFamily::CreateInstanceWithName(&super::pictures::font(family, weight, italic)))
 }
 
 fn build_text(text: &crate::Text) -> Built {
@@ -419,12 +419,13 @@ fn build_text(text: &crate::Text) -> Built {
             did(target.SetLineHeight(line_height * scale()));
         }
     });
+    let weight = text.weight.number();
     let (target, own_font) = (native.clone(), text.font.clone());
     let usual_font = did(native.FontFamily());
     effect(move || {
         let theme = theme();
         let family = own_font.as_deref().or(theme.font_family());
-        let font = family.map_or_else(|| usual_font.clone(), font_family);
+        let font = family.map_or_else(|| usual_font.clone(), |family| font_family(family, weight, false));
         did(target.SetFontFamily(&font));
     });
     let (target, color) = (native.clone(), text.color.clone().unwrap_or(Prop::Static(Color::Text)));
@@ -432,14 +433,19 @@ fn build_text(text: &crate::Text) -> Built {
 
     let target = native.clone();
     match text.spans.clone() {
-        Some(spans) => effect(move || show_spans(&target, &spans.current(), scale())),
+        Some(spans) => {
+            let own_font = text.font.clone();
+            effect(move || show_spans(&target, &spans.current(), scale(), own_font.as_deref(), weight));
+        }
         None => text.content.bind(move |content| did(target.SetText(&content))),
     }
     view(&native)
 }
 
-/// Shows a text of parts that look different. Reads the theme.
-fn show_spans(target: &TextBlock, spans: &[crate::Span], scale: f64) {
+/// Shows a text of parts that look different, with the font and the weight of the whole. Reads the
+/// theme.
+fn show_spans(target: &TextBlock, spans: &[crate::Span], scale: f64, font: Option<&str>, weight: u16) {
+    let theme = theme();
     let parts = did(target.Inlines());
     let marks = did(target.TextHighlighters());
     did(parts.Clear());
@@ -458,8 +464,10 @@ fn show_spans(target: &TextBlock, spans: &[crate::Span], scale: f64) {
         if span.italic {
             did(part.SetFontStyle(FontStyle::Italic));
         }
-        if let Some(family) = &span.font {
-            did(part.SetFontFamily(&font_family(family)));
+        // Another weight can be in another file, so it is not enough to say the weight.
+        if let Some(family) = span.font.as_deref().or(font).or(theme.font_family()) {
+            let weight = span.weight.map_or(weight, |weight| weight.number());
+            did(part.SetFontFamily(&font_family(family, weight, span.italic)));
         }
         if let Some(size) = span.font_size {
             did(part.SetFontSize(size * scale));
@@ -509,7 +517,8 @@ fn follow_font(control: &Control, size: Option<f64>, weight: Option<u16>, own: O
     effect(move || {
         let theme = theme();
         let family = own.as_deref().or(theme.font_family());
-        did(target.SetFontFamily(&family.map_or_else(|| usual.clone(), font_family)));
+        let weight = did(target.FontWeight()).weight;
+        did(target.SetFontFamily(&family.map_or_else(|| usual.clone(), |family| font_family(family, weight, false))));
     });
 }
 

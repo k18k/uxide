@@ -101,7 +101,11 @@ fn letters(text: &str, size: f64, weight: Weight, font: Option<&str>) -> TextBlo
     did(native.SetFontSize(size));
     did(native.SetFontWeight(FontWeight { weight: weight.number() }));
     if let Some(font) = font {
-        did(native.SetFontFamily(&did(FontFamily::CreateInstanceWithName(&super::pictures::font(font)))));
+        did(native.SetFontFamily(&did(FontFamily::CreateInstanceWithName(&super::pictures::font(
+            font,
+            weight.number(),
+            false,
+        )))));
     }
     did(base::<UIElement>(&native).Measure(NativeSize { width: f32::INFINITY, height: f32::INFINITY }));
     native

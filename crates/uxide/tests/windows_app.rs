@@ -545,6 +545,13 @@ mod app {
         let lines = area("one\ntwo\nthree\nfour").height / area("Small").height;
         assert!((1.8..2.2).contains(&lines), "two lines of four, not {lines}");
 
+        // Every weight has a file of its own.
+        let width = |font: &str, weight| label("A long text").font(font).weight(weight).bounds().width;
+        for weight in [Weight::Regular, Weight::Bold] {
+            assert_eq!(width("Uxideia", weight), width("Georgia", weight), "{weight:?}");
+            assert_ne!(width("Uxideia", weight), width("Segoe UI", weight), "{weight:?}");
+        }
+
         let heard =
             |name: &str| probe::heard().into_iter().find(|(known, _, _)| known == name).map(|(_, kind, _)| kind);
         assert_eq!(heard("First line, second line"), Some(AutomationControlType::Button), "a container with a click");
@@ -997,7 +1004,28 @@ mod app {
         std::env::args().any(|argument| argument == "--show")
     }
 
+    /// Two fonts of Windows under a name that Windows does not know, as if they came with the app.
+    fn bring_fonts() -> std::io::Result<()> {
+        let folder = std::env::current_exe()?.with_file_name("fonts");
+        std::fs::create_dir_all(&folder)?;
+        let windows = std::env::var("SystemRoot").unwrap_or_else(|_| "C:/Windows".to_string());
+        for (file, own) in [("georgia.ttf", "regular.ttf"), ("georgiab.ttf", "bold.ttf")] {
+            let mut font = std::fs::read(format!("{windows}/Fonts/{file}"))?;
+            // The names in it are in UTF-16.
+            let wide = |name: &str| name.encode_utf16().flat_map(u16::to_be_bytes).collect::<Vec<u8>>();
+            let (old, new) = (wide("Georgia"), wide("Uxideia"));
+            for at in 0..font.len() - old.len() {
+                if font[at..].starts_with(&old) {
+                    font[at..at + old.len()].copy_from_slice(&new);
+                }
+            }
+            std::fs::write(folder.join(own), font)?;
+        }
+        Ok(())
+    }
+
     pub fn run() -> std::process::ExitCode {
+        bring_fonts().expect("the fonts can be copied");
         let ended = uxide::windows::run(__uxide_main);
         if !is_shown() {
             if !ALL_CHECKED.get() {

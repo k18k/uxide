@@ -184,30 +184,68 @@ pub(super) fn assets() -> PathBuf {
 }
 
 thread_local! {
-    /// The files of the fonts that ship with the app, by the names of their families.
-    static FONTS: OnceCell<HashMap<String, PathBuf>> = const { OnceCell::new() };
+    /// The fonts that ship with the app, by the names of their families.
+    static FONTS: OnceCell<HashMap<String, Vec<FontFile>>> = const { OnceCell::new() };
 }
 
-/// The name of a font as WinUI takes it: with its file, for one that ships with the app.
-pub(super) fn font(family: &str) -> String {
+/// A file with one weight of a font.
+struct FontFile {
+    name: String,
+    weight: u16,
+    italic: bool,
+}
+
+/// The name of a font as WinUI takes it: with its file, for one that ships with the app. WinUI does
+/// not look for the other weights beside a file, so this chooses the one that is the nearest.
+pub(super) fn font(family: &str, weight: u16, italic: bool) -> String {
     if family == "monospace" {
         return "Consolas".to_string();
     }
-    let file = FONTS.with(|fonts| fonts.get_or_init(own_fonts).get(family).cloned());
-    file.map_or_else(|| family.to_string(), |file| format!("{}#{family}", file.display()))
+    FONTS.with(|fonts| {
+        let files = fonts.get_or_init(own_fonts).get(family);
+        let nearest = files.and_then(|files| {
+            files.iter().min_by_key(|file| (file.italic != italic, file.weight.abs_diff(weight), file.weight))
+        });
+        // An address beside the program: with the whole path WinUI finds nothing if a folder has a
+        // letter like the one in `Zoë`.
+        nearest.map_or_else(|| family.to_string(), |file| format!("ms-appx:///fonts/{}#{family}", file.name))
+    })
 }
 
-fn own_fonts() -> HashMap<String, PathBuf> {
-    let files = std::fs::read_dir(data().join("fonts")).into_iter().flatten().flatten().map(|file| file.path());
-    files.filter_map(|path| Some((family_of(&std::fs::read(&path).ok()?)?, path))).collect()
+fn own_fonts() -> HashMap<String, Vec<FontFile>> {
+    let mut fonts: HashMap<_, Vec<_>> = HashMap::new();
+    for file in std::fs::read_dir(data().join("fonts")).into_iter().flatten().flatten() {
+        let Ok(content) = std::fs::read(file.path()) else { continue };
+        let Some(family) = family_of(&content) else { continue };
+        let (weight, italic) = look_of(&content).unwrap_or((400, false));
+        let name = file.file_name().to_string_lossy().into_owned();
+        fonts.entry(family).or_default().push(FontFile { name, weight, italic });
+    }
+    fonts
+}
+
+/// The two bytes at a place in a font file.
+fn short(file: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes(file.get(at..at + 2)?.try_into().ok()?))
+}
+
+/// Where a table of a font file begins.
+fn table(file: &[u8], name: &[u8; 4]) -> Option<usize> {
+    let mut entries = (0..usize::from(short(file, 4)?)).map(|table| 12 + table * 16);
+    let entry = entries.find(|at| file.get(*at..*at + 4) == Some(name))?;
+    Some(u32::from_be_bytes(file.get(entry + 8..entry + 12)?.try_into().ok()?) as usize)
+}
+
+/// The weight in a font file, and whether it is italic, from its table `OS/2`.
+fn look_of(file: &[u8]) -> Option<(u16, bool)> {
+    let start = table(file, b"OS/2")?;
+    Some((short(file, start + 4)?, short(file, start + 62)? & 1 == 1))
 }
 
 /// The name of the family in a font file, from its table `name`.
 fn family_of(file: &[u8]) -> Option<String> {
-    let short = |at: usize| Some(usize::from(u16::from_be_bytes(file.get(at..at + 2)?.try_into().ok()?)));
-    let long = |at: usize| Some(u32::from_be_bytes(file.get(at..at + 4)?.try_into().ok()?) as usize);
-    let table = (0..short(4)?).map(|table| 12 + table * 16).find(|at| file.get(*at..*at + 4) == Some(b"name"))?;
-    let start = long(table + 8)?;
+    let short = |at: usize| short(file, at).map(usize::from);
+    let start = table(file, b"name")?;
     let (count, texts) = (short(start + 2)?, start + short(start + 4)?);
     let named = |wanted: usize| {
         (0..count).map(|entry| start + 6 + entry * 12).find_map(|at| {
