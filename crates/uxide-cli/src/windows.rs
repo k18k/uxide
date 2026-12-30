@@ -1,6 +1,6 @@
 //! Windows: a program with WinUI 3, and the folder that people get.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
@@ -150,9 +150,7 @@ pub fn build() -> Result<(), String> {
     write_data(&project, &whole)?;
 
     let packed = release.join(format!("{name}-{}-{}.zip", app.version, std::env::consts::ARCH));
-    // The one of Windows, which can write such an archive. A shell may have another one.
-    let tar = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join("System32\\tar.exe");
-    output(Command::new(tar).args(["-a", "-c", "-f"]).arg(&packed).arg("-C").arg(&release).arg(&name))?;
+    pack(&release, &whole, &packed)?;
 
     let size = std::fs::metadata(&shipped).map_or(0, |about| about.len()) as f64 / 1e6;
     println!("Built ({:.1} s), {size:.1} MB.", started.elapsed().as_secs_f32());
@@ -161,6 +159,26 @@ pub fn build() -> Result<(), String> {
     println!("  .zip  the same as one file, to give away");
     println!("The app has no signature, so Windows warns people who have downloaded it.");
     Ok(())
+}
+
+/// Writes a folder as one file. The `tar` of Windows can do it too, but it fails with names in
+/// letters that are not those of this country, and .NET alone writes `\` between folders.
+fn pack(root: &Path, folder: &Path, to: &Path) -> Result<(), String> {
+    let script = "\
+        $ErrorActionPreference = 'Stop'
+        Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+        $start = (Get-Item -LiteralPath $env:UXIDE_ROOT).FullName.Length + 1
+        $zip = [IO.Compression.ZipFile]::Open($env:UXIDE_ZIP, 'Create')
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $env:UXIDE_FOLDER -Recurse -File -Force) {
+                $name = $file.FullName.Substring($start).Replace('\\', '/')
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, $name)
+            }
+        } finally { $zip.Dispose() }";
+    let mut shell = Command::new("powershell.exe");
+    shell.args(["-NoProfile", "-NonInteractive", "-Command", script]);
+    shell.env("UXIDE_ROOT", root).env("UXIDE_FOLDER", folder).env("UXIDE_ZIP", to);
+    output(&mut shell).map(drop)
 }
 
 /// Copies a program without the names of its functions, with the tool that Rust itself uses.
@@ -173,11 +191,30 @@ fn strip(program: &Path, to: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::file_name;
+    #[cfg(windows)]
+    use super::pack;
 
     #[test]
     fn a_name_that_windows_does_not_take_for_a_file_is_changed() {
         assert_eq!(file_name("Notes"), "Notes");
         assert_eq!(file_name("Is it: a/b?"), "Is it- a-b-");
         assert_eq!(file_name("Wait..."), "Wait");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_app_with_a_name_in_other_letters_is_packed() {
+        let root = std::env::temp_dir().join(format!("uxide-pack-{}", std::process::id()));
+        let folder = root.join("メモ帳 ż");
+        std::fs::create_dir_all(folder.join("assets")).unwrap();
+        std::fs::write(folder.join("assets").join("a.txt"), "a").unwrap();
+        let zip = root.join("メモ帳.zip");
+        pack(&root, &folder, &zip).unwrap();
+        let bytes = std::fs::read(&zip).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let name = "メモ帳 ż/assets/a.txt".as_bytes();
+        assert!(bytes.windows(name.len()).any(|part| part == name));
+        // The bit that says that names are in UTF-8.
+        assert_eq!(bytes[7] & 8, 8);
     }
 }

@@ -278,7 +278,9 @@ pub fn dependency(features: &[&str]) -> String {
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     match checkout.canonicalize() {
         Ok(path) if path.join("crates/uxide/src/lib.rs").is_file() => {
-            format!("{{ path = {:?}{features} }}", path.display().to_string())
+            // Windows writes a complete path with `\\?\` in front, which few programs understand.
+            let path = path.display().to_string();
+            format!("{{ path = {:?}{features} }}", path.trim_start_matches(r"\\?\"))
         }
         _ if features.is_empty() => format!("{:?}", env!("CARGO_PKG_VERSION")),
         _ => format!("{{ version = {:?}{features} }}", env!("CARGO_PKG_VERSION")),
@@ -462,6 +464,9 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     } else {
         println!("Created {name} in {folder}/\n");
         println!("  cd {folder}");
+    }
+    if cfg!(windows) {
+        println!("  uxide run windows --hot      in a window on this computer");
     }
     println!("  uxide run web --hot          in the browser");
     println!("  uxide run ios --hot          in an iOS simulator");

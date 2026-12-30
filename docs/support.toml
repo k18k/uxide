@@ -619,7 +619,6 @@ docs = "../guide/theme.md"
 name = "Languages, from right to left too"
 since = "0.1.2"
 docs = "../guide/languages.md"
-windows = "yes never"
 
 [[group.row]]
 name = "`#[native_module]` of your own"
