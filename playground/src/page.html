@@ -141,7 +141,7 @@
       code.addEventListener("input", repaint);
       code.addEventListener("scroll", follow);
       const paintErrors = (text) => text.split("\n").map((line) =>
-        /^error/.test(line) ? mark("bad", line) : /^\s*-->/.test(line) ? mark("c", line)
+        /^error/.test(line) ? mark("bad", line) : line.trimStart().startsWith("-->") ? mark("c", line)
           : escape(line).replace(/\^+.*/, (rest) => `<span class="bad">${rest}</span>`)).join("\n");
 
       // Every pair of brackets, with the element or the macro in front of it.

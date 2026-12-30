@@ -360,7 +360,7 @@
         return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
       };
       const load = (template) => { code.set(template.code); data.set(template.data); $("templates").value = template.name ?? ""; if (!$("theme").hidden) drawTheme(); build(); };
-      $("templates").innerHTML = TEMPLATES.map(({ name, title }) => `<option value="${name}">${escape(title)}</option>`).join("");
+      $("templates").replaceChildren(...TEMPLATES.map(({ name, title }) => new Option(title, name)));
       $("templates").onchange = () => { load(TEMPLATES.find(({ name }) => name === $("templates").value)); history.replaceState(null, "", "#" + $("templates").value); };
       $("share").onclick = async () => {
         location.hash = "code=" + await pack(JSON.stringify([code.get(), data.get()]));
