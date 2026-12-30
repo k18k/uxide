@@ -2,6 +2,9 @@ name: CodeQL
 
 on:
   pull_request:
+  # An alert closes only when the branch it is on is looked at again.
+  push:
+    branches: [main]
   schedule:
     - cron: "43 5 * * 1"
 

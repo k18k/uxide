@@ -59,7 +59,10 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Justify, Keyboard, KeyedRows, List, Native, Node, Pinch,
     Prop, Refresh, ReturnKey, Scrolling, Separators,
 };
-use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide};
+use crate::window::{
+    AppState, set_app_state, set_keyboard_visible, set_reduced_motion, set_text_scale, set_window_size, text_scale,
+    wide,
+};
 
 /// A custom element on Android: the name of a `View` subclass in the app
 /// (with a `(Context)` constructor), and what to do with it once created.
@@ -332,6 +335,7 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
             native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),
             native(jni_str!("nativeSize"), jni_str!("(DD)V"), native_size as *mut c_void),
             native(jni_str!("nativeTextScale"), jni_str!("(D)V"), native_text_scale as *mut c_void),
+            native(jni_str!("nativeLessMotion"), jni_str!("(Z)V"), native_less_motion as *mut c_void),
             native(jni_str!("nativeLink"), jni_str!("(Ljava/lang/String;)V"), native_link as *mut c_void),
             native(jni_str!("nativeActive"), jni_str!("(I)V"), native_active as *mut c_void),
             native(jni_str!("nativeKeyboard"), jni_str!("(Z)V"), native_keyboard as *mut c_void),
@@ -441,6 +445,10 @@ extern "system" fn native_wake(_env: EnvUnowned, _class: JClass) {
 
 extern "system" fn native_text_scale(_env: EnvUnowned, _class: JClass, scale: jdouble) {
     guard(|| set_text_scale(scale));
+}
+
+extern "system" fn native_less_motion(_env: EnvUnowned, _class: JClass, less: jboolean) {
+    guard(|| set_reduced_motion(less));
 }
 
 extern "system" fn native_size(_env: EnvUnowned, _class: JClass, width: jdouble, height: jdouble) {

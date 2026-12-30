@@ -95,7 +95,7 @@
 			knownRegions = (
 				en,
 				Base,
-			);
+{{regions}}			);
 			mainGroup = A10000000000000000000004;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
@@ -233,12 +233,13 @@
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";{{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
+				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/include{{ios_more_headers}}";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				"RUST_TARGET[sdk=macosx*][arch=arm64]" = "aarch64-apple-ios-macabi";
 				"RUST_TARGET[sdk=macosx*][arch=x86_64]" = "x86_64-apple-ios-macabi";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}}";
 				RUST_PROFILE = debug;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = {{scenes_generated}};
@@ -258,7 +259,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "{{device_family}}";
-			};
+{{ios_build_settings}}			};
 			name = Debug;
 		};
 		A10000000000000000000010 /* Release */ = {
@@ -273,12 +274,13 @@
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";{{ios_build_settings}}				HEADER_SEARCH_PATHS = "$(SRCROOT)/include";
+				INFOPLIST_KEY_CFBundleDisplayName = "{{name}}";
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/include{{ios_more_headers}}";
 				"RUST_TARGET[sdk=iphoneos*]" = "aarch64-apple-ios";
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				"RUST_TARGET[sdk=macosx*][arch=arm64]" = "aarch64-apple-ios-macabi";
 				"RUST_TARGET[sdk=macosx*][arch=x86_64]" = "x86_64-apple-ios-macabi";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}}";
 				RUST_PROFILE = release;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = {{scenes_generated}};
@@ -298,7 +300,7 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "{{device_family}}";
-			};
+{{ios_build_settings}}			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */

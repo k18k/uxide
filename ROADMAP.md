@@ -76,7 +76,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Text size, weight, line height, alignment, line limit; custom fonts
 - [x] Theme: role colors and custom colors, see-through ones too, light and dark, switched live
 - [x] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root, a `Stack` beside a sidebar of your own.
-- [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. `on_frame` for movements of your own. Sizes, the rows of a `List` and screens have no animation of your own.
+- [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. `on_frame` for movements of your own, and `reduced_motion()` for people who want none. Sizes, the rows of a `List` and screens have no animation of your own.
 
 ### macOS, Linux and Windows
 
@@ -117,7 +117,7 @@ Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
 - [x] A database: SQLite with transactions, bytes and migrations, also encrypted with SQLCipher
 - [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. Not tried with a real key of Apple and a Firebase project yet. No buttons in them, and none that wake the app without a notification.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
-- [x] Asking for permissions, Face ID and fingerprints, secrets that need them
+- [x] Asking for permissions, Face ID and fingerprints, also with the code of the phone, secrets that need them
 - [x] The location, choosing a contact, and calls between two people
 - [x] Your own native elements (`Native`), with any data in and out; Swift packages and frameworks from `uxide.toml`
 - [x] Your own native code without a view (`#[native_module]`) in Swift, Kotlin and JavaScript; the compiler asks for a fallback where a platform has none; crates can bring native code, and `uxide new --module` creates one

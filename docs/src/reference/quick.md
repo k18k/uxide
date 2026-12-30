@@ -416,6 +416,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `wide()` | `bool` | Room for a sidebar. Reactive |
 | `window_size()` | `WindowSize` | `width` and `height`. Reactive |
 | `text_scale()` | `f64` | How large the user wants texts. Reactive |
+| `reduced_motion()` | `bool` | Whether the user wants less motion. Reactive |
 | `app_active()`, `app_state()` | `bool`, `AppState` | Whether the app is in front. Reactive |
 | `keyboard_visible()`, `hide_keyboard()` | `bool` | The keyboard on the screen. Reactive |
 | `focus_handle()` | `Focus` | For a `TextInput`: `take()`, `release()`, `is_focused()` |
@@ -449,6 +450,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `Secrets::get(key)`, `set(key, value)`, `remove(key)` | a native call | Encrypted values |
 | `GuardedSecrets::get(key, reason, cancel)`, `set`, `has`, `remove` | a native call | Values behind a face or a finger |
 | `Biometrics::unlock(reason, other_way)`, `available()` | a native call | Asks for a face or a finger |
+| `Biometrics::unlock_with_code(reason)`, `has_code()` | a native call | The same, or the code of the phone |
 | `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/window.md#files-of-the-user), not on the web |
 | `Database::run(file, steps)`, `migrate(file, changes)`, `encrypted(file)` | a native call; `migrate` with `.await` | SQLite, with `Sql::new("… ?").bind(value)`, or `Sql::insert("table", &entry)` and `insert_or_replace` for a struct |
 | `data_dir()`, `cache_dir()` | `Option<PathBuf>` | Folders for files; none on the web |
@@ -615,7 +617,8 @@ Paths are relative to `uxide.toml`.
 | `id` | text | `app.id` |
 | `deployment_target` | text | `"18.0"` |
 | `team` | text | none |
-| `info` | table: `[ios.info]` | |
+| `devices` | list of `"iphone"`, `"ipad"` | both |
+| `info` | table: `[ios.info]`; texts in a language: `[ios.info.pl]` | |
 | `build_settings` | table of texts: `[ios.build_settings]` | |
 | `entitlements` | table: `[ios.entitlements]` | |
 | `frameworks` | list of texts | none |

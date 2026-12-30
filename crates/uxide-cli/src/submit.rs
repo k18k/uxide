@@ -48,9 +48,9 @@ fn google(project: &Project, track: &str) -> Result<(), String> {
             project.config.app.build
         ));
     }
-    let account = std::env::var("UXIDE_GOOGLE_ACCOUNT")
+    let path = std::env::var("UXIDE_GOOGLE_ACCOUNT")
         .map_err(|_| "set UXIDE_GOOGLE_ACCOUNT to the JSON file of a service account that may publish the app")?;
-    let account = std::fs::read_to_string(&account).map_err(|error| format!("could not read {account}: {error}"))?;
+    let account = std::fs::read_to_string(&path).map_err(|error| format!("could not read {path}: {error}"))?;
     let account: Value =
         serde_json::from_str(&account).map_err(|error| format!("UXIDE_GOOGLE_ACCOUNT is not JSON: {error}"))?;
     let field =

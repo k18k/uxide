@@ -9,3 +9,11 @@ pub(super) fn available(reply: Reply<bool>) {
 pub(super) fn unlock(_reason: String, _other_way: String, reply: Reply<bool>) {
     reply(false);
 }
+
+pub(super) fn has_code(reply: Reply<bool>) {
+    reply(false);
+}
+
+pub(super) fn unlock_with_code(_reason: String, reply: Reply<bool>) {
+    reply(false);
+}

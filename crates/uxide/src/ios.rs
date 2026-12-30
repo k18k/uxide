@@ -56,13 +56,14 @@ use objc2_ui_kit::{
     NSForegroundColorAttributeName, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
     NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSStrikethroughStyleAttributeName,
     NSTextAlignment, NSUnderlineStyleAttributeName, NSValueUIGeometryExtensions, UIAccessibilityContainerType,
-    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView,
-    UIActivityViewController, UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle,
-    UIAlertController, UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem,
-    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
-    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
-    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
-    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
+    UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
+    UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
+    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
+    UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction, UIContextualActionStyle, UIControl,
+    UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont, UIFontDescriptor,
+    UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute, UIFontMetrics,
+    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
     UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
     UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
@@ -113,7 +114,9 @@ use crate::view::{
     Align, Appear, Color, ContentType, Drag, Edges, Frame, Keyboard, KeyedRows, List, Native, Node, Pinch, Prop,
     Refresh, ReturnKey, Scrolling, Separators, Span, SwipeAction, Weight, moved_index,
 };
-use crate::window::{AppState, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale};
+use crate::window::{
+    AppState, set_app_state, set_keyboard_visible, set_reduced_motion, set_text_scale, set_window_size, text_scale,
+};
 
 // For custom native elements: the bindings they are written with.
 pub use objc2;
@@ -1452,6 +1455,7 @@ pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIV
     } else {
         receive_events();
     }
+    set_reduced_motion(UIAccessibilityIsReduceMotionEnabled());
     let mut mounted = None;
     guard(|| {
         let (controller, scope) = Scope::run(|| {
@@ -1524,6 +1528,9 @@ fn receive_events() {
     observe("UIApplicationWillResignActiveNotification", |_| set_app_state(AppState::Covered));
     observe("UIApplicationDidEnterBackgroundNotification", |_| set_app_state(AppState::Background));
     observe("UIApplicationWillEnterForegroundNotification", |_| set_app_state(AppState::Covered));
+    // SAFETY: a name that UIKit gives out, and that never changes.
+    let less_motion = unsafe { UIAccessibilityReduceMotionStatusDidChangeNotification };
+    observe(&less_motion.to_string(), |_| set_reduced_motion(UIAccessibilityIsReduceMotionEnabled()));
     observe("UIKeyboardWillShowNotification", |_| set_keyboard_visible(true));
     observe("UIKeyboardWillHideNotification", |_| set_keyboard_visible(false));
     // From one field to the next the ones above come in any order.

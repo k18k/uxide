@@ -227,6 +227,16 @@ gtk = "impossible"
 windows = "yes never"
 mac = "yes never"
 notes = { web = "`available()` is `false`. Browsers keep fingerprints for passkeys.", gtk = "`available()` is `false`. Linux has no way for an app to ask.", windows = "Windows Hello may take the PIN in place of a face or a finger." }
+[[group.row.parts]]
+name = "`unlock_with_code`, `has_code`"
+since = "next"
+ios = "yes never"
+android = "yes never"
+web = "impossible"
+gtk = "impossible"
+windows = "yes never"
+mac = "yes never"
+notes = { web = "A page cannot ask for the code of a phone. Both are `false`.", gtk = "Linux has no way for an app to ask. Both are `false`." }
 
 [[group.row]]
 name = "`Permission`"
@@ -601,6 +611,17 @@ ios = "impossible"
 android = "impossible"
 web = "no"
 notes = { ios = "An app on a phone has no window. The calls do nothing.", android = "An app on a phone has no window. The calls do nothing.", web = "The calls do nothing. The title of the tab is that of the screen." }
+
+[[group.row]]
+name = "`reduced_motion`"
+since = "next"
+ios = "yes never"
+android = "yes never"
+web = "yes never"
+gtk = "yes never"
+windows = "yes never"
+mac = "yes never"
+docs = "../guide/motion.md#less-motion"
 
 [[group.row]]
 name = "`set_theme`, dark mode"

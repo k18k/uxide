@@ -2,6 +2,8 @@
 // A part of the native half of crates/uxide/src/device.rs.
 package dev.uxide
 
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
@@ -15,7 +17,38 @@ class Biometrics {
 
     fun unlock(call: Call) = ask(call, call.string("other_way"), null) { ok -> call.reply(ok) }
 
+    fun hasCode(call: Call) = call.reply(keyguard(call).isDeviceSecure)
+
+    fun unlockWithCode(call: Call) {
+        if (!keyguard(call).isDeviceSecure) return call.reply(false)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // The dialog for fingers takes no code yet, but the system has a screen for it.
+            @Suppress("DEPRECATION")
+            val screen = keyguard(call).createConfirmDeviceCredentialIntent(call.string("reason"), null)
+                ?: return call.reply(false)
+            return call.open(screen) { code, _ -> call.reply(code == Activity.RESULT_OK) }
+        }
+        val dialog = BiometricPrompt.Builder(call.activity).setTitle(call.string("reason"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            dialog.setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            dialog.setDeviceCredentialAllowed(true)
+        }
+        dialog.build().authenticate(CancellationSignal(), call.activity.mainExecutor, answer { ok -> call.reply(ok) })
+    }
+
+    private fun keyguard(call: Call) = call.activity.getSystemService(KeyguardManager::class.java)
+
     companion object {
+        // A finger that is not known is no answer yet: the user tries again.
+        private fun answer(done: (Boolean) -> Unit) = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true)
+            override fun onAuthenticationError(code: Int, message: CharSequence) = done(false)
+        }
+
         internal fun isReady(call: Call): Boolean = when {
             // The dialog is there since Android 9.
             Build.VERSION.SDK_INT < Build.VERSION_CODES.P -> false
@@ -38,11 +71,7 @@ class Biometrics {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 dialog.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             }
-            // A finger that is not known is no answer yet: the user tries again.
-            val answer = object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true)
-                override fun onAuthenticationError(code: Int, message: CharSequence) = done(false)
-            }
+            val answer = answer(done)
             if (cipher == null) dialog.build().authenticate(CancellationSignal(), executor, answer)
             else dialog.build().authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), executor, answer)
         }

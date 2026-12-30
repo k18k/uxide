@@ -6,7 +6,7 @@ use base64::prelude::{BASE64_STANDARD, BASE64_URL_SAFE_NO_PAD, Engine};
 use ring::aead::{AES_128_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 use ring::agreement::{ECDH_P256, EphemeralPrivateKey, UnparsedPublicKey, agree_ephemeral};
 use ring::hkdf::{HKDF_SHA256, KeyType, Salt};
-use ring::rand::{SecureRandom, SystemRandom};
+use ring::rand::SystemRandom;
 use ring::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair, KeyPair, RSA_PKCS1_SHA256, RsaKeyPair};
 use serde_json::{Map, Value, json};
 
@@ -254,8 +254,7 @@ fn encrypt(text: &[u8], browser: &[u8], secret: &[u8]) -> Result<Vec<u8>, String
     let failed = |_| "could not encrypt".to_string();
     let own = EphemeralPrivateKey::generate(&ECDH_P256, &random).map_err(failed)?;
     let own_public = own.compute_public_key().map_err(failed)?;
-    let mut salt = [0; 16];
-    random.fill(&mut salt).map_err(failed)?;
+    let salt: [u8; 16] = ring::rand::generate(&random).map_err(failed)?.expose();
     let shared = agree_ephemeral(own, &UnparsedPublicKey::new(&ECDH_P256, browser), <[u8]>::to_vec)
         .map_err(|_| "the key of the browser is not one")?;
     seal(text, &shared, browser, secret, own_public.as_ref(), &salt)

@@ -31,6 +31,8 @@ deployment_target = "18.0"
 team = "ABCDE12345"
 [ios.info]
 NSCameraUsageDescription = "Scan receipts"
+[ios.info.pl]                  # the same in another language
+NSCameraUsageDescription = "Skanowanie paragonów"
 [ios.build_settings]
 SWIFT_STRICT_CONCURRENCY = "minimal"
 
@@ -96,13 +98,14 @@ What is seen [until the first screen is there](../guide/splash.md), on every pla
 | `id` | that of `[app]` | Another bundle id, for an app that is in the App Store already |
 | `deployment_target` | `"18.0"` | The oldest iOS version the app runs on |
 | `team` | | Your Apple developer team id, needed for a device or a store |
-| `[ios.info]` | | Extra `Info.plist` entries, such as permission texts |
-| `[ios.build_settings]` | | Extra Xcode build settings |
+| `devices` | `["iphone", "ipad"]` | What the app is made for. For an app with `["iphone"]` alone the App Store wants no pictures of an iPad; there it runs in a window like that of a phone. |
+| `[ios.info]` | | Extra `Info.plist` entries, such as permission texts, also [in other languages](../guide/permissions.md#in-other-languages) |
+| `[ios.build_settings]` | | Extra Xcode build settings. They win over those of Uxide; `OTHER_LDFLAGS` and `HEADER_SEARCH_PATHS` are added to them. |
 | `[ios.entitlements]` | | What the app may use of the system, such as Apple Pay. `domains` adds its own. |
 | `frameworks` | none | Frameworks of the system to link, like `["CallKit"]` |
 | `[ios.privacy]` | | [What Apple wants to know](../guide/ship.md#what-apple-wants-to-know): `reasons` by the part of the system, `[[ios.privacy.collected]]`, and `tracking` with `tracking_domains`. Uxide adds its own reasons. |
 
-Since 0.1.2: `id`, `[ios.entitlements]`, `frameworks`. Since 0.2: `[ios.privacy]`.
+Since 0.1.2: `id`, `[ios.entitlements]`, `frameworks`. Since 0.2: `[ios.privacy]`. Since the next version: `devices`, and settings that win over those of Uxide.
 
 ### [[ios.package]]
 

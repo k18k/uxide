@@ -223,6 +223,12 @@ From `uxide new`:
 - ``uxide.toml: `… = "…"` is not a valid id. Use at least two parts of letters, digits and underscores, each starting with a letter, like `com.example.notes`.``: For `app.id` or `android.id`. A `-` is not allowed on Android.
 - ``uxide.toml: `ios.id = "…"` is not a valid id, like `com.example.notes`.``: It needs a dot, and only letters, digits, `-` and `.`.
 - ``uxide.toml: `app.scheme = "…"` is not a scheme of your own. Use small letters and digits, like `notes`, for links like `notes://...`.``: Without `://`, and not `http` or `https`.
+- ``uxide.toml: `ios.devices` is empty; name `iphone`, `ipad` or both``: Or leave the key out: then it is both.
+- ``uxide.toml: `…` under [ios.build_settings] belongs to Uxide, which would not work with another value``: The command finds the app by it, or its own Swift needs it. For the name of the app there is `name` under `[app]`.
+- ``uxide.toml: [ios.info.…] is for a language that `app.languages` does not name``: Add it to `languages` under `[app]`, or correct the name of the table.
+- ``uxide.toml: `…` under [ios.info.…] must be a text``: No numbers, lists or tables in there.
+- ``uxide.toml: `…` has a translation and no text under [ios.info], which all other languages get``: Write the text of the first language there.
+- ``uxide.toml: `…` has no text in `…`: write it under [ios.info.…]``: With one translation, a text needs one in [each language](../guide/permissions.md#in-other-languages) of the app.
 - `` uxide.toml: `…` in `app.domains` is not a plain domain, like `example.com` ``: Leave out `https://` and the path.
 - `` uxide.toml: `web.base = "…"` must start and end with `/`, like `/app/` ``: Write both.
 - ``uxide.toml: `web.push_key` is not a public key for Web Push (VAPID). It has 87 letters, digits, `-` and `_`, and starts with a `B`. The private one belongs only on your server.``: See [Messages from a server](../guide/push.md#web).
@@ -277,6 +283,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not list simulators (…). Is Xcode installed?`: The command line tools alone are not enough. `uxide doctor` says how to choose Xcode.
 - `Could not reload: …. Waiting for the next change.`: `--hot` goes on with the old code. Save again, or restart the command.
 - ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#ios``: For `uxide build ios --archive`.
+- `a value under [ios.entitlements] has a variable that only Xcode knows: connect an iPhone to this Mac once, so that Xcode can sign the archive itself`: Without a registered device `uxide` writes the entitlements into the archive, and knows only `$(AppIdentifierPrefix)`, `$(TeamIdentifierPrefix)`, `$(PRODUCT_BUNDLE_IDENTIFIER)` and `$(CFBundleIdentifier)`. You can also write the value itself.
 - ``there is no archive yet: run `uxide build … --archive` first``: `uxide submit` uploads what that command made.
 - ``the archive is version … (…), but uxide.toml says … (…): run `uxide build … --archive` again``: `uxide.toml` was changed after the build.
 - `the … failed (see above)`: Xcode could not export or upload the app. Its reason is above.

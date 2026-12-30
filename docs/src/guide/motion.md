@@ -130,7 +130,31 @@ fn Follower(target: Signal<f64>) -> impl IntoView {
 - In async code `next_frame().await` waits for one frame.
 - In a test `app.advance(100)` brings a frame every 16 milliseconds.
 
-This runs in your code, so work that takes long makes it stutter. Where `animate` is enough, it is the better choice. People who asked their system for less motion still see it.
+This runs in your code, so work that takes long makes it stutter. Where `animate` is enough, it is the better choice.
+
+### Less motion
+
+People can ask their system for less motion. `animate` and `appear` follow that by themselves, but not what you calculate: ask `reduced_motion()`, and go to the end at once. It is reactive. Since the next version.
+
+```rust
+use uxide::prelude::*;
+
+/// A bar that grows to its goal.
+async fn grow(shown: Signal<f64>, goal: f64) {
+    let start = next_frame().await;
+    while shown.get() < goal && !reduced_motion() {
+        shown.set(goal * ((next_frame().await - start) / 900.0).min(1.0));
+    }
+    shown.set(goal);
+}
+# let shown = signal(0.0);
+# let app = uxide::headless::Headless::mount(move || { spawn(grow(shown, 80.0)); "" });
+# app.set_reduced_motion(true);
+# app.advance(32);
+# assert_eq!(shown.get(), 80.0);
+```
+
+Tests change it with `app.set_reduced_motion(true)`. Android before 13 and Windows tell of a change when the user comes back to the app.
 
 ## Making room
 

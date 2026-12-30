@@ -308,8 +308,8 @@ pub use visits::{Visit, on_screen};
 pub use web_view::{WebPage, WebView, web_page};
 pub use window::{
     AppState, WindowSize, app_active, app_state, before_close, close_window, hide_keyboard, keyboard_visible,
-    may_close, set_app_state, set_keyboard_visible, set_text_scale, set_window_size, text_scale, wide, window_size,
-    window_title,
+    may_close, reduced_motion, set_app_state, set_keyboard_visible, set_reduced_motion, set_text_scale,
+    set_window_size, text_scale, wide, window_size, window_title,
 };
 
 /// Called by `ux!` where an element has no name for screen readers. The
@@ -344,11 +344,11 @@ pub mod prelude {
         load_flags, locale, lock_orientation, main_thread, memo, mutation, mutation_async, native_module, next_frame,
         on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector, open_store,
         open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context,
-        push, query, query_async, query_data, query_options, query_with, read_asset, record_audio, replace,
-        right_to_left, routes, rpc, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode, set_title,
-        share, share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket, socket_bytes, socket_text,
-        spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
-        use_context, ux, web_page, wide, window_size, window_title,
+        push, query, query_async, query_data, query_options, query_with, read_asset, record_audio, reduced_motion,
+        replace, right_to_left, routes, rpc, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode,
+        set_title, share, share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket, socket_bytes,
+        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
+        update_required, use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 
@@ -3350,6 +3350,33 @@ mod tests {
         app.set_text_scale(2.0);
         assert_eq!(app.texts(), ["column"]);
         app.set_text_scale(1.0);
+    }
+
+    #[test]
+    fn a_movement_of_the_app_hears_that_people_want_less_motion() {
+        let app = Headless::mount(|| {
+            ux! { Text { text: move || if crate::reduced_motion() { "still" } else { "moving" }.to_string() } }
+        });
+        assert_eq!(app.texts(), ["moving"]);
+        app.set_reduced_motion(true);
+        assert_eq!(app.texts(), ["still"]);
+        // The next test begins as every phone does.
+        assert_eq!(Headless::mount(|| crate::reduced_motion().to_string()).texts(), ["false"]);
+    }
+
+    #[test]
+    fn the_other_half_of_an_app_hears_of_less_motion_and_does_not_send_it_back() {
+        use crate::patches::inside::{News, all_news, on_news};
+        let _app = Headless::mount(|| "");
+        let told = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let heard = told.clone();
+        on_news(move |news| heard.borrow_mut().push(news));
+        News::read(&News::LessMotion(true).write()).unwrap().hear();
+        assert!(crate::reduced_motion() && told.borrow().is_empty());
+        assert!(all_news().contains(&News::LessMotion(true)));
+        crate::set_reduced_motion(false);
+        assert_eq!(*told.borrow(), [News::LessMotion(false)]);
+        on_news(|_| {});
     }
 
     #[test]

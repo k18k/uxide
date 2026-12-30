@@ -657,6 +657,7 @@ async fn moving() {
     // GitHub have.
     let stands_still = UIAccessibilityIsReduceMotionEnabled();
     println!("mac: less motion {stands_still}");
+    assert_eq!(reduced_motion(), stands_still);
     for name in ["A GIF", "An APNG"] {
         until(&format!("{name} in red"), || is_near(color_at(named(name)), [255, 0, 0])).await;
         if !stands_still {

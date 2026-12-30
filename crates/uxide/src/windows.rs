@@ -34,7 +34,7 @@ use crate::language::{is_known, right_to_left};
 use crate::module::{Cancel, NativeCall};
 use crate::platform::{BuildScreen, Confirmed, Dialog, Folder, HttpDone, Platform, Request, guard, set_platform};
 use crate::reactive::{Scope, on_cleanup};
-use crate::window::{AppState, set_app_state, set_text_scale, set_window_size};
+use crate::window::{AppState, set_app_state, set_reduced_motion, set_text_scale, set_window_size};
 
 use bindings::{
     Application, ApplicationInitializationCallback, DispatcherQueue, DispatcherQueueHandler, DispatcherQueueTimer,
@@ -372,6 +372,7 @@ fn open() {
     set_window_size(size.0.into(), size.1.into());
     follow_window(&window, &root);
     follow_text_size();
+    set_reduced_motion(!motion::moves());
     if is_known() && right_to_left() {
         // The app may have other languages than the system.
         did(base::<FrameworkElement>(&root).SetFlowDirection(FlowDirection::RightToLeft));
@@ -465,6 +466,8 @@ fn follow_window(window: &Window, root: &Grid) {
             let state = did(change.ok().and_then(|change| change.WindowActivationState()));
             if state != WindowActivationState::Deactivated {
                 HAD_FOCUS.set(true);
+                // Whoever has changed it comes back from the settings.
+                set_reduced_motion(!motion::moves());
                 set_app_state(AppState::Active);
             } else if HAD_FOCUS.get() {
                 set_app_state(AppState::Covered);
