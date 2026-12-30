@@ -93,6 +93,19 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: scripts/gtk-hot.sh
 
+  # An app that is installed, updated and removed.
+  windows-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The kind that needs nothing else.
+      - run: rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal && rustup default stable-x86_64-pc-windows-gnu
+        shell: bash
+      - run: scripts/windows-installer.ps1
+        shell: pwsh
+
   gtk-flatpak:
     runs-on: ubuntu-latest
     steps:

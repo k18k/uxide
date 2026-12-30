@@ -2,6 +2,12 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## 0.8.1 (2026-12-30)
+
+New:
+
+- `uxide build windows` makes an installer too, an `.msi` file: the app gets into the Start menu and the list of installed apps, where people can remove it, and a newer version takes the place of the older one. It asks for no administrator, and nothing has to be installed to build it. The [guide](https://k18k.github.io/uxide/guide/windows.html#the-installer) says more.
+
 ## 0.8.0 (2026-12-30)
 
 To change in your app:

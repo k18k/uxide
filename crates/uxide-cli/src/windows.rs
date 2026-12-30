@@ -9,6 +9,7 @@ use crate::project::{Platform, Project};
 use crate::util::{output, remove_folder, write_if_changed};
 
 mod imports;
+mod installer;
 mod resources;
 
 pub use imports::{is_for_rust, write as write_imports};
@@ -117,7 +118,7 @@ fn file_name(name: &str) -> String {
 }
 
 /// `uxide build windows`: an optimized program in a folder with everything that belongs to it, and
-/// the same as one file.
+/// the same as an installer and as one file.
 pub fn build() -> Result<(), String> {
     only_here()?;
     let project = Project::find()?.without_packages();
@@ -151,12 +152,17 @@ pub fn build() -> Result<(), String> {
 
     let packed = release.join(format!("{name}-{}-{}.zip", app.version, std::env::consts::ARCH));
     pack(&release, &whole, &packed)?;
+    let installer = installer::write(&project, &whole, &name, &packed.with_extension("msi"));
 
     let size = std::fs::metadata(&shipped).map_or(0, |about| about.len()) as f64 / 1e6;
     println!("Built ({:.1} s), {size:.1} MB.", started.elapsed().as_secs_f32());
     println!("In {}", release.display());
     println!("  {name}\\  the app; it starts from any folder");
-    println!("  .zip  the same as one file, to give away");
+    match installer {
+        Ok(()) => println!("  .msi  the installer: the Start menu, the list of apps, updates"),
+        Err(error) => println!("  .msi  is missing: {error}"),
+    }
+    println!("  .zip  the folder as one file, for people who do not want to install");
     println!("The app has no signature, so Windows warns people who have downloaded it.");
     Ok(())
 }

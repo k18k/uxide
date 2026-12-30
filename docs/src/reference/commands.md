@@ -9,7 +9,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
 | `uxide test <platform>…` | Runs the tests in `#[uxide::tests]` on [real views](../guide/testing.md#the-same-test-on-real-views); `--only <text>` picks some |
 | `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all`; `mac`, `gtk` and `windows` open the app in [a window](../guide/window.md) of this computer |
-| `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive`, `android --bundle` and `mac --archive`. `gtk` makes packages for Linux, `windows` a folder and a `.zip`. `android --test-key` is for [trying it on a phone](../guide/ship.md#try-a-release-build-on-a-phone) |
+| `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive`, `android --bundle` and `mac --archive`. `gtk` makes packages for Linux, `windows` a folder, an installer and a `.zip`. `android --test-key` is for [trying it on a phone](../guide/ship.md#try-a-release-build-on-a-phone) |
 | `uxide submit ios`, `uxide submit mac`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal`, which is the default, `alpha`, `beta` or `production` |
 | `uxide patch ios android` | Makes a signed [patch](../guide/patches.md) for the apps in the stores, or for one platform. `--back` takes all patches back |
 | `uxide patch keys` | Makes the two keys that sign patches, and prints what belongs into `uxide.toml` |

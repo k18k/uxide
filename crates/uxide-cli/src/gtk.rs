@@ -12,7 +12,6 @@ use crate::util::{output, relative, remove_folder, snapshot, wait_for_change, wr
 mod packages;
 mod processor;
 mod program;
-mod sha256;
 
 pub use processor::{Processor, missing_tools};
 

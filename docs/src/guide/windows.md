@@ -52,15 +52,28 @@ makes an optimized program in `target/uxide/<app>/windows-release`:
 | | |
 |---|---|
 | `<name>\` | A folder with `<name>.exe`, and your `assets` and fonts beside it. It starts from wherever it is |
-| `<name>-<version>-x86_64.zip` | The same as one file, to give away |
+| `<name>-<version>-x86_64.msi` | [The installer](#the-installer). Since 0.8.1 |
+| `<name>-<version>-x86_64.zip` | The folder as one file, for people who do not want to install |
 
 The tour of Uxide is 2 MB that way. The program has your icon, and the name and version from `uxide.toml`. [`developer`](../reference/config.md#windows) says who made it. It is for the processor of the computer that builds it.
 
-The program has no signature, so Windows warns people who have downloaded it. [`signtool`](https://learn.microsoft.com/windows/win32/seccrypto/signtool) adds one, with a certificate that you buy.
+Neither the program nor the installer has a signature, so Windows warns people who have downloaded it. [`signtool`](https://learn.microsoft.com/windows/win32/seccrypto/signtool) adds one, with a certificate that you buy.
 
 If the Windows App Runtime is missing on a computer, the app asks at its first start whether to install it, with `winget`, which is a part of Windows 11.
 
 A `scheme` in `[app]` makes links like `myapp://order/7` open the app, once it has been started for the first time. It opens in the window that is there already: an app runs only once.
+
+### The installer
+
+Whoever opens the `.msi` file gets the app into the Start menu and the list of installed apps in the settings of Windows, and it starts at once. Since 0.8.1.
+
+- It installs for one user, in `%LOCALAPPDATA%\Programs\<name>`, and asks for no administrator.
+- A newer version takes the place of the older one. Windows knows both by the `id` in `uxide.toml`: with another `id` it is another app.
+- An older version refuses to replace a newer one, so raise `version` for every release. Windows compares three numbers, up to `255.255.65535`; with a larger one, such as `2026.1.0`, `uxide` says so and makes no installer.
+- What the app has saved is in another folder and stays, also when the app is removed.
+- `msiexec /i <file> /qn` installs it without a window, and does not start it.
+
+There is nothing to set up: the name, the icon, the version and `developer` come from `uxide.toml`, and the tools are a part of Windows.
 
 ## Controls of your own
 
@@ -122,5 +135,5 @@ These use what is a part of Windows, so there is nothing to install:
 
 - The compiler refuses `CallPicture`, `Lottie`, `GuardedSecrets`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
 - Patches, encrypted databases and `uxide test` do not work on Windows yet, and `on_crash_report` hears only of panics.
-- There is no installer and no package for the Microsoft Store yet.
+- There is no package for the Microsoft Store yet.
 - The camera and the scanner were not tried with a real camera, and nobody has built an app for a processor with ARM.

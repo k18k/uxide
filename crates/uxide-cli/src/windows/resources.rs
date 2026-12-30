@@ -105,6 +105,23 @@ fn manifest(project: &Project) -> String {
     )
 }
 
+/// The icon as a file of its own, with a picture for every size.
+pub fn icon_file(project: &Project) -> Result<Vec<u8>, String> {
+    let icon = icons::load(project)?;
+    let pictures = ICONS.iter().map(|size| icons::picture(&icon, *size)).collect::<Result<Vec<_>, _>>()?;
+    let mut file: Vec<u8> = [0, 1, ICONS.len() as u16].into_iter().flat_map(u16::to_le_bytes).collect();
+    let mut place = file.len() + ICONS.len() * 16;
+    for (size, picture) in ICONS.iter().zip(&pictures) {
+        // 256 does not fit and is written as 0.
+        file.extend([*size as u8, *size as u8, 0, 0, 1, 0, 32, 0]);
+        file.extend((picture.len() as u32).to_le_bytes());
+        file.extend((place as u32).to_le_bytes());
+        place += picture.len();
+    }
+    pictures.iter().for_each(|picture| file.extend(picture.iter()));
+    Ok(file)
+}
+
 /// The file with everything, for the linker.
 pub fn of(project: &Project) -> Result<Vec<u8>, String> {
     let mut file = Vec::new();

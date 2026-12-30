@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 
 use super::processor::Processor;
 use super::program::Needs;
-use super::sha256;
+use crate::sha256;
 use crate::util::{output, remove_folder};
 
 /// What the packages say about the app.
