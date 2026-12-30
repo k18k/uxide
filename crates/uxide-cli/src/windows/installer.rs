@@ -460,10 +460,19 @@ fn tables(about: &About, contents: &Contents, program: &str, build: &str) -> Res
 }
 
 fn pack(about: &About, folder: &Path, program: &str, icon: &[u8], to: &Path) -> Result<(), String> {
-    let mut contents = Contents::default();
-    contents.read(folder, APP)?;
     let work = to.with_extension("parts");
     remove_folder(&work)?;
+    let packed = pack_in(&work, about, folder, program, icon, to);
+    if packed.is_err() {
+        // Half an installer must not look like one.
+        let _ = std::fs::remove_file(to);
+    }
+    packed.and(remove_folder(&work))
+}
+
+fn pack_in(work: &Path, about: &About, folder: &Path, program: &str, icon: &[u8], to: &Path) -> Result<(), String> {
+    let mut contents = Contents::default();
+    contents.read(folder, APP)?;
     let save = |name: &str, bytes: &[u8]| {
         let path = work.join(name);
         let saved = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&path, bytes));
@@ -485,7 +494,7 @@ fn pack(about: &About, folder: &Path, program: &str, icon: &[u8], to: &Path) -> 
     }
     let build = sha256::hex(everything.as_bytes());
     save("list.ddf", list.as_bytes())?;
-    output(Command::new("makecab.exe").current_dir(&work).env("TMP", ".").env("TEMP", ".").args(["/F", "list.ddf"]))?;
+    output(Command::new("makecab.exe").current_dir(work).env("TMP", ".").env("TEMP", ".").args(["/F", "list.ddf"]))?;
 
     save(&format!("tables/Icon/{ICON}"), icon)?;
     let mut names = Vec::new();
@@ -522,11 +531,10 @@ fn pack(about: &About, folder: &Path, program: &str, icon: &[u8], to: &Path) -> 
     let kind = if std::env::consts::ARCH == "aarch64" { "Arm64;1033" } else { "x64;1033" };
     let mut shell = Command::new("powershell.exe");
     shell.args(["-NoProfile", "-NonInteractive", "-Command", script]);
-    shell.env("UXIDE_MSI", to).env("UXIDE_PARTS", &work).env("UXIDE_TABLES", names.join(" "));
+    shell.env("UXIDE_MSI", to).env("UXIDE_PARTS", work).env("UXIDE_TABLES", names.join(" "));
     shell.env("UXIDE_CABINET", CABINET).env("UXIDE_NAME", about.name).env("UXIDE_DEVELOPER", about.developer);
     shell.env("UXIDE_KIND", kind).env("UXIDE_PACKAGE", guid(&format!("uxide package {} {build}", about.id)));
-    output(&mut shell)?;
-    remove_folder(&work)
+    output(&mut shell).map(drop)
 }
 
 #[cfg(test)]
@@ -553,6 +561,28 @@ mod tests {
     #[test]
     fn a_name_with_brackets_is_no_property() {
         assert_eq!(plain("Notes [beta]"), r"Notes [\[]beta[\]]");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_installer_that_fails_leaves_nothing_behind() {
+        let root = std::env::temp_dir().join(format!("uxide-no-msi-{}", std::process::id()));
+        let folder = root.join("Notes");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("Notes.exe"), "program").unwrap();
+        let about = About {
+            id: "com.example.app",
+            name: "Notes",
+            developer: "Zoë",
+            version: "2026.1.0",
+            build: 4,
+            scheme: None,
+        };
+        let packed = pack(&about, &folder, "Notes", &[0, 0, 1, 0, 0, 0], &root.join("app.msi"));
+        let left: Vec<_> = std::fs::read_dir(&root).unwrap().map(|entry| entry.unwrap().file_name()).collect();
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(packed.unwrap_err().contains("255.255.65535"));
+        assert_eq!(left, ["Notes"]);
     }
 
     /// Unpacks an installer with Windows itself, which installs nothing.

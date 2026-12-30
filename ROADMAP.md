@@ -93,7 +93,7 @@ Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
 - [~] Windows with WinUI 3: all elements, navigation, dialogs, network, storage, keys and menus, `uxide run windows` and `uxide build windows`, with [a guide](docs/src/guide/windows.md). What a camera, a microphone or a finger is needed for [is not tried](https://k18k.github.io/uxide/reference/support.html#modules).
-- [x] Windows: an installer
+- [x] Windows: an installer, with `uxide build windows --msi`
 - [ ] Windows: a package for the Microsoft Store, `uxide test windows`, patches
 
 ### Navigation

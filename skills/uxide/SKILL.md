@@ -68,7 +68,7 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
 | `uxide run mac`, `uxide build mac` | An app for macOS, only on a Mac with Xcode: `--watch`, `--hot`; `build` makes a `.dmg`, `--archive` one for the App Store. `mac` is a target of its own beside `ios`; its Swift comes from `ios/` and `mac/`. See the [guide](https://k18k.github.io/uxide/guide/mac.html) |
 | `uxide run gtk`, `uxide build gtk` | An app for Linux with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://k18k.github.io/uxide/guide/gtk.html) |
-| `uxide run windows`, `uxide build windows` | An app with WinUI 3, only on Windows 11: `--watch`, `--hot`. `build` makes a folder with the `.exe`, an installer (`.msi`) and a `.zip`. See the [guide](https://k18k.github.io/uxide/guide/windows.html) |
+| `uxide run windows`, `uxide build windows` | An app with WinUI 3, only on Windows 11: `--watch`, `--hot`. `build` makes a folder with the `.exe` and a `.zip`, and with `--msi` an installer too. See the [guide](https://k18k.github.io/uxide/guide/windows.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
 | `uxide run ios --hot`, also `android`, `web`, `mac`, `gtk`, `windows` | Loads changes into the running app and keeps its state and the open screens |

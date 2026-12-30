@@ -2,6 +2,16 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+To change in your app:
+
+- `uxide build windows` makes an installer only when you ask for it: write `uxide build windows --msi` where you need the `.msi` file. The command fails if it cannot make one.
+
+Fixed:
+
+- An installer for Windows that could not be made left a folder `….parts` behind.
+
 ## 0.8.1 (2026-12-30)
 
 New:

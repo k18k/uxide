@@ -118,8 +118,8 @@ fn file_name(name: &str) -> String {
 }
 
 /// `uxide build windows`: an optimized program in a folder with everything that belongs to it, and
-/// the same as an installer and as one file.
-pub fn build() -> Result<(), String> {
+/// the same as one file. With `msi` an installer too.
+pub fn build(msi: bool) -> Result<(), String> {
     only_here()?;
     let project = Project::find()?.without_packages();
     project.require(Platform::Windows)?;
@@ -152,19 +152,22 @@ pub fn build() -> Result<(), String> {
 
     let packed = release.join(format!("{name}-{}-{}.zip", app.version, std::env::consts::ARCH));
     pack(&release, &whole, &packed)?;
-    let installer = installer::write(&project, &whole, &name, &packed.with_extension("msi"));
+    let installer = msi.then(|| installer::write(&project, &whole, &name, &packed.with_extension("msi")));
 
     let size = std::fs::metadata(&shipped).map_or(0, |about| about.len()) as f64 / 1e6;
     println!("Built ({:.1} s), {size:.1} MB.", started.elapsed().as_secs_f32());
     println!("In {}", release.display());
     println!("  {name}\\  the app; it starts from any folder");
-    match installer {
-        Ok(()) => println!("  .msi  the installer: the Start menu, the list of apps, updates"),
-        Err(error) => println!("  .msi  is missing: {error}"),
+    println!("  .zip  the folder as one file");
+    if let Some(Ok(())) = installer {
+        println!("  .msi  the installer: the Start menu, the list of apps, updates");
     }
-    println!("  .zip  the folder as one file, for people who do not want to install");
     println!("The app has no signature, so Windows warns people who have downloaded it.");
-    Ok(())
+    if !msi {
+        println!("For an installer: `uxide build windows --msi`.");
+    }
+    // Whoever asked for an installer, such as a workflow, must notice that there is none.
+    installer.unwrap_or(Ok(()))
 }
 
 /// Writes a folder as one file. The `tar` of Windows can do it too, but it fails with names in
