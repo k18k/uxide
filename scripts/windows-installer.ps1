@@ -58,8 +58,6 @@ New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content "$data\entries.txt" "of the user"
 
 Invoke-Installer /i first.msi /qb
-"In the list: " + (Get-Listed | ForEach-Object { "$($_.PSPath) $($_.DisplayVersion)" })
-Get-Content "$work\msi.log" | Select-String "ALLUSERS|Privileged|MSIINSTALLPERUSER|UserSID|per-user|per-machine|RegisterProduct|Uninstall" | Select-Object -First 40
 Assert "the program is there" (Test-Path "$folder\$name.exe")
 Assert "it is in the Start menu" (Test-Path $link)
 Assert "Windows lists it once, with its version" ((Get-Listed).Count -eq 1 -and (Get-Listed)[0].DisplayVersion -eq "1.0.0")
@@ -86,5 +84,21 @@ Assert "its folder is gone" (-not (Test-Path $folder))
 Assert "the Start menu is clean" (-not (Test-Path $link))
 Assert "its links are gone" (-not (Test-Path "HKCU:\Software\Classes\installertest"))
 Assert "what the user has written stays" (Test-Path "$data\entries.txt")
+
+# Once more with the rights of other people. `runas` does not wait, and takes one plain word.
+function Invoke-AsUser($action) {
+    Set-Content "$work\run.cmd" "msiexec $action `"$work\newer.msi`" /qn /l*v `"$work\user.log`"`r`necho %ERRORLEVEL%> `"$work\code.txt`""
+    Remove-Item "$work\code.txt" -ErrorAction Ignore
+    runas /trustlevel:0x20000 "$env:ComSpec /c $work\run.cmd"
+    for ($i = 0; $i -lt 300 -and -not (Get-Content "$work\code.txt" -ErrorAction Ignore); $i++) { Start-Sleep -Milliseconds 200 }
+    $code = Get-Content "$work\code.txt" -ErrorAction Ignore
+    if ("$code".Trim() -ne "0") { Get-Content "$work\user.log" -Tail 80; throw "msiexec $action ended with $code" }
+}
+Invoke-AsUser /i
+Assert "it had no more rights than others" (-not (Select-String "Adding Privileged property" "$work\user.log"))
+Assert "it is there without an administrator" ((Test-Path "$folder\$name.exe") -and (Test-Path $link))
+Assert "it is in the list of this user" ((Get-Listed).Count -eq 1 -and (Get-Listed)[0].PSPath -like "*HKEY_CURRENT_USER*")
+Invoke-AsUser /x
+Assert "it is gone without an administrator" ((Get-Listed).Count -eq 0 -and -not (Test-Path $folder))
 Pop-Location
 "The installer for Windows is fine."

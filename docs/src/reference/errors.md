@@ -181,7 +181,7 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``unknown platform `…`: choose from ios, android, web, gtk, windows, mac``: Write it in small letters.
 - `the app is still open, close it first (…)`: Windows does not overwrite a program that runs. It was started by another `uxide run windows`.
 - `an app for Windows can only be built on Windows`: Its icon, its libraries and the runtime are only there.
-- `an installer for Windows takes versions up to 255.255.65535, …`: Windows cannot compare larger numbers, such as a year. The folder and the `.zip` are there; for [the installer](../guide/windows.md#the-installer) write a smaller `version`.
+- ``an installer for Windows takes versions up to 255.255.65535, and `version` in uxide.toml is …``: Windows cannot compare larger numbers, such as a year. The folder and the `.zip` are there; for [the installer](../guide/windows.md#the-installer) write a smaller `version`.
 - `there is no ….exe in the app`: Something has taken the program away while `uxide build windows` ran, such as a scanner for viruses. Build again.
 - ``This kind of Rust needs the Build Tools of Visual Studio, which `winget install Microsoft.VisualStudio.2022.BuildTools` installs, with "Desktop development with C++". On a processor of Intel or AMD another kind needs nothing else: `rustup default stable-gnu```: There are two kinds of Rust for Windows, and [both work](../guide/windows.md).
 - ``The Windows App Runtime is missing, which apps need to start: `winget install Microsoft.WindowsAppRuntime.…```: From `uxide doctor`. It is a part of Windows that Microsoft gives out on its own.
