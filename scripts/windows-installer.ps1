@@ -94,6 +94,10 @@ function Invoke-AsUser($action) {
     $code = Get-Content "$work\code.txt" -ErrorAction Ignore
     if ("$code".Trim() -ne "0") { Get-Content "$work\user.log" -Tail 80; throw "msiexec $action ended with $code" }
 }
+# Windows Server, which GitHub has, lets only an administrator install. Windows 11 lets everybody.
+$policy = "HKLM:\Software\Policies\Microsoft\Windows\Installer"
+New-Item -Force $policy | Out-Null
+Set-ItemProperty $policy DisableMSI 0 -Type DWord
 Invoke-AsUser /i
 Assert "it had no more rights than others" (-not (Select-String "Adding Privileged property" "$work\user.log"))
 Assert "it is there without an administrator" ((Test-Path "$folder\$name.exe") -and (Test-Path $link))
