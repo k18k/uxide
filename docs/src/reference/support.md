@@ -93,20 +93,20 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 | [`Database`](../guide/database.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.3 |
 | [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
-| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
+| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
-| [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [`record_audio`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
 | [`Scanner`: QR codes and barcodes](../guide/media.md#scanning-codes) | ✓ Yes, tests | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
-| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.1 |
+| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
 | [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
 | [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
-| [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, not tried | ✓ Yes, not tried | 0.1 |
+| [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
 | [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
-| [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 | [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
@@ -202,7 +202,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 | ↳ `Sending::cancel` closes the connection | ✓ Yes, simulator | – Not planned | – Not planned | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.5 |
 | [`storage`](../guide/device.md#storage) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.1 |
 | [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |

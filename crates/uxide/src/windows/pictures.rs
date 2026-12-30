@@ -190,6 +190,9 @@ thread_local! {
 
 /// The name of a font as WinUI takes it: with its file, for one that ships with the app.
 pub(super) fn font(family: &str) -> String {
+    if family == "monospace" {
+        return "Consolas".to_string();
+    }
     let file = FONTS.with(|fonts| fonts.get_or_init(own_fonts).get(family).cloned());
     file.map_or_else(|| family.to_string(), |file| format!("{}#{family}", file.display()))
 }

@@ -73,7 +73,7 @@ Microsoft.UI.Xaml.UIElement::{XamlRoot, Measure, Arrange, DesiredSize, Invalidat
 Microsoft.UI.Xaml.Visibility
 Microsoft.UI.Xaml.FocusState
 Microsoft.UI.Xaml.RoutedEventArgs::OriginalSource
-Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded, Unloaded, IsLoaded, ActualWidth, ActualHeight, Width, Height, MinWidth, MinHeight, MaxHeight, Margin, HorizontalAlignment, VerticalAlignment, Parent, Style}
+Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded, Unloaded, IsLoaded, ActualWidth, ActualHeight, Width, Height, MinWidth, MinHeight, MaxHeight, Margin, FocusVisualMargin, HorizontalAlignment, VerticalAlignment, Parent, Style}
 Microsoft.UI.Xaml.HorizontalAlignment
 Microsoft.UI.Xaml.VerticalAlignment
 Microsoft.UI.Xaml.Thickness

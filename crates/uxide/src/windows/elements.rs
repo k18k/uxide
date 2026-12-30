@@ -548,7 +548,14 @@ pub(crate) fn build_switch(switch: &crate::Switch) -> Built {
     // Without the words "On" and "Off", and the space for them.
     did(native.SetOnContent(&text_of("")));
     did(native.SetOffContent(&text_of("")));
-    did(base::<FrameworkElement>(&native).SetMinWidth(0.0));
+    let sized: FrameworkElement = base(&native);
+    did(sized.SetMinWidth(0.0));
+    /// Between the switch and the word, which stays without one.
+    const GAP: f64 = 12.0;
+    did(sized.SetMargin(Thickness { left: 0.0, top: 0.0, right: -GAP, bottom: 0.0 }));
+    // The frame around what has the focus, which would be around the gap too.
+    let frame = did(sized.FocusVisualMargin());
+    did(sized.SetFocusVisualMargin(Thickness { right: GAP + frame.right.min(-6.0), ..frame }));
     look::color_switch(&base(&native));
     if let Some(value) = switch.value {
         let target = native.clone();

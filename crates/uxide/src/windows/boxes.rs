@@ -25,6 +25,8 @@ use crate::view::{Appear, Color, Edges, Frame};
 #[derive(Clone, Copy)]
 pub(crate) enum Arrangement {
     Flow(Flow),
+    /// Beside each other with this gap, all as wide as the widest wants to be.
+    Even(f64),
     /// On top of each other, with a space around them.
     Layers(Edges),
     /// A picture, which has a size of its own.
@@ -856,6 +858,20 @@ impl BoxState {
         match self.arrangement {
             Arrangement::Flow(flow) => flow.size(&self.shown(), space),
             Arrangement::Sheet => Extent::default(),
+            Arrangement::Even(gap) => {
+                let items = self.shown().items;
+                let gaps = gap * items.len().saturating_sub(1) as f64;
+                let widest = items.iter().map(|item| item.natural_size(Space::Open).width).fold(0.0, f64::max);
+                let wanted = widest * items.len() as f64 + gaps;
+                let width = match space {
+                    Space::Open => wanted,
+                    Space::AtMost(most) => wanted.min(most),
+                    Space::Exactly(exact) => exact,
+                };
+                let each = Space::Exactly((width - gaps).max(0.0) / items.len().max(1) as f64);
+                let height = items.iter().map(|item| item.natural_size(each).height).fold(0.0, f64::max);
+                Extent { width, height }
+            }
             Arrangement::Layers(padding) => {
                 // Each layer is asked as if it was alone in a column.
                 let alone = Flow { padding, ..Flow::column() };
@@ -892,6 +908,12 @@ impl BoxState {
         let shown = self.shown();
         let places: Vec<Place> = match self.arrangement {
             Arrangement::Flow(flow) => flow.place(&shown, size),
+            Arrangement::Even(gap) => {
+                let count = shown.items.len() as f64;
+                let width = ((size.width - gap * (count - 1.0)) / count).max(0.0);
+                let place = |item| Place { x: (width + gap) * item as f64, y: 0.0, width, height: size.height };
+                (0..shown.items.len()).map(place).collect()
+            }
             Arrangement::Layers(Edges { top, bottom, start, end }) => {
                 let place = |wish: &Wish| Place {
                     x: start,

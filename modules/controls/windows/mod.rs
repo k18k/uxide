@@ -6,7 +6,6 @@ use std::rc::Rc;
 use windows_core::{EventRevoker, IInspectable, Interface};
 
 use super::{Checked, Choice, Moved, Now, Range, Told};
-use crate::layout::{Flow, Wish};
 use crate::platform::guard;
 use crate::reactive::effect;
 use crate::view::Color;
@@ -147,7 +146,7 @@ fn dots(now: Now<Choice>, pick: Told<usize>) -> UIElement {
 
 /// WinUI has no control for it, so these are its toggle buttons, all with the same width.
 fn segments(now: Now<Choice>, pick: Told<usize>) -> UIElement {
-    let native = BoxView::new(Arrangement::Flow(Flow { horizontal: true, gap: 2.0, ..Flow::column() }));
+    let native = BoxView::new(Arrangement::Even(2.0));
     let target = native.clone();
     type Buttons = (Vec<String>, Vec<(ToggleButton, EventRevoker)>);
     let shown: RefCell<Buttons> = RefCell::default();
@@ -177,8 +176,7 @@ fn segments(now: Now<Choice>, pick: Told<usize>) -> UIElement {
                         }
                     });
                 }));
-                let wish = Wish { grow: 1.0, ..Wish::default() };
-                target.insert(Item::new(view(&button), wish, false, None));
+                target.insert(Item::plain(view(&button), false));
                 shown.1.push((button, heard));
             }
             shown.0 = titles;

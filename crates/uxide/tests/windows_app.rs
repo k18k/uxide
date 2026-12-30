@@ -195,6 +195,7 @@ mod app {
                 }
                 Text { text: move || format!("Select: {:?}", color.get()) }
                 Segments { label: "Speed", value: speed, options: [(1, "Slow"), (2, "Fast")] }
+                Row { Segments { label: "Size", value: speed, options: [(1, "S"), (2, "As large as it gets")] } }
                 Text { "Segments: {speed}" }
                 RadioGroup { label: "Plan", value: plan, options: [(1, "Free"), (2, "Paid")] }
                 Text { "Radio: {plan}" }
@@ -479,6 +480,9 @@ mod app {
         until("the color", || is_visible("Select: Some(\"g\")")).await;
         click("Fast");
         until("the speed", || is_visible("Segments: 2")).await;
+        // Both are as wide as the longer one needs, so its words stay on one line.
+        let (short, long) = (area("S"), area("As large as it gets"));
+        assert_eq!(short.height, long.height, "a long choice has no room");
         click("Paid");
         until("the plan", || is_visible("Radio: 2")).await;
         let bar: RangeBase = base(&probe::all::<ProgressBar>()[0]);

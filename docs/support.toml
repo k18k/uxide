@@ -272,7 +272,6 @@ module = "files"
 traits = ["files/Files"]
 since = "0.1"
 gtk = "yes never"
-windows = "yes never"
 mac = "yes never"
 docs = "../guide/files.md"
 
@@ -282,7 +281,6 @@ module = "photos"
 traits = ["photos/Files"]
 since = "0.1"
 gtk = "yes never"
-windows = "yes never"
 docs = "../guide/files.md"
 mac = "yes never"
 
@@ -305,7 +303,6 @@ since = "0.1"
 mac = "yes never"
 docs = "../guide/files.md"
 gtk = "partly never"
-windows = "yes never"
 notes = { ios = "Files since 0.1.1.", gtk = "Linux has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save." }
 
 [[group.row]]
@@ -318,7 +315,6 @@ docs = "../guide/media.md"
 name = "`keep_playing` and the buttons on the lock screen"
 traits = ["media/NowPlaying"]
 since = "0.2"
-windows = "yes never"
 mac = "yes never"
 notes = { gtk = "In the menu of the desktop, over MPRIS." }
 
@@ -350,7 +346,6 @@ module = "location"
 traits = ["location/Location"]
 since = "0.1.1"
 docs = "../guide/location.md"
-windows = "yes never"
 mac = "yes never"
 notes = { gtk = "Through GeoClue, tried with a made-up place." }
 
@@ -384,7 +379,7 @@ since = "0.1"
 docs = "../guide/files.md"
 web = "impossible"
 gtk = "partly never"
-windows = "partly never"
+windows = "partly tests"
 mac = "yes never"
 notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then.", windows = "One for later comes only if the app still runs then." }
 
@@ -406,7 +401,6 @@ name = "`sign_in`"
 module = "sign_in"
 traits = ["sign_in/SignIn"]
 since = "0.2"
-windows = "yes never"
 mac = "yes never"
 docs = "../guide/sign-in.md"
 notes = { ios = "Tried with a server of our own, not with Google or Apple.", android = "Tried with a server of our own, not with Google." }
@@ -572,7 +566,6 @@ notes = { web = "Both are `None`: `std::fs` does not work in a browser. Use `sto
 name = "`copy_to_clipboard`, `open_url`"
 since = "0.1"
 gtk = "yes never"
-windows = "yes never"
 mac = "yes never"
 docs = "../guide/device.md"
 

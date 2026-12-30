@@ -11322,6 +11322,22 @@ impl IFrameworkElement {
     pub fn SetMargin(&self, value: Thickness) -> windows_core::Result<()> {
         unsafe { (windows_core::Interface::vtable(self).SetMargin)(windows_core::Interface::as_raw(self), value).ok() }
     }
+    pub fn FocusVisualMargin(&self) -> windows_core::Result<Thickness> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).FocusVisualMargin)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetFocusVisualMargin(&self, value: Thickness) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFocusVisualMargin)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
     pub fn Style(&self) -> windows_core::Result<Style> {
         unsafe {
             let mut result__ = core::mem::zeroed();
@@ -11545,8 +11561,8 @@ pub struct IFrameworkElement_Vtbl {
     SetDataContext: usize,
     AllowFocusOnInteraction: usize,
     SetAllowFocusOnInteraction: usize,
-    FocusVisualMargin: usize,
-    SetFocusVisualMargin: usize,
+    pub FocusVisualMargin: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Thickness) -> windows_core::HRESULT,
+    pub SetFocusVisualMargin: unsafe extern "system" fn(*mut core::ffi::c_void, Thickness) -> windows_core::HRESULT,
     FocusVisualSecondaryThickness: usize,
     SetFocusVisualSecondaryThickness: usize,
     FocusVisualPrimaryThickness: usize,
