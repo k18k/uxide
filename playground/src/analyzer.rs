@@ -41,10 +41,11 @@ impl Drop for Process {
 }
 
 /// The command that `RUST_ANALYZER` names, the one of rustup, or the one that
-/// comes with the extension of VS Code.
+/// comes with the extension of VS Code. None when `RUST_ANALYZER` is empty.
 fn command() -> Option<PathBuf> {
+    // An empty one is for a server that has no gigabyte for it.
     if let Some(command) = std::env::var_os("RUST_ANALYZER") {
-        return Some(command.into());
+        return Some(PathBuf::from(command)).filter(|command| !command.as_os_str().is_empty());
     }
     let rustup = Command::new("rustup").args(["which", "rust-analyzer"]).stderr(Stdio::null()).output();
     if let Some(found) = rustup.ok().filter(|answer| answer.status.success()) {

@@ -36,6 +36,8 @@ fn main() {
 }
 ```
 
+[Try it in the playground](https://uxide-playground.mwdentry.stream/): change this example and see it run, without installing anything.
+
 ## How it works
 
 A component is a function that runs **once**. `ux!` describes what the user will see and use, as a tree of elements, and Uxide creates one native view for each.

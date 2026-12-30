@@ -2,6 +2,8 @@
 
 A page to change an example of Uxide and see it run, without installing anything. The server compiles the code to WebAssembly, and the app runs in the visitor's browser: when *Run* or Ctrl+S is pressed, and 5 seconds after the last change. Before that, `uxide fmt` lays the code out.
 
+It runs at **[uxide-playground.mwdentry.stream](https://uxide-playground.mwdentry.stream/)**.
+
 The editor is [Monaco](https://github.com/microsoft/monaco-editor), the one of VS Code, with suggestions, hints and mistakes from rust-analyzer. The server itself uses only the standard library.
 
 On your own computer:
@@ -28,6 +30,12 @@ docker run -d --restart=always -p 8080:8080 --memory 4g --cpus 2 --pids-limit 51
 
 One rust-analyzer answers all visitors. It takes 0.8 to 1.6 GB. On a server with 4 GB in all, or beside other services, use [`compose.yaml`](compose.yaml): one app is compiled at a time, and the container has no way to the internet. The proxy sends the domain to `172.31.77.2:8080`, and has to wait up to 90 seconds for an answer. The workflow *Playground image*, started by hand, builds the image that it names.
 
+A server without a public address takes [`compose.tunnel.yaml`](compose.tunnel.yaml) too, which adds a tunnel of [Entrypoint](https://github.com/k18k/entrypoint). Its key is in a `.env` file beside it, and only the tunnel has it:
+
+```bash
+docker compose -f compose.yaml -f compose.tunnel.yaml up -d
+```
+
 Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**, and set `-e BEHIND_PROXY=true` so that the limit counts visitors and not the proxy. Only then: without a proxy anybody could write that header.
 
 | Variable | Default | |
@@ -37,7 +45,7 @@ Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**
 | `PLAYGROUND_DIR` | `target/playground` | The projects it compiles in, and the built apps |
 | `BEHIND_PROXY` | `false` | Believe the last address in `X-Forwarded-For` |
 | `UXIDE` | the one of this repository | Another `uxide` command, 0.2 or newer |
-| `RUST_ANALYZER` | the one of rustup or VS Code | Another `rust-analyzer` command |
+| `RUST_ANALYZER` | the one of rustup or VS Code | Another `rust-analyzer` command. Empty for none: the editor then has no suggestions, and the server needs about a gigabyte less. Such a server builds the image with `--build-arg RUST_ANALYZER=` |
 
 ## Code of strangers
 
