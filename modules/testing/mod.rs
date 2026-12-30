@@ -15,12 +15,14 @@ use crate::headless::Headless;
 use crate::platform::{HttpDone, Request, Response, env, guard, platform};
 use crate::tasks::{sleep, start as start_task};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// The native half: it looks at the views from inside the app. Only an app
 /// built by `uxide test` contains it.
-#[native_module(ios = "UxideTesting", android = "dev.uxide.Testing", web = "UxideTesting", gtk = gtk, mac)]
+#[native_module(ios = "UxideTesting", android = "dev.uxide.Testing", web = "UxideTesting", gtk = gtk, windows = windows, mac)]
 trait Testing {
     /// Forgets what the app has stored.
     fn clear();

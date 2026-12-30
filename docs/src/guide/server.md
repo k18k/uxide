@@ -94,7 +94,7 @@ pub async fn added(session: Session) -> rpc::Result<rpc::Feed<Todo>> {
 | `#[rpc::mutation]` | changing something | Uxide never sends it twice |
 | `#[rpc::subscription]` | one message after the other | Returns an `rpc::Feed`, see [Subscriptions](#subscriptions) |
 
-**An app contains nothing of the bodies.** When the app is built for a phone, a browser or a desktop, the macro leaves only the call: the same name and arguments, without the context. The target decides that, not a feature that somebody could forget. In a `cargo test` both sides are there.
+**An app contains nothing of the bodies.** When the app is built for any target, the macro leaves only the call: the same name and arguments, without the context. The target decides that, not a feature that somebody could forget. In a `cargo test` both sides are there.
 
 What else is only for the server gets `#[rpc::server]`: an import, a function or a whole module. Without it the build of the app says that it does not find the name. A context needs no import if you write its path, `app: super::context::App`, since that argument is left out as well.
 
@@ -422,8 +422,8 @@ With the feature `server` of `uxide`, one line starts it:
 [dependencies]
 uxide = "0.7"
 
-# For the server only. `uxide_desktop` stands for desktop apps, which a server cannot be a part of.
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+# For the server only. The last two names stand for apps with GTK and WinUI, which a server cannot be a part of.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
 uxide = { version = "0.7", features = ["server"] }
 ```
 
@@ -448,7 +448,7 @@ Building…
 ```
 
 - **Which program:** the one of the app's own package, if its `uxide` has the feature `server`. For a package of its own write `server = "my-server"` under [`[run]`](../reference/config.md#run). `server = false` there, or `--no-server`, leaves it to you.
-- **The address:** put the one of the server into `[run.env]` and read it with [`env`](../reference/commands.md#values-for-development). `http://127.0.0.1:8080` works in simulators, on Android emulators and phones on a cable, in browsers and in desktop apps. When another program has the port, the server takes the next free one, and the app is told.
+- **The address:** put the one of the server into `[run.env]` and read it with [`env`](../reference/commands.md#values-for-development). `http://127.0.0.1:8080` works in simulators, on Android emulators and phones on a cable, in browsers and in apps on the same computer. When another program has the port, the server takes the next free one, and the app is told.
 - **With `--watch` and `--hot`** the server starts again when its own code has changed. A change of a screen leaves it alone, with everything it holds in memory.
 - **With `uxide run web --phone`** everybody in your network can reach the server too, as they can the app.
 - A server made with something else than `uxide::server` works as well, if it prints its address or listens where `[run.env]` says. It does not move to another port by itself.
@@ -585,7 +585,7 @@ assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/api.rs` has the router with the procedures in `src/api/`, and `src/main.rs` is the server, which `uxide run` starts with the app. `uxide new my-app --template server` starts with the same parts. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
 
 ```toml
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
 ```
 

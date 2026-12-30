@@ -125,7 +125,7 @@ fn every_property(
         max_lines: _,
         max_scale: _,
         selectable: _,
-        // Not sent: only desktops show these looks, patches are for phones, and `content` has the
+        // Not sent: only windows show these looks, patches are for phones, and `content` has the
         // text. The day a phone shows them they need a place in the protocol. The same holds for
         // the `font` of a field.
         spans: _,

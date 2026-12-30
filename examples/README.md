@@ -6,7 +6,7 @@ Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.
 |---|---|
 | [`weather`](weather) | Six cities from one request: a query, a theme with custom colors, a detail screen, dark mode. The shortest one, so start here. |
 | [`cart`](cart) | English, Polish and Arabic: texts from files, plural forms, amounts and dates of the region, a layout from right to left. |
-| [`courier`](courier) | A desktop app for macOS and Linux: tries the API of a server. Areas to drag, menus on the right button, keys, tokens in the keyring, JSON in colors, a request to stop. `cargo app run mac` or `cargo app run gtk` starts it. |
+| [`courier`](courier) | An app for macOS, Linux and Windows: tries the API of a server. Areas to drag, menus on the right button, keys, tokens in the keyring, JSON in colors, a request to stop. `cargo app run mac` or `cargo app run gtk` starts it. |
 | [`folio`](folio) | Notes in Markdown in a folder of the user, for computers and phones: the list, the text and the preview beside each other, or one screen after another. With search, and a question before unsaved words are lost. |
 | [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin, JavaScript and GTK. |
 | [`shopping`](shopping) | The app of the [tutorial](https://k18k.github.io/uxide/tutorial/index.html), with one file for each chapter. |

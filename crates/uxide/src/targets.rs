@@ -104,8 +104,8 @@ pub const fn fits_with<Props, V: Fits, F: Fn(Props) -> V + Copy>(_component: F) 
 
 /// `__on_target! { [ios web] { code } { other code } }`: the first code if this target is in the
 /// list, and the second one if not. The macros write it, always with the targets in the order ios,
-/// android, web, gtk, mac. The crate of an app cannot ask by itself: it does not know the name of the
-/// switch for desktop apps.
+/// android, web, gtk, mac, windows. The crate of an app cannot ask by itself: it does not know
+/// the names of the switches.
 #[cfg(all(target_os = "ios", not(target_abi = "macabi")))]
 #[doc(hidden)]
 #[macro_export]
@@ -145,12 +145,12 @@ macro_rules! __on_target {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
-    ([mac] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
+    ([mac $($more:ident)*] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
     ([] { $($here:tt)* } { $($others:tt)* }) => { $($others)* };
     ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
 }
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
@@ -159,31 +159,50 @@ macro_rules! __on_target {
     ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
 }
 
+#[cfg(uxide_windows)]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_target {
+    ([windows] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
+    ([] { $($here:tt)* } { $($others:tt)* }) => { $($others)* };
+    ([$one:ident $($more:ident)*] $here:tt $others:tt) => { $crate::__on_target! { [$($more)*] $here $others } };
+}
+
 /// Tests, where `Headless` stands for every target.
-#[cfg(not(any(
-    target_os = "ios",
-    target_os = "android",
-    target_family = "wasm",
-    all(uxide_desktop, target_os = "linux")
-)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_target {
     ([$($targets:ident)*] { $($here:tt)* } { $($others:tt)* }) => { $($here)* };
 }
 
-/// The first code in a desktop app for Linux, and the second one everywhere else, tests too: they
+/// The first code in an app for Linux, and the second one everywhere else, tests too: they
 /// have no GTK.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_gtk {
     ({ $($gtk:tt)* } { $($others:tt)* }) => { $($gtk)* };
 }
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(not(uxide_gtk))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_gtk {
     ({ $($gtk:tt)* } { $($others:tt)* }) => { $($others)* };
+}
+
+/// The same for an app for Windows.
+#[cfg(uxide_windows)]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_windows {
+    ({ $($windows:tt)* } { $($others:tt)* }) => { $($windows)* };
+}
+
+#[cfg(not(uxide_windows))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __on_windows {
+    ({ $($windows:tt)* } { $($others:tt)* }) => { $($others)* };
 }

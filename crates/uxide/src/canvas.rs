@@ -145,16 +145,13 @@ pub(crate) fn measure(text: &str, size: f64, weight: Weight, font: Option<&str>)
     return crate::android::measure_text(text, size, weight, font);
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     return crate::web::measure_text(text, size, weight, font);
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(uxide_gtk)]
     return crate::gtk::measure_text(text, size, weight, font);
+    #[cfg(uxide_windows)]
+    return crate::windows::measure_text(text, size, weight, font);
     #[cfg(target_os = "wasi")]
     return crate::patches::measure_text(text, size, weight, font);
-    #[cfg(not(any(
-        target_os = "ios",
-        target_os = "android",
-        target_arch = "wasm32",
-        all(uxide_desktop, target_os = "linux")
-    )))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_arch = "wasm32", uxide_gtk, uxide_windows)))]
     {
         let _ = (weight, font);
         let size = size * crate::text_scale();

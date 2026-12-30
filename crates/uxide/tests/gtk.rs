@@ -1,17 +1,17 @@
 //! The counter of docs/src/contributing/architecture.md in a real window, for `xvfb-run` or a
-//! desktop: `scripts/desktop.sh` runs it. With `-- --show` the window stays, to try it by hand.
+//! desktop: `scripts/gtk.sh` runs it. With `-- --show` the window stays, to try it by hand.
 //!
 //! Not a normal test, because GTK wants the main thread and `cargo test` gives a test another.
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(not(uxide_gtk))]
 fn main() {}
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 fn main() -> std::process::ExitCode {
     app::run()
 }
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod app {
     use std::cell::Cell;
     use std::thread::ThreadId;

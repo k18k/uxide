@@ -1,6 +1,6 @@
 //! `#[rpc::query]` and what belongs to it: a procedure is one `async fn`, and an app gets only the
 //! call of it. What is for the server goes through `__on_server!`, because the crate of an app does
-//! not know the name of the switch for desktop apps.
+//! not know the name of the switches for apps.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote, quote_spanned};

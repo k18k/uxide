@@ -128,7 +128,7 @@ impl EncryptedDatabase {
     }
 }
 
-#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
+#[cfg(all(test, not(any(uxide_gtk, uxide_windows))))]
 mod tests {
     use crate::headless::Headless;
     use crate::prelude::*;

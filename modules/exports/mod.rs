@@ -6,10 +6,12 @@ use crate::bytes::Bytes;
 use crate::files::{PickedFile, file_name};
 use crate::platform::platform;
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", gtk = gtk, mac)]
+#[native_module(ios = "UxideExports", android = "dev.uxide.Exports", web = "UxideExports", gtk = gtk, windows = windows, mac)]
 trait Exports {
     fn share(name: String, mime: String, data: Bytes) -> Result<(), String>;
     fn save(name: String, mime: String, data: Bytes) -> Result<bool, String>;

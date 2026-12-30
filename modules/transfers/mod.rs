@@ -10,15 +10,39 @@ use crate::files::{PickedFile, file_name};
 use crate::module::{Cancel, Events};
 use crate::platform::{Request, Response};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// Both report `{"bytes": 10, "total": 100}` and, once at the end,
 /// `{"file": …}`, `{"status": 200, "body": "…"}` or `{"error": "…"}`.
-#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", gtk = gtk, mac)]
+#[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", gtk = gtk, windows = windows, mac)]
 trait Transfers {
     fn download(url: String, method: String, headers: Vec<(String, String)>, name: String) -> Events<Value>;
     fn upload(url: String, method: String, headers: Vec<(String, String)>, file: String) -> Events<Value>;
+}
+
+/// Tells about progress, but not more often than somebody can see.
+#[cfg(any(uxide_gtk, uxide_windows))]
+struct Teller {
+    reply: crate::module::Reply<Value>,
+    last: std::cell::Cell<Option<std::time::Instant>>,
+}
+
+#[cfg(any(uxide_gtk, uxide_windows))]
+impl Teller {
+    fn new(reply: &crate::module::Reply<Value>) -> Teller {
+        Teller { reply: reply.clone(), last: std::cell::Cell::new(None) }
+    }
+
+    fn tell(&self, bytes: u64, total: Option<u64>) {
+        const PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
+        if Some(bytes) == total || self.last.get().is_none_or(|last| last.elapsed() > PAUSE) {
+            self.last.set(Some(std::time::Instant::now()));
+            (self.reply)(serde_json::json!({ "bytes": bytes, "total": total }));
+        }
+    }
 }
 
 /// How far a file is on its way.

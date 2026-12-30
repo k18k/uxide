@@ -1,7 +1,7 @@
 //! Animations that designers hand over as Lottie files: the element [`Lottie`].
 
-// It is not for Linux, where only its types are left.
-#![cfg_attr(all(uxide_desktop, target_os = "linux"), allow(unused_imports, dead_code))]
+// It is not for Linux and Windows, where only its types are left.
+#![cfg_attr(any(uxide_gtk, uxide_windows), allow(unused_imports, dead_code))]
 
 use std::rc::Rc;
 
@@ -197,7 +197,7 @@ fn place(progress: f64) -> f64 {
 }
 
 /// The libraries for it are those of phones and browsers.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(any(uxide_gtk, uxide_windows))]
 impl crate::targets::Fits for Lottie {
     const HERE: bool = false;
 
@@ -206,7 +206,7 @@ impl crate::targets::Fits for Lottie {
     }
 }
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(not(any(uxide_gtk, uxide_windows)))]
 impl IntoView for Lottie {
     // A debug build for iOS sees from the compiled code whether the app uses this, and
     // needs the library. Without `#[inline]` the code would be in every app.
@@ -259,7 +259,7 @@ impl IntoView for Lottie {
     }
 }
 
-#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
+#[cfg(all(test, not(any(uxide_gtk, uxide_windows))))]
 mod tests {
     use super::*;
     use crate::headless::Headless;

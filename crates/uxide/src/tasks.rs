@@ -316,8 +316,8 @@ pub fn run_ready() {
     /// Milliseconds before the screen gets its turn, for threads that never stop
     /// sending. Half of a frame, or a frame of a fast screen.
     const TURN: u128 = 8;
-    let started = cfg!(any(target_os = "ios", target_os = "android", all(uxide_desktop, target_os = "linux")))
-        .then(std::time::Instant::now);
+    let started =
+        cfg!(any(target_os = "ios", target_os = "android", uxide_gtk, uxide_windows)).then(std::time::Instant::now);
     let is_late = || started.is_some_and(|started| started.elapsed().as_millis() >= TURN);
     if RUNNING.replace(true) {
         return;
@@ -386,7 +386,7 @@ fn go_on(id: u64) {
     });
 }
 
-fn stop(id: u64) {
+pub(crate) fn stop(id: u64) {
     let _stopped = TASKS.try_with(|tasks| tasks.borrow_mut().remove(&id));
 }
 
@@ -663,8 +663,8 @@ pub struct Background<T> {
     waited: bool,
 }
 
-/// Computes something without stopping the user interface: on another thread on
-/// iOS, Android and in desktop apps, or where [`Runtime::background`] takes it. In a browser a
+/// Computes something without stopping the user interface: on another thread, or
+/// where [`Runtime::background`] takes it. In a browser a
 /// closure cannot leave the only thread, so the screen is drawn first and stands
 /// still while `work` runs. [`background_job`](crate::background_job) works there
 /// too, says how far it is and can be stopped. Signals stay on the main thread:
@@ -690,7 +690,7 @@ pub struct Background<T> {
 /// ```
 pub fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Background<T> {
     let desk = Arc::new(Mutex::new(Desk { result: None, waker: None }));
-    if !cfg!(any(target_os = "ios", target_os = "android", all(uxide_desktop, target_os = "linux"))) {
+    if !cfg!(any(target_os = "ios", target_os = "android", uxide_gtk, uxide_windows)) {
         return Background { desk, here: Some(Box::new(work)), waited: !cfg!(target_arch = "wasm32") };
     }
     let own = desk.clone();

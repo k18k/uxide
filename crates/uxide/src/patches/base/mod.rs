@@ -880,8 +880,8 @@ impl Base {
             Change::Frame(id) => platform.frame(Box::new(move |time| base.send(Event::Frame(id, time)))),
             // A package cannot read files by itself.
             Change::Http { id, url, .. } if url.starts_with("file://") => {
-                let path = crate::router::decode(url.trim_start_matches("file://"), false);
-                let read = std::fs::read(&path).map_err(|error| format!("Could not read {path}: {error}"));
+                let path = crate::files::path_of(&url);
+                let read = std::fs::read(&path).map_err(|error| format!("Could not read {}: {error}", path.display()));
                 let answer =
                     read.map(|body| crate::patches::protocol::Response { status: 200, headers: Vec::new(), body });
                 crate::after(0, move || base.send(Event::Response(id, answer)));

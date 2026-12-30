@@ -78,12 +78,12 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - [x] Different layouts for phones and computers: `wide()`, `window_size()`, `Tabs` as a sidebar, `if` at the root, a `Stack` beside a sidebar of your own.
 - [~] Animations: opacity, offset, scale, rotation, flipping and background, turning and pulsing without an end, three ways to appear and to go away, and children that glide to a new place. `on_frame` for movements of your own. Sizes, the rows of a `List` and screens have no animation of your own.
 
-### Desktop
+### macOS, Linux and Windows
 
-Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://github.com/k18k/uxide/issues/138).
+Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
 
-- [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
-- [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
+- [x] `--cfg uxide_gtk` makes a build an app for Linux; a server is [another build](docs/src/contributing/architecture.md#a-server-and-an-app-are-separate-builds)
+- [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/gtk.md). Tried only on virtual screens, with X11 and Wayland.
 - [~] Linux: [most modules](https://k18k.github.io/uxide/reference/support.html#modules), tested with a made-up camera, microphone, browser and place
 - [x] Components for some targets, checked by the compiler, with `else` for the others
 - [x] macOS through Mac Catalyst: all elements, navigation, dialogs, the menu bar, keys, files, folders, databases, sockets and the rest that [an app in a window](tests/mac) tries by itself
@@ -92,7 +92,8 @@ Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://gi
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [ ] Windows
+- [~] Windows with WinUI 3: all elements, navigation, dialogs, network, storage, keys and menus, `uxide run windows` and `uxide build windows`, with [a guide](docs/src/guide/windows.md). What a camera, a microphone or a finger is needed for [is not tried](https://k18k.github.io/uxide/reference/support.html#modules).
+- [ ] Windows: an installer, a package for the Microsoft Store, `uxide test windows`, patches
 
 ### Navigation
 

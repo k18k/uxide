@@ -1,14 +1,14 @@
-//! Components for some targets, on the one that this is compiled for. In a build for the desktop
+//! Components for some targets, on the one that this is compiled for. In a build for one with a window
 //! this checks the rule too: there `Pocket` is not a view at all.
 
 use uxide::prelude::*;
 
-#[component(gtk)]
+#[component(gtk, windows)]
 fn Desk() -> impl IntoView {
     ux! { Text { "Desk" } }
 }
 
-#[component(not(gtk))]
+#[component(not(gtk, windows))]
 fn Pocket(title: String) -> impl IntoView {
     ux! { Text { text: title } }
 }
@@ -32,8 +32,8 @@ fn App() -> impl IntoView {
 
 #[test]
 fn else_is_there_only_where_the_component_does_not_fit() {
-    let is_desktop = cfg!(all(uxide_desktop, target_os = "linux"));
+    let has_a_name = cfg!(any(uxide_gtk, uxide_windows));
     // Without a target, as in every other test, all of them are there.
-    let expected: &[&str] = if is_desktop { &["Desk", "Desk", "Desk"] } else { &["Desk", "First", "Phone", "Phone"] };
+    let expected: &[&str] = if has_a_name { &["Desk", "Desk", "Desk"] } else { &["Desk", "First", "Phone", "Phone"] };
     assert_eq!(uxide::headless::Headless::mount(App).texts(), expected);
 }

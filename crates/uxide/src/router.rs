@@ -398,13 +398,13 @@ pub(crate) fn remember() {
 }
 
 /// Where the user is, for [`set_trail`] after the page was loaded again.
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(any(test, target_arch = "wasm32", uxide_windows))]
 pub(crate) fn trail() -> serde_json::Value {
     remember();
     TRAIL.take().map_or(serde_json::Value::Null, |trail| serde_json::json!([trail.base, trail.addresses]))
 }
 
-#[cfg(any(test, target_arch = "wasm32"))]
+#[cfg(any(test, target_arch = "wasm32", uxide_windows))]
 pub(crate) fn set_trail(written: &serde_json::Value) {
     if let Ok((base, addresses)) = serde_json::from_value(written.clone()) {
         TRAIL.set(Some(Trail { base, addresses }));

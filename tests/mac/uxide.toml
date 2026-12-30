@@ -7,11 +7,9 @@ build = 1
 platforms = ["mac"]
 assets = "files"
 
-[desktop]
+[mac]
 min_width = 480
 min_height = 360
-
-[mac]
 category = "public.app-category.developer-tools"
 
 [mac.info]

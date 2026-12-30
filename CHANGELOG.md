@@ -2,6 +2,20 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+To change in your app:
+
+- `[desktop]` in `uxide.toml` is gone. Its keys, `width`, `height`, `min_width` and `min_height`, stand under each target that has a window: `[mac]`, `[gtk]` and `[windows]`.
+- `uxide_desktop` in the `Cargo.toml` of an app with a server is now two names: write `uxide_gtk, uxide_windows` in its place. With the old one the crates of the server get into an app for Linux.
+
+New:
+
+- Apps for Windows 11 with the views of WinUI 3: `uxide run windows` opens the app in a window, and `uxide build windows` makes a folder and a `.zip` to give away. Rust is all that a developer has to install. The [guide](https://k18k.github.io/uxide/guide/windows.html) says what is there and what is not. (#139)
+- `uxide run windows --hot`: the new version starts in the place of the old one and goes on with its state. (#139)
+- `[windows]` in `uxide.toml`, with the sizes of the window and `developer`.
+- A component without a body can be for Windows, for Linux or for both: `#[component(gtk, windows)]`, with a file in the folder of each.
+
 ## 0.7.1 (2026-12-29)
 
 Fixed:

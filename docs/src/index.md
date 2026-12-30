@@ -1,6 +1,6 @@
 # Uxide
 
-Uxide is a Rust framework for iOS, Android, web and [desktop](guide/desktop.md) apps: you write an app once and run it with each platform's own views. Those are UIKit on iOS, Android views on Android, the DOM in the browser, the controls of the Mac on macOS, and GTK 4 on Linux.
+Uxide is a Rust framework for iOS, Android, web, [macOS](guide/mac.md), [Linux](guide/gtk.md) and [Windows](guide/windows.md) apps: you write an app once and run it with each platform's own views. Those are UIKit on iOS, Android views on Android, the DOM in the browser, the controls of the Mac on macOS, and GTK 4 on Linux.
 
 <div class="screens">
 <figure><img src="images/gallery-ios.jpg" alt="The gallery example on iOS"><figcaption>iOS</figcaption></figure>

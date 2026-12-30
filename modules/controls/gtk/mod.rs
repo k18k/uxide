@@ -8,30 +8,9 @@ use uxide::gtk::gtk4;
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
 
+use super::{Checked, Choice, Moved, Now, Range, Told};
 use crate::platform::guard;
 use crate::reactive::effect;
-
-/// What one of the controls for choosing shows now.
-pub(super) struct Choice {
-    pub titles: Vec<String>,
-    pub picked: Option<usize>,
-    pub disabled: bool,
-}
-
-/// What a control asks for what it shows; inside an effect it hears of changes.
-pub(super) type Now<T> = Rc<dyn Fn() -> T>;
-/// Runs with what the user has picked.
-pub(super) type Told<T> = Rc<dyn Fn(T)>;
-/// Runs with the number, and whether the user has let go.
-pub(super) type Moved = Rc<dyn Fn(f64, bool)>;
-
-/// What a slider shows now.
-pub(super) struct Range {
-    pub value: f64,
-    pub min: f64,
-    pub max: f64,
-    pub disabled: bool,
-}
 
 pub(super) fn slider(step: f64, now: Now<Range>, moved: Moved) -> gtk4::Widget {
     let native = gtk4::Scale::new(gtk4::Orientation::Horizontal, None::<&gtk4::Adjustment>);
@@ -185,9 +164,6 @@ pub(super) fn group(is_segments: bool, now: Now<Choice>, pick: Told<usize>) -> g
     });
     native.upcast()
 }
-
-/// Returns the text, whether it is on, and whether it is disabled.
-pub(super) type Checked = Now<(String, bool, bool)>;
 
 pub(super) fn checkbox(now: Checked, set: Told<bool>) -> gtk4::Widget {
     let native = gtk4::CheckButton::new();

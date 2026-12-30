@@ -8,14 +8,49 @@ use syn::spanned::Spanned;
 use syn::{Error, FnArg, Ident, ItemFn, Meta, Pat, Signature, Token};
 
 /// In the order that `__on_target!` expects.
-const ALL: [&str; 5] = ["ios", "android", "web", "gtk", "mac"];
+const ALL: [&str; 6] = ["ios", "android", "web", "gtk", "mac", "windows"];
+
+/// The targets whose native code is Rust, in a folder with the name of the target.
+#[derive(Clone, Copy, PartialEq)]
+pub enum InRust {
+    Gtk,
+    Windows,
+}
+
+impl InRust {
+    pub const ALL: [InRust; 2] = [InRust::Gtk, InRust::Windows];
+
+    /// The name of the target and of the folder.
+    pub fn name(self) -> &'static str {
+        match self {
+            InRust::Gtk => "gtk",
+            InRust::Windows => "windows",
+        }
+    }
+
+    fn system(self) -> &'static str {
+        match self {
+            InRust::Gtk => "Linux",
+            InRust::Windows => "Windows",
+        }
+    }
+
+    /// Takes the first code in an app for this target and the second one everywhere else.
+    pub fn choose(self, here: &TokenStream, others: &TokenStream) -> TokenStream {
+        let choice = format_ident!("__on_{}", self.name());
+        quote!(::uxide::#choice! { { #here } { #others } })
+    }
+}
 
 /// Targets in the order of [`ALL`].
 pub struct Targets(Vec<&'static str>);
 
 fn known(name: &Ident) -> syn::Result<&'static str> {
     ALL.into_iter().find(|own| name == own).ok_or_else(|| {
-        Error::new(name.span(), format!("`{name}` is not a target: there are `ios`, `android`, `web`, `gtk` and `mac`"))
+        Error::new(
+            name.span(),
+            format!("`{name}` is not a target: there are `ios`, `android`, `web`, `gtk`, `mac` and `windows`"),
+        )
     })
 }
 
@@ -63,20 +98,24 @@ impl Targets {
                 let Ok(syn::TraitItem::Fn(described)) = syn::parse2(without_visibility(item.clone())) else {
                     return Err(error);
                 };
-                if self.0 != ["gtk"] {
-                    let message = "a component without a body has native code in the folder `gtk`, so it is for \
-                                   `gtk` alone: `#[component(gtk)]`";
+                let targets: Vec<_> =
+                    InRust::ALL.into_iter().filter(|target| self.0.contains(&target.name())).collect();
+                if targets.is_empty() || targets.len() < self.0.len() {
+                    let message = "a component without a body has native code in the folders `gtk` and `windows`, so it \
+                                   is for them alone: `#[component(gtk)]` or `#[component(gtk, windows)]`";
                     return Err(Error::new(described.sig.span(), message));
                 }
-                (native_component(&item, &described.sig)?, Some(described.sig))
+                (native_component(&targets, &item, &described.sig)?, Some((targets, described.sig)))
             }
         };
         let here = quote!(#[::uxide::component] #function);
         let others = stand_in(&function)?;
         let chosen = self.choose(&here, &others);
-        let Some(described) = native else { return Ok(chosen) };
-        let half = gtk_file(&described.ident.to_string(), described.ident.span())?;
-        Ok(quote!(#chosen #half))
+        let Some((targets, described)) = native else { return Ok(chosen) };
+        let (name, at) = (described.ident.to_string(), described.ident.span());
+        let halves =
+            targets.into_iter().map(|target| native_file(target, &name, at)).collect::<syn::Result<Vec<_>>>()?;
+        Ok(quote!(#chosen #(#halves)*))
     }
 }
 
@@ -114,26 +153,27 @@ fn file_name(name: &str) -> String {
 }
 
 /// The name of the module that the file becomes.
-pub fn half_name(name: &str) -> Ident {
-    format_ident!("__{}_in_gtk", file_name(name))
+pub fn half_name(target: InRust, name: &str) -> Ident {
+    format_ident!("__{}_in_{}", file_name(name), target.name())
 }
 
-/// The file with the native half for Linux, which only a desktop app contains.
-pub fn gtk_file(name: &str, at: proc_macro2::Span) -> syn::Result<TokenStream> {
+/// The file with the native half for a target, which only an app for it contains.
+pub fn native_file(target: InRust, name: &str, at: proc_macro2::Span) -> syn::Result<TokenStream> {
     let folder = std::env::var("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let path = std::path::Path::new(&folder).join("gtk").join(format!("{}.rs", file_name(name)));
+    let path = std::path::Path::new(&folder).join(target.name()).join(format!("{}.rs", file_name(name)));
     if !path.is_file() {
-        return Err(Error::new(at, format!("the code for Linux belongs into gtk/{}.rs", file_name(name))));
+        let (system, folder) = (target.system(), target.name());
+        return Err(Error::new(at, format!("the code for {system} belongs into {folder}/{}.rs", file_name(name))));
     }
-    let (path, half) = (path.display().to_string(), half_name(name));
-    Ok(quote!(::uxide::__on_gtk! { { #[path = #path] mod #half; } {} }))
+    let (path, half) = (path.display().to_string(), half_name(target, name));
+    Ok(target.choose(&quote!(#[path = #path] mod #half;), &TokenStream::new()))
 }
 
-/// A component whose widget comes from the folder `gtk`.
-fn native_component(item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
+/// A component whose view comes from the folders of these targets.
+fn native_component(targets: &[InRust], item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
     let (visibility, name, inputs, output) =
         (visibility_of(item), &described.ident, &described.inputs, &described.output);
-    let (text, half) = (name.to_string(), half_name(&name.to_string()));
+    let text = name.to_string();
     let mut names = Vec::new();
     for input in inputs {
         match input {
@@ -145,13 +185,15 @@ fn native_component(item: &TokenStream, described: &Signature) -> syn::Result<It
         }
     }
     let attributes = syn::parse2::<syn::TraitItemFn>(without_visibility(item.clone()))?.attrs;
+    let nothing = quote!({ #(let _ = #names;)* ::uxide::Native::new(#text) });
+    let body = targets.iter().fold(nothing, |others, target| {
+        let half = half_name(*target, &text);
+        target.choose(&quote!(::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*))), &others)
+    });
     syn::parse2(quote! {
         #(#attributes)*
         #visibility fn #name(#inputs) #output {
-            ::uxide::__on_gtk! {
-                { ::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*)) }
-                { { #(let _ = #names;)* ::uxide::Native::new(#text) } }
-            }
+            #body
         }
     })
 }
@@ -203,10 +245,10 @@ mod tests {
     fn targets_are_listed_or_left_out() {
         let read = |text: &str| Targets::of(&text.parse().unwrap()).map(|found| found.map(|found| found.0));
         assert_eq!(read("gtk, ios").unwrap(), Some(vec!["ios", "gtk"]));
-        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "gtk", "mac"]));
+        assert_eq!(read("not(web, ios)").unwrap(), Some(vec!["android", "gtk", "mac", "windows"]));
         assert_eq!(read("patchable").unwrap(), None);
         assert_eq!(read("").unwrap(), None);
-        assert!(read("windows").unwrap_err().to_string().contains("`windows` is not a target"));
+        assert!(read("linux").unwrap_err().to_string().contains("`linux` is not a target"));
         assert_eq!(file_name("GtkRating"), "gtk_rating");
     }
 }

@@ -6,10 +6,12 @@ use uxide_macros::native_module;
 use crate::files::{PickedFile, receive};
 
 // Tests know this, the camera and the files as "Files".
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 pub(crate) mod gtk;
+#[cfg(uxide_windows)]
+pub(crate) mod windows;
 
-#[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", gtk = gtk, mac)]
+#[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", gtk = gtk, windows = windows, mac)]
 trait Files {
     fn pick_photo() -> Option<Value>;
 }

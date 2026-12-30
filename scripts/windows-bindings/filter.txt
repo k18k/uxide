@@ -1,0 +1,506 @@
+// What crates/uxide/src/windows.rs calls. Add a line here, then run src/main.rs.
+
+// The start of a program without a package
+CoInitializeEx
+CoUninitialize
+COINIT_APARTMENTTHREADED
+SetProcessDpiAwarenessContext
+DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+GetDpiForSystem
+GetSystemMetrics
+SM_CXFULLSCREEN
+SM_CYFULLSCREEN
+GetUserDefaultLocaleName
+MessageBoxW
+MB_ICONERROR
+TryCreatePackageDependency
+AddPackageDependency
+
+// The app, its window and its thread
+Microsoft.UI.Xaml.Application::{CreateInstance, Current, Start, Exit, Resources, UnhandledException}
+Microsoft.UI.Xaml.ApplicationInitializationCallback
+Microsoft.UI.Dispatching.DispatcherQueue::{GetForCurrentThread, TryEnqueue, CreateTimer}
+Microsoft.UI.Dispatching.DispatcherQueueHandler
+Microsoft.UI.Dispatching.DispatcherQueueTimer::{Interval, IsRepeating, Start, Stop, Tick}
+Microsoft.UI.Xaml.Window::{CreateInstance, Title, Content, AppWindow, Activate, Close, Activated, Closed, VisibilityChanged}
+Microsoft.UI.Xaml.WindowEventArgs::Handled
+Microsoft.UI.Xaml.WindowActivatedEventArgs::WindowActivationState
+Microsoft.UI.Xaml.WindowActivationState
+Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs::Visible
+Microsoft.UI.Windowing.AppWindow::{Presenter, SetPresenter, SetPresenterByKind, ResizeClient, Position, Move, ShowWithActivation, TitleBar, Id}
+Microsoft.UI.Windowing.AppWindowPresenterKind
+Microsoft.UI.Windowing.AppWindowTitleBar::PreferredTheme
+Microsoft.UI.Windowing.TitleBarTheme
+Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMinimumHeight, State, Maximize}
+Microsoft.UI.Windowing.OverlappedPresenterState
+Windows.UI.ViewManagement.UISettings::{CreateInstance, TextScaleFactor, TextScaleFactorChanged}
+
+// What is in the window
+Microsoft.UI.Xaml.ElementTheme
+Microsoft.UI.Xaml.FlowDirection
+Microsoft.UI.Xaml.SizeChangedEventArgs::NewSize
+Microsoft.UI.Xaml.TextAlignment
+Microsoft.UI.Xaml.TextTrimming
+Microsoft.UI.Xaml.TextWrapping
+Microsoft.UI.Xaml.LineStackingStrategy
+Microsoft.UI.Xaml.Controls.Grid::CreateInstance
+Microsoft.UI.Xaml.Controls.UIElementCollection
+Windows.Foundation.Collections.IVector::{Append, Clear, GetAt, Size}
+Microsoft.UI.Xaml.Controls.TextBlock::{CreateInstance, Text, FontSize, FontWeight, FontFamily, Foreground, LineHeight, LineStackingStrategy, MaxLines, TextAlignment, TextTrimming, TextWrapping, IsTextSelectionEnabled}
+Microsoft.UI.Xaml.Media.FontFamily::{CreateInstanceWithName, Source}
+Microsoft.UI.Xaml.Media.SolidColorBrush::{CreateInstanceWithColor, Color}
+
+// Dialogs
+Microsoft.UI.Xaml.Controls.ContentDialog::{CreateInstance, Title, PrimaryButtonText, CloseButtonText, DefaultButton, Closed, ShowAsync, Hide}
+Microsoft.UI.Xaml.Controls.ContentControl::Content
+Microsoft.UI.Xaml.Controls.ContentDialogButton
+Microsoft.UI.Xaml.Controls.ContentDialogResult
+Microsoft.UI.Xaml.Controls.ContentDialogClosedEventArgs::Result
+
+// The styles of the controls, which WinUI asks the application for
+Microsoft.UI.Xaml.IApplicationOverrides
+Microsoft.UI.Xaml.LaunchActivatedEventArgs::Arguments
+Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
+Microsoft.UI.Xaml.Markup.IXamlType
+Microsoft.UI.Xaml.Markup.XmlnsDefinition
+Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsXamlMetaDataProvider
+Microsoft.UI.Xaml.Controls.XamlControlsResources::CreateInstance
+Microsoft.UI.Xaml.ResourceDictionary::{CreateInstance, MergedDictionaries}
+Windows.UI.Xaml.Interop.TypeName
+
+// Every element
+Microsoft.UI.Xaml.UIElement::{XamlRoot, Measure, Arrange, DesiredSize, InvalidateMeasure, InvalidateArrange, Opacity, Visibility, RenderTransform, RenderTransformOrigin, Projection, IsHitTestVisible, IsTabStop, TabIndex, UseSystemFocusVisuals, Focus, FocusState, GotFocus, LostFocus, CapturePointer, ReleasePointerCapture, PointerPressed, PointerMoved, PointerReleased, PointerCanceled, PointerCaptureLost, PointerEntered, PointerExited, PointerWheelChanged, Tapped, RightTapped, Holding, KeyDown, PreviewKeyDown, TransformToVisual}
+Microsoft.UI.Xaml.Visibility
+Microsoft.UI.Xaml.FocusState
+Microsoft.UI.Xaml.RoutedEventArgs::OriginalSource
+Microsoft.UI.Xaml.FrameworkElement::{RequestedTheme, ActualTheme, ActualThemeChanged, FlowDirection, SizeChanged, Loaded, Unloaded, IsLoaded, ActualWidth, ActualHeight, Width, Height, MinWidth, MinHeight, MaxHeight, Margin, FocusVisualMargin, HorizontalAlignment, VerticalAlignment, Parent, Style}
+Microsoft.UI.Xaml.HorizontalAlignment
+Microsoft.UI.Xaml.VerticalAlignment
+Microsoft.UI.Xaml.Thickness
+Microsoft.UI.Xaml.CornerRadius
+Microsoft.UI.Xaml.Media.GeneralTransform::{TransformPoint, TransformBounds}
+Microsoft.UI.Xaml.Automation.AutomationProperties::{SetName, SetHelpText, SetItemStatus}
+Microsoft.UI.Xaml.Controls.ToolTipService::SetToolTip
+
+// Containers
+Microsoft.UI.Xaml.Controls.Panel::{CreateInstance, Background, Children}
+Microsoft.UI.Xaml.IFrameworkElementOverrides
+Microsoft.UI.Xaml.IUIElementOverrides
+Microsoft.UI.Xaml.Automation.Peers.IAutomationPeerOverrides
+Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer::{CreateInstanceWithOwner, CreatePeerForElement}
+Microsoft.UI.Xaml.Automation.Peers.AutomationPeer::{GetPattern, GetName, GetAutomationControlType, IsEnabled}
+Microsoft.UI.Xaml.Automation.Peers.PatternInterface
+Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider
+Microsoft.UI.Xaml.Automation.Provider.IToggleProvider
+Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider
+Microsoft.UI.Xaml.Automation.ToggleState
+Microsoft.UI.Xaml.Controls.UIElementCollection::Move
+Windows.Foundation.Collections.IVector::{IndexOf, InsertAt, RemoveAt}
+Microsoft.UI.Xaml.Controls.Border::{CreateInstance, Background, BorderBrush, BorderThickness, CornerRadius, Child}
+Microsoft.UI.Xaml.Controls.ScrollViewer::{CreateInstance, HorizontalScrollMode, HorizontalScrollBarVisibility, VerticalScrollMode, VerticalScrollBarVisibility, VerticalOffset, ScrollableHeight, ViewportHeight, ExtentHeight, ChangeView, ViewChanged, ZoomMode}
+Microsoft.UI.Xaml.Controls.ScrollMode
+Microsoft.UI.Xaml.Controls.ScrollBarVisibility
+Microsoft.UI.Xaml.Controls.ZoomMode
+
+// Brushes, movement and shapes
+Microsoft.UI.Xaml.Media.Brush
+Microsoft.UI.Xaml.Media.GradientBrush::GradientStops
+Microsoft.UI.Xaml.Media.GradientStop::{CreateInstance, Color, Offset}
+Microsoft.UI.Xaml.Media.LinearGradientBrush::{CreateInstance, StartPoint, EndPoint}
+Microsoft.UI.Xaml.Media.RadialGradientBrush::{CreateInstance, GradientStops}
+Microsoft.UI.Xaml.Media.CompositeTransform::{CreateInstance, TranslateX, TranslateY, ScaleX, ScaleY, Rotation}
+Microsoft.UI.Xaml.Media.PlaneProjection::{CreateInstance, RotationY}
+Microsoft.UI.Xaml.Media.CompositionTarget::Rendering
+Microsoft.UI.Xaml.Media.RenderingEventArgs::RenderingTime
+Windows.UI.ViewManagement.UISettings::AnimationsEnabled
+Microsoft.UI.Xaml.Shapes.Path::{CreateInstance, Data}
+Microsoft.UI.Xaml.Shapes.Shape::{Fill, Stroke, StrokeThickness, StrokeStartLineCap, StrokeEndLineCap, StrokeLineJoin, StrokeDashArray}
+Microsoft.UI.Xaml.Media.PenLineCap
+Microsoft.UI.Xaml.Media.PenLineJoin
+Microsoft.UI.Xaml.Media.DoubleCollection::CreateInstance
+Microsoft.UI.Xaml.Media.PathGeometry::{CreateInstance, Figures}
+Microsoft.UI.Xaml.Media.PathFigure::{CreateInstance, StartPoint, IsClosed, IsFilled, Segments}
+Microsoft.UI.Xaml.Media.LineSegment::{CreateInstance, Point}
+Microsoft.UI.Xaml.Media.BezierSegment::{CreateInstance, Point1, Point2, Point3}
+Microsoft.UI.Composition.RectangleClip::{Left, Top, Right, Bottom, TopLeftRadius, TopRightRadius, BottomLeftRadius, BottomRightRadius}
+Microsoft.UI.Composition.Compositor::CreateRectangleClip
+Microsoft.UI.Composition.CompositionObject::Compositor
+Microsoft.UI.Composition.Visual::Clip
+Microsoft.UI.Xaml.Hosting.ElementCompositionPreview::{GetElementVisual, SetElementChildVisual}
+
+// The pointer and the keyboard
+Microsoft.UI.Xaml.Input.PointerRoutedEventArgs::{GetCurrentPoint, Pointer, Handled, KeyModifiers}
+Microsoft.UI.Xaml.Input.Pointer::PointerId
+Microsoft.UI.Input.PointerPoint::{Position, Properties}
+Microsoft.UI.Input.PointerPointProperties::{IsLeftButtonPressed, IsRightButtonPressed, MouseWheelDelta}
+Microsoft.UI.Xaml.Input.TappedRoutedEventArgs::Handled
+Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs::Handled
+Microsoft.UI.Xaml.Input.HoldingRoutedEventArgs::{Handled, HoldingState}
+Microsoft.UI.Input.HoldingState
+Microsoft.UI.Xaml.Input.KeyRoutedEventArgs::{Key, Handled}
+Windows.System.VirtualKey
+Windows.System.VirtualKeyModifiers
+
+// The parts of a text
+Microsoft.UI.Xaml.Controls.TextBlock::{Inlines, TextHighlighters}
+Microsoft.UI.Xaml.Documents.Run::{CreateInstance, Text}
+Microsoft.UI.Xaml.Documents.TextElement::{FontSize, FontFamily, FontWeight, FontStyle, Foreground, TextDecorations}
+Microsoft.UI.Xaml.Documents.TextHighlighter::{CreateInstance, Background, Foreground, Ranges}
+Microsoft.UI.Xaml.Documents.TextRange
+Windows.UI.Text.FontStyle
+Windows.UI.Text.TextDecorations
+
+// Controls
+Microsoft.UI.Xaml.Controls.Control::{IsEnabled, Foreground, Padding, FontSize, FontFamily, FontWeight, Background, BorderThickness, HorizontalContentAlignment}
+Microsoft.UI.Xaml.Controls.Button::CreateInstance
+Microsoft.UI.Xaml.Controls.Primitives.ButtonBase::Click
+Microsoft.UI.Xaml.Controls.ToggleSwitch::{CreateInstance, IsOn, Toggled, OnContent, OffContent}
+Microsoft.UI.Xaml.Controls.ProgressRing::{CreateInstance, IsActive}
+Microsoft.UI.Xaml.Controls.TextBox::{CreateInstance, Text, PlaceholderText, AcceptsReturn, TextWrapping, TextChanged, SelectionStart, IsSpellCheckEnabled, InputScope}
+Microsoft.UI.Xaml.Controls.TextChangedEventArgs
+Microsoft.UI.Xaml.Controls.PasswordBox::{CreateInstance, Password, PlaceholderText, PasswordChanged}
+Microsoft.UI.Xaml.Input.InputScope::{CreateInstance, Names}
+Microsoft.UI.Xaml.Input.InputScopeName::CreateInstance
+Microsoft.UI.Xaml.Input.InputScopeName::NameValue
+Microsoft.UI.Xaml.Input.InputScopeNameValue
+Microsoft.UI.Xaml.Controls.RefreshContainer::{CreateInstance, RefreshRequested}
+Microsoft.UI.Xaml.Controls.RefreshRequestedEventArgs::GetDeferral
+Windows.Foundation.Deferral::Complete
+Microsoft.UI.Xaml.UIElement::{Shadow, Translation, UpdateLayout, ManipulationMode, ManipulationDelta, ManipulationCompleted}
+Microsoft.UI.Xaml.Media.ThemeShadow::CreateInstance
+Microsoft.UI.Xaml.Input.ManipulationModes
+Microsoft.UI.Xaml.Input.ManipulationDeltaRoutedEventArgs::Cumulative
+Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs::Cumulative
+Microsoft.UI.Input.ManipulationDelta
+Microsoft.UI.Xaml.FrameworkElement::Resources
+GetKeyState
+Microsoft.UI.Xaml.Controls.Canvas::{CreateInstance, SetLeft, SetTop}
+Microsoft.UI.Xaml.Controls.TextBlock::BaselineOffset
+Microsoft.UI.Xaml.Media.Geometry
+Microsoft.UI.Xaml.Media.PathSegment
+Microsoft.UI.Xaml.Controls.ScrollViewer::ChangeViewWithOptionalAnimation
+Windows.Foundation.Collections.IMap::{Insert, Lookup, HasKey}
+Microsoft.UI.Xaml.UnhandledExceptionEventArgs::{Message, Exception, Handled}
+Microsoft.UI.Xaml.Media.VisualTreeHelper::{GetChildrenCount, GetChild}
+
+// Lists
+Microsoft.UI.Xaml.Controls.ItemsRepeater::{CreateInstance, ItemsSource, ItemTemplate, GetOrCreateElement, TryGetElement}
+Microsoft.UI.Xaml.IElementFactory
+Microsoft.UI.Xaml.ElementFactoryGetArgs::Data
+Microsoft.UI.Xaml.ElementFactoryRecycleArgs::Element
+Microsoft.UI.Xaml.UIElement::{StartBringIntoViewWithOptions, CanDrag, AllowDrop, DragStarting, DragOver, Drop, TabFocusNavigation, ContextFlyout}
+Microsoft.UI.Xaml.BringIntoViewOptions::{CreateInstance, VerticalAlignmentRatio, AnimationDesired}
+Microsoft.UI.Xaml.DragStartingEventArgs::Data
+Microsoft.UI.Xaml.DragEventArgs::{AcceptedOperation, Handled}
+Windows.ApplicationModel.DataTransfer.DataPackageOperation
+Microsoft.UI.Xaml.Controls.MenuFlyout::{CreateInstance, Items}
+Microsoft.UI.Xaml.Controls.MenuFlyoutItem::{CreateInstance, Text, Click}
+Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase::Opening
+
+// Screens
+Microsoft.UI.Xaml.Input.KeyboardNavigationMode
+Microsoft.UI.Xaml.Input.FocusManager::{FindFirstFocusableElement, GetFocusedElementWithRoot}
+Microsoft.UI.Xaml.Automation.AutomationProperties::SetAccessibilityView
+Microsoft.UI.Xaml.Automation.Peers.AccessibilityView
+Microsoft.UI.Input.PointerPointProperties::IsXButton1Pressed
+
+// Pictures
+Microsoft.UI.Xaml.Controls.Image::{CreateInstance, Source, Stretch}
+Microsoft.UI.Xaml.Media.Stretch
+Microsoft.UI.Xaml.Media.ImageSource
+Microsoft.UI.Xaml.Media.Imaging.BitmapImage::{CreateInstance, DecodePixelWidth, DecodePixelType, PixelWidth, PixelHeight}
+Microsoft.UI.Xaml.Media.Imaging.BitmapSource::{SetSource, PixelWidth, PixelHeight}
+Windows.Storage.Streams.InMemoryRandomAccessStream::CreateInstance
+Windows.Storage.Streams.IRandomAccessStream::{Seek, GetOutputStreamAt}
+Windows.Storage.Streams.DataWriter::{CreateDataWriter, WriteBytes, StoreAsync, DetachStream}
+Microsoft.UI.Xaml.XamlRoot::RasterizationScale
+
+// The network
+Windows.Web.Http.HttpClient::{CreateInstance, Create, SendRequestAsync}
+Windows.Web.Http.Filters.HttpBaseProtocolFilter::{CreateInstance, CacheControl, AllowUI}
+Windows.Web.Http.Filters.HttpCacheControl::{ReadBehavior, WriteBehavior}
+Windows.Web.Http.Filters.HttpCacheReadBehavior
+Windows.Web.Http.Filters.HttpCacheWriteBehavior
+Windows.Web.Http.HttpMethod::Create
+Windows.Web.Http.HttpRequestMessage::{Create, Headers, Content}
+Windows.Web.Http.HttpResponseMessage::{StatusCode, Headers, Content}
+Windows.Web.Http.HttpBufferContent::CreateFromBuffer
+Windows.Web.Http.IHttpContent::{Headers, ReadAsBufferAsync}
+Windows.Web.Http.Headers.HttpRequestHeaderCollection::TryAppendWithoutValidation
+Windows.Web.Http.Headers.HttpContentHeaderCollection::TryAppendWithoutValidation
+Windows.Web.Http.Headers.HttpResponseHeaderCollection
+Windows.Foundation.Uri::CreateUri
+Windows.Security.Cryptography.CryptographicBuffer::{CreateFromByteArray, CopyToByteArray}
+DeleteUrlCacheEntryW
+
+// The rest of the system
+Windows.ApplicationModel.DataTransfer.Clipboard::SetContent
+Windows.ApplicationModel.DataTransfer.DataPackage::{CreateInstance, SetText, Properties, RequestedOperation}
+Windows.ApplicationModel.DataTransfer.DataPackagePropertySet::Title
+Windows.ApplicationModel.DataTransfer.DataTransferManager::DataRequested
+Windows.ApplicationModel.DataTransfer.DataRequestedEventArgs::Request
+Windows.ApplicationModel.DataTransfer.DataRequest::Data
+IDataTransferManagerInterop
+ShellExecuteW
+SW_SHOWNORMAL
+MapVirtualKeyW
+MAPVK_VK_TO_CHAR
+Windows.Storage.Streams.IBuffer::Length
+Microsoft.UI.Xaml.Media.VisualTreeHelper::GetParent
+Windows.Web.Http.Filters.IHttpFilter
+Microsoft.UI.Xaml.Media.Imaging.BitmapSource::SetSourceAsync
+
+// The controls of a form, and menus
+Microsoft.UI.Xaml.Controls.Slider::{CreateInstance, StepFrequency}
+Microsoft.UI.Xaml.Controls.Primitives.RangeBase::{Minimum, Maximum, Value, SmallChange, LargeChange, ValueChanged}
+Microsoft.UI.Xaml.Controls.ProgressBar::{CreateInstance, IsIndeterminate}
+Microsoft.UI.Xaml.Controls.ComboBox::{CreateInstance, PlaceholderText}
+Microsoft.UI.Xaml.Controls.ItemsControl::ItemsSource
+Microsoft.UI.Xaml.Controls.Primitives.Selector::{SelectedIndex, SelectionChanged}
+Microsoft.UI.Xaml.Controls.RadioButtons::{CreateInstance, ItemsSource, SelectedIndex, SelectionChanged}
+Microsoft.UI.Xaml.Controls.CheckBox::CreateInstance
+Microsoft.UI.Xaml.Controls.Primitives.ToggleButton::{CreateInstance, IsChecked}
+Microsoft.UI.Xaml.UIElement::{PointerCaptures, ContextRequested}
+Microsoft.UI.Xaml.Input.ContextRequestedEventArgs::{Handled, TryGetPosition}
+Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem::{CreateInstance, IsChecked}
+Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase::{ShowAt, ShowAtWithOptions, Hide, Closed}
+Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions::{CreateInstance, Position}
+Microsoft.UI.Xaml.Automation.AutomationProperties::{SetAutomationControlType, GetName}
+Microsoft.UI.Xaml.Automation.Peers.AutomationControlType
+
+// Dialogs with something to choose in them
+Microsoft.UI.Xaml.Controls.CalendarView::{CreateInstance, SelectedDates, SetDisplayDate, SelectionMode}
+Microsoft.UI.Xaml.Controls.CalendarViewSelectionMode
+Microsoft.UI.Xaml.Controls.TimePicker::{CreateInstance, SelectedTime, Time}
+Microsoft.UI.Xaml.Controls.StackPanel::{CreateInstance, Spacing, Orientation}
+
+// Files
+IFileOpenDialog
+IFileSaveDialog
+IFileDialog
+IModalWindow
+IShellItem
+FileOpenDialog
+FileSaveDialog
+SHCreateItemFromParsingName
+FOS_PICKFOLDERS
+FOS_FORCEFILESYSTEM
+FOS_OVERWRITEPROMPT
+SIGDN_FILESYSPATH
+COMDLG_FILTERSPEC
+CoCreateInstance
+CoTaskMemFree
+CLSCTX_INPROC_SERVER
+RegGetValueW
+HKEY_CLASSES_ROOT
+RRF_RT_REG_SZ
+SHFileOperationW
+FO_DELETE
+FOF_ALLOWUNDO
+FOF_NOCONFIRMATION
+FOF_SILENT
+FOF_NOERRORUI
+FindFirstChangeNotificationW
+FindNextChangeNotification
+FindCloseChangeNotification
+FILE_NOTIFY_CHANGE_FILE_NAME
+FILE_NOTIFY_CHANGE_SIZE
+FILE_NOTIFY_CHANGE_LAST_WRITE
+WaitForMultipleObjects
+CreateEventW
+SetEvent
+CloseHandle
+WAIT_OBJECT_0
+INFINITE
+
+// Secrets, and who the user is
+CryptProtectData
+CryptUnprotectData
+CRYPT_INTEGER_BLOB
+CRYPTPROTECT_UI_FORBIDDEN
+LocalFree
+Windows.Security.Credentials.UI.UserConsentVerifier::{CheckAvailabilityAsync, RequestVerificationAsync}
+IUserConsentVerifierInterop
+
+// The rest of the modules
+SetThreadExecutionState
+ES_CONTINUOUS
+ES_DISPLAY_REQUIRED
+Windows.Security.Authorization.AppCapabilityAccess.AppCapability::{Create, CheckAccess, RequestAccessAsync}
+Windows.Security.Authorization.AppCapabilityAccess.AppCapabilityAccessStatus
+Windows.Storage.StorageFile::GetFileFromPathAsync
+Windows.Storage.IStorageItem
+Windows.ApplicationModel.DataTransfer.DataPackage::SetStorageItemsReadOnly
+
+// Streams, transfers and sockets
+Windows.Web.Http.HttpClient::SendRequestWithOptionAsync
+Windows.Web.Http.HttpCompletionOption
+Windows.Web.Http.HttpProgress
+Windows.Web.Http.HttpStreamContent::CreateFromInputStream
+Windows.Web.Http.IHttpContent::ReadAsInputStreamAsync
+Windows.Web.Http.Headers.HttpContentHeaderCollection::{ContentLength, ContentEncoding, ContentType}
+Windows.Web.Http.Headers.HttpMediaTypeHeaderValue::MediaType
+Windows.Storage.Streams.IInputStream::ReadAsync
+Windows.Storage.Streams.InputStreamOptions
+Windows.Storage.Streams.Buffer::Create
+Windows.Storage.Streams.IRandomAccessStream::Size
+Windows.Storage.StorageFile::OpenAsync
+Windows.Storage.IStorageFile::OpenAsync
+Windows.Storage.FileAccessMode
+Windows.Networking.Sockets.MessageWebSocket::{CreateInstance, Control, ConnectAsync, SendFinalFrameAsync, MessageReceived, Closed, CloseWithStatus}
+Windows.Networking.Sockets.MessageWebSocketControl::{MaxMessageSize, MessageType, DesiredUnsolicitedPongInterval}
+Windows.Networking.Sockets.SocketMessageType
+Windows.Networking.Sockets.MessageWebSocketMessageReceivedEventArgs::{MessageType, GetDataReader}
+Windows.Networking.Sockets.WebSocketClosedEventArgs::{Code, Reason}
+Windows.Storage.Streams.DataReader::{UnconsumedBufferLength, ReadBytes}
+
+// Where the computer is
+Windows.Devices.Geolocation.Geolocator::{CreateInstance, RequestAccessAsync, GetGeopositionAsync, DesiredAccuracy, DesiredAccuracyInMeters, ReportInterval, PositionChanged}
+Windows.Devices.Geolocation.GeolocationAccessStatus
+Windows.Devices.Geolocation.PositionAccuracy
+Windows.Devices.Geolocation.PositionChangedEventArgs::Position
+Windows.Devices.Geolocation.Geoposition::Coordinate
+Windows.Devices.Geolocation.Geocoordinate::{Accuracy, Altitude, Heading, Latitude, Longitude, Speed, Timestamp}
+
+// Notifications
+Windows.UI.Notifications.ToastNotificationManager::{CreateToastNotifierWithId, History}
+Windows.UI.Notifications.ToastNotificationHistory::RemoveGroupedTagWithId
+Windows.UI.Notifications.ToastNotifier::{Show, Setting}
+Windows.UI.Notifications.NotificationSetting
+Windows.UI.Notifications.ToastNotification::{CreateToastNotification, Tag, Group, Activated}
+Windows.UI.Notifications.ToastActivatedEventArgs::Arguments
+Windows.Data.Xml.Dom.XmlDocument::{CreateInstance, LoadXml}
+SetCurrentProcessExplicitAppUserModelID
+RegSetKeyValueW
+HKEY_CURRENT_USER
+REG_SZ
+SetForegroundWindow
+IsIconic
+ShowWindow
+SW_RESTORE
+
+// Links, from another program and from a second start of this one
+CreateWindowExW
+DefWindowProcW
+RegisterClassW
+FindWindowExW
+SendMessageTimeoutW
+SMTO_ABORTIFHUNG
+AllowSetForegroundWindow
+GetWindowThreadProcessId
+WM_COPYDATA
+COPYDATASTRUCT
+HWND_MESSAGE
+GetModuleHandleW
+CreateMutexW
+GetLastError
+ERROR_ALREADY_EXISTS
+BCryptGenRandom
+BCRYPT_USE_SYSTEM_PREFERRED_RNG
+BCryptHash
+BCRYPT_SHA256_ALG_HANDLE
+
+// Sounds, films, the microphone and the camera
+Windows.Media.Playback.MediaPlayer::{CreateInstance, Source, Play, Pause, Volume, IsLoopingEnabled, AutoPlay, PlaybackSession, CommandManager, SystemMediaTransportControls, MediaFailed, MediaEnded, AudioCategory, Close}
+Windows.Media.Playback.IMediaPlaybackSource
+Windows.Media.Playback.MediaPlaybackSession::{Position, PlaybackRate, NaturalDuration, PlaybackState, CanSeek}
+Windows.Media.Playback.MediaPlaybackState
+Windows.Media.Playback.MediaPlayerFailedEventArgs::{Error, ErrorMessage}
+Windows.Media.Playback.MediaPlayerError
+Windows.Media.Playback.MediaPlaybackCommandManager::IsEnabled
+Windows.Media.Core.MediaSource::{CreateFromUri, CreateFromMediaFrameSource}
+Windows.Media.SystemMediaTransportControls::{IsEnabled, IsPlayEnabled, IsPauseEnabled, IsNextEnabled, IsPreviousEnabled, PlaybackStatus, DisplayUpdater, ButtonPressed}
+Windows.Media.SystemMediaTransportControlsButtonPressedEventArgs::Button
+Windows.Media.SystemMediaTransportControlsButton
+Windows.Media.SystemMediaTransportControlsDisplayUpdater::{Type, MusicProperties, Update, ClearAll}
+Windows.Media.MusicDisplayProperties::{Title, Artist}
+Windows.Media.MediaPlaybackType
+Windows.Media.MediaPlaybackStatus
+Microsoft.UI.Xaml.Controls.MediaPlayerElement::{CreateInstance, SetMediaPlayer, AreTransportControlsEnabled, TransportControls, Stretch, IsFullWindow, IsFullWindowProperty}
+Microsoft.UI.Xaml.Controls.MediaTransportControls::{IsCompact, IsZoomButtonVisible, IsZoomEnabled}
+Windows.Media.Capture.MediaCapture::{CreateInstance, InitializeWithSettingsAsync, StartRecordToStorageFileAsync, StopRecordAsync, CapturePhotoToStorageFileAsync, FrameSources, CreateFrameReaderAsync, Failed, Close}
+Windows.Media.Capture.MediaCaptureFailedEventArgs::Message
+Windows.Media.Capture.MediaCaptureInitializationSettings::{CreateInstance, VideoDeviceId, StreamingCaptureMode, SourceGroup, MemoryPreference, SharingMode}
+Windows.Media.Capture.StreamingCaptureMode
+Windows.Media.Capture.MediaCaptureMemoryPreference
+Windows.Media.Capture.Frames.MediaFrameSource::Info
+Windows.Media.Capture.Frames.MediaFrameSourceInfo::{SourceKind, MediaStreamType}
+Windows.Media.Capture.Frames.MediaFrameSourceKind
+Windows.Media.Capture.Frames.MediaFrameReader::{StartAsync, StopAsync, TryAcquireLatestFrame, FrameArrived}
+Windows.Media.Capture.Frames.MediaFrameReference::VideoMediaFrame
+Windows.Media.Capture.Frames.VideoMediaFrame::SoftwareBitmap
+Windows.Media.Capture.MediaStreamType
+Windows.Graphics.Imaging.SoftwareBitmap::{ConvertWithAlpha, CopyToBuffer, PixelWidth, PixelHeight}
+Windows.Graphics.Imaging.BitmapPixelFormat
+Windows.Media.MediaProperties.MediaEncodingProfile::CreateM4a
+Windows.Media.MediaProperties.AudioEncodingQuality
+Windows.Media.MediaProperties.ImageEncodingProperties::CreateJpeg
+Windows.Foundation.IClosable::Close
+
+// Codes before the camera
+Windows.Devices.PointOfService.BarcodeScanner::{GetDeviceSelector, GetDefaultAsync, FromIdAsync, ClaimScannerAsync, VideoDeviceId, GetSupportedSymbologiesAsync}
+Windows.Devices.PointOfService.ClaimedBarcodeScanner::{IsDecodeDataEnabled, EnableAsync, DataReceived, StartSoftwareTriggerAsync, StopSoftwareTriggerAsync, SetActiveSymbologiesAsync}
+Windows.Devices.PointOfService.BarcodeScannerDataReceivedEventArgs::Report
+Windows.Devices.PointOfService.BarcodeScannerReport::{ScanDataLabel, ScanDataType}
+Windows.Devices.PointOfService.BarcodeSymbologies
+
+// Web pages: a window of their own above the place of the element
+Microsoft.UI.Xaml.Media.VisualTreeHelper::{FindElementsInHostCoordinatesPoint, GetOpenPopupsForXamlRoot}
+Microsoft.UI.Xaml.Controls.Primitives.Popup::Child
+Microsoft.UI.Xaml.Input.FocusManager::TryMoveFocusWithOptions
+Microsoft.UI.Xaml.Input.FindNextElementOptions::{CreateInstance, SearchRoot}
+Microsoft.UI.Xaml.Input.FocusNavigationDirection
+SetWindowPos
+RECT
+SWP_NOACTIVATE
+SWP_SHOWWINDOW
+SW_HIDE
+WS_CHILD
+WS_CLIPCHILDREN
+WS_CLIPSIBLINGS
+DestroyWindow
+ClientToScreen
+SetFocus
+GetFocus
+LoadLibraryExW
+LOAD_WITH_ALTERED_SEARCH_PATH
+
+// The first day of a week, which the calendar does not know by itself
+Microsoft.UI.Xaml.Controls.CalendarView::FirstDayOfWeek
+Windows.Globalization.DayOfWeek
+GetLocaleInfoEx
+LOCALE_IFIRSTDAYOFWEEK
+LOCALE_RETURN_NUMBER
+
+// The icon of the window, and the question whether to install the runtime
+LoadImageW
+IMAGE_ICON
+SendMessageW
+WM_SETICON
+ICON_BIG
+ICON_SMALL
+SM_CXICON
+SM_CXSMICON
+GetSystemMetrics
+MB_YESNO
+MB_ICONQUESTION
+IDYES
+
+// Not for Uxide itself: the stars of the example `gallery`
+Microsoft.UI.Xaml.Controls.RatingControl::{CreateInstance, Value, SetValue, IsClearEnabled, ValueChanged}
+
+// The other HTTP client of Windows, for the servers that the first one does not reach
+Windows.Foundation.Uri::{Host, Port, SchemeName, Path, Query}
+WinHttpOpen
+WinHttpConnect
+WinHttpOpenRequest
+WinHttpSendRequest
+WinHttpReceiveResponse
+WinHttpQueryHeaders
+WinHttpReadData
+WinHttpCloseHandle
+WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+WINHTTP_FLAG_SECURE
+WINHTTP_QUERY_STATUS_CODE
+WINHTTP_QUERY_FLAG_NUMBER
+WINHTTP_QUERY_RAW_HEADERS_CRLF

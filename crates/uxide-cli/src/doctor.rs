@@ -5,7 +5,7 @@ use std::process::Command;
 
 use crate::project::{Platform, Project};
 use crate::util::output;
-use crate::{android, elf, gtk, icons, ios, web};
+use crate::{android, elf, gtk, icons, ios, web, windows};
 
 /// The version of Rust that Uxide needs, as in its Cargo.toml.
 const RUST: &str = env!("CARGO_PKG_RUST_VERSION");
@@ -64,7 +64,7 @@ fn targets(platforms: &[Platform]) -> Option<String> {
         Platform::Android => Some(android::CHECK_TARGET),
         Platform::Web => Some(web::TARGET),
         // Built with what Rust is installed for.
-        Platform::Gtk => None,
+        Platform::Gtk | Platform::Windows => None,
         Platform::Mac => Some(ios::MAC_TARGET),
     });
     let missing: Vec<_> = needed.filter(|target| !installed.lines().any(|line| line.trim() == *target)).collect();
@@ -215,6 +215,13 @@ pub fn run() -> Result<(), String> {
         report.check(gtk::libraries());
         if let Some(missing) = gtk::missing_tools() {
             report.note(&format!("To ship for other computers than this one: {missing}"));
+        }
+    }
+
+    if platforms.contains(&Platform::Windows) {
+        report.check(windows::tools());
+        if cfg!(windows) {
+            report.check(windows::runtime());
         }
     }
 

@@ -1,9 +1,14 @@
-//! Libraries of the system on a computer that only some apps need, or only their tests. They are looked for when a module is used, so an app starts
-//! without them, and says which one is missing.
+//! Libraries of the system on a computer that only some apps need, or only their tests. They are
+//! looked for when a module is used, so an app starts without them, and says which one is missing.
 
-use std::ffi::{CString, c_char, c_int, c_void};
+#[cfg(not(target_os = "windows"))]
+use std::ffi::c_int;
+use std::ffi::{CString, c_char, c_void};
+#[cfg(target_os = "windows")]
+use std::ptr::null_mut;
 
 /// Opens a library that stays open for as long as the app runs.
+#[cfg(not(target_os = "windows"))]
 pub(crate) fn open(file: &str) -> Option<*mut c_void> {
     #[cfg_attr(target_os = "linux", link(name = "dl"))]
     unsafe extern "C" {
@@ -17,9 +22,31 @@ pub(crate) fn open(file: &str) -> Option<*mut c_void> {
     (!library.is_null()).then_some(library)
 }
 
+/// Opens a library of Windows that stays open for as long as the app runs.
+#[cfg(target_os = "windows")]
+pub(crate) fn open(file: &str) -> Option<*mut c_void> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn LoadLibraryExA(file: *const c_char, nothing: *mut c_void, how: u32) -> *mut c_void;
+    }
+    /// Not from the folder of the app or of a file that it opens, where anybody could put one.
+    const ONLY_OF_THE_SYSTEM: u32 = 0x800;
+    let file = CString::new(file).ok()?;
+    // SAFETY: the name ends with a zero, and the second place has to be null.
+    let library = unsafe { LoadLibraryExA(file.as_ptr(), null_mut(), ONLY_OF_THE_SYSTEM) };
+    (!library.is_null()).then_some(library)
+}
+
 /// The address of a function.
 pub(crate) fn find(library: *mut c_void, name: &str) -> Option<*mut c_void> {
+    #[cfg(not(target_os = "windows"))]
     unsafe extern "C" {
+        fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+    }
+    #[cfg(target_os = "windows")]
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        #[link_name = "GetProcAddress"]
         fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
     }
     let name = CString::new(name).ok()?;

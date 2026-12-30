@@ -413,7 +413,7 @@ async fn window_itself() {
         }
     };
     // At the first start of an app, macOS 26 has the window a moment late.
-    until("[desktop] in uxide.toml", || least() == CGSize { width: 480.0, height: 360.0 }).await;
+    until("[mac] in uxide.toml", || least() == CGSize { width: 480.0, height: 360.0 }).await;
     // SAFETY: a method of NSWindow without arguments.
     let title: Retained<NSString> = unsafe { msg_send![&native, title] };
     let shown = window_size();

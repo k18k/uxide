@@ -77,13 +77,12 @@ fn run_on(project: &Project, platform: &str, wanted: Option<&str>, device: Optio
         "android" => Box::new(Android::new(project, device, pictures.clone())?),
         "web" => Box::new(Browser::new(project)?),
         "mac" => Box::new(Mac::new(project, pictures.clone())?),
-        "gtk" => {
-            return Err(
-                "`uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window"
-                    .to_string(),
-            );
+        "gtk" | "windows" => {
+            return Err(format!(
+                "`uxide test` does not run apps for {platform} yet: `cargo test` runs the same tests without a window"
+            ));
         }
-        other => return Err(format!("unknown platform `{other}`: choose from ios, android, web, gtk, mac")),
+        other => return Err(format!("unknown platform `{other}`: choose from ios, android, web, gtk, windows, mac")),
     };
 
     let listener = TcpListener::bind(("127.0.0.1", 0)).map_err(|error| format!("could not listen: {error}"))?;

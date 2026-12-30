@@ -3,7 +3,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::targets;
+use crate::targets::{self, InRust};
 use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 use syn::{
@@ -17,8 +17,9 @@ pub struct Platforms {
     web: Option<Name>,
     /// The Swift class, as on iOS: the Mac runs the same Swift.
     mac: Option<Name>,
-    /// The Rust module with the functions; the file in the folder `gtk` unless given.
-    gtk: Option<Option<syn::Path>>,
+    /// The targets with a half in Rust, and the module with its functions: the file in the folder
+    /// `gtk` or `windows` unless given.
+    in_rust: Vec<(InRust, Option<syn::Path>)>,
 }
 
 /// What the module is called on a platform, if not like the trait.
@@ -26,13 +27,13 @@ type Name = Option<String>;
 
 impl Parse for Platforms {
     fn parse(input: ParseStream) -> syn::Result<Self> {
-        let mut platforms = Platforms { ios: None, android: None, web: None, mac: None, gtk: None };
+        let mut platforms = Platforms { ios: None, android: None, web: None, mac: None, in_rust: Vec::new() };
         while !input.is_empty() {
             let platform: Ident = input.parse()?;
-            if platform == "gtk" {
+            if let Some(target) = InRust::ALL.into_iter().find(|target| platform == target.name()) {
                 // Uxide itself says where its functions are: `gtk = gtk`.
                 let path = input.parse::<Option<Token![=]>>()?.map(|_| input.parse()).transpose()?;
-                platforms.gtk = Some(path);
+                platforms.in_rust.push((target, path));
                 if !input.is_empty() {
                     input.parse::<Token![,]>()?;
                 }
@@ -50,7 +51,7 @@ impl Parse for Platforms {
                 other => {
                     return Err(Error::new(
                         platform.span(),
-                        format!("`{other}` is not `ios`, `android`, `web`, `gtk` or `mac`"),
+                        format!("`{other}` is not `ios`, `android`, `web`, `gtk`, `mac` or `windows`"),
                     ));
                 }
             }
@@ -61,7 +62,7 @@ impl Parse for Platforms {
         if platforms.ios.is_none()
             && platforms.android.is_none()
             && platforms.web.is_none()
-            && platforms.gtk.is_none()
+            && platforms.in_rust.is_empty()
             && platforms.mac.is_none()
         {
             return Err(input.error("list the platforms this module has code for: `#[native_module(ios, android)]`"));
@@ -99,10 +100,11 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         platforms.ios.is_some().then_some("ios"),
         platforms.android.is_some().then_some("android"),
         platforms.web.is_some().then_some("web"),
-        platforms.gtk.is_some().then_some("gtk"),
         platforms.mac.is_some().then_some("mac"),
     ];
-    let targets = targets::Targets::new(names.into_iter().flatten().collect());
+    let targets = targets::Targets::new(
+        names.into_iter().flatten().chain(platforms.in_rust.iter().map(|(target, _)| target.name())).collect(),
+    );
     let phones: Vec<&str> = [("ios", &platforms.ios), ("android", &platforms.android)]
         .into_iter()
         .filter_map(|(phone, name)| name.is_some().then_some(phone))
@@ -186,19 +188,15 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         let mut body = quote! {
             ::uxide::module::#kind::new(#target, ::uxide::module::Arguments::default() #(#arguments)*, #decode)
         };
-        if let Some(gtk) = &platforms.gtk {
-            let own = targets::half_name(&module_name);
-            let gtk = gtk.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
+        for (platform, path) in &platforms.in_rust {
+            let own = targets::half_name(*platform, &module_name);
+            let half = path.as_ref().map_or_else(|| quote!(#own), |path| quote!(#path));
             let names: Vec<_> = (0..values.len()).map(|position| quote::format_ident!("argument_{position}")).collect();
-            body = quote! {
-                ::uxide::__on_gtk! {
-                    {
-                        #(let #names = #values;)*
-                        ::uxide::module::#kind::direct(#target, move |reply| #gtk::#function_name(#(#names,)* reply))
-                    }
-                    { #body }
-                }
+            let direct = quote! {
+                #(let #names = #values;)*
+                ::uxide::module::#kind::direct(#target, move |reply| #half::#function_name(#(#names,)* reply))
             };
+            body = platform.choose(&direct, &body);
         }
         functions.push(quote! {
             #(#attributes)*
@@ -209,16 +207,18 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
     }
 
     let works = targets.choose(&quote!(impl ::uxide::module::WorksHere for #name {}), &TokenStream::new());
-    let half = match platforms.gtk {
-        Some(None) => targets::gtk_file(&module_name, name.span())?,
-        _ => TokenStream::new(),
-    };
+    let mut halves = TokenStream::new();
+    for (target, path) in &platforms.in_rust {
+        if path.is_none() {
+            halves.extend(targets::native_file(*target, &module_name, name.span())?);
+        }
+    }
     Ok(quote! {
         #(#docs)*
         #visibility struct #name;
 
         #works
-        #half
+        #halves
 
         impl #name {
             #(#functions)*

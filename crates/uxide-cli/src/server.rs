@@ -238,6 +238,7 @@ fn build(program: &Program, quiet: bool) -> Option<PathBuf> {
     let mut command = Command::new("cargo");
     command.current_dir(&program.folder);
     command.args(["build", "-p", &program.package, "--bin", &program.name]);
+    crate::windows::prepare_other(&mut command).ok()?;
     command.arg("--message-format=json-render-diagnostics").args(quiet.then_some("--quiet"));
     let built = command.stdin(Stdio::null()).stderr(Stdio::inherit()).output().ok()?;
     if !built.status.success() {

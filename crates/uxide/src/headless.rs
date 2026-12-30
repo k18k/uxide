@@ -44,7 +44,7 @@ struct OpenSheet {
     screen: Screen,
 }
 
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 type Databases = Rc<RefCell<HashMap<(bool, String), crate::database::sqlite::Connection>>>;
 
 #[derive(Default)]
@@ -84,11 +84,11 @@ struct State {
     /// Calls of native modules without an answer yet, and all calls ever made.
     native: RefCell<Vec<(u64, NativeCall)>>,
     /// The streams that a `Service` has opened, by the number of their call.
-    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
     streams: RefCell<HashMap<u64, crate::rpc::Chunks>>,
     native_log: RefCell<Vec<String>>,
     /// The databases of [`Headless::use_database`]: whether one is encrypted, and its name.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     databases: RefCell<Option<Databases>>,
     /// What the next call of a database is answered with in place of its rows.
     database_error: RefCell<Option<String>>,
@@ -750,7 +750,7 @@ impl Headless {
     ///
     /// It is the SQLite of your computer, which macOS has and most Linux systems do; there is none on
     /// Windows. A phone may have an older one.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     pub fn use_database(&self) {
         self.state.databases.replace(Some(Databases::default()));
         self.fire(|| {});
@@ -758,7 +758,7 @@ impl Headless {
 
     /// Like [`use_database`](Self::use_database), with the databases of another app: for what
     /// happens after a restart. Both use the same ones from then on.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     pub fn use_database_of(&self, other: &Headless) {
         let databases = other.state.databases.borrow_mut().get_or_insert_default().clone();
         self.state.databases.replace(Some(databases));
@@ -766,19 +766,19 @@ impl Headless {
     }
 
     /// Looks into a database of [`use_database`](Self::use_database), or prepares it.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     pub fn database(&self, file: &str) -> TestDatabase {
         TestDatabase { databases: self.databases(), name: (false, file.to_string()) }
     }
 
     /// Like [`database`](Self::database), for one of
     /// [`Database::encrypted`](crate::Database::encrypted).
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     pub fn encrypted_database(&self, file: &str) -> TestDatabase {
         TestDatabase { databases: self.databases(), name: (true, file.to_string()) }
     }
 
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     fn databases(&self) -> Databases {
         self.state.databases.borrow_mut().get_or_insert_default().clone()
     }
@@ -789,7 +789,7 @@ impl Headless {
     }
 
     /// The oldest call of a database that waits, with what SQLite says to it.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     #[allow(clippy::type_complexity)]
     fn next_from_database(&self) -> Option<(Rc<dyn Fn(&str)>, serde_json::Value)> {
         let databases = self.state.databases.borrow().clone()?;
@@ -962,7 +962,7 @@ impl Headless {
         guard(handler);
         // Code that another thread woke in the meantime.
         self.settle();
-        #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+        #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
         while let Some((reply, answer)) = self.next_from_database() {
             guard(|| reply(&answer.to_string()));
             self.settle();
@@ -1666,7 +1666,7 @@ impl Headless {
     /// Lets a [`Service`](crate::rpc::Service), from `api::router(…)`, answer every waiting request, and those
     /// that follow from the answers. Returns how many there were. The streams of
     /// [`subscription`](crate::rpc::subscription()) get what the server has sent until now.
-    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
     pub fn answer_from(&self, service: &crate::rpc::Service) -> usize {
         let mut answered = 0;
         // Enough for any app that comes to an end.
@@ -1688,7 +1688,7 @@ impl Headless {
 
     /// Connects streams that wait for it, and hands over what has been sent. Returns
     /// whether there was anything.
-    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
     fn run_streams(&self, service: &crate::rpc::Service) -> bool {
         let is_stream = |call: &NativeCall| (call.module, call.function) == ("Streams", "open");
         let open: Vec<_> = {
@@ -2055,7 +2055,7 @@ impl Mounted {
     }
 }
 
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 fn run_in(databases: &Databases, name: &(bool, String), steps: &[crate::Sql]) -> Result<Vec<crate::Rows>, String> {
     let mut open = databases.borrow_mut();
     if !open.contains_key(name) {
@@ -2065,13 +2065,13 @@ fn run_in(databases: &Databases, name: &(bool, String), steps: &[crate::Sql]) ->
 }
 
 /// A database of [`Headless::use_database`], for the test itself.
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 pub struct TestDatabase {
     databases: Databases,
     name: (bool, String),
 }
 
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 impl TestDatabase {
     /// Runs a statement, such as one that fills a table before the app is used.
     ///

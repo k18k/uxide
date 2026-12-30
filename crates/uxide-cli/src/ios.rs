@@ -231,11 +231,9 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         entries.entry("CFBundleAllowMixedLocalizations".to_string()).or_insert_with(|| true.into());
     }
     if is_mac {
-        let desktop = config.desktop;
-        let sizes = [
-            ("UxideFirstWindow", desktop.width, desktop.height),
-            ("UxideSmallestWindow", desktop.min_width, desktop.min_height),
-        ];
+        let mac = &config.mac;
+        let sizes =
+            [("UxideFirstWindow", mac.width, mac.height), ("UxideSmallestWindow", mac.min_width, mac.min_height)];
         for (name, width, height) in sizes {
             let mut size = toml::Table::new();
             size.insert("width".into(), i64::from(width).into());

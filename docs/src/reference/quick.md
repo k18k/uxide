@@ -423,7 +423,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `on_key(\|key: Key\| …)` | | Hears a real keyboard |
 | `shortcut("Ctrl+S", "Save", \|\| …)` | | Keys pressed together |
 | `shortcut_label("Ctrl+S")` | `String` | `⌘S` on devices from Apple, for a hint |
-| `window_title(\|\| …)`, `before_close(\|\| bool)`, `close_window()` | | The window of a desktop app |
+| `window_title(\|\| …)`, `before_close(\|\| bool)`, `close_window()` | | The window of an app for a computer |
 | `keep_screen_on(true)` | | The screen stays on while the component is there |
 | `lock_orientation(Orientation::Landscape)` | | Turns the app while the component is there |
 | `keep_splash_while(move \|\| …)` | | Keeps the splash screen |
@@ -449,7 +449,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `Secrets::get(key)`, `set(key, value)`, `remove(key)` | a native call | Encrypted values |
 | `GuardedSecrets::get(key, reason, cancel)`, `set`, `has`, `remove` | a native call | Values behind a face or a finger |
 | `Biometrics::unlock(reason, other_way)`, `available()` | a native call | Asks for a face or a finger |
-| `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/desktop.md#files-of-the-user), not on the web |
+| `Folders::pick()`, `files(folder, ends)`, `read(folder, name)`, `write(folder, name, contents)`, `rename`, `remove`, `changes(folder)` | a native call | [A folder that the user has chosen](../guide/window.md#files-of-the-user), not on the web |
 | `Database::run(file, steps)`, `migrate(file, changes)`, `encrypted(file)` | a native call; `migrate` with `.await` | SQLite, with `Sql::new("… ?").bind(value)`, or `Sql::insert("table", &entry)` and `insert_or_replace` for a struct |
 | `data_dir()`, `cache_dir()` | `Option<PathBuf>` | Folders for files; none on the web |
 | `asset("a.png")` | `String` | The address of a file that ships with the app |
@@ -542,6 +542,7 @@ Write `uxide::` before these:
 | `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone |
 | `uxide build web` | |
 | `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
+| `uxide build windows` | |
 | `uxide build mac` | `--archive` for the App Store |
 | `uxide submit ios`, `uxide submit mac` | |
 | `uxide submit android` | `--track internal`, `alpha`, `beta` or `production` |
@@ -555,7 +556,7 @@ Write `uxide::` before these:
 | `uxide upgrade [<version>]` | |
 | `uxide ci github` | |
 
-A platform is `ios`, `android` or `web`, and for desktop apps `mac` or `gtk`; `run` and `test` also take several, or `all`. `--variant <name>` works with `run`, `build`, `submit`, `test`, `check`, `open` and `symbolicate`, `--verbose` with every command. `uxide --version` and `uxide --help` stand alone.
+A platform is `ios`, `android`, `web`, `gtk`, `windows` or `mac`; `run` and `test` also take several, or `all`. `--variant <name>` works with `run`, `build`, `submit`, `test`, `check`, `open` and `symbolicate`, `--verbose` with every command. `uxide --version` and `uxide --help` stand alone.
 
 Read from the environment:
 
@@ -689,15 +690,6 @@ Paths are relative to `uxide.toml`.
 | `splash` | path of a file with HTML | `[splash]` |
 | `push_key` | text: the public VAPID key | none |
 
-### [desktop]
-
-| Key | Type | Default |
-|---|---|---|
-| `width` | whole number, in points, at the first start | `1000` |
-| `height` | whole number, in points, at the first start | `720` |
-| `min_width` | whole number, in points | `360` |
-| `min_height` | whole number, in points | `300` |
-
 ### [mac]
 
 | Key | Type | Default |
@@ -706,6 +698,10 @@ Paths are relative to `uxide.toml`.
 | `category` | text like `"public.app-category.productivity"` | none |
 | `info` | table: `[mac.info]` | |
 | `entitlements` | table: `[mac.entitlements]` | |
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
 
 ### [gtk]
 
@@ -720,6 +716,20 @@ Paths are relative to `uxide.toml`.
 | `homepage` | text: an address | none |
 | `gnome` | text: a version of the GNOME runtime | `"50"` |
 | `flatpak_permissions` | list of options for `finish-args` | none |
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
+
+### [windows]
+
+| Key | Type | Default |
+|---|---|---|
+| `developer` | text | `app.name` |
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
 
 ### [patchable]
 

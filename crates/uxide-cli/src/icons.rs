@@ -43,9 +43,14 @@ fn encode(image: &RgbaImage) -> Result<Vec<u8>, String> {
     Ok(bytes.into_inner())
 }
 
+/// The icon at `size` pixels, as a PNG file.
+pub fn picture(icon: &DynamicImage, size: u32) -> Result<Vec<u8>, String> {
+    encode(&icon.resize_exact(size, size, FilterType::Lanczos3).to_rgba8())
+}
+
 /// Writes the icon at `size` pixels.
 pub fn write(icon: &DynamicImage, size: u32, path: &Path) -> Result<(), String> {
-    write_if_changed(path, &encode(&icon.resize_exact(size, size, FilterType::Lanczos3).to_rgba8())?)
+    write_if_changed(path, &picture(icon, size)?)
 }
 
 /// Writes the icon at `size` pixels with no transparency, as the App Store requires.

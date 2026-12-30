@@ -161,7 +161,7 @@ where
 /// how to end it elsewhere.
 type Started<P, O> = (Option<Work<P, O>>, Option<crate::module::Cancel>);
 
-#[cfg(any(target_os = "ios", target_os = "android", all(uxide_desktop, not(target_family = "wasm"))))]
+#[cfg(any(target_os = "ios", target_os = "android", uxide_gtk, uxide_windows))]
 fn start<P, I, O>(work: fn(&Job<P>, I) -> O, input: I, shared: Arc<Shared<P, O>>) -> Started<P, O>
 where
     P: Send + 'static,
@@ -203,7 +203,7 @@ where
 /// only one.
 #[cfg(any(
     target_os = "wasi",
-    not(any(target_os = "ios", target_os = "android", target_arch = "wasm32", uxide_desktop))
+    not(any(target_os = "ios", target_os = "android", target_arch = "wasm32", uxide_gtk, uxide_windows))
 ))]
 fn start<P: 'static, I: 'static, O: 'static>(
     work: fn(&Job<P>, I) -> O,

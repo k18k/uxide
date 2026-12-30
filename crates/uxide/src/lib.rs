@@ -42,20 +42,17 @@
 // Lets the macros' `::uxide::...` paths resolve inside this crate too.
 extern crate self as uxide;
 
-// A server and a desktop app are two builds, also on one computer. Together they would put the
+// A server and an app with a window are two builds, also on one computer. Together they would put the
 // code of the server into the app.
-#[cfg(all(uxide_desktop, feature = "server"))]
+#[cfg(all(any(uxide_gtk, uxide_windows), feature = "server"))]
 compile_error!(
-    "`--cfg uxide_desktop` builds a desktop app, and the feature `server` of `uxide` builds a server. \
+    "`--cfg uxide_gtk` and `--cfg uxide_windows` build an app, and the feature `server` of `uxide` builds a server. \
      Build the two on their own: the app without the feature, the server without the switch."
 );
-#[cfg(all(
-    uxide_desktop,
-    not(any(target_os = "linux", target_os = "ios", target_os = "android", target_family = "wasm"))
-))]
+#[cfg(any(all(uxide_gtk, not(target_os = "linux")), all(uxide_windows, not(target_os = "windows"))))]
 compile_error!(
-    "`--cfg uxide_desktop` is for Linux only: `uxide run mac` builds an app for macOS without it, and Windows \
-     comes later, see https://github.com/k18k/uxide/issues/138"
+    "`--cfg uxide_gtk` is for Linux and `--cfg uxide_windows` for Windows only. `uxide run mac` builds an app for \
+     macOS without a switch."
 );
 
 #[cfg(target_os = "android")]
@@ -67,7 +64,7 @@ pub mod context;
 mod covers;
 mod frames;
 mod gradient;
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 pub mod gtk;
 mod handles;
 mod header;
@@ -81,12 +78,13 @@ mod language;
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, target_os = "linux")
+    uxide_gtk,
+    uxide_windows
 ))]
 mod late;
-#[cfg(any(target_os = "ios", all(uxide_desktop, target_os = "linux"), test))]
+#[cfg(any(target_os = "ios", uxide_gtk, uxide_windows, test))]
 mod layout;
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 mod library;
 pub mod module;
 #[cfg(test)]
@@ -102,7 +100,7 @@ pub mod router;
 pub mod rpc;
 #[cfg(all(
     feature = "server",
-    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))
+    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))
 ))]
 pub mod server;
 pub mod sheets;
@@ -117,33 +115,49 @@ mod visits;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
+#[cfg(uxide_windows)]
+pub mod windows;
 
-/// What `#[uxide::main]` adds for a desktop app: the function that the generated program calls.
-/// Here and not in the macro, because the crate of the app does not know the name of the switch.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+/// What `#[uxide::main]` adds for `gtk` and `windows`: the function that the generated program calls.
+/// Here and not in the macro, because the crate of the app does not know the names of the switches.
+#[cfg(uxide_gtk)]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __desktop_main {
-    ($main:ident, $($size:literal),*) => {
+macro_rules! __native_main {
+    ($main:ident, gtk($($gtk:literal),*), windows($($windows:literal),*)) => {
         #[unsafe(no_mangle)]
-        extern "Rust" fn __uxide_desktop() -> ::std::process::ExitCode {
-            ::uxide::desktop::set_sizes($($size),*);
-            ::uxide::desktop::run($main)
+        extern "Rust" fn __uxide_run() -> ::std::process::ExitCode {
+            ::uxide::gtk::set_sizes($($gtk),*);
+            ::uxide::gtk::run($main)
         }
     };
 }
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(uxide_windows)]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __desktop_main {
-    ($main:ident, $($size:literal),*) => {};
+macro_rules! __native_main {
+    ($main:ident, gtk($($gtk:literal),*), windows($($windows:literal),*)) => {
+        #[unsafe(no_mangle)]
+        extern "Rust" fn __uxide_run() -> ::std::process::ExitCode {
+            ::uxide::windows::set_config($($windows),*);
+            ::uxide::windows::run($main)
+        }
+    };
 }
 
-/// The backend of the system that a desktop app is built for.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(not(any(uxide_gtk, uxide_windows)))]
 #[doc(hidden)]
-pub use gtk as desktop;
+#[macro_export]
+macro_rules! __native_main {
+    ($($anything:tt)*) => {};
+}
+
+/// The backend whose functions modules with code for both call.
+#[cfg(uxide_gtk)]
+pub(crate) use gtk as backend;
+#[cfg(uxide_windows)]
+pub(crate) use windows as backend;
 
 // Modules with native code, in a folder each. An app contains the native half
 // of those that it calls.
@@ -371,7 +385,10 @@ mod documentation {
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
-        Desktop: "docs/src/guide/desktop.md",
+        InWindow: "docs/src/guide/window.md",
+        OnMac: "docs/src/guide/mac.md",
+        OnLinux: "docs/src/guide/gtk.md",
+        OnWindows: "docs/src/guide/windows.md",
         Targets: "docs/src/guide/targets.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",
@@ -1784,7 +1801,7 @@ mod tests {
 
     /// Shows how many calls of a database have been answered. Each of these events starts one: a change
     /// of the app or its window, and coming back to this screen.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     #[component]
     fn Counts(count: Signal<usize>) -> impl IntoView {
         let load = move || {
@@ -1802,7 +1819,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     fn a_database_answers_after_everything_that_happens_to_an_app() {
         let count = signal(0);
         let mut app = Headless::mount(move || ux! { Counts { count } });
@@ -1916,8 +1933,8 @@ mod tests {
         fn beep();
     }
 
-    // The compiler refuses it in a desktop app for Linux, which has no such module.
-    #[cfg(not(all(uxide_desktop, target_os = "linux")))]
+    // The compiler refuses it in an app for Linux or Windows, which has no such module.
+    #[cfg(not(any(uxide_gtk, uxide_windows)))]
     #[test]
     fn a_native_module_answers_fails_or_is_replaced_by_the_fallback() {
         let app = Headless::mount(|| {

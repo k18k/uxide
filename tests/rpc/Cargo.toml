@@ -12,7 +12,7 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 uxide = { path = "../.." }
 serde = { version = "1", features = ["derive"] }
 
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
 uxide = { path = "../..", features = ["server"] }
 only_server = { path = "only_server" }
 

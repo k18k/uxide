@@ -10,10 +10,12 @@ use crate::module::{ElementRef, element_ref};
 use crate::prop::IntoProp;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", gtk = gtk, mac)]
+#[native_module(ios = "UxideWebViews", android = "dev.uxide.WebViews", web = "UxideWebViews", gtk = gtk, windows = windows, mac)]
 trait WebViews {
     fn run(view: ElementRef, script: String);
     fn post(view: ElementRef, text: String);
@@ -154,7 +156,7 @@ impl IntoView for WebView {
         let element = page.map(|page| page.element).or(frame.element_ref).unwrap_or_else(element_ref);
         frame.element_ref = Some(element);
         let (talks, asks) = (on_message.is_some(), on_navigate.is_some());
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         let wanted = {
             let (source, html) = (source.clone(), html.clone());
             move || (source.as_ref().map(Prop::current), html.as_ref().map(Prop::current))
@@ -192,9 +194,13 @@ impl IntoView for WebView {
                 let hear = hear.clone();
                 move |event: Value| hear(event)
             });
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(uxide_gtk)]
         {
             native = native.widget(move || gtk::page(element, (media, asks), wanted, hear));
+        }
+        #[cfg(uxide_windows)]
+        {
+            native = native.widget(move || windows::page(element, (media, asks), wanted, hear));
         }
         native.frame = frame;
         native.into_view()

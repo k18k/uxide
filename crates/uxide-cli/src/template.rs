@@ -11,6 +11,7 @@ pub struct File {
     pub contents: &'static [u8],
     /// Whether `{{name}}` placeholders are filled in.
     pub text: bool,
+    #[cfg_attr(windows, allow(dead_code, reason = "Windows knows programs by their names"))]
     pub executable: bool,
 }
 

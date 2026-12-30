@@ -1,4 +1,4 @@
-//! SQLite of a computer: for desktop apps, and for tests with `Headless`.
+//! SQLite of a computer: for apps for Linux and Windows, and for tests with `Headless`.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
@@ -24,7 +24,10 @@ const DONE: c_int = 101;
 
 #[cfg(target_os = "macos")]
 const FILE: &str = "/usr/lib/libsqlite3.dylib";
-#[cfg(not(target_os = "macos"))]
+// Windows has it for its own programs and for others.
+#[cfg(target_os = "windows")]
+const FILE: &str = "winsqlite3.dll";
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 const FILE: &str = "libsqlite3.so.0";
 
 // Looked for when somebody opens a database, so that a server or a test that has none needs nothing.

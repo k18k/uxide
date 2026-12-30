@@ -31,7 +31,7 @@ pub struct Config {
     #[serde(default)]
     pub mac: Mac,
     #[serde(default)]
-    pub desktop: Desktop,
+    pub windows: Windows,
     /// Where the app gets patches from, and who may make them.
     pub patchable: Option<Patchable>,
     #[serde(default)]
@@ -47,7 +47,7 @@ pub struct Config {
 /// The sections that a variant can change; everything else in it is a key of
 /// `[app]`.
 const SECTIONS: [&str; 12] =
-    ["app", "font", "splash", "ios", "android", "web", "gtk", "mac", "desktop", "patchable", "run", "values"];
+    ["app", "font", "splash", "ios", "android", "web", "gtk", "mac", "windows", "patchable", "run", "values"];
 
 /// The variant given with `--variant`, or in the environment.
 pub static VARIANT: OnceLock<String> = OnceLock::new();
@@ -104,6 +104,7 @@ pub enum Platform {
     Android,
     Web,
     Gtk,
+    Windows,
     Mac,
 }
 
@@ -114,13 +115,14 @@ impl Platform {
             Platform::Android => "android",
             Platform::Web => "web",
             Platform::Gtk => "gtk",
+            Platform::Windows => "windows",
             Platform::Mac => "mac",
         }
     }
 }
 
-/// Without the desktops: an app says that it is for them. Linux needs its libraries on the computer,
-/// and a window wants more of a layout than a phone.
+/// An app names the others itself: they want their tools on the computer, and more of a layout for a
+/// window than a small screen.
 fn all_platforms() -> Vec<Platform> {
     vec![Platform::Ios, Platform::Android, Platform::Web]
 }
@@ -128,6 +130,7 @@ fn all_platforms() -> Vec<Platform> {
 /// `[gtk]` in `uxide.toml`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[allow(dead_code, reason = "the sizes are checked here, and `#[uxide::main]` reads them")]
 pub struct Gtk {
     /// The processors that `uxide build gtk` builds for; that of the computer without it.
     pub architectures: Option<Vec<crate::gtk::Processor>>,
@@ -147,6 +150,16 @@ pub struct Gtk {
     /// What the Flatpak may do besides, such as `--filesystem=xdg-music:ro`.
     #[serde(default)]
     pub flatpak_permissions: Vec<String>,
+    /// How large the window is at the first start, in points.
+    #[serde(default = "default_width")]
+    pub width: u32,
+    #[serde(default = "default_height")]
+    pub height: u32,
+    /// How small people can make the window, in points.
+    #[serde(default = "default_min_width")]
+    pub min_width: u32,
+    #[serde(default = "default_min_height")]
+    pub min_height: u32,
 }
 
 impl Default for Gtk {
@@ -157,7 +170,7 @@ impl Default for Gtk {
 
 /// `[mac]` in `uxide.toml`. What an app for the Mac shares with the one for the iPhone, such as its
 /// Swift packages and the texts for permissions, stands under `[ios]`.
-#[derive(Debug, Default, Deserialize)]
+#[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Mac {
     /// The bundle id, if it is not the one for the iPhone.
@@ -170,24 +183,63 @@ pub struct Mac {
     /// What the app may use of the system, beside what Uxide sets.
     #[serde(default)]
     pub entitlements: BTreeMap<String, toml::Value>,
-}
-
-/// `[desktop]` in `uxide.toml`: the window.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-pub struct Desktop {
     /// How large the window is at the first start, in points.
+    #[serde(default = "default_width")]
     pub width: u32,
+    #[serde(default = "default_height")]
     pub height: u32,
     /// How small people can make the window, in points.
+    #[serde(default = "default_min_width")]
     pub min_width: u32,
+    #[serde(default = "default_min_height")]
     pub min_height: u32,
 }
 
-impl Default for Desktop {
+impl Default for Mac {
     fn default() -> Self {
-        Desktop { width: 1000, height: 720, min_width: 360, min_height: 300 }
+        toml::from_str("").expect("every key has a default")
     }
+}
+
+/// `[windows]` in `uxide.toml`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+#[allow(dead_code, reason = "the sizes are checked here, and `#[uxide::main]` reads them")]
+pub struct Windows {
+    /// Who makes the app, for the details that Windows shows of the program.
+    pub developer: Option<String>,
+    /// How large the window is at the first start, in points.
+    #[serde(default = "default_width")]
+    pub width: u32,
+    #[serde(default = "default_height")]
+    pub height: u32,
+    /// How small people can make the window, in points.
+    #[serde(default = "default_min_width")]
+    pub min_width: u32,
+    #[serde(default = "default_min_height")]
+    pub min_height: u32,
+}
+
+impl Default for Windows {
+    fn default() -> Self {
+        toml::from_str("").expect("every key has a default")
+    }
+}
+
+fn default_width() -> u32 {
+    1000
+}
+
+fn default_height() -> u32 {
+    720
+}
+
+fn default_min_width() -> u32 {
+    360
+}
+
+fn default_min_height() -> u32 {
+    300
 }
 
 fn default_categories() -> Vec<String> {
@@ -878,11 +930,22 @@ fn cover(base: &mut toml::Table, changes: &toml::Table) {
     }
 }
 
+/// Says where the keys of a section went that older versions had.
+fn with_new_names(error: String) -> String {
+    if !error.contains("unknown field `desktop`") {
+        return error;
+    }
+    format!(
+        "{error}\nThere is no [desktop] any more: its keys, such as `width` and `min_width`, stand under each target that \
+         has a window: [gtk], [mac] and [windows]."
+    )
+}
+
 impl Config {
     /// Reads `uxide.toml`, as it is for a variant if one is wanted. All of them
     /// are looked at, so that a mistake does not wait for the day of a release.
     fn read(source: &str, wanted: Option<&str>) -> Result<Config, String> {
-        let base: Config = toml::from_str(source).map_err(|error| error.to_string())?;
+        let base: Config = toml::from_str(source).map_err(|error| with_new_names(error.to_string()))?;
         base.check()?;
         let mut chosen = None;
         for (name, changes) in &base.variants {
@@ -1239,7 +1302,7 @@ id = "com.example.shop.beta"
             "[web]",
             "[gtk]",
             "[mac]",
-            "[desktop]",
+            "[windows]",
             "[patchable]",
             "[run]",
         ] {
@@ -1259,6 +1322,19 @@ id = "com.example.shop.beta"
                 "{section}"
             );
         }
+    }
+
+    #[test]
+    fn the_section_of_older_versions_is_explained() {
+        let error = Config::read(&format!("{SOURCE}\n[desktop]\nwidth = 420"), None).unwrap_err();
+        assert!(error.contains("stand under each target"), "{error}");
+    }
+
+    #[test]
+    fn each_target_with_a_window_has_its_own_size() {
+        let config = Config::read(&format!("{SOURCE}\n[gtk]\nwidth = 420\n[windows]\nmin_height = 90"), None).unwrap();
+        assert_eq!((config.gtk.width, config.windows.width, config.mac.width), (420, 1000, 1000));
+        assert_eq!((config.gtk.min_height, config.windows.min_height, config.mac.min_height), (300, 90, 300));
     }
 
     #[test]

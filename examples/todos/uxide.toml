@@ -3,14 +3,22 @@ name = "Todos"
 id = "com.example.todos"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android", "web", "mac", "gtk"]
+platforms = ["ios", "android", "web", "gtk", "windows", "mac"]
 
 [web]
 # Designed for a phone; centered in a wider window.
 max_width = 640
 
-[desktop]
+[mac]
 # As narrow as on a phone, since there is one column.
+width = 420
+height = 720
+
+[gtk]
+width = 420
+height = 720
+
+[windows]
 width = 420
 height = 720
 

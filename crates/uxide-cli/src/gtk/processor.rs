@@ -1,4 +1,4 @@
-//! The processors that a desktop app is built for, and the libraries it is linked with.
+//! The processors that an app for Linux is built for, and the libraries it is linked with.
 //!
 //! An app that is linked with the libraries of a new system does not start on an older one. So an
 //! app to ship is linked with those of Ubuntu 22.04, which this downloads once, as the NDK does it

@@ -220,8 +220,8 @@ fn start() {
     if STARTED.replace(true) {
         return;
     }
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
-    crate::gtk::on_keys(|name, ctrl, shift, alt, in_field| {
+    #[cfg(any(uxide_gtk, uxide_windows))]
+    crate::backend::on_keys(|name, ctrl, shift, alt, in_field| {
         Key::from_name(name).is_some_and(|key| pressed(Press { key, ctrl, shift, alt }, in_field))
     });
     native("listen", &json!({}), true, |event| {

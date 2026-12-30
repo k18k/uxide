@@ -10,19 +10,19 @@ fail() { echo "error: $*" >&2; exit 1; }
 gtk() { cargo tree -p uxide --locked --target x86_64-unknown-linux-gnu --prefix none "$@" | grep -c '^gtk4 ' || true; }
 
 echo "== Without the switch nothing needs GTK, also not a server"
-[ "$(gtk)" = 0 ] || fail "a build without --cfg uxide_desktop depends on GTK"
+[ "$(gtk)" = 0 ] || fail "a build without --cfg uxide_gtk depends on GTK"
 [ "$(gtk --features server)" = 0 ] || fail "a server depends on GTK"
 
 # A folder of its own, or each build would throw away what the other one compiled.
-export RUSTFLAGS="${RUSTFLAGS:-} --cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop
-[ "$(gtk)" != 0 ] || fail "a build with --cfg uxide_desktop does not depend on GTK"
+export RUSTFLAGS="${RUSTFLAGS:-} --cfg uxide_gtk" CARGO_TARGET_DIR=target/gtk
+[ "$(gtk)" != 0 ] || fail "a build with --cfg uxide_gtk does not depend on GTK"
 
-echo "== A desktop app with a server in it does not compile"
+echo "== An app with a server in it does not compile"
 if output=$(cargo check -p uxide --lib --features server --locked --color never 2>&1); then
-    fail "--cfg uxide_desktop and the feature server compile together"
+    fail "--cfg uxide_gtk and the feature server compile together"
 fi
 # For this reason and no other.
-grep -qF 'builds a desktop app, and the feature `server`' <<<"$output" || fail "the build failed with: $output"
+grep -qF 'build an app, and the feature `server`' <<<"$output" || fail "the build failed with: $output"
 [ "$(grep -c '^error' <<<"$output")" = 2 ] || fail "there are other errors too: $output"
 
 echo "== Clippy"

@@ -22,8 +22,10 @@ impl<'de> Deserialize<'de> for ScannedCode {
     }
 }
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// Reads one code with the camera.
 ///
@@ -59,7 +61,7 @@ mod gtk;
 /// mention: see the [guide](https://k18k.github.io/uxide/guide/media.html#scanning-codes).
 /// Among browsers, those based on Chromium can read codes on Android and on a Mac;
 /// in others it fails with a reason.
-#[native_module(ios = "UxideScanner", android = "dev.uxide.Scanner", web = "UxideScanner", gtk = gtk, mac)]
+#[native_module(ios = "UxideScanner", android = "dev.uxide.Scanner", web = "UxideScanner", gtk = gtk, windows = windows, mac)]
 pub trait Scanner {
     /// `hint` stands below the picture. `None` if the user closed it.
     fn scan(hint: String) -> Result<Option<ScannedCode>, String>;
