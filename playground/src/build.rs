@@ -20,9 +20,13 @@ const MOST_WAITING: usize = 10;
 /// Built apps to keep, about half a megabyte each.
 const MOST_SITES: usize = 400;
 
-/// Added to the project that every example is compiled in: fast to build.
-const PROFILE: &str =
-    "\n[profile.release]\nopt-level = 1\nlto = false\ncodegen-units = 16\nincremental = true\nstrip = true\n";
+/// Added to the project that every example is compiled in: fast to build, and
+/// without `unsafe`. With it a visitor could name sections and exports of the
+/// module, and wasm-bindgen follows those on the server, after the compiler.
+const PROFILE: &str = "\n[profile.release]\nopt-level = 1\nlto = false\ncodegen-units = 16\nincremental = true\nstrip = true\n\n[lints.rust]\nunsafe_code = \"forbid\"\n";
+/// Its macro writes such sections without `unsafe`, and can name files that
+/// its tool then writes wherever the name says.
+const TOOL: &str = "wasm_bindgen";
 /// Where the command puts a finished site, in the project.
 const BUILT: &str = "target/uxide/app/web-release";
 /// The address is not known before the app is built, so this stands in for it.
@@ -157,6 +161,11 @@ impl Builder {
     }
 
     pub fn build(&self, code: &str) -> Result<String, Failure> {
+        if code.contains(TOOL) {
+            return Err(Failure::Code(format!(
+                "error: the playground does not build code that names `{TOOL}`. In a project of your own it works."
+            )));
+        }
         let project = self.take()?;
         let result = self.build_in(&project, code);
         // What one visitor wrote is not there for the code of the next one.
@@ -242,7 +251,9 @@ const MADE_BY: &str = "made-by.txt";
 fn new_project(command: &Path, home: &Path, version: &str) -> Result<PathBuf, String> {
     let text = |error: std::io::Error| format!("{}: {error}", home.display());
     let project = home.join("app");
-    if std::fs::read_to_string(home.join(MADE_BY)).ok().as_deref() != Some(version) {
+    // One from before a change to what is added to it is as wrong as an old one.
+    let ours = std::fs::read_to_string(project.join("Cargo.toml")).is_ok_and(|manifest| manifest.ends_with(PROFILE));
+    if !ours || std::fs::read_to_string(home.join(MADE_BY)).ok().as_deref() != Some(version) {
         let _ = std::fs::remove_dir_all(home);
     }
     if !project.join("Cargo.toml").is_file() {
@@ -353,6 +364,21 @@ mod tests {
         let shown = message(said, Path::new("/data/builder-1/app"));
         assert_eq!(shown, "error[E0425]: cannot find value `x`\n --> src/lib.rs:4:5");
         assert_eq!(message("Building…\nno space left", Path::new("/data")), "");
+    }
+
+    #[test]
+    fn code_that_names_the_tool_of_wasm_bindgen_is_not_built() {
+        let free = Mutex::new(Free { projects: Vec::new(), waiting: 0 });
+        let builder = Builder {
+            command: "uxide".into(),
+            analyzed: PathBuf::new(),
+            free,
+            freed: Condvar::new(),
+            sites: PathBuf::new(),
+            keys: Default::default(),
+        };
+        let code = "use uxide::web::wasm_bindgen::prelude::*;";
+        assert!(matches!(builder.build(code), Err(Failure::Code(message)) if message.contains("wasm_bindgen")));
     }
 
     #[test]

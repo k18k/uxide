@@ -19,7 +19,9 @@ RUN useradd --create-home player && mkdir /data && chown -R player /data "$CARGO
 USER player
 ENV PLAYGROUND_DIR=/data HOST=0.0.0.0 PORT=8080 UXIDE=/usr/local/bin/uxide
 # Compiles Uxide and downloads the editor now and not at the first start, and
-# proves that it works.
+# proves that it works. `--build-arg RUST_ANALYZER=` leaves rust-analyzer out of
+# that, for a small server that builds the image itself and runs without it.
+ARG RUST_ANALYZER
 RUN uxide-playground check
 
 EXPOSE 8080

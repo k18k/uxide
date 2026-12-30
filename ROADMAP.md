@@ -127,7 +127,7 @@ Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
 - [ ] Comparing screenshots with stored ones; pictures of a browser
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
 - [x] Starts with several screens (`uxide new --template`), and `uxide upgrade` for the next version
-- [~] A playground in the browser: [the server for it](https://github.com/k18k/uxide/tree/main/playground) is there, but nobody hosts it yet
+- [x] A [playground in the browser](https://uxide-playground.mwdentry.stream/), and [the server for it](https://github.com/k18k/uxide/tree/main/playground) to host your own
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
 - [x] [Documentation](https://k18k.github.io/uxide/) with tested examples

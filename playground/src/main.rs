@@ -34,6 +34,26 @@ const EXAMPLES: &[(&str, &str)] = &[
     ("Drawing", include_str!("../examples/drawing.rs")),
 ];
 
+/// What `check` must see refused: each could give orders to wasm-bindgen, which
+/// runs on the server after the compiler. Added to the first example.
+const REFUSED: &[(&str, &str)] = &[
+    ("A section of its own", "#[unsafe(link_section = \"notes\")]\nstatic NOTE: [u8; 4] = *b\"note\";\n"),
+    ("An export of its own", "#[unsafe(no_mangle)]\npub extern \"C\" fn note() {}\n"),
+    (
+        "A section inside a function",
+        "fn note() {\n    #[unsafe(link_section = \"notes\")]\n    static NOTE: u8 = 0;\n}\n",
+    ),
+    (
+        "A section inside a macro",
+        "fn note() -> impl IntoView {\n    ux! { Text { {\n        #[unsafe(link_section = \"notes\")]\n        static NOTE: u8 = 0;\n        \"note\"\n    } } }\n}\n",
+    ),
+    ("An unsafe block", "fn note() -> u8 {\n    unsafe { std::hint::unreachable_unchecked() }\n}\n"),
+    (
+        "The macro of wasm-bindgen",
+        "use uxide::web::wasm_bindgen::prelude::*;\n#[wasm_bindgen(wasm_bindgen = uxide::web::wasm_bindgen)]\npub fn note() {}\n",
+    ),
+];
+
 /// Builds one address may ask for in a minute. The page asks by itself 5 seconds
 /// after a change, so 12 times at most; the rest is for the button.
 const EACH_MINUTE: usize = 24;
@@ -182,10 +202,26 @@ fn main() {
                 }
             }
         }
+        for (name, more) in REFUSED {
+            match builder.build(&format!("{}\n{more}", EXAMPLES[0].1)) {
+                // Not any mistake: the one of the rule that keeps it out.
+                Err(Failure::Code(why)) if why.contains("-F unsafe-code") || why.contains("names `wasm_bindgen`") => {
+                    println!("{name}: refused")
+                }
+                other => {
+                    failed = true;
+                    println!("{name} was not refused: {other:?}");
+                }
+            }
+        }
         let code = "fn main() {\n    uxide::prelude::signal(1).upd\n}";
         let answer = analyzer.ok().and_then(|analyzer| analyzer.answer("completion/1/33", code));
         let knows = answer.is_some_and(|answer| answer.contains("update"));
-        println!("rust-analyzer {} Uxide", if knows { "knows" } else { "does not know" });
+        // A server that will run without it has no memory to try it either.
+        let wanted = std::env::var_os("RUST_ANALYZER").is_none_or(|command| !command.is_empty());
+        if wanted {
+            println!("rust-analyzer {} Uxide", if knows { "knows" } else { "does not know" });
+        }
         // Otherwise the first press of the button would change them.
         for (name, code) in EXAMPLES {
             if builder.format(code).as_deref() != Some(*code) {
@@ -193,7 +229,7 @@ fn main() {
                 println!("{name}: not formatted, or `uxide fmt` does not work");
             }
         }
-        std::process::exit((failed || !knows).into());
+        std::process::exit((failed || wanted && !knows).into());
     }
 
     let port = setting("PORT", 8080_u16);
