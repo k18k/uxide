@@ -7,7 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
 use crate::project::{Platform, Project};
-use crate::util::{relative, remove_folder, snapshot, succeeds, wait_for_change, write_if_changed};
+use crate::util::{relative, snapshot, succeeds, wait_for_change, write_if_changed};
 use crate::windows;
 
 /// What `uxide run` does after a change.
@@ -202,11 +202,31 @@ pub fn compile(
 /// Puts what ships with the app beside its code into a folder.
 pub fn write_data(project: &Project, folder: &Path) -> Result<(), String> {
     project.copy_assets(&folder.join("assets"))?;
-    remove_folder(&folder.join("fonts"))?;
-    for font in project.fonts()? {
-        write_if_changed(&folder.join("fonts").join(&font.name), &font.contents)?;
+    let (mut fonts, folder) = (project.fonts()?, folder.join("fonts"));
+    for (place, font) in fonts.iter_mut().enumerate() {
+        font.name = plain_name(place, &font.name);
+    }
+    // Those that are still there stay as they are: the app may run and use them.
+    for old in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+        if !fonts.iter().any(|font| old.file_name() == *font.name) {
+            let _ = std::fs::remove_file(old.path());
+        }
+    }
+    for font in fonts {
+        write_if_changed(&folder.join(&font.name), &font.contents)?;
     }
     Ok(())
+}
+
+/// WinUI finds no font whose file has a space or a letter such as `ż` in its name. The place in the
+/// list keeps two names apart that become the same.
+fn plain_name(place: usize, name: &str) -> String {
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || ".-_".contains(letter);
+    if name.chars().all(is_plain) {
+        name.to_string()
+    } else {
+        format!("{place}-{}", name.replace(|letter| !is_plain(letter), "_"))
+    }
 }
 
 /// For this computer, with its own libraries.
@@ -262,9 +282,10 @@ fn state_file(project: &Project, platform: Platform) -> PathBuf {
     project.generated(platform.name()).join("state.json")
 }
 
-/// Windows lets nobody overwrite a program that runs, so the next build could not write its own.
+/// Windows lets nobody overwrite a program that runs, so the next build could not write its own. The
+/// copy is beside the assets and the fonts, as in an app that is installed: WinUI finds a font only there.
 fn copy_to_run(project: &Project, program: &Path) -> Result<PathBuf, String> {
-    let folder = project.generated("windows").join("running");
+    let folder = data(project, Platform::Windows);
     std::fs::create_dir_all(&folder).map_err(|error| format!("could not create {}: {error}", folder.display()))?;
     let copy = folder.join(program.file_name().unwrap_or_default());
     let mut copied = std::fs::copy(program, &copy);
@@ -365,6 +386,12 @@ fn watching(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_font_file_gets_a_name_that_winui_finds() {
+        assert_eq!(super::plain_name(0, "Inter-Bold.ttf"), "Inter-Bold.ttf");
+        assert_eq!(super::plain_name(2, "Pismo #1 ż.ttf"), "2-Pismo__1__.ttf");
+    }
 
     #[test]
     fn flags_of_the_user_for_every_build_stay() {

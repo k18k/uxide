@@ -23,7 +23,7 @@ This page says for every element, module and command of Uxide on which platforms
 
 **Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
-macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since the next version, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
+macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 
 ## Elements
 
@@ -247,7 +247,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
 - **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since 0.6.
 - **`uxide run --hot`**, Linux: Since 0.6.
-- **`uxide run --hot`**, Windows: The new version starts in the place of the old one, and goes on with its state and its open screens. Since the next version.
+- **`uxide run --hot`**, Windows: The new version starts in the place of the old one, and goes on with its state and its open screens. Since 0.8.
 - **`uxide run --preview`**, iOS: Without native code of your own. Installing on an iPhone was not tried.
 - **`uxide run --preview`**, Android: Without native code of your own.
 - **`uxide run --preview`**, Web: Not needed: `uxide run web --phone` opens the page.

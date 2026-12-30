@@ -629,7 +629,7 @@ docs = "commands.md"
 name = "`uxide run --hot`"
 since = "0.1"
 docs = "../guide/hot-reload.md"
-notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since 0.6.", gtk = "Since 0.6.", windows = "The new version starts in the place of the old one, and goes on with its state and its open screens. Since the next version." }
+notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since 0.6.", gtk = "Since 0.6.", windows = "The new version starts in the place of the old one, and goes on with its state and its open screens. Since 0.8." }
 
 [[group.row]]
 name = "`uxide run --preview`"

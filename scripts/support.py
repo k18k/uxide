@@ -55,7 +55,7 @@ This page says for every element, module and command of Uxide on which platforms
 
 **Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
-macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since the next version, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
+macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 """
 
 problems = []
