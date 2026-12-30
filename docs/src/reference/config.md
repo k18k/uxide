@@ -208,7 +208,7 @@ What the menu and shops for apps show; see [Linux](../guide/gtk.md). Since 0.5.
 
 ## [windows]
 
-What an app for Windows has of its own; see [Windows](../guide/windows.md). Since the next version.
+What an app for Windows has of its own; see [Windows](../guide/windows.md). Since 0.8.
 
 | Key | Default | |
 |---|---|---|

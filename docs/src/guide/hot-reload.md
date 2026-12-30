@@ -12,7 +12,7 @@ uxide run mac --hot
 uxide run all --hot       # every platform of the app at once
 ```
 
-On phones it takes less than a second, without a restart. You stay on the same tab, signals keep their values, and pushed screens [with an address](navigation.md) open again, with what was typed into them. Since 0.1.2: Android, and the screens that open again. Since 0.5: `mac`. Since 0.6: `web` and `gtk`. Since the next version: `windows`.
+On phones it takes less than a second, without a restart. You stay on the same tab, signals keep their values, and pushed screens [with an address](navigation.md) open again, with what was typed into them. Since 0.1.2: Android, and the screens that open again. Since 0.5: `mac`. Since 0.6: `web` and `gtk`. Since 0.8: `windows`.
 
 The framework is loaded once and holds all state. Only your app's code is built and loaded again; its root component runs once more, and every signal created at the same place as before takes over the old value.
 

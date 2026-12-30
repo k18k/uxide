@@ -1,6 +1,6 @@
 # Windows
 
-This page shows how an app becomes a program for Windows, with the controls of WinUI 3. Since the next version. What every app in a window has stands in [Apps in a window](window.md).
+This page shows how an app becomes a program for Windows, with the controls of WinUI 3. Since 0.8. What every app in a window has stands in [Apps in a window](window.md).
 
 <img src="../images/gallery-windows.jpg" alt="The gallery example in a window on Windows">
 

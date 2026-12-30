@@ -420,11 +420,11 @@ With the feature `server` of `uxide`, one line starts it:
 
 ```toml
 [dependencies]
-uxide = "0.7"
+uxide = "0.8"
 
 # For the server only. The last two names stand for apps with GTK and WinUI, which a server cannot be a part of.
 [target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
-uxide = { version = "0.7", features = ["server"] }
+uxide = { version = "0.8", features = ["server"] }
 ```
 
 ```rust,ignore (needs the feature server, and runs until it is stopped)
