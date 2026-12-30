@@ -16,6 +16,7 @@ mod new;
 mod patch;
 mod preview;
 mod privacy;
+mod program;
 mod project;
 mod qr;
 mod server;
@@ -27,6 +28,7 @@ mod test;
 mod upgrade;
 mod util;
 mod web;
+mod windows;
 mod xcode;
 
 use std::collections::BTreeMap;
@@ -86,6 +88,10 @@ Usage: uxide <command>
         --watch   rebuild and restart after every saved change
         --hot     load changes of the app's code into the running app
 
+  run windows [--watch]
+        Build the app as a program for this computer and open its window.
+        --watch   rebuild and restart after every saved change
+
   run mac [--watch | --hot]
         Build the app as a program for this Mac and open its window.
         --watch   rebuild and restart after every saved change
@@ -115,8 +121,9 @@ Usage: uxide <command>
         --only <text>   only the tests with this in their name
         --device        as with `run`
 
-  build ios | android | web | gtk | mac
-        Make an optimized build to ship. For Linux packages for Debian and
+  build ios | android | web | gtk | windows | mac
+        Make an optimized build to ship. For Windows a folder with the app, and
+        an archive of it. For Linux packages for Debian and
         Ubuntu, Fedora and openSUSE, and Arch, an archive for others, and a
         manifest for Flatpak; for the Mac an image to open.
         --archive   iOS and Mac: signed for the App Store
@@ -178,11 +185,23 @@ projects are generated from it into `target/uxide/`; there is nothing to
 maintain by hand.";
 
 fn main() -> ExitCode {
-    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let arguments: Vec<String> =
+        std::env::args_os().skip(1).map(|argument| argument.to_string_lossy().into_owned()).collect();
     if let [first, library, ..] = arguments.as_slice()
         && first == patch::DESCRIBE
     {
         return match patch::load(library) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{message}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    // Without Visual Studio, Rust asks this command for libraries of Windows. See `windows::prepare`.
+    let asked: Vec<_> = std::env::args_os().skip(1).collect();
+    if windows::is_for_rust(&asked) {
+        return match windows::write_imports(&asked) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {
                 eprintln!("{message}");
@@ -355,6 +374,13 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "gtk"] if hot => gtk::run_hot(),
         ["run", "gtk"] => gtk::run(watch),
         ["build", "gtk"] => gtk::build(architectures),
+        ["run", "windows"] if hot => {
+            Err("`--hot` does not work for Windows yet: `uxide run windows --watch` starts the app again after every \
+                 change"
+                .to_string())
+        }
+        ["run", "windows"] => windows::run(watch),
+        ["build", "windows"] => windows::build(),
         ["run", "mac"] if hot => mac::run_hot(),
         ["run", "mac"] => mac::run(watch),
         ["build", "mac"] => mac::ship(for_store == Some("--archive")),
@@ -410,26 +436,33 @@ fn check() -> Result<(), String> {
             println!("Linux was NOT checked: {reason}");
             continue;
         }
+        if *platform == project::Platform::Windows && !cfg!(windows) {
+            println!("Windows was NOT checked: that can only be done on Windows");
+            continue;
+        }
         let target = match platform {
             project::Platform::Ios => ios::SIMULATOR_TARGET,
             project::Platform::Android => android::CHECK_TARGET,
             project::Platform::Web => web::TARGET,
-            project::Platform::Gtk => "",
+            project::Platform::Gtk | project::Platform::Windows => "",
             project::Platform::Mac => ios::MAC_TARGET,
         };
         println!("Checking {}…", platform.name());
         let mut check = Command::new("cargo");
         check.current_dir(&project.dir).args(["check", "--quiet", "-p", &project.package, "--lib"]);
-        if *platform == project::Platform::Gtk {
-            gtk::switch(&mut check, &[]);
+        let is_program = matches!(platform, project::Platform::Gtk | project::Platform::Windows);
+        if is_program {
+            let flags =
+                if *platform == project::Platform::Windows { windows::prepare(&mut check)? } else { Vec::new() };
+            program::switch(&mut check, *platform, &flags);
             // Apart from the builds without the switch, which would be thrown away each time.
-            check.arg("--target-dir").arg(gtk::target(&project));
+            check.arg("--target-dir").arg(program::target(&project, *platform));
         } else {
             util::ensure_target(target)?;
             check.args(["--target", target]);
         }
         check.envs(project.build_env());
-        if *platform == project::Platform::Gtk {
+        if is_program {
             check.env("UXIDE_PACKAGES", "");
         }
         let compiles = match platform {
@@ -473,9 +506,9 @@ struct Together<'a> {
 /// with every line of their output marked with the platform's name.
 fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
     let Together { watch, hot, open, phone, inspect, port, device, ref env } = *options;
-    if let Some(unknown) = platforms.iter().find(|platform| !["ios", "android", "web", "gtk", "mac"].contains(platform))
-    {
-        return Err(format!("unknown platform `{unknown}`: choose from ios, android, web, gtk, mac"));
+    const ALL: [&str; 6] = ["ios", "android", "web", "gtk", "windows", "mac"];
+    if let Some(unknown) = platforms.iter().find(|platform| !ALL.contains(platform)) {
+        return Err(format!("unknown platform `{unknown}`: choose from {}", ALL.join(", ")));
     }
     let program = std::env::current_exe().map_err(|error| format!("could not find this command: {error}"))?;
     let width = platforms.iter().map(|platform| platform.len()).max().unwrap_or(0);

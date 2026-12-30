@@ -1,4 +1,4 @@
-//! The dialog that asks where a file goes. Desktops have no sheet for sharing, so sharing asks for
+//! The dialog that asks where a file goes. Linux has no sheet for sharing, so sharing asks for
 //! a place too, as a page on the web does in a browser without one.
 
 use uxide::gtk::gtk4;

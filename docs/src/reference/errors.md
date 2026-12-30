@@ -71,7 +71,7 @@ For the components of the page [Patches](../guide/patches.md).
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
 - `` `…` is not a target: there are `ios`, `android`, `web`, `gtk`, `mac` and `windows` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
 - ``` `…` is not for this target either: give it an `else` too ```: What stands behind an `else` is not for this [target](../guide/targets.md) itself.
-- ``a component without a body has native code in the folder `gtk` or `windows`, so it is for one of them alone: `#[component(gtk)]` ``: Only a widget of GTK or a control of WinUI is made this way. Give the component a body, or name one of the two alone.
+- ``a component without a body has native code in the folders `gtk` and `windows`, so it is for them alone: `#[component(gtk)]` or `#[component(gtk, windows)]` ``: Only a widget of GTK or a control of WinUI is made this way. For the other platforms there is [`Native`](../guide/native.md).
 - `the code for … belongs into …/….rs`: A `#[component(gtk)]` or `#[component(windows)]` without a body, or a `#[native_module]` with one of the two in its list, has its Rust code in this file beside `src/`.
 - `` `…` is not `ios`, `android`, `web`, `gtk`, `mac` or `windows` ``: Another word stands in the list of `#[native_module(…)]`.
 - ``the class has one name on both: the Mac runs the Swift for iOS``: `#[native_module]` has another name behind `mac =` than behind `ios =`. Write `mac` alone.
@@ -80,7 +80,7 @@ For the components of the page [Patches](../guide/patches.md).
 - `` a function of a native module has no `self` ``: Leave `self` out: the functions are called as `Module::name(…)`.
 - `` an argument must be a plain name, like `reason: String` ``: An argument is a pattern.
 
-- ``` `--cfg uxide_gtk` and `--cfg uxide_windows` build an app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds).
+- ``` `--cfg uxide_gtk` and `--cfg uxide_windows` build an app, and the feature `server` of `uxide` builds a server. Build the two on their own: the app without the feature, the server without the switch. ```: See [Separate builds](../contributing/architecture.md#a-server-and-an-app-are-separate-builds).
 - ``` `--cfg uxide_gtk` is for Linux and `--cfg uxide_windows` for Windows only. `uxide run mac` builds an app for macOS without a switch. ```: A switch is set in a build for another system.
 
 ## The compiler: addresses
@@ -178,9 +178,12 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``…: …. This command needs `uxide` …``: The command does not find its files in the crate `uxide`. Install the version of the command that the app has.
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
-- ``unknown platform `…`: choose from ios, android, web, gtk, mac``: Write it in small letters.
-- `` `--hot` is for iOS, Android and the Mac; `--watch` works on Linux ``: `--watch` builds the app again and restarts it.
-- `the app ended with …`: `uxide run gtk` and `uxide run mac` end with the app. What went wrong is above it.
+- ``unknown platform `…`: choose from ios, android, web, gtk, windows, mac``: Write it in small letters.
+- ``` `--hot` does not work for Windows yet: `uxide run windows --watch` starts the app again after every change ```: The state is gone with every start.
+- `an app for Windows can only be built on Windows`: Its icon, its libraries and the runtime are only there.
+- ``This kind of Rust needs the Build Tools of Visual Studio, …``: There are two kinds of Rust for Windows. The other one needs nothing else: `rustup default stable-gnu`.
+- ``The Windows App Runtime is missing, which apps need to start: …``: From `uxide doctor`. It is a part of Windows that Microsoft gives out on its own.
+- `the app ended with …`: `uxide run gtk`, `uxide run windows` and `uxide run mac` end with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
 - `the build failed`: Also `the build failed (see above)`: what went wrong is above it. `--verbose` shows all that Xcode and Gradle say.
@@ -284,7 +287,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `an app for the Mac can only be built on a Mac`: Leave `mac` out of `app.platforms` on other computers.
 - `an app for the Mac can only be tested on a Mac`: `cargo test` runs the same tests on any computer.
 - `the app has sent no picture`: The window of the test was not there yet, or the app has ended.
-- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/desktop.html#macos``: For `uxide build mac --archive`.
+- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/mac.html``: For `uxide build mac --archive`.
 - ``Apple did not accept the app (see above); `xcrun notarytool log` has the reasons``: The app is built and signed, but other Macs would refuse to open it.
 - ``the Keychain of a Mac wants a signed app: set `team` under [ios] in uxide.toml``: From `Secrets`, in an app that nobody has signed.
 
@@ -482,10 +485,11 @@ A text like these stands on the screen where the element should be.
 - `` `uxide test` does not run apps for Windows yet: `cargo test` runs the same tests without a window ``: Tests in a real window run on iOS, Android, the web, Linux and macOS.
 - `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which. On Windows the file is missing, or Windows cannot play its kind.
-- ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ```: See [Desktop apps](../guide/desktop.md#what-is-missing-on-linux).
-- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/desktop.md#what-is-missing-on-linux).
-- `` `…` is not there yet in apps for Windows, see https://github.com/k18k/uxide/issues/139 ``: The backend for Windows [is at its beginning](../guide/desktop.md#windows). It stands in the place of an element, in the dialog or in the terminal.
-- `This app needs the Windows App Runtime, which is not on this computer. Install version … from https://aka.ms/windowsappsdk and start the app again. (…)`: Windows says the reason in the brackets.
+- ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ```: See [what is missing on Linux](../guide/gtk.md#what-is-missing-on-linux).
+- `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/gtk.md#what-is-missing-on-linux).
+- `` `…` is not there yet in apps for Windows, see https://github.com/k18k/uxide/issues/139 ``: The backend for Windows [does not have it](../guide/windows.md). It stands in the place of an element, in the dialog or in the terminal.
+- ``This app needs the Windows App Runtime, which is not on this computer: `winget install …`, or https://aka.ms/windowsappsdk. (…)``: Windows says the reason in the brackets. A released app offers to install it.
+- `there is no secure connection to this server`: Neither of the two ways of Windows to talk to a server gets one. The certificate may be wrong, or the server wants something that this Windows does not have.
 - `WinUI does not start: …`: The Windows App Runtime is there, and something in it fails.
 - `Windows refused something: …`: A mistake in Uxide: [tell us](https://github.com/k18k/uxide/issues).
 - ``the app did not use `…` when it was built: stop `uxide run` and start it again``: The element is new since `uxide run` was started, and its native half is not in the app yet.

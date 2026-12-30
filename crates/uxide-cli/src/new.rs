@@ -393,7 +393,7 @@ const TEMPLATES: [Template; 3] = [
                  \"https://api.example.com\"\n\n# Only for `uxide run`: the one on your computer.\n[run.env]\nAPI_URL = \
                  \"http://127.0.0.1:8080\"\n",
         manifest: "\n# What only the server needs, such as a database, goes here and stays out of the apps. The last\n\
-                   # name stands for those for a desktop.\n\
+                   # names stand for those with GTK and WinUI.\n\
                    [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\", \
                    uxide_gtk, uxide_windows)))'.dependencies]\n",
         // For `#[rpc::server]` at a module with a file of its own.

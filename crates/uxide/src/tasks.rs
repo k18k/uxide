@@ -663,8 +663,8 @@ pub struct Background<T> {
     waited: bool,
 }
 
-/// Computes something without stopping the user interface: on another thread on
-/// iOS, Android and in desktop apps, or where [`Runtime::background`] takes it. In a browser a
+/// Computes something without stopping the user interface: on another thread, or
+/// where [`Runtime::background`] takes it. In a browser a
 /// closure cannot leave the only thread, so the screen is drawn first and stands
 /// still while `work` runs. [`background_job`](crate::background_job) works there
 /// too, says how far it is and can be stopped. Signals stay on the main thread:

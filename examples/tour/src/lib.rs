@@ -279,7 +279,7 @@ fn Counter() -> impl IntoView {
                 min: 1.0,
                 max: 1000000.0,
             } else {
-                GtkSlider { value: step, min: 1.0, max: 1000000.0 }
+                PlainSlider { value: step, min: 1.0, max: 1000000.0 }
             }
             Button {
                 on_click: move || {
@@ -314,7 +314,7 @@ fn Counter() -> impl IntoView {
 /// platform shows. Here iOS gets a real `UISlider`, Android a `SeekBar`
 /// (written in Kotlin in `android/`), the web a range input; each is bound
 /// both ways to a signal.
-#[component(not(gtk))]
+#[component(not(gtk, windows))]
 fn StepSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
     let native = Native::new("StepSlider");
 
@@ -372,9 +372,10 @@ fn StepSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
     native
 }
 
-/// The same with a widget of GTK for Linux, in `gtk/gtk_slider.rs`.
-#[component(gtk)]
-fn GtkSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView;
+/// The same in Rust: with a widget of GTK in `gtk/plain_slider.rs`, and of WinUI in
+/// `windows/plain_slider.rs`.
+#[component(gtk, windows)]
+fn PlainSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView;
 
 #[uxide::main]
 fn main() {

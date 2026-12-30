@@ -26,9 +26,11 @@ windows_core::link!("user32.dll" "system" fn GetKeyState(nvirtkey : i32) -> SHOR
 windows_core::link!("kernel32.dll" "system" fn GetLastError() -> DWORD);
 windows_core::link!("kernel32.dll" "system" fn GetLocaleInfoEx(lplocalename : windows_core::PCWSTR, lctype : LCTYPE, lplcdata : windows_core::PWSTR, cchdata : i32) -> i32);
 windows_core::link!("kernel32.dll" "system" fn GetModuleHandleW(lpmodulename : windows_core::PCWSTR) -> HMODULE);
+windows_core::link!("user32.dll" "system" fn GetSystemMetrics(nindex : i32) -> i32);
 windows_core::link!("kernel32.dll" "system" fn GetUserDefaultLocaleName(lplocalename : windows_core::PWSTR, cchlocalename : i32) -> i32);
 windows_core::link!("user32.dll" "system" fn GetWindowThreadProcessId(hwnd : HWND, lpdwprocessid : LPDWORD) -> DWORD);
 windows_core::link!("user32.dll" "system" fn IsIconic(hwnd : HWND) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn LoadImageW(hinst : HINSTANCE, name : windows_core::PCWSTR, r#type : UINT, cx : i32, cy : i32, fuload : UINT) -> HANDLE);
 windows_core::link!("kernel32.dll" "system" fn LoadLibraryExW(lplibfilename : windows_core::PCWSTR, hfile : HANDLE, dwflags : DWORD) -> HMODULE);
 windows_core::link!("kernel32.dll" "system" fn LocalFree(hmem : HLOCAL) -> HLOCAL);
 windows_core::link!("user32.dll" "system" fn MapVirtualKeyW(ucode : UINT, umaptype : UINT) -> UINT);
@@ -39,6 +41,7 @@ windows_core::link!("user32.dll" "system" fn RegisterClassW(lpwndclass : *const 
 windows_core::link!("shell32.dll" "system" fn SHCreateItemFromParsingName(pszpath : windows_core::PCWSTR, pbc : *mut core::ffi::c_void, riid : *const IID, ppv : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
 windows_core::link!("shell32.dll" "system" fn SHFileOperationW(lpfileop : LPSHFILEOPSTRUCTW) -> i32);
 windows_core::link!("user32.dll" "system" fn SendMessageTimeoutW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM, fuflags : UINT, utimeout : UINT, lpdwresult : PDWORD_PTR) -> LRESULT);
+windows_core::link!("user32.dll" "system" fn SendMessageW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
 windows_core::link!("shell32.dll" "system" fn SetCurrentProcessExplicitAppUserModelID(appid : windows_core::PCWSTR) -> windows_core::HRESULT);
 windows_core::link!("kernel32.dll" "system" fn SetEvent(hevent : HANDLE) -> windows_core::BOOL);
 windows_core::link!("user32.dll" "system" fn SetFocus(hwnd : HWND) -> HWND);
@@ -50,6 +53,14 @@ windows_core::link!("shell32.dll" "system" fn ShellExecuteW(hwnd : HWND, lpopera
 windows_core::link!("user32.dll" "system" fn ShowWindow(hwnd : HWND, ncmdshow : i32) -> windows_core::BOOL);
 windows_core::link!("api-ms-win-appmodel-runtime-l1-1-5.dll" "system" fn TryCreatePackageDependency(user : PSID, packagefamilyname : windows_core::PCWSTR, minversion : PACKAGE_VERSION, packagedependencyprocessorarchitectures : PackageDependencyProcessorArchitectures, lifetimekind : PackageDependencyLifetimeKind, lifetimeartifact : windows_core::PCWSTR, options : CreatePackageDependencyOptions, packagedependencyid : *mut windows_core::PWSTR) -> windows_core::HRESULT);
 windows_core::link!("kernel32.dll" "system" fn WaitForMultipleObjects(ncount : DWORD, lphandles : *const HANDLE, bwaitall : windows_core::BOOL, dwmilliseconds : DWORD) -> DWORD);
+windows_core::link!("winhttp.dll" "system" fn WinHttpCloseHandle(hinternet : HINTERNET) -> windows_core::BOOL);
+windows_core::link!("winhttp.dll" "system" fn WinHttpConnect(hsession : HINTERNET, pswzservername : windows_core::PCWSTR, nserverport : INTERNET_PORT, dwreserved : DWORD) -> HINTERNET);
+windows_core::link!("winhttp.dll" "system" fn WinHttpOpen(pszagentw : windows_core::PCWSTR, dwaccesstype : DWORD, pszproxyw : windows_core::PCWSTR, pszproxybypassw : windows_core::PCWSTR, dwflags : DWORD) -> HINTERNET);
+windows_core::link!("winhttp.dll" "system" fn WinHttpOpenRequest(hconnect : HINTERNET, pwszverb : windows_core::PCWSTR, pwszobjectname : windows_core::PCWSTR, pwszversion : windows_core::PCWSTR, pwszreferrer : windows_core::PCWSTR, ppwszaccepttypes : *mut windows_core::PCWSTR, dwflags : DWORD) -> HINTERNET);
+windows_core::link!("winhttp.dll" "system" fn WinHttpQueryHeaders(hrequest : HINTERNET, dwinfolevel : DWORD, pwszname : windows_core::PCWSTR, lpbuffer : LPVOID, lpdwbufferlength : LPDWORD, lpdwindex : LPDWORD) -> windows_core::BOOL);
+windows_core::link!("winhttp.dll" "system" fn WinHttpReadData(hrequest : HINTERNET, lpbuffer : LPVOID, dwnumberofbytestoread : DWORD, lpdwnumberofbytesread : LPDWORD) -> windows_core::BOOL);
+windows_core::link!("winhttp.dll" "system" fn WinHttpReceiveResponse(hrequest : HINTERNET, lpreserved : LPVOID) -> windows_core::BOOL);
+windows_core::link!("winhttp.dll" "system" fn WinHttpSendRequest(hrequest : HINTERNET, lpszheaders : windows_core::PCWSTR, dwheaderslength : DWORD, lpoptional : LPVOID, dwoptionallength : DWORD, dwtotallength : DWORD, dwcontext : DWORD_PTR) -> windows_core::BOOL);
 pub type ATOM = u16;
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -469,6 +480,158 @@ impl windows_core::RuntimeType for AutomationControlType {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationControlType");
 }
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationHeadingLevel(pub i32);
+impl AutomationHeadingLevel {
+    pub const None: Self = Self(0);
+    pub const Level1: Self = Self(1);
+    pub const Level2: Self = Self(2);
+    pub const Level3: Self = Self(3);
+    pub const Level4: Self = Self(4);
+    pub const Level5: Self = Self(5);
+    pub const Level6: Self = Self(6);
+    pub const Level7: Self = Self(7);
+    pub const Level8: Self = Self(8);
+    pub const Level9: Self = Self(9);
+}
+impl windows_core::imp::TypeKind for AutomationHeadingLevel {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationHeadingLevel {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationLandmarkType(pub i32);
+impl AutomationLandmarkType {
+    pub const None: Self = Self(0);
+    pub const Custom: Self = Self(1);
+    pub const Form: Self = Self(2);
+    pub const Main: Self = Self(3);
+    pub const Navigation: Self = Self(4);
+    pub const Search: Self = Self(5);
+}
+impl windows_core::imp::TypeKind for AutomationLandmarkType {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationLandmarkType {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationLandmarkType;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationLandmarkType");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationLiveSetting(pub i32);
+impl AutomationLiveSetting {
+    pub const Off: Self = Self(0);
+    pub const Polite: Self = Self(1);
+    pub const Assertive: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for AutomationLiveSetting {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationLiveSetting {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationNavigationDirection(pub i32);
+impl AutomationNavigationDirection {
+    pub const Parent: Self = Self(0);
+    pub const NextSibling: Self = Self(1);
+    pub const PreviousSibling: Self = Self(2);
+    pub const FirstChild: Self = Self(3);
+    pub const LastChild: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for AutomationNavigationDirection {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationNavigationDirection {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationNavigationDirection;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationNavigationDirection");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationOrientation(pub i32);
+impl AutomationOrientation {
+    pub const None: Self = Self(0);
+    pub const Horizontal: Self = Self(1);
+    pub const Vertical: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for AutomationOrientation {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationOrientation {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationOrientation;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationOrientation");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AutomationPeer(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(AutomationPeer, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(AutomationPeer, DependencyObject);
+impl windows_core::RuntimeType for AutomationPeer {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IAutomationPeer>();
+}
+unsafe impl windows_core::Interface for AutomationPeer {
+    type Vtable = <IAutomationPeer as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IAutomationPeer as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for AutomationPeer {
+    type Target = IAutomationPeer;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for AutomationPeer {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Peers.AutomationPeer";
+}
+unsafe impl Send for AutomationPeer {}
+unsafe impl Sync for AutomationPeer {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AutomationPeerAnnotation(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(AutomationPeerAnnotation, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(AutomationPeerAnnotation, DependencyObject);
+impl windows_core::RuntimeType for AutomationPeerAnnotation {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IAutomationPeerAnnotation>();
+}
+unsafe impl windows_core::Interface for AutomationPeerAnnotation {
+    type Vtable = <IAutomationPeerAnnotation as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IAutomationPeerAnnotation as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for AutomationPeerAnnotation {
+    type Target = IAutomationPeerAnnotation;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for AutomationPeerAnnotation {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Peers.AutomationPeerAnnotation";
+}
+unsafe impl Send for AutomationPeerAnnotation {}
+unsafe impl Sync for AutomationPeerAnnotation {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomationProperties(windows_core::IUnknown);
@@ -1652,6 +1815,35 @@ unsafe impl Send for BringIntoViewOptions {}
 unsafe impl Sync for BringIntoViewOptions {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BringIntoViewRequestedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    BringIntoViewRequestedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(BringIntoViewRequestedEventArgs, RoutedEventArgs);
+impl windows_core::RuntimeType for BringIntoViewRequestedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBringIntoViewRequestedEventArgs>();
+}
+unsafe impl windows_core::Interface for BringIntoViewRequestedEventArgs {
+    type Vtable = <IBringIntoViewRequestedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBringIntoViewRequestedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BringIntoViewRequestedEventArgs {
+    type Target = IBringIntoViewRequestedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BringIntoViewRequestedEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.BringIntoViewRequestedEventArgs";
+}
+unsafe impl Send for BringIntoViewRequestedEventArgs {}
+unsafe impl Sync for BringIntoViewRequestedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Brush(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Brush, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(Brush, IAnimationObject, DependencyObject);
@@ -2651,6 +2843,7 @@ pub struct DPI_AWARENESS_CONTEXT__ {
     pub unused: i32,
 }
 pub type DWORD = u32;
+pub type DWORD_PTR = usize;
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DataPackage(windows_core::IUnknown);
@@ -3923,6 +4116,95 @@ unsafe impl Send for FrameworkElement {}
 unsafe impl Sync for FrameworkElement {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FrameworkElementAutomationPeer(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    FrameworkElementAutomationPeer,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(FrameworkElementAutomationPeer, AutomationPeer, DependencyObject);
+impl FrameworkElementAutomationPeer {
+    pub fn CreateInstanceWithOwner_compose<P0, T>(owner: P0, compose: T) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<FrameworkElement>,
+        T: windows_core::Compose,
+    {
+        Self::IFrameworkElementAutomationPeerFactory(|this| unsafe {
+            let (derived__, base__) = windows_core::Compose::compose(compose);
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstanceWithOwner)(
+                windows_core::Interface::as_raw(this),
+                owner.param().abi(),
+                core::mem::transmute_copy(&derived__),
+                base__ as *mut _ as _,
+                &mut result__,
+            )
+            .ok()?;
+            let _ = &derived__;
+            windows_core::imp::from_abi(result__)
+        })
+    }
+    pub fn CreatePeerForElement<P0>(element: P0) -> windows_core::Result<AutomationPeer>
+    where
+        P0: windows_core::Param<UIElement>,
+    {
+        Self::IFrameworkElementAutomationPeerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreatePeerForElement)(
+                windows_core::Interface::as_raw(this),
+                element.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IFrameworkElementAutomationPeerFactory<
+        R,
+        F: FnOnce(&IFrameworkElementAutomationPeerFactory) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            FrameworkElementAutomationPeer,
+            IFrameworkElementAutomationPeerFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IFrameworkElementAutomationPeerStatics<
+        R,
+        F: FnOnce(&IFrameworkElementAutomationPeerStatics) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            FrameworkElementAutomationPeer,
+            IFrameworkElementAutomationPeerStatics,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for FrameworkElementAutomationPeer {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IFrameworkElementAutomationPeer>();
+}
+unsafe impl windows_core::Interface for FrameworkElementAutomationPeer {
+    type Vtable = <IFrameworkElementAutomationPeer as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IFrameworkElementAutomationPeer as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for FrameworkElementAutomationPeer {
+    type Target = IFrameworkElementAutomationPeer;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for FrameworkElementAutomationPeer {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer";
+}
+unsafe impl Send for FrameworkElementAutomationPeer {}
+unsafe impl Sync for FrameworkElementAutomationPeer {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GeneralTransform(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(GeneralTransform, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(GeneralTransform, DependencyObject);
@@ -4275,6 +4557,7 @@ pub type HINSTANCE = *mut HINSTANCE__;
 pub struct HINSTANCE__ {
     pub unused: i32,
 }
+pub type HINTERNET = *mut core::ffi::c_void;
 pub type HKEY = *mut HKEY__;
 pub const HKEY_CLASSES_ROOT: HKEY = -2147483648 as _;
 pub const HKEY_CURRENT_USER: HKEY = -2147483647 as _;
@@ -5590,6 +5873,1659 @@ pub struct IApplicationStatics_Vtbl {
     pub Start: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IAutomationPeer,
+    IAutomationPeer_Vtbl,
+    0xe51d3e4e_34f0_568c_999f_6277e2afe6d7
+);
+impl IAutomationPeer {
+    pub fn GetPattern(&self, patterninterface: PatternInterface) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetPattern)(
+                windows_core::Interface::as_raw(self),
+                patterninterface,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetAutomationControlType(&self) -> windows_core::Result<AutomationControlType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAutomationControlType)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetName(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetName)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn IsEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IAutomationPeer_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    EventsSource: usize,
+    SetEventsSource: usize,
+    pub GetPattern: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        PatternInterface,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    RaiseAutomationEvent: usize,
+    RaisePropertyChangedEvent: usize,
+    GetAcceleratorKey: usize,
+    GetAccessKey: usize,
+    pub GetAutomationControlType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationControlType) -> windows_core::HRESULT,
+    GetAutomationId: usize,
+    GetBoundingRectangle: usize,
+    GetChildren: usize,
+    Navigate: usize,
+    GetClassName: usize,
+    GetClickablePoint: usize,
+    GetHelpText: usize,
+    GetItemStatus: usize,
+    GetItemType: usize,
+    GetLabeledBy: usize,
+    GetLocalizedControlType: usize,
+    pub GetName:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    GetOrientation: usize,
+    HasKeyboardFocus: usize,
+    IsContentElement: usize,
+    IsControlElement: usize,
+    pub IsEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IAutomationPeerAnnotation,
+    IAutomationPeerAnnotation_Vtbl,
+    0x2738b92a_2528_5b63_973d_d29eb0593647
+);
+#[repr(C)]
+pub struct IAutomationPeerAnnotation_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IAutomationPeerOverrides,
+    IAutomationPeerOverrides_Vtbl,
+    0x44f8f6df_1b60_512d_a295_dd8c276c4618,
+    b"Microsoft.UI.Xaml.Automation.Peers.IAutomationPeerOverrides"
+);
+impl IAutomationPeerOverrides {
+    pub fn GetPatternCore(
+        &self,
+        patterninterface: PatternInterface,
+    ) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetPatternCore)(
+                windows_core::Interface::as_raw(self),
+                patterninterface,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetAcceleratorKeyCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAcceleratorKeyCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetAccessKeyCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAccessKeyCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetAutomationControlTypeCore(&self) -> windows_core::Result<AutomationControlType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAutomationControlTypeCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetAutomationIdCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAutomationIdCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetBoundingRectangleCore(&self) -> windows_core::Result<Rect> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetBoundingRectangleCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetChildrenCore(&self) -> windows_core::Result<IVector<AutomationPeer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetChildrenCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn NavigateCore(
+        &self,
+        direction: AutomationNavigationDirection,
+    ) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).NavigateCore)(
+                windows_core::Interface::as_raw(self),
+                direction,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetClassNameCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetClassNameCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetClickablePointCore(&self) -> windows_core::Result<Point> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetClickablePointCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetHelpTextCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetHelpTextCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetItemStatusCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetItemStatusCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetItemTypeCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetItemTypeCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetLabeledByCore(&self) -> windows_core::Result<AutomationPeer> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLabeledByCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetLocalizedControlTypeCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLocalizedControlTypeCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetNameCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetNameCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                })
+        }
+    }
+    pub fn GetOrientationCore(&self) -> windows_core::Result<AutomationOrientation> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetOrientationCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn HasKeyboardFocusCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).HasKeyboardFocusCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsContentElementCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsContentElementCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsControlElementCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsControlElementCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsEnabledCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsEnabledCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn IsKeyboardFocusableCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsKeyboardFocusableCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsOffscreenCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsOffscreenCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsPasswordCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPasswordCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn IsRequiredForFormCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsRequiredForFormCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetFocusCore(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetFocusCore)(windows_core::Interface::as_raw(self)).ok() }
+    }
+    pub fn GetPeerFromPointCore(&self, point: Point) -> windows_core::Result<AutomationPeer> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetPeerFromPointCore)(
+                windows_core::Interface::as_raw(self),
+                point,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetElementFromPointCore(
+        &self,
+        pointinwindowcoordinates: Point,
+    ) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetElementFromPointCore)(
+                windows_core::Interface::as_raw(self),
+                pointinwindowcoordinates,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetFocusedElementCore(&self) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFocusedElementCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetLiveSettingCore(&self) -> windows_core::Result<AutomationLiveSetting> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLiveSettingCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn ShowContextMenuCore(&self) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).ShowContextMenuCore)(windows_core::Interface::as_raw(self)).ok()
+        }
+    }
+    pub fn GetControlledPeersCore(&self) -> windows_core::Result<windows_collections::IVectorView<AutomationPeer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetControlledPeersCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetAnnotationsCore(&self) -> windows_core::Result<IVector<AutomationPeerAnnotation>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetAnnotationsCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetPositionInSetCore(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetPositionInSetCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetSizeOfSetCore(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetSizeOfSetCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetLevelCore(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLevelCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn GetLandmarkTypeCore(&self) -> windows_core::Result<AutomationLandmarkType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLandmarkTypeCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetLocalizedLandmarkTypeCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetLocalizedLandmarkTypeCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn IsPeripheralCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPeripheralCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsDataValidForFormCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsDataValidForFormCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn GetFullDescriptionCore(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFullDescriptionCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn GetDescribedByCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetDescribedByCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetFlowsToCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFlowsToCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetFlowsFromCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFlowsFromCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetCultureCore(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetCultureCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn GetHeadingLevelCore(&self) -> windows_core::Result<AutomationHeadingLevel> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetHeadingLevelCore)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn IsDialogCore(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsDialogCore)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+impl windows_core::RuntimeName for IAutomationPeerOverrides {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Peers.IAutomationPeerOverrides";
+}
+pub trait IAutomationPeerOverrides_Impl: windows_core::IUnknownImpl {
+    fn GetPatternCore(&self, patternInterface: PatternInterface) -> windows_core::Result<windows_core::IInspectable>;
+    fn GetAcceleratorKeyCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetAccessKeyCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetAutomationControlTypeCore(&self) -> windows_core::Result<AutomationControlType>;
+    fn GetAutomationIdCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetBoundingRectangleCore(&self) -> windows_core::Result<Rect>;
+    fn GetChildrenCore(&self) -> windows_core::Result<IVector<AutomationPeer>>;
+    fn NavigateCore(
+        &self,
+        direction: AutomationNavigationDirection,
+    ) -> windows_core::Result<windows_core::IInspectable>;
+    fn GetClassNameCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetClickablePointCore(&self) -> windows_core::Result<Point>;
+    fn GetHelpTextCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetItemStatusCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetItemTypeCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetLabeledByCore(&self) -> windows_core::Result<AutomationPeer>;
+    fn GetLocalizedControlTypeCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetNameCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetOrientationCore(&self) -> windows_core::Result<AutomationOrientation>;
+    fn HasKeyboardFocusCore(&self) -> windows_core::Result<bool>;
+    fn IsContentElementCore(&self) -> windows_core::Result<bool>;
+    fn IsControlElementCore(&self) -> windows_core::Result<bool>;
+    fn IsEnabledCore(&self) -> windows_core::Result<bool>;
+    fn IsKeyboardFocusableCore(&self) -> windows_core::Result<bool>;
+    fn IsOffscreenCore(&self) -> windows_core::Result<bool>;
+    fn IsPasswordCore(&self) -> windows_core::Result<bool>;
+    fn IsRequiredForFormCore(&self) -> windows_core::Result<bool>;
+    fn SetFocusCore(&self) -> windows_core::Result<()>;
+    fn GetPeerFromPointCore(&self, point: &Point) -> windows_core::Result<AutomationPeer>;
+    fn GetElementFromPointCore(
+        &self,
+        pointInWindowCoordinates: &Point,
+    ) -> windows_core::Result<windows_core::IInspectable>;
+    fn GetFocusedElementCore(&self) -> windows_core::Result<windows_core::IInspectable>;
+    fn GetLiveSettingCore(&self) -> windows_core::Result<AutomationLiveSetting>;
+    fn ShowContextMenuCore(&self) -> windows_core::Result<()>;
+    fn GetControlledPeersCore(&self) -> windows_core::Result<windows_collections::IVectorView<AutomationPeer>>;
+    fn GetAnnotationsCore(&self) -> windows_core::Result<IVector<AutomationPeerAnnotation>>;
+    fn GetPositionInSetCore(&self) -> windows_core::Result<i32>;
+    fn GetSizeOfSetCore(&self) -> windows_core::Result<i32>;
+    fn GetLevelCore(&self) -> windows_core::Result<i32>;
+    fn GetLandmarkTypeCore(&self) -> windows_core::Result<AutomationLandmarkType>;
+    fn GetLocalizedLandmarkTypeCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn IsPeripheralCore(&self) -> windows_core::Result<bool>;
+    fn IsDataValidForFormCore(&self) -> windows_core::Result<bool>;
+    fn GetFullDescriptionCore(&self) -> windows_core::Result<windows_core::HSTRING>;
+    fn GetDescribedByCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>>;
+    fn GetFlowsToCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>>;
+    fn GetFlowsFromCore(&self) -> windows_core::Result<windows_collections::IIterable<AutomationPeer>>;
+    fn GetCultureCore(&self) -> windows_core::Result<i32>;
+    fn GetHeadingLevelCore(&self) -> windows_core::Result<AutomationHeadingLevel>;
+    fn IsDialogCore(&self) -> windows_core::Result<bool>;
+}
+impl IAutomationPeerOverrides_Vtbl {
+    pub const fn new<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn GetPatternCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            patterninterface: PatternInterface,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetPatternCore(this, patterninterface) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetAcceleratorKeyCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetAcceleratorKeyCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetAccessKeyCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetAccessKeyCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetAutomationControlTypeCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut AutomationControlType,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetAutomationControlTypeCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetAutomationIdCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetAutomationIdCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetBoundingRectangleCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut Rect,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetBoundingRectangleCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetChildrenCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetChildrenCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn NavigateCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            direction: AutomationNavigationDirection,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::NavigateCore(this, direction) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetClassNameCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetClassNameCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetClickablePointCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut Point,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetClickablePointCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetHelpTextCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetHelpTextCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetItemStatusCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetItemStatusCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetItemTypeCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetItemTypeCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLabeledByCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLabeledByCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLocalizedControlTypeCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLocalizedControlTypeCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetNameCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetNameCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetOrientationCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut AutomationOrientation,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetOrientationCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn HasKeyboardFocusCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::HasKeyboardFocusCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsContentElementCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsContentElementCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsControlElementCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsControlElementCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsEnabledCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsEnabledCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsKeyboardFocusableCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsKeyboardFocusableCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsOffscreenCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsOffscreenCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsPasswordCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsPasswordCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsRequiredForFormCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsRequiredForFormCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn SetFocusCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IAutomationPeerOverrides_Impl::SetFocusCore(this).into()
+            }
+        }
+        unsafe extern "system" fn GetPeerFromPointCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            point: Point,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetPeerFromPointCore(this, &*(&raw const point).cast()) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetElementFromPointCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            pointinwindowcoordinates: Point,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetElementFromPointCore(
+                    this,
+                    &*(&raw const pointinwindowcoordinates).cast(),
+                ) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetFocusedElementCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetFocusedElementCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLiveSettingCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut AutomationLiveSetting,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLiveSettingCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn ShowContextMenuCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IAutomationPeerOverrides_Impl::ShowContextMenuCore(this).into()
+            }
+        }
+        unsafe extern "system" fn GetControlledPeersCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetControlledPeersCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetAnnotationsCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetAnnotationsCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetPositionInSetCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut i32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetPositionInSetCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetSizeOfSetCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut i32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetSizeOfSetCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLevelCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut i32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLevelCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLandmarkTypeCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut AutomationLandmarkType,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLandmarkTypeCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetLocalizedLandmarkTypeCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetLocalizedLandmarkTypeCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsPeripheralCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsPeripheralCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsDataValidForFormCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsDataValidForFormCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetFullDescriptionCore<
+            Identity: IAutomationPeerOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetFullDescriptionCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetDescribedByCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetDescribedByCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetFlowsToCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetFlowsToCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetFlowsFromCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetFlowsFromCore(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetCultureCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut i32,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetCultureCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetHeadingLevelCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut AutomationHeadingLevel,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::GetHeadingLevelCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn IsDialogCore<Identity: IAutomationPeerOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut bool,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IAutomationPeerOverrides_Impl::IsDialogCore(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        Self {
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
+            GetPatternCore: GetPatternCore::<Identity, OFFSET>,
+            GetAcceleratorKeyCore: GetAcceleratorKeyCore::<Identity, OFFSET>,
+            GetAccessKeyCore: GetAccessKeyCore::<Identity, OFFSET>,
+            GetAutomationControlTypeCore: GetAutomationControlTypeCore::<Identity, OFFSET>,
+            GetAutomationIdCore: GetAutomationIdCore::<Identity, OFFSET>,
+            GetBoundingRectangleCore: GetBoundingRectangleCore::<Identity, OFFSET>,
+            GetChildrenCore: GetChildrenCore::<Identity, OFFSET>,
+            NavigateCore: NavigateCore::<Identity, OFFSET>,
+            GetClassNameCore: GetClassNameCore::<Identity, OFFSET>,
+            GetClickablePointCore: GetClickablePointCore::<Identity, OFFSET>,
+            GetHelpTextCore: GetHelpTextCore::<Identity, OFFSET>,
+            GetItemStatusCore: GetItemStatusCore::<Identity, OFFSET>,
+            GetItemTypeCore: GetItemTypeCore::<Identity, OFFSET>,
+            GetLabeledByCore: GetLabeledByCore::<Identity, OFFSET>,
+            GetLocalizedControlTypeCore: GetLocalizedControlTypeCore::<Identity, OFFSET>,
+            GetNameCore: GetNameCore::<Identity, OFFSET>,
+            GetOrientationCore: GetOrientationCore::<Identity, OFFSET>,
+            HasKeyboardFocusCore: HasKeyboardFocusCore::<Identity, OFFSET>,
+            IsContentElementCore: IsContentElementCore::<Identity, OFFSET>,
+            IsControlElementCore: IsControlElementCore::<Identity, OFFSET>,
+            IsEnabledCore: IsEnabledCore::<Identity, OFFSET>,
+            IsKeyboardFocusableCore: IsKeyboardFocusableCore::<Identity, OFFSET>,
+            IsOffscreenCore: IsOffscreenCore::<Identity, OFFSET>,
+            IsPasswordCore: IsPasswordCore::<Identity, OFFSET>,
+            IsRequiredForFormCore: IsRequiredForFormCore::<Identity, OFFSET>,
+            SetFocusCore: SetFocusCore::<Identity, OFFSET>,
+            GetPeerFromPointCore: GetPeerFromPointCore::<Identity, OFFSET>,
+            GetElementFromPointCore: GetElementFromPointCore::<Identity, OFFSET>,
+            GetFocusedElementCore: GetFocusedElementCore::<Identity, OFFSET>,
+            GetLiveSettingCore: GetLiveSettingCore::<Identity, OFFSET>,
+            ShowContextMenuCore: ShowContextMenuCore::<Identity, OFFSET>,
+            GetControlledPeersCore: GetControlledPeersCore::<Identity, OFFSET>,
+            GetAnnotationsCore: GetAnnotationsCore::<Identity, OFFSET>,
+            GetPositionInSetCore: GetPositionInSetCore::<Identity, OFFSET>,
+            GetSizeOfSetCore: GetSizeOfSetCore::<Identity, OFFSET>,
+            GetLevelCore: GetLevelCore::<Identity, OFFSET>,
+            GetLandmarkTypeCore: GetLandmarkTypeCore::<Identity, OFFSET>,
+            GetLocalizedLandmarkTypeCore: GetLocalizedLandmarkTypeCore::<Identity, OFFSET>,
+            IsPeripheralCore: IsPeripheralCore::<Identity, OFFSET>,
+            IsDataValidForFormCore: IsDataValidForFormCore::<Identity, OFFSET>,
+            GetFullDescriptionCore: GetFullDescriptionCore::<Identity, OFFSET>,
+            GetDescribedByCore: GetDescribedByCore::<Identity, OFFSET>,
+            GetFlowsToCore: GetFlowsToCore::<Identity, OFFSET>,
+            GetFlowsFromCore: GetFlowsFromCore::<Identity, OFFSET>,
+            GetCultureCore: GetCultureCore::<Identity, OFFSET>,
+            GetHeadingLevelCore: GetHeadingLevelCore::<Identity, OFFSET>,
+            IsDialogCore: IsDialogCore::<Identity, OFFSET>,
+        }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IAutomationPeerOverrides as windows_core::Interface>::IID
+    }
+}
+#[repr(C)]
+pub struct IAutomationPeerOverrides_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub GetPatternCore: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        PatternInterface,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetAcceleratorKeyCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetAccessKeyCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetAutomationControlTypeCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationControlType) -> windows_core::HRESULT,
+    pub GetAutomationIdCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetBoundingRectangleCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Rect) -> windows_core::HRESULT,
+    pub GetChildrenCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub NavigateCore: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        AutomationNavigationDirection,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetClassNameCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetClickablePointCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Point) -> windows_core::HRESULT,
+    pub GetHelpTextCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetItemStatusCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetItemTypeCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetLabeledByCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetLocalizedControlTypeCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetNameCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetOrientationCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationOrientation) -> windows_core::HRESULT,
+    pub HasKeyboardFocusCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsContentElementCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsControlElementCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsEnabledCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsKeyboardFocusableCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsOffscreenCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsPasswordCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsRequiredForFormCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetFocusCore: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetPeerFromPointCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, Point, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetElementFromPointCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, Point, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetFocusedElementCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetLiveSettingCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationLiveSetting) -> windows_core::HRESULT,
+    pub ShowContextMenuCore: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetControlledPeersCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetAnnotationsCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetPositionInSetCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub GetSizeOfSetCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub GetLevelCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub GetLandmarkTypeCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationLandmarkType) -> windows_core::HRESULT,
+    pub GetLocalizedLandmarkTypeCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub IsPeripheralCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub IsDataValidForFormCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub GetFullDescriptionCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetDescribedByCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetFlowsToCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetFlowsFromCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetCultureCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub GetHeadingLevelCore:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AutomationHeadingLevel) -> windows_core::HRESULT,
+    pub IsDialogCore: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IAutomationProperties,
     IAutomationProperties_Vtbl,
     0x525c6a71_dd8a_52a0_977b_db1b02f8e896
@@ -6253,6 +8189,15 @@ pub struct IBringIntoViewOptions_Vtbl {
     pub VerticalAlignmentRatio: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
     pub SetVerticalAlignmentRatio: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IBringIntoViewRequestedEventArgs,
+    IBringIntoViewRequestedEventArgs_Vtbl,
+    0x807de8f9_b1dc_5a63_8101_5ee966841a27
+);
+#[repr(C)]
+pub struct IBringIntoViewRequestedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
 windows_core::imp::define_winrt_interface!(IBrush, IBrush_Vtbl, 0x2de3cb83_1329_5679_88f8_c822bc5442cb);
 impl IBrush {
     pub fn Opacity(&self) -> windows_core::Result<f64> {
@@ -6467,6 +8412,8 @@ pub struct IButtonFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+pub const ICON_BIG: i32 = 1;
+pub const ICON_SMALL: i32 = 0;
 windows_core::imp::define_winrt_interface!(ICalendarView, ICalendarView_Vtbl, 0xe786081e_b680_56ab_bfbb_52d5b17c365e);
 impl ICalendarView {
     pub fn FirstDayOfWeek(&self) -> windows_core::Result<DayOfWeek> {
@@ -7622,6 +9569,7 @@ pub struct ICryptographicBufferStatics_Vtbl {
         *mut *mut u8,
     ) -> windows_core::HRESULT,
 }
+pub const IDYES: i32 = 6;
 windows_core::imp::define_winrt_interface!(IDataPackage, IDataPackage_Vtbl, 0x61ebf5c7_efea_4346_9554_981d7e198ffe);
 impl IDataPackage {
     pub fn Properties(&self) -> windows_core::Result<DataPackagePropertySet> {
@@ -9617,6 +11565,46 @@ pub struct IFrameworkElement_Vtbl {
     pub RemoveActualThemeChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IFrameworkElementAutomationPeer,
+    IFrameworkElementAutomationPeer_Vtbl,
+    0x7dab4f24_605c_51cb_87db_3eed1b9fb37b
+);
+#[repr(C)]
+pub struct IFrameworkElementAutomationPeer_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IFrameworkElementAutomationPeerFactory,
+    IFrameworkElementAutomationPeerFactory_Vtbl,
+    0x1682c3f8_238d_5c7e_a5a5_08cc3c10ac7c
+);
+#[repr(C)]
+pub struct IFrameworkElementAutomationPeerFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstanceWithOwner: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IFrameworkElementAutomationPeerStatics,
+    IFrameworkElementAutomationPeerStatics_Vtbl,
+    0x081f6fbe_6500_528a_a506_f5a4d41ddf6c
+);
+#[repr(C)]
+pub struct IFrameworkElementAutomationPeerStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    FromElement: usize,
+    pub CreatePeerForElement: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IFrameworkElementOverrides,
     IFrameworkElementOverrides_Vtbl,
     0xffc6fd98_f38c_5904_9ce4_97a3427cf4ba,
@@ -11043,6 +13031,15 @@ pub struct IHttpTransferCodingHeaderValueCollection_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
 pub type IID = windows_core::GUID;
+windows_core::imp::define_winrt_interface!(
+    IIRawElementProviderSimple,
+    IIRawElementProviderSimple_Vtbl,
+    0xf90bc239_ade2_55c9_a838_a3b0579763c5
+);
+#[repr(C)]
+pub struct IIRawElementProviderSimple_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
 windows_core::imp::define_winrt_interface!(IImage, IImage_Vtbl, 0x220d3d8d_66de_53a1_a215_ba9c165565ab);
 impl IImage {
     pub fn Source(&self) -> windows_core::Result<ImageSource> {
@@ -11188,6 +13185,45 @@ pub struct IInputStream_Vtbl {
         InputStreamOptions,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IInvokeProvider,
+    IInvokeProvider_Vtbl,
+    0x02481105_3378_544d_b4e1_a1b368afbc02,
+    b"Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider"
+);
+windows_core::imp::interface_hierarchy!(IInvokeProvider, windows_core::IUnknown, windows_core::IInspectable);
+impl IInvokeProvider {
+    pub fn Invoke(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Invoke)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
+impl windows_core::RuntimeName for IInvokeProvider {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider";
+}
+pub trait IInvokeProvider_Impl: windows_core::IUnknownImpl {
+    fn Invoke(&self) -> windows_core::Result<()>;
+}
+impl IInvokeProvider_Vtbl {
+    pub const fn new<Identity: IInvokeProvider_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn Invoke<Identity: IInvokeProvider_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IInvokeProvider_Impl::Invoke(this).into()
+            }
+        }
+        Self { base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(), Invoke: Invoke::<Identity, OFFSET> }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IInvokeProvider as windows_core::Interface>::IID
+    }
+}
+#[repr(C)]
+pub struct IInvokeProvider_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Invoke: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IItemsControl, IItemsControl_Vtbl, 0xbf1ccb54_83e2_5b98_acbc_736f876c3d35);
 impl IItemsControl {
@@ -11356,6 +13392,15 @@ pub struct IKeyRoutedEventArgs_Vtbl {
     pub SetHandled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IKeyboardAcceleratorInvokedEventArgs,
+    IKeyboardAcceleratorInvokedEventArgs_Vtbl,
+    0x62c9fdb0_b574_527d_97eb_5c7f674441e0
+);
+#[repr(C)]
+pub struct IKeyboardAcceleratorInvokedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
     ILaunchActivatedEventArgs,
     ILaunchActivatedEventArgs_Vtbl,
     0xd505cea9_1bcb_5b29_a8be_944e00f06f78
@@ -11437,6 +13482,7 @@ pub struct ILinearGradientBrush_Vtbl {
     pub EndPoint: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Point) -> windows_core::HRESULT,
     pub SetEndPoint: unsafe extern "system" fn(*mut core::ffi::c_void, Point) -> windows_core::HRESULT,
 }
+pub const IMAGE_ICON: i32 = 1;
 windows_core::imp::define_winrt_interface!(
     IManipulationCompletedRoutedEventArgs,
     IManipulationCompletedRoutedEventArgs_Vtbl,
@@ -13185,6 +15231,7 @@ pub struct IMusicDisplayProperties_Vtbl {
 pub const INFINITE: u32 = 4294967295;
 pub type INT = i32;
 pub type INT32 = i32;
+pub type INTERNET_PORT = u16;
 windows_core::imp::define_winrt_interface!(IOutputStream, IOutputStream_Vtbl, 0x905a0fe6_bc53_11df_8c49_001e4fc686da);
 windows_core::imp::interface_hierarchy!(IOutputStream, windows_core::IUnknown, windows_core::IInspectable);
 #[repr(C)]
@@ -13814,6 +15861,15 @@ pub struct IPositionChangedEventArgs_Vtbl {
     pub Position:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IProcessKeyboardAcceleratorEventArgs,
+    IProcessKeyboardAcceleratorEventArgs_Vtbl,
+    0x9be0d058_3d26_5811_b50a_3bb80ca766c9
+);
+#[repr(C)]
+pub struct IProcessKeyboardAcceleratorEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
 windows_core::imp::define_winrt_interface!(IProgressBar, IProgressBar_Vtbl, 0x87555c8c_0aaf_52c1_8390_0db17f40438e);
 impl IProgressBar {
     pub fn IsIndeterminate(&self) -> windows_core::Result<bool> {
@@ -14219,6 +16275,121 @@ windows_core::imp::define_winrt_interface!(
 pub struct IRangeBaseValueChangedEventArgs_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
+windows_core::imp::define_winrt_interface!(IRatingControl, IRatingControl_Vtbl, 0x5488193b_ea4b_52c6_8544_c063219bcd90);
+impl IRatingControl {
+    pub fn IsClearEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsClearEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsClearEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsClearEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn Value(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Value)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetValue(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetValue)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn ValueChanged<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<RatingControl>, windows_core::Ref<windows_core::IInspectable>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<RatingControl, windows_core::IInspectable> = {
+            let com =
+                windows_core::imp::DelegateBox::<TypedEventHandler<RatingControl, windows_core::IInspectable>, F>::new(
+                    &TypedEventHandlerBox::<RatingControl, windows_core::IInspectable, F>::VTABLE,
+                    handler,
+                );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).ValueChanged)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveValueChanged,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IRatingControl_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Caption: usize,
+    SetCaption: usize,
+    InitialSetValue: usize,
+    SetInitialSetValue: usize,
+    pub IsClearEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsClearEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsReadOnly: usize,
+    SetIsReadOnly: usize,
+    MaxRating: usize,
+    SetMaxRating: usize,
+    PlaceholderValue: usize,
+    SetPlaceholderValue: usize,
+    ItemInfo: usize,
+    SetItemInfo: usize,
+    pub Value: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetValue: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub ValueChanged:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveValueChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IRatingControlFactory,
+    IRatingControlFactory_Vtbl,
+    0xa53b9b73_bff9_548d_a294_ac63d819f78a
+);
+#[repr(C)]
+pub struct IRatingControlFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct IRawElementProviderSimple(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(IRawElementProviderSimple, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(IRawElementProviderSimple, DependencyObject);
+impl windows_core::RuntimeType for IRawElementProviderSimple {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IIRawElementProviderSimple>();
+}
+unsafe impl windows_core::Interface for IRawElementProviderSimple {
+    type Vtable = <IIRawElementProviderSimple as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IIRawElementProviderSimple as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for IRawElementProviderSimple {
+    type Target = IIRawElementProviderSimple;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for IRawElementProviderSimple {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Provider.IRawElementProviderSimple";
+}
+unsafe impl Send for IRawElementProviderSimple {}
+unsafe impl Sync for IRawElementProviderSimple {}
 windows_core::imp::define_winrt_interface!(IRectangleClip, IRectangleClip_Vtbl, 0xbc261502_2259_5c01_8616_556110a09657);
 impl IRectangleClip {
     pub fn Bottom(&self) -> windows_core::Result<f32> {
@@ -14869,6 +17040,52 @@ windows_core::imp::define_winrt_interface!(
 #[repr(C)]
 pub struct ISelectionChangedEventArgs_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    ISelectionItemProvider,
+    ISelectionItemProvider_Vtbl,
+    0xc9dfdd81_d4ac_5d31_be7f_24fab16060e4
+);
+windows_core::imp::interface_hierarchy!(ISelectionItemProvider, windows_core::IUnknown, windows_core::IInspectable);
+impl ISelectionItemProvider {
+    pub fn IsSelected(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsSelected)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SelectionContainer(&self) -> windows_core::Result<IRawElementProviderSimple> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectionContainer)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn AddToSelection(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).AddToSelection)(windows_core::Interface::as_raw(self)).ok() }
+    }
+    pub fn RemoveFromSelection(&self) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).RemoveFromSelection)(windows_core::Interface::as_raw(self)).ok()
+        }
+    }
+    pub fn Select(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Select)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
+#[repr(C)]
+pub struct ISelectionItemProvider_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsSelected: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SelectionContainer:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub AddToSelection: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub RemoveFromSelection: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Select: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(ISelector, ISelector_Vtbl, 0x8f7e2159_e61d_576f_8476_f83fde3d689e);
 impl ISelector {
@@ -16985,6 +19202,76 @@ pub struct IToggleMenuFlyoutItemFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IToggleProvider,
+    IToggleProvider_Vtbl,
+    0x021080c2_30a9_52ef_bc32_2b79847b6ba7,
+    b"Microsoft.UI.Xaml.Automation.Provider.IToggleProvider"
+);
+windows_core::imp::interface_hierarchy!(IToggleProvider, windows_core::IUnknown, windows_core::IInspectable);
+impl IToggleProvider {
+    pub fn ToggleState(&self) -> windows_core::Result<ToggleState> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ToggleState)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Toggle(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Toggle)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
+impl windows_core::RuntimeName for IToggleProvider {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Automation.Provider.IToggleProvider";
+}
+pub trait IToggleProvider_Impl: windows_core::IUnknownImpl {
+    fn ToggleState(&self) -> windows_core::Result<ToggleState>;
+    fn Toggle(&self) -> windows_core::Result<()>;
+}
+impl IToggleProvider_Vtbl {
+    pub const fn new<Identity: IToggleProvider_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn ToggleState<Identity: IToggleProvider_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut ToggleState,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IToggleProvider_Impl::ToggleState(this) {
+                    Ok(ok__) => {
+                        result__.write(ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn Toggle<Identity: IToggleProvider_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IToggleProvider_Impl::Toggle(this).into()
+            }
+        }
+        Self {
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
+            ToggleState: ToggleState::<Identity, OFFSET>,
+            Toggle: Toggle::<Identity, OFFSET>,
+        }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IToggleProvider as windows_core::Interface>::IID
+    }
+}
+#[repr(C)]
+pub struct IToggleProvider_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ToggleState: unsafe extern "system" fn(*mut core::ffi::c_void, *mut ToggleState) -> windows_core::HRESULT,
+    pub Toggle: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IToggleSwitch, IToggleSwitch_Vtbl, 0x1b17eeb1_74bf_5a83_8161_a86f0fdcdf24);
 impl IToggleSwitch {
     pub fn IsOn(&self) -> windows_core::Result<bool> {
@@ -18365,6 +20652,311 @@ pub struct IUIElementCollection_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     pub Move: unsafe extern "system" fn(*mut core::ffi::c_void, u32, u32) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IUIElementOverrides,
+    IUIElementOverrides_Vtbl,
+    0x9034f41e_ab7b_59e7_8168_50de6b689dde,
+    b"Microsoft.UI.Xaml.IUIElementOverrides"
+);
+impl IUIElementOverrides {
+    pub fn OnCreateAutomationPeer(&self) -> windows_core::Result<AutomationPeer> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).OnCreateAutomationPeer)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn OnDisconnectVisualChildren(&self) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).OnDisconnectVisualChildren)(windows_core::Interface::as_raw(self))
+                .ok()
+        }
+    }
+    pub fn FindSubElementsForTouchTargeting(
+        &self,
+        point: Point,
+        boundingrect: Rect,
+    ) -> windows_core::Result<windows_collections::IIterable<windows_collections::IIterable<Point>>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).FindSubElementsForTouchTargeting)(
+                windows_core::Interface::as_raw(self),
+                point,
+                boundingrect,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetChildrenInTabFocusOrder(&self) -> windows_core::Result<windows_collections::IIterable<DependencyObject>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetChildrenInTabFocusOrder)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn OnKeyboardAcceleratorInvoked<P0>(&self, args: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<KeyboardAcceleratorInvokedEventArgs>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).OnKeyboardAcceleratorInvoked)(
+                windows_core::Interface::as_raw(self),
+                args.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn OnProcessKeyboardAccelerators<P0>(&self, args: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<ProcessKeyboardAcceleratorEventArgs>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).OnProcessKeyboardAccelerators)(
+                windows_core::Interface::as_raw(self),
+                args.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn OnBringIntoViewRequested<P0>(&self, e: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<BringIntoViewRequestedEventArgs>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).OnBringIntoViewRequested)(
+                windows_core::Interface::as_raw(self),
+                e.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn PopulatePropertyInfoOverride<P1>(
+        &self,
+        propertyname: &str,
+        animationpropertyinfo: P1,
+    ) -> windows_core::Result<()>
+    where
+        P1: windows_core::Param<AnimationPropertyInfo>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).PopulatePropertyInfoOverride)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(propertyname)),
+                animationpropertyinfo.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+impl windows_core::RuntimeName for IUIElementOverrides {
+    const NAME: &'static str = "Microsoft.UI.Xaml.IUIElementOverrides";
+}
+pub trait IUIElementOverrides_Impl: windows_core::IUnknownImpl {
+    fn OnCreateAutomationPeer(&self) -> windows_core::Result<AutomationPeer>;
+    fn OnDisconnectVisualChildren(&self) -> windows_core::Result<()>;
+    fn FindSubElementsForTouchTargeting(
+        &self,
+        point: &Point,
+        boundingRect: &Rect,
+    ) -> windows_core::Result<windows_collections::IIterable<windows_collections::IIterable<Point>>>;
+    fn GetChildrenInTabFocusOrder(&self) -> windows_core::Result<windows_collections::IIterable<DependencyObject>>;
+    fn OnKeyboardAcceleratorInvoked(
+        &self,
+        args: windows_core::Ref<KeyboardAcceleratorInvokedEventArgs>,
+    ) -> windows_core::Result<()>;
+    fn OnProcessKeyboardAccelerators(
+        &self,
+        args: windows_core::Ref<ProcessKeyboardAcceleratorEventArgs>,
+    ) -> windows_core::Result<()>;
+    fn OnBringIntoViewRequested(
+        &self,
+        e: windows_core::Ref<BringIntoViewRequestedEventArgs>,
+    ) -> windows_core::Result<()>;
+    fn PopulatePropertyInfoOverride(
+        &self,
+        propertyName: &windows_core::HSTRING,
+        animationPropertyInfo: windows_core::Ref<AnimationPropertyInfo>,
+    ) -> windows_core::Result<()>;
+}
+impl IUIElementOverrides_Vtbl {
+    pub const fn new<Identity: IUIElementOverrides_Impl, const OFFSET: isize>() -> Self {
+        unsafe extern "system" fn OnCreateAutomationPeer<Identity: IUIElementOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IUIElementOverrides_Impl::OnCreateAutomationPeer(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn OnDisconnectVisualChildren<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IUIElementOverrides_Impl::OnDisconnectVisualChildren(this).into()
+            }
+        }
+        unsafe extern "system" fn FindSubElementsForTouchTargeting<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            point: Point,
+            boundingrect: Rect,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IUIElementOverrides_Impl::FindSubElementsForTouchTargeting(
+                    this,
+                    &*(&raw const point).cast(),
+                    &*(&raw const boundingrect).cast(),
+                ) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn GetChildrenInTabFocusOrder<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            result__: *mut *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                match IUIElementOverrides_Impl::GetChildrenInTabFocusOrder(this) {
+                    Ok(ok__) => {
+                        core::ptr::write(result__.cast(), ok__);
+                        windows_core::HRESULT(0)
+                    }
+                    Err(err) => {
+                        result__.write_bytes(0, 1);
+                        err.into()
+                    }
+                }
+            }
+        }
+        unsafe extern "system" fn OnKeyboardAcceleratorInvoked<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            args: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IUIElementOverrides_Impl::OnKeyboardAcceleratorInvoked(this, core::mem::transmute_copy(&args)).into()
+            }
+        }
+        unsafe extern "system" fn OnProcessKeyboardAccelerators<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            args: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IUIElementOverrides_Impl::OnProcessKeyboardAccelerators(this, core::mem::transmute_copy(&args)).into()
+            }
+        }
+        unsafe extern "system" fn OnBringIntoViewRequested<Identity: IUIElementOverrides_Impl, const OFFSET: isize>(
+            this: *mut core::ffi::c_void,
+            e: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IUIElementOverrides_Impl::OnBringIntoViewRequested(this, core::mem::transmute_copy(&e)).into()
+            }
+        }
+        unsafe extern "system" fn PopulatePropertyInfoOverride<
+            Identity: IUIElementOverrides_Impl,
+            const OFFSET: isize,
+        >(
+            this: *mut core::ffi::c_void,
+            propertyname: *mut core::ffi::c_void,
+            animationpropertyinfo: *mut core::ffi::c_void,
+        ) -> windows_core::HRESULT {
+            unsafe {
+                let this: &Identity = &*((this as *const *const ()).offset(OFFSET) as *const Identity);
+                IUIElementOverrides_Impl::PopulatePropertyInfoOverride(
+                    this,
+                    &*(&raw const propertyname).cast(),
+                    core::mem::transmute_copy(&animationpropertyinfo),
+                )
+                .into()
+            }
+        }
+        Self {
+            base__: windows_core::IInspectable_Vtbl::new::<Identity, OFFSET>(),
+            OnCreateAutomationPeer: OnCreateAutomationPeer::<Identity, OFFSET>,
+            OnDisconnectVisualChildren: OnDisconnectVisualChildren::<Identity, OFFSET>,
+            FindSubElementsForTouchTargeting: FindSubElementsForTouchTargeting::<Identity, OFFSET>,
+            GetChildrenInTabFocusOrder: GetChildrenInTabFocusOrder::<Identity, OFFSET>,
+            OnKeyboardAcceleratorInvoked: OnKeyboardAcceleratorInvoked::<Identity, OFFSET>,
+            OnProcessKeyboardAccelerators: OnProcessKeyboardAccelerators::<Identity, OFFSET>,
+            OnBringIntoViewRequested: OnBringIntoViewRequested::<Identity, OFFSET>,
+            PopulatePropertyInfoOverride: PopulatePropertyInfoOverride::<Identity, OFFSET>,
+        }
+    }
+    pub fn matches(iid: &windows_core::GUID) -> bool {
+        iid == &<IUIElementOverrides as windows_core::Interface>::IID
+    }
+}
+#[repr(C)]
+pub struct IUIElementOverrides_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub OnCreateAutomationPeer:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub OnDisconnectVisualChildren: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub FindSubElementsForTouchTargeting: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        Point,
+        Rect,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetChildrenInTabFocusOrder:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub OnKeyboardAcceleratorInvoked:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub OnProcessKeyboardAccelerators:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub OnBringIntoViewRequested:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub PopulatePropertyInfoOverride: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IUISettings, IUISettings_Vtbl, 0x85361600_1c63_4627_bcb1_3a89e0bc9c55);
 impl IUISettings {
     pub fn AnimationsEnabled(&self) -> windows_core::Result<bool> {
@@ -18487,9 +21079,76 @@ windows_core::imp::define_winrt_interface!(
     IUriRuntimeClass_Vtbl,
     0x9e365e57_48b2_4160_956f_c7385120bbfc
 );
+impl IUriRuntimeClass {
+    pub fn Host(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Host)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn Path(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Path)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn Query(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Query)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn SchemeName(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SchemeName)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                })
+        }
+    }
+    pub fn Port(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Port)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
 #[repr(C)]
 pub struct IUriRuntimeClass_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+    AbsoluteUri: usize,
+    DisplayUri: usize,
+    Domain: usize,
+    Extension: usize,
+    Fragment: usize,
+    pub Host: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    Password: usize,
+    pub Path: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Query: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    QueryParsed: usize,
+    RawUri: usize,
+    pub SchemeName:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    UserName: usize,
+    pub Port: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IUriRuntimeClassFactory,
@@ -20087,6 +22746,34 @@ impl windows_core::RuntimeName for KeyRoutedEventArgs {
 unsafe impl Send for KeyRoutedEventArgs {}
 unsafe impl Sync for KeyRoutedEventArgs {}
 #[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct KeyboardAcceleratorInvokedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    KeyboardAcceleratorInvokedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for KeyboardAcceleratorInvokedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IKeyboardAcceleratorInvokedEventArgs>();
+}
+unsafe impl windows_core::Interface for KeyboardAcceleratorInvokedEventArgs {
+    type Vtable = <IKeyboardAcceleratorInvokedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IKeyboardAcceleratorInvokedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for KeyboardAcceleratorInvokedEventArgs {
+    type Target = IKeyboardAcceleratorInvokedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for KeyboardAcceleratorInvokedEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Input.KeyboardAcceleratorInvokedEventArgs";
+}
+unsafe impl Send for KeyboardAcceleratorInvokedEventArgs {}
+unsafe impl Sync for KeyboardAcceleratorInvokedEventArgs {}
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct KeyboardNavigationMode(pub i32);
 impl KeyboardNavigationMode {
@@ -20233,6 +22920,8 @@ unsafe impl Send for LinearGradientBrush {}
 unsafe impl Sync for LinearGradientBrush {}
 pub const MAPVK_VK_TO_CHAR: i32 = 2;
 pub const MB_ICONERROR: i32 = 16;
+pub const MB_ICONQUESTION: i32 = 32;
+pub const MB_YESNO: i32 = 4;
 windows_core::imp::define_interface!(
     ManipulationCompletedEventHandler,
     ManipulationCompletedEventHandler_Vtbl,
@@ -21908,6 +24597,54 @@ unsafe impl Send for PathSegmentCollection {}
 unsafe impl Sync for PathSegmentCollection {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PatternInterface(pub i32);
+impl PatternInterface {
+    pub const Invoke: Self = Self(0);
+    pub const Selection: Self = Self(1);
+    pub const Value: Self = Self(2);
+    pub const RangeValue: Self = Self(3);
+    pub const Scroll: Self = Self(4);
+    pub const ScrollItem: Self = Self(5);
+    pub const ExpandCollapse: Self = Self(6);
+    pub const Grid: Self = Self(7);
+    pub const GridItem: Self = Self(8);
+    pub const MultipleView: Self = Self(9);
+    pub const Window: Self = Self(10);
+    pub const SelectionItem: Self = Self(11);
+    pub const Dock: Self = Self(12);
+    pub const Table: Self = Self(13);
+    pub const TableItem: Self = Self(14);
+    pub const Toggle: Self = Self(15);
+    pub const Transform: Self = Self(16);
+    pub const Text: Self = Self(17);
+    pub const ItemContainer: Self = Self(18);
+    pub const VirtualizedItem: Self = Self(19);
+    pub const Text2: Self = Self(20);
+    pub const TextChild: Self = Self(21);
+    pub const TextRange: Self = Self(22);
+    pub const Annotation: Self = Self(23);
+    pub const Drag: Self = Self(24);
+    pub const DropTarget: Self = Self(25);
+    pub const ObjectModel: Self = Self(26);
+    pub const Spreadsheet: Self = Self(27);
+    pub const SpreadsheetItem: Self = Self(28);
+    pub const Styles: Self = Self(29);
+    pub const Transform2: Self = Self(30);
+    pub const SynchronizedInput: Self = Self(31);
+    pub const TextEdit: Self = Self(32);
+    pub const CustomNavigation: Self = Self(33);
+}
+impl windows_core::imp::TypeKind for PatternInterface {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for PatternInterface {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Xaml.Automation.Peers.PatternInterface;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.PatternInterface");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PenLineCap(pub i32);
 impl PenLineCap {
     pub const Flat: Self = Self(0);
@@ -22204,6 +24941,34 @@ impl windows_core::RuntimeName for PositionChangedEventArgs {
 }
 unsafe impl Send for PositionChangedEventArgs {}
 unsafe impl Sync for PositionChangedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProcessKeyboardAcceleratorEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    ProcessKeyboardAcceleratorEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for ProcessKeyboardAcceleratorEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IProcessKeyboardAcceleratorEventArgs>();
+}
+unsafe impl windows_core::Interface for ProcessKeyboardAcceleratorEventArgs {
+    type Vtable = <IProcessKeyboardAcceleratorEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IProcessKeyboardAcceleratorEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ProcessKeyboardAcceleratorEventArgs {
+    type Target = IProcessKeyboardAcceleratorEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ProcessKeyboardAcceleratorEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Input.ProcessKeyboardAcceleratorEventArgs";
+}
+unsafe impl Send for ProcessKeyboardAcceleratorEventArgs {}
+unsafe impl Sync for ProcessKeyboardAcceleratorEventArgs {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProgressBar(windows_core::IUnknown);
@@ -22525,6 +25290,52 @@ impl<
         }
     }
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RatingControl(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(RatingControl, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(RatingControl, Control, FrameworkElement, UIElement, DependencyObject);
+impl RatingControl {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IRatingControlFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IRatingControlFactory<R, F: FnOnce(&IRatingControlFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<RatingControl, IRatingControlFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for RatingControl {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IRatingControl>();
+}
+unsafe impl windows_core::Interface for RatingControl {
+    type Vtable = <IRatingControl as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IRatingControl as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for RatingControl {
+    type Target = IRatingControl;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for RatingControl {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.RatingControl";
+}
+unsafe impl Send for RatingControl {}
+unsafe impl Sync for RatingControl {}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -22949,6 +25760,8 @@ pub type SICHINTF = u32;
 pub type SIGDN = i32;
 pub const SIGDN_FILESYSPATH: SIGDN = -2147123200;
 pub const SMTO_ABORTIFHUNG: i32 = 2;
+pub const SM_CXICON: i32 = 11;
+pub const SM_CXSMICON: i32 = 49;
 pub const SWP_NOACTIVATE: i32 = 16;
 pub const SWP_SHOWWINDOW: i32 = 64;
 pub const SW_HIDE: i32 = 0;
@@ -24587,6 +27400,23 @@ impl windows_core::RuntimeName for ToggleMenuFlyoutItem {
 unsafe impl Send for ToggleMenuFlyoutItem {}
 unsafe impl Sync for ToggleMenuFlyoutItem {}
 #[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ToggleState(pub i32);
+impl ToggleState {
+    pub const Off: Self = Self(0);
+    pub const On: Self = Self(1);
+    pub const Indeterminate: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for ToggleState {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for ToggleState {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Xaml.Automation.ToggleState;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.ToggleState");
+}
+#[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ToggleSwitch(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(ToggleSwitch, windows_core::IUnknown, windows_core::IInspectable);
@@ -25531,7 +28361,13 @@ impl windows_core::RuntimeName for VisualTreeHelper {
 unsafe impl Send for VisualTreeHelper {}
 unsafe impl Sync for VisualTreeHelper {}
 pub const WAIT_OBJECT_0: windows_core::NTSTATUS = windows_core::NTSTATUS(0x0_u32 as _);
+pub const WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY: i32 = 4;
+pub const WINHTTP_FLAG_SECURE: i32 = 8388608;
+pub const WINHTTP_QUERY_FLAG_NUMBER: i32 = 536870912;
+pub const WINHTTP_QUERY_RAW_HEADERS_CRLF: i32 = 22;
+pub const WINHTTP_QUERY_STATUS_CODE: i32 = 19;
 pub const WM_COPYDATA: i32 = 74;
+pub const WM_SETICON: i32 = 128;
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct WNDCLASSW {

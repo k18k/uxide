@@ -10,7 +10,8 @@ use super::bindings::{
     FontWeight, FrameworkElement, HorizontalAlignment, Inline, InputScope, InputScopeName, InputScopeNameValue,
     LineStackingStrategy, PasswordBox, ProgressRing, RefreshContainer, Run, ScrollBarVisibility, ScrollMode,
     ScrollViewer, TextAlignment, TextBlock, TextBox, TextDecorations, TextElement, TextHighlighter, TextRange,
-    TextTrimming, TextWrapping, Thickness, ToggleSwitch, ToolTipService, UIElement, VerticalAlignment, VirtualKey,
+    TextTrimming, TextWrapping, Thickness, ToggleButton, ToggleSwitch, ToolTipService, UIElement, VerticalAlignment,
+    VirtualKey,
 };
 use super::boxes::{Arrangement, BoxView, Built, Item, Region, view};
 use super::motion::follow_look;
@@ -170,7 +171,18 @@ fn apply_frame(item: &Rc<Item>, frame: &Frame) {
         });
     }
     if let Some(selected) = &frame.selected {
-        let _ = selected; // TODO: the custom peer says it
+        let target = item.clone();
+        selected.bind(move |selected| match &target.built {
+            Built::Box(view) => view.0.selected.set(Some(selected)),
+            // Only a `Button`, see `build_button`.
+            built => {
+                if let Built::View(view) = built
+                    && let Ok(button) = view.cast::<ToggleButton>()
+                {
+                    did(button.SetIsChecked(Some(selected)));
+                }
+            }
+        });
     }
     follow_look(item, frame);
 }
@@ -503,7 +515,20 @@ fn follow_font(control: &Control, size: Option<f64>, weight: Option<u16>, own: O
 
 /// Builds a `Button`.
 pub(crate) fn build_button(button: &crate::Button) -> Built {
-    let native = did(Button::new());
+    // Windows has a button for what can be the chosen one, and that is what a screen reader says.
+    let native: ButtonBase = if button.frame.selected.is_some() {
+        let native = did(ToggleButton::new());
+        let (own, selected) = (Here::new(did(native.downgrade())), Here::new(button.frame.selected.clone()));
+        // It changes with every click, but here the app decides.
+        keep(did(base::<ButtonBase>(&native).Click(move |_, _| {
+            if let (Some(own), Some(selected)) = (own.upgrade(), &*selected) {
+                did(own.SetIsChecked(Some(selected.current())));
+            }
+        })));
+        base(&native)
+    } else {
+        base(&did(Button::new()))
+    };
     stretch(&native);
     let control: Control = base(&native);
     follow_font(&control, None, None, None);
@@ -512,7 +537,6 @@ pub(crate) fn build_button(button: &crate::Button) -> Built {
     button.disabled.bind(move |disabled| did(control.SetIsEnabled(!disabled)));
     if let Some(on_click) = button.on_click.clone() {
         let on_click = Here::new(on_click);
-        let native: ButtonBase = base(&native);
         keep(did(native.Click(move |_, _| guard(&**on_click))));
     }
     view(&native)

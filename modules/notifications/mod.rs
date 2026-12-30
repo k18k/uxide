@@ -303,7 +303,7 @@ mod tests {
         assert_eq!(seen.get(), ["ab12", "cd34"]);
     }
 
-    // The compiler refuses it in a desktop app for Linux, which has no such module.
+    // The compiler refuses it in an app for Linux, which has no such module.
     #[cfg(not(any(uxide_gtk, uxide_windows)))]
     #[test]
     fn a_refusal_is_an_error_to_show() {

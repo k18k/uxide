@@ -40,7 +40,7 @@ fn main() {
 - **Native views.** A component runs once. A signal is tied to the one view that shows it, with no virtual DOM and no diffing.
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
-- **Phones and computers.** Apps for [macOS and Linux](https://k18k.github.io/uxide/guide/desktop.html) are new in 0.5. Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
+- **Phones and computers.** One code also makes apps for [macOS, Linux and Windows](https://k18k.github.io/uxide/guide/window.html). Tabs become a sidebar on a wide window, and one `if wide()` gives each its own layout with the same state.
 - **A built-in RPC server.** One `async fn` is both sides: the app calls it like a function, and nothing of its body is in the app. [See below](https://github.com/k18k/uxide#the-server-built-in-rpc).
 - **Tests without a device.** A plain `cargo test` clicks, types and answers requests.
 - **Open to native code.** Add your own element in Swift, Kotlin and JavaScript, or in Rust.

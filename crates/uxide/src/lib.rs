@@ -140,7 +140,7 @@ macro_rules! __native_main {
     ($main:ident, gtk($($gtk:literal),*), windows($($windows:literal),*)) => {
         #[unsafe(no_mangle)]
         extern "Rust" fn __uxide_run() -> ::std::process::ExitCode {
-            ::uxide::windows::set_sizes($($windows),*);
+            ::uxide::windows::set_config($($windows),*);
             ::uxide::windows::run($main)
         }
     };
@@ -385,7 +385,10 @@ mod documentation {
         Conditions: "docs/src/guide/conditions.md",
         Navigation: "docs/src/guide/navigation.md",
         Wide: "docs/src/guide/wide.md",
-        Desktop: "docs/src/guide/desktop.md",
+        InWindow: "docs/src/guide/window.md",
+        OnMac: "docs/src/guide/mac.md",
+        OnLinux: "docs/src/guide/gtk.md",
+        OnWindows: "docs/src/guide/windows.md",
         Targets: "docs/src/guide/targets.md",
         Data: "docs/src/guide/data.md",
         Server: "docs/src/guide/server.md",

@@ -8,8 +8,8 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `uxide new <folder>` | Creates an app. `uxide new .` does it in the current folder, such as a fresh clone; your README, license and `.gitignore` stay. `--template` starts with [more than one screen](../start.md#a-start-with-more-screens), `--ci github` adds the [workflow](../guide/ci.md) |
 | `uxide doctor` | Checks that everything the platforms of the app need is installed, and says how to get the rest. Fails if something is missing |
 | `uxide test <platform>…` | Runs the tests in `#[uxide::tests]` on [real views](../guide/testing.md#the-same-test-on-real-views); `--only <text>` picks some |
-| `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all`; `mac` and `gtk` open a [desktop app](../guide/desktop.md) |
-| `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive`, `android --bundle` and `mac --archive`. `android --test-key` is for [trying it on a phone](../guide/ship.md#try-a-release-build-on-a-phone) |
+| `uxide run <platform>…` | Builds and runs on `ios`, `android`, `web`, several of them, or `all`; `mac`, `gtk` and `windows` open the app in [a window](../guide/window.md) of this computer |
+| `uxide build <platform>` | Makes an optimized build to [ship](../guide/ship.md); for the stores `ios --archive`, `android --bundle` and `mac --archive`. `gtk` makes packages for Linux, `windows` a folder and a `.zip`. `android --test-key` is for [trying it on a phone](../guide/ship.md#try-a-release-build-on-a-phone) |
 | `uxide submit ios`, `uxide submit mac`, `uxide submit android` | Uploads the build made with `--archive` or `--bundle` to TestFlight, or to a track of Google Play: `--track internal`, which is the default, `alpha`, `beta` or `production` |
 | `uxide patch ios android` | Makes a signed [patch](../guide/patches.md) for the apps in the stores, or for one platform. `--back` takes all patches back |
 | `uxide patch keys` | Makes the two keys that sign patches, and prints what belongs into `uxide.toml` |
@@ -27,13 +27,14 @@ This page lists every command of `uxide` and its options. Run it inside your app
 - Since 0.4.1: `patch`.
 - Since 0.5: `mac` and `gtk`.
 - Since 0.6: `run --preview` and `preview install`.
+- Since the next version: `windows`.
 
 ## Options of `run`
 
 | Option | Platform | |
 |---|---|---|
 | `--watch` | all | Builds again after every saved change, then restarts the app or reloads the page |
-| `--hot` | all, on iOS the simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
+| `--hot` | all but `windows`, on iOS the simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
 | `--device <name>` | iOS | The simulator to use; a running one by default |
 | `--device <serial>` | Android | The device to use, by its serial in `adb devices`. Needed when several are connected: one of them may be a phone with the released app. |
 | `--inspect` | all | Shows the elements and signals of the running app, and what has changed why, [in your browser](../guide/inspector.md) |

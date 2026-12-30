@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes the lists of packages that desktop apps are linked with, one for each processor.
+"""Writes the lists of packages that apps for Linux are linked with, one for each processor.
 
 `uxide build gtk` downloads them and compares their digests, so that an app that is built on a new
 system runs on older ones too. They come from Ubuntu 22.04 as it was released, which never changes:

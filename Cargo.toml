@@ -52,7 +52,7 @@ targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-ios", "aarch64-linux-andro
 crate-type = ["rlib", "dylib"]
 path = "crates/uxide/src/lib.rs"
 
-# Clicks in a real window; empty without the switch for a desktop app. See scripts/gtk.sh.
+# Clicks in a real window; empty without the switch for an app. See scripts/gtk.sh.
 [[test]]
 name = "targets"
 path = "crates/uxide/tests/targets.rs"
@@ -70,6 +70,11 @@ harness = false
 [[test]]
 name = "windows"
 path = "crates/uxide/tests/windows.rs"
+harness = false
+
+[[test]]
+name = "windows_app"
+path = "crates/uxide/tests/windows_app.rs"
 harness = false
 
 [dependencies]

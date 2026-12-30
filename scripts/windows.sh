@@ -1,6 +1,6 @@
 #!/bin/bash
-# The backend for Windows: that its switch keeps an app and a server apart, Clippy, and a text in
-# a real window. Needs Windows 11 with the Windows App Runtime (https://aka.ms/windowsappsdk) and
+# The backend for Windows: that its switch keeps an app and a server apart, Clippy, and every
+# element in a real window. Needs Windows 11 with the Windows App Runtime (https://aka.ms/windowsappsdk) and
 # a shell such as Git Bash.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -31,6 +31,6 @@ cargo test -p uxide --lib --locked windows::
 cargo test -p uxide --test targets --locked
 
 echo "== A window"
-UXIDE_TEST=1 cargo test -p uxide --test windows --locked
+UXIDE_TEST=1 cargo test -p uxide --test windows --test windows_app --locked
 
 echo "The backend for Windows is fine."

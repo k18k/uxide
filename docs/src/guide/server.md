@@ -94,7 +94,7 @@ pub async fn added(session: Session) -> rpc::Result<rpc::Feed<Todo>> {
 | `#[rpc::mutation]` | changing something | Uxide never sends it twice |
 | `#[rpc::subscription]` | one message after the other | Returns an `rpc::Feed`, see [Subscriptions](#subscriptions) |
 
-**An app contains nothing of the bodies.** When the app is built for a phone, a browser or a desktop, the macro leaves only the call: the same name and arguments, without the context. The target decides that, not a feature that somebody could forget. In a `cargo test` both sides are there.
+**An app contains nothing of the bodies.** When the app is built for any target, the macro leaves only the call: the same name and arguments, without the context. The target decides that, not a feature that somebody could forget. In a `cargo test` both sides are there.
 
 What else is only for the server gets `#[rpc::server]`: an import, a function or a whole module. Without it the build of the app says that it does not find the name. A context needs no import if you write its path, `app: super::context::App`, since that argument is left out as well.
 

@@ -217,7 +217,7 @@ fn next_id() -> u64 {
 
 /// Asks before the window closes, for as long as the component that calls this is
 /// shown. If `run` returns `false`, the window stays open: ask the user, and call
-/// [`close_window`] when everything is done. Only desktop apps have such a moment; on a
+/// [`close_window`] when everything is done. Only apps in a window have such a moment; on a
 /// phone save when [`app_active()`] becomes false.
 ///
 /// ```
@@ -248,7 +248,7 @@ pub fn before_close(run: impl Fn() -> bool + 'static) {
     });
 }
 
-/// Closes the window without asking [`before_close`] again. A desktop app ends with it; on phones
+/// Closes the window without asking [`before_close`] again. An app for a computer ends with it; on phones
 /// and on the web nothing happens.
 pub fn close_window() {
     platform().close_window();

@@ -63,7 +63,7 @@ fn App() -> impl IntoView {
 }
 ```
 
-A Mac shows [the views of iOS](desktop.md#macos) with the controls of the Mac, and is a target of its own: `#[component(ios)]` is not for it. Write `#[component(ios, mac)]` for both.
+A Mac shows [the views of iOS](mac.md) with the controls of the Mac, and is a target of its own: `#[component(ios)]` is not for it. Write `#[component(ios, mac)]` for both.
 
 ## In tests
 

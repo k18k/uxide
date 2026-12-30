@@ -8,12 +8,14 @@ use windows_core::{Interface, implement_decl};
 use windows_numerics::{Vector2, Vector3};
 
 use super::bindings::{
-    Border, Brush, CompositeTransform, CompositionObject, CornerRadius, ElementCompositionPreview, FrameworkElement,
-    ICompositor7, IFrameworkElementOverrides, IFrameworkElementOverrides_Impl, IUIElementCollection, Panel,
-    PlaneProjection, Point, Rect, RectangleClip, Size, ThemeShadow, Thickness, UIElement, Visibility,
+    AutomationPeer, Border, Brush, CompositeTransform, CompositionObject, CornerRadius, ElementCompositionPreview,
+    FrameworkElement, ICompositor7, IFrameworkElementOverrides, IFrameworkElementOverrides_Impl, IUIElementCollection,
+    IUIElementOverrides, IUIElementOverrides_Impl, Panel, PlaneProjection, Point, Rect, RectangleClip, Size,
+    ThemeShadow, Thickness, UIElement, Visibility,
 };
 use super::here::Here;
 use super::motion::{Look, tween};
+use super::peers::{self, Class, element_as_usual, extend};
 use super::{base, did, look};
 use crate::layout::{self, Extent, Flow, Place, Space, Wish};
 use crate::reactive::effect;
@@ -88,8 +90,10 @@ pub(crate) struct Item {
     behind: Cell<(f64, f64)>,
     transform: OnceCell<CompositeTransform>,
     projection: OnceCell<PlaneProjection>,
-    /// With how much width it was measured last.
-    measured: Cell<f64>,
+    /// The space it was measured with last, and what WinUI answered.
+    measured: Cell<Option<(Size, Size)>>,
+    /// How large it is with that much width, until something in it changes.
+    answers: RefCell<Vec<(Space, Extent)>>,
     /// Cuts it off at the round corners of its container.
     clip: OnceCell<RectangleClip>,
 }
@@ -112,7 +116,8 @@ impl Item {
             behind: Cell::new((0.0, 0.0)),
             transform: OnceCell::new(),
             projection: OnceCell::new(),
-            measured: Cell::new(f64::NAN),
+            measured: Cell::default(),
+            answers: RefCell::default(),
             clip: OnceCell::new(),
         })
     }
@@ -196,6 +201,7 @@ impl Item {
 
     /// Shows that it asks for another size.
     pub fn asks_again(&self) {
+        self.answers.borrow_mut().clear();
         if let Some(view) = self.view() {
             did(view.InvalidateMeasure());
             if let Some(host) = host_of(&view) {
@@ -214,64 +220,108 @@ impl Item {
                 Space::Open => Extent::default(),
                 Space::AtMost(width) | Space::Exactly(width) => Extent { width, height: 0.0 },
             },
-            Built::Field(view) => {
-                /// It would be as wide as what is typed in it, and grow with it.
-                const USUAL_FIELD: f64 = 170.0;
-                let width = match space {
-                    Space::Open => USUAL_FIELD,
-                    Space::AtMost(width) => width.min(USUAL_FIELD),
-                    Space::Exactly(width) => width,
-                };
-                // With several widths in turn WinUI would never be done with it, so once it has a
-                // place only the width of that counts.
-                if self.place.get().is_none_or(|place| (place.width - width).abs() < 1.0) {
-                    self.measure(view, self.place.get().map_or(width, |place| place.width.round()));
-                }
-                Extent { width, height: f64::from(did(view.DesiredSize()).height).ceil() }
-            }
-            Built::View(view) => {
-                let limit = match space {
-                    Space::Open => f64::INFINITY,
-                    Space::AtMost(width) | Space::Exactly(width) => width,
-                };
-                self.measure(view, limit);
-                let size = did(view.DesiredSize());
-                // A part of a point less, and the last word of a text would go to another line.
-                let width = f64::from(size.width).ceil();
-                let width = if let Space::Exactly(width) = space { width } else { width.min(limit) };
-                Extent { width, height: f64::from(size.height).ceil() }
-            }
+            Built::Field(view) | Built::View(view) => self.answer(view, space),
         }
     }
 
-    /// Always with an open height: WinUI measures a field again and again when it gets one height
-    /// here and another one there, until it gives up with "Layout cycle detected".
-    fn measure(&self, view: &UIElement, width: f64) {
-        self.measured.set(width);
-        did(view.Measure(Size { width: width as f32, height: f32::INFINITY }));
+    /// Asks WinUI only once for each width. Every container above asks, each with another width, and
+    /// WinUI takes a new measure for a change: it would lay out the window again and again, until it
+    /// ends the app with "Layout cycle detected".
+    fn answer(&self, view: &UIElement, space: Space) -> Extent {
+        /// More widths than the containers above ask for at one size of the window.
+        const MOST: usize = 24;
+        let known = self.answers.borrow().iter().find(|(known, _)| *known == space).map(|(_, size)| *size);
+        if let Some(known) = known {
+            return known;
+        }
+        let is_field = matches!(self.built, Built::Field(_));
+        let size = match space {
+            // It would be as wide as what is typed in it, and grow with it.
+            Space::Open if is_field => self.answer(view, Space::Exactly(USUAL_FIELD)),
+            Space::AtMost(width) if is_field => self.answer(view, Space::Exactly(width.min(USUAL_FIELD))),
+            Space::Open => self.measure(view, f64::INFINITY, f64::INFINITY),
+            Space::AtMost(width) | Space::Exactly(width) => {
+                let size = if self.has_room(view, width) {
+                    self.answer(view, Space::Open)
+                } else {
+                    self.measure(view, width, f64::INFINITY)
+                };
+                Extent { width: if space == Space::Exactly(width) { width } else { size.width.min(width) }, ..size }
+            }
+        };
+        let mut answers = self.answers.borrow_mut();
+        if answers.len() >= MOST {
+            answers.remove(0);
+        }
+        answers.push((space, size));
+        size
+    }
+
+    /// Whether it can be as wide as it wants to be. A field has no such width.
+    fn has_room(&self, view: &UIElement, width: f64) -> bool {
+        !matches!(self.built, Built::Field(_)) && width >= self.answer(view, Space::Open).width
+    }
+
+    /// Asks WinUI. The height is open unless the view fills its place: a field with one height here
+    /// and another one there is never done.
+    fn measure(&self, view: &UIElement, width: f64, height: f64) -> Extent {
+        let space = Size { width: width as f32, height: height as f32 };
+        did(view.Measure(space));
+        let size = did(view.DesiredSize());
+        self.measured.set(Some((space, size)));
+        // A part of a point less, and the last word of a text would go to another line.
+        Extent { width: f64::from(size.width).ceil(), height: f64::from(size.height).ceil() }
+    }
+
+    /// Whether WinUI has another answer than before, such as for a new text. Then none of the known
+    /// ones is true any more.
+    fn has_changed(&self) -> bool {
+        let (Built::View(view) | Built::Field(view), Some((space, before))) = (&self.built, self.measured.get()) else {
+            return false;
+        };
+        // Costs nothing when the view is as it was.
+        did(view.Measure(space));
+        let size = did(view.DesiredSize());
+        if size == before {
+            return false;
+        }
+        self.measured.set(Some((space, size)));
+        self.answers.borrow_mut().clear();
+        true
+    }
+
+    /// Measures it with the size of its place. This happens while the container is measured: after a
+    /// measure while things are placed WinUI begins again with the whole window, for every level of
+    /// containers, and ends the app when that is too often.
+    fn fit(&self, place: Place) {
+        let Some(view) = self.view() else { return };
+        let (_, _, width, height) = on_points(place);
+        match &self.built {
+            Built::View(view) | Built::Field(view) => {
+                let space = if self.fills {
+                    (width, height)
+                } else if self.has_room(view, width) {
+                    // With no limit WinUI tells when it wants to be wider.
+                    (f64::INFINITY, f64::INFINITY)
+                } else {
+                    (width, f64::INFINITY)
+                };
+                let last = self.measured.get().map(|(space, _)| space);
+                if last != Some(Size { width: space.0 as f32, height: space.1 as f32 }) {
+                    self.measure(view, space.0, space.1);
+                }
+            }
+            _ => did(view.Measure(Size { width: width as f32, height: height as f32 })),
+        }
     }
 
     /// Gives the view its place. WinUI mirrors it in a language that runs from right to left.
     fn put(&self, place: Place, around: Extent, corners: (f64, f64)) {
         self.place.set(Some(place));
         let Some(view) = self.view() else { return };
-        let (left, top) = (place.x.round(), place.y.round());
-        let width = ((place.x + place.width).round() - left).max(0.0);
-        let height = ((place.y + place.height).round() - top).max(0.0);
-        match &self.built {
-            Built::View(view) | Built::Field(view) if !self.fills => {
-                if self.measured.get() != width {
-                    let before = did(view.DesiredSize()).height;
-                    self.measure(view, width);
-                    if let (Built::Field(_), true) = (&self.built, did(view.DesiredSize()).height != before) {
-                        // The container has counted with another height.
-                        let host = host_of(view);
-                        super::soon(move || host.iter().for_each(|host| host.changed()));
-                    }
-                }
-            }
-            _ => did(view.Measure(Size { width: width as f32, height: height as f32 })),
-        }
+        // Does something only if the container was measured with another size than it has got.
+        self.fit(place);
+        let (left, top, width, height) = on_points(place);
         did(view.Arrange(rect(left, top, width, height)));
         if corners != (0.0, 0.0) || self.clip.get().is_some() {
             self.cut(&view, (left, top), around, corners);
@@ -298,6 +348,17 @@ impl Item {
         did(clip.SetBottomLeftRadius(corner(below)));
         did(clip.SetBottomRightRadius(corner(below)));
     }
+}
+
+/// How wide a field is where nothing says it.
+const USUAL_FIELD: f64 = 170.0;
+
+/// The left and the upper edge, the width and the height in whole points.
+fn on_points(place: Place) -> (f64, f64, f64, f64) {
+    let (left, top) = (place.x.round(), place.y.round());
+    let right = (place.x + place.width).round();
+    let bottom = (place.y + place.height).round();
+    (left, top, (right - left).max(0.0), (bottom - top).max(0.0))
 }
 
 fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
@@ -335,42 +396,55 @@ pub(crate) struct BoxState {
     corners: Cell<(f64, f64)>,
     /// What was measured since something in it has changed.
     sizes: RefCell<Vec<(Space, Extent)>>,
-    /// The size without a limit, for whoever is around it.
-    natural: Cell<Option<Extent>>,
     fills: Cell<Option<bool>>,
     /// How long children glide to a new place, in milliseconds.
     glide: Cell<Option<f64>>,
     /// The size of the picture in points; nothing has none.
     picture: Cell<(f64, f64)>,
+    /// The size it was given last.
+    arranged: Cell<Extent>,
     opacity: Cell<f64>,
     pressed: Cell<bool>,
+    /// What a screen reader says of one that can be selected.
+    pub(super) selected: Cell<Option<bool>>,
 }
 
-struct BoxPanel(Here<Rc<BoxState>>);
+struct BoxPanel {
+    state: Here<Rc<BoxState>>,
+    class: Here<Class>,
+}
 
 implement_decl! {
     #[compose]
-    impl BoxPanel as BoxPanel_Impl: [IFrameworkElementOverrides]
+    impl BoxPanel as BoxPanel_Impl: [IFrameworkElementOverrides, IUIElementOverrides]
 }
 
 impl IFrameworkElementOverrides_Impl for BoxPanel_Impl {
     fn MeasureOverride(&self, available: &Size) -> windows_core::Result<Size> {
-        let state = &*self.0;
+        let state = &*self.state;
         state.forget();
-        let space = if available.width.is_finite() { Space::AtMost(available.width.into()) } else { Space::Open };
-        let natural = state.extent(Space::Open);
-        if state.natural.replace(Some(natural)).is_some_and(|before| before != natural)
-            && let Some(host) = state.host.borrow().upgrade()
-        {
+        let mut has_changed = false;
+        each_item(&state.items, &mut |item| has_changed |= item.has_changed());
+        if has_changed && let Some(host) = state.host.borrow().upgrade() {
             // WinUI tells whoever is around it only when the size with this much width is another.
             host.changed();
         }
+        let space = if available.width.is_finite() { Space::AtMost(available.width.into()) } else { Space::Open };
         let size = state.extent(space);
+        let (width, height): (f64, f64) = (available.width.into(), available.height.into());
+        // Its container measures it with the size it will have. A control of WinUI around it leaves
+        // that open, and is likely to give the size of the last time: with another one here and there
+        // the two would never agree.
+        let last = state.arranged.get();
+        state.fit_children(Extent {
+            width: if width.is_finite() { width } else { size.width.max(last.width) },
+            height: if height.is_finite() { height } else { size.height.max(last.height) },
+        });
         Ok(Size { width: size.width as f32, height: (size.height as f32).min(available.height) })
     }
 
     fn ArrangeOverride(&self, size: &Size) -> windows_core::Result<Size> {
-        self.0.place_children(Extent { width: size.width.into(), height: size.height.into() });
+        self.state.place_children(Extent { width: size.width.into(), height: size.height.into() });
         Ok(*size)
     }
 
@@ -381,6 +455,15 @@ impl IFrameworkElementOverrides_Impl for BoxPanel_Impl {
     fn GoToElementStateCore(&self, _: &windows_core::HSTRING, _: bool) -> windows_core::Result<bool> {
         Ok(false)
     }
+}
+
+impl IUIElementOverrides_Impl for BoxPanel_Impl {
+    fn OnCreateAutomationPeer(&self) -> windows_core::Result<AutomationPeer> {
+        let own = self.state.view().and_then(|panel| peers::peer_of(&Rc::downgrade(&self.state), &panel));
+        own.unwrap_or_else(|| self.class.get::<IUIElementOverrides>()?.OnCreateAutomationPeer())
+    }
+
+    element_as_usual!();
 }
 
 /// The items of a container while it is measured or arranged.
@@ -433,7 +516,7 @@ pub(super) fn host_of(view: &UIElement) -> Option<Rc<BoxState>> {
 
 impl Drop for BoxPanel {
     fn drop(&mut self) {
-        let address = self.0.panel.replace(std::ptr::null_mut());
+        let address = self.state.panel.replace(std::ptr::null_mut());
         let _ = BOXES.try_with(|all| all.borrow_mut().remove(&(address as usize)));
     }
 }
@@ -513,14 +596,17 @@ impl BoxView {
             cover: OnceCell::new(),
             corners: Cell::default(),
             sizes: RefCell::default(),
-            natural: Cell::default(),
             fills: Cell::default(),
             glide: Cell::default(),
             picture: Cell::default(),
+            arranged: Cell::default(),
             opacity: Cell::new(1.0),
             pressed: Cell::default(),
+            selected: Cell::default(),
         });
-        let panel = did(Panel::compose(BoxPanel(Here::new(state.clone()))));
+        let class = Class::default();
+        let own = BoxPanel { state: Here::new(state.clone()), class: Here::new(class.clone()) };
+        let panel = did(extend::<IUIElementOverrides, _, _>(&class, own, |own| Panel::compose(own)));
         state.panel.set(panel.as_raw());
         BOXES.with_borrow_mut(|all| all.insert(panel.as_raw() as usize, Rc::downgrade(&state)));
         BoxView(state, panel)
@@ -650,6 +736,10 @@ impl BoxState {
         // state for longer than a call, a `BoxView`, has counted the panel too, so it is still
         // there. It takes the address back when it ends. `from_raw_borrowed` only borrows it to count it once more.
         unsafe { Panel::from_raw_borrowed(&raw) }.cloned()
+    }
+
+    pub(super) fn view(&self) -> Option<UIElement> {
+        self.panel().map(|panel| base(&panel))
     }
 
     fn show_opacity(&self, opacity: Option<f64>) {
@@ -797,9 +887,10 @@ impl BoxState {
         }));
     }
 
-    fn place_children(&self, size: Extent) {
+    /// The children, each with its place in a container of this size.
+    fn places(&self, size: Extent) -> Vec<(Rc<Item>, Place)> {
         let shown = self.shown();
-        let places = match self.arrangement {
+        let places: Vec<Place> = match self.arrangement {
             Arrangement::Flow(flow) => flow.place(&shown, size),
             Arrangement::Layers(Edges { top, bottom, start, end }) => {
                 let place = |wish: &Wish| Place {
@@ -813,14 +904,28 @@ impl BoxState {
             Arrangement::Picture => vec![Place { x: 0.0, y: 0.0, width: size.width, height: size.height }],
             Arrangement::Sheet => shown.items.iter().map(|item| sheet(item, size)).collect(),
         };
+        shown.items.into_iter().zip(places).collect()
+    }
+
+    fn fit_children(&self, size: Extent) {
+        for view in [self.ground.get(), self.cover.get()].into_iter().flatten() {
+            did(base::<UIElement>(view).Measure(Size { width: size.width as f32, height: size.height as f32 }));
+        }
+        for (item, place) in self.places(size) {
+            item.fit(place);
+        }
+    }
+
+    fn place_children(&self, size: Extent) {
+        self.arranged.set(size);
         for view in [self.ground.get(), self.cover.get()].into_iter().flatten() {
             self.round(view, size);
             let view: UIElement = base(view);
             did(view.Measure(Size { width: size.width as f32, height: size.height as f32 }));
             did(view.Arrange(rect(0.0, 0.0, size.width, size.height)));
         }
-        for (item, place) in shown.items.iter().zip(places) {
-            self.glide(item, place);
+        for (item, place) in self.places(size) {
+            self.glide(&item, place);
             item.put(place, size, self.corners.get());
         }
         for item in &*self.leaving.borrow() {

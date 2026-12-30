@@ -1,4 +1,4 @@
-//! SQLite of a computer: for desktop apps, and for tests with `Headless`.
+//! SQLite of a computer: for apps for Linux and Windows, and for tests with `Headless`.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::null_mut;

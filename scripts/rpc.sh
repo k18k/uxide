@@ -58,8 +58,8 @@ for target in ${TARGETS:-wasm32-unknown-unknown aarch64-linux-android aarch64-ap
     done
 done
 
-# A desktop app is for the same system as the server: the switch alone tells them apart.
+# An app for Linux is for the same system as the server: the switch alone tells them apart.
 if RUSTFLAGS="--cfg uxide_gtk" tree --target x86_64-unknown-linux-gnu | grep -E "$crates"; then
-    fail "a desktop app needs a crate of the server"
+    fail "an app for Linux needs a crate of the server"
 fi
 echo "No app contains code of its server."

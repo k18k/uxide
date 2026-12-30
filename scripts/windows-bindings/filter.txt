@@ -81,6 +81,15 @@ Microsoft.UI.Xaml.Controls.ToolTipService::SetToolTip
 // Containers
 Microsoft.UI.Xaml.Controls.Panel::{CreateInstance, Background, Children}
 Microsoft.UI.Xaml.IFrameworkElementOverrides
+Microsoft.UI.Xaml.IUIElementOverrides
+Microsoft.UI.Xaml.Automation.Peers.IAutomationPeerOverrides
+Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer::{CreateInstanceWithOwner, CreatePeerForElement}
+Microsoft.UI.Xaml.Automation.Peers.AutomationPeer::{GetPattern, GetName, GetAutomationControlType, IsEnabled}
+Microsoft.UI.Xaml.Automation.Peers.PatternInterface
+Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider
+Microsoft.UI.Xaml.Automation.Provider.IToggleProvider
+Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider
+Microsoft.UI.Xaml.Automation.ToggleState
 Microsoft.UI.Xaml.Controls.UIElementCollection::Move
 Windows.Foundation.Collections.IVector::{IndexOf, InsertAt, RemoveAt}
 Microsoft.UI.Xaml.Controls.Border::{CreateInstance, Background, BorderBrush, BorderThickness, CornerRadius, Child}
@@ -458,3 +467,36 @@ Windows.Globalization.DayOfWeek
 GetLocaleInfoEx
 LOCALE_IFIRSTDAYOFWEEK
 LOCALE_RETURN_NUMBER
+
+// The icon of the window, and the question whether to install the runtime
+LoadImageW
+IMAGE_ICON
+SendMessageW
+WM_SETICON
+ICON_BIG
+ICON_SMALL
+SM_CXICON
+SM_CXSMICON
+GetSystemMetrics
+MB_YESNO
+MB_ICONQUESTION
+IDYES
+
+// Not for Uxide itself: the stars of the example `gallery`
+Microsoft.UI.Xaml.Controls.RatingControl::{CreateInstance, Value, SetValue, IsClearEnabled, ValueChanged}
+
+// The other HTTP client of Windows, for the servers that the first one does not reach
+Windows.Foundation.Uri::{Host, Port, SchemeName, Path, Query}
+WinHttpOpen
+WinHttpConnect
+WinHttpOpenRequest
+WinHttpSendRequest
+WinHttpReceiveResponse
+WinHttpQueryHeaders
+WinHttpReadData
+WinHttpCloseHandle
+WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY
+WINHTTP_FLAG_SECURE
+WINHTTP_QUERY_STATUS_CODE
+WINHTTP_QUERY_FLAG_NUMBER
+WINHTTP_QUERY_RAW_HEADERS_CRLF

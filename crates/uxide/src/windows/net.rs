@@ -2,6 +2,7 @@
 //! system, and keeps pictures on the disk as long as their server allows.
 
 use std::cell::{Cell, OnceCell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::task::Poll;
 
@@ -18,12 +19,19 @@ use crate::files::path_of;
 use crate::platform::{HttpDone, Request, Response, guard};
 use crate::tasks::background;
 
+mod second;
+
 type Sending = windows_future::IAsyncOperationWithProgress<HttpResponseMessage, HttpProgress>;
 
 thread_local! {
     static CLIENT: OnceCell<HttpClient> = const { OnceCell::new() };
     static KEEPING: OnceCell<HttpClient> = const { OnceCell::new() };
+    /// The servers that only the client in `second.rs` reaches.
+    static OTHERS: RefCell<HashSet<String>> = RefCell::default();
 }
+
+/// "A security error", also when the certificate is fine.
+const NOT_SECURE: windows_core::HRESULT = windows_core::HRESULT(0x8007_2F8F_u32 as i32);
 
 /// Where the addresses of pictures are kept, one in each line, to forget them later.
 const KNOWN: &str = "pictures.txt";
@@ -106,10 +114,38 @@ fn start(request: Request, keeps: bool, done: HttpDone) -> impl Fn() + 'static {
 pub(crate) fn words_of(error: &windows_core::Error) -> String {
     let words = error.message();
     // Some errors of the network have only a number.
+    if error.code() == NOT_SECURE {
+        return "there is no secure connection to this server".to_string();
+    }
     if words.trim().is_empty() { format!("the request failed ({:?})", error.code()) } else { words.trim().to_string() }
 }
 
 async fn ask(request: Request, keeps: bool, sending: &RefCell<Option<Sending>>) -> windows_core::Result<Response> {
+    let server = crate::platform::origin(&request.url);
+    if !OTHERS.with_borrow(|others| others.contains(&server)) {
+        // Whether the request has arrived nobody knows then, so only one that may come twice is sent
+        // again. The next one goes the other way from the beginning.
+        let again = ["GET", "HEAD", "PUT", "DELETE", "OPTIONS"].contains(&&*request.method).then(|| request.clone());
+        match (ask_first(request, keeps, sending).await, again) {
+            (Err(error), again) if error.code() == NOT_SECURE => {
+                OTHERS.with_borrow_mut(|others| others.insert(server));
+                match again {
+                    Some(again) => background(move || second::send(&again)).await,
+                    None => Err(error),
+                }
+            }
+            (answer, _) => answer,
+        }
+    } else {
+        background(move || second::send(&request)).await
+    }
+}
+
+async fn ask_first(
+    request: Request,
+    keeps: bool,
+    sending: &RefCell<Option<Sending>>,
+) -> windows_core::Result<Response> {
     let Request { method, url, headers, body } = request;
     if keeps {
         remember(&url);
@@ -209,7 +245,7 @@ pub(crate) fn pairs(all: &Pairs) -> windows_core::Result<Vec<(String, String)>> 
 fn remember(url: &str) {
     use std::io::Write;
     thread_local! {
-        static SEEN: RefCell<std::collections::HashSet<String>> = RefCell::default();
+        static SEEN: RefCell<HashSet<String>> = RefCell::default();
     }
     if SEEN.with_borrow_mut(|seen| seen.insert(url.to_string())) {
         let folder = storage::folder(crate::Folder::Cache);

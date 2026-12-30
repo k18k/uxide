@@ -98,20 +98,24 @@ impl Targets {
                 let Ok(syn::TraitItem::Fn(described)) = syn::parse2(without_visibility(item.clone())) else {
                     return Err(error);
                 };
-                let Some(target) = InRust::ALL.into_iter().find(|target| self.0 == [target.name()]) else {
-                    let message = "a component without a body has native code in the folder `gtk` or `windows`, so it \
-                                   is for one of them alone: `#[component(gtk)]`";
+                let targets: Vec<_> =
+                    InRust::ALL.into_iter().filter(|target| self.0.contains(&target.name())).collect();
+                if targets.is_empty() || targets.len() < self.0.len() {
+                    let message = "a component without a body has native code in the folders `gtk` and `windows`, so it \
+                                   is for them alone: `#[component(gtk)]` or `#[component(gtk, windows)]`";
                     return Err(Error::new(described.sig.span(), message));
-                };
-                (native_component(target, &item, &described.sig)?, Some((target, described.sig)))
+                }
+                (native_component(&targets, &item, &described.sig)?, Some((targets, described.sig)))
             }
         };
         let here = quote!(#[::uxide::component] #function);
         let others = stand_in(&function)?;
         let chosen = self.choose(&here, &others);
-        let Some((target, described)) = native else { return Ok(chosen) };
-        let half = native_file(target, &described.ident.to_string(), described.ident.span())?;
-        Ok(quote!(#chosen #half))
+        let Some((targets, described)) = native else { return Ok(chosen) };
+        let (name, at) = (described.ident.to_string(), described.ident.span());
+        let halves =
+            targets.into_iter().map(|target| native_file(target, &name, at)).collect::<syn::Result<Vec<_>>>()?;
+        Ok(quote!(#chosen #(#halves)*))
     }
 }
 
@@ -165,11 +169,11 @@ pub fn native_file(target: InRust, name: &str, at: proc_macro2::Span) -> syn::Re
     Ok(target.choose(&quote!(#[path = #path] mod #half;), &TokenStream::new()))
 }
 
-/// A component whose view comes from the folder of a target.
-fn native_component(target: InRust, item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
+/// A component whose view comes from the folders of these targets.
+fn native_component(targets: &[InRust], item: &TokenStream, described: &Signature) -> syn::Result<ItemFn> {
     let (visibility, name, inputs, output) =
         (visibility_of(item), &described.ident, &described.inputs, &described.output);
-    let (text, half) = (name.to_string(), half_name(target, &name.to_string()));
+    let text = name.to_string();
     let mut names = Vec::new();
     for input in inputs {
         match input {
@@ -181,10 +185,11 @@ fn native_component(target: InRust, item: &TokenStream, described: &Signature) -
         }
     }
     let attributes = syn::parse2::<syn::TraitItemFn>(without_visibility(item.clone()))?.attrs;
-    let body = target.choose(
-        &quote!(::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*))),
-        &quote!({ #(let _ = #names;)* ::uxide::Native::new(#text) }),
-    );
+    let nothing = quote!({ #(let _ = #names;)* ::uxide::Native::new(#text) });
+    let body = targets.iter().fold(nothing, |others, target| {
+        let half = half_name(*target, &text);
+        target.choose(&quote!(::uxide::Native::new(#text).widget(move || #half::widget(#(#names),*))), &others)
+    });
     syn::parse2(quote! {
         #(#attributes)*
         #visibility fn #name(#inputs) #output {

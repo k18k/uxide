@@ -247,14 +247,14 @@ docs = "../guide/database.md#an-encrypted-database"
 web = "no"
 gtk = "no"
 mac = "no"
-notes = { web = "As `Database`.", gtk = "SQLCipher is not built for desktop apps.", mac = "SQLCipher is not built for desktop apps." }
+notes = { web = "As `Database`.", gtk = "SQLCipher is not built for this target.", mac = "SQLCipher is not built for this target." }
 
 [[group.row]]
 name = "`Folders`: a folder of the user"
 module = "folders"
 traits = ["folders/Folders"]
 since = "0.5"
-docs = "../guide/desktop.md#files-of-the-user"
+docs = "../guide/window.md#files-of-the-user"
 web = "no"
 notes = { web = "Only browsers based on Chromium have it. `pick_file` and `save_file` work in all.", ios = "The dialog of the system and iCloud were not tried." }
 
@@ -294,7 +294,7 @@ since = "0.1"
 mac = "yes never"
 docs = "../guide/files.md"
 gtk = "partly never"
-notes = { ios = "Files since 0.1.1.", gtk = "A desktop has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save." }
+notes = { ios = "Files since 0.1.1.", gtk = "Linux has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save." }
 
 [[group.row]]
 name = "`player`, `play_sound`"
@@ -467,7 +467,7 @@ mac = "yes never"
 docs = "../guide/splash.md"
 stubs = ["gtk"]
 gtk = "impossible"
-notes = { gtk = "A desktop app has no picture before its window. The call does nothing." }
+notes = { gtk = "An app here has no picture before its window. The call does nothing." }
 
 [[group.row]]
 name = "`on_crash_report`"
@@ -571,7 +571,7 @@ notes = { ios = "A scheme of its own works. Domains were not tried with a real s
 [[group.row]]
 name = "`window_title`, `before_close`"
 since = "0.5"
-docs = "../guide/desktop.md#the-window"
+docs = "../guide/window.md#the-window"
 ios = "impossible"
 android = "impossible"
 web = "no"

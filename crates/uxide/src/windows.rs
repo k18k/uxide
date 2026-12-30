@@ -65,6 +65,7 @@ pub(crate) mod look;
 pub(crate) mod menus;
 mod motion;
 pub(crate) mod net;
+mod peers;
 mod pictures;
 #[doc(hidden)]
 pub mod probe;
@@ -74,11 +75,20 @@ pub(crate) mod share;
 mod storage;
 pub(crate) mod touch;
 
+/// WinUI, for [controls of your own](https://k18k.github.io/uxide/guide/windows.html#controls-of-your-own):
+/// the classes that Uxide itself uses, and the crate that turns one into another. A control that
+/// is not here can come from bindings of your own, made with `windows-bindgen`.
+pub mod winui {
+    pub use super::bindings::*;
+    pub use windows_core;
+}
+
+pub use here::Here;
+
 pub(crate) use boxes::Built;
 pub(crate) use drawing::{build_canvas, build_icon, measure_text};
 pub use elements::NativeView;
 pub(crate) use elements::{build_button, build_keyed, build_native, build_spinner, build_switch, build_text_input};
-pub(crate) use here::Here;
 pub(crate) use keys::on_keys;
 pub(crate) use lists::build_list;
 pub(crate) use pictures::build_image;
@@ -104,6 +114,8 @@ thread_local! {
     static APP_MAIN: Cell<Option<fn()>> = const { Cell::new(None) };
     /// The size of the window at the start, and the smallest one.
     static SIZES: Cell<((i32, i32), (i32, i32))> = const { Cell::new(((1000, 720), (0, 0))) };
+    /// How links start that open the app, such as `notes`.
+    static SCHEME: Cell<&'static str> = const { Cell::new("") };
     /// The signals and effects of the app.
     static APP_SCOPE: RefCell<Option<Scope>> = const { RefCell::new(None) };
     static TIMERS: RefCell<HashMap<u64, Timer>> = RefCell::default();
@@ -127,19 +139,30 @@ static HOME: OnceLock<DispatcherQueue> = OnceLock::new();
 
 /// The value of something that fails only when WinUI is broken or used in a wrong way.
 #[track_caller]
-pub(crate) fn did<T>(result: windows_core::Result<T>) -> T {
-    result.unwrap_or_else(|error| panic!("Windows refused something: {error}"))
+pub fn did<T>(result: windows_core::Result<T>) -> T {
+    match result {
+        Ok(value) => value,
+        // Not in a closure, or the message would name this line and not the caller.
+        Err(error) => panic!("Windows refused something: {error}"),
+    }
 }
 
 /// A view as one of the classes that it is made of, whose functions it has too.
-pub(crate) fn base<Class: Interface>(view: &impl Interface) -> Class {
+pub fn base<Class: Interface>(view: &impl Interface) -> Class {
     did(view.cast())
 }
 
 /// Listens for as long as the part of the app that is built now is there. The handler may hold the
 /// view that it listens to: it goes with the listening.
-pub(crate) fn keep(heard: windows_core::EventRevoker) {
+pub fn keep(heard: windows_core::EventRevoker) {
     on_cleanup(move || drop(heard));
+}
+
+/// A handler for WinUI, which wants one that any thread could call, made of one that may use signals
+/// and views. A panic in it shows a message and does not close the app.
+pub fn handler(run: impl Fn() + 'static) -> impl Fn() + Send + Sync + 'static {
+    let run = Here::new(run);
+    move || guard(&*run)
 }
 
 /// Runs something each time a view comes into the window.
@@ -271,15 +294,18 @@ impl IXamlMetadataProvider_Impl for App_Impl {
 // ---------------------------------------------------------------------------
 
 /// How large the window is at first, and how small people can make it: `[windows]` in `uxide.toml`.
-pub fn set_sizes(width: i32, height: i32, min_width: i32, min_height: i32) {
+/// And how links to the app start, if it has some.
+pub fn set_config(width: i32, height: i32, min_width: i32, min_height: i32, scheme: &'static str) {
+    SCHEME.set(scheme);
     SIZES.set(((width.max(min_width), height.max(min_height)), (min_width, min_height)));
 }
 
 /// Runs the app until its window is closed. `app_main` is what `#[uxide::main]` makes of the
 /// function under it. Has to be called on the main thread.
 pub fn run(app_main: fn()) -> ExitCode {
-    if let Err(message) = runtime::start() {
-        runtime::tell(&message);
+    if let Err(message) = runtime::start()
+        && !(runtime::install(&message) && runtime::start().is_ok())
+    {
         return ExitCode::FAILURE;
     }
     APP_MAIN.set(Some(app_main));
@@ -320,6 +346,10 @@ fn open() {
         std::process::exit(0);
     }
     runtime::identify(&crate::app_info().id);
+    // A test is not the app that links are for.
+    if !SCHEME.get().is_empty() && std::env::var_os("UXIDE_TEST").is_none() {
+        runtime::register_links(SCHEME.get(), &crate::app_info().name);
+    }
 
     let window = did(Window::new());
     let root = did(Grid::new());
@@ -337,6 +367,9 @@ fn open() {
     let inside = screens::begin();
     did(did(base::<Panel>(&root).Children()).Append(&inside.element()));
     SHOWN.set(Some(Shown { window: window.clone(), root: root.clone() }));
+    if let Some(window) = window_handle() {
+        runtime::set_icon(window);
+    }
     // On its own, so that there is a window also when this fails.
     guard(|| {
         if let Some(app) = crate::take_launched() {

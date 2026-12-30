@@ -1087,16 +1087,18 @@ pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// The size of the window at the first start and the smallest one, for each target whose program asks
-/// for it: `gtk(1000, 720, 360, 300), windows(…)`. The Mac has them in its `Info.plist`.
+/// for it: `gtk(1000, 720, 360, 300), windows(…)`. The Mac has them in its `Info.plist`. The one for
+/// Windows also gets the `scheme` of links, which other targets have in a file beside the program.
 fn windows_of(of: impl Fn(&str, &str) -> Option<String>) -> TokenStream2 {
     let sizes = ["gtk", "windows"].map(|target| {
         let side = |key: &str, usual: i32| of(target, key).and_then(|size| size.parse().ok()).unwrap_or(usual);
         let (width, height) = (side("width", 1000), side("height", 720));
         let (min_width, min_height) = (side("min_width", 360), side("min_height", 300));
-        let target = format_ident!("{target}");
-        quote!(#target(#width, #height, #min_width, #min_height))
+        quote!(#width, #height, #min_width, #min_height)
     });
-    quote!(#(#sizes),*)
+    let (gtk, windows) = (&sizes[0], &sizes[1]);
+    let scheme = of("app", "scheme").unwrap_or_default();
+    quote!(gtk(#gtk), windows(#windows, #scheme))
 }
 
 /// What the app should know of its `uxide.toml`: the `languages`, a call that

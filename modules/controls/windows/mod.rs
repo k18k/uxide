@@ -45,8 +45,9 @@ pub(super) fn slider(step: f64, now: Now<Range>, moved: Moved) -> UIElement {
         guard(|| {
             let Some(native) = own.0.upgrade().filter(|_| !own.1.get()) else { return };
             // The pointer holds it. The arrows of the keyboard move and let go at once.
-            let held = did(base::<UIElement>(&native).PointerCaptures());
-            let is_held = held.into_iter().next().is_some();
+            // With nothing that holds it there is no list either.
+            let held = base::<UIElement>(&native).PointerCaptures();
+            let is_held = held.is_ok_and(|held| held.into_iter().next().is_some());
             (own.2)(did(base::<RangeBase>(&native).Value()), !is_held);
         });
     })));

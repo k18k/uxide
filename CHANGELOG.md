@@ -11,7 +11,9 @@ To change in your app:
 
 New:
 
-- The beginning of a backend for Windows with WinUI 3, behind `--cfg uxide_windows`: a window with one `Text`, the theme in light and dark, dialogs, timers and async code. The other elements, modules and `uxide run windows` [are not there yet](https://k18k.github.io/uxide/guide/desktop.html#windows). (#139)
+- Apps for Windows 11 with the views of WinUI 3: `uxide run windows` opens the app in a window, and `uxide build windows` makes a folder and a `.zip` to give away. Rust is all that a developer has to install. The [guide](https://k18k.github.io/uxide/guide/windows.html) says what is there and what is not. (#139)
+- `[windows]` in `uxide.toml`, with the sizes of the window and `developer`.
+- A component without a body can be for Windows, for Linux or for both: `#[component(gtk, windows)]`, with a file in the folder of each.
 
 ## 0.7.1 (2026-12-29)
 

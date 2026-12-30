@@ -5,8 +5,9 @@ use std::ops::Deref;
 use std::thread::ThreadId;
 
 /// WinUI wants handlers and objects that any thread could use, and uses those of a window only on
-/// the thread of the window. This holds what belongs to that thread, and refuses all others.
-pub(crate) struct Here<T> {
+/// the thread of the window. This holds what belongs to that thread, such as signals, and refuses
+/// all others.
+pub struct Here<T> {
     value: ManuallyDrop<T>,
     home: ThreadId,
 }

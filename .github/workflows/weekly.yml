@@ -68,7 +68,7 @@ jobs:
       # A whole app, with a list, a form and charts, must not grow unnoticed.
       - run: python3 bench/compare/size.py android
 
-  # The packages of a desktop app, installed and started in the systems they are for.
+  # The packages of an app for Linux, installed and started in the systems they are for.
   gtk-packages:
     strategy:
       fail-fast: false

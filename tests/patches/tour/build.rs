@@ -7,11 +7,11 @@ fn main() {
     let source = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../examples/tour/src/lib.rs");
     println!("cargo::rerun-if-changed={source}");
     let code = std::fs::read_to_string(source).expect("the tour is there");
-    // Patches are not for Linux yet, so the slider for it stays away too.
-    let screens = code.split("/// The same with a widget of GTK").next().unwrap_or_default();
-    let of_linux = " else {\n                GtkSlider { value: step, min: 1.0, max: 1000000.0 }\n            }";
-    assert!(screens.contains(of_linux), "the tour has another slider for Linux");
-    let screens = screens.replace(of_linux, "").replace("#[component(not(gtk))]", "#[component]");
+    // Patches are for phones, so the slider for the others stays away too.
+    let screens = code.split("/// The same in Rust: with a widget of GTK").next().unwrap_or_default();
+    let in_rust = " else {\n                PlainSlider { value: step, min: 1.0, max: 1000000.0 }\n            }";
+    assert!(screens.contains(in_rust), "the tour has another slider in Rust");
+    let screens = screens.replace(in_rust, "").replace("#[component(not(gtk, windows))]", "#[component]");
     let screens: Vec<&str> = screens.lines().filter(|line| !line.starts_with("//!")).collect();
     let mut screens = screens.join("\n");
     let kinds = [

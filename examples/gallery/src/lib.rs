@@ -254,7 +254,7 @@ fn Details(artwork: Artwork) -> impl IntoView {
             Image { source: artwork.images.web.url.clone(), height: 380, corner_radius: 24 }
             Text { font_size: 28, bold: true, "{title}" }
             Text { font_size: 16, color: Color::SecondaryText, "{artist} · {date}" }
-            GtkRating { value: stars } else { Rating { value: stars } }
+            Stars { value: stars } else { Rating { value: stars } }
             if let Some(fact) = fact.clone() {
                 View {
                     padding: 16,
@@ -298,14 +298,14 @@ fn Details(artwork: Artwork) -> impl IntoView {
 
 /// Five stars, drawn by each platform's own code: Swift in `ios/`, Kotlin in
 /// `android/`, a custom element in `web/`.
-#[component(not(gtk))]
+#[component(not(gtk, windows))]
 fn Rating(value: Signal<f64>) -> impl IntoView {
     Native::new("Rating").swift("Rating").kotlin("com.example.gallery.Rating").js("gallery-rating").value(value)
 }
 
-/// The same with widgets of GTK, in `gtk/gtk_rating.rs`.
-#[component(gtk)]
-fn GtkRating(value: Signal<f64>) -> impl IntoView;
+/// The same in Rust: with widgets of GTK in `gtk/stars.rs`, and of WinUI in `windows/stars.rs`.
+#[component(gtk, windows)]
+fn Stars(value: Signal<f64>) -> impl IntoView;
 
 #[component]
 fn Search() -> impl IntoView {

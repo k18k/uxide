@@ -23,7 +23,7 @@ This page says for every element, module and command of Uxide on which platforms
 
 **Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
-macOS and Linux are there since 0.5, whatever the last column says. Windows has no column yet: there is only [a window with one `Text`](../guide/desktop.md#windows). A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
+macOS and Linux are there since 0.5, whatever the last column says. Windows has no column yet: there is only [a window with one `Text`](../guide/windows.md). A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 
 ## Elements
 
@@ -89,7 +89,7 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 | [`Permission`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
 | [`Database`](../guide/database.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | 0.3 |
-| [`Folders`: a folder of the user](../guide/desktop.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
 | [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
 | [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
@@ -131,13 +131,13 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`Permission`**, Linux: Nobody is asked: a program may do what its user may.
 - **`Database`**, Web: A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`.
 - **`Database::encrypted`**, Web: As `Database`.
-- **`Database::encrypted`**, Linux: SQLCipher is not built for desktop apps.
-- **`Database::encrypted`**, macOS: SQLCipher is not built for desktop apps.
+- **`Database::encrypted`**, Linux: SQLCipher is not built for this target.
+- **`Database::encrypted`**, macOS: SQLCipher is not built for this target.
 - **`Folders`: a folder of the user**, iOS: The dialog of the system and iCloud were not tried.
 - **`Folders`: a folder of the user**, Web: Only browsers based on Chromium have it. `pick_file` and `save_file` work in all.
 - **`take_photo`**, iOS: The simulator has no camera.
 - **`share`, `share_file`, `save_file`**, iOS: Files since 0.1.1.
-- **`share`, `share_file`, `save_file`**, Linux: A desktop has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save.
+- **`share`, `share_file`, `save_file`**, Linux: Linux has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save.
 - **`keep_playing` and the buttons on the lock screen**, Linux: In the menu of the desktop, over MPRIS.
 - **`Scanner`: QR codes and barcodes**, iOS: Tried with pictures of codes, not with a camera.
 - **`Scanner`: QR codes and barcodes**, Android: Tried with pictures of codes, not with a camera.
@@ -165,7 +165,7 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`keep_screen_on`**, Web: Only on pages with HTTPS.
 - **`lock_orientation`**, Linux: The screen of a computer does not turn. The call does nothing.
 - **`lock_orientation`**, macOS: The screen of a computer does not turn. The call does nothing.
-- **`keep_splash_while`**, Linux: A desktop app has no picture before its window. The call does nothing.
+- **`keep_splash_while`**, Linux: An app here has no picture before its window. The call does nothing.
 - **`on_crash_report`**, Web: Panics of Rust. A browser tells a page nothing else.
 - **`on_crash_report`**, Linux: Panics of Rust, not crashes in other code.
 - **Patches**, Web: Not needed: a new version is there with the next visit.
@@ -188,7 +188,7 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 | [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | 0.1 |
 | [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
-| [`window_title`, `before_close`](../guide/desktop.md#the-window) | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`window_title`, `before_close`](../guide/window.md#the-window) | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`set_theme`, dark mode](../guide/theme.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [Languages, from right to left too](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`#[native_module]` of your own](../guide/modules.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |

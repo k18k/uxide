@@ -181,7 +181,7 @@ impl Arguments {
 #[cfg(any(uxide_gtk, uxide_windows))]
 pub type Reply<T> = Rc<dyn Fn(T)>;
 
-/// A native function of a desktop app: Rust like the rest, so it gets the values as they are, and
+/// A native function on Linux or Windows: Rust like the rest, so it gets the values as they are, and
 /// nothing is turned into text on the way.
 #[cfg(any(uxide_gtk, uxide_windows))]
 type Direct<T> = Box<dyn FnOnce(Reply<T>) -> Cancel>;

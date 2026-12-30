@@ -1,4 +1,4 @@
-//! Courier: tries the API of a server. An app for a desktop, with areas that the user makes larger,
+//! Courier: tries the API of a server. An app in a window, with areas that the user makes larger,
 //! menus on the right button and keys for everything that happens often.
 
 mod answer;

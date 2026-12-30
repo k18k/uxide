@@ -104,6 +104,7 @@ pub enum Platform {
     Android,
     Web,
     Gtk,
+    Windows,
     Mac,
 }
 
@@ -114,6 +115,7 @@ impl Platform {
             Platform::Android => "android",
             Platform::Web => "web",
             Platform::Gtk => "gtk",
+            Platform::Windows => "windows",
             Platform::Mac => "mac",
         }
     }
@@ -128,6 +130,7 @@ fn all_platforms() -> Vec<Platform> {
 /// `[gtk]` in `uxide.toml`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[allow(dead_code, reason = "the sizes are checked here, and `#[uxide::main]` reads them")]
 pub struct Gtk {
     /// The processors that `uxide build gtk` builds for; that of the computer without it.
     pub architectures: Option<Vec<crate::gtk::Processor>>,
@@ -201,7 +204,10 @@ impl Default for Mac {
 /// `[windows]` in `uxide.toml`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[allow(dead_code, reason = "the sizes are checked here, and `#[uxide::main]` reads them")]
 pub struct Windows {
+    /// Who makes the app, for the details that Windows shows of the program.
+    pub developer: Option<String>,
     /// How large the window is at the first start, in points.
     #[serde(default = "default_width")]
     pub width: u32,

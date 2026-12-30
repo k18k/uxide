@@ -23,11 +23,19 @@ fn main() {
     windows_bindgen::builder()
         .input_default()
         .inputs(METADATA.map(|file| Path::new(&runtime).join(file)))
-        // Uxide has a panel and an application of its own.
-        .composes(["Microsoft.UI.Xaml.Controls.Panel", "Microsoft.UI.Xaml.Application"])
+        // Uxide has a panel, an application and what a screen reader hears of its own.
+        .composes([
+            "Microsoft.UI.Xaml.Controls.Panel",
+            "Microsoft.UI.Xaml.Application",
+            "Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer",
+        ])
         .implements([
             "Microsoft.UI.Xaml.IFrameworkElementOverrides",
+            "Microsoft.UI.Xaml.IUIElementOverrides",
             "Microsoft.UI.Xaml.IApplicationOverrides",
+            "Microsoft.UI.Xaml.Automation.Peers.IAutomationPeerOverrides",
+            "Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider",
+            "Microsoft.UI.Xaml.Automation.Provider.IToggleProvider",
             "Microsoft.UI.Xaml.Markup.IXamlMetadataProvider",
             "Microsoft.UI.Xaml.IElementFactory",
         ])

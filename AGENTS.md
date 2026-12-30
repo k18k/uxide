@@ -4,7 +4,7 @@ This file is about changing the framework itself. To build an app with it, use [
 
 Instructions for coding agents. They are short on purpose; people should start with [CONTRIBUTING.md](CONTRIBUTING.md), and [the architecture page](docs/src/contributing/architecture.md) explains how the parts fit together.
 
-Uxide is a Rust framework for iOS, Android, web and desktop apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
+Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps with native views. A component runs once, signals are bound directly to single views, and there is no virtual DOM.
 
 ## Where things are
 
@@ -12,7 +12,7 @@ Uxide is a Rust framework for iOS, Android, web and desktop apps with native vie
 |---|---|
 | `crates/uxide/src/view.rs` | The elements and their properties |
 | `crates/uxide/src/{ios,android,web,gtk,windows,headless}.rs` | One backend per platform; `headless` is for tests. macOS uses `ios.rs`, with what only a computer has in `ios/mac.rs` |
-| `crates/uxide/src/gtk.rs` | Apps for Linux with GTK 4, only with `--cfg uxide_gtk`; `gtk/` has its parts. A server for Linux is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds) |
+| `crates/uxide/src/gtk.rs` | Apps for Linux with GTK 4, only with `--cfg uxide_gtk`; `gtk/` has its parts. A server for Linux is [another build](docs/src/contributing/architecture.md#a-server-and-an-app-are-separate-builds) |
 | `crates/uxide/src/windows.rs` | Apps for Windows with WinUI 3, only with `--cfg uxide_windows`; `windows/` has its parts. `bindings.rs` in it is generated: add to `scripts/windows-bindings/filter.txt` and run that program |
 | `crates/uxide/src/layout.rs` | Where children of a container go, used on iOS. `BoxView.kt` and the styles in `web.rs` follow the same rules |
 | `crates/uxide/src/platform.rs` | The `Platform` trait: navigation, network, storage, dialogs |

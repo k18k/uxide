@@ -241,7 +241,7 @@ impl Sending {
 }
 
 /// The part of an address that says which server it is: `https://example.com`.
-fn origin(url: &str) -> String {
+pub(crate) fn origin(url: &str) -> String {
     let (scheme, rest) = url.split_once("://").unwrap_or(("", ""));
     let server = rest.split(['/', '?', '#', '\\']).next().unwrap_or_default();
     format!("{scheme}://{server}").to_ascii_lowercase()
