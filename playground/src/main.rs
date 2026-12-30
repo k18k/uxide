@@ -217,7 +217,11 @@ fn main() {
         let code = "fn main() {\n    uxide::prelude::signal(1).upd\n}";
         let answer = analyzer.ok().and_then(|analyzer| analyzer.answer("completion/1/33", code));
         let knows = answer.is_some_and(|answer| answer.contains("update"));
-        println!("rust-analyzer {} Uxide", if knows { "knows" } else { "does not know" });
+        // A server that will run without it has no memory to try it either.
+        let wanted = std::env::var_os("RUST_ANALYZER").is_none_or(|command| !command.is_empty());
+        if wanted {
+            println!("rust-analyzer {} Uxide", if knows { "knows" } else { "does not know" });
+        }
         // Otherwise the first press of the button would change them.
         for (name, code) in EXAMPLES {
             if builder.format(code).as_deref() != Some(*code) {
@@ -225,7 +229,7 @@ fn main() {
                 println!("{name}: not formatted, or `uxide fmt` does not work");
             }
         }
-        std::process::exit((failed || !knows).into());
+        std::process::exit((failed || wanted && !knows).into());
     }
 
     let port = setting("PORT", 8080_u16);
