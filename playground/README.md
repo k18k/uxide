@@ -43,7 +43,7 @@ Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**
 | `PLAYGROUND_DIR` | `target/playground` | The projects it compiles in, and the built apps |
 | `BEHIND_PROXY` | `false` | Believe the last address in `X-Forwarded-For` |
 | `UXIDE` | the one of this repository | Another `uxide` command, 0.2 or newer |
-| `RUST_ANALYZER` | the one of rustup or VS Code | Another `rust-analyzer` command. Empty for none: the editor then has no suggestions, and the server needs about a gigabyte less |
+| `RUST_ANALYZER` | the one of rustup or VS Code | Another `rust-analyzer` command. Empty for none: the editor then has no suggestions, and the server needs about a gigabyte less. Such a server builds the image with `--build-arg RUST_ANALYZER=` |
 
 ## Code of strangers
 
