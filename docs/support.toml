@@ -616,7 +616,7 @@ notes = { ios = "An app on a phone has no window. The calls do nothing.", androi
 name = "`reduced_motion`"
 since = "0.9"
 ios = "yes never"
-android = "yes never"
+android = "yes sim"
 web = "yes never"
 gtk = "yes never"
 windows = "yes never"
