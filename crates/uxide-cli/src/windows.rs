@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
-use crate::program::{self as rust, write_data};
+use crate::program::{self as rust, Way, write_data};
 use crate::project::{Platform, Project};
 use crate::util::{output, remove_folder, write_if_changed};
 
@@ -104,9 +104,9 @@ pub fn describe(project: &Project, folder: &Path) -> Result<(), String> {
 }
 
 /// `uxide run windows`.
-pub fn run(watch: bool) -> Result<(), String> {
+pub fn run(way: Way) -> Result<(), String> {
     only_here()?;
-    rust::run(Platform::Windows, watch)
+    rust::run(Platform::Windows, way)
 }
 
 /// The app's name as one of a file.

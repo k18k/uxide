@@ -235,7 +235,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 | | iOS | Android | Web | Linux | Windows | macOS | Since |
 |---|---|---|---|---|---|---|---|
 | [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.1 |
+| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | – Not planned | 0.6 |
 | [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ◐ Partly, not tried | 0.1 |
 | [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
@@ -247,7 +247,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
 - **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since 0.6.
 - **`uxide run --hot`**, Linux: Since 0.6.
-- **`uxide run --hot`**, Windows: `uxide run windows --watch` builds the app again after a change and starts it.
+- **`uxide run --hot`**, Windows: The new version starts in the place of the old one, and goes on with its state and its open screens. Since the next version.
 - **`uxide run --preview`**, iOS: Without native code of your own. Installing on an iPhone was not tried.
 - **`uxide run --preview`**, Android: Without native code of your own.
 - **`uxide run --preview`**, Web: Not needed: `uxide run web --phone` opens the page.

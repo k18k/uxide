@@ -92,7 +92,8 @@ Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [~] Windows with WinUI 3: a window with one `Text`, for whoever works on Uxide. The other elements and the command [come next](https://github.com/k18k/uxide/issues/139).
+- [~] Windows with WinUI 3: all elements, navigation, dialogs, network, storage, keys and menus, `uxide run windows` and `uxide build windows`, with [a guide](docs/src/guide/windows.md). What a camera, a microphone or a finger is needed for [is not tried](https://k18k.github.io/uxide/reference/support.html#modules).
+- [ ] Windows: an installer, a package for the Microsoft Store, `uxide test windows`, patches
 
 ### Navigation
 

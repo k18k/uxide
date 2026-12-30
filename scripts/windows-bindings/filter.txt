@@ -27,7 +27,7 @@ Microsoft.UI.Xaml.WindowEventArgs::Handled
 Microsoft.UI.Xaml.WindowActivatedEventArgs::WindowActivationState
 Microsoft.UI.Xaml.WindowActivationState
 Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs::Visible
-Microsoft.UI.Windowing.AppWindow::{Presenter, SetPresenter, SetPresenterByKind, ResizeClient, TitleBar, Id}
+Microsoft.UI.Windowing.AppWindow::{Presenter, SetPresenter, SetPresenterByKind, ResizeClient, Position, Move, ShowWithActivation, TitleBar, Id}
 Microsoft.UI.Windowing.AppWindowPresenterKind
 Microsoft.UI.Windowing.AppWindowTitleBar::PreferredTheme
 Microsoft.UI.Windowing.TitleBarTheme

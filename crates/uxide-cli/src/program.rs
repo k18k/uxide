@@ -1,13 +1,25 @@
 //! Apps that are a program in Rust, on Linux and Windows: the package around the app's library, and
 //! `uxide run` for it.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
 use crate::project::{Platform, Project};
 use crate::util::{relative, remove_folder, snapshot, succeeds, wait_for_change, write_if_changed};
 use crate::windows;
+
+/// What `uxide run` does after a change.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Way {
+    /// Nothing: it ends with the app.
+    Once,
+    /// Builds the app again and starts it.
+    Watch,
+    /// The same, and the new version goes on where the old one was.
+    Hot,
+}
 
 /// How the switch of a target gets to the compiler, beside the flags that somebody has set.
 pub fn switch(command: &mut Command, platform: Platform, more: &[String]) {
@@ -228,7 +240,7 @@ fn build_now(project: &Project, platform: Platform) -> Option<PathBuf> {
     }
 }
 
-pub fn start(project: &Project, platform: Platform, program: &Path) -> Result<Child, String> {
+fn start(project: &Project, platform: Platform, program: &Path, way: Way) -> Result<Child, String> {
     let copy;
     let program = if platform == Platform::Windows {
         copy = copy_to_run(project, program)?;
@@ -236,11 +248,18 @@ pub fn start(project: &Project, platform: Platform, program: &Path) -> Result<Ch
     } else {
         program
     };
-    Command::new(program)
-        .envs(project.env())
-        .env("UXIDE_DATA", data(project, platform))
-        .spawn()
-        .map_err(|error| format!("could not start {}: {error}", program.display()))
+    let mut app = Command::new(program);
+    app.envs(project.env()).env("UXIDE_DATA", data(project, platform));
+    if way == Way::Hot {
+        // The app hears there that it has to leave its state in the file.
+        app.env("UXIDE_HOT", state_file(project, platform)).stdin(Stdio::piped());
+    }
+    app.spawn().map_err(|error| format!("could not start {}: {error}", program.display()))
+}
+
+/// Where a version of the app leaves its state for the next one.
+fn state_file(project: &Project, platform: Platform) -> PathBuf {
+    project.generated(platform.name()).join("state.json")
 }
 
 /// Windows lets nobody overwrite a program that runs, so the next build could not write its own.
@@ -267,24 +286,40 @@ pub fn stop(running: &mut Option<Child>) {
     }
 }
 
-/// `uxide run gtk` and `uxide run windows`: builds the app and opens its window. Ends with it; with
-/// `watch` it builds and starts again after every change.
-pub fn run(platform: Platform, watch: bool) -> Result<(), String> {
+/// Lets the running app leave its state in the file, for the version after it. One that does not
+/// answer has to end without that.
+fn hand_over(running: &mut Option<Child>) {
+    let asked = running.as_mut().and_then(|app| app.stdin.take()).map(|mut line| line.write_all(b"save\n"));
+    if let (Some(Ok(())), Some(app)) = (asked, running.as_mut()) {
+        for _ in 0..60 {
+            if !matches!(app.try_wait(), Ok(None)) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    stop(running);
+}
+
+/// `uxide run gtk` and `uxide run windows`: builds the app and opens its window. Ends with it,
+/// unless it waits for changes.
+pub fn run(platform: Platform, way: Way) -> Result<(), String> {
     let mut project = Project::find()?.without_packages();
     let mut seen = snapshot(&project.workspace_root);
     let program = build_now(&project, platform);
     let Some(program) = program else {
-        if !watch {
+        if way == Way::Once {
             return Err("the build failed".to_string());
         }
-        return watching(project, platform, None, seen);
+        return watching(project, platform, way, None, seen);
     };
-    let mut app = start(&project, platform, &program)?;
-    if watch {
+    let _ = std::fs::remove_file(state_file(&project, platform));
+    let mut app = start(&project, platform, &program, way)?;
+    if way != Way::Once {
         // What the build itself has written is no change.
         seen = snapshot(&project.workspace_root);
         project = Project::find()?.without_packages();
-        return watching(project, platform, Some(app), seen);
+        return watching(project, platform, way, Some(app), seen);
     }
     let ended = app.wait().map_err(|error| error.to_string())?;
     if ended.success() { Ok(()) } else { Err(format!("the app ended with {ended}")) }
@@ -293,10 +328,15 @@ pub fn run(platform: Platform, watch: bool) -> Result<(), String> {
 fn watching(
     mut project: Project,
     platform: Platform,
+    way: Way,
     mut running: Option<Child>,
     mut seen: std::collections::BTreeMap<PathBuf, std::time::SystemTime>,
 ) -> Result<(), String> {
-    println!("Watching for changes. Press Ctrl-C to stop.");
+    if way == Way::Hot {
+        println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
+    } else {
+        println!("Watching for changes. Press Ctrl-C to stop.");
+    }
     loop {
         let Some(changed) = wait_for_change(&project.workspace_root, &mut seen) else { continue };
         println!("\n{} changed.", relative(&changed, &project.workspace_root));
@@ -309,8 +349,12 @@ fn watching(
         }
         // The old version stays until there is a new one.
         if let Some(program) = build_now(&project, platform) {
-            stop(&mut running);
-            match start(&project, platform, &program) {
+            if way == Way::Hot {
+                hand_over(&mut running);
+            } else {
+                stop(&mut running);
+            }
+            match start(&project, platform, &program, way) {
                 Ok(app) => running = Some(app),
                 Err(error) => println!("error: {error}"),
             }

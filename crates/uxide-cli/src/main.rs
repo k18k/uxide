@@ -88,9 +88,10 @@ Usage: uxide <command>
         --watch   rebuild and restart after every saved change
         --hot     load changes of the app's code into the running app
 
-  run windows [--watch]
+  run windows [--watch | --hot]
         Build the app as a program for this computer and open its window.
         --watch   rebuild and restart after every saved change
+        --hot     the same, and the app keeps its state and its screens
 
   run mac [--watch | --hot]
         Build the app as a program for this Mac and open its window.
@@ -374,12 +375,11 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["run", "gtk"] if hot => gtk::run_hot(),
         ["run", "gtk"] => gtk::run(watch),
         ["build", "gtk"] => gtk::build(architectures),
-        ["run", "windows"] if hot => {
-            Err("`--hot` does not work for Windows yet: `uxide run windows --watch` starts the app again after every \
-                 change"
-                .to_string())
-        }
-        ["run", "windows"] => windows::run(watch),
+        ["run", "windows"] => windows::run(match (hot, watch) {
+            (true, _) => program::Way::Hot,
+            (_, true) => program::Way::Watch,
+            _ => program::Way::Once,
+        }),
         ["build", "windows"] => windows::build(),
         ["run", "mac"] if hot => mac::run_hot(),
         ["run", "mac"] => mac::run(watch),
@@ -556,9 +556,7 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
             }
             _ => {
                 if watch || hot {
-                    // Windows has no hot reload yet, and the other platforms should not wait for it.
-                    let can_hot = *platform != "windows";
-                    command.arg(if hot && can_hot { "--hot" } else { "--watch" });
+                    command.arg(if hot { "--hot" } else { "--watch" });
                 }
                 if let Some(device) = device.filter(|_| !platforms.contains(&"ios")) {
                     command.args(["--device", device]);

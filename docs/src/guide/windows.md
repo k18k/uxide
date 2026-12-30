@@ -11,7 +11,7 @@ cargo install uxide-cli
 uxide new my-app
 cd my-app
 uxide run windows
-uxide run windows --watch   # builds and starts again after every saved change
+uxide run windows --hot     # shows every saved change, and the app keeps its state
 ```
 
 There is no C#, no .NET, no Visual Studio and no project file. `uxide doctor` says if something is missing after all:
@@ -121,6 +121,6 @@ These use what is a part of Windows, so there is nothing to install:
 ## What is missing on Windows
 
 - The compiler refuses `CallPicture`, `Lottie`, `GuardedSecrets`, contacts, messages from a server, signing in with Apple and the question for a review, until you say [what takes their place](targets.md).
-- `uxide run windows --hot`, patches, encrypted databases and `uxide test` do not work on Windows yet, and `on_crash_report` hears only of panics.
+- Patches, encrypted databases and `uxide test` do not work on Windows yet, and `on_crash_report` hears only of panics.
 - There is no installer and no package for the Microsoft Store yet.
 - The camera and the scanner were not tried with a real camera, and nobody has built an app for a processor with ARM.

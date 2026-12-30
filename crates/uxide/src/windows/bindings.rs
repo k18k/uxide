@@ -5587,6 +5587,13 @@ impl IAppWindow {
                 .map(|| result__)
         }
     }
+    pub fn Position(&self) -> windows_core::Result<PointInt32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Position)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
     pub fn Presenter(&self) -> windows_core::Result<AppWindowPresenter> {
         unsafe {
             let mut result__ = core::mem::zeroed();
@@ -5600,6 +5607,9 @@ impl IAppWindow {
             (windows_core::Interface::vtable(self).TitleBar)(windows_core::Interface::as_raw(self), &mut result__)
                 .and_then(|| windows_core::imp::from_abi(result__))
         }
+    }
+    pub fn Move(&self, position: PointInt32) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Move)(windows_core::Interface::as_raw(self), position).ok() }
     }
     pub fn SetPresenter<P0>(&self, appwindowpresenter: P0) -> windows_core::Result<()>
     where
@@ -5622,6 +5632,15 @@ impl IAppWindow {
             .ok()
         }
     }
+    pub fn ShowWithActivation(&self, activatewindow: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).ShowWithActivation)(
+                windows_core::Interface::as_raw(self),
+                activatewindow,
+            )
+            .ok()
+        }
+    }
 }
 #[repr(C)]
 pub struct IAppWindow_Vtbl {
@@ -5631,7 +5650,7 @@ pub struct IAppWindow_Vtbl {
     SetIsShownInSwitchers: usize,
     IsVisible: usize,
     OwnerWindowId: usize,
-    Position: usize,
+    pub Position: unsafe extern "system" fn(*mut core::ffi::c_void, *mut PointInt32) -> windows_core::HRESULT,
     pub Presenter:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     Size: usize,
@@ -5641,7 +5660,7 @@ pub struct IAppWindow_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     Destroy: usize,
     Hide: usize,
-    Move: usize,
+    pub Move: unsafe extern "system" fn(*mut core::ffi::c_void, PointInt32) -> windows_core::HRESULT,
     MoveAndResize: usize,
     MoveAndResizeRelativeToDisplayArea: usize,
     Resize: usize,
@@ -5651,6 +5670,8 @@ pub struct IAppWindow_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub SetPresenterByKind:
         unsafe extern "system" fn(*mut core::ffi::c_void, AppWindowPresenterKind) -> windows_core::HRESULT,
+    Show: usize,
+    pub ShowWithActivation: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IAppWindow2, IAppWindow2_Vtbl, 0x6cd41292_794c_5cac_8961_210d012c6ebc);
 impl IAppWindow2 {
@@ -24773,6 +24794,21 @@ impl windows_core::RuntimeType for Point {
         windows_core::imp::ConstBuffer::from_slice(b"struct(Windows.Foundation.Point;f4;f4)");
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Windows.Foundation.Point");
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PointInt32 {
+    pub x: i32,
+    pub y: i32,
+}
+impl windows_core::imp::TypeKind for PointInt32 {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for PointInt32 {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"struct(Windows.Graphics.PointInt32;i4;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Graphics.PointInt32");
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]

@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target x86_64-pc-windows-msvc && rustup default stable
-      - run: cargo clippy -p uxide --lib --test windows --target x86_64-pc-windows-msvc --locked -- -D warnings
+      - run: cargo clippy -p uxide --lib --test windows --test windows_app --target x86_64-pc-windows-msvc --locked -- -D warnings
 
   patches:
     runs-on: ubuntu-latest

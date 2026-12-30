@@ -12,6 +12,7 @@ To change in your app:
 New:
 
 - Apps for Windows 11 with the views of WinUI 3: `uxide run windows` opens the app in a window, and `uxide build windows` makes a folder and a `.zip` to give away. Rust is all that a developer has to install. The [guide](https://k18k.github.io/uxide/guide/windows.html) says what is there and what is not. (#139)
+- `uxide run windows --hot`: the new version starts in the place of the old one and goes on with its state. (#139)
 - `[windows]` in `uxide.toml`, with the sizes of the window and `developer`.
 - A component without a body can be for Windows, for Linux or for both: `#[component(gtk, windows)]`, with a file in the folder of each.
 

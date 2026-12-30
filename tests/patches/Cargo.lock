@@ -1142,6 +1142,7 @@ dependencies = [
  "windows-collections",
  "windows-core",
  "windows-future",
+ "windows-numerics",
  "windows-reference",
  "windows-time",
 ]
@@ -1352,6 +1353,15 @@ name = "windows-link"
 version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
+name = "windows-numerics"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5d54e417b9761be91da0ab663a5e393e9e54820e55fa9a1d902b978bda3a71ba"
+dependencies = [
+ "windows-core",
+]
 
 [[package]]
 name = "windows-reference"

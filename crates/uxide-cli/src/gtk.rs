@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
 use crate::icons;
-use crate::program::{self as rust, data, stop, switch, write_data};
+use crate::program::{self as rust, Way, data, stop, switch, write_data};
 use crate::project::{Platform, Project};
 use crate::util::{output, relative, remove_folder, snapshot, wait_for_change, write_if_changed, xml};
 
@@ -44,7 +44,7 @@ pub fn libraries() -> Result<String, String> {
 /// `uxide run gtk`.
 pub fn run(watch: bool) -> Result<(), String> {
     libraries()?;
-    rust::run(Platform::Gtk, watch)
+    rust::run(Platform::Gtk, if watch { Way::Watch } else { Way::Once })
 }
 
 /// The program of `--hot`: it has nothing of the app or the framework in it, and loads both.

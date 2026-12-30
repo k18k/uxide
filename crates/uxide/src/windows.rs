@@ -40,8 +40,8 @@ use bindings::{
     Application, ApplicationInitializationCallback, DispatcherQueue, DispatcherQueueHandler, DispatcherQueueTimer,
     FlowDirection, FrameworkElement, Grid, IAppWindow2, IApplicationOverrides, IApplicationOverrides_Impl,
     IOverlappedPresenter3, IUISettings2, IWindow2, IXamlMetadataProvider, IXamlMetadataProvider_Impl, IXamlType,
-    LaunchActivatedEventArgs, OverlappedPresenter, OverlappedPresenterState, Panel, SizeInt32, TypeName, UIElement,
-    UISettings, Window, WindowActivationState, XamlControlsResources, XamlControlsXamlMetaDataProvider,
+    LaunchActivatedEventArgs, OverlappedPresenter, OverlappedPresenterState, Panel, PointInt32, SizeInt32, TypeName,
+    UIElement, UISettings, Window, WindowActivationState, XamlControlsResources, XamlControlsXamlMetaDataProvider,
     XmlnsDefinition,
 };
 
@@ -70,6 +70,7 @@ mod peers;
 mod pictures;
 #[doc(hidden)]
 pub mod probe;
+mod reload;
 mod runtime;
 mod screens;
 pub(crate) mod share;
@@ -381,6 +382,7 @@ fn open() {
     if let Some(window) = window_handle() {
         runtime::set_icon(window);
     }
+    let resumes = reload::resume();
     // On its own, so that there is a window also when this fails.
     guard(|| {
         if let Some(app) = crate::take_launched() {
@@ -391,12 +393,28 @@ fn open() {
             APP_SCOPE.set(Some(scope));
         }
     });
-    did(window.Activate());
+    if let (Some((x, y)), Some(own)) = (resumes, app_window()) {
+        // In the same place, and the editor keeps the focus.
+        did(own.Move(PointInt32 { x, y }));
+        did(own.ShowWithActivation(false));
+        crate::platform::finish_reload();
+    } else {
+        did(window.Activate());
+    }
     links::follow();
 }
 
 /// Where the size of the window is kept until the next start.
 const WINDOW_KEY: &str = "uxide.window";
+
+fn keep_size() {
+    if std::env::var_os("UXIDE_TEST").is_none() {
+        let presenter = shown().and_then(|shown| presenter(&shown.window));
+        let is_full = presenter.is_some_and(|it| did(it.State()) == OverlappedPresenterState::Maximized);
+        let (width, height) = LAST_SIZE.get();
+        crate::storage::set_json(WINDOW_KEY, &(width, height, is_full));
+    }
+}
 
 /// What makes the window larger and smaller. A film over the whole screen has another one.
 fn presenter(window: &Window) -> Option<OverlappedPresenter> {
@@ -477,14 +495,7 @@ fn follow_window(window: &Window, root: &Grid) {
         }
         // While WinUI and the signals are still there; later they end in any order.
         guard(|| {
-            if std::env::var_os("UXIDE_TEST").is_none() {
-                let presenter = shown().and_then(|shown| presenter(&shown.window));
-                let is_full = presenter.is_some_and(|it| did(it.State()) == OverlappedPresenterState::Maximized);
-                let (width, height) = LAST_SIZE.get();
-                crate::storage::set_json(WINDOW_KEY, &(width, height, is_full));
-            }
-        });
-        guard(|| {
+            keep_size();
             screens::end();
             drop(APP_SCOPE.take());
             dialogs::end();

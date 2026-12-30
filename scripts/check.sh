@@ -75,8 +75,8 @@ fi
 # The backend for Windows. Its crates are plain Rust, so Clippy needs no Windows; scripts/windows.sh
 # opens a window there.
 rustup target add x86_64-pc-windows-msvc
-step env RUSTFLAGS="--cfg uxide_gtk" CARGO_TARGET_DIR=target/gtk \
-    cargo clippy -p uxide --lib --test windows --target x86_64-pc-windows-msvc --locked -- -D warnings
+step env RUSTFLAGS="--cfg uxide_windows" CARGO_TARGET_DIR=target/windows \
+    cargo clippy -p uxide --lib --test windows --test windows_app --target x86_64-pc-windows-msvc --locked -- -D warnings
 
 # The backend for Linux: Clippy, and clicks in a window. Its crates look for GTK also when
 # they are only checked, so another computer cannot do it.

@@ -179,7 +179,6 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - `` unknown command `…` ``: The list of all commands follows.
 - `` unknown option `…` ``: The same for something with `--`.
 - ``unknown platform `…`: choose from ios, android, web, gtk, windows, mac``: Write it in small letters.
-- ``` `--hot` does not work for Windows yet: `uxide run windows --watch` starts the app again after every change ```: The state is gone with every start.
 - `the app is still open, close it first (…)`: Windows does not overwrite a program that runs. It was started by another `uxide run windows`.
 - `an app for Windows can only be built on Windows`: Its icon, its libraries and the runtime are only there.
 - ``This kind of Rust needs the Build Tools of Visual Studio, which `winget install Microsoft.VisualStudio.2022.BuildTools` installs, with "Desktop development with C++". On a processor of Intel or AMD another kind needs nothing else: `rustup default stable-gnu```: There are two kinds of Rust for Windows, and [both work](../guide/windows.md).

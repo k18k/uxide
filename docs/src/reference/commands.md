@@ -34,7 +34,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | Option | Platform | |
 |---|---|---|
 | `--watch` | all | Builds again after every saved change, then restarts the app or reloads the page |
-| `--hot` | all but `windows`, on iOS the simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
+| `--hot` | all, on iOS the simulator | Loads changes into the running app and [keeps its state](../guide/hot-reload.md) |
 | `--device <name>` | iOS | The simulator to use; a running one by default |
 | `--device <serial>` | Android | The device to use, by its serial in `adb devices`. Needed when several are connected: one of them may be a phone with the released app. |
 | `--inspect` | all | Shows the elements and signals of the running app, and what has changed why, [in your browser](../guide/inspector.md) |
@@ -45,7 +45,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `--no-server` | all | Leaves out the [server](../guide/server.md#run-both) of the app. Since 0.6 |
 | `--no-open` | web | Does not open the browser |
 
-Since 0.1.1: `--device` for Android. Since 0.1.2: `--hot` for Android, `--inspect`, `--env`, `--phone`. Since 0.6: `--hot` for the web and Linux.
+Since 0.1.1: `--device` for Android. Since 0.1.2: `--hot` for Android, `--inspect`, `--env`, `--phone`. Since 0.6: `--hot` for the web and Linux. Since the next version: `--hot` for Windows.
 
 `--variant <name>` works with every command that builds or uploads: [another build of the app](../guide/variants.md), as `uxide.toml` describes it. Since 0.2.
 
