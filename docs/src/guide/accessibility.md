@@ -80,7 +80,7 @@ In a browser the size is the browser's own text size. Tests change it with `app.
 
 ## Less motion
 
-Movements of Uxide stop for people who asked their system for less motion. For those that the app calculates itself, [`reduced_motion()`](motion.md#less-motion) says so. Since the next version.
+Movements of Uxide stop for people who asked their system for less motion. For those that the app calculates itself, [`reduced_motion()`](motion.md#less-motion) says so. Since 0.9.
 
 ## What is missing
 

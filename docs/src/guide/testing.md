@@ -83,7 +83,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 - Since 0.3: `receive_push`.
 - Since 0.4: `stream_lose`.
 - Since 0.6: `use_database`, `use_database_of`, `fail_database`, `database`.
-- Since the next version: `set_reduced_motion`.
+- Since 0.9: `set_reduced_motion`.
 
 ## Looking
 
