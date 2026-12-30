@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.5. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://k18k.github.io/uxide/reference/support.html).
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.9. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://k18k.github.io/uxide/reference/support.html).
 
 ## Principles
 
@@ -29,9 +29,9 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 ## Not planned
 
 - **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
-- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://k18k.github.io/uxide/guide/patches.html) replace them. A [preview app](https://github.com/k18k/uxide/issues/157) on the same ground is planned.
+- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://k18k.github.io/uxide/guide/patches.html) replace them. The [preview app](https://k18k.github.io/uxide/guide/preview.html) stands on the same ground.
 - **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
-- **PDF in the framework.** It fits better in a crate of its own, built on native modules.
+- **PDF in the framework.** It is a crate of its own, [uxpdf](https://k18k.github.io/uxide/uxpdf/), which works [in an app](https://k18k.github.io/uxide/guide/pdf.html) and without Uxide.
 
 ## Status
 
@@ -80,7 +80,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 ### macOS, Linux and Windows
 
-Apps in a window: see [the plan](https://github.com/k18k/uxide/issues/138).
+Apps in a window, with the views of each system: macOS and Linux since 0.5, Windows since 0.8.
 
 - [x] `--cfg uxide_gtk` makes a build an app for Linux; a server is [another build](docs/src/contributing/architecture.md#a-server-and-an-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/gtk.md). Tried only on virtual screens, with X11 and Wayland.
