@@ -594,7 +594,6 @@ docs = "../guide/navigation.md"
 [[group.row]]
 name = "Links that open the app"
 since = "0.1.1"
-windows = "yes never"
 mac = "yes never"
 docs = "../guide/navigation.md#links-on-phones"
 ios = "partly sim"

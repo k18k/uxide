@@ -205,7 +205,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since th
 | [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
 | [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.1 |
 | [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.1 |
+| [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
 | [`window_title`, `before_close`](../guide/window.md#the-window) | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`set_theme`, dark mode](../guide/theme.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [Languages, from right to left too](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
