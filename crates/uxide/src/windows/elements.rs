@@ -78,6 +78,21 @@ pub(super) fn surface_of_view(view: &crate::View, arrangement: Arrangement) -> B
 /// Makes the view of a custom element on Windows.
 pub type NativeView = Rc<dyn Fn() -> windows_core::IInspectable>;
 
+impl Native {
+    /// Sets what this element is on Windows: a function that makes its view, a `UIElement` of WinUI. It
+    /// runs once, when the element is placed on the screen. What it connects to signals with `effect`
+    /// ends with the element. `#[component(windows)]` calls it.
+    #[doc(hidden)]
+    pub fn widget<V: Interface>(mut self, build: impl FnOnce() -> V + 'static) -> Self {
+        let build = Cell::new(Some(build));
+        self.windows = Some(Rc::new(move || {
+            let build = build.take().expect("an element is placed once");
+            base(&build())
+        }));
+        self
+    }
+}
+
 // ---------------------------------------------------------------------------
 // The tree
 // ---------------------------------------------------------------------------
@@ -464,7 +479,7 @@ fn show_spans(target: &TextBlock, spans: &[crate::Span], scale: f64) {
 // ---------------------------------------------------------------------------
 
 /// Fills the place that a control gets, which WinUI would leave empty beside it.
-fn stretch(native: &impl Interface) {
+pub(crate) fn stretch(native: &impl Interface) {
     let native: FrameworkElement = base(native);
     did(native.SetHorizontalAlignment(HorizontalAlignment::Stretch));
     did(native.SetVerticalAlignment(VerticalAlignment::Stretch));

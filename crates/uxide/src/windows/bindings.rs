@@ -1,14 +1,56 @@
 windows_core::link!("api-ms-win-appmodel-runtime-l1-1-5.dll" "system" fn AddPackageDependency(packagedependencyid : windows_core::PCWSTR, rank : INT32, options : AddPackageDependencyOptions, packagedependencycontext : *mut PACKAGEDEPENDENCY_CONTEXT, packagefullname : *mut windows_core::PWSTR) -> windows_core::HRESULT);
+windows_core::link!("user32.dll" "system" fn AllowSetForegroundWindow(dwprocessid : DWORD) -> windows_core::BOOL);
+windows_core::link!("bcrypt.dll" "system" fn BCryptGenRandom(halgorithm : BCRYPT_ALG_HANDLE, pbbuffer : PUCHAR, cbbuffer : ULONG, dwflags : ULONG) -> windows_core::NTSTATUS);
+windows_core::link!("bcrypt.dll" "system" fn BCryptHash(halgorithm : BCRYPT_ALG_HANDLE, pbsecret : PUCHAR, cbsecret : ULONG, pbinput : PUCHAR, cbinput : ULONG, pboutput : PUCHAR, cboutput : ULONG) -> windows_core::NTSTATUS);
+windows_core::link!("user32.dll" "system" fn ClientToScreen(hwnd : HWND, lppoint : LPPOINT) -> windows_core::BOOL);
+windows_core::link!("kernel32.dll" "system" fn CloseHandle(hobject : HANDLE) -> windows_core::BOOL);
+windows_core::link!("ole32.dll" "system" fn CoCreateInstance(rclsid : *const IID, punkouter : *mut core::ffi::c_void, dwclscontext : DWORD, riid : *const IID, ppv : *mut LPVOID) -> windows_core::HRESULT);
 windows_core::link!("ole32.dll" "system" fn CoInitializeEx(pvreserved : LPVOID, dwcoinit : DWORD) -> windows_core::HRESULT);
+windows_core::link!("ole32.dll" "system" fn CoTaskMemFree(pv : LPVOID));
+windows_core::link!("ole32.dll" "system" fn CoUninitialize());
+windows_core::link!("kernel32.dll" "system" fn CreateEventW(lpeventattributes : LPSECURITY_ATTRIBUTES, bmanualreset : windows_core::BOOL, binitialstate : windows_core::BOOL, lpname : windows_core::PCWSTR) -> HANDLE);
+windows_core::link!("kernel32.dll" "system" fn CreateMutexW(lpmutexattributes : LPSECURITY_ATTRIBUTES, binitialowner : windows_core::BOOL, lpname : windows_core::PCWSTR) -> HANDLE);
+windows_core::link!("user32.dll" "system" fn CreateWindowExW(dwexstyle : DWORD, lpclassname : windows_core::PCWSTR, lpwindowname : windows_core::PCWSTR, dwstyle : DWORD, x : i32, y : i32, nwidth : i32, nheight : i32, hwndparent : HWND, hmenu : HMENU, hinstance : HINSTANCE, lpparam : LPVOID) -> HWND);
+windows_core::link!("crypt32.dll" "system" fn CryptProtectData(pdatain : *const DATA_BLOB, szdatadescr : windows_core::PCWSTR, poptionalentropy : *const DATA_BLOB, pvreserved : PVOID, ppromptstruct : *const CRYPTPROTECT_PROMPTSTRUCT, dwflags : DWORD, pdataout : *mut DATA_BLOB) -> windows_core::BOOL);
+windows_core::link!("crypt32.dll" "system" fn CryptUnprotectData(pdatain : *const DATA_BLOB, ppszdatadescr : *mut windows_core::PWSTR, poptionalentropy : *const DATA_BLOB, pvreserved : PVOID, ppromptstruct : *const CRYPTPROTECT_PROMPTSTRUCT, dwflags : DWORD, pdataout : *mut DATA_BLOB) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn DefWindowProcW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM) -> LRESULT);
 windows_core::link!("wininet.dll" "system" fn DeleteUrlCacheEntryW(lpszurlname : windows_core::PCWSTR) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn DestroyWindow(hwnd : HWND) -> windows_core::BOOL);
+windows_core::link!("kernel32.dll" "system" fn FindCloseChangeNotification(hchangehandle : HANDLE) -> windows_core::BOOL);
+windows_core::link!("kernel32.dll" "system" fn FindFirstChangeNotificationW(lppathname : windows_core::PCWSTR, bwatchsubtree : windows_core::BOOL, dwnotifyfilter : DWORD) -> HANDLE);
+windows_core::link!("kernel32.dll" "system" fn FindNextChangeNotification(hchangehandle : HANDLE) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn FindWindowExW(hwndparent : HWND, hwndchildafter : HWND, lpszclass : windows_core::PCWSTR, lpszwindow : windows_core::PCWSTR) -> HWND);
 windows_core::link!("user32.dll" "system" fn GetDpiForSystem() -> UINT);
+windows_core::link!("user32.dll" "system" fn GetFocus() -> HWND);
 windows_core::link!("user32.dll" "system" fn GetKeyState(nvirtkey : i32) -> SHORT);
+windows_core::link!("kernel32.dll" "system" fn GetLastError() -> DWORD);
+windows_core::link!("kernel32.dll" "system" fn GetLocaleInfoEx(lplocalename : windows_core::PCWSTR, lctype : LCTYPE, lplcdata : windows_core::PWSTR, cchdata : i32) -> i32);
+windows_core::link!("kernel32.dll" "system" fn GetModuleHandleW(lpmodulename : windows_core::PCWSTR) -> HMODULE);
 windows_core::link!("kernel32.dll" "system" fn GetUserDefaultLocaleName(lplocalename : windows_core::PWSTR, cchlocalename : i32) -> i32);
+windows_core::link!("user32.dll" "system" fn GetWindowThreadProcessId(hwnd : HWND, lpdwprocessid : LPDWORD) -> DWORD);
+windows_core::link!("user32.dll" "system" fn IsIconic(hwnd : HWND) -> windows_core::BOOL);
+windows_core::link!("kernel32.dll" "system" fn LoadLibraryExW(lplibfilename : windows_core::PCWSTR, hfile : HANDLE, dwflags : DWORD) -> HMODULE);
+windows_core::link!("kernel32.dll" "system" fn LocalFree(hmem : HLOCAL) -> HLOCAL);
 windows_core::link!("user32.dll" "system" fn MapVirtualKeyW(ucode : UINT, umaptype : UINT) -> UINT);
 windows_core::link!("user32.dll" "system" fn MessageBoxW(hwnd : HWND, lptext : windows_core::PCWSTR, lpcaption : windows_core::PCWSTR, utype : UINT) -> i32);
+windows_core::link!("advapi32.dll" "system" fn RegGetValueW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, lpvalue : windows_core::PCWSTR, dwflags : DWORD, pdwtype : LPDWORD, pvdata : PVOID, pcbdata : LPDWORD) -> LSTATUS);
+windows_core::link!("advapi32.dll" "system" fn RegSetKeyValueW(hkey : HKEY, lpsubkey : windows_core::PCWSTR, lpvaluename : windows_core::PCWSTR, dwtype : DWORD, lpdata : LPCVOID, cbdata : DWORD) -> LSTATUS);
+windows_core::link!("user32.dll" "system" fn RegisterClassW(lpwndclass : *const WNDCLASSW) -> ATOM);
+windows_core::link!("shell32.dll" "system" fn SHCreateItemFromParsingName(pszpath : windows_core::PCWSTR, pbc : *mut core::ffi::c_void, riid : *const IID, ppv : *mut *mut core::ffi::c_void) -> windows_core::HRESULT);
+windows_core::link!("shell32.dll" "system" fn SHFileOperationW(lpfileop : LPSHFILEOPSTRUCTW) -> i32);
+windows_core::link!("user32.dll" "system" fn SendMessageTimeoutW(hwnd : HWND, msg : UINT, wparam : WPARAM, lparam : LPARAM, fuflags : UINT, utimeout : UINT, lpdwresult : PDWORD_PTR) -> LRESULT);
+windows_core::link!("shell32.dll" "system" fn SetCurrentProcessExplicitAppUserModelID(appid : windows_core::PCWSTR) -> windows_core::HRESULT);
+windows_core::link!("kernel32.dll" "system" fn SetEvent(hevent : HANDLE) -> windows_core::BOOL);
+windows_core::link!("user32.dll" "system" fn SetFocus(hwnd : HWND) -> HWND);
+windows_core::link!("user32.dll" "system" fn SetForegroundWindow(hwnd : HWND) -> windows_core::BOOL);
 windows_core::link!("user32.dll" "system" fn SetProcessDpiAwarenessContext(value : DPI_AWARENESS_CONTEXT) -> windows_core::BOOL);
+windows_core::link!("kernel32.dll" "system" fn SetThreadExecutionState(esflags : EXECUTION_STATE) -> EXECUTION_STATE);
+windows_core::link!("user32.dll" "system" fn SetWindowPos(hwnd : HWND, hwndinsertafter : HWND, x : i32, y : i32, cx : i32, cy : i32, uflags : UINT) -> windows_core::BOOL);
 windows_core::link!("shell32.dll" "system" fn ShellExecuteW(hwnd : HWND, lpoperation : windows_core::PCWSTR, lpfile : windows_core::PCWSTR, lpparameters : windows_core::PCWSTR, lpdirectory : windows_core::PCWSTR, nshowcmd : INT) -> HINSTANCE);
+windows_core::link!("user32.dll" "system" fn ShowWindow(hwnd : HWND, ncmdshow : i32) -> windows_core::BOOL);
 windows_core::link!("api-ms-win-appmodel-runtime-l1-1-5.dll" "system" fn TryCreatePackageDependency(user : PSID, packagefamilyname : windows_core::PCWSTR, minversion : PACKAGE_VERSION, packagedependencyprocessorarchitectures : PackageDependencyProcessorArchitectures, lifetimekind : PackageDependencyLifetimeKind, lifetimeartifact : windows_core::PCWSTR, options : CreatePackageDependencyOptions, packagedependencyid : *mut windows_core::PWSTR) -> windows_core::HRESULT);
+windows_core::link!("kernel32.dll" "system" fn WaitForMultipleObjects(ncount : DWORD, lphandles : *const HANDLE, bwaitall : windows_core::BOOL, dwmilliseconds : DWORD) -> DWORD);
+pub type ATOM = u16;
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct AccessibilityView(pub i32);
@@ -52,6 +94,71 @@ impl windows_core::RuntimeName for AnimationPropertyInfo {
 }
 unsafe impl Send for AnimationPropertyInfo {}
 unsafe impl Sync for AnimationPropertyInfo {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppCapability(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(AppCapability, windows_core::IUnknown, windows_core::IInspectable);
+impl AppCapability {
+    pub fn Create(capabilityname: &str) -> windows_core::Result<Self> {
+        Self::IAppCapabilityStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Create)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(capabilityname)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IAppCapabilityStatics<R, F: FnOnce(&IAppCapabilityStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<AppCapability, IAppCapabilityStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for AppCapability {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IAppCapability>();
+}
+unsafe impl windows_core::Interface for AppCapability {
+    type Vtable = <IAppCapability as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IAppCapability as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for AppCapability {
+    type Target = IAppCapability;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for AppCapability {
+    const NAME: &'static str = "Windows.Security.Authorization.AppCapabilityAccess.AppCapability";
+}
+unsafe impl Send for AppCapability {}
+unsafe impl Sync for AppCapability {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AppCapabilityAccessStatus(pub i32);
+impl AppCapabilityAccessStatus {
+    pub const DeniedBySystem: Self = Self(0);
+    pub const NotDeclaredByApp: Self = Self(1);
+    pub const DeniedByUser: Self = Self(2);
+    pub const UserPromptRequired: Self = Self(3);
+    pub const Allowed: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for AppCapabilityAccessStatus {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AppCapabilityAccessStatus {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Windows.Security.Authorization.AppCapabilityAccess.AppCapabilityAccessStatus;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"Windows.Security.Authorization.AppCapabilityAccess.AppCapabilityAccessStatus",
+    );
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AppWindow(windows_core::IUnknown);
@@ -99,6 +206,24 @@ impl windows_core::RuntimeName for AppWindowPresenter {
 }
 unsafe impl Send for AppWindowPresenter {}
 unsafe impl Sync for AppWindowPresenter {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AppWindowPresenterKind(pub i32);
+impl AppWindowPresenterKind {
+    pub const Default: Self = Self(0);
+    pub const CompactOverlay: Self = Self(1);
+    pub const FullScreen: Self = Self(2);
+    pub const Overlapped: Self = Self(3);
+}
+impl windows_core::imp::TypeKind for AppWindowPresenterKind {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AppWindowPresenterKind {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Windowing.AppWindowPresenterKind;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Windowing.AppWindowPresenterKind");
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AppWindowTitleBar(windows_core::IUnknown);
@@ -270,6 +395,81 @@ impl windows_core::RuntimeName for ApplicationInitializationCallbackParams {
 unsafe impl Send for ApplicationInitializationCallbackParams {}
 unsafe impl Sync for ApplicationInitializationCallbackParams {}
 #[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AudioEncodingQuality(pub i32);
+impl AudioEncodingQuality {
+    pub const Auto: Self = Self(0);
+    pub const High: Self = Self(1);
+    pub const Medium: Self = Self(2);
+    pub const Low: Self = Self(3);
+}
+impl windows_core::imp::TypeKind for AudioEncodingQuality {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AudioEncodingQuality {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.MediaProperties.AudioEncodingQuality;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.MediaProperties.AudioEncodingQuality");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AutomationControlType(pub i32);
+impl AutomationControlType {
+    pub const Button: Self = Self(0);
+    pub const Calendar: Self = Self(1);
+    pub const CheckBox: Self = Self(2);
+    pub const ComboBox: Self = Self(3);
+    pub const Edit: Self = Self(4);
+    pub const Hyperlink: Self = Self(5);
+    pub const Image: Self = Self(6);
+    pub const ListItem: Self = Self(7);
+    pub const List: Self = Self(8);
+    pub const Menu: Self = Self(9);
+    pub const MenuBar: Self = Self(10);
+    pub const MenuItem: Self = Self(11);
+    pub const ProgressBar: Self = Self(12);
+    pub const RadioButton: Self = Self(13);
+    pub const ScrollBar: Self = Self(14);
+    pub const Slider: Self = Self(15);
+    pub const Spinner: Self = Self(16);
+    pub const StatusBar: Self = Self(17);
+    pub const Tab: Self = Self(18);
+    pub const TabItem: Self = Self(19);
+    pub const Text: Self = Self(20);
+    pub const ToolBar: Self = Self(21);
+    pub const ToolTip: Self = Self(22);
+    pub const Tree: Self = Self(23);
+    pub const TreeItem: Self = Self(24);
+    pub const Custom: Self = Self(25);
+    pub const Group: Self = Self(26);
+    pub const Thumb: Self = Self(27);
+    pub const DataGrid: Self = Self(28);
+    pub const DataItem: Self = Self(29);
+    pub const Document: Self = Self(30);
+    pub const SplitButton: Self = Self(31);
+    pub const Window: Self = Self(32);
+    pub const Pane: Self = Self(33);
+    pub const Header: Self = Self(34);
+    pub const HeaderItem: Self = Self(35);
+    pub const Table: Self = Self(36);
+    pub const TitleBar: Self = Self(37);
+    pub const Separator: Self = Self(38);
+    pub const SemanticZoom: Self = Self(39);
+    pub const AppBar: Self = Self(40);
+    pub const FlipView: Self = Self(41);
+}
+impl windows_core::imp::TypeKind for AutomationControlType {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for AutomationControlType {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Microsoft.UI.Xaml.Automation.Peers.AutomationControlType;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Automation.Peers.AutomationControlType");
+}
+#[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AutomationProperties(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(AutomationProperties, windows_core::IUnknown, windows_core::IInspectable);
@@ -300,6 +500,23 @@ impl AutomationProperties {
             .ok()
         })
     }
+    pub fn GetName<P0>(element: P0) -> windows_core::Result<String>
+    where
+        P0: windows_core::Param<DependencyObject>,
+    {
+        Self::IAutomationPropertiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetName)(
+                windows_core::Interface::as_raw(this),
+                element.param().abi(),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        })
+    }
     pub fn SetName<P0>(element: P0, value: &str) -> windows_core::Result<()>
     where
         P0: windows_core::Param<DependencyObject>,
@@ -326,10 +543,30 @@ impl AutomationProperties {
             .ok()
         })
     }
+    pub fn SetAutomationControlType<P0>(element: P0, value: AutomationControlType) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<UIElement>,
+    {
+        Self::IAutomationPropertiesStatics2(|this| unsafe {
+            (windows_core::Interface::vtable(this).SetAutomationControlType)(
+                windows_core::Interface::as_raw(this),
+                element.param().abi(),
+                value,
+            )
+            .ok()
+        })
+    }
     fn IAutomationPropertiesStatics<R, F: FnOnce(&IAutomationPropertiesStatics) -> windows_core::Result<R>>(
         callback: F,
     ) -> windows_core::Result<R> {
         static SHARED: windows_core::imp::FactoryCache<AutomationProperties, IAutomationPropertiesStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IAutomationPropertiesStatics2<R, F: FnOnce(&IAutomationPropertiesStatics2) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<AutomationProperties, IAutomationPropertiesStatics2> =
             windows_core::imp::FactoryCache::new();
         SHARED.call(callback)
     }
@@ -354,6 +591,855 @@ impl windows_core::RuntimeName for AutomationProperties {
 }
 unsafe impl Send for AutomationProperties {}
 unsafe impl Sync for AutomationProperties {}
+pub type BCRYPT_ALG_HANDLE = *mut core::ffi::c_void;
+pub const BCRYPT_SHA256_ALG_HANDLE: BCRYPT_ALG_HANDLE = 65 as _;
+pub const BCRYPT_USE_SYSTEM_PREFERRED_RNG: i32 = 2;
+pub type BYTE = u8;
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BarcodeScanner(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(BarcodeScanner, windows_core::IUnknown, windows_core::IInspectable);
+impl BarcodeScanner {
+    pub fn GetDefaultAsync() -> windows_core::Result<windows_future::IAsyncOperation<Self>> {
+        Self::IBarcodeScannerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetDefaultAsync)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn FromIdAsync(deviceid: &str) -> windows_core::Result<windows_future::IAsyncOperation<Self>> {
+        Self::IBarcodeScannerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).FromIdAsync)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(deviceid)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn GetDeviceSelector() -> windows_core::Result<String> {
+        Self::IBarcodeScannerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetDeviceSelector)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        })
+    }
+    fn IBarcodeScannerStatics<R, F: FnOnce(&IBarcodeScannerStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<BarcodeScanner, IBarcodeScannerStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for BarcodeScanner {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBarcodeScanner>();
+}
+unsafe impl windows_core::Interface for BarcodeScanner {
+    type Vtable = <IBarcodeScanner as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBarcodeScanner as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BarcodeScanner {
+    type Target = IBarcodeScanner;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BarcodeScanner {
+    const NAME: &'static str = "Windows.Devices.PointOfService.BarcodeScanner";
+}
+unsafe impl Send for BarcodeScanner {}
+unsafe impl Sync for BarcodeScanner {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BarcodeScannerDataReceivedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    BarcodeScannerDataReceivedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for BarcodeScannerDataReceivedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBarcodeScannerDataReceivedEventArgs>();
+}
+unsafe impl windows_core::Interface for BarcodeScannerDataReceivedEventArgs {
+    type Vtable = <IBarcodeScannerDataReceivedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBarcodeScannerDataReceivedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BarcodeScannerDataReceivedEventArgs {
+    type Target = IBarcodeScannerDataReceivedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BarcodeScannerDataReceivedEventArgs {
+    const NAME: &'static str = "Windows.Devices.PointOfService.BarcodeScannerDataReceivedEventArgs";
+}
+unsafe impl Send for BarcodeScannerDataReceivedEventArgs {}
+unsafe impl Sync for BarcodeScannerDataReceivedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BarcodeScannerReport(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(BarcodeScannerReport, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for BarcodeScannerReport {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBarcodeScannerReport>();
+}
+unsafe impl windows_core::Interface for BarcodeScannerReport {
+    type Vtable = <IBarcodeScannerReport as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBarcodeScannerReport as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BarcodeScannerReport {
+    type Target = IBarcodeScannerReport;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BarcodeScannerReport {
+    const NAME: &'static str = "Windows.Devices.PointOfService.BarcodeScannerReport";
+}
+unsafe impl Send for BarcodeScannerReport {}
+unsafe impl Sync for BarcodeScannerReport {}
+pub struct BarcodeSymbologies;
+impl BarcodeSymbologies {
+    pub fn Unknown() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Unknown)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean8() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean8)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean8Add2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean8Add2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean8Add5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean8Add5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Eanv() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Eanv)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn EanvAdd2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).EanvAdd2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn EanvAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).EanvAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean13() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean13)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean13Add2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean13Add2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean13Add5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean13Add5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Isbn() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Isbn)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn IsbnAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsbnAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ismn() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ismn)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn IsmnAdd2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsmnAdd2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn IsmnAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsmnAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Issn() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Issn)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn IssnAdd2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IssnAdd2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn IssnAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IssnAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean99() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean99)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean99Add2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean99Add2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ean99Add5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ean99Add5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Upca() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Upca)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UpcaAdd2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UpcaAdd2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UpcaAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UpcaAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Upce() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Upce)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UpceAdd2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UpceAdd2)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UpceAdd5() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UpceAdd5)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UpcCoupon() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UpcCoupon)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfStd() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfStd)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfDis() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfDis)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfInt() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfInt)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfInd() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfInd)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfMat() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfMat)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn TfIata() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TfIata)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Gs1DatabarType1() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1DatabarType1)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
+    pub fn Gs1DatabarType2() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1DatabarType2)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
+    pub fn Gs1DatabarType3() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1DatabarType3)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
+    pub fn Code39() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code39)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code39Ex() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code39Ex)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Trioptic39() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Trioptic39)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code32() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code32)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Pzn() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Pzn)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code93() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code93)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code93Ex() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code93Ex)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code128() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code128)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Gs1128() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1128)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Gs1128Coupon() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1128Coupon)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UccEan128() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UccEan128)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Sisac() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Sisac)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Isbt() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Isbt)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Codabar() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Codabar)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code11() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code11)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Msi() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Msi)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Plessey() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Plessey)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Telepen() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Telepen)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code16k() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code16k)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn CodablockA() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CodablockA)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn CodablockF() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CodablockF)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Codablock128() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Codablock128)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Code49() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Code49)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Aztec() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Aztec)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn DataCode() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DataCode)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn DataMatrix() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DataMatrix)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn HanXin() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).HanXin)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Maxicode() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Maxicode)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn MicroPdf417() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).MicroPdf417)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn MicroQr() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).MicroQr)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Pdf417() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Pdf417)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Qr() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Qr)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn MsTag() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).MsTag)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ccab() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ccab)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Ccc() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Ccc)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Tlc39() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Tlc39)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn AusPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).AusPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn CanPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CanPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn ChinaPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ChinaPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn DutchKix() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).DutchKix)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn InfoMail() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).InfoMail)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn ItalianPost25() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ItalianPost25)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn ItalianPost39() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ItalianPost39)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn JapanPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).JapanPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn KoreanPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).KoreanPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn SwedenPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).SwedenPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UkPost() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UkPost)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UsIntelligent() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UsIntelligent)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UsIntelligentPkg() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UsIntelligentPkg)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
+    pub fn UsPlanet() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UsPlanet)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn UsPostNet() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).UsPostNet)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Us4StateFics() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Us4StateFics)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn OcrA() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).OcrA)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn OcrB() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).OcrB)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn Micr() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Micr)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn ExtendedBase() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ExtendedBase)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    pub fn GetName(scandatatype: u32) -> windows_core::Result<String> {
+        Self::IBarcodeSymbologiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetName)(
+                windows_core::Interface::as_raw(this),
+                scandatatype,
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        })
+    }
+    pub fn Gs1DWCode() -> windows_core::Result<u32> {
+        Self::IBarcodeSymbologiesStatics2(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Gs1DWCode)(windows_core::Interface::as_raw(this), &mut result__)
+                .map(|| result__)
+        })
+    }
+    fn IBarcodeSymbologiesStatics<R, F: FnOnce(&IBarcodeSymbologiesStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<BarcodeSymbologies, IBarcodeSymbologiesStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IBarcodeSymbologiesStatics2<R, F: FnOnce(&IBarcodeSymbologiesStatics2) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<BarcodeSymbologies, IBarcodeSymbologiesStatics2> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeName for BarcodeSymbologies {
+    const NAME: &'static str = "Windows.Devices.PointOfService.BarcodeSymbologies";
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BasicProperties(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(BasicProperties, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for BasicProperties {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IBasicProperties>();
+}
+unsafe impl windows_core::Interface for BasicProperties {
+    type Vtable = <IBasicProperties as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBasicProperties as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for BasicProperties {
+    type Target = IBasicProperties;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for BasicProperties {
+    const NAME: &'static str = "Windows.Storage.FileProperties.BasicProperties";
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BezierSegment(windows_core::IUnknown);
@@ -392,6 +1478,23 @@ impl windows_core::RuntimeName for BezierSegment {
 unsafe impl Send for BezierSegment {}
 unsafe impl Sync for BezierSegment {}
 #[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BitmapAlphaMode(pub i32);
+impl BitmapAlphaMode {
+    pub const Premultiplied: Self = Self(0);
+    pub const Straight: Self = Self(1);
+    pub const Ignore: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for BitmapAlphaMode {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for BitmapAlphaMode {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Graphics.Imaging.BitmapAlphaMode;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Graphics.Imaging.BitmapAlphaMode");
+}
+#[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BitmapImage(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(BitmapImage, windows_core::IUnknown, windows_core::IInspectable);
@@ -427,6 +1530,29 @@ impl windows_core::RuntimeName for BitmapImage {
 }
 unsafe impl Send for BitmapImage {}
 unsafe impl Sync for BitmapImage {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BitmapPixelFormat(pub i32);
+impl BitmapPixelFormat {
+    pub const Unknown: Self = Self(0);
+    pub const Rgba16: Self = Self(12);
+    pub const Rgba8: Self = Self(30);
+    pub const Gray16: Self = Self(57);
+    pub const Gray8: Self = Self(62);
+    pub const Bgra8: Self = Self(87);
+    pub const Nv12: Self = Self(103);
+    pub const P010: Self = Self(104);
+    pub const Yuy2: Self = Self(107);
+}
+impl windows_core::imp::TypeKind for BitmapPixelFormat {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for BitmapPixelFormat {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Graphics.Imaging.BitmapPixelFormat;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Graphics.Imaging.BitmapPixelFormat");
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BitmapSource(windows_core::IUnknown);
@@ -602,6 +1728,48 @@ unsafe impl Send for Brush {}
 unsafe impl Sync for Brush {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Buffer(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Buffer, windows_core::IUnknown, windows_core::IInspectable, IBuffer);
+impl Buffer {
+    pub fn Create(capacity: u32) -> windows_core::Result<Self> {
+        Self::IBufferFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).Create)(
+                windows_core::Interface::as_raw(this),
+                capacity,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IBufferFactory<R, F: FnOnce(&IBufferFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Buffer, IBufferFactory> = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for Buffer {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IBuffer>();
+}
+unsafe impl windows_core::Interface for Buffer {
+    type Vtable = <IBuffer as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IBuffer as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Buffer {
+    type Target = IBuffer;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Buffer {
+    const NAME: &'static str = "Windows.Storage.Streams.Buffer";
+}
+unsafe impl Send for Buffer {}
+unsafe impl Sync for Buffer {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Button(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Button, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(
@@ -683,8 +1851,106 @@ impl windows_core::RuntimeName for ButtonBase {
 }
 unsafe impl Send for ButtonBase {}
 unsafe impl Sync for ButtonBase {}
+pub type CLSCTX = i32;
+pub const CLSCTX_INPROC_SERVER: CLSCTX = 1;
 pub type COINIT = i32;
 pub const COINIT_APARTMENTTHREADED: COINIT = 2;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct COMDLG_FILTERSPEC {
+    pub pszName: windows_core::PCWSTR,
+    pub pszSpec: windows_core::PCWSTR,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct COPYDATASTRUCT {
+    pub dwData: ULONG_PTR,
+    pub cbData: DWORD,
+    pub lpData: PVOID,
+}
+impl Default for COPYDATASTRUCT {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct CRYPTPROTECT_PROMPTSTRUCT {
+    pub cbSize: DWORD,
+    pub dwPromptFlags: DWORD,
+    pub hwndApp: HWND,
+    pub szPrompt: windows_core::PCWSTR,
+}
+impl Default for CRYPTPROTECT_PROMPTSTRUCT {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub const CRYPTPROTECT_UI_FORBIDDEN: i32 = 1;
+pub type CRYPT_INTEGER_BLOB = _CRYPTOAPI_BLOB;
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CalendarView(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(CalendarView, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(CalendarView, Control, FrameworkElement, UIElement, DependencyObject);
+impl CalendarView {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::ICalendarViewFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn ICalendarViewFactory<R, F: FnOnce(&ICalendarViewFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<CalendarView, ICalendarViewFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for CalendarView {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ICalendarView>();
+}
+unsafe impl windows_core::Interface for CalendarView {
+    type Vtable = <ICalendarView as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ICalendarView as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for CalendarView {
+    type Target = ICalendarView;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for CalendarView {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.CalendarView";
+}
+unsafe impl Send for CalendarView {}
+unsafe impl Sync for CalendarView {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CalendarViewSelectionMode(pub i32);
+impl CalendarViewSelectionMode {
+    pub const None: Self = Self(0);
+    pub const Single: Self = Self(1);
+    pub const Multiple: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for CalendarViewSelectionMode {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for CalendarViewSelectionMode {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Xaml.Controls.CalendarViewSelectionMode;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Controls.CalendarViewSelectionMode");
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Canvas(windows_core::IUnknown);
@@ -761,6 +2027,84 @@ impl windows_core::RuntimeName for Canvas {
 }
 unsafe impl Send for Canvas {}
 unsafe impl Sync for Canvas {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CheckBox(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(CheckBox, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(
+    CheckBox,
+    ToggleButton,
+    ButtonBase,
+    ContentControl,
+    Control,
+    FrameworkElement,
+    UIElement,
+    DependencyObject
+);
+impl CheckBox {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::ICheckBoxFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn ICheckBoxFactory<R, F: FnOnce(&ICheckBoxFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<CheckBox, ICheckBoxFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for CheckBox {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, ICheckBox>();
+}
+unsafe impl windows_core::Interface for CheckBox {
+    type Vtable = <ICheckBox as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ICheckBox as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for CheckBox {
+    type Target = ICheckBox;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for CheckBox {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.CheckBox";
+}
+unsafe impl Send for CheckBox {}
+unsafe impl Sync for CheckBox {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ClaimedBarcodeScanner(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ClaimedBarcodeScanner, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for ClaimedBarcodeScanner {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IClaimedBarcodeScanner>();
+}
+unsafe impl windows_core::Interface for ClaimedBarcodeScanner {
+    type Vtable = <IClaimedBarcodeScanner as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IClaimedBarcodeScanner as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ClaimedBarcodeScanner {
+    type Target = IClaimedBarcodeScanner;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ClaimedBarcodeScanner {
+    const NAME: &'static str = "Windows.Devices.PointOfService.ClaimedBarcodeScanner";
+}
+unsafe impl Send for ClaimedBarcodeScanner {}
+unsafe impl Sync for ClaimedBarcodeScanner {}
 pub struct Clipboard;
 impl Clipboard {
     pub fn SetContent<P0>(content: P0) -> windows_core::Result<()>
@@ -802,6 +2146,59 @@ impl windows_core::RuntimeType for Color {
         windows_core::imp::ConstBuffer::from_slice(b"struct(Windows.UI.Color;u1;u1;u1;u1)");
     const NAME: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(b"Windows.UI.Color");
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ComboBox(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ComboBox, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(
+    ComboBox,
+    Selector,
+    ItemsControl,
+    Control,
+    FrameworkElement,
+    UIElement,
+    DependencyObject
+);
+impl ComboBox {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IComboBoxFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IComboBoxFactory<R, F: FnOnce(&IComboBoxFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ComboBox, IComboBoxFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ComboBox {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IComboBox>();
+}
+unsafe impl windows_core::Interface for ComboBox {
+    type Vtable = <IComboBox as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IComboBox as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ComboBox {
+    type Target = IComboBox;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ComboBox {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.ComboBox";
+}
+unsafe impl Send for ComboBox {}
+unsafe impl Sync for ComboBox {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompositeTransform(windows_core::IUnknown);
@@ -1116,6 +2513,31 @@ impl windows_core::RuntimeType for ContentDialogResult {
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContextRequestedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ContextRequestedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(ContextRequestedEventArgs, RoutedEventArgs);
+impl windows_core::RuntimeType for ContextRequestedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IContextRequestedEventArgs>();
+}
+unsafe impl windows_core::Interface for ContextRequestedEventArgs {
+    type Vtable = <IContextRequestedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IContextRequestedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ContextRequestedEventArgs {
+    type Target = IContextRequestedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ContextRequestedEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Input.ContextRequestedEventArgs";
+}
+unsafe impl Send for ContextRequestedEventArgs {}
+unsafe impl Sync for ContextRequestedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Control(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Control, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(Control, FrameworkElement, UIElement, DependencyObject);
@@ -1220,6 +2642,7 @@ impl CryptographicBuffer {
 impl windows_core::RuntimeName for CryptographicBuffer {
     const NAME: &'static str = "Windows.Security.Cryptography.CryptographicBuffer";
 }
+pub type DATA_BLOB = _CRYPTOAPI_BLOB;
 pub type DPI_AWARENESS_CONTEXT = *mut DPI_AWARENESS_CONTEXT__;
 pub const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: DPI_AWARENESS_CONTEXT = -4 as _;
 #[repr(C)]
@@ -1343,6 +2766,29 @@ unsafe impl Send for DataPackagePropertySet {}
 unsafe impl Sync for DataPackagePropertySet {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DataReader(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(DataReader, windows_core::IUnknown, windows_core::IInspectable, IDataReader);
+impl windows_core::RuntimeType for DataReader {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IDataReader>();
+}
+unsafe impl windows_core::Interface for DataReader {
+    type Vtable = <IDataReader as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IDataReader as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for DataReader {
+    type Target = IDataReader;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for DataReader {
+    const NAME: &'static str = "Windows.Storage.Streams.DataReader";
+}
+unsafe impl Send for DataReader {}
+unsafe impl Sync for DataReader {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DataRequest(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(DataRequest, windows_core::IUnknown, windows_core::IInspectable);
 impl windows_core::RuntimeType for DataRequest {
@@ -1457,6 +2903,27 @@ impl windows_core::RuntimeName for DataWriter {
 unsafe impl Send for DataWriter {}
 unsafe impl Sync for DataWriter {}
 pub type DataWriterStoreOperation = windows_future::IAsyncOperation<u32>;
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DayOfWeek(pub i32);
+impl DayOfWeek {
+    pub const Sunday: Self = Self(0);
+    pub const Monday: Self = Self(1);
+    pub const Tuesday: Self = Self(2);
+    pub const Wednesday: Self = Self(3);
+    pub const Thursday: Self = Self(4);
+    pub const Friday: Self = Self(5);
+    pub const Saturday: Self = Self(6);
+}
+impl windows_core::imp::TypeKind for DayOfWeek {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for DayOfWeek {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Globalization.DayOfWeek;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Globalization.DayOfWeek");
+}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DecodePixelType(pub i32);
@@ -1834,6 +3301,10 @@ impl windows_core::RuntimeName for DragStartingEventArgs {
 }
 unsafe impl Send for DragStartingEventArgs {}
 unsafe impl Sync for DragStartingEventArgs {}
+pub const ERROR_ALREADY_EXISTS: i32 = 183;
+pub const ES_CONTINUOUS: DWORD = 2147483648;
+pub const ES_DISPLAY_REQUIRED: DWORD = 2;
+pub type EXECUTION_STATE = u32;
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ElementCompositionPreview(windows_core::IUnknown);
@@ -2025,6 +3496,127 @@ impl<
         }
     }
 }
+pub type FDAP = i32;
+pub type FILEOPENDIALOGOPTIONS = u32;
+pub type FILEOP_FLAGS = u16;
+pub const FILE_NOTIFY_CHANGE_FILE_NAME: i32 = 1;
+pub const FILE_NOTIFY_CHANGE_LAST_WRITE: i32 = 16;
+pub const FILE_NOTIFY_CHANGE_SIZE: i32 = 8;
+pub const FOF_ALLOWUNDO: i32 = 64;
+pub const FOF_NOCONFIRMATION: i32 = 16;
+pub const FOF_NOERRORUI: i32 = 1024;
+pub const FOF_SILENT: i32 = 4;
+pub const FOS_FORCEFILESYSTEM: _FILEOPENDIALOGOPTIONS = 64;
+pub const FOS_OVERWRITEPROMPT: _FILEOPENDIALOGOPTIONS = 2;
+pub const FOS_PICKFOLDERS: _FILEOPENDIALOGOPTIONS = 32;
+pub const FO_DELETE: i32 = 3;
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct FileAccessMode(pub i32);
+impl FileAccessMode {
+    pub const Read: Self = Self(0);
+    pub const ReadWrite: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for FileAccessMode {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for FileAccessMode {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.FileAccessMode;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.FileAccessMode");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct FileAttributes(pub u32);
+impl FileAttributes {
+    pub const Normal: Self = Self(0);
+    pub const ReadOnly: Self = Self(1);
+    pub const Directory: Self = Self(16);
+    pub const Archive: Self = Self(32);
+    pub const Temporary: Self = Self(256);
+    pub const LocallyIncomplete: Self = Self(512);
+}
+impl windows_core::imp::TypeKind for FileAttributes {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for FileAttributes {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.FileAttributes;u4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.FileAttributes");
+}
+impl FileAttributes {
+    pub const fn contains(&self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+impl core::ops::BitOr for FileAttributes {
+    type Output = Self;
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+impl core::ops::BitAnd for FileAttributes {
+    type Output = Self;
+    fn bitand(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+}
+impl core::ops::BitOrAssign for FileAttributes {
+    fn bitor_assign(&mut self, other: Self) {
+        self.0.bitor_assign(other.0);
+    }
+}
+impl core::ops::BitAndAssign for FileAttributes {
+    fn bitand_assign(&mut self, other: Self) {
+        self.0.bitand_assign(other.0);
+    }
+}
+impl core::ops::Not for FileAttributes {
+    type Output = Self;
+    fn not(self) -> Self {
+        Self(self.0.not())
+    }
+}
+pub const FileOpenDialog: windows_core::GUID = windows_core::GUID::from_u128(0xdc1c5a9c_e88a_4dde_a5a1_60f82a20aef7);
+pub const FileSaveDialog: windows_core::GUID = windows_core::GUID::from_u128(0xc0b4e2f3_ba21_4773_8dba_335ec946eb8b);
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FindNextElementOptions(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(FindNextElementOptions, windows_core::IUnknown, windows_core::IInspectable);
+impl FindNextElementOptions {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<FindNextElementOptions, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for FindNextElementOptions {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IFindNextElementOptions>();
+}
+unsafe impl windows_core::Interface for FindNextElementOptions {
+    type Vtable = <IFindNextElementOptions as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IFindNextElementOptions as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for FindNextElementOptions {
+    type Target = IFindNextElementOptions;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for FindNextElementOptions {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Input.FindNextElementOptions";
+}
+unsafe impl Send for FindNextElementOptions {}
+unsafe impl Sync for FindNextElementOptions {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct FlowDirection(pub i32);
@@ -2067,9 +3659,72 @@ unsafe impl Send for FlyoutBase {}
 unsafe impl Sync for FlyoutBase {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FlyoutShowOptions(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(FlyoutShowOptions, windows_core::IUnknown, windows_core::IInspectable);
+impl FlyoutShowOptions {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IFlyoutShowOptionsFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IFlyoutShowOptionsFactory<R, F: FnOnce(&IFlyoutShowOptionsFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<FlyoutShowOptions, IFlyoutShowOptionsFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for FlyoutShowOptions {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IFlyoutShowOptions>();
+}
+unsafe impl windows_core::Interface for FlyoutShowOptions {
+    type Vtable = <IFlyoutShowOptions as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IFlyoutShowOptions as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for FlyoutShowOptions {
+    type Target = IFlyoutShowOptions;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for FlyoutShowOptions {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.FlyoutShowOptions";
+}
+unsafe impl Send for FlyoutShowOptions {}
+unsafe impl Sync for FlyoutShowOptions {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FocusManager(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(FocusManager, windows_core::IUnknown, windows_core::IInspectable);
 impl FocusManager {
+    pub fn TryMoveFocusWithOptions<P1>(
+        focusnavigationdirection: FocusNavigationDirection,
+        focusnavigationoptions: P1,
+    ) -> windows_core::Result<bool>
+    where
+        P1: windows_core::Param<FindNextElementOptions>,
+    {
+        Self::IFocusManagerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).TryMoveFocusWithOptions)(
+                windows_core::Interface::as_raw(this),
+                focusnavigationdirection,
+                focusnavigationoptions.param().abi(),
+                &mut result__,
+            )
+            .map(|| result__)
+        })
+    }
     pub fn FindFirstFocusableElement<P0>(searchscope: P0) -> windows_core::Result<DependencyObject>
     where
         P0: windows_core::Param<DependencyObject>,
@@ -2126,6 +3781,27 @@ impl windows_core::RuntimeName for FocusManager {
 }
 unsafe impl Send for FocusManager {}
 unsafe impl Sync for FocusManager {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct FocusNavigationDirection(pub i32);
+impl FocusNavigationDirection {
+    pub const Next: Self = Self(0);
+    pub const Previous: Self = Self(1);
+    pub const Up: Self = Self(2);
+    pub const Down: Self = Self(3);
+    pub const Left: Self = Self(4);
+    pub const Right: Self = Self(5);
+    pub const None: Self = Self(6);
+}
+impl windows_core::imp::TypeKind for FocusNavigationDirection {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for FocusNavigationDirection {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Xaml.Input.FocusNavigationDirection;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Input.FocusNavigationDirection");
+}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct FocusState(pub i32);
@@ -2272,6 +3948,99 @@ unsafe impl Send for GeneralTransform {}
 unsafe impl Sync for GeneralTransform {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Geocoordinate(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Geocoordinate, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for Geocoordinate {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IGeocoordinate>();
+}
+unsafe impl windows_core::Interface for Geocoordinate {
+    type Vtable = <IGeocoordinate as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IGeocoordinate as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Geocoordinate {
+    type Target = IGeocoordinate;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Geocoordinate {
+    const NAME: &'static str = "Windows.Devices.Geolocation.Geocoordinate";
+}
+unsafe impl Send for Geocoordinate {}
+unsafe impl Sync for Geocoordinate {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct GeolocationAccessStatus(pub i32);
+impl GeolocationAccessStatus {
+    pub const Unspecified: Self = Self(0);
+    pub const Allowed: Self = Self(1);
+    pub const Denied: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for GeolocationAccessStatus {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for GeolocationAccessStatus {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Devices.Geolocation.GeolocationAccessStatus;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Devices.Geolocation.GeolocationAccessStatus");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Geolocator(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Geolocator, windows_core::IUnknown, windows_core::IInspectable);
+impl Geolocator {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Geolocator, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    pub fn RequestAccessAsync() -> windows_core::Result<windows_future::IAsyncOperation<GeolocationAccessStatus>> {
+        Self::IGeolocatorStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).RequestAccessAsync)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IGeolocatorStatics<R, F: FnOnce(&IGeolocatorStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Geolocator, IGeolocatorStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for Geolocator {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IGeolocator>();
+}
+unsafe impl windows_core::Interface for Geolocator {
+    type Vtable = <IGeolocator as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IGeolocator as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Geolocator {
+    type Target = IGeolocator;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Geolocator {
+    const NAME: &'static str = "Windows.Devices.Geolocation.Geolocator";
+}
+unsafe impl Send for Geolocator {}
+unsafe impl Sync for Geolocator {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Geometry(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(Geometry, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(Geometry, DependencyObject);
@@ -2330,6 +4099,29 @@ impl windows_core::RuntimeName for Geometry {
 }
 unsafe impl Send for Geometry {}
 unsafe impl Sync for Geometry {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Geoposition(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Geoposition, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for Geoposition {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IGeoposition>();
+}
+unsafe impl windows_core::Interface for Geoposition {
+    type Vtable = <IGeoposition as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IGeoposition as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Geoposition {
+    type Target = IGeoposition;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Geoposition {
+    const NAME: &'static str = "Windows.Devices.Geolocation.Geoposition";
+}
+unsafe impl Send for Geoposition {}
+unsafe impl Sync for Geoposition {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GradientBrush(windows_core::IUnknown);
@@ -2463,13 +4255,44 @@ impl windows_core::RuntimeName for Grid {
 }
 unsafe impl Send for Grid {}
 unsafe impl Sync for Grid {}
+pub type HANDLE = *mut core::ffi::c_void;
+pub type HBRUSH = *mut HBRUSH__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HBRUSH__ {
+    pub unused: i32,
+}
+pub type HCURSOR = *mut HICON__;
+pub type HICON = *mut HICON__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HICON__ {
+    pub unused: i32,
+}
 pub type HINSTANCE = *mut HINSTANCE__;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HINSTANCE__ {
     pub unused: i32,
 }
+pub type HKEY = *mut HKEY__;
+pub const HKEY_CLASSES_ROOT: HKEY = -2147483648 as _;
+pub const HKEY_CURRENT_USER: HKEY = -2147483647 as _;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HKEY__ {
+    pub unused: i32,
+}
+pub type HLOCAL = *mut core::ffi::c_void;
+pub type HMENU = *mut HMENU__;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HMENU__ {
+    pub unused: i32,
+}
+pub type HMODULE = *mut HINSTANCE__;
 pub type HWND = *mut HWND__;
+pub const HWND_MESSAGE: HWND = -3 as _;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HWND__ {
@@ -2844,6 +4667,22 @@ impl windows_core::RuntimeName for HttpClient {
 unsafe impl Send for HttpClient {}
 unsafe impl Sync for HttpClient {}
 #[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HttpCompletionOption(pub i32);
+impl HttpCompletionOption {
+    pub const ResponseContentRead: Self = Self(0);
+    pub const ResponseHeadersRead: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for HttpCompletionOption {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for HttpCompletionOption {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Web.Http.HttpCompletionOption;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Web.Http.HttpCompletionOption");
+}
+#[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpConnectionOptionHeaderValueCollection(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
@@ -2871,6 +4710,34 @@ impl windows_core::RuntimeName for HttpConnectionOptionHeaderValueCollection {
 }
 unsafe impl Send for HttpConnectionOptionHeaderValueCollection {}
 unsafe impl Sync for HttpConnectionOptionHeaderValueCollection {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HttpContentCodingHeaderValueCollection(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    HttpContentCodingHeaderValueCollection,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for HttpContentCodingHeaderValueCollection {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IHttpContentCodingHeaderValueCollection>();
+}
+unsafe impl windows_core::Interface for HttpContentCodingHeaderValueCollection {
+    type Vtable = <IHttpContentCodingHeaderValueCollection as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IHttpContentCodingHeaderValueCollection as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for HttpContentCodingHeaderValueCollection {
+    type Target = IHttpContentCodingHeaderValueCollection;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for HttpContentCodingHeaderValueCollection {
+    const NAME: &'static str = "Windows.Web.Http.Headers.HttpContentCodingHeaderValueCollection";
+}
+unsafe impl Send for HttpContentCodingHeaderValueCollection {}
+unsafe impl Sync for HttpContentCodingHeaderValueCollection {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpContentHeaderCollection(windows_core::IUnknown);
@@ -2923,6 +4790,30 @@ impl windows_core::RuntimeName for HttpDateOrDeltaHeaderValue {
 }
 unsafe impl Send for HttpDateOrDeltaHeaderValue {}
 unsafe impl Sync for HttpDateOrDeltaHeaderValue {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HttpMediaTypeHeaderValue(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(HttpMediaTypeHeaderValue, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for HttpMediaTypeHeaderValue {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IHttpMediaTypeHeaderValue>();
+}
+unsafe impl windows_core::Interface for HttpMediaTypeHeaderValue {
+    type Vtable = <IHttpMediaTypeHeaderValue as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IHttpMediaTypeHeaderValue as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for HttpMediaTypeHeaderValue {
+    type Target = IHttpMediaTypeHeaderValue;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for HttpMediaTypeHeaderValue {
+    const NAME: &'static str = "Windows.Web.Http.Headers.HttpMediaTypeHeaderValue";
+}
+unsafe impl Send for HttpMediaTypeHeaderValue {}
+unsafe impl Sync for HttpMediaTypeHeaderValue {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpMethod(windows_core::IUnknown);
@@ -3240,6 +5131,57 @@ impl windows_core::RuntimeType for HttpStatusCode {
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HttpStreamContent(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    HttpStreamContent,
+    windows_core::IUnknown,
+    windows_core::IInspectable,
+    IHttpContent
+);
+impl HttpStreamContent {
+    pub fn CreateFromInputStream<P0>(content: P0) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<IInputStream>,
+    {
+        Self::IHttpStreamContentFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateFromInputStream)(
+                windows_core::Interface::as_raw(this),
+                content.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IHttpStreamContentFactory<R, F: FnOnce(&IHttpStreamContentFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<HttpStreamContent, IHttpStreamContentFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for HttpStreamContent {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IHttpContent>();
+}
+unsafe impl windows_core::Interface for HttpStreamContent {
+    type Vtable = <IHttpContent as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IHttpContent as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for HttpStreamContent {
+    type Target = IHttpContent;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for HttpStreamContent {
+    const NAME: &'static str = "Windows.Web.Http.HttpStreamContent";
+}
+unsafe impl Send for HttpStreamContent {}
+unsafe impl Sync for HttpStreamContent {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HttpTransferCodingHeaderValueCollection(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(
     HttpTransferCodingHeaderValueCollection,
@@ -3305,6 +5247,54 @@ windows_core::imp::define_winrt_interface!(
 pub struct IAnimationPropertyInfo_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
+windows_core::imp::define_winrt_interface!(IAppCapability, IAppCapability_Vtbl, 0x4c49d915_8a2a_4295_9437_2df7c396aff4);
+impl IAppCapability {
+    pub fn RequestAccessAsync(
+        &self,
+    ) -> windows_core::Result<windows_future::IAsyncOperation<AppCapabilityAccessStatus>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).RequestAccessAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn CheckAccess(&self) -> windows_core::Result<AppCapabilityAccessStatus> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).CheckAccess)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IAppCapability_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    CapabilityName: usize,
+    User: usize,
+    pub RequestAccessAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub CheckAccess:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut AppCapabilityAccessStatus) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IAppCapabilityStatics,
+    IAppCapabilityStatics_Vtbl,
+    0x7c353e2a_46ee_44e5_af3d_6ad3fc49bd22
+);
+#[repr(C)]
+pub struct IAppCapabilityStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    RequestAccessForCapabilitiesAsync: usize,
+    RequestAccessForCapabilitiesForUserAsync: usize,
+    pub Create: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IAppWindow, IAppWindow_Vtbl, 0xcfa788b3_643b_5c5e_ad4e_321d48a82acd);
 impl IAppWindow {
     pub fn Id(&self) -> windows_core::Result<WindowId> {
@@ -3328,6 +5318,27 @@ impl IAppWindow {
                 .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
+    pub fn SetPresenter<P0>(&self, appwindowpresenter: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<AppWindowPresenter>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPresenter)(
+                windows_core::Interface::as_raw(self),
+                appwindowpresenter.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn SetPresenterByKind(&self, appwindowpresenterkind: AppWindowPresenterKind) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPresenterByKind)(
+                windows_core::Interface::as_raw(self),
+                appwindowpresenterkind,
+            )
+            .ok()
+        }
+    }
 }
 #[repr(C)]
 pub struct IAppWindow_Vtbl {
@@ -3345,6 +5356,18 @@ pub struct IAppWindow_Vtbl {
     SetTitle: usize,
     pub TitleBar:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    Destroy: usize,
+    Hide: usize,
+    Move: usize,
+    MoveAndResize: usize,
+    MoveAndResizeRelativeToDisplayArea: usize,
+    Resize: usize,
+    SetIcon: usize,
+    SetIconWithIconId: usize,
+    pub SetPresenter:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetPresenterByKind:
+        unsafe extern "system" fn(*mut core::ffi::c_void, AppWindowPresenterKind) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IAppWindow2, IAppWindow2_Vtbl, 0x6cd41292_794c_5cac_8961_210d012c6ebc);
 impl IAppWindow2 {
@@ -3616,7 +5639,11 @@ pub struct IAutomationPropertiesStatics_Vtbl {
     GetLabeledBy: usize,
     SetLabeledBy: usize,
     NameProperty: usize,
-    GetName: usize,
+    pub GetName: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     pub SetName: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
@@ -3632,6 +5659,274 @@ pub struct IAutomationPropertiesStatics_Vtbl {
         *mut core::ffi::c_void,
         AccessibilityView,
     ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IAutomationPropertiesStatics2,
+    IAutomationPropertiesStatics2_Vtbl,
+    0xd933a3ed_e90a_5df0_853d_cad17a0b9ec8
+);
+#[repr(C)]
+pub struct IAutomationPropertiesStatics2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    AutomationControlTypeProperty: usize,
+    GetAutomationControlType: usize,
+    pub SetAutomationControlType: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        AutomationControlType,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeScanner,
+    IBarcodeScanner_Vtbl,
+    0xbea33e06_b264_4f03_a9c1_45b20f01134f
+);
+impl IBarcodeScanner {
+    pub fn ClaimScannerAsync(&self) -> windows_core::Result<windows_future::IAsyncOperation<ClaimedBarcodeScanner>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ClaimScannerAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetSupportedSymbologiesAsync(
+        &self,
+    ) -> windows_core::Result<windows_future::IAsyncOperation<windows_collections::IVectorView<u32>>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetSupportedSymbologiesAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IBarcodeScanner_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    DeviceId: usize,
+    Capabilities: usize,
+    pub ClaimScannerAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    CheckHealthAsync: usize,
+    pub GetSupportedSymbologiesAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeScanner2,
+    IBarcodeScanner2_Vtbl,
+    0x89215167_8cee_436d_89ab_8dfb43bb4286
+);
+impl IBarcodeScanner2 {
+    pub fn VideoDeviceId(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).VideoDeviceId)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                })
+        }
+    }
+}
+#[repr(C)]
+pub struct IBarcodeScanner2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub VideoDeviceId:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeScannerDataReceivedEventArgs,
+    IBarcodeScannerDataReceivedEventArgs_Vtbl,
+    0x4234a7e2_ed97_467d_ad2b_01e44313a929
+);
+impl IBarcodeScannerDataReceivedEventArgs {
+    pub fn Report(&self) -> windows_core::Result<BarcodeScannerReport> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Report)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IBarcodeScannerDataReceivedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Report: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeScannerReport,
+    IBarcodeScannerReport_Vtbl,
+    0x5ce4d8b0_a489_4b96_86c4_f0bf8a37753d
+);
+impl IBarcodeScannerReport {
+    pub fn ScanDataType(&self) -> windows_core::Result<u32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ScanDataType)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn ScanDataLabel(&self) -> windows_core::Result<IBuffer> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ScanDataLabel)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IBarcodeScannerReport_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ScanDataType: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    ScanData: usize,
+    pub ScanDataLabel:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeScannerStatics,
+    IBarcodeScannerStatics_Vtbl,
+    0x5d115f6f_da49_41e8_8c8c_f0cb62a9c4fc
+);
+#[repr(C)]
+pub struct IBarcodeScannerStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub GetDefaultAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub FromIdAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetDeviceSelector:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeSymbologiesStatics,
+    IBarcodeSymbologiesStatics_Vtbl,
+    0xca8549bb_06d2_43f4_a44b_c620679fd8d0
+);
+#[repr(C)]
+pub struct IBarcodeSymbologiesStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Unknown: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean8: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean8Add2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean8Add5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Eanv: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub EanvAdd2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub EanvAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean13: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean13Add2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean13Add5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Isbn: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub IsbnAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ismn: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub IsmnAdd2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub IsmnAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Issn: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub IssnAdd2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub IssnAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean99: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean99Add2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ean99Add5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Upca: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UpcaAdd2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UpcaAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Upce: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UpceAdd2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UpceAdd5: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UpcCoupon: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfStd: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfDis: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfInt: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfInd: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfMat: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub TfIata: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Gs1DatabarType1: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Gs1DatabarType2: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Gs1DatabarType3: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code39: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code39Ex: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Trioptic39: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code32: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Pzn: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code93: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code93Ex: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code128: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Gs1128: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Gs1128Coupon: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UccEan128: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Sisac: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Isbt: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Codabar: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code11: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Msi: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Plessey: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Telepen: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code16k: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub CodablockA: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub CodablockF: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Codablock128: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Code49: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Aztec: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub DataCode: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub DataMatrix: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub HanXin: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Maxicode: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub MicroPdf417: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub MicroQr: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Pdf417: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Qr: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub MsTag: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ccab: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Ccc: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Tlc39: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub AusPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub CanPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub ChinaPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub DutchKix: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub InfoMail: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub ItalianPost25: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub ItalianPost39: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub JapanPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub KoreanPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub SwedenPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UkPost: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UsIntelligent: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UsIntelligentPkg: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UsPlanet: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub UsPostNet: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Us4StateFics: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub OcrA: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub OcrB: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub Micr: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub ExtendedBase: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub GetName:
+        unsafe extern "system" fn(*mut core::ffi::c_void, u32, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBarcodeSymbologiesStatics2,
+    IBarcodeSymbologiesStatics2_Vtbl,
+    0x8b7518f4_99d0_40bf_9424_b91d6dd4c6e0
+);
+#[repr(C)]
+pub struct IBarcodeSymbologiesStatics2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Gs1DWCode: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IBasicProperties,
+    IBasicProperties_Vtbl,
+    0xd05d55db_785e_4a66_be02_9beec58aea81
+);
+#[repr(C)]
+pub struct IBasicProperties_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(IBezierSegment, IBezierSegment_Vtbl, 0x0f36bade_892e_51fe_b94a_3875e86feaae);
 impl IBezierSegment {
@@ -3675,6 +5970,22 @@ pub struct IBezierSegment_Vtbl {
     pub SetPoint2: unsafe extern "system" fn(*mut core::ffi::c_void, Point) -> windows_core::HRESULT,
     pub Point3: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Point) -> windows_core::HRESULT,
     pub SetPoint3: unsafe extern "system" fn(*mut core::ffi::c_void, Point) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(IBindCtx, IBindCtx_Vtbl, 0x0000000e_0000_0000_c000_000000000046);
+windows_core::imp::interface_hierarchy!(IBindCtx, windows_core::IUnknown);
+#[repr(C)]
+pub struct IBindCtx_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    RegisterObjectBound: usize,
+    RevokeObjectBound: usize,
+    ReleaseBoundObjects: usize,
+    SetBindOptions: usize,
+    GetBindOptions: usize,
+    GetRunningObjectTable: usize,
+    RegisterObjectParam: usize,
+    GetObjectParam: usize,
+    EnumObjectParam: usize,
+    RevokeObjectParam: usize,
 }
 windows_core::imp::define_winrt_interface!(IBitmapImage, IBitmapImage_Vtbl, 0x5cc29916_a411_5bc2_a3c5_a00d99a59da8);
 impl IBitmapImage {
@@ -4086,6 +6397,13 @@ pub struct IBuffer_Vtbl {
     pub Length: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
     pub SetLength: unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IBufferFactory, IBufferFactory_Vtbl, 0x71af914d_c10f_484b_bc50_14bc623b3a27);
+#[repr(C)]
+pub struct IBufferFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Create:
+        unsafe extern "system" fn(*mut core::ffi::c_void, u32, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IButton, IButton_Vtbl, 0x216c183d_d07a_5aa5_b8a4_0300a2683e87);
 #[repr(C)]
 pub struct IButton_Vtbl {
@@ -4149,6 +6467,221 @@ pub struct IButtonFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(ICalendarView, ICalendarView_Vtbl, 0xe786081e_b680_56ab_bfbb_52d5b17c365e);
+impl ICalendarView {
+    pub fn FirstDayOfWeek(&self) -> windows_core::Result<DayOfWeek> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).FirstDayOfWeek)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetFirstDayOfWeek(&self, value: DayOfWeek) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFirstDayOfWeek)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn SelectedDates(&self) -> windows_core::Result<IVector<windows_time::DateTime>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectedDates)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SelectionMode(&self) -> windows_core::Result<CalendarViewSelectionMode> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectionMode)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSelectionMode(&self, value: CalendarViewSelectionMode) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSelectionMode)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn SetDisplayDate(&self, date: windows_time::DateTime) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDisplayDate)(windows_core::Interface::as_raw(self), date).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct ICalendarView_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    CalendarIdentifier: usize,
+    SetCalendarIdentifier: usize,
+    DayOfWeekFormat: usize,
+    SetDayOfWeekFormat: usize,
+    IsGroupLabelVisible: usize,
+    SetIsGroupLabelVisible: usize,
+    DisplayMode: usize,
+    SetDisplayMode: usize,
+    pub FirstDayOfWeek: unsafe extern "system" fn(*mut core::ffi::c_void, *mut DayOfWeek) -> windows_core::HRESULT,
+    pub SetFirstDayOfWeek: unsafe extern "system" fn(*mut core::ffi::c_void, DayOfWeek) -> windows_core::HRESULT,
+    IsOutOfScopeEnabled: usize,
+    SetIsOutOfScopeEnabled: usize,
+    IsTodayHighlighted: usize,
+    SetIsTodayHighlighted: usize,
+    MaxDate: usize,
+    SetMaxDate: usize,
+    MinDate: usize,
+    SetMinDate: usize,
+    NumberOfWeeksInView: usize,
+    SetNumberOfWeeksInView: usize,
+    pub SelectedDates:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SelectionMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut CalendarViewSelectionMode) -> windows_core::HRESULT,
+    pub SetSelectionMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, CalendarViewSelectionMode) -> windows_core::HRESULT,
+    TemplateSettings: usize,
+    FocusBorderBrush: usize,
+    SetFocusBorderBrush: usize,
+    SelectedHoverBorderBrush: usize,
+    SetSelectedHoverBorderBrush: usize,
+    SelectedPressedBorderBrush: usize,
+    SetSelectedPressedBorderBrush: usize,
+    SelectedDisabledBorderBrush: usize,
+    SetSelectedDisabledBorderBrush: usize,
+    SelectedBorderBrush: usize,
+    SetSelectedBorderBrush: usize,
+    HoverBorderBrush: usize,
+    SetHoverBorderBrush: usize,
+    PressedBorderBrush: usize,
+    SetPressedBorderBrush: usize,
+    TodaySelectedInnerBorderBrush: usize,
+    SetTodaySelectedInnerBorderBrush: usize,
+    BlackoutStrikethroughBrush: usize,
+    SetBlackoutStrikethroughBrush: usize,
+    CalendarItemBorderBrush: usize,
+    SetCalendarItemBorderBrush: usize,
+    BlackoutBackground: usize,
+    SetBlackoutBackground: usize,
+    OutOfScopeBackground: usize,
+    SetOutOfScopeBackground: usize,
+    CalendarItemBackground: usize,
+    SetCalendarItemBackground: usize,
+    CalendarItemHoverBackground: usize,
+    SetCalendarItemHoverBackground: usize,
+    CalendarItemPressedBackground: usize,
+    SetCalendarItemPressedBackground: usize,
+    CalendarItemDisabledBackground: usize,
+    SetCalendarItemDisabledBackground: usize,
+    TodayBackground: usize,
+    SetTodayBackground: usize,
+    TodayBlackoutBackground: usize,
+    SetTodayBlackoutBackground: usize,
+    TodayHoverBackground: usize,
+    SetTodayHoverBackground: usize,
+    TodayPressedBackground: usize,
+    SetTodayPressedBackground: usize,
+    TodayDisabledBackground: usize,
+    SetTodayDisabledBackground: usize,
+    PressedForeground: usize,
+    SetPressedForeground: usize,
+    TodayForeground: usize,
+    SetTodayForeground: usize,
+    BlackoutForeground: usize,
+    SetBlackoutForeground: usize,
+    TodayBlackoutForeground: usize,
+    SetTodayBlackoutForeground: usize,
+    SelectedForeground: usize,
+    SetSelectedForeground: usize,
+    SelectedHoverForeground: usize,
+    SetSelectedHoverForeground: usize,
+    SelectedPressedForeground: usize,
+    SetSelectedPressedForeground: usize,
+    SelectedDisabledForeground: usize,
+    SetSelectedDisabledForeground: usize,
+    OutOfScopeForeground: usize,
+    SetOutOfScopeForeground: usize,
+    OutOfScopeHoverForeground: usize,
+    SetOutOfScopeHoverForeground: usize,
+    OutOfScopePressedForeground: usize,
+    SetOutOfScopePressedForeground: usize,
+    CalendarItemForeground: usize,
+    SetCalendarItemForeground: usize,
+    DisabledForeground: usize,
+    SetDisabledForeground: usize,
+    DayItemFontFamily: usize,
+    SetDayItemFontFamily: usize,
+    DayItemFontSize: usize,
+    SetDayItemFontSize: usize,
+    DayItemFontStyle: usize,
+    SetDayItemFontStyle: usize,
+    DayItemFontWeight: usize,
+    SetDayItemFontWeight: usize,
+    TodayFontWeight: usize,
+    SetTodayFontWeight: usize,
+    FirstOfMonthLabelFontFamily: usize,
+    SetFirstOfMonthLabelFontFamily: usize,
+    FirstOfMonthLabelFontSize: usize,
+    SetFirstOfMonthLabelFontSize: usize,
+    FirstOfMonthLabelFontStyle: usize,
+    SetFirstOfMonthLabelFontStyle: usize,
+    FirstOfMonthLabelFontWeight: usize,
+    SetFirstOfMonthLabelFontWeight: usize,
+    MonthYearItemFontFamily: usize,
+    SetMonthYearItemFontFamily: usize,
+    MonthYearItemFontSize: usize,
+    SetMonthYearItemFontSize: usize,
+    MonthYearItemFontStyle: usize,
+    SetMonthYearItemFontStyle: usize,
+    MonthYearItemFontWeight: usize,
+    SetMonthYearItemFontWeight: usize,
+    FirstOfYearDecadeLabelFontFamily: usize,
+    SetFirstOfYearDecadeLabelFontFamily: usize,
+    FirstOfYearDecadeLabelFontSize: usize,
+    SetFirstOfYearDecadeLabelFontSize: usize,
+    FirstOfYearDecadeLabelFontStyle: usize,
+    SetFirstOfYearDecadeLabelFontStyle: usize,
+    FirstOfYearDecadeLabelFontWeight: usize,
+    SetFirstOfYearDecadeLabelFontWeight: usize,
+    DayItemMargin: usize,
+    SetDayItemMargin: usize,
+    MonthYearItemMargin: usize,
+    SetMonthYearItemMargin: usize,
+    FirstOfMonthLabelMargin: usize,
+    SetFirstOfMonthLabelMargin: usize,
+    FirstOfYearDecadeLabelMargin: usize,
+    SetFirstOfYearDecadeLabelMargin: usize,
+    HorizontalDayItemAlignment: usize,
+    SetHorizontalDayItemAlignment: usize,
+    VerticalDayItemAlignment: usize,
+    SetVerticalDayItemAlignment: usize,
+    HorizontalFirstOfMonthLabelAlignment: usize,
+    SetHorizontalFirstOfMonthLabelAlignment: usize,
+    VerticalFirstOfMonthLabelAlignment: usize,
+    SetVerticalFirstOfMonthLabelAlignment: usize,
+    CalendarItemBorderThickness: usize,
+    SetCalendarItemBorderThickness: usize,
+    CalendarViewDayItemStyle: usize,
+    SetCalendarViewDayItemStyle: usize,
+    CalendarItemCornerRadius: usize,
+    SetCalendarItemCornerRadius: usize,
+    CalendarViewDayItemChanging: usize,
+    RemoveCalendarViewDayItemChanging: usize,
+    SelectedDatesChanged: usize,
+    RemoveSelectedDatesChanged: usize,
+    pub SetDisplayDate:
+        unsafe extern "system" fn(*mut core::ffi::c_void, windows_time::DateTime) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ICalendarViewFactory,
+    ICalendarViewFactory_Vtbl,
+    0x2f31d1eb_8229_517c_b3a6_5a5f28724e8f
+);
+#[repr(C)]
+pub struct ICalendarViewFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(ICanvas, ICanvas_Vtbl, 0x457ba139_1146_51d2_807e_d9d65c927060);
 #[repr(C)]
 pub struct ICanvas_Vtbl {
@@ -4177,6 +6710,162 @@ pub struct ICanvasStatics_Vtbl {
     GetTop: usize,
     pub SetTop: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, f64) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(ICheckBox, ICheckBox_Vtbl, 0xc5830000_4c9d_5fdd_9346_674c71cd80c5);
+#[repr(C)]
+pub struct ICheckBox_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    ICheckBoxFactory,
+    ICheckBoxFactory_Vtbl,
+    0xf43ff58d_31d5_5835_af7b_375bc6a9bcf3
+);
+#[repr(C)]
+pub struct ICheckBoxFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IClaimedBarcodeScanner,
+    IClaimedBarcodeScanner_Vtbl,
+    0x4a63b49c_8fa4_4332_bb26_945d11d81e0f
+);
+impl IClaimedBarcodeScanner {
+    pub fn SetIsDecodeDataEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsDecodeDataEnabled)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+    pub fn IsDecodeDataEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsDecodeDataEnabled)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn EnableAsync(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).EnableAsync)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetActiveSymbologiesAsync<P0>(&self, symbologies: P0) -> windows_core::Result<windows_future::IAsyncAction>
+    where
+        P0: windows_core::Param<windows_collections::IIterable<u32>>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SetActiveSymbologiesAsync)(
+                windows_core::Interface::as_raw(self),
+                symbologies.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn DataReceived<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<ClaimedBarcodeScanner>, windows_core::Ref<BarcodeScannerDataReceivedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<ClaimedBarcodeScanner, BarcodeScannerDataReceivedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<ClaimedBarcodeScanner, BarcodeScannerDataReceivedEventArgs>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<ClaimedBarcodeScanner, BarcodeScannerDataReceivedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).DataReceived)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveDataReceived,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IClaimedBarcodeScanner_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    DeviceId: usize,
+    IsEnabled: usize,
+    SetIsDisabledOnDataReceived: usize,
+    IsDisabledOnDataReceived: usize,
+    pub SetIsDecodeDataEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub IsDecodeDataEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub EnableAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    DisableAsync: usize,
+    RetainDevice: usize,
+    pub SetActiveSymbologiesAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    ResetStatisticsAsync: usize,
+    UpdateStatisticsAsync: usize,
+    SetActiveProfileAsync: usize,
+    pub DataReceived:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveDataReceived: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IClaimedBarcodeScanner1,
+    IClaimedBarcodeScanner1_Vtbl,
+    0xf61aad0c_8551_42b4_998c_970c20210a22
+);
+impl IClaimedBarcodeScanner1 {
+    pub fn StartSoftwareTriggerAsync(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StartSoftwareTriggerAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn StopSoftwareTriggerAsync(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StopSoftwareTriggerAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IClaimedBarcodeScanner1_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub StartSoftwareTriggerAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub StopSoftwareTriggerAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(
     IClipboardStatics,
     IClipboardStatics_Vtbl,
@@ -4190,9 +6879,77 @@ pub struct IClipboardStatics_Vtbl {
 }
 windows_core::imp::define_winrt_interface!(IClosable, IClosable_Vtbl, 0x30d5a829_7fa4_4026_83bb_d75bae4ea99e);
 windows_core::imp::interface_hierarchy!(IClosable, windows_core::IUnknown, windows_core::IInspectable);
+impl IClosable {
+    pub fn Close(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Close)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
 #[repr(C)]
 pub struct IClosable_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+    pub Close: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IComboBox, IComboBox_Vtbl, 0xc77da58b_4fd7_51e0_a431_f84658a83e9e);
+impl IComboBox {
+    pub fn PlaceholderText(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PlaceholderText)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| {
+                let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                hstring.to_string_lossy()
+            })
+        }
+    }
+    pub fn SetPlaceholderText(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPlaceholderText)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IComboBox_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    IsDropDownOpen: usize,
+    SetIsDropDownOpen: usize,
+    IsEditable: usize,
+    SetIsEditable: usize,
+    IsSelectionBoxHighlighted: usize,
+    MaxDropDownHeight: usize,
+    SetMaxDropDownHeight: usize,
+    SelectionBoxItem: usize,
+    SelectionBoxItemTemplate: usize,
+    TemplateSettings: usize,
+    Header: usize,
+    SetHeader: usize,
+    HeaderTemplate: usize,
+    SetHeaderTemplate: usize,
+    pub PlaceholderText:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetPlaceholderText:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IComboBoxFactory,
+    IComboBoxFactory_Vtbl,
+    0x71c1014b_acdf_5c03_b5ed_02871caaeb6b
+);
+#[repr(C)]
+pub struct IComboBoxFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     ICompositeTransform,
@@ -4595,6 +7352,50 @@ pub struct IContentDialogFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IContextRequestedEventArgs,
+    IContextRequestedEventArgs_Vtbl,
+    0xbcedcb98_77b5_53c0_802e_fd52f3806e51
+);
+impl IContextRequestedEventArgs {
+    pub fn Handled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Handled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetHandled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetHandled)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn TryGetPosition<P0>(&self, relativeto: P0, point: &mut Point) -> windows_core::Result<bool>
+    where
+        P0: windows_core::Param<UIElement>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).TryGetPosition)(
+                windows_core::Interface::as_raw(self),
+                relativeto.param().abi(),
+                point,
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IContextRequestedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Handled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetHandled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub TryGetPosition: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut Point,
+        *mut bool,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IControl, IControl_Vtbl, 0x857d6e8a_d45a_5c69_a99c_bf6a5c54fb38);
 impl IControl {
     pub fn FontSize(&self) -> windows_core::Result<f64> {
@@ -4855,6 +7656,18 @@ impl IDataPackage {
             .ok()
         }
     }
+    pub fn SetStorageItemsReadOnly<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<windows_collections::IIterable<IStorageItem>>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetStorageItemsReadOnly)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
 }
 #[repr(C)]
 pub struct IDataPackage_Vtbl {
@@ -4873,6 +7686,13 @@ pub struct IDataPackage_Vtbl {
     SetData: usize,
     SetDataProvider: usize,
     pub SetText: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    SetUri: usize,
+    SetHtmlFormat: usize,
+    ResourceMap: usize,
+    SetRtf: usize,
+    SetBitmap: usize,
+    pub SetStorageItemsReadOnly:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IDataPackagePropertySet,
@@ -4906,6 +7726,43 @@ pub struct IDataPackagePropertySet_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     pub Title: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub SetTitle: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IDataReader, IDataReader_Vtbl, 0xe2b50029_b4c1_4314_a4b8_fb813a2f275e);
+windows_core::imp::interface_hierarchy!(IDataReader, windows_core::IUnknown, windows_core::IInspectable);
+impl IDataReader {
+    pub fn UnconsumedBufferLength(&self) -> windows_core::Result<u32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).UnconsumedBufferLength)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn ReadBytes(&self, value: &mut [u8]) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).ReadBytes)(
+                windows_core::Interface::as_raw(self),
+                value.len().try_into().unwrap(),
+                value.as_mut_ptr(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IDataReader_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub UnconsumedBufferLength: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    UnicodeEncoding: usize,
+    SetUnicodeEncoding: usize,
+    ByteOrder: usize,
+    SetByteOrder: usize,
+    InputStreamOptions: usize,
+    SetInputStreamOptions: usize,
+    ReadByte: usize,
+    pub ReadBytes: unsafe extern "system" fn(*mut core::ffi::c_void, u32, *mut u8) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IDataRequest, IDataRequest_Vtbl, 0x4341ae3b_fc12_4e53_8c02_ac714c415a27);
 impl IDataRequest {
@@ -5659,8 +8516,472 @@ pub struct IElementFactoryRecycleArgs_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub SetElement: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
+windows_core::imp::define_interface!(IFileDialog, IFileDialog_Vtbl, 0x42f85136_db7e_439c_85f1_e4075d135fc8);
+impl core::ops::Deref for IFileDialog {
+    type Target = IModalWindow;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+windows_core::imp::interface_hierarchy!(IFileDialog, windows_core::IUnknown, IModalWindow);
+impl IFileDialog {
+    pub unsafe fn SetFileTypes(
+        &self,
+        cfiletypes: UINT,
+        rgfilterspec: *const COMDLG_FILTERSPEC,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFileTypes)(
+                windows_core::Interface::as_raw(self),
+                cfiletypes,
+                rgfilterspec,
+            )
+        }
+    }
+    pub unsafe fn SetFileTypeIndex(&self, ifiletype: UINT) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFileTypeIndex)(windows_core::Interface::as_raw(self), ifiletype)
+        }
+    }
+    pub unsafe fn GetFileTypeIndex(&self, pifiletype: *mut UINT) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetFileTypeIndex)(
+                windows_core::Interface::as_raw(self),
+                pifiletype as _,
+            )
+        }
+    }
+    pub unsafe fn Advise<P0>(&self, pfde: P0, pdwcookie: *mut DWORD) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IFileDialogEvents>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).Advise)(
+                windows_core::Interface::as_raw(self),
+                pfde.param().abi(),
+                pdwcookie as _,
+            )
+        }
+    }
+    pub unsafe fn Unadvise(&self, dwcookie: DWORD) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).Unadvise)(windows_core::Interface::as_raw(self), dwcookie) }
+    }
+    pub unsafe fn SetOptions(&self, fos: FILEOPENDIALOGOPTIONS) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).SetOptions)(windows_core::Interface::as_raw(self), fos) }
+    }
+    pub unsafe fn GetOptions(&self, pfos: *mut FILEOPENDIALOGOPTIONS) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).GetOptions)(windows_core::Interface::as_raw(self), pfos as _) }
+    }
+    pub unsafe fn SetDefaultFolder<P0>(&self, psi: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItem>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDefaultFolder)(
+                windows_core::Interface::as_raw(self),
+                psi.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn SetFolder<P0>(&self, psi: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItem>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFolder)(windows_core::Interface::as_raw(self), psi.param().abi())
+        }
+    }
+    pub unsafe fn GetFolder(&self) -> windows_core::Result<IShellItem> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetFolder)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn GetCurrentSelection(&self) -> windows_core::Result<IShellItem> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetCurrentSelection)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn SetFileName<P0>(&self, pszname: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<windows_core::PCWSTR>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFileName)(
+                windows_core::Interface::as_raw(self),
+                pszname.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn GetFileName(&self, pszname: *mut windows_core::PWSTR) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetFileName)(windows_core::Interface::as_raw(self), pszname as _)
+        }
+    }
+    pub unsafe fn SetTitle<P0>(&self, psztitle: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<windows_core::PCWSTR>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetTitle)(
+                windows_core::Interface::as_raw(self),
+                psztitle.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn SetOkButtonLabel<P0>(&self, psztext: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<windows_core::PCWSTR>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetOkButtonLabel)(
+                windows_core::Interface::as_raw(self),
+                psztext.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn SetFileNameLabel<P0>(&self, pszlabel: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<windows_core::PCWSTR>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFileNameLabel)(
+                windows_core::Interface::as_raw(self),
+                pszlabel.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn GetResult(&self) -> windows_core::Result<IShellItem> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetResult)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn AddPlace<P0>(&self, psi: P0, fdap: FDAP) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItem>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).AddPlace)(
+                windows_core::Interface::as_raw(self),
+                psi.param().abi(),
+                fdap,
+            )
+        }
+    }
+    pub unsafe fn SetDefaultExtension<P0>(&self, pszdefaultextension: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<windows_core::PCWSTR>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDefaultExtension)(
+                windows_core::Interface::as_raw(self),
+                pszdefaultextension.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn Close(&self, hr: windows_core::HRESULT) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).Close)(windows_core::Interface::as_raw(self), hr) }
+    }
+    pub unsafe fn SetClientGuid(&self, guid: *const windows_core::GUID) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).SetClientGuid)(windows_core::Interface::as_raw(self), guid) }
+    }
+    pub unsafe fn ClearClientData(&self) -> windows_core::HRESULT {
+        unsafe { (windows_core::Interface::vtable(self).ClearClientData)(windows_core::Interface::as_raw(self)) }
+    }
+    pub unsafe fn SetFilter<P0>(&self, pfilter: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItemFilter>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetFilter)(
+                windows_core::Interface::as_raw(self),
+                pfilter.param().abi(),
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IFileDialog_Vtbl {
+    pub base__: IModalWindow_Vtbl,
+    pub SetFileTypes:
+        unsafe extern "system" fn(*mut core::ffi::c_void, UINT, *const COMDLG_FILTERSPEC) -> windows_core::HRESULT,
+    pub SetFileTypeIndex: unsafe extern "system" fn(*mut core::ffi::c_void, UINT) -> windows_core::HRESULT,
+    pub GetFileTypeIndex: unsafe extern "system" fn(*mut core::ffi::c_void, *mut UINT) -> windows_core::HRESULT,
+    pub Advise:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut DWORD) -> windows_core::HRESULT,
+    pub Unadvise: unsafe extern "system" fn(*mut core::ffi::c_void, DWORD) -> windows_core::HRESULT,
+    pub SetOptions: unsafe extern "system" fn(*mut core::ffi::c_void, FILEOPENDIALOGOPTIONS) -> windows_core::HRESULT,
+    pub GetOptions:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut FILEOPENDIALOGOPTIONS) -> windows_core::HRESULT,
+    pub SetDefaultFolder:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetFolder: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetFolder:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetCurrentSelection:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetFileName: unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::PCWSTR) -> windows_core::HRESULT,
+    pub GetFileName:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_core::PWSTR) -> windows_core::HRESULT,
+    pub SetTitle: unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::PCWSTR) -> windows_core::HRESULT,
+    pub SetOkButtonLabel:
+        unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::PCWSTR) -> windows_core::HRESULT,
+    pub SetFileNameLabel:
+        unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::PCWSTR) -> windows_core::HRESULT,
+    pub GetResult:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub AddPlace:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, FDAP) -> windows_core::HRESULT,
+    pub SetDefaultExtension:
+        unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::PCWSTR) -> windows_core::HRESULT,
+    pub Close: unsafe extern "system" fn(*mut core::ffi::c_void, windows_core::HRESULT) -> windows_core::HRESULT,
+    pub SetClientGuid:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *const windows_core::GUID) -> windows_core::HRESULT,
+    pub ClearClientData: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetFilter: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(IFileDialogEvents, IFileDialogEvents_Vtbl, 0x973510db_7d7f_452b_8975_74a85828d354);
+windows_core::imp::interface_hierarchy!(IFileDialogEvents, windows_core::IUnknown);
+#[repr(C)]
+pub struct IFileDialogEvents_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    OnFileOk: usize,
+    OnFolderChanging: usize,
+    OnFolderChange: usize,
+    OnSelectionChange: usize,
+    OnShareViolation: usize,
+    OnTypeChange: usize,
+    OnOverwrite: usize,
+}
+windows_core::imp::define_interface!(IFileOpenDialog, IFileOpenDialog_Vtbl, 0xd57c7288_d4ad_4768_be02_9d969532d960);
+impl core::ops::Deref for IFileOpenDialog {
+    type Target = IFileDialog;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+windows_core::imp::interface_hierarchy!(IFileOpenDialog, windows_core::IUnknown, IModalWindow, IFileDialog);
+impl IFileOpenDialog {
+    pub unsafe fn GetResults(&self) -> windows_core::Result<IShellItemArray> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetResults)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn GetSelectedItems(&self) -> windows_core::Result<IShellItemArray> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetSelectedItems)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IFileOpenDialog_Vtbl {
+    pub base__: IFileDialog_Vtbl,
+    pub GetResults:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetSelectedItems:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(
+    IFileOperationProgressSink,
+    IFileOperationProgressSink_Vtbl,
+    0x04b0f1a7_9490_44bc_96e1_4296a31252e2
+);
+windows_core::imp::interface_hierarchy!(IFileOperationProgressSink, windows_core::IUnknown);
+#[repr(C)]
+pub struct IFileOperationProgressSink_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    StartOperations: usize,
+    FinishOperations: usize,
+    PreRenameItem: usize,
+    PostRenameItem: usize,
+    PreMoveItem: usize,
+    PostMoveItem: usize,
+    PreCopyItem: usize,
+    PostCopyItem: usize,
+    PreDeleteItem: usize,
+    PostDeleteItem: usize,
+    PreNewItem: usize,
+    PostNewItem: usize,
+    UpdateProgress: usize,
+    ResetTimer: usize,
+    PauseTimer: usize,
+    ResumeTimer: usize,
+}
+windows_core::imp::define_interface!(IFileSaveDialog, IFileSaveDialog_Vtbl, 0x84bccd23_5fde_4cdb_aea4_af64b83d78ab);
+impl core::ops::Deref for IFileSaveDialog {
+    type Target = IFileDialog;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+windows_core::imp::interface_hierarchy!(IFileSaveDialog, windows_core::IUnknown, IModalWindow, IFileDialog);
+impl IFileSaveDialog {
+    pub unsafe fn SetSaveAsItem<P0>(&self, psi: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItem>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSaveAsItem)(
+                windows_core::Interface::as_raw(self),
+                psi.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn SetProperties<P0>(&self, pstore: P0) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IPropertyStore>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetProperties)(
+                windows_core::Interface::as_raw(self),
+                pstore.param().abi(),
+            )
+        }
+    }
+    pub unsafe fn SetCollectedProperties<P0>(&self, plist: P0, fappenddefault: bool) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IPropertyDescriptionList>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetCollectedProperties)(
+                windows_core::Interface::as_raw(self),
+                plist.param().abi(),
+                fappenddefault.into(),
+            )
+        }
+    }
+    pub unsafe fn GetProperties(&self) -> windows_core::Result<IPropertyStore> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetProperties)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn ApplyProperties<P0, P1, P3>(
+        &self,
+        psi: P0,
+        pstore: P1,
+        hwnd: Option<HWND>,
+        psink: P3,
+    ) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<IShellItem>,
+        P1: windows_core::Param<IPropertyStore>,
+        P3: windows_core::Param<IFileOperationProgressSink>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).ApplyProperties)(
+                windows_core::Interface::as_raw(self),
+                psi.param().abi(),
+                pstore.param().abi(),
+                hwnd.unwrap_or(core::mem::zeroed()) as _,
+                psink.param().abi(),
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IFileSaveDialog_Vtbl {
+    pub base__: IFileDialog_Vtbl,
+    pub SetSaveAsItem:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetProperties:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetCollectedProperties: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        windows_core::BOOL,
+    ) -> windows_core::HRESULT,
+    pub GetProperties:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub ApplyProperties: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        HWND,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IFindNextElementOptions,
+    IFindNextElementOptions_Vtbl,
+    0x7f88e76b_7417_5447_aed4_2fabd291bdc6
+);
+impl IFindNextElementOptions {
+    pub fn SearchRoot(&self) -> windows_core::Result<DependencyObject> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SearchRoot)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetSearchRoot<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<DependencyObject>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSearchRoot)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IFindNextElementOptions_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub SearchRoot:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetSearchRoot:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IFlyoutBase, IFlyoutBase_Vtbl, 0xbb6603bf_744d_5c31_a87d_744394634d77);
 impl IFlyoutBase {
+    pub fn Closed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<windows_core::IInspectable>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: EventHandler<windows_core::IInspectable> = {
+            let com = windows_core::imp::DelegateBox::<EventHandler<windows_core::IInspectable>, F>::new(
+                &EventHandlerBox::<windows_core::IInspectable, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).Closed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveClosed,
+            ))
+        }
+    }
     pub fn Opening<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
     where
         F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<windows_core::IInspectable>)
@@ -5689,6 +9010,35 @@ impl IFlyoutBase {
                 windows_core::Interface::vtable(self).RemoveOpening,
             ))
         }
+    }
+    pub fn ShowAt<P0>(&self, placementtarget: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<FrameworkElement>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).ShowAt)(
+                windows_core::Interface::as_raw(self),
+                placementtarget.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn ShowAtWithOptions<P0, P1>(&self, placementtarget: P0, showoptions: P1) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<DependencyObject>,
+        P1: windows_core::Param<FlyoutShowOptions>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).ShowAtWithOptions)(
+                windows_core::Interface::as_raw(self),
+                placementtarget.param().abi(),
+                showoptions.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn Hide(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Hide)(windows_core::Interface::as_raw(self)).ok() }
     }
 }
 #[repr(C)]
@@ -5720,11 +9070,68 @@ pub struct IFlyoutBase_Vtbl {
     SetXamlRoot: usize,
     Opened: usize,
     RemoveOpened: usize,
-    Closed: usize,
-    RemoveClosed: usize,
+    pub Closed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveClosed: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
     pub Opening:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
     pub RemoveOpening: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    Closing: usize,
+    RemoveClosing: usize,
+    pub ShowAt: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub ShowAtWithOptions: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub Hide: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IFlyoutShowOptions,
+    IFlyoutShowOptions_Vtbl,
+    0x30774a93_2803_50d3_b406_904aec3e175d
+);
+impl IFlyoutShowOptions {
+    pub fn Position(&self) -> windows_core::Result<Point> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Position)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<Point>| r__.Value())
+        }
+    }
+    pub fn SetPosition(&self, value: Option<Point>) -> windows_core::Result<()> {
+        let value__ = value.map(<windows_reference::IReference<Point> as From<_>>::from);
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPosition)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Param::param(value__.as_ref()).abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IFlyoutShowOptions_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Position:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetPosition: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IFlyoutShowOptionsFactory,
+    IFlyoutShowOptionsFactory_Vtbl,
+    0x17426d30_70d9_54d7_bd39_e7c4c940c0f4
+);
+#[repr(C)]
+pub struct IFlyoutShowOptionsFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IFocusManager, IFocusManager_Vtbl, 0x9fd07bc5_d2d4_53fe_a31a_846de8b7a257);
 #[repr(C)]
@@ -5750,7 +9157,12 @@ pub struct IFocusManagerStatics_Vtbl {
     TryFocusAsync: usize,
     TryMoveFocusAsync: usize,
     TryMoveFocusWithOptionsAsync: usize,
-    TryMoveFocusWithOptions: usize,
+    pub TryMoveFocusWithOptions: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        FocusNavigationDirection,
+        *mut core::ffi::c_void,
+        *mut bool,
+    ) -> windows_core::HRESULT,
     FindNextElement: usize,
     pub FindFirstFocusableElement: unsafe extern "system" fn(
         *mut core::ffi::c_void,
@@ -6399,6 +9811,209 @@ pub struct IGeneralTransform_Vtbl {
     TryTransform: usize,
     pub TransformBounds: unsafe extern "system" fn(*mut core::ffi::c_void, Rect, *mut Rect) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IGeocoordinate, IGeocoordinate_Vtbl, 0xee21a3aa_976a_4c70_803d_083ea55bcbc4);
+impl IGeocoordinate {
+    pub fn Latitude(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Latitude)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Longitude(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Longitude)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Altitude(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Altitude)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<f64>| r__.Value())
+        }
+    }
+    pub fn Accuracy(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Accuracy)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Heading(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Heading)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<f64>| r__.Value())
+        }
+    }
+    pub fn Speed(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Speed)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<f64>| r__.Value())
+        }
+    }
+    pub fn Timestamp(&self) -> windows_core::Result<windows_time::DateTime> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Timestamp)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IGeocoordinate_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Latitude: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub Longitude: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub Altitude:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Accuracy: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    AltitudeAccuracy: usize,
+    pub Heading:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Speed: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Timestamp:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::DateTime) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IGeolocator, IGeolocator_Vtbl, 0xa9c3bf62_4524_4989_8aa9_de019d2e551f);
+impl IGeolocator {
+    pub fn DesiredAccuracy(&self) -> windows_core::Result<PositionAccuracy> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DesiredAccuracy)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetDesiredAccuracy(&self, value: PositionAccuracy) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDesiredAccuracy)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+    pub fn ReportInterval(&self) -> windows_core::Result<u32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ReportInterval)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetReportInterval(&self, value: u32) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetReportInterval)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn GetGeopositionAsync(&self) -> windows_core::Result<windows_future::IAsyncOperation<Geoposition>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetGeopositionAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn PositionChanged<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<Geolocator>, windows_core::Ref<PositionChangedEventArgs>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<Geolocator, PositionChangedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<TypedEventHandler<Geolocator, PositionChangedEventArgs>, F>::new(
+                &TypedEventHandlerBox::<Geolocator, PositionChangedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).PositionChanged)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemovePositionChanged,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IGeolocator_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub DesiredAccuracy:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut PositionAccuracy) -> windows_core::HRESULT,
+    pub SetDesiredAccuracy:
+        unsafe extern "system" fn(*mut core::ffi::c_void, PositionAccuracy) -> windows_core::HRESULT,
+    MovementThreshold: usize,
+    SetMovementThreshold: usize,
+    pub ReportInterval: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub SetReportInterval: unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> windows_core::HRESULT,
+    LocationStatus: usize,
+    pub GetGeopositionAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    GetGeopositionAsyncWithAgeAndTimeout: usize,
+    pub PositionChanged:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemovePositionChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IGeolocatorStatics,
+    IGeolocatorStatics_Vtbl,
+    0x9a8e7571_2df5_4591_9f87_eb5fd894e9b7
+);
+#[repr(C)]
+pub struct IGeolocatorStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub RequestAccessAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IGeolocatorWithScalarAccuracy,
+    IGeolocatorWithScalarAccuracy_Vtbl,
+    0x96f5d3c1_b80f_460a_994d_a96c47a51aa4
+);
+impl IGeolocatorWithScalarAccuracy {
+    pub fn DesiredAccuracyInMeters(&self) -> windows_core::Result<u32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DesiredAccuracyInMeters)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+            .and_then(|r__: windows_reference::IReference<u32>| r__.Value())
+        }
+    }
+    pub fn SetDesiredAccuracyInMeters(&self, value: Option<u32>) -> windows_core::Result<()> {
+        let value__ = value.map(<windows_reference::IReference<u32> as From<_>>::from);
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDesiredAccuracyInMeters)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Param::param(value__.as_ref()).abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IGeolocatorWithScalarAccuracy_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub DesiredAccuracyInMeters:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetDesiredAccuracyInMeters:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IGeometry, IGeometry_Vtbl, 0xdc102dcc_3be2_5414_8599_94b6e76ef39b);
 impl IGeometry {
     pub fn Transform(&self) -> windows_core::Result<Transform> {
@@ -6449,6 +10064,22 @@ pub struct IGeometryStatics_Vtbl {
     pub StandardFlatteningTolerance:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
     pub TransformProperty:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IGeoposition, IGeoposition_Vtbl, 0xc18d0454_7d41_4ff7_a957_9dffb4ef7f5b);
+impl IGeoposition {
+    pub fn Coordinate(&self) -> windows_core::Result<Geocoordinate> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Coordinate)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IGeoposition_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Coordinate:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IGradientBrush, IGradientBrush_Vtbl, 0x77c347fa_c4c4_5174_a945_65cab3aa1c75);
@@ -6696,6 +10327,25 @@ impl IHttpClient {
             .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
+    pub fn SendRequestWithOptionAsync<P0>(
+        &self,
+        request: P0,
+        completionoption: HttpCompletionOption,
+    ) -> windows_core::Result<windows_future::IAsyncOperationWithProgress<HttpResponseMessage, HttpProgress>>
+    where
+        P0: windows_core::Param<HttpRequestMessage>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SendRequestWithOptionAsync)(
+                windows_core::Interface::as_raw(self),
+                request.param().abi(),
+                completionoption,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
 }
 #[repr(C)]
 pub struct IHttpClient_Vtbl {
@@ -6711,6 +10361,12 @@ pub struct IHttpClient_Vtbl {
     pub SendRequestAsync: unsafe extern "system" fn(
         *mut core::ffi::c_void,
         *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub SendRequestWithOptionAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        HttpCompletionOption,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
@@ -6757,6 +10413,18 @@ impl IHttpContent {
             .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
+    pub fn ReadAsInputStreamAsync(
+        &self,
+    ) -> windows_core::Result<windows_future::IAsyncOperationWithProgress<IInputStream, u64>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ReadAsInputStreamAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
 }
 #[repr(C)]
 pub struct IHttpContent_Vtbl {
@@ -6766,6 +10434,17 @@ pub struct IHttpContent_Vtbl {
     BufferAllAsync: usize,
     pub ReadAsBufferAsync:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub ReadAsInputStreamAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IHttpContentCodingHeaderValueCollection,
+    IHttpContentCodingHeaderValueCollection_Vtbl,
+    0x7d221721_a6db_436e_8e83_91596192819c
+);
+#[repr(C)]
+pub struct IHttpContentCodingHeaderValueCollection_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(
     IHttpContentHeaderCollection,
@@ -6773,6 +10452,53 @@ windows_core::imp::define_winrt_interface!(
     0x40612a44_47ae_4b7e_9124_69628b64aa18
 );
 impl IHttpContentHeaderCollection {
+    pub fn ContentEncoding(&self) -> windows_core::Result<HttpContentCodingHeaderValueCollection> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ContentEncoding)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn ContentLength(&self) -> windows_core::Result<u64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ContentLength)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<u64>| r__.Value())
+        }
+    }
+    pub fn SetContentLength(&self, value: Option<u64>) -> windows_core::Result<()> {
+        let value__ = value.map(<windows_reference::IReference<u64> as From<_>>::from);
+        unsafe {
+            (windows_core::Interface::vtable(self).SetContentLength)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Param::param(value__.as_ref()).abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn ContentType(&self) -> windows_core::Result<HttpMediaTypeHeaderValue> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ContentType)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetContentType<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<HttpMediaTypeHeaderValue>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetContentType)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
     pub fn TryAppendWithoutValidation(&self, name: &str, value: &str) -> windows_core::Result<bool> {
         unsafe {
             let mut result__ = core::mem::zeroed();
@@ -6791,18 +10517,23 @@ pub struct IHttpContentHeaderCollection_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     ContentDisposition: usize,
     SetContentDisposition: usize,
-    ContentEncoding: usize,
+    pub ContentEncoding:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     ContentLanguage: usize,
-    ContentLength: usize,
-    SetContentLength: usize,
+    pub ContentLength:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetContentLength:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     ContentLocation: usize,
     SetContentLocation: usize,
     ContentMD5: usize,
     SetContentMD5: usize,
     ContentRange: usize,
     SetContentRange: usize,
-    ContentType: usize,
-    SetContentType: usize,
+    pub ContentType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetContentType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     Expires: usize,
     SetExpires: usize,
     LastModified: usize,
@@ -6854,6 +10585,43 @@ pub struct IHttpFilter_Vtbl {
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IHttpMediaTypeHeaderValue,
+    IHttpMediaTypeHeaderValue_Vtbl,
+    0x16b28533_e728_4fcb_bdb0_08a431a14844
+);
+impl IHttpMediaTypeHeaderValue {
+    pub fn MediaType(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MediaType)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn SetMediaType(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetMediaType)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IHttpMediaTypeHeaderValue_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    CharSet: usize,
+    SetCharSet: usize,
+    pub MediaType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetMediaType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IHttpMethod, IHttpMethod_Vtbl, 0x728d4022_700d_4fe0_afa5_40299c58dbfd);
 #[repr(C)]
@@ -7252,6 +11020,20 @@ pub struct IHttpResponseMessage_Vtbl {
     pub SetStatusCode: unsafe extern "system" fn(*mut core::ffi::c_void, HttpStatusCode) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
+    IHttpStreamContentFactory,
+    IHttpStreamContentFactory_Vtbl,
+    0xf3e64d9d_f725_407e_942f_0eda189809f4
+);
+#[repr(C)]
+pub struct IHttpStreamContentFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateFromInputStream: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
     IHttpTransferCodingHeaderValueCollection,
     IHttpTransferCodingHeaderValueCollection_Vtbl,
     0x202c8c34_2c03_49b8_9665_73e27cb2fc79
@@ -7300,6 +11082,26 @@ pub struct IImage_Vtbl {
     pub SetSource: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub Stretch: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Stretch) -> windows_core::HRESULT,
     pub SetStretch: unsafe extern "system" fn(*mut core::ffi::c_void, Stretch) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IImageEncodingProperties,
+    IImageEncodingProperties_Vtbl,
+    0x78625635_f331_4189_b1c3_b48d5ae034f1
+);
+#[repr(C)]
+pub struct IImageEncodingProperties_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IImageEncodingPropertiesStatics,
+    IImageEncodingPropertiesStatics_Vtbl,
+    0x257c68dc_8b99_439e_aa59_913a36161297
+);
+#[repr(C)]
+pub struct IImageEncodingPropertiesStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateJpeg:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IImageSource, IImageSource_Vtbl, 0x6c2038f6_d6d5_55e9_9b9e_082f12dbff60);
 #[repr(C)]
@@ -7350,6 +11152,72 @@ pub struct IInputScopeName_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     pub NameValue: unsafe extern "system" fn(*mut core::ffi::c_void, *mut InputScopeNameValue) -> windows_core::HRESULT,
     pub SetNameValue: unsafe extern "system" fn(*mut core::ffi::c_void, InputScopeNameValue) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IInputStream, IInputStream_Vtbl, 0x905a0fe2_bc53_11df_8c49_001e4fc686da);
+windows_core::imp::interface_hierarchy!(IInputStream, windows_core::IUnknown, windows_core::IInspectable);
+impl IInputStream {
+    pub fn ReadAsync<P0>(
+        &self,
+        buffer: P0,
+        count: u32,
+        options: InputStreamOptions,
+    ) -> windows_core::Result<windows_future::IAsyncOperationWithProgress<IBuffer, u32>>
+    where
+        P0: windows_core::Param<IBuffer>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ReadAsync)(
+                windows_core::Interface::as_raw(self),
+                buffer.param().abi(),
+                count,
+                options,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IInputStream_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ReadAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        u32,
+        InputStreamOptions,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IItemsControl, IItemsControl_Vtbl, 0xbf1ccb54_83e2_5b98_acbc_736f876c3d35);
+impl IItemsControl {
+    pub fn ItemsSource(&self) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ItemsSource)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetItemsSource<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<windows_core::IInspectable>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetItemsSource)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IItemsControl_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ItemsSource:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetItemsSource:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IItemsRepeater, IItemsRepeater_Vtbl, 0x9dabac84_fe81_53d1_a041_7a3befea505f);
 impl IItemsRepeater {
@@ -7719,6 +11587,1208 @@ where
     K: core::marker::PhantomData<K>,
     V: core::marker::PhantomData<V>,
 }
+windows_core::imp::define_winrt_interface!(IMediaCapture, IMediaCapture_Vtbl, 0xc61afbb4_fb10_4a34_ac18_ca80d9c8e7ee);
+impl IMediaCapture {
+    pub fn InitializeWithSettingsAsync<P0>(
+        &self,
+        mediacaptureinitializationsettings: P0,
+    ) -> windows_core::Result<windows_future::IAsyncAction>
+    where
+        P0: windows_core::Param<MediaCaptureInitializationSettings>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).InitializeWithSettingsAsync)(
+                windows_core::Interface::as_raw(self),
+                mediacaptureinitializationsettings.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn StartRecordToStorageFileAsync<P0, P1>(
+        &self,
+        encodingprofile: P0,
+        file: P1,
+    ) -> windows_core::Result<windows_future::IAsyncAction>
+    where
+        P0: windows_core::Param<MediaEncodingProfile>,
+        P1: windows_core::Param<IStorageFile>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StartRecordToStorageFileAsync)(
+                windows_core::Interface::as_raw(self),
+                encodingprofile.param().abi(),
+                file.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn StopRecordAsync(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StopRecordAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn CapturePhotoToStorageFileAsync<P0, P1>(
+        &self,
+        r#type: P0,
+        file: P1,
+    ) -> windows_core::Result<windows_future::IAsyncAction>
+    where
+        P0: windows_core::Param<ImageEncodingProperties>,
+        P1: windows_core::Param<IStorageFile>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).CapturePhotoToStorageFileAsync)(
+                windows_core::Interface::as_raw(self),
+                r#type.param().abi(),
+                file.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn Failed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<MediaCapture>, windows_core::Ref<MediaCaptureFailedEventArgs>) + Send + Sync + 'static,
+    {
+        let handler: MediaCaptureFailedEventHandler = {
+            let com = windows_core::imp::DelegateBox::<MediaCaptureFailedEventHandler, F>::new(
+                &MediaCaptureFailedEventHandlerBox::<F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).Failed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveFailed,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaCapture_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    InitializeAsync: usize,
+    pub InitializeWithSettingsAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub StartRecordToStorageFileAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    StartRecordToStreamAsync: usize,
+    StartRecordToCustomSinkAsync: usize,
+    StartRecordToCustomSinkIdAsync: usize,
+    pub StopRecordAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub CapturePhotoToStorageFileAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    CapturePhotoToStreamAsync: usize,
+    AddEffectAsync: usize,
+    ClearEffectsAsync: usize,
+    SetEncoderProperty: usize,
+    GetEncoderProperty: usize,
+    pub Failed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveFailed: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IMediaCapture5, IMediaCapture5_Vtbl, 0xda787c22_3a9b_4720_a71e_97900a316e5a);
+impl IMediaCapture5 {
+    pub fn FrameSources(
+        &self,
+    ) -> windows_core::Result<windows_collections::IMapView<windows_core::HSTRING, MediaFrameSource>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).FrameSources)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn CreateFrameReaderAsync<P0>(
+        &self,
+        inputsource: P0,
+    ) -> windows_core::Result<windows_future::IAsyncOperation<MediaFrameReader>>
+    where
+        P0: windows_core::Param<MediaFrameSource>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).CreateFrameReaderAsync)(
+                windows_core::Interface::as_raw(self),
+                inputsource.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaCapture5_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    RemoveEffectAsync: usize,
+    PauseRecordWithResultAsync: usize,
+    StopRecordWithResultAsync: usize,
+    pub FrameSources:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub CreateFrameReaderAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaCaptureFailedEventArgs,
+    IMediaCaptureFailedEventArgs_Vtbl,
+    0x80fde3f4_54c4_42c0_8d19_cea1a87ca18b
+);
+impl IMediaCaptureFailedEventArgs {
+    pub fn Message(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Message)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaCaptureFailedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Message:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaCaptureInitializationSettings,
+    IMediaCaptureInitializationSettings_Vtbl,
+    0x9782ba70_ea65_4900_9356_8ca887726884
+);
+impl IMediaCaptureInitializationSettings {
+    pub fn SetVideoDeviceId(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetVideoDeviceId)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+    pub fn VideoDeviceId(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).VideoDeviceId)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                })
+        }
+    }
+    pub fn SetStreamingCaptureMode(&self, value: StreamingCaptureMode) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetStreamingCaptureMode)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn StreamingCaptureMode(&self) -> windows_core::Result<StreamingCaptureMode> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StreamingCaptureMode)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaCaptureInitializationSettings_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    SetAudioDeviceId: usize,
+    AudioDeviceId: usize,
+    pub SetVideoDeviceId:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub VideoDeviceId:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetStreamingCaptureMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, StreamingCaptureMode) -> windows_core::HRESULT,
+    pub StreamingCaptureMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut StreamingCaptureMode) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaCaptureInitializationSettings5,
+    IMediaCaptureInitializationSettings5_Vtbl,
+    0xd5a2e3b8_2626_4e94_b7b3_5308a0f64b1a
+);
+impl IMediaCaptureInitializationSettings5 {
+    pub fn SourceGroup(&self) -> windows_core::Result<MediaFrameSourceGroup> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SourceGroup)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetSourceGroup<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<MediaFrameSourceGroup>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSourceGroup)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn SharingMode(&self) -> windows_core::Result<MediaCaptureSharingMode> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SharingMode)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSharingMode(&self, value: MediaCaptureSharingMode) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSharingMode)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn MemoryPreference(&self) -> windows_core::Result<MediaCaptureMemoryPreference> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MemoryPreference)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetMemoryPreference(&self, value: MediaCaptureMemoryPreference) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetMemoryPreference)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaCaptureInitializationSettings5_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub SourceGroup:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetSourceGroup:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SharingMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaCaptureSharingMode) -> windows_core::HRESULT,
+    pub SetSharingMode:
+        unsafe extern "system" fn(*mut core::ffi::c_void, MediaCaptureSharingMode) -> windows_core::HRESULT,
+    pub MemoryPreference:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaCaptureMemoryPreference) -> windows_core::HRESULT,
+    pub SetMemoryPreference:
+        unsafe extern "system" fn(*mut core::ffi::c_void, MediaCaptureMemoryPreference) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaEncodingProfile,
+    IMediaEncodingProfile_Vtbl,
+    0xe7dbf5a8_1db9_4783_876b_3dfe12acfdb3
+);
+#[repr(C)]
+pub struct IMediaEncodingProfile_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaEncodingProfileStatics,
+    IMediaEncodingProfileStatics_Vtbl,
+    0x197f352c_2ede_4a45_a896_817a4854f8fe
+);
+#[repr(C)]
+pub struct IMediaEncodingProfileStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateM4a: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        AudioEncodingQuality,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameArrivedEventArgs,
+    IMediaFrameArrivedEventArgs_Vtbl,
+    0x0b430add_a490_4435_ada1_9affd55239f7
+);
+#[repr(C)]
+pub struct IMediaFrameArrivedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameReader,
+    IMediaFrameReader_Vtbl,
+    0xe4c94395_2028_48ed_90b0_d1c1b162e24c
+);
+impl IMediaFrameReader {
+    pub fn FrameArrived<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<MediaFrameReader>, windows_core::Ref<MediaFrameArrivedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<MediaFrameReader, MediaFrameArrivedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<MediaFrameReader, MediaFrameArrivedEventArgs>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<MediaFrameReader, MediaFrameArrivedEventArgs, F>::VTABLE, handler
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).FrameArrived)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveFrameArrived,
+            ))
+        }
+    }
+    pub fn TryAcquireLatestFrame(&self) -> windows_core::Result<MediaFrameReference> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).TryAcquireLatestFrame)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn StartAsync(&self) -> windows_core::Result<windows_future::IAsyncOperation<MediaFrameReaderStartStatus>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StartAsync)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn StopAsync(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StopAsync)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaFrameReader_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub FrameArrived:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveFrameArrived: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    pub TryAcquireLatestFrame:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub StartAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub StopAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameReference,
+    IMediaFrameReference_Vtbl,
+    0xf6b88641_f0dc_4044_8dc9_961cedd05bad
+);
+impl IMediaFrameReference {
+    pub fn VideoMediaFrame(&self) -> windows_core::Result<VideoMediaFrame> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).VideoMediaFrame)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaFrameReference_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    SourceKind: usize,
+    Format: usize,
+    SystemRelativeTime: usize,
+    Duration: usize,
+    Properties: usize,
+    BufferMediaFrame: usize,
+    pub VideoMediaFrame:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameSource,
+    IMediaFrameSource_Vtbl,
+    0xd6782953_90db_46a8_8add_2aa884a8d253
+);
+impl IMediaFrameSource {
+    pub fn Info(&self) -> windows_core::Result<MediaFrameSourceInfo> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Info)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaFrameSource_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Info: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameSourceGroup,
+    IMediaFrameSourceGroup_Vtbl,
+    0x7f605b87_4832_4b5f_ae3d_412faab37d34
+);
+#[repr(C)]
+pub struct IMediaFrameSourceGroup_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaFrameSourceInfo,
+    IMediaFrameSourceInfo_Vtbl,
+    0x87bdc9cd_4601_408f_91cf_038318cd0af3
+);
+impl IMediaFrameSourceInfo {
+    pub fn MediaStreamType(&self) -> windows_core::Result<MediaStreamType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MediaStreamType)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SourceKind(&self) -> windows_core::Result<MediaFrameSourceKind> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SourceKind)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaFrameSourceInfo_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Id: usize,
+    pub MediaStreamType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaStreamType) -> windows_core::HRESULT,
+    pub SourceKind:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaFrameSourceKind) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlaybackCommandManager,
+    IMediaPlaybackCommandManager_Vtbl,
+    0x5acee5a6_5cb6_4a5a_8521_cc86b1c1ed37
+);
+impl IMediaPlaybackCommandManager {
+    pub fn IsEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlaybackCommandManager_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlaybackSession,
+    IMediaPlaybackSession_Vtbl,
+    0xc32b683d_0407_41ba_8946_8b345a5a5435
+);
+impl IMediaPlaybackSession {
+    pub fn NaturalDuration(&self) -> windows_core::Result<windows_time::TimeSpan> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).NaturalDuration)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn Position(&self) -> windows_core::Result<windows_time::TimeSpan> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Position)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetPosition(&self, value: windows_time::TimeSpan) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPosition)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn PlaybackState(&self) -> windows_core::Result<MediaPlaybackState> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PlaybackState)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn CanSeek(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).CanSeek)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn PlaybackRate(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PlaybackRate)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetPlaybackRate(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPlaybackRate)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlaybackSession_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    PlaybackStateChanged: usize,
+    RemovePlaybackStateChanged: usize,
+    PlaybackRateChanged: usize,
+    RemovePlaybackRateChanged: usize,
+    SeekCompleted: usize,
+    RemoveSeekCompleted: usize,
+    BufferingStarted: usize,
+    RemoveBufferingStarted: usize,
+    BufferingEnded: usize,
+    RemoveBufferingEnded: usize,
+    BufferingProgressChanged: usize,
+    RemoveBufferingProgressChanged: usize,
+    DownloadProgressChanged: usize,
+    RemoveDownloadProgressChanged: usize,
+    NaturalDurationChanged: usize,
+    RemoveNaturalDurationChanged: usize,
+    PositionChanged: usize,
+    RemovePositionChanged: usize,
+    NaturalVideoSizeChanged: usize,
+    RemoveNaturalVideoSizeChanged: usize,
+    MediaPlayer: usize,
+    pub NaturalDuration:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::TimeSpan) -> windows_core::HRESULT,
+    pub Position:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::TimeSpan) -> windows_core::HRESULT,
+    pub SetPosition: unsafe extern "system" fn(*mut core::ffi::c_void, windows_time::TimeSpan) -> windows_core::HRESULT,
+    pub PlaybackState:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaPlaybackState) -> windows_core::HRESULT,
+    pub CanSeek: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    CanPause: usize,
+    IsProtected: usize,
+    pub PlaybackRate: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetPlaybackRate: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlaybackSource,
+    IMediaPlaybackSource_Vtbl,
+    0xef9dc2bc_9317_4696_b051_2bad643177b5
+);
+windows_core::imp::interface_hierarchy!(IMediaPlaybackSource, windows_core::IUnknown, windows_core::IInspectable);
+#[repr(C)]
+pub struct IMediaPlaybackSource_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(IMediaPlayer, IMediaPlayer_Vtbl, 0x381a83cb_6fff_499b_8d64_2885dfc1249e);
+impl IMediaPlayer {
+    pub fn AutoPlay(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).AutoPlay)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetAutoPlay(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetAutoPlay)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn IsLoopingEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsLoopingEnabled)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsLoopingEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsLoopingEnabled)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+    pub fn Volume(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Volume)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetVolume(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetVolume)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn MediaEnded<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<MediaPlayer>, windows_core::Ref<windows_core::IInspectable>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<MediaPlayer, windows_core::IInspectable> = {
+            let com =
+                windows_core::imp::DelegateBox::<TypedEventHandler<MediaPlayer, windows_core::IInspectable>, F>::new(
+                    &TypedEventHandlerBox::<MediaPlayer, windows_core::IInspectable, F>::VTABLE,
+                    handler,
+                );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).MediaEnded)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveMediaEnded,
+            ))
+        }
+    }
+    pub fn MediaFailed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<MediaPlayer>, windows_core::Ref<MediaPlayerFailedEventArgs>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<MediaPlayer, MediaPlayerFailedEventArgs> = {
+            let com =
+                windows_core::imp::DelegateBox::<TypedEventHandler<MediaPlayer, MediaPlayerFailedEventArgs>, F>::new(
+                    &TypedEventHandlerBox::<MediaPlayer, MediaPlayerFailedEventArgs, F>::VTABLE,
+                    handler,
+                );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).MediaFailed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveMediaFailed,
+            ))
+        }
+    }
+    pub fn Play(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Play)(windows_core::Interface::as_raw(self)).ok() }
+    }
+    pub fn Pause(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Pause)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayer_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub AutoPlay: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetAutoPlay: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    NaturalDuration: usize,
+    Position: usize,
+    SetPosition: usize,
+    BufferingProgress: usize,
+    CurrentState: usize,
+    CanSeek: usize,
+    CanPause: usize,
+    pub IsLoopingEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsLoopingEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsProtected: usize,
+    IsMuted: usize,
+    SetIsMuted: usize,
+    PlaybackRate: usize,
+    SetPlaybackRate: usize,
+    pub Volume: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetVolume: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    PlaybackMediaMarkers: usize,
+    MediaOpened: usize,
+    RemoveMediaOpened: usize,
+    pub MediaEnded:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveMediaEnded: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    pub MediaFailed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveMediaFailed: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    CurrentStateChanged: usize,
+    RemoveCurrentStateChanged: usize,
+    PlaybackMediaMarkerReached: usize,
+    RemovePlaybackMediaMarkerReached: usize,
+    MediaPlayerRateChanged: usize,
+    RemoveMediaPlayerRateChanged: usize,
+    VolumeChanged: usize,
+    RemoveVolumeChanged: usize,
+    SeekCompleted: usize,
+    RemoveSeekCompleted: usize,
+    BufferingStarted: usize,
+    RemoveBufferingStarted: usize,
+    BufferingEnded: usize,
+    RemoveBufferingEnded: usize,
+    pub Play: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Pause: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IMediaPlayer2, IMediaPlayer2_Vtbl, 0x3c841218_2123_4fc5_9082_2f883f77bdf5);
+impl IMediaPlayer2 {
+    pub fn SystemMediaTransportControls(&self) -> windows_core::Result<SystemMediaTransportControls> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SystemMediaTransportControls)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn AudioCategory(&self) -> windows_core::Result<MediaPlayerAudioCategory> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).AudioCategory)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetAudioCategory(&self, value: MediaPlayerAudioCategory) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetAudioCategory)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayer2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub SystemMediaTransportControls:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub AudioCategory:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaPlayerAudioCategory) -> windows_core::HRESULT,
+    pub SetAudioCategory:
+        unsafe extern "system" fn(*mut core::ffi::c_void, MediaPlayerAudioCategory) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IMediaPlayer3, IMediaPlayer3_Vtbl, 0xee0660da_031b_4feb_bd9b_92e0a0a8d299);
+impl IMediaPlayer3 {
+    pub fn CommandManager(&self) -> windows_core::Result<MediaPlaybackCommandManager> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).CommandManager)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn PlaybackSession(&self) -> windows_core::Result<MediaPlaybackSession> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PlaybackSession)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayer3_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    IsMutedChanged: usize,
+    RemoveIsMutedChanged: usize,
+    SourceChanged: usize,
+    RemoveSourceChanged: usize,
+    AudioBalance: usize,
+    SetAudioBalance: usize,
+    RealTimePlayback: usize,
+    SetRealTimePlayback: usize,
+    StereoscopicVideoRenderMode: usize,
+    SetStereoscopicVideoRenderMode: usize,
+    BreakManager: usize,
+    pub CommandManager:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    AudioDevice: usize,
+    SetAudioDevice: usize,
+    TimelineController: usize,
+    SetTimelineController: usize,
+    TimelineControllerPositionOffset: usize,
+    SetTimelineControllerPositionOffset: usize,
+    pub PlaybackSession:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlayerElement,
+    IMediaPlayerElement_Vtbl,
+    0xc314a38c_780c_558a_98cd_0a8deb467fcf
+);
+impl IMediaPlayerElement {
+    pub fn TransportControls(&self) -> windows_core::Result<MediaTransportControls> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).TransportControls)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetTransportControls<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<MediaTransportControls>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetTransportControls)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn AreTransportControlsEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).AreTransportControlsEnabled)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetAreTransportControlsEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetAreTransportControlsEnabled)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+    pub fn Stretch(&self) -> windows_core::Result<Stretch> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Stretch)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetStretch(&self, value: Stretch) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetStretch)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn IsFullWindow(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsFullWindow)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsFullWindow(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsFullWindow)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn SetMediaPlayer<P0>(&self, mediaplayer: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<MediaPlayer>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetMediaPlayer)(
+                windows_core::Interface::as_raw(self),
+                mediaplayer.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayerElement_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Source: usize,
+    SetSource: usize,
+    pub TransportControls:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetTransportControls:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub AreTransportControlsEnabled:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetAreTransportControlsEnabled:
+        unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    PosterSource: usize,
+    SetPosterSource: usize,
+    pub Stretch: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Stretch) -> windows_core::HRESULT,
+    pub SetStretch: unsafe extern "system" fn(*mut core::ffi::c_void, Stretch) -> windows_core::HRESULT,
+    AutoPlay: usize,
+    SetAutoPlay: usize,
+    pub IsFullWindow: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsFullWindow: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    MediaPlayer: usize,
+    pub SetMediaPlayer:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlayerElementFactory,
+    IMediaPlayerElementFactory_Vtbl,
+    0x51aca342_65a0_5db6_8082_bd54a8d14999
+);
+#[repr(C)]
+pub struct IMediaPlayerElementFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlayerElementStatics,
+    IMediaPlayerElementStatics_Vtbl,
+    0x6f77bba8_fb23_5e27_97c1_16d437d0702f
+);
+#[repr(C)]
+pub struct IMediaPlayerElementStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    SourceProperty: usize,
+    AreTransportControlsEnabledProperty: usize,
+    PosterSourceProperty: usize,
+    StretchProperty: usize,
+    AutoPlayProperty: usize,
+    pub IsFullWindowProperty:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlayerFailedEventArgs,
+    IMediaPlayerFailedEventArgs_Vtbl,
+    0x2744e9b9_a7e3_4f16_bac4_7914ebc08301
+);
+impl IMediaPlayerFailedEventArgs {
+    pub fn Error(&self) -> windows_core::Result<MediaPlayerError> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Error)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn ErrorMessage(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ErrorMessage)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                })
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayerFailedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Error: unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaPlayerError) -> windows_core::HRESULT,
+    ExtendedErrorCode: usize,
+    pub ErrorMessage:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaPlayerSource2,
+    IMediaPlayerSource2_Vtbl,
+    0x82449b9f_7322_4c0b_b03b_3e69a48260c5
+);
+impl IMediaPlayerSource2 {
+    pub fn Source(&self) -> windows_core::Result<IMediaPlaybackSource> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Source)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetSource<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<IMediaPlaybackSource>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSource)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaPlayerSource2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Source: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetSource: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IMediaSource2, IMediaSource2_Vtbl, 0x2eb61048_655f_4c37_b813_b4e45dfa0abe);
+#[repr(C)]
+pub struct IMediaSource2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaSourceStatics,
+    IMediaSourceStatics_Vtbl,
+    0xf77d6fa4_4652_410e_b1d8_e9a5e245a45c
+);
+#[repr(C)]
+pub struct IMediaSourceStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    CreateFromAdaptiveMediaSource: usize,
+    CreateFromMediaStreamSource: usize,
+    CreateFromMseStreamSource: usize,
+    CreateFromIMediaSource: usize,
+    CreateFromStorageFile: usize,
+    CreateFromStream: usize,
+    CreateFromStreamReference: usize,
+    pub CreateFromUri: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaSourceStatics3,
+    IMediaSourceStatics3_Vtbl,
+    0x453a30d6_2bea_4122_9f73_eace04526e35
+);
+#[repr(C)]
+pub struct IMediaSourceStatics3_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateFromMediaFrameSource: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMediaTransportControls,
+    IMediaTransportControls_Vtbl,
+    0xc99c110b_9dee_5a6b_bb9e_61bfcaaafa3e
+);
+impl IMediaTransportControls {
+    pub fn IsZoomButtonVisible(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsZoomButtonVisible)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsZoomButtonVisible(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsZoomButtonVisible)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+    pub fn IsZoomEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsZoomEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsZoomEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsZoomEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn IsCompact(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsCompact)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsCompact(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsCompact)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMediaTransportControls_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsZoomButtonVisible: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsZoomButtonVisible: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub IsZoomEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsZoomEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsFastForwardButtonVisible: usize,
+    SetIsFastForwardButtonVisible: usize,
+    IsFastForwardEnabled: usize,
+    SetIsFastForwardEnabled: usize,
+    IsFastRewindButtonVisible: usize,
+    SetIsFastRewindButtonVisible: usize,
+    IsFastRewindEnabled: usize,
+    SetIsFastRewindEnabled: usize,
+    IsStopButtonVisible: usize,
+    SetIsStopButtonVisible: usize,
+    IsStopEnabled: usize,
+    SetIsStopEnabled: usize,
+    IsVolumeButtonVisible: usize,
+    SetIsVolumeButtonVisible: usize,
+    IsVolumeEnabled: usize,
+    SetIsVolumeEnabled: usize,
+    IsPlaybackRateButtonVisible: usize,
+    SetIsPlaybackRateButtonVisible: usize,
+    IsPlaybackRateEnabled: usize,
+    SetIsPlaybackRateEnabled: usize,
+    IsSeekBarVisible: usize,
+    SetIsSeekBarVisible: usize,
+    IsSeekEnabled: usize,
+    SetIsSeekEnabled: usize,
+    pub IsCompact: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsCompact: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IMenuFlyout, IMenuFlyout_Vtbl, 0xf4c77c6c_1fa5_5d85_8559_5d02b7d4e5e7);
 impl IMenuFlyout {
     pub fn Items(&self) -> windows_core::Result<IVector<MenuFlyoutItemBase>> {
@@ -7847,6 +12917,272 @@ pub struct IMenuFlyoutItemFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(
+    IMessageWebSocket,
+    IMessageWebSocket_Vtbl,
+    0x33727d08_34d5_4746_ad7b_8dde5bc2ef88
+);
+impl IMessageWebSocket {
+    pub fn Control(&self) -> windows_core::Result<MessageWebSocketControl> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Control)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn MessageReceived<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<MessageWebSocket>, windows_core::Ref<MessageWebSocketMessageReceivedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<MessageWebSocket, MessageWebSocketMessageReceivedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<MessageWebSocket, MessageWebSocketMessageReceivedEventArgs>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<MessageWebSocket, MessageWebSocketMessageReceivedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).MessageReceived)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveMessageReceived,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMessageWebSocket_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Control:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    Information: usize,
+    pub MessageReceived:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveMessageReceived: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMessageWebSocket3,
+    IMessageWebSocket3_Vtbl,
+    0x59d9defb_71af_4349_8487_911fcf681597
+);
+impl IMessageWebSocket3 {
+    pub fn SendFinalFrameAsync<P0>(
+        &self,
+        data: P0,
+    ) -> windows_core::Result<windows_future::IAsyncOperationWithProgress<u32, u32>>
+    where
+        P0: windows_core::Param<IBuffer>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SendFinalFrameAsync)(
+                windows_core::Interface::as_raw(self),
+                data.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMessageWebSocket3_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    SendNonfinalFrameAsync: usize,
+    pub SendFinalFrameAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMessageWebSocketControl,
+    IMessageWebSocketControl_Vtbl,
+    0x8118388a_c629_4f0a_80fb_81fc05538862
+);
+impl IMessageWebSocketControl {
+    pub fn MaxMessageSize(&self) -> windows_core::Result<u32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MaxMessageSize)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetMaxMessageSize(&self, value: u32) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetMaxMessageSize)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn MessageType(&self) -> windows_core::Result<SocketMessageType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MessageType)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetMessageType(&self, value: SocketMessageType) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetMessageType)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMessageWebSocketControl_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub MaxMessageSize: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u32) -> windows_core::HRESULT,
+    pub SetMaxMessageSize: unsafe extern "system" fn(*mut core::ffi::c_void, u32) -> windows_core::HRESULT,
+    pub MessageType: unsafe extern "system" fn(*mut core::ffi::c_void, *mut SocketMessageType) -> windows_core::HRESULT,
+    pub SetMessageType: unsafe extern "system" fn(*mut core::ffi::c_void, SocketMessageType) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMessageWebSocketControl2,
+    IMessageWebSocketControl2_Vtbl,
+    0xe30fd791_080c_400a_a712_27dfa9e744d8
+);
+impl IMessageWebSocketControl2 {
+    pub fn DesiredUnsolicitedPongInterval(&self) -> windows_core::Result<windows_time::TimeSpan> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DesiredUnsolicitedPongInterval)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetDesiredUnsolicitedPongInterval(&self, value: windows_time::TimeSpan) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetDesiredUnsolicitedPongInterval)(
+                windows_core::Interface::as_raw(self),
+                value,
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMessageWebSocketControl2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub DesiredUnsolicitedPongInterval:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::TimeSpan) -> windows_core::HRESULT,
+    pub SetDesiredUnsolicitedPongInterval:
+        unsafe extern "system" fn(*mut core::ffi::c_void, windows_time::TimeSpan) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMessageWebSocketMessageReceivedEventArgs,
+    IMessageWebSocketMessageReceivedEventArgs_Vtbl,
+    0x478c22ac_4c4b_42ed_9ed7_1ef9f94fa3d5
+);
+impl IMessageWebSocketMessageReceivedEventArgs {
+    pub fn MessageType(&self) -> windows_core::Result<SocketMessageType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MessageType)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn GetDataReader(&self) -> windows_core::Result<DataReader> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetDataReader)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IMessageWebSocketMessageReceivedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub MessageType: unsafe extern "system" fn(*mut core::ffi::c_void, *mut SocketMessageType) -> windows_core::HRESULT,
+    pub GetDataReader:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(IModalWindow, IModalWindow_Vtbl, 0xb4db1657_70d7_485e_8e3e_6fcb5a5c1802);
+windows_core::imp::interface_hierarchy!(IModalWindow, windows_core::IUnknown);
+impl IModalWindow {
+    pub unsafe fn Show(&self, hwndowner: Option<HWND>) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).Show)(
+                windows_core::Interface::as_raw(self),
+                hwndowner.unwrap_or(core::mem::zeroed()) as _,
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IModalWindow_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    pub Show: unsafe extern "system" fn(*mut core::ffi::c_void, HWND) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IMusicDisplayProperties,
+    IMusicDisplayProperties_Vtbl,
+    0x6bbf0c59_d0a0_4d26_92a0_f978e1d18e7b
+);
+impl IMusicDisplayProperties {
+    pub fn Title(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Title)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn SetTitle(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetTitle)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+    pub fn Artist(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Artist)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn SetArtist(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetArtist)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IMusicDisplayProperties_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Title: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetTitle: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    AlbumArtist: usize,
+    SetAlbumArtist: usize,
+    pub Artist: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetArtist: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+pub const INFINITE: u32 = 4294967295;
 pub type INT = i32;
 pub type INT32 = i32;
 windows_core::imp::define_winrt_interface!(IOutputStream, IOutputStream_Vtbl, 0x905a0fe6_bc53_11df_8c49_001e4fc686da);
@@ -8433,6 +13769,91 @@ pub struct IPointerRoutedEventArgs_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IPopup, IPopup_Vtbl, 0x4e3ab19d_2f95_579c_9535_906c58629437);
+impl IPopup {
+    pub fn Child(&self) -> windows_core::Result<UIElement> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Child)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetChild<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<UIElement>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetChild)(windows_core::Interface::as_raw(self), value.param().abi())
+                .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IPopup_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Child: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetChild: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IPositionChangedEventArgs,
+    IPositionChangedEventArgs_Vtbl,
+    0x37859ce5_9d1e_46c5_bf3b_6ad8cac1a093
+);
+impl IPositionChangedEventArgs {
+    pub fn Position(&self) -> windows_core::Result<Geoposition> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Position)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IPositionChangedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Position:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IProgressBar, IProgressBar_Vtbl, 0x87555c8c_0aaf_52c1_8390_0db17f40438e);
+impl IProgressBar {
+    pub fn IsIndeterminate(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsIndeterminate)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsIndeterminate(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsIndeterminate)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IProgressBar_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsIndeterminate: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsIndeterminate: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IProgressBarFactory,
+    IProgressBarFactory_Vtbl,
+    0x189826ad_f6f2_533e_9ddb_b6600e88675b
+);
+#[repr(C)]
+pub struct IProgressBarFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IProgressRing, IProgressRing_Vtbl, 0x2670d03f_e28c_5652_bee2_b5212ebdf7ff);
 impl IProgressRing {
     pub fn IsActive(&self) -> windows_core::Result<bool> {
@@ -8473,6 +13894,29 @@ windows_core::imp::define_winrt_interface!(IProjection, IProjection_Vtbl, 0xc953
 #[repr(C)]
 pub struct IProjection_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_interface!(
+    IPropertyDescriptionList,
+    IPropertyDescriptionList_Vtbl,
+    0x1f9fc1d0_c39b_4b26_817f_011967d3440e
+);
+windows_core::imp::interface_hierarchy!(IPropertyDescriptionList, windows_core::IUnknown);
+#[repr(C)]
+pub struct IPropertyDescriptionList_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    GetCount: usize,
+    GetAt: usize,
+}
+windows_core::imp::define_interface!(IPropertyStore, IPropertyStore_Vtbl, 0x886d8eeb_8cf2_4446_8d02_cdba1dbdcf99);
+windows_core::imp::interface_hierarchy!(IPropertyStore, windows_core::IUnknown);
+#[repr(C)]
+pub struct IPropertyStore_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    GetCount: usize,
+    GetAt: usize,
+    GetValue: usize,
+    SetValue: usize,
+    Commit: usize,
 }
 windows_core::imp::define_winrt_interface!(
     IRadialGradientBrush,
@@ -8523,6 +13967,103 @@ pub struct IRadialGradientBrushFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IRadioButtons, IRadioButtons_Vtbl, 0x966daf80_ee85_5d90_b6b3_80bec9134673);
+impl IRadioButtons {
+    pub fn ItemsSource(&self) -> windows_core::Result<windows_core::IInspectable> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ItemsSource)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn SetItemsSource<P0>(&self, value: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<windows_core::IInspectable>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetItemsSource)(
+                windows_core::Interface::as_raw(self),
+                value.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn SelectedIndex(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectedIndex)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSelectedIndex(&self, value: i32) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSelectedIndex)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn SelectionChanged<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<SelectionChangedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: SelectionChangedEventHandler = {
+            let com = windows_core::imp::DelegateBox::<SelectionChangedEventHandler, F>::new(
+                &SelectionChangedEventHandlerBox::<F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).SelectionChanged)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveSelectionChanged,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IRadioButtons_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub ItemsSource:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetItemsSource:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    Items: usize,
+    ItemTemplate: usize,
+    SetItemTemplate: usize,
+    ContainerFromIndex: usize,
+    pub SelectedIndex: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub SetSelectedIndex: unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
+    SelectedItem: usize,
+    SetSelectedItem: usize,
+    pub SelectionChanged:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveSelectionChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IRadioButtonsFactory,
+    IRadioButtonsFactory_Vtbl,
+    0x2cf95efb_a7a2_5d85_8ead_ea222baa3c55
+);
+#[repr(C)]
+pub struct IRadioButtonsFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(
     IRandomAccessStream,
     IRandomAccessStream_Vtbl,
@@ -8530,6 +14071,16 @@ windows_core::imp::define_winrt_interface!(
 );
 windows_core::imp::interface_hierarchy!(IRandomAccessStream, windows_core::IUnknown, windows_core::IInspectable);
 impl IRandomAccessStream {
+    pub fn Size(&self) -> windows_core::Result<u64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Size)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSize(&self, value: u64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetSize)(windows_core::Interface::as_raw(self), value).ok() }
+    }
     pub fn GetOutputStreamAt(&self, position: u64) -> windows_core::Result<IOutputStream> {
         unsafe {
             let mut result__ = core::mem::zeroed();
@@ -8548,13 +14099,125 @@ impl IRandomAccessStream {
 #[repr(C)]
 pub struct IRandomAccessStream_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    Size: usize,
-    SetSize: usize,
+    pub Size: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u64) -> windows_core::HRESULT,
+    pub SetSize: unsafe extern "system" fn(*mut core::ffi::c_void, u64) -> windows_core::HRESULT,
     GetInputStreamAt: usize,
     pub GetOutputStreamAt:
         unsafe extern "system" fn(*mut core::ffi::c_void, u64, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     Position: usize,
     pub Seek: unsafe extern "system" fn(*mut core::ffi::c_void, u64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IRangeBase, IRangeBase_Vtbl, 0x540d6d61_8fac_5d5c_b5b0_e172a7dde103);
+impl IRangeBase {
+    pub fn Minimum(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Minimum)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetMinimum(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetMinimum)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn Maximum(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Maximum)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetMaximum(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetMaximum)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn SmallChange(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SmallChange)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSmallChange(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSmallChange)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn LargeChange(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).LargeChange)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetLargeChange(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetLargeChange)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn Value(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Value)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetValue(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetValue)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn ValueChanged<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RangeBaseValueChangedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: RangeBaseValueChangedEventHandler = {
+            let com = windows_core::imp::DelegateBox::<RangeBaseValueChangedEventHandler, F>::new(
+                &RangeBaseValueChangedEventHandlerBox::<F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).ValueChanged)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveValueChanged,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IRangeBase_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Minimum: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetMinimum: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub Maximum: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetMaximum: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub SmallChange: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetSmallChange: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub LargeChange: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetLargeChange: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub Value: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetValue: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+    pub ValueChanged:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveValueChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IRangeBaseValueChangedEventArgs,
+    IRangeBaseValueChangedEventArgs_Vtbl,
+    0xb0181692_9578_51c7_9d1c_adfcf8945aa9
+);
+#[repr(C)]
+pub struct IRangeBaseValueChangedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
 }
 windows_core::imp::define_winrt_interface!(IRectangleClip, IRectangleClip_Vtbl, 0xbc261502_2259_5c01_8616_556110a09657);
 impl IRectangleClip {
@@ -9198,6 +14861,76 @@ windows_core::imp::define_winrt_interface!(
 pub struct IScrollViewerViewChangedEventArgs_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
 }
+windows_core::imp::define_winrt_interface!(
+    ISelectionChangedEventArgs,
+    ISelectionChangedEventArgs_Vtbl,
+    0xb6c18076_4b76_5416_ad29_e2dc20c46246
+);
+#[repr(C)]
+pub struct ISelectionChangedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(ISelector, ISelector_Vtbl, 0x8f7e2159_e61d_576f_8476_f83fde3d689e);
+impl ISelector {
+    pub fn SelectedIndex(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectedIndex)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSelectedIndex(&self, value: i32) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSelectedIndex)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn SelectionChanged<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<SelectionChangedEventArgs>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: SelectionChangedEventHandler = {
+            let com = windows_core::imp::DelegateBox::<SelectionChangedEventHandler, F>::new(
+                &SelectionChangedEventHandlerBox::<F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).SelectionChanged)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveSelectionChanged,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct ISelector_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub SelectedIndex: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub SetSelectedIndex: unsafe extern "system" fn(*mut core::ffi::c_void, i32) -> windows_core::HRESULT,
+    SelectedItem: usize,
+    SetSelectedItem: usize,
+    SelectedValue: usize,
+    SetSelectedValue: usize,
+    SelectedValuePath: usize,
+    SetSelectedValuePath: usize,
+    IsSynchronizedWithCurrentItem: usize,
+    SetIsSynchronizedWithCurrentItem: usize,
+    pub SelectionChanged:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveSelectionChanged: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IShadow, IShadow_Vtbl, 0xcc12fd6a_50aa_5eb3_9a0e_b938b454c439);
 #[repr(C)]
 pub struct IShadow_Vtbl {
@@ -9349,6 +15082,108 @@ pub struct IShape_Vtbl {
     pub SetStrokeDashArray:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
+windows_core::imp::define_interface!(IShellItem, IShellItem_Vtbl, 0x43826d1e_e718_42ee_bc55_a1e261c37bfe);
+windows_core::imp::interface_hierarchy!(IShellItem, windows_core::IUnknown);
+impl IShellItem {
+    pub unsafe fn BindToHandler<P0, T>(&self, pbc: P0, bhid: *const windows_core::GUID) -> windows_core::Result<T>
+    where
+        P0: windows_core::Param<IBindCtx>,
+        T: windows_core::Interface,
+    {
+        let mut result__ = core::ptr::null_mut();
+        unsafe {
+            (windows_core::Interface::vtable(self).BindToHandler)(
+                windows_core::Interface::as_raw(self),
+                pbc.param().abi(),
+                bhid,
+                &T::IID,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn GetParent(&self) -> windows_core::Result<Self> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetParent)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub unsafe fn GetDisplayName(&self, sigdnname: SIGDN, ppszname: *mut windows_core::PWSTR) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetDisplayName)(
+                windows_core::Interface::as_raw(self),
+                sigdnname,
+                ppszname as _,
+            )
+        }
+    }
+    pub unsafe fn GetAttributes(&self, sfgaomask: SFGAOF, psfgaoattribs: *mut SFGAOF) -> windows_core::HRESULT {
+        unsafe {
+            (windows_core::Interface::vtable(self).GetAttributes)(
+                windows_core::Interface::as_raw(self),
+                sfgaomask,
+                psfgaoattribs as _,
+            )
+        }
+    }
+    pub unsafe fn Compare<P0>(&self, psi: P0, hint: SICHINTF, piorder: *mut i32) -> windows_core::HRESULT
+    where
+        P0: windows_core::Param<Self>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).Compare)(
+                windows_core::Interface::as_raw(self),
+                psi.param().abi(),
+                hint,
+                piorder as _,
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IShellItem_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    pub BindToHandler: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *const windows_core::GUID,
+        *const IID,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetParent:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub GetDisplayName:
+        unsafe extern "system" fn(*mut core::ffi::c_void, SIGDN, *mut windows_core::PWSTR) -> windows_core::HRESULT,
+    pub GetAttributes: unsafe extern "system" fn(*mut core::ffi::c_void, SFGAOF, *mut SFGAOF) -> windows_core::HRESULT,
+    pub Compare: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        SICHINTF,
+        *mut i32,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_interface!(IShellItemArray, IShellItemArray_Vtbl, 0xb63ea76d_1f85_456f_a19c_48159efa858b);
+windows_core::imp::interface_hierarchy!(IShellItemArray, windows_core::IUnknown);
+#[repr(C)]
+pub struct IShellItemArray_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    BindToHandler: usize,
+    GetPropertyStore: usize,
+    GetPropertyDescriptionList: usize,
+    GetAttributes: usize,
+    GetCount: usize,
+    GetItemAt: usize,
+    EnumItems: usize,
+}
+windows_core::imp::define_interface!(IShellItemFilter, IShellItemFilter_Vtbl, 0x2659b475_eeb8_48b7_8f07_b378810f48cf);
+windows_core::imp::interface_hierarchy!(IShellItemFilter, windows_core::IUnknown);
+#[repr(C)]
+pub struct IShellItemFilter_Vtbl {
+    pub base__: windows_core::IUnknown_Vtbl,
+    IncludeItem: usize,
+    GetEnumFlagsForItem: usize,
+}
 windows_core::imp::define_winrt_interface!(
     ISizeChangedEventArgs,
     ISizeChangedEventArgs_Vtbl,
@@ -9368,6 +15203,109 @@ pub struct ISizeChangedEventArgs_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
     PreviousSize: usize,
     pub NewSize: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Size) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(ISlider, ISlider_Vtbl, 0xf7418ecf_7c35_5216_8bf1_d82d47cce5df);
+impl ISlider {
+    pub fn StepFrequency(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).StepFrequency)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetStepFrequency(&self, value: f64) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetStepFrequency)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct ISlider_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    IntermediateValue: usize,
+    SetIntermediateValue: usize,
+    pub StepFrequency: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetStepFrequency: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(ISliderFactory, ISliderFactory_Vtbl, 0x06604d71_34ca_5f39_9656_29d81d3c110c);
+#[repr(C)]
+pub struct ISliderFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ISoftwareBitmap,
+    ISoftwareBitmap_Vtbl,
+    0x689e0708_7eef_483f_963f_da938818e073
+);
+impl ISoftwareBitmap {
+    pub fn PixelWidth(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PixelWidth)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn PixelHeight(&self) -> windows_core::Result<i32> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PixelHeight)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn CopyToBuffer<P0>(&self, buffer: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<IBuffer>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).CopyToBuffer)(
+                windows_core::Interface::as_raw(self),
+                buffer.param().abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct ISoftwareBitmap_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    BitmapPixelFormat: usize,
+    BitmapAlphaMode: usize,
+    pub PixelWidth: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    pub PixelHeight: unsafe extern "system" fn(*mut core::ffi::c_void, *mut i32) -> windows_core::HRESULT,
+    IsReadOnly: usize,
+    SetDpiX: usize,
+    DpiX: usize,
+    SetDpiY: usize,
+    DpiY: usize,
+    LockBuffer: usize,
+    CopyTo: usize,
+    CopyFromBuffer: usize,
+    pub CopyToBuffer:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ISoftwareBitmapStatics,
+    ISoftwareBitmapStatics_Vtbl,
+    0xdf0385db_672f_4a9d_806e_c2442f343e86
+);
+#[repr(C)]
+pub struct ISoftwareBitmapStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Copy: usize,
+    Convert: usize,
+    pub ConvertWithAlpha: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        BitmapPixelFormat,
+        BitmapAlphaMode,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     ISolidColorBrush,
@@ -9403,6 +15341,252 @@ pub struct ISolidColorBrushFactory_Vtbl {
     pub CreateInstanceWithColor:
         unsafe extern "system" fn(*mut core::ffi::c_void, Color, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IStackPanel, IStackPanel_Vtbl, 0x493ab00b_3a6a_5e4a_9452_407cd5197406);
+impl IStackPanel {
+    pub fn Orientation(&self) -> windows_core::Result<Orientation> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Orientation)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetOrientation(&self, value: Orientation) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetOrientation)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn Spacing(&self) -> windows_core::Result<f64> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Spacing)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetSpacing(&self, value: f64) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetSpacing)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+}
+#[repr(C)]
+pub struct IStackPanel_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    AreScrollSnapPointsRegular: usize,
+    SetAreScrollSnapPointsRegular: usize,
+    pub Orientation: unsafe extern "system" fn(*mut core::ffi::c_void, *mut Orientation) -> windows_core::HRESULT,
+    pub SetOrientation: unsafe extern "system" fn(*mut core::ffi::c_void, Orientation) -> windows_core::HRESULT,
+    BackgroundSizing: usize,
+    SetBackgroundSizing: usize,
+    BorderBrush: usize,
+    SetBorderBrush: usize,
+    BorderThickness: usize,
+    SetBorderThickness: usize,
+    CornerRadius: usize,
+    SetCornerRadius: usize,
+    Padding: usize,
+    SetPadding: usize,
+    pub Spacing: unsafe extern "system" fn(*mut core::ffi::c_void, *mut f64) -> windows_core::HRESULT,
+    pub SetSpacing: unsafe extern "system" fn(*mut core::ffi::c_void, f64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IStackPanelFactory,
+    IStackPanelFactory_Vtbl,
+    0x64c1d388_47a2_5a74_a75b_559d151ee5ac
+);
+#[repr(C)]
+pub struct IStackPanelFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IStorageFile, IStorageFile_Vtbl, 0xfa3f6186_4214_428c_a64c_14c9ac7315ea);
+windows_core::imp::interface_hierarchy!(IStorageFile, windows_core::IUnknown, windows_core::IInspectable);
+impl IStorageFile {
+    pub fn OpenAsync(
+        &self,
+        accessmode: FileAccessMode,
+    ) -> windows_core::Result<windows_future::IAsyncOperation<IRandomAccessStream>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).OpenAsync)(
+                windows_core::Interface::as_raw(self),
+                accessmode,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IStorageFile_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    FileType: usize,
+    ContentType: usize,
+    pub OpenAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        FileAccessMode,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IStorageFileStatics,
+    IStorageFileStatics_Vtbl,
+    0x5984c710_daf2_43c8_8bb4_a4d3eacfd03f
+);
+#[repr(C)]
+pub struct IStorageFileStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub GetFileFromPathAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IStorageItem, IStorageItem_Vtbl, 0x4207a996_ca2f_42f7_bde8_8b10457a7f30);
+windows_core::imp::interface_hierarchy!(IStorageItem, windows_core::IUnknown, windows_core::IInspectable);
+impl IStorageItem {
+    pub fn RenameAsyncOverloadDefaultOptions(
+        &self,
+        desiredname: &str,
+    ) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).RenameAsyncOverloadDefaultOptions)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(desiredname)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn RenameAsync(
+        &self,
+        desiredname: &str,
+        option: NameCollisionOption,
+    ) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).RenameAsync)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(desiredname)),
+                option,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn DeleteAsyncOverloadDefaultOptions(&self) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DeleteAsyncOverloadDefaultOptions)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn DeleteAsync(&self, option: StorageDeleteOption) -> windows_core::Result<windows_future::IAsyncAction> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DeleteAsync)(
+                windows_core::Interface::as_raw(self),
+                option,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn GetBasicPropertiesAsync(&self) -> windows_core::Result<windows_future::IAsyncOperation<BasicProperties>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).GetBasicPropertiesAsync)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn Name(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Name)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn Path(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Path)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn Attributes(&self) -> windows_core::Result<FileAttributes> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Attributes)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn DateCreated(&self) -> windows_core::Result<windows_time::DateTime> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DateCreated)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn IsOfType(&self, r#type: StorageItemTypes) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsOfType)(
+                windows_core::Interface::as_raw(self),
+                r#type,
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IStorageItem_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub RenameAsyncOverloadDefaultOptions: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub RenameAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        NameCollisionOption,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub DeleteAsyncOverloadDefaultOptions:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub DeleteAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        StorageDeleteOption,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    pub GetBasicPropertiesAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Name: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Path: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Attributes: unsafe extern "system" fn(*mut core::ffi::c_void, *mut FileAttributes) -> windows_core::HRESULT,
+    pub DateCreated:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::DateTime) -> windows_core::HRESULT,
+    pub IsOfType:
+        unsafe extern "system" fn(*mut core::ffi::c_void, StorageItemTypes, *mut bool) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IStringable, IStringable_Vtbl, 0x96369f54_8eb6_48f0_abce_c1b211e627c3);
 windows_core::imp::interface_hierarchy!(IStringable, windows_core::IUnknown, windows_core::IInspectable);
 impl IStringable {
@@ -9428,6 +15612,245 @@ windows_core::imp::define_winrt_interface!(IStyle, IStyle_Vtbl, 0x65e1d164_572f_
 #[repr(C)]
 pub struct IStyle_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(
+    ISystemMediaTransportControls,
+    ISystemMediaTransportControls_Vtbl,
+    0x99fa3ff4_1742_42a6_902e_087d41f965ec
+);
+impl ISystemMediaTransportControls {
+    pub fn PlaybackStatus(&self) -> windows_core::Result<MediaPlaybackStatus> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PlaybackStatus)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetPlaybackStatus(&self, value: MediaPlaybackStatus) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetPlaybackStatus)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn DisplayUpdater(&self) -> windows_core::Result<SystemMediaTransportControlsDisplayUpdater> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).DisplayUpdater)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn IsEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn IsPlayEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPlayEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsPlayEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsPlayEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn IsPauseEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPauseEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsPauseEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsPauseEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn IsPreviousEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsPreviousEnabled)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .map(|| result__)
+        }
+    }
+    pub fn SetIsPreviousEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsPreviousEnabled)(windows_core::Interface::as_raw(self), value)
+                .ok()
+        }
+    }
+    pub fn IsNextEnabled(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsNextEnabled)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsNextEnabled(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsNextEnabled)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+    pub fn ButtonPressed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(
+                windows_core::Ref<SystemMediaTransportControls>,
+                windows_core::Ref<SystemMediaTransportControlsButtonPressedEventArgs>,
+            ) + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<
+            SystemMediaTransportControls,
+            SystemMediaTransportControlsButtonPressedEventArgs,
+        > = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<
+                    SystemMediaTransportControls,
+                    SystemMediaTransportControlsButtonPressedEventArgs,
+                    F,
+                >::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).ButtonPressed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveButtonPressed,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct ISystemMediaTransportControls_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub PlaybackStatus:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaPlaybackStatus) -> windows_core::HRESULT,
+    pub SetPlaybackStatus:
+        unsafe extern "system" fn(*mut core::ffi::c_void, MediaPlaybackStatus) -> windows_core::HRESULT,
+    pub DisplayUpdater:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    SoundLevel: usize,
+    pub IsEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub IsPlayEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsPlayEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsStopEnabled: usize,
+    SetIsStopEnabled: usize,
+    pub IsPauseEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsPauseEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsRecordEnabled: usize,
+    SetIsRecordEnabled: usize,
+    IsFastForwardEnabled: usize,
+    SetIsFastForwardEnabled: usize,
+    IsRewindEnabled: usize,
+    SetIsRewindEnabled: usize,
+    pub IsPreviousEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsPreviousEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    pub IsNextEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsNextEnabled: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+    IsChannelUpEnabled: usize,
+    SetIsChannelUpEnabled: usize,
+    IsChannelDownEnabled: usize,
+    SetIsChannelDownEnabled: usize,
+    pub ButtonPressed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveButtonPressed: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ISystemMediaTransportControlsButtonPressedEventArgs,
+    ISystemMediaTransportControlsButtonPressedEventArgs_Vtbl,
+    0xb7f47116_a56f_4dc8_9e11_92031f4a87c2
+);
+impl ISystemMediaTransportControlsButtonPressedEventArgs {
+    pub fn Button(&self) -> windows_core::Result<SystemMediaTransportControlsButton> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Button)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct ISystemMediaTransportControlsButtonPressedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Button: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut SystemMediaTransportControlsButton,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ISystemMediaTransportControlsDisplayUpdater,
+    ISystemMediaTransportControlsDisplayUpdater_Vtbl,
+    0x8abbc53e_fa55_4ecf_ad8e_c984e5dd1550
+);
+impl ISystemMediaTransportControlsDisplayUpdater {
+    pub fn Type(&self) -> windows_core::Result<MediaPlaybackType> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Type)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetType(&self, value: MediaPlaybackType) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetType)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn MusicProperties(&self) -> windows_core::Result<MusicDisplayProperties> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).MusicProperties)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn ClearAll(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).ClearAll)(windows_core::Interface::as_raw(self)).ok() }
+    }
+    pub fn Update(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Update)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
+#[repr(C)]
+pub struct ISystemMediaTransportControlsDisplayUpdater_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Type: unsafe extern "system" fn(*mut core::ffi::c_void, *mut MediaPlaybackType) -> windows_core::HRESULT,
+    pub SetType: unsafe extern "system" fn(*mut core::ffi::c_void, MediaPlaybackType) -> windows_core::HRESULT,
+    AppMediaId: usize,
+    SetAppMediaId: usize,
+    Thumbnail: usize,
+    SetThumbnail: usize,
+    pub MusicProperties:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    VideoProperties: usize,
+    ImageProperties: usize,
+    CopyFromFileAsync: usize,
+    pub ClearAll: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Update: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     ITappedRoutedEventArgs,
@@ -10184,6 +16607,384 @@ pub struct IThemeShadowFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(ITimePicker, ITimePicker_Vtbl, 0xed4baa33_c240_5934_9229_82d37b26f846);
+impl ITimePicker {
+    pub fn Time(&self) -> windows_core::Result<windows_time::TimeSpan> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Time)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetTime(&self, value: windows_time::TimeSpan) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).SetTime)(windows_core::Interface::as_raw(self), value).ok() }
+    }
+    pub fn SelectedTime(&self) -> windows_core::Result<windows_time::TimeSpan> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SelectedTime)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<windows_time::TimeSpan>| r__.Value())
+        }
+    }
+    pub fn SetSelectedTime(&self, value: Option<windows_time::TimeSpan>) -> windows_core::Result<()> {
+        let value__ = value.map(<windows_reference::IReference<windows_time::TimeSpan> as From<_>>::from);
+        unsafe {
+            (windows_core::Interface::vtable(self).SetSelectedTime)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Param::param(value__.as_ref()).abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct ITimePicker_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Header: usize,
+    SetHeader: usize,
+    HeaderTemplate: usize,
+    SetHeaderTemplate: usize,
+    ClockIdentifier: usize,
+    SetClockIdentifier: usize,
+    MinuteIncrement: usize,
+    SetMinuteIncrement: usize,
+    pub Time: unsafe extern "system" fn(*mut core::ffi::c_void, *mut windows_time::TimeSpan) -> windows_core::HRESULT,
+    pub SetTime: unsafe extern "system" fn(*mut core::ffi::c_void, windows_time::TimeSpan) -> windows_core::HRESULT,
+    LightDismissOverlayMode: usize,
+    SetLightDismissOverlayMode: usize,
+    pub SelectedTime:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetSelectedTime:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    ITimePickerFactory,
+    ITimePickerFactory_Vtbl,
+    0x1584429e_aafe_5c65_89e9_8c066e5690e7
+);
+#[repr(C)]
+pub struct ITimePickerFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastActivatedEventArgs,
+    IToastActivatedEventArgs_Vtbl,
+    0xe3bf92f3_c197_436f_8265_0625824f8dac
+);
+impl IToastActivatedEventArgs {
+    pub fn Arguments(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Arguments)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IToastActivatedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Arguments:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotification,
+    IToastNotification_Vtbl,
+    0x997e2675_059e_4e60_8b06_1760917c8b80
+);
+impl IToastNotification {
+    pub fn Activated<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<ToastNotification>, windows_core::Ref<windows_core::IInspectable>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let handler: TypedEventHandler<ToastNotification, windows_core::IInspectable> = {
+            let com = windows_core::imp::DelegateBox::<
+                TypedEventHandler<ToastNotification, windows_core::IInspectable>,
+                F,
+            >::new(
+                &TypedEventHandlerBox::<ToastNotification, windows_core::IInspectable, F>::VTABLE, handler
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).Activated)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveActivated,
+            ))
+        }
+    }
+}
+#[repr(C)]
+pub struct IToastNotification_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    Content: usize,
+    SetExpirationTime: usize,
+    ExpirationTime: usize,
+    Dismissed: usize,
+    RemoveDismissed: usize,
+    pub Activated:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveActivated: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotification2,
+    IToastNotification2_Vtbl,
+    0x9dfb9fd1_143a_490e_90bf_b9fba7132de7
+);
+impl IToastNotification2 {
+    pub fn SetTag(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetTag)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+    pub fn Tag(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Tag)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+    pub fn SetGroup(&self, value: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetGroup)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(value)),
+            )
+            .ok()
+        }
+    }
+    pub fn Group(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Group)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IToastNotification2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub SetTag: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Tag: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetGroup: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub Group: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotificationFactory,
+    IToastNotificationFactory_Vtbl,
+    0x04124b20_82c6_4229_b109_fd9ed4662b53
+);
+#[repr(C)]
+pub struct IToastNotificationFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateToastNotification: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotificationHistory,
+    IToastNotificationHistory_Vtbl,
+    0x5caddc63_01d3_4c97_986f_0533483fee14
+);
+impl IToastNotificationHistory {
+    pub fn RemoveGroupedTagWithId(&self, tag: &str, group: &str, applicationid: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).RemoveGroupedTagWithId)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(tag)),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(group)),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(applicationid)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IToastNotificationHistory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    RemoveGroup: usize,
+    RemoveGroupWithId: usize,
+    pub RemoveGroupedTagWithId: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotificationManagerStatics,
+    IToastNotificationManagerStatics_Vtbl,
+    0x50ac103f_d235_4598_bbef_98fe4d1a3ad4
+);
+#[repr(C)]
+pub struct IToastNotificationManagerStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    CreateToastNotifier: usize,
+    pub CreateToastNotifierWithId: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToastNotificationManagerStatics2,
+    IToastNotificationManagerStatics2_Vtbl,
+    0x7ab93c52_0e48_4750_ba9d_1a4113981847
+);
+#[repr(C)]
+pub struct IToastNotificationManagerStatics2_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub History:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IToastNotifier, IToastNotifier_Vtbl, 0x75927b93_03f3_41ec_91d3_6e5bac1b38e7);
+impl IToastNotifier {
+    pub fn Show<P0>(&self, notification: P0) -> windows_core::Result<()>
+    where
+        P0: windows_core::Param<ToastNotification>,
+    {
+        unsafe {
+            (windows_core::Interface::vtable(self).Show)(
+                windows_core::Interface::as_raw(self),
+                notification.param().abi(),
+            )
+            .ok()
+        }
+    }
+    pub fn Setting(&self) -> windows_core::Result<NotificationSetting> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Setting)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+}
+#[repr(C)]
+pub struct IToastNotifier_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Show: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+    Hide: usize,
+    pub Setting: unsafe extern "system" fn(*mut core::ffi::c_void, *mut NotificationSetting) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IToggleButton, IToggleButton_Vtbl, 0x686fbaa4_c866_568b_8f75_481d8d545291);
+impl IToggleButton {
+    pub fn IsChecked(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsChecked)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+                .and_then(|r__: windows_reference::IReference<bool>| r__.Value())
+        }
+    }
+    pub fn SetIsChecked(&self, value: Option<bool>) -> windows_core::Result<()> {
+        let value__ = value.map(<windows_reference::IReference<bool> as From<_>>::from);
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsChecked)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Param::param(value__.as_ref()).abi(),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IToggleButton_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsChecked:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub SetIsChecked:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToggleButtonFactory,
+    IToggleButtonFactory_Vtbl,
+    0x519511bb_d35b_5e2d_966c_8369405a4408
+);
+#[repr(C)]
+pub struct IToggleButtonFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToggleMenuFlyoutItem,
+    IToggleMenuFlyoutItem_Vtbl,
+    0x1803f260_67e4_5bc1_a63a_123510167bb8
+);
+impl IToggleMenuFlyoutItem {
+    pub fn IsChecked(&self) -> windows_core::Result<bool> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).IsChecked)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn SetIsChecked(&self, value: bool) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).SetIsChecked)(windows_core::Interface::as_raw(self), value).ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IToggleMenuFlyoutItem_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub IsChecked: unsafe extern "system" fn(*mut core::ffi::c_void, *mut bool) -> windows_core::HRESULT,
+    pub SetIsChecked: unsafe extern "system" fn(*mut core::ffi::c_void, bool) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IToggleMenuFlyoutItemFactory,
+    IToggleMenuFlyoutItemFactory_Vtbl,
+    0x426dfd57_6cc9_570f_950d_37437235dc89
+);
+#[repr(C)]
+pub struct IToggleMenuFlyoutItemFactory_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CreateInstance: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IToggleSwitch, IToggleSwitch_Vtbl, 0x1b17eeb1_74bf_5a83_8161_a86f0fdcdf24);
 impl IToggleSwitch {
     pub fn IsOn(&self) -> windows_core::Result<bool> {
@@ -10469,6 +17270,16 @@ impl IUIElement {
         unsafe {
             (windows_core::Interface::vtable(self).SetManipulationMode)(windows_core::Interface::as_raw(self), value)
                 .ok()
+        }
+    }
+    pub fn PointerCaptures(&self) -> windows_core::Result<windows_collections::IVectorView<Pointer>> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).PointerCaptures)(
+                windows_core::Interface::as_raw(self),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
         }
     }
     pub fn ContextFlyout(&self) -> windows_core::Result<FlyoutBase> {
@@ -11051,6 +17862,32 @@ impl IUIElement {
             ))
         }
     }
+    pub fn ContextRequested<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<UIElement>, windows_core::Ref<ContextRequestedEventArgs>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<UIElement, ContextRequestedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<TypedEventHandler<UIElement, ContextRequestedEventArgs>, F>::new(
+                &TypedEventHandlerBox::<UIElement, ContextRequestedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).ContextRequested)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveContextRequested,
+            ))
+        }
+    }
     pub fn RightTapped<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
     where
         F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RightTappedRoutedEventArgs>)
@@ -11291,7 +18128,8 @@ pub struct IUIElement_Vtbl {
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut ManipulationModes) -> windows_core::HRESULT,
     pub SetManipulationMode:
         unsafe extern "system" fn(*mut core::ffi::c_void, ManipulationModes) -> windows_core::HRESULT,
-    PointerCaptures: usize,
+    pub PointerCaptures:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub ContextFlyout:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
     pub SetContextFlyout:
@@ -11444,8 +18282,9 @@ pub struct IUIElement_Vtbl {
     pub Holding:
         unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
     pub RemoveHolding: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
-    ContextRequested: usize,
-    RemoveContextRequested: usize,
+    pub ContextRequested:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveContextRequested: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
     ContextCanceled: usize,
     RemoveContextCanceled: usize,
     pub RightTapped:
@@ -11666,6 +18505,66 @@ pub struct IUriRuntimeClassFactory_Vtbl {
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
 }
+windows_core::imp::define_interface!(
+    IUserConsentVerifierInterop,
+    IUserConsentVerifierInterop_Vtbl,
+    0x39e050c3_4e74_441a_8dc0_b81104df949c,
+    inspectable
+);
+windows_core::imp::interface_hierarchy!(
+    IUserConsentVerifierInterop,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl IUserConsentVerifierInterop {
+    pub unsafe fn RequestVerificationForWindowAsync<T>(
+        &self,
+        appwindow: HWND,
+        message: &windows_core::HSTRING,
+    ) -> windows_core::Result<T>
+    where
+        T: windows_core::Interface,
+    {
+        let mut result__ = core::ptr::null_mut();
+        unsafe {
+            (windows_core::Interface::vtable(self).RequestVerificationForWindowAsync)(
+                windows_core::Interface::as_raw(self),
+                appwindow,
+                core::mem::transmute_copy(message),
+                &T::IID,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IUserConsentVerifierInterop_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub RequestVerificationForWindowAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        HWND,
+        *mut core::ffi::c_void,
+        *const IID,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IUserConsentVerifierStatics,
+    IUserConsentVerifierStatics_Vtbl,
+    0xaf4f3f91_564c_4ddc_b8b5_973447627c65
+);
+#[repr(C)]
+pub struct IUserConsentVerifierStatics_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub CheckAvailabilityAsync:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+    pub RequestVerificationAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IVector < T >, IVector_Vtbl < T, >, 0x913337e9_11a1_4345_a3a2_4e7f956e222d);
 impl<T: windows_core::RuntimeType + 'static> IVector<T> {
     pub fn GetAt(&self, index: u32) -> windows_core::Result<T> {
@@ -11759,6 +18658,28 @@ where
     pub Clear: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
     T: core::marker::PhantomData<T>,
 }
+windows_core::imp::define_winrt_interface!(
+    IVideoMediaFrame,
+    IVideoMediaFrame_Vtbl,
+    0x00dd4ccb_32bd_4fe1_a013_7cc13cf5dbcf
+);
+impl IVideoMediaFrame {
+    pub fn SoftwareBitmap(&self) -> windows_core::Result<SoftwareBitmap> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).SoftwareBitmap)(windows_core::Interface::as_raw(self), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+}
+#[repr(C)]
+pub struct IVideoMediaFrame_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    FrameReference: usize,
+    VideoFormat: usize,
+    pub SoftwareBitmap:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 windows_core::imp::define_winrt_interface!(IVisual, IVisual_Vtbl, 0xc0eeab6c_c897_5ac6_a1c9_63abd5055b9b);
 impl IVisual {
     pub fn Clip(&self) -> windows_core::Result<CompositionClip> {
@@ -11809,7 +18730,12 @@ windows_core::imp::define_winrt_interface!(
 #[repr(C)]
 pub struct IVisualTreeHelperStatics_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
-    FindElementsInHostCoordinatesPoint: usize,
+    pub FindElementsInHostCoordinatesPoint: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        Point,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
     FindElementsInHostCoordinatesRect: usize,
     FindAllElementsInHostCoordinatesPoint: usize,
     FindAllElementsInHostCoordinatesRect: usize,
@@ -11826,6 +18752,114 @@ pub struct IVisualTreeHelperStatics_Vtbl {
         *mut core::ffi::c_void,
         *mut *mut core::ffi::c_void,
     ) -> windows_core::HRESULT,
+    DisconnectChildrenRecursive: usize,
+    GetOpenPopups: usize,
+    pub GetOpenPopupsForXamlRoot: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(IWebSocket, IWebSocket_Vtbl, 0xf877396f_99b1_4e18_bc08_850c9adf156e);
+windows_core::imp::interface_hierarchy!(IWebSocket, windows_core::IUnknown, windows_core::IInspectable);
+impl IWebSocket {
+    pub fn ConnectAsync<P0>(&self, uri: P0) -> windows_core::Result<windows_future::IAsyncAction>
+    where
+        P0: windows_core::Param<Uri>,
+    {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).ConnectAsync)(
+                windows_core::Interface::as_raw(self),
+                uri.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        }
+    }
+    pub fn Closed<F>(&self, handler: F) -> windows_core::Result<windows_core::EventRevoker>
+    where
+        F: Fn(windows_core::Ref<Self>, windows_core::Ref<WebSocketClosedEventArgs>) + Send + Sync + 'static,
+    {
+        let handler: TypedEventHandler<Self, WebSocketClosedEventArgs> = {
+            let com = windows_core::imp::DelegateBox::<TypedEventHandler<Self, WebSocketClosedEventArgs>, F>::new(
+                &TypedEventHandlerBox::<Self, WebSocketClosedEventArgs, F>::VTABLE,
+                handler,
+            );
+            unsafe { core::mem::transmute(windows_core::imp::box_new(com)) }
+        };
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            let token__ = (windows_core::Interface::vtable(self).Closed)(
+                windows_core::Interface::as_raw(self),
+                windows_core::Interface::as_raw(&handler),
+                &mut result__,
+            )
+            .map(|| result__)?;
+            Ok(windows_core::EventRevoker::new(
+                self.clone(),
+                token__,
+                windows_core::Interface::vtable(self).RemoveClosed,
+            ))
+        }
+    }
+    pub fn CloseWithStatus(&self, code: u16, reason: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).CloseWithStatus)(
+                windows_core::Interface::as_raw(self),
+                code,
+                core::mem::transmute_copy(&windows_core::HSTRING::from(reason)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IWebSocket_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    OutputStream: usize,
+    pub ConnectAsync: unsafe extern "system" fn(
+        *mut core::ffi::c_void,
+        *mut core::ffi::c_void,
+        *mut *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+    SetRequestHeader: usize,
+    pub Closed:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void, *mut i64) -> windows_core::HRESULT,
+    pub RemoveClosed: unsafe extern "system" fn(*mut core::ffi::c_void, i64) -> windows_core::HRESULT,
+    pub CloseWithStatus:
+        unsafe extern "system" fn(*mut core::ffi::c_void, u16, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
+windows_core::imp::define_winrt_interface!(
+    IWebSocketClosedEventArgs,
+    IWebSocketClosedEventArgs_Vtbl,
+    0xceb78d07_d0a8_4703_a091_c8c2c0915bc3
+);
+impl IWebSocketClosedEventArgs {
+    pub fn Code(&self) -> windows_core::Result<u16> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Code)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Reason(&self) -> windows_core::Result<String> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).Reason)(windows_core::Interface::as_raw(self), &mut result__).map(
+                || {
+                    let hstring: windows_core::HSTRING = core::mem::transmute(result__);
+                    hstring.to_string_lossy()
+                },
+            )
+        }
+    }
+}
+#[repr(C)]
+pub struct IWebSocketClosedEventArgs_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub Code: unsafe extern "system" fn(*mut core::ffi::c_void, *mut u16) -> windows_core::HRESULT,
+    pub Reason: unsafe extern "system" fn(*mut core::ffi::c_void, *mut *mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(IWindow, IWindow_Vtbl, 0x61f0ec79_5d52_56b5_86fb_40fa4af288b0);
 impl IWindow {
@@ -12519,6 +19553,28 @@ pub struct IXamlType_Vtbl {
     ) -> windows_core::HRESULT,
     pub RunInitializer: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
+windows_core::imp::define_winrt_interface!(IXmlDocument, IXmlDocument_Vtbl, 0xf7f3a506_1e87_42d6_bcfb_b8c809fa5494);
+#[repr(C)]
+pub struct IXmlDocument_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+}
+windows_core::imp::define_winrt_interface!(IXmlDocumentIO, IXmlDocumentIO_Vtbl, 0x6cd0e74e_ee65_4489_9ebf_ca43e87ba637);
+impl IXmlDocumentIO {
+    pub fn LoadXml(&self, xml: &str) -> windows_core::Result<()> {
+        unsafe {
+            (windows_core::Interface::vtable(self).LoadXml)(
+                windows_core::Interface::as_raw(self),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(xml)),
+            )
+            .ok()
+        }
+    }
+}
+#[repr(C)]
+pub struct IXmlDocumentIO_Vtbl {
+    pub base__: windows_core::IInspectable_Vtbl,
+    pub LoadXml: unsafe extern "system" fn(*mut core::ffi::c_void, *mut core::ffi::c_void) -> windows_core::HRESULT,
+}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Image(windows_core::IUnknown);
@@ -12555,6 +19611,46 @@ impl windows_core::RuntimeName for Image {
 }
 unsafe impl Send for Image {}
 unsafe impl Sync for Image {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ImageEncodingProperties(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ImageEncodingProperties, windows_core::IUnknown, windows_core::IInspectable);
+impl ImageEncodingProperties {
+    pub fn CreateJpeg() -> windows_core::Result<Self> {
+        Self::IImageEncodingPropertiesStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateJpeg)(windows_core::Interface::as_raw(this), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IImageEncodingPropertiesStatics<R, F: FnOnce(&IImageEncodingPropertiesStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ImageEncodingProperties, IImageEncodingPropertiesStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ImageEncodingProperties {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IImageEncodingProperties>();
+}
+unsafe impl windows_core::Interface for ImageEncodingProperties {
+    type Vtable = <IImageEncodingProperties as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IImageEncodingProperties as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ImageEncodingProperties {
+    type Target = IImageEncodingProperties;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ImageEncodingProperties {
+    const NAME: &'static str = "Windows.Media.MediaProperties.ImageEncodingProperties";
+}
+unsafe impl Send for ImageEncodingProperties {}
+unsafe impl Sync for ImageEncodingProperties {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImageSource(windows_core::IUnknown);
@@ -12804,6 +19900,81 @@ impl windows_core::RuntimeType for InputScopeNameValue {
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Input.InputScopeNameValue");
 }
 #[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct InputStreamOptions(pub u32);
+impl InputStreamOptions {
+    pub const None: Self = Self(0);
+    pub const Partial: Self = Self(1);
+    pub const ReadAhead: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for InputStreamOptions {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for InputStreamOptions {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.Streams.InputStreamOptions;u4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.Streams.InputStreamOptions");
+}
+impl InputStreamOptions {
+    pub const fn contains(&self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+impl core::ops::BitOr for InputStreamOptions {
+    type Output = Self;
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+impl core::ops::BitAnd for InputStreamOptions {
+    type Output = Self;
+    fn bitand(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+}
+impl core::ops::BitOrAssign for InputStreamOptions {
+    fn bitor_assign(&mut self, other: Self) {
+        self.0.bitor_assign(other.0);
+    }
+}
+impl core::ops::BitAndAssign for InputStreamOptions {
+    fn bitand_assign(&mut self, other: Self) {
+        self.0.bitand_assign(other.0);
+    }
+}
+impl core::ops::Not for InputStreamOptions {
+    type Output = Self;
+    fn not(self) -> Self {
+        Self(self.0.not())
+    }
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ItemsControl(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ItemsControl, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(ItemsControl, Control, FrameworkElement, UIElement, DependencyObject);
+impl windows_core::RuntimeType for ItemsControl {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IItemsControl>();
+}
+unsafe impl windows_core::Interface for ItemsControl {
+    type Vtable = <IItemsControl as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IItemsControl as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ItemsControl {
+    type Target = IItemsControl;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ItemsControl {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.ItemsControl";
+}
+unsafe impl Send for ItemsControl {}
+unsafe impl Sync for ItemsControl {}
+#[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ItemsRepeater(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(ItemsRepeater, windows_core::IUnknown, windows_core::IInspectable);
@@ -12932,7 +20103,20 @@ impl windows_core::RuntimeType for KeyboardNavigationMode {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Input.KeyboardNavigationMode");
 }
+pub type LCTYPE = u32;
+pub const LOAD_WITH_ALTERED_SEARCH_PATH: i32 = 8;
+pub const LOCALE_IFIRSTDAYOFWEEK: i32 = 4108;
+pub const LOCALE_RETURN_NUMBER: i32 = 536870912;
+pub type LONG = i32;
+pub type LPARAM = isize;
+pub type LPCVOID = *const core::ffi::c_void;
+pub type LPDWORD = *mut u32;
+pub type LPPOINT = *mut POINT;
+pub type LPSECURITY_ATTRIBUTES = *mut SECURITY_ATTRIBUTES;
+pub type LPSHFILEOPSTRUCTW = *mut SHFILEOPSTRUCTW;
 pub type LPVOID = *mut core::ffi::c_void;
+pub type LRESULT = isize;
+pub type LSTATUS = i32;
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LaunchActivatedEventArgs(windows_core::IUnknown);
@@ -13288,6 +20472,800 @@ impl core::ops::Not for ManipulationModes {
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaCapture(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaCapture, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(MediaCapture, IClosable);
+impl MediaCapture {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaCapture, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaCapture {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaCapture>();
+}
+unsafe impl windows_core::Interface for MediaCapture {
+    type Vtable = <IMediaCapture as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaCapture as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaCapture {
+    type Target = IMediaCapture;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaCapture {
+    const NAME: &'static str = "Windows.Media.Capture.MediaCapture";
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaCaptureFailedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    MediaCaptureFailedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for MediaCaptureFailedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaCaptureFailedEventArgs>();
+}
+unsafe impl windows_core::Interface for MediaCaptureFailedEventArgs {
+    type Vtable = <IMediaCaptureFailedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaCaptureFailedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaCaptureFailedEventArgs {
+    type Target = IMediaCaptureFailedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaCaptureFailedEventArgs {
+    const NAME: &'static str = "Windows.Media.Capture.MediaCaptureFailedEventArgs";
+}
+windows_core::imp::define_interface!(
+    MediaCaptureFailedEventHandler,
+    MediaCaptureFailedEventHandler_Vtbl,
+    0x2014effb_5cd8_4f08_a314_0d360da59f14
+);
+impl windows_core::RuntimeType for MediaCaptureFailedEventHandler {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+pub struct MediaCaptureFailedEventHandler_Vtbl {
+    base__: windows_core::IUnknown_Vtbl,
+    Invoke: unsafe extern "system" fn(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        erroreventargs: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+struct MediaCaptureFailedEventHandlerBox<
+    F: Fn(windows_core::Ref<MediaCapture>, windows_core::Ref<MediaCaptureFailedEventArgs>) + Send + Sync + 'static,
+>(core::marker::PhantomData<(fn() -> F,)>);
+impl<F: Fn(windows_core::Ref<MediaCapture>, windows_core::Ref<MediaCaptureFailedEventArgs>) + Send + Sync + 'static>
+    MediaCaptureFailedEventHandlerBox<F>
+{
+    const VTABLE: MediaCaptureFailedEventHandler_Vtbl = MediaCaptureFailedEventHandler_Vtbl {
+        base__: windows_core::IUnknown_Vtbl {
+            QueryInterface: windows_core::imp::DelegateBox::<MediaCaptureFailedEventHandler, F>::QueryInterface,
+            AddRef: windows_core::imp::DelegateBox::<MediaCaptureFailedEventHandler, F>::AddRef,
+            Release: windows_core::imp::DelegateBox::<MediaCaptureFailedEventHandler, F>::Release,
+        },
+        Invoke: Self::Invoke,
+    };
+    unsafe extern "system" fn Invoke(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        erroreventargs: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            let this = &*(this as *mut *mut core::ffi::c_void
+                as *mut windows_core::imp::DelegateBox<MediaCaptureFailedEventHandler, F>);
+            (this.invoke)(core::mem::transmute_copy(&sender), core::mem::transmute_copy(&erroreventargs));
+            windows_core::HRESULT(0)
+        }
+    }
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaCaptureInitializationSettings(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    MediaCaptureInitializationSettings,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl MediaCaptureInitializationSettings {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<
+            MediaCaptureInitializationSettings,
+            windows_core::imp::IGenericFactory,
+        > = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaCaptureInitializationSettings {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaCaptureInitializationSettings>();
+}
+unsafe impl windows_core::Interface for MediaCaptureInitializationSettings {
+    type Vtable = <IMediaCaptureInitializationSettings as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaCaptureInitializationSettings as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaCaptureInitializationSettings {
+    type Target = IMediaCaptureInitializationSettings;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaCaptureInitializationSettings {
+    const NAME: &'static str = "Windows.Media.Capture.MediaCaptureInitializationSettings";
+}
+unsafe impl Send for MediaCaptureInitializationSettings {}
+unsafe impl Sync for MediaCaptureInitializationSettings {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaCaptureMemoryPreference(pub i32);
+impl MediaCaptureMemoryPreference {
+    pub const Auto: Self = Self(0);
+    pub const Cpu: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for MediaCaptureMemoryPreference {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaCaptureMemoryPreference {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Capture.MediaCaptureMemoryPreference;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.MediaCaptureMemoryPreference");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaCaptureSharingMode(pub i32);
+impl MediaCaptureSharingMode {
+    pub const ExclusiveControl: Self = Self(0);
+    pub const SharedReadOnly: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for MediaCaptureSharingMode {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaCaptureSharingMode {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Capture.MediaCaptureSharingMode;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.MediaCaptureSharingMode");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaEncodingProfile(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaEncodingProfile, windows_core::IUnknown, windows_core::IInspectable);
+impl MediaEncodingProfile {
+    pub fn CreateM4a(quality: AudioEncodingQuality) -> windows_core::Result<Self> {
+        Self::IMediaEncodingProfileStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateM4a)(
+                windows_core::Interface::as_raw(this),
+                quality,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IMediaEncodingProfileStatics<R, F: FnOnce(&IMediaEncodingProfileStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaEncodingProfile, IMediaEncodingProfileStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaEncodingProfile {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaEncodingProfile>();
+}
+unsafe impl windows_core::Interface for MediaEncodingProfile {
+    type Vtable = <IMediaEncodingProfile as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaEncodingProfile as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaEncodingProfile {
+    type Target = IMediaEncodingProfile;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaEncodingProfile {
+    const NAME: &'static str = "Windows.Media.MediaProperties.MediaEncodingProfile";
+}
+unsafe impl Send for MediaEncodingProfile {}
+unsafe impl Sync for MediaEncodingProfile {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameArrivedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameArrivedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameArrivedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameArrivedEventArgs>();
+}
+unsafe impl windows_core::Interface for MediaFrameArrivedEventArgs {
+    type Vtable = <IMediaFrameArrivedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameArrivedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameArrivedEventArgs {
+    type Target = IMediaFrameArrivedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameArrivedEventArgs {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameArrivedEventArgs";
+}
+unsafe impl Send for MediaFrameArrivedEventArgs {}
+unsafe impl Sync for MediaFrameArrivedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameReader(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameReader, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameReader {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameReader>();
+}
+unsafe impl windows_core::Interface for MediaFrameReader {
+    type Vtable = <IMediaFrameReader as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameReader as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameReader {
+    type Target = IMediaFrameReader;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameReader {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameReader";
+}
+unsafe impl Send for MediaFrameReader {}
+unsafe impl Sync for MediaFrameReader {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaFrameReaderStartStatus(pub i32);
+impl MediaFrameReaderStartStatus {
+    pub const Success: Self = Self(0);
+    pub const UnknownFailure: Self = Self(1);
+    pub const DeviceNotAvailable: Self = Self(2);
+    pub const OutputFormatNotSupported: Self = Self(3);
+    pub const ExclusiveControlNotAvailable: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for MediaFrameReaderStartStatus {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaFrameReaderStartStatus {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Windows.Media.Capture.Frames.MediaFrameReaderStartStatus;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.Frames.MediaFrameReaderStartStatus");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameReference(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameReference, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameReference {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameReference>();
+}
+unsafe impl windows_core::Interface for MediaFrameReference {
+    type Vtable = <IMediaFrameReference as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameReference as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameReference {
+    type Target = IMediaFrameReference;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameReference {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameReference";
+}
+unsafe impl Send for MediaFrameReference {}
+unsafe impl Sync for MediaFrameReference {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameSource, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameSource>();
+}
+unsafe impl windows_core::Interface for MediaFrameSource {
+    type Vtable = <IMediaFrameSource as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameSource as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameSource {
+    type Target = IMediaFrameSource;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameSource {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameSource";
+}
+unsafe impl Send for MediaFrameSource {}
+unsafe impl Sync for MediaFrameSource {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameSourceGroup(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameSourceGroup, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameSourceGroup {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameSourceGroup>();
+}
+unsafe impl windows_core::Interface for MediaFrameSourceGroup {
+    type Vtable = <IMediaFrameSourceGroup as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameSourceGroup as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameSourceGroup {
+    type Target = IMediaFrameSourceGroup;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameSourceGroup {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameSourceGroup";
+}
+unsafe impl Send for MediaFrameSourceGroup {}
+unsafe impl Sync for MediaFrameSourceGroup {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaFrameSourceInfo(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaFrameSourceInfo, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaFrameSourceInfo {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaFrameSourceInfo>();
+}
+unsafe impl windows_core::Interface for MediaFrameSourceInfo {
+    type Vtable = <IMediaFrameSourceInfo as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaFrameSourceInfo as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaFrameSourceInfo {
+    type Target = IMediaFrameSourceInfo;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaFrameSourceInfo {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.MediaFrameSourceInfo";
+}
+unsafe impl Send for MediaFrameSourceInfo {}
+unsafe impl Sync for MediaFrameSourceInfo {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaFrameSourceKind(pub i32);
+impl MediaFrameSourceKind {
+    pub const Custom: Self = Self(0);
+    pub const Color: Self = Self(1);
+    pub const Infrared: Self = Self(2);
+    pub const Depth: Self = Self(3);
+    pub const Audio: Self = Self(4);
+    pub const Image: Self = Self(5);
+    pub const Metadata: Self = Self(6);
+}
+impl windows_core::imp::TypeKind for MediaFrameSourceKind {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaFrameSourceKind {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Capture.Frames.MediaFrameSourceKind;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.Frames.MediaFrameSourceKind");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaPlaybackCommandManager(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    MediaPlaybackCommandManager,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for MediaPlaybackCommandManager {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaPlaybackCommandManager>();
+}
+unsafe impl windows_core::Interface for MediaPlaybackCommandManager {
+    type Vtable = <IMediaPlaybackCommandManager as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaPlaybackCommandManager as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaPlaybackCommandManager {
+    type Target = IMediaPlaybackCommandManager;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaPlaybackCommandManager {
+    const NAME: &'static str = "Windows.Media.Playback.MediaPlaybackCommandManager";
+}
+unsafe impl Send for MediaPlaybackCommandManager {}
+unsafe impl Sync for MediaPlaybackCommandManager {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaPlaybackSession(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaPlaybackSession, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaPlaybackSession {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaPlaybackSession>();
+}
+unsafe impl windows_core::Interface for MediaPlaybackSession {
+    type Vtable = <IMediaPlaybackSession as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaPlaybackSession as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaPlaybackSession {
+    type Target = IMediaPlaybackSession;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaPlaybackSession {
+    const NAME: &'static str = "Windows.Media.Playback.MediaPlaybackSession";
+}
+unsafe impl Send for MediaPlaybackSession {}
+unsafe impl Sync for MediaPlaybackSession {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaPlaybackState(pub i32);
+impl MediaPlaybackState {
+    pub const None: Self = Self(0);
+    pub const Opening: Self = Self(1);
+    pub const Buffering: Self = Self(2);
+    pub const Playing: Self = Self(3);
+    pub const Paused: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for MediaPlaybackState {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaPlaybackState {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Playback.MediaPlaybackState;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Playback.MediaPlaybackState");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaPlaybackStatus(pub i32);
+impl MediaPlaybackStatus {
+    pub const Closed: Self = Self(0);
+    pub const Changing: Self = Self(1);
+    pub const Stopped: Self = Self(2);
+    pub const Playing: Self = Self(3);
+    pub const Paused: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for MediaPlaybackStatus {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaPlaybackStatus {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.MediaPlaybackStatus;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.MediaPlaybackStatus");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaPlaybackType(pub i32);
+impl MediaPlaybackType {
+    pub const Unknown: Self = Self(0);
+    pub const Music: Self = Self(1);
+    pub const Video: Self = Self(2);
+    pub const Image: Self = Self(3);
+}
+impl windows_core::imp::TypeKind for MediaPlaybackType {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaPlaybackType {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.MediaPlaybackType;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.MediaPlaybackType");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaPlayer(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaPlayer, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(MediaPlayer, IClosable);
+impl MediaPlayer {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaPlayer, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaPlayer {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IMediaPlayer>();
+}
+unsafe impl windows_core::Interface for MediaPlayer {
+    type Vtable = <IMediaPlayer as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaPlayer as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaPlayer {
+    type Target = IMediaPlayer;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaPlayer {
+    const NAME: &'static str = "Windows.Media.Playback.MediaPlayer";
+}
+unsafe impl Send for MediaPlayer {}
+unsafe impl Sync for MediaPlayer {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaPlayerAudioCategory(pub i32);
+impl MediaPlayerAudioCategory {
+    pub const Other: Self = Self(0);
+    pub const Communications: Self = Self(3);
+    pub const Alerts: Self = Self(4);
+    pub const SoundEffects: Self = Self(5);
+    pub const GameEffects: Self = Self(6);
+    pub const GameMedia: Self = Self(7);
+    pub const GameChat: Self = Self(8);
+    pub const Speech: Self = Self(9);
+    pub const Movie: Self = Self(10);
+    pub const Media: Self = Self(11);
+}
+impl windows_core::imp::TypeKind for MediaPlayerAudioCategory {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaPlayerAudioCategory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Playback.MediaPlayerAudioCategory;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Playback.MediaPlayerAudioCategory");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaPlayerElement(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaPlayerElement, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(MediaPlayerElement, Control, FrameworkElement, UIElement, DependencyObject);
+impl MediaPlayerElement {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IMediaPlayerElementFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn IsFullWindowProperty() -> windows_core::Result<DependencyProperty> {
+        Self::IMediaPlayerElementStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).IsFullWindowProperty)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IMediaPlayerElementFactory<R, F: FnOnce(&IMediaPlayerElementFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaPlayerElement, IMediaPlayerElementFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IMediaPlayerElementStatics<R, F: FnOnce(&IMediaPlayerElementStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaPlayerElement, IMediaPlayerElementStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaPlayerElement {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaPlayerElement>();
+}
+unsafe impl windows_core::Interface for MediaPlayerElement {
+    type Vtable = <IMediaPlayerElement as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaPlayerElement as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaPlayerElement {
+    type Target = IMediaPlayerElement;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaPlayerElement {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.MediaPlayerElement";
+}
+unsafe impl Send for MediaPlayerElement {}
+unsafe impl Sync for MediaPlayerElement {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaPlayerError(pub i32);
+impl MediaPlayerError {
+    pub const Unknown: Self = Self(0);
+    pub const Aborted: Self = Self(1);
+    pub const NetworkError: Self = Self(2);
+    pub const DecodingError: Self = Self(3);
+    pub const SourceNotSupported: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for MediaPlayerError {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaPlayerError {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Playback.MediaPlayerError;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Playback.MediaPlayerError");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaPlayerFailedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaPlayerFailedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MediaPlayerFailedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaPlayerFailedEventArgs>();
+}
+unsafe impl windows_core::Interface for MediaPlayerFailedEventArgs {
+    type Vtable = <IMediaPlayerFailedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaPlayerFailedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaPlayerFailedEventArgs {
+    type Target = IMediaPlayerFailedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaPlayerFailedEventArgs {
+    const NAME: &'static str = "Windows.Media.Playback.MediaPlayerFailedEventArgs";
+}
+unsafe impl Send for MediaPlayerFailedEventArgs {}
+unsafe impl Sync for MediaPlayerFailedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaSource(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaSource, windows_core::IUnknown, windows_core::IInspectable);
+impl MediaSource {
+    pub fn CreateFromUri<P0>(uri: P0) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<Uri>,
+    {
+        Self::IMediaSourceStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateFromUri)(
+                windows_core::Interface::as_raw(this),
+                uri.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn CreateFromMediaFrameSource<P0>(framesource: P0) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<MediaFrameSource>,
+    {
+        Self::IMediaSourceStatics3(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateFromMediaFrameSource)(
+                windows_core::Interface::as_raw(this),
+                framesource.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IMediaSourceStatics<R, F: FnOnce(&IMediaSourceStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaSource, IMediaSourceStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IMediaSourceStatics3<R, F: FnOnce(&IMediaSourceStatics3) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MediaSource, IMediaSourceStatics3> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MediaSource {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaSource2>();
+}
+unsafe impl windows_core::Interface for MediaSource {
+    type Vtable = <IMediaSource2 as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaSource2 as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaSource {
+    type Target = IMediaSource2;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaSource {
+    const NAME: &'static str = "Windows.Media.Core.MediaSource";
+}
+unsafe impl Send for MediaSource {}
+unsafe impl Sync for MediaSource {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MediaStreamType(pub i32);
+impl MediaStreamType {
+    pub const VideoPreview: Self = Self(0);
+    pub const VideoRecord: Self = Self(1);
+    pub const Audio: Self = Self(2);
+    pub const Photo: Self = Self(3);
+    pub const Metadata: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for MediaStreamType {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for MediaStreamType {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Capture.MediaStreamType;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.MediaStreamType");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MediaTransportControls(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MediaTransportControls, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(MediaTransportControls, Control, FrameworkElement, UIElement, DependencyObject);
+impl windows_core::RuntimeType for MediaTransportControls {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMediaTransportControls>();
+}
+unsafe impl windows_core::Interface for MediaTransportControls {
+    type Vtable = <IMediaTransportControls as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMediaTransportControls as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MediaTransportControls {
+    type Target = IMediaTransportControls;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MediaTransportControls {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.MediaTransportControls";
+}
+unsafe impl Send for MediaTransportControls {}
+unsafe impl Sync for MediaTransportControls {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MenuFlyout(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(MenuFlyout, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(MenuFlyout, FlyoutBase, DependencyObject);
@@ -13411,6 +21389,171 @@ unsafe impl Send for MenuFlyoutItemBase {}
 unsafe impl Sync for MenuFlyoutItemBase {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MessageWebSocket(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MessageWebSocket, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(MessageWebSocket, IWebSocket);
+impl MessageWebSocket {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<MessageWebSocket, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for MessageWebSocket {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMessageWebSocket>();
+}
+unsafe impl windows_core::Interface for MessageWebSocket {
+    type Vtable = <IMessageWebSocket as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMessageWebSocket as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MessageWebSocket {
+    type Target = IMessageWebSocket;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MessageWebSocket {
+    const NAME: &'static str = "Windows.Networking.Sockets.MessageWebSocket";
+}
+unsafe impl Send for MessageWebSocket {}
+unsafe impl Sync for MessageWebSocket {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MessageWebSocketControl(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MessageWebSocketControl, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MessageWebSocketControl {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMessageWebSocketControl>();
+}
+unsafe impl windows_core::Interface for MessageWebSocketControl {
+    type Vtable = <IMessageWebSocketControl as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMessageWebSocketControl as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MessageWebSocketControl {
+    type Target = IMessageWebSocketControl;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MessageWebSocketControl {
+    const NAME: &'static str = "Windows.Networking.Sockets.MessageWebSocketControl";
+}
+unsafe impl Send for MessageWebSocketControl {}
+unsafe impl Sync for MessageWebSocketControl {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MessageWebSocketMessageReceivedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    MessageWebSocketMessageReceivedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for MessageWebSocketMessageReceivedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMessageWebSocketMessageReceivedEventArgs>();
+}
+unsafe impl windows_core::Interface for MessageWebSocketMessageReceivedEventArgs {
+    type Vtable = <IMessageWebSocketMessageReceivedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMessageWebSocketMessageReceivedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MessageWebSocketMessageReceivedEventArgs {
+    type Target = IMessageWebSocketMessageReceivedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MessageWebSocketMessageReceivedEventArgs {
+    const NAME: &'static str = "Windows.Networking.Sockets.MessageWebSocketMessageReceivedEventArgs";
+}
+unsafe impl Send for MessageWebSocketMessageReceivedEventArgs {}
+unsafe impl Sync for MessageWebSocketMessageReceivedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MusicDisplayProperties(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(MusicDisplayProperties, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for MusicDisplayProperties {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IMusicDisplayProperties>();
+}
+unsafe impl windows_core::Interface for MusicDisplayProperties {
+    type Vtable = <IMusicDisplayProperties as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IMusicDisplayProperties as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for MusicDisplayProperties {
+    type Target = IMusicDisplayProperties;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for MusicDisplayProperties {
+    const NAME: &'static str = "Windows.Media.MusicDisplayProperties";
+}
+unsafe impl Send for MusicDisplayProperties {}
+unsafe impl Sync for MusicDisplayProperties {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct NameCollisionOption(pub i32);
+impl NameCollisionOption {
+    pub const GenerateUniqueName: Self = Self(0);
+    pub const ReplaceExisting: Self = Self(1);
+    pub const FailIfExists: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for NameCollisionOption {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for NameCollisionOption {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.NameCollisionOption;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.NameCollisionOption");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct NotificationSetting(pub i32);
+impl NotificationSetting {
+    pub const Enabled: Self = Self(0);
+    pub const DisabledForApplication: Self = Self(1);
+    pub const DisabledForUser: Self = Self(2);
+    pub const DisabledByGroupPolicy: Self = Self(3);
+    pub const DisabledByManifest: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for NotificationSetting {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for NotificationSetting {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.UI.Notifications.NotificationSetting;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.UI.Notifications.NotificationSetting");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Orientation(pub i32);
+impl Orientation {
+    pub const Vertical: Self = Self(0);
+    pub const Horizontal: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for Orientation {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for Orientation {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Xaml.Controls.Orientation;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Controls.Orientation");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OverlappedPresenter(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(OverlappedPresenter, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(OverlappedPresenter, AppWindowPresenter);
@@ -13469,7 +21612,17 @@ pub struct PACKAGE_VERSION_0_0 {
     pub Minor: USHORT,
     pub Major: USHORT,
 }
+pub type PCZZWSTR = *const u16;
+pub type PDWORD_PTR = *mut ULONG_PTR;
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct POINT {
+    pub x: LONG,
+    pub y: LONG,
+}
 pub type PSID = *mut core::ffi::c_void;
+pub type PUCHAR = *mut u8;
+pub type PVOID = *mut core::ffi::c_void;
 pub type PackageDependencyLifetimeKind = i32;
 pub type PackageDependencyProcessorArchitectures = i32;
 #[repr(transparent)]
@@ -13989,6 +22142,115 @@ unsafe impl Send for PointerRoutedEventArgs {}
 unsafe impl Sync for PointerRoutedEventArgs {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Popup(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Popup, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(Popup, FrameworkElement, UIElement, DependencyObject);
+impl windows_core::RuntimeType for Popup {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IPopup>();
+}
+unsafe impl windows_core::Interface for Popup {
+    type Vtable = <IPopup as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IPopup as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Popup {
+    type Target = IPopup;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Popup {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.Popup";
+}
+unsafe impl Send for Popup {}
+unsafe impl Sync for Popup {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PositionAccuracy(pub i32);
+impl PositionAccuracy {
+    pub const Default: Self = Self(0);
+    pub const High: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for PositionAccuracy {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for PositionAccuracy {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Devices.Geolocation.PositionAccuracy;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Devices.Geolocation.PositionAccuracy");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PositionChangedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(PositionChangedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for PositionChangedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IPositionChangedEventArgs>();
+}
+unsafe impl windows_core::Interface for PositionChangedEventArgs {
+    type Vtable = <IPositionChangedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IPositionChangedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for PositionChangedEventArgs {
+    type Target = IPositionChangedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for PositionChangedEventArgs {
+    const NAME: &'static str = "Windows.Devices.Geolocation.PositionChangedEventArgs";
+}
+unsafe impl Send for PositionChangedEventArgs {}
+unsafe impl Sync for PositionChangedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProgressBar(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ProgressBar, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(ProgressBar, RangeBase, Control, FrameworkElement, UIElement, DependencyObject);
+impl ProgressBar {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IProgressBarFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IProgressBarFactory<R, F: FnOnce(&IProgressBarFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ProgressBar, IProgressBarFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ProgressBar {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IProgressBar>();
+}
+unsafe impl windows_core::Interface for ProgressBar {
+    type Vtable = <IProgressBar as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IProgressBar as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ProgressBar {
+    type Target = IProgressBar;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ProgressBar {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.ProgressBar";
+}
+unsafe impl Send for ProgressBar {}
+unsafe impl Sync for ProgressBar {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProgressRing(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(ProgressRing, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(ProgressRing, Control, FrameworkElement, UIElement, DependencyObject);
@@ -14057,6 +22319,16 @@ impl windows_core::RuntimeName for Projection {
 }
 unsafe impl Send for Projection {}
 unsafe impl Sync for Projection {}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct RECT {
+    pub left: LONG,
+    pub top: LONG,
+    pub right: LONG,
+    pub bottom: LONG,
+}
+pub const REG_SZ: u32 = 1;
+pub const RRF_RT_REG_SZ: i32 = 2;
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RadialGradientBrush(windows_core::IUnknown);
@@ -14103,6 +22375,156 @@ impl windows_core::RuntimeName for RadialGradientBrush {
 }
 unsafe impl Send for RadialGradientBrush {}
 unsafe impl Sync for RadialGradientBrush {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RadioButtons(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(RadioButtons, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(RadioButtons, Control, FrameworkElement, UIElement, DependencyObject);
+impl RadioButtons {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IRadioButtonsFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IRadioButtonsFactory<R, F: FnOnce(&IRadioButtonsFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<RadioButtons, IRadioButtonsFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for RadioButtons {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IRadioButtons>();
+}
+unsafe impl windows_core::Interface for RadioButtons {
+    type Vtable = <IRadioButtons as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IRadioButtons as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for RadioButtons {
+    type Target = IRadioButtons;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for RadioButtons {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.RadioButtons";
+}
+unsafe impl Send for RadioButtons {}
+unsafe impl Sync for RadioButtons {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RangeBase(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(RangeBase, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(RangeBase, Control, FrameworkElement, UIElement, DependencyObject);
+impl windows_core::RuntimeType for RangeBase {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IRangeBase>();
+}
+unsafe impl windows_core::Interface for RangeBase {
+    type Vtable = <IRangeBase as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IRangeBase as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for RangeBase {
+    type Target = IRangeBase;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for RangeBase {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.RangeBase";
+}
+unsafe impl Send for RangeBase {}
+unsafe impl Sync for RangeBase {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RangeBaseValueChangedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    RangeBaseValueChangedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+windows_core::imp::required_hierarchy!(RangeBaseValueChangedEventArgs, RoutedEventArgs);
+impl windows_core::RuntimeType for RangeBaseValueChangedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IRangeBaseValueChangedEventArgs>();
+}
+unsafe impl windows_core::Interface for RangeBaseValueChangedEventArgs {
+    type Vtable = <IRangeBaseValueChangedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IRangeBaseValueChangedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for RangeBaseValueChangedEventArgs {
+    type Target = IRangeBaseValueChangedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for RangeBaseValueChangedEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs";
+}
+unsafe impl Send for RangeBaseValueChangedEventArgs {}
+unsafe impl Sync for RangeBaseValueChangedEventArgs {}
+windows_core::imp::define_interface!(
+    RangeBaseValueChangedEventHandler,
+    RangeBaseValueChangedEventHandler_Vtbl,
+    0x23f0e209_9455_54cb_b8bc_0b49553c7dcc
+);
+impl windows_core::RuntimeType for RangeBaseValueChangedEventHandler {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+pub struct RangeBaseValueChangedEventHandler_Vtbl {
+    base__: windows_core::IUnknown_Vtbl,
+    Invoke: unsafe extern "system" fn(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+struct RangeBaseValueChangedEventHandlerBox<
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RangeBaseValueChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+>(core::marker::PhantomData<(fn() -> F,)>);
+impl<
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<RangeBaseValueChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> RangeBaseValueChangedEventHandlerBox<F>
+{
+    const VTABLE: RangeBaseValueChangedEventHandler_Vtbl = RangeBaseValueChangedEventHandler_Vtbl {
+        base__: windows_core::IUnknown_Vtbl {
+            QueryInterface: windows_core::imp::DelegateBox::<RangeBaseValueChangedEventHandler, F>::QueryInterface,
+            AddRef: windows_core::imp::DelegateBox::<RangeBaseValueChangedEventHandler, F>::AddRef,
+            Release: windows_core::imp::DelegateBox::<RangeBaseValueChangedEventHandler, F>::Release,
+        },
+        Invoke: Self::Invoke,
+    };
+    unsafe extern "system" fn Invoke(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            let this = &*(this as *mut *mut core::ffi::c_void
+                as *mut windows_core::imp::DelegateBox<RangeBaseValueChangedEventHandler, F>);
+            (this.invoke)(core::mem::transmute_copy(&sender), core::mem::transmute_copy(&e));
+            windows_core::HRESULT(0)
+        }
+    }
+}
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -14471,7 +22893,66 @@ impl windows_core::RuntimeName for Run {
 }
 unsafe impl Send for Run {}
 unsafe impl Sync for Run {}
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SECURITY_ATTRIBUTES {
+    pub nLength: DWORD,
+    pub lpSecurityDescriptor: LPVOID,
+    pub bInheritHandle: windows_core::BOOL,
+}
+impl Default for SECURITY_ATTRIBUTES {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub type SFGAOF = u32;
+#[repr(C, packed(1))]
+#[cfg(target_arch = "x86")]
+#[derive(Clone, Copy)]
+pub struct SHFILEOPSTRUCTW {
+    pub hwnd: HWND,
+    pub wFunc: UINT,
+    pub pFrom: PCZZWSTR,
+    pub pTo: PCZZWSTR,
+    pub fFlags: FILEOP_FLAGS,
+    pub fAnyOperationsAborted: windows_core::BOOL,
+    pub hNameMappings: LPVOID,
+    pub lpszProgressTitle: windows_core::PCWSTR,
+}
+#[cfg(target_arch = "x86")]
+impl Default for SHFILEOPSTRUCTW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+#[repr(C)]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec", target_arch = "x86_64"))]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SHFILEOPSTRUCTW {
+    pub hwnd: HWND,
+    pub wFunc: UINT,
+    pub pFrom: PCZZWSTR,
+    pub pTo: PCZZWSTR,
+    pub fFlags: FILEOP_FLAGS,
+    pub fAnyOperationsAborted: windows_core::BOOL,
+    pub hNameMappings: LPVOID,
+    pub lpszProgressTitle: windows_core::PCWSTR,
+}
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec", target_arch = "x86_64"))]
+impl Default for SHFILEOPSTRUCTW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
 pub type SHORT = i16;
+pub type SICHINTF = u32;
+pub type SIGDN = i32;
+pub const SIGDN_FILESYSPATH: SIGDN = -2147123200;
+pub const SMTO_ABORTIFHUNG: i32 = 2;
+pub const SWP_NOACTIVATE: i32 = 16;
+pub const SWP_SHOWWINDOW: i32 = 64;
+pub const SW_HIDE: i32 = 0;
+pub const SW_RESTORE: i32 = 9;
 pub const SW_SHOWNORMAL: i32 = 1;
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -14580,6 +23061,106 @@ impl windows_core::RuntimeName for ScrollViewerViewChangedEventArgs {
 }
 unsafe impl Send for ScrollViewerViewChangedEventArgs {}
 unsafe impl Sync for ScrollViewerViewChangedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SelectionChangedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(SelectionChangedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(SelectionChangedEventArgs, RoutedEventArgs);
+impl windows_core::RuntimeType for SelectionChangedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISelectionChangedEventArgs>();
+}
+unsafe impl windows_core::Interface for SelectionChangedEventArgs {
+    type Vtable = <ISelectionChangedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISelectionChangedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for SelectionChangedEventArgs {
+    type Target = ISelectionChangedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for SelectionChangedEventArgs {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.SelectionChangedEventArgs";
+}
+unsafe impl Send for SelectionChangedEventArgs {}
+unsafe impl Sync for SelectionChangedEventArgs {}
+windows_core::imp::define_interface!(
+    SelectionChangedEventHandler,
+    SelectionChangedEventHandler_Vtbl,
+    0xa232390d_0e34_595e_8931_fa928a9909f4
+);
+impl windows_core::RuntimeType for SelectionChangedEventHandler {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_interface::<Self>();
+}
+#[repr(C)]
+pub struct SelectionChangedEventHandler_Vtbl {
+    base__: windows_core::IUnknown_Vtbl,
+    Invoke: unsafe extern "system" fn(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT,
+}
+struct SelectionChangedEventHandlerBox<
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<SelectionChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+>(core::marker::PhantomData<(fn() -> F,)>);
+impl<
+    F: Fn(windows_core::Ref<windows_core::IInspectable>, windows_core::Ref<SelectionChangedEventArgs>)
+        + Send
+        + Sync
+        + 'static,
+> SelectionChangedEventHandlerBox<F>
+{
+    const VTABLE: SelectionChangedEventHandler_Vtbl = SelectionChangedEventHandler_Vtbl {
+        base__: windows_core::IUnknown_Vtbl {
+            QueryInterface: windows_core::imp::DelegateBox::<SelectionChangedEventHandler, F>::QueryInterface,
+            AddRef: windows_core::imp::DelegateBox::<SelectionChangedEventHandler, F>::AddRef,
+            Release: windows_core::imp::DelegateBox::<SelectionChangedEventHandler, F>::Release,
+        },
+        Invoke: Self::Invoke,
+    };
+    unsafe extern "system" fn Invoke(
+        this: *mut core::ffi::c_void,
+        sender: *mut core::ffi::c_void,
+        e: *mut core::ffi::c_void,
+    ) -> windows_core::HRESULT {
+        unsafe {
+            let this = &*(this as *mut *mut core::ffi::c_void
+                as *mut windows_core::imp::DelegateBox<SelectionChangedEventHandler, F>);
+            (this.invoke)(core::mem::transmute_copy(&sender), core::mem::transmute_copy(&e));
+            windows_core::HRESULT(0)
+        }
+    }
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Selector(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Selector, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(Selector, ItemsControl, Control, FrameworkElement, UIElement, DependencyObject);
+impl windows_core::RuntimeType for Selector {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, ISelector>();
+}
+unsafe impl windows_core::Interface for Selector {
+    type Vtable = <ISelector as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISelector as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Selector {
+    type Target = ISelector;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Selector {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.Selector";
+}
+unsafe impl Send for Selector {}
+unsafe impl Sync for Selector {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Shadow(windows_core::IUnknown);
@@ -14729,6 +23310,119 @@ impl windows_core::RuntimeType for SizeInt32 {
 }
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Slider(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(Slider, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(Slider, RangeBase, Control, FrameworkElement, UIElement, DependencyObject);
+impl Slider {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::ISliderFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn ISliderFactory<R, F: FnOnce(&ISliderFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<Slider, ISliderFactory> = windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for Slider {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, ISlider>();
+}
+unsafe impl windows_core::Interface for Slider {
+    type Vtable = <ISlider as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISlider as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for Slider {
+    type Target = ISlider;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for Slider {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Slider";
+}
+unsafe impl Send for Slider {}
+unsafe impl Sync for Slider {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SocketMessageType(pub i32);
+impl SocketMessageType {
+    pub const Binary: Self = Self(0);
+    pub const Utf8: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for SocketMessageType {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for SocketMessageType {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Networking.Sockets.SocketMessageType;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Networking.Sockets.SocketMessageType");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SoftwareBitmap(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(SoftwareBitmap, windows_core::IUnknown, windows_core::IInspectable);
+impl SoftwareBitmap {
+    pub fn ConvertWithAlpha<P0>(
+        source: P0,
+        format: BitmapPixelFormat,
+        alpha: BitmapAlphaMode,
+    ) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<Self>,
+    {
+        Self::ISoftwareBitmapStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).ConvertWithAlpha)(
+                windows_core::Interface::as_raw(this),
+                source.param().abi(),
+                format,
+                alpha,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn ISoftwareBitmapStatics<R, F: FnOnce(&ISoftwareBitmapStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<SoftwareBitmap, ISoftwareBitmapStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for SoftwareBitmap {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISoftwareBitmap>();
+}
+unsafe impl windows_core::Interface for SoftwareBitmap {
+    type Vtable = <ISoftwareBitmap as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISoftwareBitmap as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for SoftwareBitmap {
+    type Target = ISoftwareBitmap;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for SoftwareBitmap {
+    const NAME: &'static str = "Windows.Graphics.Imaging.SoftwareBitmap";
+}
+unsafe impl Send for SoftwareBitmap {}
+unsafe impl Sync for SoftwareBitmap {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SolidColorBrush(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(SolidColorBrush, windows_core::IUnknown, windows_core::IInspectable);
 windows_core::imp::required_hierarchy!(SolidColorBrush, Brush, DependencyObject);
@@ -14773,6 +23467,175 @@ impl windows_core::RuntimeName for SolidColorBrush {
 unsafe impl Send for SolidColorBrush {}
 unsafe impl Sync for SolidColorBrush {}
 #[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StackPanel(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(StackPanel, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(StackPanel, Panel, FrameworkElement, UIElement, DependencyObject);
+impl StackPanel {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IStackPanelFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IStackPanelFactory<R, F: FnOnce(&IStackPanelFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<StackPanel, IStackPanelFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for StackPanel {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IStackPanel>();
+}
+unsafe impl windows_core::Interface for StackPanel {
+    type Vtable = <IStackPanel as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IStackPanel as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for StackPanel {
+    type Target = IStackPanel;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for StackPanel {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.StackPanel";
+}
+unsafe impl Send for StackPanel {}
+unsafe impl Sync for StackPanel {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StorageDeleteOption(pub i32);
+impl StorageDeleteOption {
+    pub const Default: Self = Self(0);
+    pub const PermanentDelete: Self = Self(1);
+}
+impl windows_core::imp::TypeKind for StorageDeleteOption {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for StorageDeleteOption {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.StorageDeleteOption;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.StorageDeleteOption");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StorageFile(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(StorageFile, windows_core::IUnknown, windows_core::IInspectable, IStorageFile);
+impl StorageFile {
+    pub fn GetFileFromPathAsync(path: &str) -> windows_core::Result<windows_future::IAsyncOperation<Self>> {
+        Self::IStorageFileStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetFileFromPathAsync)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(path)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IStorageFileStatics<R, F: FnOnce(&IStorageFileStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<StorageFile, IStorageFileStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for StorageFile {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IStorageFile>();
+}
+unsafe impl windows_core::Interface for StorageFile {
+    type Vtable = <IStorageFile as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IStorageFile as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for StorageFile {
+    type Target = IStorageFile;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for StorageFile {
+    const NAME: &'static str = "Windows.Storage.StorageFile";
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StorageItemTypes(pub u32);
+impl StorageItemTypes {
+    pub const None: Self = Self(0);
+    pub const File: Self = Self(1);
+    pub const Folder: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for StorageItemTypes {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for StorageItemTypes {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Storage.StorageItemTypes;u4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Storage.StorageItemTypes");
+}
+impl StorageItemTypes {
+    pub const fn contains(&self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+impl core::ops::BitOr for StorageItemTypes {
+    type Output = Self;
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+impl core::ops::BitAnd for StorageItemTypes {
+    type Output = Self;
+    fn bitand(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+}
+impl core::ops::BitOrAssign for StorageItemTypes {
+    fn bitor_assign(&mut self, other: Self) {
+        self.0.bitor_assign(other.0);
+    }
+}
+impl core::ops::BitAndAssign for StorageItemTypes {
+    fn bitand_assign(&mut self, other: Self) {
+        self.0.bitand_assign(other.0);
+    }
+}
+impl core::ops::Not for StorageItemTypes {
+    type Output = Self;
+    fn not(self) -> Self {
+        Self(self.0.not())
+    }
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StreamingCaptureMode(pub i32);
+impl StreamingCaptureMode {
+    pub const AudioAndVideo: Self = Self(0);
+    pub const Audio: Self = Self(1);
+    pub const Video: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for StreamingCaptureMode {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for StreamingCaptureMode {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.Capture.StreamingCaptureMode;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.Capture.StreamingCaptureMode");
+}
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct Stretch(pub i32);
 impl Stretch {
@@ -14814,6 +23677,115 @@ impl windows_core::RuntimeName for Style {
 }
 unsafe impl Send for Style {}
 unsafe impl Sync for Style {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SystemMediaTransportControls(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    SystemMediaTransportControls,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for SystemMediaTransportControls {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISystemMediaTransportControls>();
+}
+unsafe impl windows_core::Interface for SystemMediaTransportControls {
+    type Vtable = <ISystemMediaTransportControls as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISystemMediaTransportControls as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for SystemMediaTransportControls {
+    type Target = ISystemMediaTransportControls;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for SystemMediaTransportControls {
+    const NAME: &'static str = "Windows.Media.SystemMediaTransportControls";
+}
+unsafe impl Send for SystemMediaTransportControls {}
+unsafe impl Sync for SystemMediaTransportControls {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct SystemMediaTransportControlsButton(pub i32);
+impl SystemMediaTransportControlsButton {
+    pub const Play: Self = Self(0);
+    pub const Pause: Self = Self(1);
+    pub const Stop: Self = Self(2);
+    pub const Record: Self = Self(3);
+    pub const FastForward: Self = Self(4);
+    pub const Rewind: Self = Self(5);
+    pub const Next: Self = Self(6);
+    pub const Previous: Self = Self(7);
+    pub const ChannelUp: Self = Self(8);
+    pub const ChannelDown: Self = Self(9);
+}
+impl windows_core::imp::TypeKind for SystemMediaTransportControlsButton {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for SystemMediaTransportControlsButton {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Windows.Media.SystemMediaTransportControlsButton;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Media.SystemMediaTransportControlsButton");
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SystemMediaTransportControlsButtonPressedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    SystemMediaTransportControlsButtonPressedEventArgs,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for SystemMediaTransportControlsButtonPressedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISystemMediaTransportControlsButtonPressedEventArgs>();
+}
+unsafe impl windows_core::Interface for SystemMediaTransportControlsButtonPressedEventArgs {
+    type Vtable = <ISystemMediaTransportControlsButtonPressedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID =
+        <ISystemMediaTransportControlsButtonPressedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for SystemMediaTransportControlsButtonPressedEventArgs {
+    type Target = ISystemMediaTransportControlsButtonPressedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for SystemMediaTransportControlsButtonPressedEventArgs {
+    const NAME: &'static str = "Windows.Media.SystemMediaTransportControlsButtonPressedEventArgs";
+}
+unsafe impl Send for SystemMediaTransportControlsButtonPressedEventArgs {}
+unsafe impl Sync for SystemMediaTransportControlsButtonPressedEventArgs {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SystemMediaTransportControlsDisplayUpdater(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(
+    SystemMediaTransportControlsDisplayUpdater,
+    windows_core::IUnknown,
+    windows_core::IInspectable
+);
+impl windows_core::RuntimeType for SystemMediaTransportControlsDisplayUpdater {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, ISystemMediaTransportControlsDisplayUpdater>();
+}
+unsafe impl windows_core::Interface for SystemMediaTransportControlsDisplayUpdater {
+    type Vtable = <ISystemMediaTransportControlsDisplayUpdater as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ISystemMediaTransportControlsDisplayUpdater as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for SystemMediaTransportControlsDisplayUpdater {
+    type Target = ISystemMediaTransportControlsDisplayUpdater;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for SystemMediaTransportControlsDisplayUpdater {
+    const NAME: &'static str = "Windows.Media.SystemMediaTransportControlsDisplayUpdater";
+}
+unsafe impl Send for SystemMediaTransportControlsDisplayUpdater {}
+unsafe impl Sync for SystemMediaTransportControlsDisplayUpdater {}
 windows_core::imp::define_interface!(
     TappedEventHandler,
     TappedEventHandler_Vtbl,
@@ -15288,6 +24260,51 @@ impl windows_core::RuntimeType for Thickness {
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Thickness");
 }
 #[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct TimePicker(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(TimePicker, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(TimePicker, Control, FrameworkElement, UIElement, DependencyObject);
+impl TimePicker {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::ITimePickerFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn ITimePickerFactory<R, F: FnOnce(&ITimePickerFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<TimePicker, ITimePickerFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for TimePicker {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, ITimePicker>();
+}
+unsafe impl windows_core::Interface for TimePicker {
+    type Vtable = <ITimePicker as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <ITimePicker as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for TimePicker {
+    type Target = ITimePicker;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for TimePicker {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.TimePicker";
+}
+unsafe impl Send for TimePicker {}
+unsafe impl Sync for TimePicker {}
+#[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TitleBarTheme(pub i32);
 impl TitleBarTheme {
@@ -15305,6 +24322,270 @@ impl windows_core::RuntimeType for TitleBarTheme {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Windowing.TitleBarTheme");
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToastActivatedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToastActivatedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for ToastActivatedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToastActivatedEventArgs>();
+}
+unsafe impl windows_core::Interface for ToastActivatedEventArgs {
+    type Vtable = <IToastActivatedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToastActivatedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToastActivatedEventArgs {
+    type Target = IToastActivatedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToastActivatedEventArgs {
+    const NAME: &'static str = "Windows.UI.Notifications.ToastActivatedEventArgs";
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToastNotification(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToastNotification, windows_core::IUnknown, windows_core::IInspectable);
+impl ToastNotification {
+    pub fn CreateToastNotification<P0>(content: P0) -> windows_core::Result<Self>
+    where
+        P0: windows_core::Param<XmlDocument>,
+    {
+        Self::IToastNotificationFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateToastNotification)(
+                windows_core::Interface::as_raw(this),
+                content.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IToastNotificationFactory<R, F: FnOnce(&IToastNotificationFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ToastNotification, IToastNotificationFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ToastNotification {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToastNotification>();
+}
+unsafe impl windows_core::Interface for ToastNotification {
+    type Vtable = <IToastNotification as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToastNotification as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToastNotification {
+    type Target = IToastNotification;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToastNotification {
+    const NAME: &'static str = "Windows.UI.Notifications.ToastNotification";
+}
+unsafe impl Send for ToastNotification {}
+unsafe impl Sync for ToastNotification {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToastNotificationHistory(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToastNotificationHistory, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for ToastNotificationHistory {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToastNotificationHistory>();
+}
+unsafe impl windows_core::Interface for ToastNotificationHistory {
+    type Vtable = <IToastNotificationHistory as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToastNotificationHistory as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToastNotificationHistory {
+    type Target = IToastNotificationHistory;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToastNotificationHistory {
+    const NAME: &'static str = "Windows.UI.Notifications.ToastNotificationHistory";
+}
+pub struct ToastNotificationManager;
+impl ToastNotificationManager {
+    pub fn CreateToastNotifierWithId(applicationid: &str) -> windows_core::Result<ToastNotifier> {
+        Self::IToastNotificationManagerStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateToastNotifierWithId)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(applicationid)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn History() -> windows_core::Result<ToastNotificationHistory> {
+        Self::IToastNotificationManagerStatics2(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).History)(windows_core::Interface::as_raw(this), &mut result__)
+                .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IToastNotificationManagerStatics<R, F: FnOnce(&IToastNotificationManagerStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ToastNotificationManager, IToastNotificationManagerStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+    fn IToastNotificationManagerStatics2<
+        R,
+        F: FnOnce(&IToastNotificationManagerStatics2) -> windows_core::Result<R>,
+    >(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ToastNotificationManager, IToastNotificationManagerStatics2> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeName for ToastNotificationManager {
+    const NAME: &'static str = "Windows.UI.Notifications.ToastNotificationManager";
+}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToastNotifier(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToastNotifier, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for ToastNotifier {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToastNotifier>();
+}
+unsafe impl windows_core::Interface for ToastNotifier {
+    type Vtable = <IToastNotifier as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToastNotifier as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToastNotifier {
+    type Target = IToastNotifier;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToastNotifier {
+    const NAME: &'static str = "Windows.UI.Notifications.ToastNotifier";
+}
+unsafe impl Send for ToastNotifier {}
+unsafe impl Sync for ToastNotifier {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToggleButton(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToggleButton, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(
+    ToggleButton,
+    ButtonBase,
+    ContentControl,
+    Control,
+    FrameworkElement,
+    UIElement,
+    DependencyObject
+);
+impl ToggleButton {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IToggleButtonFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IToggleButtonFactory<R, F: FnOnce(&IToggleButtonFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ToggleButton, IToggleButtonFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ToggleButton {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToggleButton>();
+}
+unsafe impl windows_core::Interface for ToggleButton {
+    type Vtable = <IToggleButton as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToggleButton as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToggleButton {
+    type Target = IToggleButton;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToggleButton {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.Primitives.ToggleButton";
+}
+unsafe impl Send for ToggleButton {}
+unsafe impl Sync for ToggleButton {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ToggleMenuFlyoutItem(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(ToggleMenuFlyoutItem, windows_core::IUnknown, windows_core::IInspectable);
+windows_core::imp::required_hierarchy!(
+    ToggleMenuFlyoutItem,
+    MenuFlyoutItem,
+    MenuFlyoutItemBase,
+    Control,
+    FrameworkElement,
+    UIElement,
+    DependencyObject
+);
+impl ToggleMenuFlyoutItem {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IToggleMenuFlyoutItemFactory(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CreateInstance)(
+                windows_core::Interface::as_raw(this),
+                core::ptr::null_mut(),
+                &mut None::<windows_core::IInspectable> as *mut _ as _,
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IToggleMenuFlyoutItemFactory<R, F: FnOnce(&IToggleMenuFlyoutItemFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<ToggleMenuFlyoutItem, IToggleMenuFlyoutItemFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for ToggleMenuFlyoutItem {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IToggleMenuFlyoutItem>();
+}
+unsafe impl windows_core::Interface for ToggleMenuFlyoutItem {
+    type Vtable = <IToggleMenuFlyoutItem as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IToggleMenuFlyoutItem as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for ToggleMenuFlyoutItem {
+    type Target = IToggleMenuFlyoutItem;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for ToggleMenuFlyoutItem {
+    const NAME: &'static str = "Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem";
+}
+unsafe impl Send for ToggleMenuFlyoutItem {}
+unsafe impl Sync for ToggleMenuFlyoutItem {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ToggleSwitch(windows_core::IUnknown);
@@ -15616,6 +24897,8 @@ impl windows_core::RuntimeName for UISettings {
 }
 unsafe impl Send for UISettings {}
 unsafe impl Sync for UISettings {}
+pub type ULONG = u32;
+pub type ULONG_PTR = usize;
 pub type USHORT = u16;
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -15742,6 +25025,85 @@ unsafe impl Send for Uri {}
 unsafe impl Sync for Uri {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UserConsentVerificationResult(pub i32);
+impl UserConsentVerificationResult {
+    pub const Verified: Self = Self(0);
+    pub const DeviceNotPresent: Self = Self(1);
+    pub const NotConfiguredForUser: Self = Self(2);
+    pub const DisabledByPolicy: Self = Self(3);
+    pub const DeviceBusy: Self = Self(4);
+    pub const RetriesExhausted: Self = Self(5);
+    pub const Canceled: Self = Self(6);
+}
+impl windows_core::imp::TypeKind for UserConsentVerificationResult {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for UserConsentVerificationResult {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Windows.Security.Credentials.UI.UserConsentVerificationResult;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Security.Credentials.UI.UserConsentVerificationResult");
+}
+pub struct UserConsentVerifier;
+impl UserConsentVerifier {
+    pub fn CheckAvailabilityAsync()
+    -> windows_core::Result<windows_future::IAsyncOperation<UserConsentVerifierAvailability>> {
+        Self::IUserConsentVerifierStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).CheckAvailabilityAsync)(
+                windows_core::Interface::as_raw(this),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    pub fn RequestVerificationAsync(
+        message: &str,
+    ) -> windows_core::Result<windows_future::IAsyncOperation<UserConsentVerificationResult>> {
+        Self::IUserConsentVerifierStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).RequestVerificationAsync)(
+                windows_core::Interface::as_raw(this),
+                core::mem::transmute_copy(&windows_core::HSTRING::from(message)),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
+    fn IUserConsentVerifierStatics<R, F: FnOnce(&IUserConsentVerifierStatics) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<UserConsentVerifier, IUserConsentVerifierStatics> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeName for UserConsentVerifier {
+    const NAME: &'static str = "Windows.Security.Credentials.UI.UserConsentVerifier";
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct UserConsentVerifierAvailability(pub i32);
+impl UserConsentVerifierAvailability {
+    pub const Available: Self = Self(0);
+    pub const DeviceNotPresent: Self = Self(1);
+    pub const NotConfiguredForUser: Self = Self(2);
+    pub const DisabledByPolicy: Self = Self(3);
+    pub const DeviceBusy: Self = Self(4);
+}
+impl windows_core::imp::TypeKind for UserConsentVerifierAvailability {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for UserConsentVerifierAvailability {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::from_slice(
+        b"enum(Windows.Security.Credentials.UI.UserConsentVerifierAvailability;i4)",
+    );
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Windows.Security.Credentials.UI.UserConsentVerifierAvailability");
+}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VerticalAlignment(pub i32);
 impl VerticalAlignment {
     pub const Top: Self = Self(0);
@@ -15758,6 +25120,30 @@ impl windows_core::RuntimeType for VerticalAlignment {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.VerticalAlignment");
 }
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct VideoMediaFrame(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(VideoMediaFrame, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for VideoMediaFrame {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IVideoMediaFrame>();
+}
+unsafe impl windows_core::Interface for VideoMediaFrame {
+    type Vtable = <IVideoMediaFrame as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IVideoMediaFrame as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for VideoMediaFrame {
+    type Target = IVideoMediaFrame;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for VideoMediaFrame {
+    const NAME: &'static str = "Windows.Media.Capture.Frames.VideoMediaFrame";
+}
+unsafe impl Send for VideoMediaFrame {}
+unsafe impl Sync for VideoMediaFrame {}
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VirtualKey(pub i32);
@@ -16041,6 +25427,24 @@ unsafe impl Sync for Visual {}
 pub struct VisualTreeHelper(windows_core::IUnknown);
 windows_core::imp::interface_hierarchy!(VisualTreeHelper, windows_core::IUnknown, windows_core::IInspectable);
 impl VisualTreeHelper {
+    pub fn FindElementsInHostCoordinatesPoint<P1>(
+        intersectingpoint: Point,
+        subtree: P1,
+    ) -> windows_core::Result<windows_collections::IIterable<UIElement>>
+    where
+        P1: windows_core::Param<UIElement>,
+    {
+        Self::IVisualTreeHelperStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).FindElementsInHostCoordinatesPoint)(
+                windows_core::Interface::as_raw(this),
+                intersectingpoint,
+                subtree.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
     pub fn GetChild<P0>(reference: P0, childindex: i32) -> windows_core::Result<DependencyObject>
     where
         P0: windows_core::Param<DependencyObject>,
@@ -16084,6 +25488,20 @@ impl VisualTreeHelper {
             .and_then(|| windows_core::imp::from_abi(result__))
         })
     }
+    pub fn GetOpenPopupsForXamlRoot<P0>(xamlroot: P0) -> windows_core::Result<windows_collections::IVectorView<Popup>>
+    where
+        P0: windows_core::Param<XamlRoot>,
+    {
+        Self::IVisualTreeHelperStatics(|this| unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(this).GetOpenPopupsForXamlRoot)(
+                windows_core::Interface::as_raw(this),
+                xamlroot.param().abi(),
+                &mut result__,
+            )
+            .and_then(|| windows_core::imp::from_abi(result__))
+        })
+    }
     fn IVisualTreeHelperStatics<R, F: FnOnce(&IVisualTreeHelperStatics) -> windows_core::Result<R>>(
         callback: F,
     ) -> windows_core::Result<R> {
@@ -16112,6 +25530,57 @@ impl windows_core::RuntimeName for VisualTreeHelper {
 }
 unsafe impl Send for VisualTreeHelper {}
 unsafe impl Sync for VisualTreeHelper {}
+pub const WAIT_OBJECT_0: windows_core::NTSTATUS = windows_core::NTSTATUS(0x0_u32 as _);
+pub const WM_COPYDATA: i32 = 74;
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct WNDCLASSW {
+    pub style: UINT,
+    pub lpfnWndProc: WNDPROC,
+    pub cbClsExtra: i32,
+    pub cbWndExtra: i32,
+    pub hInstance: HINSTANCE,
+    pub hIcon: HICON,
+    pub hCursor: HCURSOR,
+    pub hbrBackground: HBRUSH,
+    pub lpszMenuName: windows_core::PCWSTR,
+    pub lpszClassName: windows_core::PCWSTR,
+}
+impl Default for WNDCLASSW {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub type WNDPROC =
+    Option<unsafe extern "system" fn(param0: HWND, param1: UINT, param2: WPARAM, param3: LPARAM) -> LRESULT>;
+pub type WPARAM = usize;
+pub const WS_CHILD: i32 = 1073741824;
+pub const WS_CLIPCHILDREN: i32 = 33554432;
+pub const WS_CLIPSIBLINGS: i32 = 67108864;
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WebSocketClosedEventArgs(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(WebSocketClosedEventArgs, windows_core::IUnknown, windows_core::IInspectable);
+impl windows_core::RuntimeType for WebSocketClosedEventArgs {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::for_class::<Self, IWebSocketClosedEventArgs>();
+}
+unsafe impl windows_core::Interface for WebSocketClosedEventArgs {
+    type Vtable = <IWebSocketClosedEventArgs as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IWebSocketClosedEventArgs as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for WebSocketClosedEventArgs {
+    type Target = IWebSocketClosedEventArgs;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for WebSocketClosedEventArgs {
+    const NAME: &'static str = "Windows.Networking.Sockets.WebSocketClosedEventArgs";
+}
+unsafe impl Send for WebSocketClosedEventArgs {}
+unsafe impl Sync for WebSocketClosedEventArgs {}
 #[repr(transparent)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Window(windows_core::IUnknown);
@@ -16406,6 +25875,41 @@ impl windows_core::RuntimeName for XamlRoot {
 }
 unsafe impl Send for XamlRoot {}
 unsafe impl Sync for XamlRoot {}
+#[repr(transparent)]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct XmlDocument(windows_core::IUnknown);
+windows_core::imp::interface_hierarchy!(XmlDocument, windows_core::IUnknown, windows_core::IInspectable);
+impl XmlDocument {
+    pub fn new() -> windows_core::Result<Self> {
+        Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
+    }
+    fn IActivationFactory<R, F: FnOnce(&windows_core::imp::IGenericFactory) -> windows_core::Result<R>>(
+        callback: F,
+    ) -> windows_core::Result<R> {
+        static SHARED: windows_core::imp::FactoryCache<XmlDocument, windows_core::imp::IGenericFactory> =
+            windows_core::imp::FactoryCache::new();
+        SHARED.call(callback)
+    }
+}
+impl windows_core::RuntimeType for XmlDocument {
+    const SIGNATURE: windows_core::imp::ConstBuffer = windows_core::imp::ConstBuffer::for_class::<Self, IXmlDocument>();
+}
+unsafe impl windows_core::Interface for XmlDocument {
+    type Vtable = <IXmlDocument as windows_core::Interface>::Vtable;
+    const IID: windows_core::GUID = <IXmlDocument as windows_core::Interface>::IID;
+    const INSPECTABLE: bool = true;
+}
+impl core::ops::Deref for XmlDocument {
+    type Target = IXmlDocument;
+    fn deref(&self) -> &Self::Target {
+        unsafe { core::mem::transmute(self) }
+    }
+}
+impl windows_core::RuntimeName for XmlDocument {
+    const NAME: &'static str = "Windows.Data.Xml.Dom.XmlDocument";
+}
+unsafe impl Send for XmlDocument {}
+unsafe impl Sync for XmlDocument {}
 #[repr(C)]
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct XmlnsDefinition {
@@ -16437,3 +25941,15 @@ impl windows_core::RuntimeType for ZoomMode {
     const NAME: windows_core::imp::ConstBuffer =
         windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Xaml.Controls.ZoomMode");
 }
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct _CRYPTOAPI_BLOB {
+    pub cbData: DWORD,
+    pub pbData: *mut BYTE,
+}
+impl Default for _CRYPTOAPI_BLOB {
+    fn default() -> Self {
+        unsafe { core::mem::zeroed() }
+    }
+}
+pub type _FILEOPENDIALOGOPTIONS = i32;

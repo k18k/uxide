@@ -125,7 +125,7 @@ fn keep_limits() {
     }
 }
 
-/// `[desktop]` in `uxide.toml`, which the command writes into the app.
+/// `[mac]` in `uxide.toml`, which the command writes into the app.
 fn smallest_size() -> CGSize {
     size_of("UxideSmallestWindow", CGSize::new(360.0, 300.0))
 }

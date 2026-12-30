@@ -422,8 +422,8 @@ With the feature `server` of `uxide`, one line starts it:
 [dependencies]
 uxide = "0.7"
 
-# For the server only. `uxide_desktop` stands for desktop apps, which a server cannot be a part of.
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+# For the server only. The last two names stand for apps with GTK and WinUI, which a server cannot be a part of.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
 uxide = { version = "0.7", features = ["server"] }
 ```
 
@@ -585,7 +585,7 @@ assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 The example [`todos`](https://github.com/k18k/uxide/tree/main/examples/todos) is one crate: `src/lib.rs` is the app, `src/api.rs` has the router with the procedures in `src/api/`, and `src/main.rs` is the server, which `uxide run` starts with the app. `uxide new my-app --template server` starts with the same parts. Crates that only the server needs, such as one for a database, go under a `target` in `Cargo.toml`, so that they stay out of the app:
 
 ```toml
-[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))'.dependencies]
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
 sqlx = { version = "0.8", features = ["postgres", "runtime-tokio"] }
 ```
 

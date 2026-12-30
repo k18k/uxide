@@ -75,13 +75,13 @@ fi
 # The backend for Windows. Its crates are plain Rust, so Clippy needs no Windows; scripts/windows.sh
 # opens a window there.
 rustup target add x86_64-pc-windows-msvc
-step env RUSTFLAGS="--cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop \
+step env RUSTFLAGS="--cfg uxide_gtk" CARGO_TARGET_DIR=target/gtk \
     cargo clippy -p uxide --lib --test windows --target x86_64-pc-windows-msvc --locked -- -D warnings
 
 # The backend for Linux: Clippy, and clicks in a window. Its crates look for GTK also when
 # they are only checked, so another computer cannot do it.
 if [ "$(uname)" = Linux ] && pkg-config --exists gtk4 libsoup-3.0 2>/dev/null; then
-    step scripts/desktop.sh
+    step scripts/gtk.sh
     printf '\nAll checks passed.\n'
 else
     printf '\nAll checks passed, but the backend for Linux was NOT checked: it needs Linux with\n'

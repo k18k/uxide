@@ -2,16 +2,19 @@
 //! system, and keeps pictures on the disk as long as their server allows.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::path::PathBuf;
 use std::rc::Rc;
+use std::task::Poll;
 
-use windows_core::{Array, PCWSTR};
+use windows_core::{Array, Interface, PCWSTR};
+use windows_future::IAsyncInfo;
 
 use super::bindings::{
     CryptographicBuffer, HttpBaseProtocolFilter, HttpBufferContent, HttpCacheReadBehavior, HttpCacheWriteBehavior,
-    HttpClient, HttpMethod, HttpProgress, HttpRequestMessage, HttpResponseMessage, IHttpContent, IHttpFilter, Uri,
+    HttpClient, HttpMethod, HttpProgress, HttpRequestMessage, HttpResponseMessage, IBuffer, IHttpContent, IHttpFilter,
+    Uri,
 };
 use super::{base, storage};
+use crate::files::path_of;
 use crate::platform::{HttpDone, Request, Response, guard};
 use crate::tasks::background;
 
@@ -25,7 +28,7 @@ thread_local! {
 /// Where the addresses of pictures are kept, one in each line, to forget them later.
 const KNOWN: &str = "pictures.txt";
 
-fn client(keeps: bool) -> windows_core::Result<HttpClient> {
+pub(crate) fn client(keeps: bool) -> windows_core::Result<HttpClient> {
     let make = || {
         let filter = HttpBaseProtocolFilter::new()?;
         // The app asks for a password, and not a window of the system.
@@ -46,9 +49,11 @@ fn client(keeps: bool) -> windows_core::Result<HttpClient> {
 }
 
 /// An address of a file from its path.
-pub(super) fn address_of(path: &std::path::Path) -> String {
-    let mut address = "file:///".to_string();
-    for byte in path.to_string_lossy().replace('\\', "/").bytes() {
+pub(crate) fn address_of(path: &std::path::Path) -> String {
+    let path = path.to_string_lossy().replace('\\', "/");
+    // `//server/folder` is a place on another computer.
+    let mut address = if path.starts_with("//") { "file:" } else { "file:///" }.to_string();
+    for byte in path.bytes() {
         if byte.is_ascii_alphanumeric() || b"/:-_.~".contains(&byte) {
             address.push(byte.into());
         } else {
@@ -56,20 +61,6 @@ pub(super) fn address_of(path: &std::path::Path) -> String {
         }
     }
     address
-}
-
-/// The file at an address.
-fn file_at(address: &str) -> PathBuf {
-    let path = address.trim_start_matches("file:").trim_start_matches('/').as_bytes();
-    let mut bytes = Vec::new();
-    let mut at = 0;
-    while let Some(byte) = path.get(at) {
-        let code = path.get(at + 1..at + 3).filter(|_| *byte == b'%');
-        let code = code.and_then(|code| u8::from_str_radix(std::str::from_utf8(code).ok()?, 16).ok());
-        bytes.push(code.unwrap_or(*byte));
-        at += if code.is_some() { 3 } else { 1 };
-    }
-    PathBuf::from(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// Sends a request. The returned function closes the connection, and then nobody hears of it.
@@ -87,9 +78,9 @@ fn start(request: Request, keeps: bool, done: HttpDone) -> impl Fn() + 'static {
     let is_stopped = Rc::new(Cell::new(false));
     let (own, stopped) = (sending.clone(), is_stopped.clone());
     crate::tasks::start(async move {
-        let answer = if request.url.starts_with("file:") {
+        let answer = if request.url.starts_with("file://") {
             // Files that ship with the app, and those that the user has picked.
-            let path = file_at(&request.url);
+            let path = path_of(&request.url);
             background(move || match std::fs::read(&path) {
                 Ok(contents) => Ok(Response::new(200).with_body(contents)),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Response::new(404)),
@@ -112,7 +103,7 @@ fn start(request: Request, keeps: bool, done: HttpDone) -> impl Fn() + 'static {
     }
 }
 
-fn words_of(error: &windows_core::Error) -> String {
+pub(crate) fn words_of(error: &windows_core::Error) -> String {
     let words = error.message();
     // Some errors of the network have only a number.
     if words.trim().is_empty() { format!("the request failed ({:?})", error.code()) } else { words.trim().to_string() }
@@ -123,21 +114,8 @@ async fn ask(request: Request, keeps: bool, sending: &RefCell<Option<Sending>>) 
     if keeps {
         remember(&url);
     }
-    let message = HttpRequestMessage::Create(&HttpMethod::Create(&method)?, &Uri::CreateUri(&url)?)?;
-    if let Some(body) = body {
-        let content = HttpBufferContent::CreateFromBuffer(&CryptographicBuffer::CreateFromByteArray(&body)?)?;
-        message.SetContent(&base::<IHttpContent>(&content))?;
-    }
-    for (name, value) in &headers {
-        // WinRT keeps those that describe the body in another place.
-        if name.to_ascii_lowercase().starts_with("content-") {
-            if let Ok(content) = message.Content() {
-                content.Headers()?.TryAppendWithoutValidation(name, value)?;
-            }
-        } else {
-            message.Headers()?.TryAppendWithoutValidation(name, value)?;
-        }
-    }
+    let content = body.map(|body| content_of(&body)).transpose()?;
+    let message = message(&method, &url, &headers, content)?;
     let operation = client(keeps)?.SendRequestAsync(&message)?;
     sending.replace(Some(operation.clone()));
     let answer = operation.await?;
@@ -145,18 +123,79 @@ async fn ask(request: Request, keeps: bool, sending: &RefCell<Option<Sending>>) 
     let content = answer.Content()?;
     let mut headers = pairs(&base(&answer.Headers()?))?;
     headers.extend(pairs(&base(&content.Headers()?))?);
-    let mut body = Array::new();
-    let buffer = content.ReadAsBufferAsync()?.await?;
-    if buffer.Length()? > 0 {
-        CryptographicBuffer::CopyToByteArray(&buffer, &mut body)?;
+    let body = bytes_of(&content.ReadAsBufferAsync()?.await?)?;
+    Ok(Response { status: answer.StatusCode()?.0 as u16, body, headers })
+}
+
+/// A request that is ready to be sent.
+pub(crate) fn message(
+    method: &str,
+    url: &str,
+    headers: &[(String, String)],
+    content: Option<IHttpContent>,
+) -> windows_core::Result<HttpRequestMessage> {
+    let message = HttpRequestMessage::Create(&HttpMethod::Create(method)?, &Uri::CreateUri(url)?)?;
+    if let Some(content) = &content {
+        message.SetContent(content)?;
     }
-    Ok(Response { status: answer.StatusCode()?.0 as u16, body: body.to_vec(), headers })
+    for (name, value) in headers {
+        // WinRT keeps those that describe the body in another place.
+        if name.to_ascii_lowercase().starts_with("content-") {
+            if let Some(content) = &content {
+                content.Headers()?.TryAppendWithoutValidation(name, value)?;
+            }
+        } else {
+            message.Headers()?.TryAppendWithoutValidation(name, value)?;
+        }
+    }
+    Ok(message)
+}
+
+pub(crate) fn content_of(bytes: &[u8]) -> windows_core::Result<IHttpContent> {
+    HttpBufferContent::CreateFromBuffer(&CryptographicBuffer::CreateFromByteArray(bytes)?)?.cast()
+}
+
+pub(crate) fn bytes_of(buffer: &IBuffer) -> windows_core::Result<Vec<u8>> {
+    let mut bytes = Array::new();
+    // It refuses to copy nothing.
+    if buffer.Length()? > 0 {
+        CryptographicBuffer::CopyToByteArray(buffer, &mut bytes)?;
+    }
+    Ok(bytes.to_vec())
+}
+
+/// Something that Windows does in the background, stopped when this is dropped. That does nothing
+/// once it is done.
+pub(crate) struct Stops(Option<IAsyncInfo>);
+
+impl Stops {
+    pub fn new(running: &impl Interface) -> Stops {
+        Stops(running.cast().ok())
+    }
+}
+
+impl Drop for Stops {
+    fn drop(&mut self) {
+        if let Some(running) = self.0.take() {
+            let _ = running.Cancel();
+        }
+    }
+}
+
+/// Waits for something, but not for longer than this.
+pub(crate) async fn within<T>(milliseconds: u32, work: impl IntoFuture<Output = T>) -> Option<T> {
+    let (mut work, mut end) = (Box::pin(work.into_future()), Box::pin(crate::tasks::sleep(milliseconds)));
+    std::future::poll_fn(|context| match work.as_mut().poll(context) {
+        Poll::Ready(value) => Poll::Ready(Some(value)),
+        Poll::Pending => end.as_mut().poll(context).map(|()| None),
+    })
+    .await
 }
 
 type Pairs =
     windows_collections::IIterable<windows_collections::IKeyValuePair<windows_core::HSTRING, windows_core::HSTRING>>;
 
-fn pairs(all: &Pairs) -> windows_core::Result<Vec<(String, String)>> {
+pub(crate) fn pairs(all: &Pairs) -> windows_core::Result<Vec<(String, String)>> {
     let mut pairs = Vec::new();
     for pair in all {
         // As libsoup and the browsers have them.
@@ -194,11 +233,16 @@ pub(super) fn forget_pictures() {
 
 #[cfg(test)]
 mod tests {
+    use crate::files::path_of;
+
     #[test]
     fn the_address_of_a_file_leads_back_to_it() {
         let path = std::path::Path::new(r"C:\Users\Zoë\a b\100%.png");
         let address = super::address_of(path);
         assert_eq!(address, "file:///C:/Users/Zo%C3%AB/a%20b/100%25.png");
-        assert_eq!(super::file_at(&address), std::path::Path::new("C:/Users/Zoë/a b/100%.png"));
+        assert_eq!(path_of(&address), std::path::Path::new("C:/Users/Zoë/a b/100%.png"));
+        let address = super::address_of(std::path::Path::new(r"\\server\files\a.png"));
+        assert_eq!(address, "file://server/files/a.png");
+        assert_eq!(path_of(&address), std::path::Path::new("//server/files/a.png"));
     }
 }

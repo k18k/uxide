@@ -13,7 +13,7 @@ use crate::module::Call;
 
 mod encrypted;
 mod read;
-#[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
 pub(crate) mod sqlite;
 
 pub use encrypted::EncryptedDatabase;
@@ -61,7 +61,7 @@ impl Sql {
     }
 
     /// For `Headless`, which gets the calls as a phone does.
-    #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+    #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     pub(crate) fn from_call(step: &Value) -> Self {
         let values = step["values"].as_array().cloned().unwrap_or_default();
         Sql { text: step["sql"].as_str().unwrap_or_default().to_string(), values }
@@ -143,8 +143,10 @@ impl<'de> Deserialize<'de> for Rows {
     }
 }
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// A SQLite database in the app's own folder.
 ///
@@ -174,7 +176,7 @@ mod gtk;
 /// # app.reply_native("Database.run", [vec![], vec![(1, "Milk")]]);
 /// # assert_eq!(app.texts(), ["1 Milk"]);
 /// ```
-#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk, mac)]
+#[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk, windows = windows, mac)]
 pub trait Database {
     /// Runs the statements in one transaction: all of them, or none if one
     /// fails. Answers with the rows of each. The file is created if it is not
@@ -290,7 +292,7 @@ mod tests {
             Sql::insert_or_replace("notes", &changed),
             "SELECT id, \"order\", done, price, tags, kind, other, picture FROM notes ORDER BY id".into(),
         ];
-        #[cfg(all(unix, not(any(target_os = "ios", target_os = "android"))))]
+        #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
         {
             let answers = super::sqlite::Connection::open(":memory:").unwrap().run(&steps).unwrap();
             assert_eq!(answers[4].read::<Note>().unwrap(), [changed, second]);

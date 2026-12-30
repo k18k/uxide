@@ -154,10 +154,12 @@ macro_rules! stored_as_text {
 stored_as_text!(Date);
 stored_as_text!(Time);
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates", gtk = gtk, mac)]
+#[native_module(ios = "UxideDates", android = "dev.uxide.Dates", web = "UxideDates", gtk = gtk, windows = windows, mac)]
 trait Dates {
     fn pick_date(start: Date) -> Option<Date>;
     fn pick_time(start: Time) -> Option<Time>;
@@ -196,6 +198,17 @@ pub fn pick_time(start: Time, done: impl FnOnce(Time) + 'static) {
             done(picked);
         }
     });
+}
+
+/// The days from 1970 until a date, less than zero before.
+#[cfg(any(uxide_gtk, uxide_windows))]
+pub(crate) fn days_since_1970(date: Date) -> i64 {
+    // Counts from 1 March of the year 0, so that a leap day is the last of its year.
+    let year = i64::from(date.year) - i64::from(date.month <= 2);
+    let (era, year_of_era) = (year.div_euclid(400), year.rem_euclid(400));
+    let shifted_month = (i64::from(date.month) + 9) % 12;
+    let day_of_year = (153 * shifted_month + 2) / 5 + i64::from(date.day) - 1;
+    era * 146_097 + year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year - 719_468
 }
 
 /// A moment as a date and time without a time zone, for the tests' platform.

@@ -84,9 +84,9 @@ pub(crate) fn platform_name() -> &'static str {
         "android"
     } else if cfg!(target_arch = "wasm32") {
         "web"
-    } else if cfg!(all(uxide_desktop, target_os = "linux")) {
+    } else if cfg!(uxide_gtk) {
         "gtk"
-    } else if cfg!(all(uxide_desktop, target_os = "windows")) {
+    } else if cfg!(uxide_windows) {
         "windows"
     } else {
         "headless"

@@ -65,7 +65,7 @@ pub trait Contacts {
     fn pick_email() -> Option<Picked>;
 }
 
-#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
+#[cfg(all(test, not(any(uxide_gtk, uxide_windows))))]
 mod tests {
     use super::*;
     use crate::headless::Headless;

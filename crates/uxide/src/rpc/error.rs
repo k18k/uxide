@@ -29,7 +29,10 @@ pub struct Refusal {
     pub status: u16,
     pub message: String,
     /// For the log only.
-    #[cfg_attr(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop), allow(dead_code))]
+    #[cfg_attr(
+        any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows),
+        allow(dead_code)
+    )]
     pub(super) cause: Option<String>,
 }
 

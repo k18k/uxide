@@ -60,7 +60,8 @@ pub enum Node {
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
+    uxide_gtk,
+    uxide_windows
 ))]
 fn learn<E: crate::late::Late>() {
     E::learn();
@@ -71,7 +72,8 @@ fn learn<E: crate::late::Late>() {
     target_os = "ios",
     target_os = "android",
     all(target_arch = "wasm32", not(target_os = "wasi")),
-    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
+    uxide_gtk,
+    uxide_windows
 )))]
 fn learn<E>() {}
 
@@ -2731,9 +2733,9 @@ pub struct Native {
     pub android: Option<crate::android::NativeView>,
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
     pub web: Option<crate::web::NativeView>,
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(uxide_gtk)]
     pub gtk: Option<crate::gtk::NativeView>,
-    #[cfg(all(uxide_desktop, target_os = "windows"))]
+    #[cfg(uxide_windows)]
     pub windows: Option<crate::windows::NativeView>,
 }
 

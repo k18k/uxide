@@ -4,8 +4,8 @@ use windows_core::{PCWSTR, PWSTR};
 
 use super::bindings::{
     AddPackageDependency, COINIT_APARTMENTTHREADED, CoInitializeEx, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
-    GetUserDefaultLocaleName, MB_ICONERROR, MessageBoxW, PACKAGE_VERSION, SetProcessDpiAwarenessContext,
-    TryCreatePackageDependency,
+    GetUserDefaultLocaleName, HKEY_CURRENT_USER, MB_ICONERROR, MessageBoxW, PACKAGE_VERSION, REG_SZ, RegSetKeyValueW,
+    SetCurrentProcessExplicitAppUserModelID, SetProcessDpiAwarenessContext, TryCreatePackageDependency,
 };
 
 /// The versions of the Windows App Runtime that will do, the best one first. A new one with
@@ -13,7 +13,7 @@ use super::bindings::{
 const VERSIONS: [&str; 4] = ["2", "1.8", "1.7", "1.6"];
 
 /// Text as Windows takes it.
-fn wide(text: &str) -> Vec<u16> {
+pub(crate) fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
 }
 
@@ -75,4 +75,23 @@ pub(super) fn language() -> String {
     // It counts the zero at the end too.
     let name = String::from_utf16_lossy(&name[..usize::try_from(length - 1).unwrap_or(0)]);
     if name.is_empty() { "en".to_string() } else { name }
+}
+
+/// Says which app this is, so that the taskbar does not take it for another one. Before the window.
+pub(super) fn identify(id: &str) {
+    let id = wide(id);
+    // SAFETY: the text ends with a zero and outlives the call. Without it only the taskbar differs.
+    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(PCWSTR(id.as_ptr())) };
+}
+
+/// Notes the name of the app for this user. Windows shows it in notifications, and shows none of an
+/// app that it does not know.
+pub(super) fn register(id: &str, name: &str) {
+    let (place, name) = (wide(&format!("Software\\Classes\\AppUserModelId\\{id}")), wide(name));
+    let size = std::mem::size_of_val(&name[..]) as u32;
+    let what = windows_core::w!("DisplayName");
+    // SAFETY: the texts end with a zero and outlive the call, and the size is the one of the name.
+    let _ = unsafe {
+        RegSetKeyValueW(HKEY_CURRENT_USER, PCWSTR(place.as_ptr()), what, REG_SZ, name.as_ptr().cast(), size)
+    };
 }

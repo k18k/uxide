@@ -48,7 +48,7 @@ fn look_again(root: &Grid) {
 }
 
 /// Gives the window the colors of the theme, and follows the system between light and dark.
-pub(super) fn follow_theme(window: &Window, root: &Grid) {
+pub(crate) fn follow_theme(window: &Window, root: &Grid) {
     did(base::<FrameworkElement>(root).ActualThemeChanged(|_, _| {
         guard(|| {
             if let Some(shown) = shown() {
@@ -82,7 +82,7 @@ pub(super) fn follow_theme(window: &Window, root: &Grid) {
 
 /// A color as WinUI has it. Reads the theme and the appearance, so an effect that calls it follows
 /// both.
-pub(super) fn color(color: Color) -> Native {
+pub(crate) fn color(color: Color) -> Native {
     let (color, alpha) = color.parts();
     faded(color, alpha)
 }
@@ -107,32 +107,32 @@ fn faded(color: Color, alpha: f64) -> Native {
 }
 
 /// Between two colors.
-pub(super) fn between(from: Native, to: Native, part: f64) -> Native {
+pub(crate) fn between(from: Native, to: Native, part: f64) -> Native {
     let mix = |from: u8, to: u8| (f64::from(from) + (f64::from(to) - f64::from(from)) * part).round() as u8;
     Native { a: mix(from.a, to.a), r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b) }
 }
 
-pub(super) fn solid(color: Native) -> SolidColorBrush {
+pub(crate) fn solid(color: Native) -> SolidColorBrush {
     did(SolidColorBrush::CreateInstanceWithColor(color))
 }
 
 /// Paints nothing, and still feels the pointer.
-pub(super) fn nothing() -> SolidColorBrush {
+pub(crate) fn nothing() -> SolidColorBrush {
     solid(Native { a: 0, r: 0, g: 0, b: 0 })
 }
 
 /// What makes the app behind a sheet darker.
-pub(super) fn shade() -> SolidColorBrush {
+pub(crate) fn shade() -> SolidColorBrush {
     solid(Native { a: 0x66, r: 0, g: 0, b: 0 })
 }
 
 /// Paints with a color. Reads the theme and the appearance.
-pub(super) fn brush(role: Color) -> SolidColorBrush {
+pub(crate) fn brush(role: Color) -> SolidColorBrush {
     solid(color(role))
 }
 
 /// Paints with a color or a gradient. Reads the theme and the appearance.
-pub(super) fn fill(fill: &Fill, opacity: f64) -> Brush {
+pub(crate) fn fill(fill: &Fill, opacity: f64) -> Brush {
     let gradient = match fill {
         Fill::Color(color) => return base(&brush(color.alpha(opacity))),
         Fill::Gradient(gradient) => gradient,
@@ -180,7 +180,7 @@ fn paint(resources: &Resources, names: &'static [&'static str], role: Color, alp
 }
 
 /// The accent color of the theme in a switch that is on.
-pub(super) fn color_switch(native: &Control) {
+pub(crate) fn color_switch(native: &Control) {
     let resources = base(&did(base::<FrameworkElement>(native).Resources()));
     paint(
         &resources,
@@ -205,7 +205,7 @@ pub(super) fn color_switch(native: &Control) {
 
 /// The colors of the theme in a field. One that is `bare` has nothing around its text, whatever
 /// the pointer does.
-pub(super) fn color_field(native: &FrameworkElement, bare: bool) {
+pub(crate) fn color_field(native: &FrameworkElement, bare: bool) {
     let resources = base(&did(native.Resources()));
     paint(
         &resources,
@@ -225,4 +225,67 @@ pub(super) fn color_field(native: &FrameworkElement, bare: bool) {
     } else {
         paint(&resources, &["TextControlBorderBrushFocused"], Color::Accent, 1.0);
     }
+}
+
+/// The accent color of the theme in a slider.
+pub(crate) fn color_slider(native: &Control) {
+    let resources = base(&did(base::<FrameworkElement>(native).Resources()));
+    paint(&resources, &["SliderTrackValueFill", "SliderThumbBackground"], Color::Accent, 1.0);
+    paint(&resources, &["SliderTrackValueFillPointerOver", "SliderThumbBackgroundPointerOver"], Color::Accent, 0.9);
+    paint(&resources, &["SliderTrackValueFillPressed", "SliderThumbBackgroundPressed"], Color::Accent, 0.8);
+}
+
+/// The accent color of the theme in a mark, a dot or a button that is chosen.
+pub(crate) fn color_choice(native: &Control) {
+    let resources = base(&did(base::<FrameworkElement>(native).Resources()));
+    paint(
+        &resources,
+        &[
+            "CheckBoxCheckBackgroundFillChecked",
+            "CheckBoxCheckBackgroundStrokeChecked",
+            "CheckBoxCheckBackgroundStrokeCheckedPointerOver",
+            "RadioButtonOuterEllipseCheckedFill",
+            "RadioButtonOuterEllipseCheckedStroke",
+            "RadioButtonOuterEllipseCheckedStrokePointerOver",
+            "ToggleButtonBackgroundChecked",
+        ],
+        Color::Accent,
+        1.0,
+    );
+    paint(
+        &resources,
+        &[
+            "CheckBoxCheckBackgroundFillCheckedPointerOver",
+            "RadioButtonOuterEllipseCheckedFillPointerOver",
+            "ToggleButtonBackgroundCheckedPointerOver",
+        ],
+        Color::Accent,
+        0.9,
+    );
+    paint(
+        &resources,
+        &[
+            "CheckBoxCheckBackgroundFillCheckedPressed",
+            "RadioButtonOuterEllipseCheckedFillPressed",
+            "ToggleButtonBackgroundCheckedPressed",
+        ],
+        Color::Accent,
+        0.8,
+    );
+    paint(
+        &resources,
+        &[
+            "CheckBoxCheckGlyphForegroundChecked",
+            "CheckBoxCheckGlyphForegroundCheckedPointerOver",
+            "CheckBoxCheckGlyphForegroundCheckedPressed",
+            "RadioButtonCheckGlyphFill",
+            "RadioButtonCheckGlyphFillPointerOver",
+            "RadioButtonCheckGlyphFillPressed",
+            "ToggleButtonForegroundChecked",
+            "ToggleButtonForegroundCheckedPointerOver",
+            "ToggleButtonForegroundCheckedPressed",
+        ],
+        Color::OnAccent,
+        1.0,
+    );
 }

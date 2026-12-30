@@ -90,32 +90,33 @@ macOS has no backend of its own: `ios.rs` is compiled for `aarch64-apple-ios-mac
 A phone and a browser have a target of their own, and the target chooses the backend. A desktop app for Linux and a server on Linux have the same one, so a switch tells them apart:
 
 ```bash
-RUSTFLAGS="--cfg uxide_desktop" cargo build
+RUSTFLAGS="--cfg uxide_gtk" cargo build       # on Windows: --cfg uxide_windows
 ```
 
 | Build | Views | Feature `server` |
 |---|---|---|
-| with `--cfg uxide_desktop` | GTK 4 on Linux; WinUI 3 on Windows; an error of the compiler on other computers. macOS needs no switch: it has a target of its own | an error of the compiler |
-| without it | none: tests with `headless`, tools, a server | as you like |
+| with `--cfg uxide_gtk` | GTK 4; an error of the compiler on anything but Linux | an error of the compiler |
+| with `--cfg uxide_windows` | WinUI 3; an error of the compiler on anything but Windows | an error of the compiler |
+| without them | none: tests with `headless`, tools, a server | as you like |
 
 This holds also when both run on one computer: build them one after the other, and let the app talk to its server over the network, as a phone does. `cargo test` and a server never need GTK or WinUI.
 
 The switch is a `cfg` and not a Cargo feature because Cargo adds up the features of everything in a build: one crate that turns a feature on would turn it on for a server beside it. Only who starts the build sets the `cfg`; `uxide run gtk` and `uxide build gtk` do. `RUSTFLAGS` in the environment replaces flags in `.cargo/config.toml`, it does not add to them. The switch changes the flags of all crates, so give these builds a folder of their own with `CARGO_TARGET_DIR`.
 
-`uxide_desktop` is the only name for this question. Code that belongs to a server and must not get into an app asks for it together with the targets of phones and browsers:
+Each target has a switch of its own; macOS needs none, because Rust has a target for it. Code for both names both: `any(uxide_gtk, uxide_windows)`. Code that belongs to a server and must not get into an app asks for it together with the targets of phones and browsers:
 
 ```rust,ignore (a part of a file)
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 ```
 
 - The same condition works in `Cargo.toml`, in `[target.'cfg(…)'.dependencies]`, also for the crates that only the server of an app needs.
-- A macro must not write `uxide_desktop` into the code of an app: the compiler warns there about a name that it does not know. Let the macro call a `macro_rules!` of `uxide` that is defined in two ways, one for each case. Then `uxide` decides, and its `Cargo.toml` knows the name.
-- An app that uses the name itself adds `unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uxide_desktop)"] }` under `[lints.rust]`.
+- A macro must not write these names into the code of an app: the compiler warns there about names that it does not know. Let the macro call a `macro_rules!` of `uxide` that is defined in two ways, one for each case. Then `uxide` decides, and its `Cargo.toml` knows the names.
+- An app that uses them itself adds `unexpected_cfgs = { level = "warn", check-cfg = ["cfg(uxide_gtk)", "cfg(uxide_windows)"] }` under `[lints.rust]`.
 
-`scripts/desktop.sh` checks all of this and clicks through two apps in real windows: `gtk.rs` in `crates/uxide/tests/` is about threads, errors and the window, `gtk_app.rs` about everything else. It needs `apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus`. To try one by hand:
+`scripts/gtk.sh` checks all of this and clicks through two apps in real windows: `gtk.rs` in `crates/uxide/tests/` is about threads, errors and the window, `gtk_app.rs` about everything else. It needs `apt install libgtk-4-dev libsoup-3.0-dev xvfb dbus`. To try one by hand:
 
 ```bash
-RUSTFLAGS="--cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop cargo test -p uxide --test gtk -- --show
+RUSTFLAGS="--cfg uxide_gtk" CARGO_TARGET_DIR=target/gtk cargo test -p uxide --test gtk -- --show
 ```
 
 ## The command

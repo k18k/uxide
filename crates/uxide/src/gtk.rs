@@ -23,7 +23,7 @@
 //! signal sets the property of a widget with a function call. As on the other platforms, a
 //! property that depends on signals gets an effect that sets that one property.
 //!
-//! This module is compiled only with `--cfg uxide_desktop`, because a server for Linux has
+//! This module is compiled only with `--cfg uxide_gtk, uxide_windows`, because a server for Linux has
 //! the same target.
 
 use std::cell::{Cell, RefCell};
@@ -108,7 +108,7 @@ pub(crate) fn widget_of(element: crate::ElementRef) -> Option<gtk4::Widget> {
 // Start and end
 // ---------------------------------------------------------------------------
 
-/// How large the window is at first, and how small people can make it: `[desktop]` in `uxide.toml`.
+/// How large the window is at first, and how small people can make it: `[gtk]` in `uxide.toml`.
 pub fn set_sizes(width: i32, height: i32, min_width: i32, min_height: i32) {
     SIZES.set(((width.max(min_width), height.max(min_height)), (min_width, min_height)));
 }
@@ -204,7 +204,7 @@ fn follow_new_code() {
 
 /// Older code stays loaded: values that it has created may live on.
 fn load(path: &str) {
-    let main = library::open(path).and_then(|library| library::find(library, "__uxide_desktop"));
+    let main = library::open(path).and_then(|library| library::find(library, "__uxide_run"));
     let Some(main) = main else {
         return Gtk.show_error("Could not load the new code. Stop `uxide run` and start it again.");
     };

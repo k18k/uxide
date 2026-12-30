@@ -1086,16 +1086,29 @@ pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
+/// The size of the window at the first start and the smallest one, for each target whose program asks
+/// for it: `gtk(1000, 720, 360, 300), windows(…)`. The Mac has them in its `Info.plist`.
+fn windows_of(of: impl Fn(&str, &str) -> Option<String>) -> TokenStream2 {
+    let sizes = ["gtk", "windows"].map(|target| {
+        let side = |key: &str, usual: i32| of(target, key).and_then(|size| size.parse().ok()).unwrap_or(usual);
+        let (width, height) = (side("width", 1000), side("height", 720));
+        let (min_width, min_height) = (side("min_width", 360), side("min_height", 300));
+        let target = format_ident!("{target}");
+        quote!(#target(#width, #height, #min_width, #min_height))
+    });
+    quote!(#(#sizes),*)
+}
+
 /// What the app should know of its `uxide.toml`: the `languages`, a call that
 /// hands over the rest, and code that builds the app again when that file
 /// changes.
 fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
     else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), windows_of(|_, _| None));
     };
     let Ok(source) = std::fs::read_to_string(&path) else {
-        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), quote!(1000, 720, 0, 0));
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), windows_of(|_, _| None));
     };
     let path = path.to_string_lossy();
     let config = Config::read(&source, config::variant());
@@ -1107,9 +1120,6 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let (ios_id, android_id) = (id_of("ios"), id_of("android"));
     // As in the command: the app for the Mac is the one for the iPhone, until it says something else.
     let mac_id = of("mac", "id").unwrap_or_else(|| ios_id.clone());
-    let side = |key: &str, usual: i32| of("desktop", key).and_then(|size| size.parse().ok()).unwrap_or(usual);
-    let (width, height) = (side("width", 1000), side("height", 720));
-    let (min_width, min_height) = (side("min_width", 360), side("min_height", 300));
     let variant = config::variant().unwrap_or_default();
     let tracked = config::tracked();
     (
@@ -1130,7 +1140,7 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
             const _: &[u8] = ::core::include_bytes!(#path);
             #tracked
         ),
-        quote!(#width, #height, #min_width, #min_height),
+        windows_of(of),
     )
 }
 
@@ -1228,8 +1238,8 @@ pub fn t(input: TokenStream) -> TokenStream {
 ///
 /// On iOS this exports the `uxide_main` symbol that the Xcode project
 /// calls; on Android, the `JNI_OnLoad` that connects the app to its
-/// activity; on the web it becomes the function that runs when the page loads; in a desktop
-/// app, the one that the program of the generated project calls.
+/// activity; on the web it becomes the function that runs when the page loads; for
+/// `gtk` and `windows`, the one that the program of the generated project calls.
 #[proc_macro_attribute]
 pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     let function = parse_macro_input!(item as ItemFn);
@@ -1288,8 +1298,8 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             ::uxide::ios::mount_launched()
         }
 
-        // Whether this is a desktop app only `uxide` knows, not the crate of the app.
-        ::uxide::__desktop_main!(__uxide_main, #window);
+        // Whether this is an app for one of them only `uxide` knows, not the crate of the app.
+        ::uxide::__native_main!(__uxide_main, #window);
 
         #[cfg(target_os = "android")]
         #[unsafe(no_mangle)]

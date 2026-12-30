@@ -1,6 +1,6 @@
 #!/bin/bash
 # Hot reload on Linux: new code comes into the program that runs, which keeps its state and its
-# open screens. Needs what scripts/desktop.sh needs.
+# open screens. Needs what scripts/gtk.sh needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD

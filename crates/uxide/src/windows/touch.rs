@@ -40,6 +40,15 @@ fn address(view: &UIElement) -> usize {
     view.as_raw() as usize
 }
 
+/// Lets a view hear the pointer where it is empty.
+pub(super) fn feel(view: &UIElement) {
+    if let Ok(panel) = view.cast::<super::bindings::Panel>()
+        && panel.Background().is_err()
+    {
+        did(panel.SetBackground(&look::nothing()));
+    }
+}
+
 /// Whether a container does something when it is clicked.
 pub(super) fn is_button(view: &UIElement) -> bool {
     BUTTONS.with_borrow(|all| all.contains_key(&address(view)))

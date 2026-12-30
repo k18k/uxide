@@ -1,7 +1,6 @@
 //! Large files straight between the network and the disk, never whole in memory.
 
 use std::cell::Cell;
-use std::time::{Duration, Instant};
 
 use uxide::gtk::gtk4;
 
@@ -9,6 +8,7 @@ use gtk4::{gio, glib};
 use serde_json::{Value, json};
 use soup::prelude::*;
 
+use super::Teller;
 use crate::gtk::{headers_of, session};
 use crate::module::{Cancel, Reply};
 
@@ -17,22 +17,6 @@ const PRIORITY: glib::Priority = glib::Priority::DEFAULT;
 
 fn told(error: glib::Error) -> String {
     error.message().to_string()
-}
-
-/// Tells about progress, but not more often than somebody can see.
-struct Teller {
-    reply: Reply<Value>,
-    last: Cell<Option<Instant>>,
-}
-
-impl Teller {
-    fn tell(&self, bytes: u64, total: Option<u64>) {
-        const PAUSE: Duration = Duration::from_millis(100);
-        if Some(bytes) == total || self.last.get().is_none_or(|last| last.elapsed() > PAUSE) {
-            self.last.set(Some(Instant::now()));
-            (self.reply)(json!({ "bytes": bytes, "total": total }));
-        }
-    }
 }
 
 fn start(reply: Reply<Value>, work: impl Future<Output = Result<Value, String>> + 'static) -> Cancel {
@@ -60,7 +44,7 @@ pub(super) fn download(
     name: String,
     reply: Reply<Value>,
 ) -> Cancel {
-    let teller = Teller { reply: reply.clone(), last: Cell::new(None) };
+    let teller = Teller::new(&reply);
     start(reply, async move {
         let (message, _) = crate::gtk::net::message(&method, &url, &headers)?;
         let answer = session().send_future(&message, PRIORITY).await.map_err(told)?;
@@ -107,7 +91,7 @@ pub(super) fn upload(
     file: String,
     reply: Reply<Value>,
 ) -> Cancel {
-    let teller = Teller { reply: reply.clone(), last: Cell::new(None) };
+    let teller = Teller::new(&reply);
     start(reply, async move {
         let (message, content_type) = crate::gtk::net::message(&method, &url, &headers)?;
         let file = gio::File::for_uri(&file);

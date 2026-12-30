@@ -10,21 +10,25 @@ fail() { echo "error: $*" >&2; exit 1; }
 winui() { cargo tree -p uxide --locked --prefix none "$@" | grep -c '^windows-core ' || true; }
 
 echo "== Without the switch nothing needs WinUI, also not a server"
-[ "$(winui)" = 0 ] || fail "a build without --cfg uxide_desktop depends on windows-core"
+[ "$(winui)" = 0 ] || fail "a build without --cfg uxide_windows depends on windows-core"
 [ "$(winui --features server)" = 0 ] || fail "a server depends on windows-core"
 
 # A folder of its own, or each build would throw away what the other one compiled.
-export RUSTFLAGS="${RUSTFLAGS:-} --cfg uxide_desktop" CARGO_TARGET_DIR=target/desktop
-[ "$(winui)" != 0 ] || fail "a build with --cfg uxide_desktop does not depend on windows-core"
+export RUSTFLAGS="${RUSTFLAGS:-} --cfg uxide_windows" CARGO_TARGET_DIR=target/windows
+[ "$(winui)" != 0 ] || fail "a build with --cfg uxide_windows does not depend on windows-core"
 
-echo "== A desktop app with a server in it does not compile"
+echo "== An app with a server in it does not compile"
 if output=$(cargo check -p uxide --lib --features server --locked --color never 2>&1); then
-    fail "--cfg uxide_desktop and the feature server compile together"
+    fail "--cfg uxide_windows and the feature server compile together"
 fi
-grep -qF 'builds a desktop app, and the feature `server`' <<<"$output" || fail "the build failed with: $output"
+grep -qF 'build an app, and the feature `server`' <<<"$output" || fail "the build failed with: $output"
 
 echo "== Clippy"
-cargo clippy -p uxide --lib --test windows --test targets --locked -- -D warnings
+cargo clippy -p uxide --lib --tests --locked -- -D warnings
+
+echo "== Its parts without a window"
+cargo test -p uxide --lib --locked windows::
+cargo test -p uxide --test targets --locked
 
 echo "== A window"
 UXIDE_TEST=1 cargo test -p uxide --test windows --locked

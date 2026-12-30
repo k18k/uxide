@@ -689,15 +689,6 @@ Paths are relative to `uxide.toml`.
 | `splash` | path of a file with HTML | `[splash]` |
 | `push_key` | text: the public VAPID key | none |
 
-### [desktop]
-
-| Key | Type | Default |
-|---|---|---|
-| `width` | whole number, in points, at the first start | `1000` |
-| `height` | whole number, in points, at the first start | `720` |
-| `min_width` | whole number, in points | `360` |
-| `min_height` | whole number, in points | `300` |
-
 ### [mac]
 
 | Key | Type | Default |
@@ -706,6 +697,10 @@ Paths are relative to `uxide.toml`.
 | `category` | text like `"public.app-category.productivity"` | none |
 | `info` | table: `[mac.info]` | |
 | `entitlements` | table: `[mac.entitlements]` | |
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
 
 ### [gtk]
 
@@ -720,6 +715,19 @@ Paths are relative to `uxide.toml`.
 | `homepage` | text: an address | none |
 | `gnome` | text: a version of the GNOME runtime | `"50"` |
 | `flatpak_permissions` | list of options for `finish-args` | none |
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
+
+### [windows]
+
+| Key | Type | Default |
+|---|---|---|
+| `width` | whole number, in points, at the first start | `1000` |
+| `height` | whole number, in points, at the first start | `720` |
+| `min_width` | whole number, in points | `360` |
+| `min_height` | whole number, in points | `300` |
 
 ### [patchable]
 

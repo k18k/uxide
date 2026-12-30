@@ -15,12 +15,14 @@ use crate::platform::{absolute, after, platform, unencrypted};
 use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
 use crate::window::app_active;
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// Reports `{"open": true}`, `{"text": "…"}`, `{"bytes": "…"}` and, once at the
 /// end, `{"closed": "why"}`.
-#[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets", gtk = gtk, mac)]
+#[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets", gtk = gtk, windows = windows, mac)]
 trait Sockets {
     fn connect(id: u32, url: String) -> Events<Value>;
     fn send(id: u32, text: String);

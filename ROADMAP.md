@@ -82,7 +82,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 
 Apps for macOS and for Linux with GTK 4, then Windows: see [the plan](https://github.com/k18k/uxide/issues/138).
 
-- [x] `--cfg uxide_desktop` makes a build a desktop app; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
+- [x] `--cfg uxide_gtk` makes a build an app for Linux; a server is [another build](docs/src/contributing/architecture.md#a-server-and-a-desktop-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/desktop.md). Tried only on virtual screens, with X11 and Wayland.
 - [~] Linux: [most modules](https://k18k.github.io/uxide/reference/support.html#modules), tested with a made-up camera, microphone, browser and place
 - [x] Components for some targets, checked by the compiler, with `else` for the others

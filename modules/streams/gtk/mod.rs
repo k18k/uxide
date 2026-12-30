@@ -8,6 +8,7 @@ use gtk4::{gio, glib};
 use serde_json::{Value, json};
 use soup::prelude::*;
 
+use super::take_text;
 use crate::module::{Cancel, Reply};
 
 /// The server says something at least every 15 seconds.
@@ -55,28 +56,4 @@ async fn listen(url: &str, headers: &[(String, String)], body: String, reply: &R
         return Ok(json!({ "closed": "ended by the server" }));
     }
     Ok(json!({ "refused": status, "body": String::from_utf8_lossy(&waiting) }))
-}
-
-/// Takes what is complete: a piece can end in the middle of a letter.
-fn take_text(waiting: &mut Vec<u8>) -> String {
-    let complete = match std::str::from_utf8(waiting) {
-        Err(error) if error.error_len().is_none() => error.valid_up_to(),
-        _ => waiting.len(),
-    };
-    String::from_utf8_lossy(&waiting.drain(..complete).collect::<Vec<_>>()).into_owned()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::take_text;
-
-    #[test]
-    fn a_letter_that_is_cut_in_two_waits_for_its_end() {
-        let whole = "zażółć".as_bytes();
-        let mut waiting = whole[..3].to_vec();
-        assert_eq!(take_text(&mut waiting), "za");
-        waiting.extend_from_slice(&whole[3..]);
-        assert_eq!(take_text(&mut waiting), "żółć");
-        assert!(waiting.is_empty());
-    }
 }

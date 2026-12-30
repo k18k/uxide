@@ -4,9 +4,14 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 ## Unreleased
 
+To change in your app:
+
+- `[desktop]` in `uxide.toml` is gone. Its keys, `width`, `height`, `min_width` and `min_height`, stand under each target that has a window: `[mac]`, `[gtk]` and `[windows]`.
+- `uxide_desktop` in the `Cargo.toml` of an app with a server is now two names: write `uxide_gtk, uxide_windows` in its place. With the old one the crates of the server get into an app for Linux.
+
 New:
 
-- The beginning of a backend for Windows with WinUI 3, behind `--cfg uxide_desktop`: a window with one `Text`, the theme in light and dark, dialogs, timers and async code. The other elements, modules and `uxide run windows` [are not there yet](https://k18k.github.io/uxide/guide/desktop.html#windows). (#139)
+- The beginning of a backend for Windows with WinUI 3, behind `--cfg uxide_windows`: a window with one `Text`, the theme in light and dark, dialogs, timers and async code. The other elements, modules and `uxide run windows` [are not there yet](https://k18k.github.io/uxide/guide/desktop.html#windows). (#139)
 
 ## 0.7.1 (2026-12-29)
 

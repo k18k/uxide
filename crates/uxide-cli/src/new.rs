@@ -395,7 +395,7 @@ const TEMPLATES: [Template; 3] = [
         manifest: "\n# What only the server needs, such as a database, goes here and stays out of the apps. The last\n\
                    # name stands for those for a desktop.\n\
                    [target.'cfg(not(any(target_os = \"ios\", target_os = \"android\", target_family = \"wasm\", \
-                   uxide_desktop)))'.dependencies]\n",
+                   uxide_gtk, uxide_windows)))'.dependencies]\n",
         // For `#[rpc::server]` at a module with a file of its own.
         rust: Some("1.99"),
         server_features: &["server"],

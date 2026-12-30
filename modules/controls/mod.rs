@@ -41,8 +41,42 @@ use crate::prop::IntoProp;
 use crate::reactive::Signal;
 use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, frame_number, wish};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
-mod gtk;
+#[cfg(uxide_gtk)]
+#[path = "gtk/mod.rs"]
+mod native;
+#[cfg(uxide_windows)]
+#[path = "windows/mod.rs"]
+mod native;
+
+/// What one of the controls for choosing shows now.
+#[cfg(any(uxide_gtk, uxide_windows))]
+struct Choice {
+    titles: Vec<String>,
+    picked: Option<usize>,
+    disabled: bool,
+}
+
+/// What a slider shows now.
+#[cfg(any(uxide_gtk, uxide_windows))]
+struct Range {
+    value: f64,
+    min: f64,
+    max: f64,
+    disabled: bool,
+}
+
+/// What a control asks for what it shows; inside an effect it hears of changes.
+#[cfg(any(uxide_gtk, uxide_windows))]
+type Now<T> = Rc<dyn Fn() -> T>;
+/// Runs with what the user has picked.
+#[cfg(any(uxide_gtk, uxide_windows))]
+type Told<T> = Rc<dyn Fn(T)>;
+/// Runs with the number, and whether the user has let go.
+#[cfg(any(uxide_gtk, uxide_windows))]
+type Moved = Rc<dyn Fn(f64, bool)>;
+/// Returns the text, whether it is on, and whether it is disabled.
+#[cfg(any(uxide_gtk, uxide_windows))]
+type Checked = Now<(String, bool, bool)>;
 
 /// The colors that Android needs to draw a control. iOS and browsers have the
 /// theme at hand.
@@ -186,13 +220,13 @@ impl IntoView for Slider {
         let (min, max) = std::mem::replace(self.range(), (Prop::Static(0.0), Prop::Static(1.0)));
         let Slider { value, step, disabled, on_release, frame, .. } = self;
         let (low, high) = (min.clone(), max.clone());
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         let widget = {
             let (least, most, disabled) = (min.clone(), max.clone(), disabled.clone());
             let now = move || {
                 let (min, max) = (least.current(), most.current());
                 let value = value.map_or(min, |value| value.get());
-                gtk::Range { value, min, max, disabled: is(disabled.as_ref()) }
+                Range { value, min, max, disabled: is(disabled.as_ref()) }
             };
             let (low, high, on_release) = (min.clone(), max.clone(), on_release.clone());
             let moved = move |moved: f64, released: bool| {
@@ -204,8 +238,8 @@ impl IntoView for Slider {
                     run(moved);
                 }
             };
-            let (now, moved): (gtk::Now<_>, gtk::Moved) = (Rc::new(now), Rc::new(moved));
-            move || gtk::slider(step, now.clone(), moved.clone())
+            let (now, moved): (Now<_>, Moved) = (Rc::new(now), Rc::new(moved));
+            move || native::slider(step, now.clone(), moved.clone())
         };
         let mut native = Native::new("Slider")
             .swift("UxideSlider")
@@ -233,7 +267,7 @@ impl IntoView for Slider {
                     run(moved);
                 }
             });
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         {
             native = native.widget(widget);
         }
@@ -356,20 +390,20 @@ macro_rules! choice_element {
             fn into_view(self) -> Node {
                 let $Name { value, options, placeholder, disabled, frame } = self;
                 let shown = options.clone();
-                #[cfg(all(uxide_desktop, target_os = "linux"))]
+                #[cfg(any(uxide_gtk, uxide_windows))]
                 let widget = {
                     let (shown, disabled, placeholder) = (options.clone(), disabled.clone(), placeholder.clone());
-                    let now: gtk::Now<gtk::Choice> = Rc::new(move || {
+                    let now: Now<Choice> = Rc::new(move || {
                         let options = shown.current();
                         let chosen = value.map(|value| value.get());
-                        gtk::Choice {
+                        Choice {
                             picked: chosen.and_then(|chosen| options.iter().position(|(own, _)| *own == chosen)),
                             titles: options.iter().map(|(_, title)| title.clone()).collect(),
                             disabled: is(disabled.as_ref()),
                         }
                     });
                     let options = options.clone();
-                    let pick: gtk::Told<usize> = Rc::new(move |picked| {
+                    let pick: Told<usize> = Rc::new(move |picked| {
                         let options = crate::untrack(|| options.current());
                         if let (Some(value), Some((picked, _))) = (value, options.get(picked))
                             && value.is_alive()
@@ -379,8 +413,8 @@ macro_rules! choice_element {
                         }
                     });
                     move || match $name {
-                        "Select" => gtk::select(&placeholder, now.clone(), pick.clone()),
-                        name => gtk::group(name == "Segments", now.clone(), pick.clone()),
+                        "Select" => native::select(&placeholder, now.clone(), pick.clone()),
+                        name => native::group(name == "Segments", now.clone(), pick.clone()),
                     }
                 };
                 let mut native = Native::new($name)
@@ -406,7 +440,7 @@ macro_rules! choice_element {
                             value.set(picked.clone());
                         }
                     });
-                #[cfg(all(uxide_desktop, target_os = "linux"))]
+                #[cfg(any(uxide_gtk, uxide_windows))]
                 {
                     native = native.widget(widget);
                 }
@@ -578,7 +612,7 @@ impl IntoView for Checkbox {
     fn into_view(self) -> Node {
         let Checkbox { value, checked, on_change, text, disabled, frame } = self;
         let value = wish(value, checked, on_change);
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         let widget = {
             let (text, disabled) = (text.clone(), disabled.clone());
             let now = move || {
@@ -590,8 +624,8 @@ impl IntoView for Checkbox {
                     value.set(checked);
                 }
             };
-            let (now, set): (gtk::Checked, gtk::Told<bool>) = (Rc::new(now), Rc::new(set));
-            move || gtk::checkbox(now.clone(), set.clone())
+            let (now, set): (Checked, Told<bool>) = (Rc::new(now), Rc::new(set));
+            move || native::checkbox(now.clone(), set.clone())
         };
         let mut native = Native::new("Checkbox")
             .swift("UxideCheckbox")
@@ -609,7 +643,7 @@ impl IntoView for Checkbox {
                     value.set(checked);
                 }
             });
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         {
             native = native.widget(widget);
         }
@@ -662,12 +696,11 @@ impl ProgressBar {
 impl IntoView for ProgressBar {
     fn into_view(self) -> Node {
         let ProgressBar { value, frame } = self;
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         let widget = {
             let value = value.clone();
-            let now: gtk::Now<Option<f64>> =
-                Rc::new(move || value.as_ref().map(|value| value.current().clamp(0.0, 1.0)));
-            move || gtk::progress(now.clone())
+            let now: Now<Option<f64>> = Rc::new(move || value.as_ref().map(|value| value.current().clamp(0.0, 1.0)));
+            move || native::progress(now.clone())
         };
         let mut native = Native::new("ProgressBar")
             .swift("UxideProgressBar")
@@ -677,7 +710,7 @@ impl IntoView for ProgressBar {
                 let value = value.as_ref().map(|value| value.current().clamp(0.0, 1.0));
                 json!({ "value": value, "colors": colors() })
             });
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         {
             native = native.widget(widget);
         }

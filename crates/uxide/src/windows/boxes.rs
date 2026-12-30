@@ -66,7 +66,7 @@ impl From<Rc<Region>> for Built {
 }
 
 /// A view of WinUI as what an element becomes.
-pub(super) fn view(native: &impl Interface) -> Built {
+pub(crate) fn view(native: &impl Interface) -> Built {
     Built::View(base(native))
 }
 

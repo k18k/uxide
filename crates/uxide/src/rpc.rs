@@ -160,13 +160,13 @@
 mod call;
 mod error;
 // What follows is a part of servers and tests, and of no app.
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 mod alarm;
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 mod feeds;
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 mod service;
-#[cfg(all(test, not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))))]
+#[cfg(all(test, not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))))]
 mod tests;
 
 pub use call::{
@@ -175,14 +175,14 @@ pub use call::{
 };
 pub(crate) use call::{key_of, refusal};
 pub use error::{Error, HasNoText, HasText, Never, OwnError, Refusal, Result, Text};
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 pub use feeds::{Chunks, Feed, Topic};
 #[cfg(all(
     feature = "server",
-    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))
+    not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))
 ))]
 pub(crate) use service::report;
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 pub use service::{
     Context, End, Finished, Given, Limits, Next, Reply, RootOf, Serve, Service, Working, fed, made, on_server_error,
     passed, plain,
@@ -196,18 +196,18 @@ pub use uxide_macros::{
 };
 
 /// What a subscription returns, from `Topic::feed`. An app knows only its name.
-#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))]
+#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))]
 pub struct Feed<T>(std::marker::PhantomData<fn() -> T>);
 
 /// The code in it, in a server and in tests. An app contains nothing of it.
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_server {
     ($($code:tt)*) => { $($code)* };
 }
 
-#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop))]
+#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_server {

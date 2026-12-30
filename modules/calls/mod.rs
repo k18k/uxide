@@ -26,7 +26,7 @@
 //! device to the other.
 
 // It is not for Linux, where only its types are left.
-#![cfg_attr(all(uxide_desktop, target_os = "linux"), allow(unused_imports, dead_code))]
+#![cfg_attr(any(uxide_gtk, uxide_windows), allow(unused_imports, dead_code))]
 
 use std::rc::Rc;
 
@@ -300,8 +300,9 @@ impl Call {
 /// it, so it must be on the screen for a call without pictures too. It fills the
 /// container around it.
 ///
-/// Not on Linux, where the systems leave WebRTC out of WebKitGTK.
-#[component(not(gtk))]
+/// Not on Linux, where the systems leave WebRTC out of WebKitGTK, and not on Windows yet, which has
+/// no `WebView`.
+#[component(not(gtk, windows))]
 pub fn CallPicture(call: Call) -> impl IntoView {
     ux! {
         WebView {
@@ -314,7 +315,7 @@ pub fn CallPicture(call: Call) -> impl IntoView {
     }
 }
 
-#[cfg(all(test, not(all(uxide_desktop, target_os = "linux"))))]
+#[cfg(all(test, not(any(uxide_gtk, uxide_windows))))]
 mod tests {
     use super::*;
     use crate::headless::Headless;

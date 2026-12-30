@@ -33,12 +33,20 @@ fn Editor() -> impl IntoView {
 
 The next click on the button that closes the window asks again. `close_window()` closes it without asking. The app ends with its window. At the next start the window is as large as it was.
 
-How small people can make it stands in `uxide.toml`:
+How large it is at first, and how small people can make it, stands in `uxide.toml` under each target that has a window:
 
 ```toml
-[desktop]
+[mac]
+width = 900         # 1000 without this
 min_width = 480     # 360 without this
-min_height = 400    # 300 without this
+
+[gtk]
+width = 900
+min_width = 480
+
+[windows]
+width = 900
+min_width = 480
 ```
 
 ## Files of the user

@@ -178,12 +178,12 @@ impl Arguments {
 
 /// Takes the answer of a function in Rust, or each value of one that sends events. Runs it on the
 /// main thread.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(any(uxide_gtk, uxide_windows))]
 pub type Reply<T> = Rc<dyn Fn(T)>;
 
 /// A native function of a desktop app: Rust like the rest, so it gets the values as they are, and
 /// nothing is turned into text on the way.
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(any(uxide_gtk, uxide_windows))]
 type Direct<T> = Box<dyn FnOnce(Reply<T>) -> Cancel>;
 
 type Decode<T> = fn(&str) -> Result<T, String>;
@@ -205,7 +205,7 @@ struct Prepared<T> {
     target: Target,
     arguments: Arguments,
     decode: Decode<T>,
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(any(uxide_gtk, uxide_windows))]
     direct: Option<Direct<T>>,
 }
 
@@ -215,19 +215,19 @@ impl<T: 'static> Prepared<T> {
             target,
             arguments,
             decode,
-            #[cfg(all(uxide_desktop, target_os = "linux"))]
+            #[cfg(any(uxide_gtk, uxide_windows))]
             direct: None,
         }
     }
 
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(any(uxide_gtk, uxide_windows))]
     fn direct(target: Target, direct: Direct<T>) -> Self {
         let decode: Decode<T> = |_| unreachable!("nothing is sent as text");
         Prepared { target, arguments: Arguments::default(), decode, direct: Some(direct) }
     }
 
     fn available(&self) -> bool {
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         if self.direct.is_some() {
             return true;
         }
@@ -235,7 +235,7 @@ impl<T: 'static> Prepared<T> {
     }
 
     fn start(self, events: bool, receive: impl Fn(T) + 'static) -> Cancel {
-        #[cfg(all(uxide_desktop, target_os = "linux"))]
+        #[cfg(any(uxide_gtk, uxide_windows))]
         if let Some(direct) = self.direct {
             return direct(Rc::new(move |value| guard(|| receive(value))));
         }
@@ -278,7 +278,7 @@ impl<M, T: 'static> Call<M, T> {
         Call { prepared: Prepared::new(target, arguments, decode), fallback: Fallback::None, module: PhantomData }
     }
 
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(any(uxide_gtk, uxide_windows))]
     #[doc(hidden)]
     pub fn direct(target: Target, start: impl FnOnce(Reply<T>) + 'static) -> Self {
         let start = Box::new(move |reply| {
@@ -354,7 +354,7 @@ impl<T: 'static, M> Events<T, M> {
         Events { prepared: Prepared::new(target, arguments, decode), module: PhantomData }
     }
 
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(any(uxide_gtk, uxide_windows))]
     #[doc(hidden)]
     pub fn direct(target: Target, start: impl FnOnce(Reply<T>) -> Cancel + 'static) -> Self {
         Events { prepared: Prepared::direct(target, Box::new(start)), module: PhantomData }

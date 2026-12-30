@@ -22,10 +22,12 @@ use crate::platform::{Request, Response, platform, timestamp};
 use crate::router::{decode, encode};
 use crate::tasks::{Reply, reply};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", gtk = gtk, mac)]
+#[native_module(ios = "UxideSignIn", android = "dev.uxide.SignIn", web = "UxideSignIn", gtk = gtk, windows = windows, mac)]
 trait SignIn {
     /// Adds a state and a challenge to `url`, opens it, and answers with the
     /// address that the page went to in the end, or with `null` if the user closed

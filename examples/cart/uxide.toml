@@ -11,7 +11,15 @@ platforms = ["ios", "android", "web", "mac", "gtk"]
 # Designed for a phone; centered in a wider window.
 max_width = 640
 
-[desktop]
+[mac]
 # As narrow as on a phone, since there is one column.
+width = 420
+height = 720
+
+[gtk]
+width = 420
+height = 720
+
+[windows]
 width = 420
 height = 720

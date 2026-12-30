@@ -9,10 +9,12 @@ use uxide_macros::native_module;
 use crate::files::PickedFile;
 use crate::tasks::{Reply, reply};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideRecorder", android = "dev.uxide.Recorder", web = "UxideRecorder", gtk = gtk, mac)]
+#[native_module(ios = "UxideRecorder", android = "dev.uxide.Recorder", web = "UxideRecorder", gtk = gtk, windows = windows, mac)]
 trait Recorder {
     fn start() -> Result<(), String>;
     /// With `keep` it answers with the file.

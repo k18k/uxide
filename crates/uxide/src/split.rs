@@ -144,7 +144,7 @@ impl IntoView for Split {
 
 /// The pointer says that the line can be moved.
 fn show_where_it_moves(_handle: ElementRef, _vertical: bool) {
-    #[cfg(all(uxide_desktop, target_os = "linux"))]
+    #[cfg(uxide_gtk)]
     crate::platform::platform().timeout(
         0,
         Box::new(move || {

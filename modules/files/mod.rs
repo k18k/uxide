@@ -8,10 +8,12 @@ use uxide_macros::native_module;
 use crate::context::Context;
 use crate::platform::{HttpDone, Request, guard, platform};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 pub(crate) mod gtk;
+#[cfg(uxide_windows)]
+pub(crate) mod windows;
 
-#[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles", gtk = gtk, mac)]
+#[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles", gtk = gtk, windows = windows, mac)]
 trait Files {
     fn pick_file() -> Option<Value>;
 }
@@ -46,9 +48,24 @@ impl PickedFile {
         platform().http(Request::get(&self.url), Box::new(move |answer| done(answer.map(|answer| answer.body))));
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let path = crate::router::decode(self.url.trim_start_matches("file://"), false);
-            done(std::fs::read(path).map_err(|error| format!("Could not read {}: {error}", self.name)));
+            done(std::fs::read(path_of(&self.url)).map_err(|error| format!("Could not read {}: {error}", self.name)));
         }
+    }
+}
+
+/// The file at an address like `file:///home/ada/a%20b.png`, or like `file:///C:/a.png` and
+/// `file://server/a.png` on Windows.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn path_of(url: &str) -> std::path::PathBuf {
+    let path = crate::router::decode(url.trim_start_matches("file://"), false);
+    if !cfg!(target_os = "windows") {
+        return path.into();
+    }
+    match path.strip_prefix('/') {
+        Some(path) => path.into(),
+        // With a letter for the drive, but without the third stroke.
+        None if path.as_bytes().get(1) == Some(&b':') => path.into(),
+        None => format!("//{path}").into(),
     }
 }
 

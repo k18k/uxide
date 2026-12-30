@@ -154,7 +154,8 @@ impl Plural {
     all(target_arch = "wasm32", not(target_os = "wasi")),
     target_os = "ios",
     target_os = "android",
-    all(uxide_desktop, any(target_os = "linux", target_os = "windows"))
+    uxide_gtk,
+    uxide_windows
 ))]
 pub(crate) fn is_known() -> bool {
     OFFERED.with_borrow(|offered| !offered.is_empty())

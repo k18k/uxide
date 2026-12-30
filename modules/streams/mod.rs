@@ -16,12 +16,14 @@ use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
 use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal};
 use crate::window::app_active;
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
 /// Reports `{"open": true}`, `{"text": "…"}` and, once at the end, `{"closed": "why"}`
 /// or, without any of the others, `{"refused": 401, "body": "…"}`.
-#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk, mac)]
+#[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk, windows = windows, mac)]
 trait Streams {
     fn open(url: String, headers: Vec<(String, String)>, body: String) -> Events<Value>;
 }
@@ -326,8 +328,33 @@ pub fn subscription<P: Mounted<Kind: IsSubscription>>(
 }
 
 /// The answer of a server in a test, as the native half tells it.
-#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_desktop)))]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 pub(crate) fn as_event(response: &Response, is_stream: bool) -> Value {
     use serde_json::json;
     if is_stream { json!({ "open": true }) } else { json!({ "refused": response.status, "body": response.text() }) }
+}
+
+/// Takes what is complete: a piece can end in the middle of a letter.
+#[cfg(any(uxide_gtk, uxide_windows))]
+fn take_text(waiting: &mut Vec<u8>) -> String {
+    let complete = match std::str::from_utf8(waiting) {
+        Err(error) if error.error_len().is_none() => error.valid_up_to(),
+        _ => waiting.len(),
+    };
+    String::from_utf8_lossy(&waiting.drain(..complete).collect::<Vec<_>>()).into_owned()
+}
+
+#[cfg(all(test, any(uxide_gtk, uxide_windows)))]
+mod pieces {
+    use super::take_text;
+
+    #[test]
+    fn a_letter_that_is_cut_in_two_waits_for_its_end() {
+        let whole = "zażółć".as_bytes();
+        let mut waiting = whole[..3].to_vec();
+        assert_eq!(take_text(&mut waiting), "za");
+        waiting.extend_from_slice(&whole[3..]);
+        assert_eq!(take_text(&mut waiting), "żółć");
+        assert!(waiting.is_empty());
+    }
 }

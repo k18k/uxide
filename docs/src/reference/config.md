@@ -172,17 +172,6 @@ Texts, numbers and `true` or `false` that [`app_value!("name")`](../guide/varian
 
 [Another build of the app](../guide/variants.md), such as `[variant.staging]`, for `--variant staging`. It has the keys of `[app]` and `values`, and the other sections below it, like `[variant.staging.ios]`. What it does not name stays as it is. Since 0.2.
 
-## [desktop]
-
-The window of an app for macOS or Linux. Since 0.5.
-
-| Key | Default | |
-|---|---|---|
-| `width` | `1000` | How large the window is at the first start, in points; afterwards as the user left it. Since 0.6 |
-| `height` | `720` | The same for its height. Since 0.6 |
-| `min_width` | `360` | How small people can make the window, in points |
-| `min_height` | `300` | The same for its height |
-
 ## [mac]
 
 What an app for the Mac has of its own; see [Desktop apps](../guide/desktop.md#macos). Everything else comes from `[ios]`: `team`, `frameworks`, packages and the texts of `[ios.info]`. Since 0.5.
@@ -193,6 +182,10 @@ What an app for the Mac has of its own; see [Desktop apps](../guide/desktop.md#m
 | `category` | none | Where the store sorts it in, like `"public.app-category.productivity"`: [Apple's names](https://developer.apple.com/documentation/bundleresources/information-property-list/lsapplicationcategorytype). The App Store wants one |
 | `[mac.info]` | | `Info.plist` entries beside those of `[ios.info]`, or in their place |
 | `[mac.entitlements]` | | What the app may do besides, such as `"com.apple.security.print" = true`. Those of `[ios.entitlements]` are not taken over |
+| `width` | `1000` | How large the window is at the first start, in points; afterwards as the user left it |
+| `height` | `720` | The same for its height |
+| `min_width` | `360` | How small people can make the window, in points |
+| `min_height` | `300` | The same for its height |
 
 ## [gtk]
 
@@ -208,6 +201,21 @@ What desktops and shops for apps show; see [Desktop apps](../guide/desktop.md). 
 | `developer`, `homepage` | none | Who makes it, and an address |
 | `gnome` | `"50"` | The version of the GNOME runtime that a Flatpak uses |
 | `flatpak_permissions` | none | What a Flatpak may do besides, like `["--filesystem=xdg-music:ro"]` |
+| `width` | `1000` | How large the window is at the first start, in points; afterwards as the user left it |
+| `height` | `720` | The same for its height |
+| `min_width` | `360` | How small people can make the window, in points |
+| `min_height` | `300` | The same for its height |
+
+## [windows]
+
+The window of an app for Windows. Since the next version.
+
+| Key | Default | |
+|---|---|---|
+| `width` | `1000` | How large the window is at the first start, in points; afterwards as the user left it |
+| `height` | `720` | The same for its height |
+| `min_width` | `360` | How small people can make the window, in points |
+| `min_height` | `300` | The same for its height |
 
 ## [patchable]
 

@@ -1,17 +1,17 @@
 //! Everything else that an app does on Linux, one step after another in a real window: layout,
-//! elements, screens, lists, the network and modules. `scripts/desktop.sh` runs it.
+//! elements, screens, lists, the network and modules. `scripts/gtk.sh` runs it.
 //!
 //! The server it talks to is in this file. With `-- --show` the window stays.
 
-#[cfg(not(all(uxide_desktop, target_os = "linux")))]
+#[cfg(not(uxide_gtk))]
 fn main() {}
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 fn main() -> std::process::ExitCode {
     app::run()
 }
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod app {
     use std::cell::{Cell, RefCell};
     use std::rc::Rc;

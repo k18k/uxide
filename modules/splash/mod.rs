@@ -7,10 +7,12 @@ use uxide_macros::native_module;
 
 use crate::reactive::{effect, on_cleanup};
 
-#[cfg(all(uxide_desktop, target_os = "linux"))]
+#[cfg(uxide_gtk)]
 mod gtk;
+#[cfg(uxide_windows)]
+mod windows;
 
-#[native_module(ios = "UxideSplash", android = "dev.uxide.Splash", web = "UxideSplash", gtk = gtk, mac)]
+#[native_module(ios = "UxideSplash", android = "dev.uxide.Splash", web = "UxideSplash", gtk = gtk, windows = windows, mac)]
 trait Splash {
     /// From now on the splash screen stays. Too late once it has gone.
     fn keep();

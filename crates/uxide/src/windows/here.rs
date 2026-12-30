@@ -6,7 +6,7 @@ use std::thread::ThreadId;
 
 /// WinUI wants handlers and objects that any thread could use, and uses those of a window only on
 /// the thread of the window. This holds what belongs to that thread, and refuses all others.
-pub(super) struct Here<T> {
+pub(crate) struct Here<T> {
     value: ManuallyDrop<T>,
     home: ThreadId,
 }

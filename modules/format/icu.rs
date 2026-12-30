@@ -1,15 +1,13 @@
 //! Writes numbers and dates with ICU, the library that Android and browsers use for it too.
 //!
-//! It is on almost every computer with Linux, but the names of its functions end with its version,
-//! so the app looks for it when it runs. Without it, everything is written in English.
+//! Windows has it, and almost every computer with Linux. There the names of its functions end with
+//! its version, so the app looks for it when it runs. Without it, everything is written in English.
 
 use std::cell::OnceCell;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
 
-use gtk4::glib;
 use serde_json::Value;
-use uxide::gtk::gtk4;
 
 use crate::dates::{Date, Time};
 use crate::module::Reply;
@@ -27,6 +25,16 @@ type Object = *mut c_void;
 type Letters = *const u16;
 /// Zero or less means that it has worked.
 type Status = *mut c_int;
+
+/// The library, and what the names of its functions end with.
+fn library() -> Option<(*mut c_void, String)> {
+    use crate::library::open;
+    if cfg!(target_os = "windows") {
+        return Some((open("icu.dll")?, String::new()));
+    }
+    // The oldest has all functions, and the newest is one of the coming years.
+    (63..120).rev().find_map(|version| Some((open(&format!("libicui18n.so.{version}"))?, format!("_{version}"))))
+}
 
 /// The functions, with the types of ICU's C headers, which have not changed since version 62.
 struct Icu {
@@ -79,55 +87,35 @@ fn open(close: unsafe extern "C" fn(Object), open: impl Fn(Status) -> Object) ->
 
 impl Icu {
     fn find() -> Option<Icu> {
-        #[link(name = "dl")]
-        unsafe extern "C" {
-            fn dlopen(file: *const c_char, how: c_int) -> *mut c_void;
-            fn dlsym(library: *mut c_void, name: *const c_char) -> *mut c_void;
+        let (library, version) = library()?;
+        macro_rules! function {
+            ($name:literal) => {{
+                let found = crate::library::find(library, &format!("{}{version}", $name))?;
+                // SAFETY: the function under this name has the type of the field, see `Icu`.
+                #[allow(clippy::missing_transmute_annotations, reason = "the field says it")]
+                unsafe {
+                    std::mem::transmute::<*mut c_void, _>(found)
+                }
+            }};
         }
-        const NOW: c_int = 2;
-        // The oldest has all functions, and the newest is one of the coming years.
-        for version in (63..120).rev() {
-            let file = CString::new(format!("libicui18n.so.{version}")).ok()?;
-            // SAFETY: the name is a valid C string. The library stays loaded.
-            let library = unsafe { dlopen(file.as_ptr(), NOW) };
-            if library.is_null() {
-                continue;
-            }
-            macro_rules! function {
-                ($name:literal) => {{
-                    let name = CString::new(format!("{}_{version}", $name)).ok()?;
-                    // SAFETY: the library is open, and the name is a valid C string.
-                    let found = unsafe { dlsym(library, name.as_ptr()) };
-                    if found.is_null() {
-                        return None;
-                    }
-                    // SAFETY: the function under this name has the type of the field, see `Icu`.
-                    #[allow(clippy::missing_transmute_annotations, reason = "the field says it")]
-                    unsafe {
-                        std::mem::transmute::<*mut c_void, _>(found)
-                    }
-                }};
-            }
-            return Some(Icu {
-                number_open: function!("unumf_openForSkeletonAndLocale"),
-                number_result: function!("unumf_openResult"),
-                number_format: function!("unumf_formatDouble"),
-                number_text: function!("unumf_resultToString"),
-                number_result_close: function!("unumf_closeResult"),
-                number_close: function!("unumf_close"),
-                patterns_open: function!("udatpg_open"),
-                patterns_best: function!("udatpg_getBestPattern"),
-                patterns_close: function!("udatpg_close"),
-                date_open: function!("udat_open"),
-                date_format: function!("udat_format"),
-                date_close: function!("udat_close"),
-                ago_open: function!("ureldatefmt_open"),
-                ago_named: function!("ureldatefmt_format"),
-                ago_counted: function!("ureldatefmt_formatNumeric"),
-                ago_close: function!("ureldatefmt_close"),
-            });
-        }
-        None
+        Some(Icu {
+            number_open: function!("unumf_openForSkeletonAndLocale"),
+            number_result: function!("unumf_openResult"),
+            number_format: function!("unumf_formatDouble"),
+            number_text: function!("unumf_resultToString"),
+            number_result_close: function!("unumf_closeResult"),
+            number_close: function!("unumf_close"),
+            patterns_open: function!("udatpg_open"),
+            patterns_best: function!("udatpg_getBestPattern"),
+            patterns_close: function!("udatpg_close"),
+            date_open: function!("udat_open"),
+            date_format: function!("udat_format"),
+            date_close: function!("udat_close"),
+            ago_open: function!("ureldatefmt_open"),
+            ago_named: function!("ureldatefmt_format"),
+            ago_counted: function!("ureldatefmt_formatNumeric"),
+            ago_close: function!("ureldatefmt_close"),
+        })
     }
 
     fn write(&self, what: &Value) -> Option<String> {
@@ -217,8 +205,7 @@ impl Icu {
 
 /// Milliseconds since 1970, as if the clock showed UTC.
 fn moment(date: Date, time: Time) -> f64 {
-    let made = glib::DateTime::from_utc(date.year, date.month as i32, date.day as i32, 0, 0, 0.0);
-    let day = made.map_or(0.0, |moment| moment.to_unix() as f64);
+    let day = crate::dates::days_since_1970(date) as f64 * 86_400.0;
     (day + f64::from(time.hour * 3600 + time.minute * 60)) * 1000.0
 }
 

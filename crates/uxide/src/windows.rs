@@ -17,7 +17,7 @@
 //! descriptions of Microsoft. WinUI wants handlers that could go to another thread, so none of
 //! them captures anything of the app: they find it in the `thread_local!`s below.
 //!
-//! This module is compiled only with `--cfg uxide_desktop`, because a server for Windows has
+//! This module is compiled only with `--cfg uxide_windows`, because a server for Windows has
 //! the same target.
 
 use std::cell::{Cell, RefCell};
@@ -25,7 +25,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use windows_core::{Interface, implement_decl};
@@ -52,42 +52,46 @@ use bindings::{
     clippy::all,
     reason = "it is generated: scripts/windows-bindings"
 )]
-mod bindings;
-mod boxes;
-mod dialogs;
+pub(crate) mod bindings;
+pub(crate) mod boxes;
+pub(crate) mod dialogs;
 mod drawing;
-mod elements;
-mod here;
+pub(crate) mod elements;
+pub(crate) mod here;
 mod keys;
+pub(crate) mod links;
 mod lists;
-mod look;
+pub(crate) mod look;
+pub(crate) mod menus;
 mod motion;
-mod net;
+pub(crate) mod net;
 mod pictures;
 #[doc(hidden)]
 pub mod probe;
 mod runtime;
 mod screens;
-mod share;
+pub(crate) mod share;
 mod storage;
-mod touch;
+pub(crate) mod touch;
 
 pub(crate) use boxes::Built;
 pub(crate) use drawing::{build_canvas, build_icon, measure_text};
 pub use elements::NativeView;
 pub(crate) use elements::{build_button, build_keyed, build_native, build_spinner, build_switch, build_text_input};
-use here::Here;
+pub(crate) use here::Here;
 pub(crate) use keys::on_keys;
 pub(crate) use lists::build_list;
 pub(crate) use pictures::build_image;
+pub(crate) use runtime::wide;
 pub(crate) use screens::{build_stack, build_tabs};
+pub(crate) use share::window_handle;
 
 /// The app's root.
 pub(crate) type BuiltRoot = Built;
 
 /// The window, and what fills it.
 #[derive(Clone)]
-struct Shown {
+pub(crate) struct Shown {
     window: Window,
     root: Grid,
 }
@@ -123,30 +127,64 @@ static HOME: OnceLock<DispatcherQueue> = OnceLock::new();
 
 /// The value of something that fails only when WinUI is broken or used in a wrong way.
 #[track_caller]
-fn did<T>(result: windows_core::Result<T>) -> T {
+pub(crate) fn did<T>(result: windows_core::Result<T>) -> T {
     result.unwrap_or_else(|error| panic!("Windows refused something: {error}"))
 }
 
 /// A view as one of the classes that it is made of, whose functions it has too.
-fn base<Class: Interface>(view: &impl Interface) -> Class {
+pub(crate) fn base<Class: Interface>(view: &impl Interface) -> Class {
     did(view.cast())
 }
 
 /// Listens for as long as the part of the app that is built now is there. The handler may hold the
 /// view that it listens to: it goes with the listening.
-fn keep(heard: windows_core::EventRevoker) {
+pub(crate) fn keep(heard: windows_core::EventRevoker) {
     on_cleanup(move || drop(heard));
 }
 
 /// Runs something each time a view comes into the window.
-fn on_loaded(view: &FrameworkElement, run: impl Fn() + 'static) {
+pub(crate) fn on_loaded(view: &FrameworkElement, run: impl Fn() + 'static) {
     let run = Here::new(run);
     keep(did(view.Loaded(move |_, _| guard(&*run))));
 }
 
 /// A text as WinUI takes any value.
-fn text_of(text: &str) -> windows_core::IInspectable {
+pub(crate) fn text_of(text: &str) -> windows_core::IInspectable {
     base(&windows_reference::IReference::from(text))
+}
+
+/// Hears what other threads tell, one after the other and on this thread.
+pub(crate) fn from_afar<T: Send + 'static>(hear: impl Fn(T) + 'static) -> impl Fn(T) + Send + Sync + 'static {
+    let (home, hear) = (crate::tasks::main_thread(), Arc::new(Here::new(hear)));
+    move |told| {
+        let hear = hear.clone();
+        home.run(move || (**hear)(told));
+    }
+}
+
+/// A name for a file that no other one has.
+pub(crate) fn random_name() -> String {
+    use std::hash::{BuildHasher, Hasher, RandomState};
+    format!("{:016x}", RandomState::new().build_hasher().finish())
+}
+
+/// The name under which the system knows the app, for what it shows outside of the window.
+pub(crate) fn identity() -> String {
+    let info = crate::app_info();
+    runtime::register(&info.id, &info.name);
+    info.id
+}
+
+/// Shows the window to the user, wherever it is.
+pub(crate) fn come_to_front() {
+    let Some(window) = window_handle() else { return };
+    // SAFETY: the window is there for as long as the app.
+    unsafe {
+        if bindings::IsIconic(window).as_bool() {
+            let _ = bindings::ShowWindow(window, bindings::SW_RESTORE);
+        }
+        let _ = bindings::SetForegroundWindow(window);
+    }
 }
 
 /// The time since the start, in milliseconds.
@@ -161,8 +199,23 @@ fn is_held(key: bindings::VirtualKey) -> bool {
     unsafe { bindings::GetKeyState(key.0) < 0 }
 }
 
+/// The view that an element of the app has become.
+pub(crate) fn widget_of(element: crate::ElementRef) -> Option<UIElement> {
+    ELEMENTS.with_borrow(|all| all.get(&element.id()).cloned())
+}
+
+/// The views of all elements that are there, by their number.
+pub(crate) fn all_elements() -> Vec<(u64, UIElement)> {
+    ELEMENTS.with_borrow(|all| all.iter().map(|(id, view)| (*id, view.clone())).collect())
+}
+
+/// The window as the system sees it.
+pub(crate) fn app_window() -> Option<bindings::IAppWindow> {
+    Some(base(&did(base::<IWindow2>(&shown()?.window).AppWindow())))
+}
+
 /// The view that fills the window.
-fn host_window() -> Option<UIElement> {
+pub(crate) fn host_window() -> Option<UIElement> {
     Some(base(&shown()?.root))
 }
 
@@ -217,7 +270,7 @@ impl IXamlMetadataProvider_Impl for App_Impl {
 // Start and end
 // ---------------------------------------------------------------------------
 
-/// How large the window is at first, and how small people can make it: `[desktop]` in `uxide.toml`.
+/// How large the window is at first, and how small people can make it: `[windows]` in `uxide.toml`.
 pub fn set_sizes(width: i32, height: i32, min_width: i32, min_height: i32) {
     SIZES.set(((width.max(min_width), height.max(min_height)), (min_width, min_height)));
 }
@@ -263,6 +316,10 @@ fn open() {
     if let Some(app_main) = APP_MAIN.take() {
         guard(app_main);
     }
+    if links::are_taken() {
+        std::process::exit(0);
+    }
+    runtime::identify(&crate::app_info().id);
 
     let window = did(Window::new());
     let root = did(Grid::new());
@@ -291,6 +348,7 @@ fn open() {
         }
     });
     did(window.Activate());
+    links::follow();
 }
 
 /// WinUI counts the size of a window in the dots of the screen, and everything in it in points.
@@ -392,8 +450,22 @@ fn call_home(run: fn()) {
     }
 }
 
+/// Does something that takes the user's time on a thread of its own, and goes on here with what comes
+/// of it.
+pub(crate) fn aside<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(T) + 'static) {
+    let (home, done) = (crate::tasks::main_thread(), Here::new(Cell::new(Some(done))));
+    std::thread::spawn(move || {
+        let made = work();
+        home.run(move || {
+            if let Some(done) = done.take() {
+                done(made);
+            }
+        });
+    });
+}
+
 /// Runs `work` as soon as WinUI is done with what it does now.
-fn soon(work: impl FnOnce() + 'static) {
+pub(crate) fn soon(work: impl FnOnce() + 'static) {
     NEXT.with_borrow_mut(|next| next.push_back(Box::new(work)));
     call_home(|| {
         if let Some(work) = NEXT.with_borrow_mut(VecDeque::pop_front) {

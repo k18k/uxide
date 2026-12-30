@@ -3,15 +3,15 @@
 //!
 //! Not a normal test, because WinUI wants the main thread and `cargo test` gives a test another.
 
-#[cfg(not(all(uxide_desktop, target_os = "windows")))]
+#[cfg(not(uxide_windows))]
 fn main() {}
 
-#[cfg(all(uxide_desktop, target_os = "windows"))]
+#[cfg(uxide_windows)]
 fn main() -> std::process::ExitCode {
     app::run()
 }
 
-#[cfg(all(uxide_desktop, target_os = "windows"))]
+#[cfg(uxide_windows)]
 mod app {
     use std::cell::{Cell, RefCell};
 
