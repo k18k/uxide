@@ -37,6 +37,8 @@ fn main() {
 }
 ```
 
+**[Try it in your browser](https://uxide-playground.mwdentry.stream/)**: change this example and see it run, without installing anything.
+
 - **Native views.** A component runs once. A signal is tied to the one view that shows it, with no virtual DOM and no diffing.
 - **Only Rust to maintain.** The Xcode, Gradle and web projects are generated from one `uxide.toml`.
 - **Batteries included.** Navigation, server data with a cache, themes with dark mode, long lists, storage, icons.
