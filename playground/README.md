@@ -44,6 +44,7 @@ Put it behind a proxy that brings HTTPS, on **a domain where nothing else runs**
 It is compiled on the server and runs in browsers. What keeps that safe:
 
 - **Compiling runs no code of the visitor.** One file is all they can write: no build script, no macro crate of their own, no dependency. A loop in a `const` is stopped after 40 seconds. rust-analyzer only reads the code, and starts again if an answer takes more than 5 seconds.
+- **No `unsafe`, and no `wasm_bindgen`.** After the compiler, wasm-bindgen runs on the server and does what the module tells it: sections and exports that only `unsafe` code or its own macro can write, with names of files that it then writes. So the project forbids `unsafe_code`, which no attribute in the code can allow again, and code that names `wasm_bindgen` is not built. `uxide-playground check` tries six ways around it, also when the image is built.
 - **It can read files while compiling**, with `include_str!`. So there must be nothing secret in the container: do not mount anything into it and do not give it keys. The compiler gets an environment with six variables.
 - **The app runs in a frame with an origin of its own**, also when its address is opened alone (`Content-Security-Policy: sandbox`). It has no access to the page around it or to cookies. `storage` keeps nothing there for the same reason.
 - **Limits:** 64 KB of code, 24 builds and 600 questions to rust-analyzer a minute for each address, 10 people in the queue, the last 400 apps. Memory and processors are limited by the container.
