@@ -15243,9 +15243,36 @@ windows_core::imp::define_winrt_interface!(
     IOverlappedPresenter_Vtbl,
     0x21693970_4f4c_5172_9e9d_682a2d174884
 );
+impl IOverlappedPresenter {
+    pub fn State(&self) -> windows_core::Result<OverlappedPresenterState> {
+        unsafe {
+            let mut result__ = core::mem::zeroed();
+            (windows_core::Interface::vtable(self).State)(windows_core::Interface::as_raw(self), &mut result__)
+                .map(|| result__)
+        }
+    }
+    pub fn Maximize(&self) -> windows_core::Result<()> {
+        unsafe { (windows_core::Interface::vtable(self).Maximize)(windows_core::Interface::as_raw(self)).ok() }
+    }
+}
 #[repr(C)]
 pub struct IOverlappedPresenter_Vtbl {
     pub base__: windows_core::IInspectable_Vtbl,
+    HasBorder: usize,
+    HasTitleBar: usize,
+    IsAlwaysOnTop: usize,
+    SetIsAlwaysOnTop: usize,
+    IsMaximizable: usize,
+    SetIsMaximizable: usize,
+    IsMinimizable: usize,
+    SetIsMinimizable: usize,
+    IsModal: usize,
+    SetIsModal: usize,
+    IsResizable: usize,
+    SetIsResizable: usize,
+    pub State:
+        unsafe extern "system" fn(*mut core::ffi::c_void, *mut OverlappedPresenterState) -> windows_core::HRESULT,
+    pub Maximize: unsafe extern "system" fn(*mut core::ffi::c_void) -> windows_core::HRESULT,
 }
 windows_core::imp::define_winrt_interface!(
     IOverlappedPresenter3,
@@ -24266,6 +24293,23 @@ impl windows_core::RuntimeName for OverlappedPresenter {
 }
 unsafe impl Send for OverlappedPresenter {}
 unsafe impl Sync for OverlappedPresenter {}
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct OverlappedPresenterState(pub i32);
+impl OverlappedPresenterState {
+    pub const Maximized: Self = Self(0);
+    pub const Minimized: Self = Self(1);
+    pub const Restored: Self = Self(2);
+}
+impl windows_core::imp::TypeKind for OverlappedPresenterState {
+    type TypeKind = windows_core::imp::CopyType;
+}
+impl windows_core::RuntimeType for OverlappedPresenterState {
+    const SIGNATURE: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"enum(Microsoft.UI.Windowing.OverlappedPresenterState;i4)");
+    const NAME: windows_core::imp::ConstBuffer =
+        windows_core::imp::ConstBuffer::from_slice(b"Microsoft.UI.Windowing.OverlappedPresenterState");
+}
 pub type PACKAGEDEPENDENCY_CONTEXT = *mut PACKAGEDEPENDENCY_CONTEXT__;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -25760,8 +25804,10 @@ pub type SICHINTF = u32;
 pub type SIGDN = i32;
 pub const SIGDN_FILESYSPATH: SIGDN = -2147123200;
 pub const SMTO_ABORTIFHUNG: i32 = 2;
+pub const SM_CXFULLSCREEN: i32 = 16;
 pub const SM_CXICON: i32 = 11;
 pub const SM_CXSMICON: i32 = 49;
+pub const SM_CYFULLSCREEN: i32 = 17;
 pub const SWP_NOACTIVATE: i32 = 16;
 pub const SWP_SHOWWINDOW: i32 = 64;
 pub const SW_HIDE: i32 = 0;

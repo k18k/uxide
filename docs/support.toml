@@ -18,6 +18,7 @@ ios = "yes sim"
 android = "yes sim"
 web = "yes sim"
 gtk = "yes tests"
+windows = "yes tests"
 mac = "yes tests"
 
 # --- Elements: the names are those of the headings in quick.md ---
@@ -90,7 +91,8 @@ name = "Moving pictures: APNG"
 since = "0.1.2"
 android = "impossible"
 gtk = "no"
-notes = { android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF." }
+windows = "no"
+notes = { android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF.", windows = "WinUI shows the first picture. Use GIF." }
 
 [[group.row]]
 elements = ["Icon"]
@@ -126,15 +128,17 @@ docs = "../guide/media.md"
 name = "Picture in picture"
 since = "0.3"
 traits = ["media/SmallWindow"]
+windows = "no"
 mac = "yes never"
-notes = { android = "Only on devices that have such windows." }
+notes = { android = "Only on devices that have such windows.", windows = "The controls of WinUI have only the whole screen." }
 
 [[group.row]]
 elements = ["Lottie"]
 module = "lottie"
 since = "0.3"
 gtk = "no"
-notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place." }
+windows = "no"
+notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.", windows = "Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place." }
 
 [[group.row]]
 elements = ["WebView"]
@@ -207,8 +211,9 @@ since = "0.1.2"
 docs = "../guide/permissions.md"
 web = "impossible"
 gtk = "impossible"
+windows = "no"
 mac = "yes never"
-notes = { web = "A page cannot tie a value to a finger. Passkeys sign in to a server instead.", gtk = "Linux has no way for an app to ask for a face or a finger." }
+notes = { web = "A page cannot tie a value to a finger. Passkeys sign in to a server instead.", gtk = "Linux has no way for an app to ask for a face or a finger.", windows = "Windows Hello says yes or no to `Biometrics`, and gives an app no secret with the answer." }
 
 [[group.row]]
 name = "`Biometrics`"
@@ -219,16 +224,18 @@ docs = "../guide/permissions.md"
 stubs = ["web", "gtk"]
 web = "impossible"
 gtk = "impossible"
+windows = "yes never"
 mac = "yes never"
-notes = { web = "`available()` is `false`. Browsers keep fingerprints for passkeys.", gtk = "`available()` is `false`. Linux has no way for an app to ask." }
+notes = { web = "`available()` is `false`. Browsers keep fingerprints for passkeys.", gtk = "`available()` is `false`. Linux has no way for an app to ask.", windows = "Windows Hello may take the PIN in place of a face or a finger." }
 
 [[group.row]]
 name = "`Permission`"
 module = "permissions"
 since = "0.1.2"
 docs = "../guide/permissions.md"
+windows = "yes never"
 mac = "yes never"
-notes = { gtk = "Nobody is asked: a program may do what its user may." }
+notes = { gtk = "Nobody is asked: a program may do what its user may.", windows = "Nobody is asked: Windows has one setting for all programs, and this reads it." }
 
 [[group.row]]
 name = "`Database`"
@@ -246,8 +253,9 @@ since = "0.3"
 docs = "../guide/database.md#an-encrypted-database"
 web = "no"
 gtk = "no"
+windows = "no"
 mac = "no"
-notes = { web = "As `Database`.", gtk = "SQLCipher is not built for this target.", mac = "SQLCipher is not built for this target." }
+notes = { web = "As `Database`.", gtk = "SQLCipher is not built for this target.", windows = "SQLCipher is not built for this target.", mac = "SQLCipher is not built for this target." }
 
 [[group.row]]
 name = "`Folders`: a folder of the user"
@@ -264,6 +272,7 @@ module = "files"
 traits = ["files/Files"]
 since = "0.1"
 gtk = "yes never"
+windows = "yes never"
 mac = "yes never"
 docs = "../guide/files.md"
 
@@ -273,6 +282,7 @@ module = "photos"
 traits = ["photos/Files"]
 since = "0.1"
 gtk = "yes never"
+windows = "yes never"
 docs = "../guide/files.md"
 mac = "yes never"
 
@@ -283,6 +293,7 @@ traits = ["camera/Files"]
 since = "0.1"
 docs = "../guide/files.md"
 ios = "yes never"
+windows = "yes never"
 mac = "yes never"
 notes = { ios = "The simulator has no camera." }
 
@@ -294,6 +305,7 @@ since = "0.1"
 mac = "yes never"
 docs = "../guide/files.md"
 gtk = "partly never"
+windows = "yes never"
 notes = { ios = "Files since 0.1.1.", gtk = "Linux has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save." }
 
 [[group.row]]
@@ -306,6 +318,7 @@ docs = "../guide/media.md"
 name = "`keep_playing` and the buttons on the lock screen"
 traits = ["media/NowPlaying"]
 since = "0.2"
+windows = "yes never"
 mac = "yes never"
 notes = { gtk = "In the menu of the desktop, over MPRIS." }
 
@@ -315,6 +328,7 @@ module = "recording"
 traits = ["recording/Recorder"]
 since = "0.2"
 docs = "../guide/media.md"
+windows = "yes never"
 mac = "yes never"
 
 [[group.row]]
@@ -326,6 +340,7 @@ docs = "../guide/media.md#scanning-codes"
 ios = "yes tests"
 android = "yes tests"
 web = "partly tests"
+windows = "yes never"
 mac = "yes never"
 notes = { ios = "Tried with pictures of codes, not with a camera.", android = "Tried with pictures of codes, not with a camera.", web = "Browsers based on Chromium, on Android and on a Mac. Others answer with a reason." }
 
@@ -335,6 +350,7 @@ module = "location"
 traits = ["location/Location"]
 since = "0.1.1"
 docs = "../guide/location.md"
+windows = "yes never"
 mac = "yes never"
 notes = { gtk = "Through GeoClue, tried with a made-up place." }
 
@@ -346,8 +362,9 @@ since = "0.1.1"
 docs = "../guide/location.md"
 web = "no"
 gtk = "no"
+windows = "no"
 mac = "yes never"
-notes = { web = "Only Chrome on Android lets a page ask for a contact, and nobody has built it.", gtk = "Each desktop keeps contacts in a program of its own." }
+notes = { web = "Only Chrome on Android lets a page ask for a contact, and nobody has built it.", gtk = "Each desktop keeps contacts in a program of its own.", windows = "Windows gives contacts only to apps in a package." }
 
 [[group.row]]
 name = "`calls`"
@@ -355,8 +372,9 @@ module = "calls"
 since = "0.1.1"
 docs = "../guide/location.md#voice-and-video-calls"
 gtk = "no"
+windows = "no"
 mac = "no"
-notes = { gtk = "WebRTC for GTK is a large library that few systems have.", mac = "The library for WebRTC was not tried on a Mac." }
+notes = { gtk = "WebRTC for GTK is a large library that few systems have.", windows = "The library for WebRTC was not tried on Windows.", mac = "The library for WebRTC was not tried on a Mac." }
 
 [[group.row]]
 name = "`Notifications` that the app plans"
@@ -366,8 +384,9 @@ since = "0.1"
 docs = "../guide/files.md"
 web = "impossible"
 gtk = "partly never"
+windows = "partly never"
 mac = "yes never"
-notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then." }
+notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then.", windows = "One for later comes only if the app still runs then." }
 
 [[group.row]]
 name = "Messages from a server, `Notifications::register`"
@@ -378,14 +397,16 @@ ios = "yes tests"
 android = "yes tests"
 web = "yes tests"
 gtk = "impossible"
+windows = "no"
 mac = "yes never"
-notes = { ios = "Not tried with a key of Apple.", android = "Not tried with a project of Firebase.", web = "Not tried with the services of the browsers.", gtk = "Linux has no service that would wake an app. `socket` works while it runs." }
+notes = { ios = "Not tried with a key of Apple.", android = "Not tried with a project of Firebase.", web = "Not tried with the services of the browsers.", gtk = "Linux has no service that would wake an app. `socket` works while it runs.", windows = "The service of Microsoft wants every app registered there. `socket` works while the app runs." }
 
 [[group.row]]
 name = "`sign_in`"
 module = "sign_in"
 traits = ["sign_in/SignIn"]
 since = "0.2"
+windows = "yes never"
 mac = "yes never"
 docs = "../guide/sign-in.md"
 notes = { ios = "Tried with a server of our own, not with Google or Apple.", android = "Tried with a server of our own, not with Google." }
@@ -399,8 +420,9 @@ ios = "yes never"
 android = "impossible"
 web = "impossible"
 gtk = "impossible"
+windows = "impossible"
 mac = "yes never"
-notes = { ios = "It needs a team at Apple.", android = "Apple has it only for its own systems. Its web page works through `sign_in` and a server of yours.", web = "As on Android.", gtk = "As on Android." }
+notes = { ios = "It needs a team at Apple.", android = "Apple has it only for its own systems. Its web page works through `sign_in` and a server of yours.", web = "As on Android.", gtk = "As on Android.", windows = "As on Android." }
 
 [[group.row]]
 name = "`ask_for_review`"
@@ -410,8 +432,9 @@ since = "0.2"
 android = "no"
 web = "impossible"
 gtk = "impossible"
+windows = "no"
 mac = "yes never"
-notes = { android = "It needs a library of Google, which we do not want in every app. `open_store()` opens the page of the app.", web = "There is no store.", gtk = "There is no store that an app could ask." }
+notes = { android = "It needs a library of Google, which we do not want in every app. `open_store()` opens the page of the app.", web = "There is no store.", gtk = "There is no store that an app could ask.", windows = "Only an app from the Microsoft Store can ask, and Uxide makes no package for it." }
 
 [[group.row]]
 name = "`keep_screen_on`"
@@ -419,6 +442,7 @@ module = "screen"
 traits = ["screen/Awake"]
 since = "0.2"
 gtk = "yes never"
+windows = "yes never"
 docs = "../guide/device.md"
 notes = { web = "Only on pages with HTTPS." }
 
@@ -427,10 +451,11 @@ name = "`lock_orientation`"
 traits = ["screen/Turning"]
 since = "0.2"
 docs = "../guide/device.md"
-stubs = ["gtk", "mac"]
+stubs = ["gtk", "windows", "mac"]
 gtk = "impossible"
+windows = "impossible"
 mac = "impossible"
-notes = { gtk = "The screen of a computer does not turn. The call does nothing.", mac = "The screen of a computer does not turn. The call does nothing." }
+notes = { gtk = "The screen of a computer does not turn. The call does nothing.", windows = "The screen of a computer does not turn. The call does nothing.", mac = "The screen of a computer does not turn. The call does nothing." }
 
 [[group.row]]
 name = "`socket`"
@@ -465,9 +490,10 @@ traits = ["splash/Splash"]
 since = "0.2"
 mac = "yes never"
 docs = "../guide/splash.md"
-stubs = ["gtk"]
+stubs = ["gtk", "windows"]
 gtk = "impossible"
-notes = { gtk = "An app here has no picture before its window. The call does nothing." }
+windows = "impossible"
+notes = { gtk = "An app here has no picture before its window. The call does nothing.", windows = "An app here has no picture before its window. The call does nothing." }
 
 [[group.row]]
 name = "`on_crash_report`"
@@ -478,7 +504,8 @@ mac = "yes never"
 docs = "../guide/after-release.md"
 web = "partly sim"
 gtk = "partly never"
-notes = { web = "Panics of Rust. A browser tells a page nothing else.", gtk = "Panics of Rust, not crashes in other code." }
+windows = "partly never"
+notes = { web = "Panics of Rust. A browser tells a page nothing else.", gtk = "Panics of Rust, not crashes in other code.", windows = "Panics of Rust, not crashes in other code." }
 
 [[group.row]]
 name = "Patches"
@@ -488,8 +515,9 @@ since = "0.4.1"
 docs = "../guide/patches.md"
 web = "impossible"
 gtk = "no"
+windows = "no"
 mac = "no"
-notes = { web = "Not needed: a new version is there with the next visit.", gtk = "People get new versions without a store in between.", mac = "People get new versions without a store in between." }
+notes = { web = "Not needed: a new version is there with the next visit.", gtk = "People get new versions without a store in between.", windows = "People get new versions without a store in between.", mac = "People get new versions without a store in between." }
 
 [[group.row]]
 name = "`uxide test`"
@@ -497,9 +525,10 @@ module = "testing"
 traits = ["testing/Testing"]
 since = "0.1.2"
 docs = "../guide/testing.md"
-stubs = ["gtk"]
+stubs = ["gtk", "windows"]
 gtk = "no"
-notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", mac = "Since 0.6. The app clicks by itself in a window that nobody sees." }
+windows = "no"
+notes = { gtk = "`Headless` tests work everywhere. The command says so before it builds.", windows = "`Headless` tests work everywhere. The command says so before it builds.", mac = "Since 0.6. The app clicks by itself in a window that nobody sees." }
 
 [[group.row]]
 name = "The inspector"
@@ -521,6 +550,7 @@ docs = "../guide/data.md"
 [[group.row.parts]]
 name = "`Sending::cancel` closes the connection"
 since = "0.5"
+windows = "yes never"
 mac = "yes never"
 android = "no"
 web = "no"
@@ -542,6 +572,7 @@ notes = { web = "Both are `None`: `std::fs` does not work in a browser. Use `sto
 name = "`copy_to_clipboard`, `open_url`"
 since = "0.1"
 gtk = "yes never"
+windows = "yes never"
 mac = "yes never"
 docs = "../guide/device.md"
 
@@ -551,8 +582,9 @@ since = "0.1"
 docs = "../guide/device.md"
 web = "partly sim"
 gtk = "impossible"
+windows = "impossible"
 mac = "impossible"
-notes = { web = "Where the browser can. Those from Apple cannot.", gtk = "A computer does not vibrate. The call does nothing.", mac = "A computer does not vibrate. The call does nothing." }
+notes = { web = "Where the browser can. Those from Apple cannot.", gtk = "A computer does not vibrate. The call does nothing.", windows = "A computer does not vibrate. The call does nothing.", mac = "A computer does not vibrate. The call does nothing." }
 
 [[group.row]]
 name = "Screens, sheets, dialogs, `routes`"
@@ -562,6 +594,7 @@ docs = "../guide/navigation.md"
 [[group.row]]
 name = "Links that open the app"
 since = "0.1.1"
+windows = "yes never"
 mac = "yes never"
 docs = "../guide/navigation.md#links-on-phones"
 ios = "partly sim"
@@ -586,6 +619,7 @@ docs = "../guide/theme.md"
 name = "Languages, from right to left too"
 since = "0.1.2"
 docs = "../guide/languages.md"
+windows = "yes never"
 
 [[group.row]]
 name = "`#[native_module]` of your own"
@@ -604,7 +638,8 @@ docs = "commands.md"
 name = "`uxide run --hot`"
 since = "0.1"
 docs = "../guide/hot-reload.md"
-notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since 0.6.", gtk = "Since 0.6." }
+windows = "no"
+notes = { ios = "Only in the simulator: a phone loads no new code.", web = "The page loads again, and the app goes on with its state and its open screens. Since 0.6.", gtk = "Since 0.6.", windows = "`uxide run windows --watch` builds the app again after a change and starts it." }
 
 [[group.row]]
 name = "`uxide run --preview`"
@@ -614,16 +649,18 @@ ios = "partly sim"
 android = "partly sim"
 web = "impossible"
 gtk = "no"
+windows = "no"
 mac = "no"
-notes = { ios = "Without native code of your own. Installing on an iPhone was not tried.", android = "Without native code of your own.", web = "Not needed: `uxide run web --phone` opens the page.", gtk = "The app runs on this computer anyway.", mac = "The app runs on this computer anyway." }
+notes = { ios = "Without native code of your own. Installing on an iPhone was not tried.", android = "Without native code of your own.", web = "Not needed: `uxide run web --phone` opens the page.", gtk = "The app runs on this computer anyway.", windows = "The app runs on this computer anyway.", mac = "The app runs on this computer anyway." }
 
 [[group.row]]
 name = "`uxide build`"
 since = "0.1"
 docs = "../guide/ship.md"
 ios = "yes never"
+windows = "partly tests"
 mac = "partly never"
-notes = { ios = "Signing and the App Store were not tried.", mac = "An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see #156." }
+notes = { ios = "Signing and the App Store were not tried.", windows = "A folder and a `.zip`, for the processor of the computer that builds it. There is no installer, and the app has no signature.", mac = "An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see #156." }
 
 [[group.row]]
 name = "`uxide submit`"
@@ -633,5 +670,6 @@ ios = "yes never"
 android = "yes never"
 web = "impossible"
 gtk = "impossible"
+windows = "no"
 mac = "yes never"
-notes = { web = "There is no store: [upload the folder](../guide/hosting.md).", gtk = "There is no single store. `uxide build gtk` makes the packages." }
+notes = { web = "There is no store: [upload the folder](../guide/hosting.md).", gtk = "There is no single store. `uxide build gtk` makes the packages.", windows = "Uxide makes no package for the Microsoft Store." }

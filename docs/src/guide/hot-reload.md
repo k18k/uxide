@@ -21,6 +21,8 @@ In a browser the page loads again, which takes the time of a build, two or three
 
 If the code has a mistake, the app goes on with the last version until the next change. A change outside `src/`, such as in `uxide.toml`, `Cargo.toml` or a Kotlin file, restarts the app.
 
+An app for Windows has no hot reload yet. `uxide run windows --watch` builds it and starts it again after every change, which takes some seconds, and its state is gone.
+
 ## Limits
 
 - A signal keeps its value if its type comes from the standard library or the framework. One with a type of your own starts fresh, because that type may have changed shape, unless the type has `Serialize` and `Deserialize` and the signal is a `let` in a component: then the value is written down and read again. Since 0.6.

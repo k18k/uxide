@@ -556,7 +556,9 @@ fn run_together(platforms: &[&str], options: &Together) -> Result<(), String> {
             }
             _ => {
                 if watch || hot {
-                    command.arg(if hot { "--hot" } else { "--watch" });
+                    // Windows has no hot reload yet, and the other platforms should not wait for it.
+                    let can_hot = *platform != "windows";
+                    command.arg(if hot && can_hot { "--hot" } else { "--watch" });
                 }
                 if let Some(device) = device.filter(|_| !platforms.contains(&"ios")) {
                     command.args(["--device", device]);

@@ -180,9 +180,11 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - `` unknown option `…` ``: The same for something with `--`.
 - ``unknown platform `…`: choose from ios, android, web, gtk, windows, mac``: Write it in small letters.
 - ``` `--hot` does not work for Windows yet: `uxide run windows --watch` starts the app again after every change ```: The state is gone with every start.
+- `the app is still open, close it first (…)`: Windows does not overwrite a program that runs. It was started by another `uxide run windows`.
 - `an app for Windows can only be built on Windows`: Its icon, its libraries and the runtime are only there.
-- ``This kind of Rust needs the Build Tools of Visual Studio, …``: There are two kinds of Rust for Windows. The other one needs nothing else: `rustup default stable-gnu`.
-- ``The Windows App Runtime is missing, which apps need to start: …``: From `uxide doctor`. It is a part of Windows that Microsoft gives out on its own.
+- ``This kind of Rust needs the Build Tools of Visual Studio, which `winget install Microsoft.VisualStudio.2022.BuildTools` installs, with "Desktop development with C++". On a processor of Intel or AMD another kind needs nothing else: `rustup default stable-gnu```: There are two kinds of Rust for Windows, and [both work](../guide/windows.md).
+- ``The Windows App Runtime is missing, which apps need to start: `winget install Microsoft.WindowsAppRuntime.…```: From `uxide doctor`. It is a part of Windows that Microsoft gives out on its own.
+- `` `…` is missing ``, `there are no libraries for …`, `` `…` is not understood ``: The compiler asks `uxide` for a list of the functions of Windows, in place of the program `dlltool`. A newer compiler may ask in another way: [tell us](https://github.com/k18k/uxide/issues).
 - `the app ended with …`: `uxide run gtk`, `uxide run windows` and `uxide run mac` end with the app. What went wrong is above it.
 - `does not compile for: …`: From `uxide check`. The messages of the compiler are above it.
 - `failed on: …`: From `uxide run` with several platforms. The reason is above it, behind the name of the platform.
@@ -482,10 +484,9 @@ A text like these stands on the screen where the element should be.
 - `The dialog for files cannot be opened: …`: Windows says why. It asks for files in a dialog of its own.
 - `The notification could not be shown: …`: Windows says why. Notifications may be switched off for the app or for everything.
 - `A secret could not be …: …`: Windows did not encrypt or decrypt it, or the folder for the app's data cannot be written. Secrets belong to one user on one computer, and cannot be read from a copy elsewhere.
-- `` `uxide test` does not run apps for Windows yet: `cargo test` runs the same tests without a window ``: Tests in a real window run on iOS, Android, the web, Linux and macOS.
 - `The photo could not be kept: …`: The disk is full, or the folder for the cache cannot be written.
 - `The sound cannot be played: …`: GStreamer or its plugin for this kind of file is not on the computer. It says which. On Windows the file is missing, or Windows cannot play its kind.
-- ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ```: See [what is missing on Linux](../guide/gtk.md#what-is-missing-on-linux).
+- ``` `uxide test` does not run apps for … yet: `cargo test` runs the same tests without a window ```, also with the name of the platform, ``` `uxide test` does not run apps for Linux yet: `cargo test` runs the same tests without a window ``` or ``` `uxide test` does not run apps for Windows yet: `cargo test` runs the same tests without a window ```: This is so for [Linux](../guide/gtk.md#what-is-missing-on-linux) and [Windows](../guide/windows.md#what-is-missing-on-windows).
 - `` `…` is not there yet in apps for Linux, see https://github.com/k18k/uxide/issues/140 ``: The terminal says it once for each [module without code for Linux](../guide/gtk.md#what-is-missing-on-linux).
 - `` `…` is not there yet in apps for Windows, see https://github.com/k18k/uxide/issues/139 ``: The backend for Windows [does not have it](../guide/windows.md). It stands in the place of an element, in the dialog or in the terminal.
 - ``This app needs the Windows App Runtime, which is not on this computer: `winget install …`, or https://aka.ms/windowsappsdk. (…)``: Windows says the reason in the brackets. A released app offers to install it.

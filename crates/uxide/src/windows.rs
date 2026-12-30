@@ -40,8 +40,9 @@ use bindings::{
     Application, ApplicationInitializationCallback, DispatcherQueue, DispatcherQueueHandler, DispatcherQueueTimer,
     FlowDirection, FrameworkElement, Grid, IAppWindow2, IApplicationOverrides, IApplicationOverrides_Impl,
     IOverlappedPresenter3, IUISettings2, IWindow2, IXamlMetadataProvider, IXamlMetadataProvider_Impl, IXamlType,
-    LaunchActivatedEventArgs, Panel, SizeInt32, TypeName, UIElement, UISettings, Window, WindowActivationState,
-    XamlControlsResources, XamlControlsXamlMetaDataProvider, XmlnsDefinition,
+    LaunchActivatedEventArgs, OverlappedPresenter, OverlappedPresenterState, Panel, SizeInt32, TypeName, UIElement,
+    UISettings, Window, WindowActivationState, XamlControlsResources, XamlControlsXamlMetaDataProvider,
+    XmlnsDefinition,
 };
 
 #[allow(
@@ -126,6 +127,8 @@ thread_local! {
     static SETTINGS: RefCell<Option<IUISettings2>> = const { RefCell::new(None) };
     /// Whether the app itself closes the window.
     static CLOSES: Cell<bool> = const { Cell::new(false) };
+    /// The size of the inside in points, unless the window fills the screen.
+    static LAST_SIZE: Cell<(i32, i32)> = const { Cell::new((0, 0)) };
     /// Whether the user has been in the app.
     static HAD_FOCUS: Cell<bool> = const { Cell::new(false) };
     /// What the terminal has said already.
@@ -355,8 +358,16 @@ fn open() {
     let root = did(Grid::new());
     did(window.SetTitle(&crate::app_info().name));
     did(window.SetContent(&root));
-    let (size, smallest) = SIZES.get();
+    let (usual, smallest) = SIZES.get();
+    // A test begins with the same window every time.
+    let kept = if std::env::var_os("UXIDE_TEST").is_some() { None } else { crate::storage::get_json(WINDOW_KEY) };
+    let (width, height, is_full): (i32, i32, bool) = kept.unwrap_or((usual.0, usual.1, false));
+    let size = (width, height);
+    LAST_SIZE.set(size);
     set_size(&window, size, smallest);
+    if let (true, Some(presenter)) = (is_full, presenter(&window)) {
+        did(presenter.Maximize());
+    }
     set_window_size(size.0.into(), size.1.into());
     follow_window(&window, &root);
     follow_text_size();
@@ -384,13 +395,27 @@ fn open() {
     links::follow();
 }
 
+/// Where the size of the window is kept until the next start.
+const WINDOW_KEY: &str = "uxide.window";
+
+/// What makes the window larger and smaller. A film over the whole screen has another one.
+fn presenter(window: &Window) -> Option<OverlappedPresenter> {
+    did(did(base::<IWindow2>(window).AppWindow()).Presenter()).cast().ok()
+}
+
 /// WinUI counts the size of a window in the dots of the screen, and everything in it in points.
 fn set_size(window: &Window, size: (i32, i32), smallest: (i32, i32)) {
     // SAFETY: it takes nothing and only reads a setting.
     let dpi = unsafe { bindings::GetDpiForSystem() };
     let dots = |points: i32| (f64::from(points) * f64::from(dpi) / 96.0).round() as i32;
+    // The size that was kept may be from a larger screen, and the usual one may be too large for a
+    // small one.
+    // SAFETY: it only reads a setting.
+    let most = |what| unsafe { bindings::GetSystemMetrics(what) }.max(1);
+    let (widest, highest) = (most(bindings::SM_CXFULLSCREEN), most(bindings::SM_CYFULLSCREEN));
     let own = did(base::<IWindow2>(window).AppWindow());
-    did(base::<IAppWindow2>(&own).ResizeClient(SizeInt32 { width: dots(size.0), height: dots(size.1) }));
+    let size = SizeInt32 { width: dots(size.0).min(widest), height: dots(size.1).min(highest) };
+    did(base::<IAppWindow2>(&own).ResizeClient(size));
     if let Ok(presenter) = did(own.Presenter()).cast::<IOverlappedPresenter3>() {
         let least = |points: i32| (points > 0).then(|| dots(points));
         // Since version 1.7 of the Windows App SDK. Before, a window can be made as small as people like.
@@ -407,6 +432,11 @@ fn follow_window(window: &Window, root: &Grid) {
         guard(|| {
             let size = did(change.ok().and_then(|change| change.NewSize()));
             set_window_size(size.width.into(), size.height.into());
+            // Of a window that fills the screen the one before is kept, which it goes back to.
+            let presenter = shown().and_then(|shown| presenter(&shown.window));
+            if presenter.is_some_and(|it| did(it.State()) == OverlappedPresenterState::Restored) {
+                LAST_SIZE.set((size.width.round() as i32, size.height.round() as i32));
+            }
         });
     }))
     .into_token();
@@ -446,6 +476,14 @@ fn follow_window(window: &Window, root: &Grid) {
             return;
         }
         // While WinUI and the signals are still there; later they end in any order.
+        guard(|| {
+            if std::env::var_os("UXIDE_TEST").is_none() {
+                let presenter = shown().and_then(|shown| presenter(&shown.window));
+                let is_full = presenter.is_some_and(|it| did(it.State()) == OverlappedPresenterState::Maximized);
+                let (width, height) = LAST_SIZE.get();
+                crate::storage::set_json(WINDOW_KEY, &(width, height, is_full));
+            }
+        });
         guard(|| {
             screens::end();
             drop(APP_SCOPE.take());

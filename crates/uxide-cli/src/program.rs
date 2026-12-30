@@ -229,11 +229,35 @@ fn build_now(project: &Project, platform: Platform) -> Option<PathBuf> {
 }
 
 pub fn start(project: &Project, platform: Platform, program: &Path) -> Result<Child, String> {
+    let copy;
+    let program = if platform == Platform::Windows {
+        copy = copy_to_run(project, program)?;
+        &copy
+    } else {
+        program
+    };
     Command::new(program)
         .envs(project.env())
         .env("UXIDE_DATA", data(project, platform))
         .spawn()
         .map_err(|error| format!("could not start {}: {error}", program.display()))
+}
+
+/// Windows lets nobody overwrite a program that runs, so the next build could not write its own.
+fn copy_to_run(project: &Project, program: &Path) -> Result<PathBuf, String> {
+    let folder = project.generated("windows").join("running");
+    std::fs::create_dir_all(&folder).map_err(|error| format!("could not create {}: {error}", folder.display()))?;
+    let copy = folder.join(program.file_name().unwrap_or_default());
+    let mut copied = std::fs::copy(program, &copy);
+    // The one that has just ended is held for a moment more, also by what looks for viruses.
+    for _ in 0..20 {
+        if copied.is_ok() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        copied = std::fs::copy(program, &copy);
+    }
+    copied.map(|_| copy).map_err(|error| format!("the app is still open, close it first ({error})"))
 }
 
 pub fn stop(running: &mut Option<Child>) {

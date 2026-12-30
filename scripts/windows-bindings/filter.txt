@@ -7,6 +7,9 @@ COINIT_APARTMENTTHREADED
 SetProcessDpiAwarenessContext
 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 GetDpiForSystem
+GetSystemMetrics
+SM_CXFULLSCREEN
+SM_CYFULLSCREEN
 GetUserDefaultLocaleName
 MessageBoxW
 MB_ICONERROR
@@ -28,7 +31,8 @@ Microsoft.UI.Windowing.AppWindow::{Presenter, SetPresenter, SetPresenterByKind, 
 Microsoft.UI.Windowing.AppWindowPresenterKind
 Microsoft.UI.Windowing.AppWindowTitleBar::PreferredTheme
 Microsoft.UI.Windowing.TitleBarTheme
-Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMinimumHeight}
+Microsoft.UI.Windowing.OverlappedPresenter::{PreferredMinimumWidth, PreferredMinimumHeight, State, Maximize}
+Microsoft.UI.Windowing.OverlappedPresenterState
 Windows.UI.ViewManagement.UISettings::{CreateInstance, TextScaleFactor, TextScaleFactorChanged}
 
 // What is in the window

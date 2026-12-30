@@ -2,7 +2,7 @@
 
 This page shows how a component says where it can be used, and what is there instead. Since 0.5.
 
-A component without a list is for every target: `ios`, `android`, `web`, `gtk` and `mac`. With a list it is for these only:
+A component without a list is for every target: `ios`, `android`, `web`, `gtk`, `windows` and `mac`. With a list it is for these only:
 
 ```rust
 use uxide::prelude::*;

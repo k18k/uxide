@@ -16,7 +16,7 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs/src/reference/support.md"
-TARGETS = {"ios": "iOS", "android": "Android", "web": "Web", "gtk": "Linux", "mac": "macOS"}
+TARGETS = {"ios": "iOS", "android": "Android", "web": "Web", "gtk": "Linux", "windows": "Windows", "mac": "macOS"}
 # From the best to the worst.
 STATES = {
     "yes": "✓ Yes",
@@ -26,7 +26,7 @@ STATES = {
     "impossible": "✕ Impossible",
 }
 TRIED = {"device": "device", "sim": None, "tests": "tests", "never": "not tried"}
-PLACES = {"ios": "simulator", "android": "emulator", "web": "browser", "gtk": "browser", "mac": "browser"}
+PLACES = {"ios": "simulator", "android": "emulator", "web": "browser", "gtk": "browser", "windows": "browser", "mac": "browser"}
 ISSUES = "https://github.com/k18k/uxide/issues/"
 
 HEAD = """\
@@ -50,12 +50,12 @@ This page says for every element, module and command of Uxide on which platforms
 |---|---|
 | device | On a real phone or computer, by a person |
 | simulator, emulator, browser | In the simulator of Apple, the emulator of Google, or a browser without a window, mostly Chromium |
-| tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac |
+| tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
 **Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
-macOS and Linux are there since 0.5, whatever the last column says. Windows has no column yet: there is only [a window with one `Text`](../guide/windows.md). A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
+macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since the next version, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 """
 
 problems = []
@@ -152,7 +152,7 @@ def page(data, traits):
     text = [HEAD]
     for group in data["group"]:
         text.append(f"## {group['name']}\n")
-        # For the style sheet: seven columns need all the space there is.
+        # For the style sheet: eight columns need all the space there is.
         text.append('<div class="uxide-support">\n')
         text.append("| | " + " | ".join(TARGETS.values()) + " | Since |")
         text.append("|---" * (len(TARGETS) + 2) + "|")

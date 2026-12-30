@@ -23,7 +23,8 @@ mod app {
     use uxide::on_cleanup;
     use uxide::prelude::*;
     use uxide::windows::winui::{
-        AutomationControlType, ComboBox, PasswordBox, ProgressBar, RangeBase, RatingControl, Selector, Slider, TextBox,
+        AutomationControlType, CalendarView, ComboBox, PasswordBox, ProgressBar, RangeBase, RatingControl, Selector,
+        Slider, TextBox,
     };
     use uxide::windows::{base, did, probe};
 
@@ -46,6 +47,7 @@ mod app {
         Looks,
         Own,
         Tools,
+        Pictures,
     }
 
     #[component]
@@ -66,6 +68,7 @@ mod app {
                     Page::Looks => Looks {},
                     Page::Own => Own {},
                     Page::Tools => Tools {},
+                    Page::Pictures => Pictures {},
                 }
             }
         }
@@ -341,6 +344,40 @@ mod app {
         }
     }
 
+    #[component]
+    fn Pictures() -> impl IntoView {
+        let page = uxide::web_view::web_page();
+        let said = move |text: String| {
+            note(&text);
+            match text.as_str() {
+                "ready" => page.post("zażółć \"'"),
+                _ => page.run("document.getElementById('a').click()"),
+            }
+        };
+        ux! {
+            View {
+                grow: 1,
+                Text { "Pictures" }
+                WebView {
+                    page: page,
+                    grow: 1,
+                    html: r#"<script>
+                        addEventListener("uxide", (event) => uxide.post("heard " + event.detail));
+                        onload = () => uxide.post("ready");
+                    </script><a id=a href="https://example.com/done?id=7">Go</a>"#,
+                    on_message: said,
+                    on_error: |reason: String| note(format!("no page: {reason}")),
+                    on_load: || note("loaded"),
+                    on_navigate: |url: &str| {
+                        note(url);
+                        false
+                    },
+                }
+                Lottie { source: "a.json" } else { Text { "Something else" } }
+            }
+        }
+    }
+
     // The checks
 
     async fn check() {
@@ -353,11 +390,17 @@ mod app {
         looks().await;
         own_parts().await;
         tools().await;
+        pictures().await;
+        sound().await;
+        dates().await;
+        inspector().await;
         network().await;
         sockets_and_streams().await;
         a_subscription().await;
         files().await;
         kept().await;
+        folders().await;
+        formats();
         secrets().await;
     }
 
@@ -544,6 +587,77 @@ mod app {
         show(Page::Start, "Start").await;
     }
 
+    async fn pictures() {
+        show(Page::Pictures, "Pictures").await;
+        assert!(is_visible("Something else"));
+        let all = RefCell::new(Vec::new());
+        until("the page", || {
+            let mut heard = all.borrow_mut();
+            heard.extend(noted());
+            let all = ["heard zażółć \"'", "loaded", "https://example.com/done?id=7"];
+            all.iter().all(|text| heard.iter().any(|own| own == text))
+        })
+        .await;
+        let heard = all.take();
+        assert!(!heard.iter().any(|text| text.starts_with("no page")), "{heard:?}");
+        show(Page::Start, "Start").await;
+    }
+
+    /// A second of nothing, as a file that Windows can play.
+    async fn sound() {
+        println!("windows: sound");
+        const RATE: u32 = 8000;
+        let mut file = b"RIFF".to_vec();
+        file.extend((36 + RATE).to_le_bytes());
+        file.extend(b"WAVEfmt \x10\0\0\0\x01\0\x01\0");
+        file.extend([RATE.to_le_bytes(), RATE.to_le_bytes()].concat());
+        file.extend(b"\x01\0\x08\0data");
+        file.extend(RATE.to_le_bytes());
+        file.resize(file.len() + RATE as usize, 128);
+        let path = cache_dir().expect("a folder").join("silence.wav");
+        std::fs::write(&path, file).expect("it is written");
+
+        let (song, scope) = uxide::Scope::run(|| player(file_url(&path)));
+        until("the length", || song.duration().is_some()).await;
+        assert!(song.duration().is_some_and(|length| (0.9..1.1).contains(&length)), "{:?}", song.duration());
+        assert_eq!(song.state(), uxide::media::PlayerState::Paused);
+        song.play();
+        until("that it plays", || song.is_playing() && song.position() > 0.1).await;
+        until("the end", || song.state() == uxide::media::PlayerState::Ended).await;
+        song.load("file:///C:/nothing.mp3");
+        until("that there is no such file", || matches!(song.state(), uxide::media::PlayerState::Failed(_))).await;
+        drop(scope);
+    }
+
+    fn file_url(path: &std::path::Path) -> String {
+        format!("file:///{}", path.display().to_string().replace('\\', "/").replace(' ', "%20"))
+    }
+
+    async fn dates() {
+        println!("windows: dates");
+        let christmas = Date { year: 2026, month: 12, day: 25 };
+        for is_chosen in [true, false] {
+            pick_date(christmas, |day| note(day.to_string()));
+            until("the calendar", || !probe::all::<CalendarView>().is_empty()).await;
+            if is_chosen {
+                until("its button", || probe::click("OK")).await;
+            } else {
+                // Its button is in the language of the user.
+                probe::close_dialog();
+            }
+            until("no calendar", || probe::all::<CalendarView>().is_empty() && probe::dialog().is_none()).await;
+            assert_eq!(noted().first().map(String::as_str), is_chosen.then_some("2026-12-25"));
+        }
+    }
+
+    async fn inspector() {
+        show(Page::Start, "Start").await;
+        uxide::inspect::open_inspector();
+        until("the inspector", || is_visible("Point at an element")).await;
+        dismiss();
+        until("the app", || !is_visible("Point at an element")).await;
+    }
+
     async fn network() {
         println!("windows: requests");
         let stopped = Request::get(format!("{}/hello", address())).start(|_| note("not stopped"));
@@ -649,6 +763,41 @@ mod app {
         let rows = Database::run("notes.db", steps).await.expect("SQLite works");
         assert_eq!(rows[3].read::<(i64, String)>(), Ok(vec![(1, "milk".to_string())]));
         assert!(Database::run("../notes.db", vec![]).await.is_err());
+    }
+
+    async fn folders() {
+        println!("windows: a folder of the user");
+        let folder = data_dir().expect("a folder").join("chosen one");
+        std::fs::create_dir_all(&folder).expect("it can be made");
+        let chosen = UserFolder::from_url(file_url(&folder));
+        assert_eq!(chosen.name(), "chosen one");
+        let (_, scope) = uxide::Scope::run(|| Folders::changes(chosen.clone()).each(|()| note("changed")));
+        let write = |name: &str| Folders::write(chosen.clone(), name, Bytes::from("zażółć".as_bytes()));
+        write("a.md").await.expect("it is written");
+        write("b.txt").await.expect("it is written");
+        assert!(write("../c.md").await.is_err(), "a name does not lead out of the folder");
+        assert!(write("..\\c.md").await.is_err(), "also not in the way of Windows");
+        let files = Folders::files(chosen.clone(), vec![".md".into()]).await.expect("they are listed");
+        assert_eq!(files.iter().map(|file| (file.name.as_str(), file.size)).collect::<Vec<_>>(), [("a.md", 10)]);
+        assert!(files[0].changed > 1.7e12, "{files:?}");
+        assert!(Folders::rename(chosen.clone(), "a.md", "b.txt").await.is_err(), "it does not overwrite");
+        Folders::rename(chosen.clone(), "a.md", "d.md").await.expect("it is renamed");
+        assert_eq!(Folders::read(chosen.clone(), "d.md").await.expect("it is there").0, "zażółć".as_bytes());
+        until("the changes", || noted().contains(&"changed".to_string())).await;
+        drop(scope);
+        std::fs::remove_dir_all(folder).expect("it can go");
+    }
+
+    /// In the language of the user, so only what is the same in all of them.
+    fn formats() {
+        println!("windows: formats");
+        let digits = |text: String| text.chars().filter(char::is_ascii_digit).collect::<String>();
+        let day = Date { year: 2026, month: 12, day: 25 };
+        assert_eq!(digits(format::number(12345.678)), "12345678");
+        assert_eq!(digits(format::currency(12345.5, "EUR")), "1234550");
+        assert_eq!(digits(format::percent(0.42)), "42");
+        assert!(digits(format::date(day)).contains("25"));
+        assert!(digits(format::time(Time { hour: 17, minute: 5 })).ends_with("05"));
     }
 
     async fn secrets() {
@@ -826,7 +975,7 @@ mod app {
             return;
         }
         std::thread::spawn(|| {
-            std::thread::sleep(std::time::Duration::from_secs(60));
+            std::thread::sleep(std::time::Duration::from_secs(90));
             fail("this takes too long");
         });
         // A panic is shown in the window and does not end the program, which is right for an app

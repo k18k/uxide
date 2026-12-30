@@ -448,7 +448,7 @@ Building…
 ```
 
 - **Which program:** the one of the app's own package, if its `uxide` has the feature `server`. For a package of its own write `server = "my-server"` under [`[run]`](../reference/config.md#run). `server = false` there, or `--no-server`, leaves it to you.
-- **The address:** put the one of the server into `[run.env]` and read it with [`env`](../reference/commands.md#values-for-development). `http://127.0.0.1:8080` works in simulators, on Android emulators and phones on a cable, in browsers and in desktop apps. When another program has the port, the server takes the next free one, and the app is told.
+- **The address:** put the one of the server into `[run.env]` and read it with [`env`](../reference/commands.md#values-for-development). `http://127.0.0.1:8080` works in simulators, on Android emulators and phones on a cable, in browsers and in apps on the same computer. When another program has the port, the server takes the next free one, and the app is told.
 - **With `--watch` and `--hot`** the server starts again when its own code has changed. A change of a screen leaves it alone, with everything it holds in memory.
 - **With `uxide run web --phone`** everybody in your network can reach the server too, as they can the app.
 - A server made with something else than `uxide::server` works as well, if it prints its address or listens where `[run.env]` says. It does not move to another port by itself.

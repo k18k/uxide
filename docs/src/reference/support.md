@@ -18,43 +18,43 @@ This page says for every element, module and command of Uxide on which platforms
 |---|---|
 | device | On a real phone or computer, by a person |
 | simulator, emulator, browser | In the simulator of Apple, the emulator of Google, or a browser without a window, mostly Chromium |
-| tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac |
+| tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
 **Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
-macOS and Linux are there since 0.5, whatever the last column says. Windows has no column yet: there is only [a window with one `Text`](../guide/windows.md). A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
+macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since the next version, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 
 ## Elements
 
 <div class="uxide-support">
 
-| | iOS | Android | Web | Linux | macOS | Since |
-|---|---|---|---|---|---|---|
-| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Button`](../guide/elements.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
-| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
-| `Icon` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Canvas`](../guide/canvas.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`List`](../guide/conditions.md#long-lists) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
-| ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
-| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.3 |
-| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.3 |
-| [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| | iOS | Android | Web | Linux | Windows | macOS | Since |
+|---|---|---|---|---|---|---|---|
+| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`Button`](../guide/elements.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
+| `Icon` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Canvas`](../guide/canvas.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`List`](../guide/conditions.md#long-lists) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
+| ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
+| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
+| [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
 </div>
 
@@ -67,56 +67,59 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`font`**, Web: Since 0.6.
 - **Moving pictures: APNG**, Android: Android has no decoder for APNG and shows the first picture. Use GIF or WebP.
 - **Moving pictures: APNG**, Linux: The library of GTK for pictures shows the first one. Use GIF.
+- **Moving pictures: APNG**, Windows: WinUI shows the first picture. Use GIF.
 - **`Separators::Inset`**, Linux: The lines look like the usual ones, and the terminal says so.
 - **Picture in picture**, Android: Only on devices that have such windows.
+- **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
+- **`Lottie`**, Windows: Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place.
 
 ## Modules
 
 <div class="uxide-support">
 
-| | iOS | Android | Web | Linux | macOS | Since |
-|---|---|---|---|---|---|---|
-| [Menus, `menu` and `context_menu`](../guide/controls.md#menus) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [Forms and controls](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`on_key`, `shortcut`](../guide/keys.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`background_job`](../guide/async.md#long-computations) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`pick_date`, `pick_time`](../guide/dates.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
-| [`format`: numbers, amounts, dates](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`Secrets`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`GuardedSecrets`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.1.2 |
-| [`Biometrics`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.1.2 |
-| [`Permission`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
-| [`Database`](../guide/database.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
-| [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | 0.3 |
-| [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
-| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
-| [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
-| [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, not tried | 0.1 |
-| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
-| [`record_audio`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
-| [`Scanner`: QR codes and barcodes](../guide/media.md#scanning-codes) | ✓ Yes, tests | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
-| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
-| [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
-| [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | 0.1.1 |
-| [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ✓ Yes, not tried | 0.1 |
-| [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | ✓ Yes, not tried | 0.3 |
-| [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
-| [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
-| `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
-| [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
-| [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | 0.2 |
-| [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
-| [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
-| [`rpc::subscription`](../guide/server.md#subscriptions) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
-| [Downloads and uploads of large files](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`keep_splash_while`](../guide/splash.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✓ Yes, not tried | 0.2 |
-| [`on_crash_report`](../guide/after-release.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ◐ Partly, not tried | ✓ Yes, not tried | 0.1.2 |
-| [Patches](../guide/patches.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | – Not planned | – Not planned | 0.4.1 |
-| [`uxide test`](../guide/testing.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | 0.1.2 |
-| [The inspector](../guide/inspector.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
+| | iOS | Android | Web | Linux | Windows | macOS | Since |
+|---|---|---|---|---|---|---|---|
+| [Menus, `menu` and `context_menu`](../guide/controls.md#menus) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [Forms and controls](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [`on_key`, `shortcut`](../guide/keys.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [`background_job`](../guide/async.md#long-computations) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [`pick_date`, `pick_time`](../guide/dates.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
+| [`format`: numbers, amounts, dates](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [`Secrets`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`GuardedSecrets`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.1.2 |
+| [`Biometrics`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
+| [`Permission`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
+| [`Database`](../guide/database.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
+| [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.3 |
+| [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [`record_audio`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [`Scanner`: QR codes and barcodes](../guide/media.md#scanning-codes) | ✓ Yes, tests | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.1 |
+| [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
+| [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
+| [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, not tried | ✓ Yes, not tried | 0.1 |
+| [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
+| [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
+| [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
+| `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
+| [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
+| [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.2 |
+| [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
+| [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
+| [`rpc::subscription`](../guide/server.md#subscriptions) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
+| [Downloads and uploads of large files](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`keep_splash_while`](../guide/splash.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
+| [`on_crash_report`](../guide/after-release.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ◐ Partly, not tried | ◐ Partly, not tried | ✓ Yes, not tried | 0.1.2 |
+| [Patches](../guide/patches.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | – Not planned | – Not planned | – Not planned | 0.4.1 |
+| [`uxide test`](../guide/testing.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
+| [The inspector](../guide/inspector.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.2 |
 
 </div>
 
@@ -126,12 +129,16 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`Secrets`**, macOS: In the Keychain only with a `team` under `[ios]`; without one a debug build keeps them in a plain file.
 - **`GuardedSecrets`**, Web: A page cannot tie a value to a finger. Passkeys sign in to a server instead.
 - **`GuardedSecrets`**, Linux: Linux has no way for an app to ask for a face or a finger.
+- **`GuardedSecrets`**, Windows: Windows Hello says yes or no to `Biometrics`, and gives an app no secret with the answer.
 - **`Biometrics`**, Web: `available()` is `false`. Browsers keep fingerprints for passkeys.
 - **`Biometrics`**, Linux: `available()` is `false`. Linux has no way for an app to ask.
+- **`Biometrics`**, Windows: Windows Hello may take the PIN in place of a face or a finger.
 - **`Permission`**, Linux: Nobody is asked: a program may do what its user may.
+- **`Permission`**, Windows: Nobody is asked: Windows has one setting for all programs, and this reads it.
 - **`Database`**, Web: A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`.
 - **`Database::encrypted`**, Web: As `Database`.
 - **`Database::encrypted`**, Linux: SQLCipher is not built for this target.
+- **`Database::encrypted`**, Windows: SQLCipher is not built for this target.
 - **`Database::encrypted`**, macOS: SQLCipher is not built for this target.
 - **`Folders`: a folder of the user**, iOS: The dialog of the system and iCloud were not tried.
 - **`Folders`: a folder of the user**, Web: Only browsers based on Chromium have it. `pick_file` and `save_file` work in all.
@@ -145,53 +152,64 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`location`**, Linux: Through GeoClue, tried with a made-up place.
 - **`contacts`**, Web: Only Chrome on Android lets a page ask for a contact, and nobody has built it.
 - **`contacts`**, Linux: Each desktop keeps contacts in a program of its own.
+- **`contacts`**, Windows: Windows gives contacts only to apps in a package.
 - **`calls`**, Linux: WebRTC for GTK is a large library that few systems have.
+- **`calls`**, Windows: The library for WebRTC was not tried on Windows.
 - **`calls`**, macOS: The library for WebRTC was not tried on a Mac.
 - **`Notifications` that the app plans**, Web: A page that is closed cannot show one by itself. Send a message from a server.
 - **`Notifications` that the app plans**, Linux: One for later comes only if the app still runs then.
+- **`Notifications` that the app plans**, Windows: One for later comes only if the app still runs then.
 - **Messages from a server, `Notifications::register`**, iOS: Not tried with a key of Apple.
 - **Messages from a server, `Notifications::register`**, Android: Not tried with a project of Firebase.
 - **Messages from a server, `Notifications::register`**, Web: Not tried with the services of the browsers.
 - **Messages from a server, `Notifications::register`**, Linux: Linux has no service that would wake an app. `socket` works while it runs.
+- **Messages from a server, `Notifications::register`**, Windows: The service of Microsoft wants every app registered there. `socket` works while the app runs.
 - **`sign_in`**, iOS: Tried with a server of our own, not with Google or Apple.
 - **`sign_in`**, Android: Tried with a server of our own, not with Google.
 - **Sign in with Apple**, iOS: It needs a team at Apple.
 - **Sign in with Apple**, Android: Apple has it only for its own systems. Its web page works through `sign_in` and a server of yours.
 - **Sign in with Apple**, Web: As on Android.
 - **Sign in with Apple**, Linux: As on Android.
+- **Sign in with Apple**, Windows: As on Android.
 - **`ask_for_review`**, Android: It needs a library of Google, which we do not want in every app. `open_store()` opens the page of the app.
 - **`ask_for_review`**, Web: There is no store.
 - **`ask_for_review`**, Linux: There is no store that an app could ask.
+- **`ask_for_review`**, Windows: Only an app from the Microsoft Store can ask, and Uxide makes no package for it.
 - **`keep_screen_on`**, Web: Only on pages with HTTPS.
 - **`lock_orientation`**, Linux: The screen of a computer does not turn. The call does nothing.
+- **`lock_orientation`**, Windows: The screen of a computer does not turn. The call does nothing.
 - **`lock_orientation`**, macOS: The screen of a computer does not turn. The call does nothing.
 - **`keep_splash_while`**, Linux: An app here has no picture before its window. The call does nothing.
+- **`keep_splash_while`**, Windows: An app here has no picture before its window. The call does nothing.
 - **`on_crash_report`**, Web: Panics of Rust. A browser tells a page nothing else.
 - **`on_crash_report`**, Linux: Panics of Rust, not crashes in other code.
+- **`on_crash_report`**, Windows: Panics of Rust, not crashes in other code.
 - **Patches**, Web: Not needed: a new version is there with the next visit.
 - **Patches**, Linux: People get new versions without a store in between.
+- **Patches**, Windows: People get new versions without a store in between.
 - **Patches**, macOS: People get new versions without a store in between.
 - **`uxide test`**, Linux: `Headless` tests work everywhere. The command says so before it builds.
+- **`uxide test`**, Windows: `Headless` tests work everywhere. The command says so before it builds.
 - **`uxide test`**, macOS: Since 0.6. The app clicks by itself in a window that nobody sees.
 
 ## The platform
 
 <div class="uxide-support">
 
-| | iOS | Android | Web | Linux | macOS | Since |
-|---|---|---|---|---|---|---|
-| [`Request`, `query`](../guide/data.md) | ✓ Yes, simulator | ◐ Partly, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| ↳ `Sending::cancel` closes the connection | ✓ Yes, simulator | – Not planned | – Not planned | ✓ Yes, tests | ✓ Yes, not tried | 0.5 |
-| [`storage`](../guide/device.md#storage) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
-| [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | 0.1 |
-| [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
-| [`window_title`, `before_close`](../guide/window.md#the-window) | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`set_theme`, dark mode](../guide/theme.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [Languages, from right to left too](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`#[native_module]` of your own](../guide/modules.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| | iOS | Android | Web | Linux | Windows | macOS | Since |
+|---|---|---|---|---|---|---|---|
+| [`Request`, `query`](../guide/data.md) | ✓ Yes, simulator | ◐ Partly, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| ↳ `Sending::cancel` closes the connection | ✓ Yes, simulator | – Not planned | – Not planned | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.5 |
+| [`storage`](../guide/device.md#storage) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.1 |
+| [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [Links that open the app](../guide/navigation.md#links-on-phones) | ◐ Partly, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.1 |
+| [`window_title`, `before_close`](../guide/window.md#the-window) | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`set_theme`, dark mode](../guide/theme.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [Languages, from right to left too](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, tests | 0.1.2 |
+| [`#[native_module]` of your own](../guide/modules.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
 </div>
 
@@ -202,6 +220,7 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`data_dir`, `cache_dir`**, Web: Both are `None`: `std::fs` does not work in a browser. Use `storage`.
 - **`haptic`**, Web: Where the browser can. Those from Apple cannot.
 - **`haptic`**, Linux: A computer does not vibrate. The call does nothing.
+- **`haptic`**, Windows: A computer does not vibrate. The call does nothing.
 - **`haptic`**, macOS: A computer does not vibrate. The call does nothing.
 - **Links that open the app**, iOS: A scheme of its own works. Domains were not tried with a real site.
 - **Links that open the app**, Android: A scheme of its own works. Domains were not tried with a real site.
@@ -213,13 +232,13 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 
 <div class="uxide-support">
 
-| | iOS | Android | Web | Linux | macOS | Since |
-|---|---|---|---|---|---|---|
-| [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | 0.6 |
-| [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, not tried | 0.1 |
-| [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
+| | iOS | Android | Web | Linux | Windows | macOS | Since |
+|---|---|---|---|---|---|---|---|
+| [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.1 |
+| [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | – Not planned | 0.6 |
+| [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ◐ Partly, not tried | 0.1 |
+| [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 
 </div>
 
@@ -228,14 +247,18 @@ macOS and Linux are there since 0.5, whatever the last column says. Windows has 
 - **`uxide run --hot`**, iOS: Only in the simulator: a phone loads no new code.
 - **`uxide run --hot`**, Web: The page loads again, and the app goes on with its state and its open screens. Since 0.6.
 - **`uxide run --hot`**, Linux: Since 0.6.
+- **`uxide run --hot`**, Windows: `uxide run windows --watch` builds the app again after a change and starts it.
 - **`uxide run --preview`**, iOS: Without native code of your own. Installing on an iPhone was not tried.
 - **`uxide run --preview`**, Android: Without native code of your own.
 - **`uxide run --preview`**, Web: Not needed: `uxide run web --phone` opens the page.
 - **`uxide run --preview`**, Linux: The app runs on this computer anyway.
+- **`uxide run --preview`**, Windows: The app runs on this computer anyway.
 - **`uxide run --preview`**, macOS: The app runs on this computer anyway.
 - **`uxide build`**, iOS: Signing and the App Store were not tried.
+- **`uxide build`**, Windows: A folder and a `.zip`, for the processor of the computer that builds it. There is no installer, and the app has no signature.
 - **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).
 - **`uxide submit`**, Linux: There is no single store. `uxide build gtk` makes the packages.
+- **`uxide submit`**, Windows: Uxide makes no package for the Microsoft Store.
 
 <!-- Made by scripts/support.py from docs/support.toml. Change that file, not this one. -->
