@@ -1,0 +1,27 @@
+# The playground behind a tunnel of Entrypoint, for a server without a public
+# address, instead of a proxy on the same server:
+#
+#     docker compose -f compose.yaml -f compose.tunnel.yaml up -d
+#
+# ENTRYPOINT_CONNECT comes from `.env` next to this file, never from the
+# repository. Only the tunnel has it, and only the tunnel reaches the internet:
+# the playground still has no way out.
+services:
+  tunnel:
+    image: ghcr.io/k18k/entrypoint-connector:0.2.1
+    command: ["tunnel", "--upstream", "http://172.31.77.2:8080", "--health", "/health"]
+    restart: unless-stopped
+    environment:
+      ENTRYPOINT_CONNECT: ${ENTRYPOINT_CONNECT}
+    # Longer than the connector takes to leave its group.
+    stop_grace_period: 40s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 128
+    logging:
+      options: { max-size: 10m, max-file: "2" }
+    networks: [alone, outside]
+
+networks:
+  outside: {}
