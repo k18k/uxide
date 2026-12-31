@@ -110,6 +110,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
 | [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
 | [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
+| [The sound of a call that the app makes itself, `CallSound`](../guide/push.md#the-call-itself) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Calls that ring, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
@@ -173,6 +174,10 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Linux: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Windows: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, macOS: Nobody has asked for it yet.
+- **The sound of a call that the app makes itself, `CallSound`**, Web: Browsers make calls with WebRTC and need none of this.
+- **The sound of a call that the app makes itself, `CallSound`**, Linux: Nobody has asked for it yet.
+- **The sound of a call that the app makes itself, `CallSound`**, Windows: Nobody has asked for it yet.
+- **The sound of a call that the app makes itself, `CallSound`**, macOS: Nobody has asked for it yet.
 - **Calls that ring, `Ringing`**, iOS: The system takes the call in the simulator, which has no screen for it. Not seen on an iPhone yet.
 - **Calls that ring, `Ringing`**, Web: A page that is closed cannot ring.
 - **Calls that ring, `Ringing`**, Linux: Linux has no calls of the system.

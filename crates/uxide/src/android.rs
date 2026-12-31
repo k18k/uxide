@@ -209,6 +209,19 @@ fn call<T>(
     }
 }
 
+/// What a library in Rust needs that calls Java on its own, such as WebRTC: the `JavaVM` and the
+/// `Context` of the app, a global reference. Both stay valid as long as the app runs.
+pub fn java() -> (*mut c_void, *mut c_void) {
+    static CONTEXT: std::sync::OnceLock<Global<JObject<'static>>> = std::sync::OnceLock::new();
+    let context = CONTEXT.get_or_init(|| {
+        call(jni_str!("appContext"), jni_sig!("()Landroid/content/Context;"), &[], |env, context| {
+            env.new_global_ref(context.l()?)
+        })
+    });
+    let vm = JavaVM::singleton().expect("the app's library is loaded by its activity");
+    (vm.get_raw().cast(), context.as_raw().cast())
+}
+
 /// For the functions that return nothing.
 fn nothing(_: &mut Env, _: JValueOwned) -> jni::errors::Result<()> {
     Ok(())

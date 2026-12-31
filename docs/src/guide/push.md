@@ -154,6 +154,12 @@ Ringing::on_event(async |id, event| match event {
 
 **iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ringing::ring` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `Ringing::ring(ring).await`, which keeps the call on the phone, and then asks your server for that message. It needs no permission of Apple.
 
+### The call itself
+
+Uxide carries no sound and no picture: a library such as WebRTC does, in Rust or in your own native code. What it needs of the phone is `CallSound::start("Ola").await`, before it opens the microphone. The echo goes, the call goes on while the app is behind or the screen is off, and `speaker(true)` lets the room hear it. It ends when nothing holds it any more.
+
+On Android, a library in Rust that calls Java gets the machine and the `Context` from `uxide::android::java()`, and `dependencies` in `uxide.toml` takes a `.jar` or `.aar` of your app beside the names of Gradle.
+
 On Android 14 and later, Google Play gives `USE_FULL_SCREEN_INTENT` only to apps for calls and alarms: say so in the Play Console. Without it the banner is all there is.
 
 ## iOS

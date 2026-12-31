@@ -7,7 +7,7 @@ use uxide_macros::native_module;
 
 use crate::tasks::{Reply, reply};
 
-#[native_module(ios = "UxideCallSound", android = "dev.uxide.CallSound", mac)]
+#[native_module(ios = "UxideCallSound", android = "dev.uxide.CallSound")]
 trait Sound {
     fn start(title: String) -> Result<Value, String>;
     fn speaker(on: bool) -> ();
@@ -20,7 +20,7 @@ impl Drop for Running {
     fn drop(&mut self) {
         // The platform may be gone when the app closes.
         if crate::platform::try_platform().is_some() {
-            Sound::stop().run();
+            Sound::stop().or(|| ()).run();
         }
     }
 }
@@ -31,7 +31,7 @@ impl Drop for Running {
 ///
 /// This opens no microphone and plays nothing itself.
 #[derive(Clone)]
-pub struct CallSound(Rc<Running>);
+pub struct CallSound(#[allow(dead_code)] Rc<Running>);
 
 impl CallSound {
     /// Begins a call, before the library opens the microphone. It asks for the permission, and fails
@@ -63,14 +63,16 @@ impl CallSound {
     pub fn start(title: &str) -> Reply<Result<Self, String>> {
         let title = title.to_string();
         reply(move |done| {
-            Sound::start(title).then(move |answer| done(answer.map(|_| Self(Rc::new(Running)))));
+            Sound::start(title)
+                .or(|| Err("Calls work on iOS and Android".into()))
+                .then(move |answer| done(answer.map(|_| Self(Rc::new(Running)))));
         })
     }
 
     /// Whether everybody in the room hears the call, or only who holds the phone at the ear. The
     /// second one without it. Headphones win until the user asks for the loudspeaker.
     pub fn speaker(&self, on: bool) {
-        Sound::speaker(on).run();
+        Sound::speaker(on).or(|| ()).run();
     }
 }
 

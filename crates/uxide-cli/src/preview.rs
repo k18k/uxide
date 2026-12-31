@@ -323,7 +323,7 @@ fn all_modules() -> String {
     let needs_an_account = |file: &str| all.ios_entitlements.iter().any(|(own, _)| own == file);
     // Tests, the inspector and patches are about the app around them.
     let is_own = |name: &&str| {
-        !["Testing", "Inspecting", "Patches", "Push", "Waking", "Ringing", "AccessTracking", "AppleSignIn"]
+        !["Testing", "Inspecting", "Patches", "Push", "Waking", "Ringing", "CallSound", "AccessTracking", "AppleSignIn"]
             .iter()
             .any(|own| name.ends_with(own))
     };

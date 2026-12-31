@@ -411,6 +411,19 @@ mac = "no"
 notes = { ios = "`Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.", web = "The service worker shows what the server has sent.", gtk = "There are no messages from a server.", windows = "There are no messages from a server.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
+name = "The sound of a call that the app makes itself, `CallSound`"
+module = "call_sound"
+traits = ["call_sound/Sound"]
+since = "0.11"
+docs = "../guide/push.md#the-call-itself"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 name = "Calls that ring, `Ringing`"
 module = "ringing"
 traits = ["ringing/Ringing"]

@@ -144,7 +144,7 @@ A compiled framework in your project. Since 0.1.2.
 | `id` | that of `[app]` | Another application id, for an app that is in Google Play already |
 | `min_sdk` | `26` | The oldest Android version, as an API level |
 | `permissions` | none | Permissions for the manifest |
-| `dependencies` | none | Extra Gradle dependencies |
+| `dependencies` | none | Extra Gradle dependencies: names, or a `.jar` or `.aar` in your app |
 | `internet` | `true` | `false` leaves out the permission for the network, so an app that works offline can prove it |
 | `[android.signing]` | | `keystore`, a file, and `alias`: the key for [releases](../guide/ship.md#android). The passwords come from the environment. |
 | `google_services` | none | The `google-services.json` of your Firebase project, for [messages from a server](../guide/push.md#android) |

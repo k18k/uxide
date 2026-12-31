@@ -182,6 +182,9 @@ object Bridge {
     private val woken = HashMap<Long, (JSONObject) -> Unit>()
     private var lastWoken = 0L
 
+    /** For libraries in Rust that call Java on their own. */
+    @JvmStatic fun appContext(): Context = context().applicationContext
+
     /** Lets the app look at a message, also when it has no screen. On the main thread; [done] gets its answer. */
     internal fun wakeFor(context: Context, kind: String, message: JSONObject, done: (JSONObject) -> Unit) {
         if (activity == null && behind == null) {
