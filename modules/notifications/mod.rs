@@ -475,10 +475,10 @@ mod tests {
         assert_eq!(woken("push", json!({})), json!({ "do": "ring", "ring": ring }));
         let heard = signal(Vec::new());
         Ringing::on_event(async move |id, event| heard.update(|heard: &mut Vec<_>| heard.push((id, event))));
-        for what in ["rings", "answered", "ended", "declined"] {
+        for what in ["rings", "answered", "declined"] {
             woken("call", json!({ "id": "a", "what": what }));
         }
-        let events = [RingEvent::Rings, RingEvent::Answered, RingEvent::Ended, RingEvent::Declined];
+        let events = [RingEvent::Rings, RingEvent::Answered, RingEvent::Declined];
         assert_eq!(heard.get(), events.map(|event| ("a".to_string(), event)));
     }
 

@@ -16,8 +16,7 @@ pub trait Ringing {
     /// Rings now. A call that rings already under the same `id` stays as it is.
     #[inline]
     fn ring(ring: Ring);
-    /// The call is over, or somebody has taken it on another device: it stops ringing, and the system
-    /// forgets it. Call it at the end of an answered call too.
+    /// Nobody waits any more, or somebody has answered on another device: it stops ringing.
     #[inline]
     fn stop(id: String);
     #[inline]
@@ -35,7 +34,6 @@ impl Ringing {
             let event = match said["what"].as_str() {
                 Some("rings") => RingEvent::Rings,
                 Some("answered") => RingEvent::Answered,
-                Some("ended") => RingEvent::Ended,
                 _ => RingEvent::Declined,
             };
             let (run, id) = (run.clone(), said["id"].as_str().unwrap_or_default().to_string());
@@ -62,10 +60,10 @@ impl Ringing {
 pub enum RingEvent {
     /// It begins to ring. See whether the caller still waits, and [`stop`](Ringing::stop) it when not.
     Rings,
+    /// The app opens at the `link` and has the call from now on: the system forgets it, since it would keep the
+    /// microphone from a web view.
     Answered,
     Declined,
-    /// The user has ended an answered call in the screen of the system.
-    Ended,
 }
 
 /// A call that comes in.

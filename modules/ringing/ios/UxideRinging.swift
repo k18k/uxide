@@ -1,6 +1,5 @@
 // For: UxideRinging
 // The native half of ../mod.rs.
-import AVFoundation
 import CallKit
 import PushKit
 import UIKit
@@ -88,7 +87,8 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: ring.name)
         update.localizedCallerName = ring.name
-        update.hasVideo = ring.is_video
+        // For a voice call iOS would keep its own screen and leave the app behind, but the app has the call.
+        update.hasVideo = true
         update.supportsHolding = false
         update.supportsGrouping = false
         update.supportsUngrouping = false
@@ -149,19 +149,36 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
     func providerDidReset(_ provider: CXProvider) { Self.calls = [:] }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        guard let ring = Self.calls[action.callUUID]?.ring else { return action.fail() }
-        Self.calls[action.callUUID]?.isAnswered = true
-        // The system turns the sound on after this, with what is set here.
-        let mode: AVAudioSession.Mode = ring.is_video ? .videoChat : .voiceChat
-        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: mode, options: [.allowBluetoothHFP])
+        let uuid = action.callUUID
+        guard Self.calls[uuid] != nil else { return action.fail() }
+        Self.calls[uuid]?.isAnswered = true
         action.fulfill()
-        UxideLinks.open(ring.link)
-        Self.say(ring.id, "answered")
+        // iOS brings the app to the front now, on a locked phone after the user has unlocked it.
+        Self.handOver(uuid, tries: 120)
+    }
+
+    /// Opens the call in the app, once that is in front, and ends the one of the system: for as long as there is one,
+    /// iOS gives the microphone and the camera to this process only, and a web view works in another.
+    private static func handOver(_ uuid: UUID, tries: Int) {
+        guard let ring = calls[uuid]?.ring else { return }
+        guard UIApplication.shared.applicationState == .active else {
+            guard tries > 0 else {
+                // Nobody has unlocked the phone, and the caller should not wait for ever.
+                end(uuid, .failed)
+                return say(ring.id, "declined")
+            }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { handOver(uuid, tries: tries - 1) }
+        }
+        end(uuid, .remoteEnded)
+        say(ring.id, "answered")
+        // The sound of the system goes first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { UxideLinks.open(ring.link) }
     }
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         action.fulfill()
-        guard let (ring, isAnswered) = Self.calls.removeValue(forKey: action.callUUID) else { return }
-        Self.say(ring.id, isAnswered ? "ended" : "declined")
+        // Also after "Answer", as long as the call is not in the app yet.
+        guard let ring = Self.calls.removeValue(forKey: action.callUUID)?.ring else { return }
+        Self.say(ring.id, "declined")
     }
 }
