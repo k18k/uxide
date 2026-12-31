@@ -243,6 +243,7 @@
 				"RUST_TARGET[sdk=macosx*][arch=x86_64]" = "x86_64-apple-ios-macabi";
 				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}} $(UXIDE_NAMES)";
 				RUST_PROFILE = debug;
+				UXIDE_NAMES = "-Wl,-S,-x";
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = {{scenes_generated}};
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

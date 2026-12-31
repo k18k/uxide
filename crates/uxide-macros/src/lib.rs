@@ -1276,7 +1276,16 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
             ::uxide::testing::start(unsafe { __uxide_tests() });
         }
     });
+    // `uxide run --hot` compiles the app once as a library that the next versions of it take from what is the same.
+    // Naming it is enough.
+    let base = std::env::var_os("UXIDE_BASE").map(|_| {
+        quote!(
+            extern crate uxide_base as _;
+        )
+    });
     quote! {
+        #base
+
         #[allow(dead_code)]
         #function
 

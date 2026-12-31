@@ -37,8 +37,9 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
+use std::mem::ManuallyDrop;
 use std::pin::Pin;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context as Polling, Poll, Wake, Waker};
@@ -49,7 +50,7 @@ use serde::de::DeserializeOwned;
 use crate::context::Context;
 use crate::module::{Call, WorksHere};
 use crate::platform::{Dialog, Request, Response, after, guard, take_panic_message, try_platform};
-use crate::reactive::{on_cleanup, untrack};
+use crate::reactive::{self, Scope, untrack};
 
 type Work = Pin<Box<dyn Future<Output = ()>>>;
 
@@ -59,6 +60,8 @@ struct Task {
     context: Context,
     /// The handler that has started it, for the inspector.
     cause: Option<(&'static str, &'static std::panic::Location<'static>)>,
+    /// What it creates, if it belongs to a screen. The screen holds it, so it goes away with it.
+    made: Option<Weak<RefCell<Scope>>>,
 }
 
 type Job = Box<dyn FnOnce() + Send>;
@@ -73,20 +76,26 @@ struct Queue {
 }
 
 thread_local! {
-    static TASKS: RefCell<HashMap<u64, Task>> = RefCell::default();
+    // What a thread still has when it ends stays as it is. Only the thread of a test ends, and what an app
+    // holds may need others of these, or its own runtime, to be dropped: by then some are gone.
+    static TASKS: RefCell<ManuallyDrop<HashMap<u64, Task>>> = RefCell::default();
     static NEXT_ID: Cell<u64> = const { Cell::new(0) };
-    static QUEUE: Arc<Queue> =
-        Arc::new(Queue {
+    static QUEUE: ManuallyDrop<Arc<Queue>> =
+        ManuallyDrop::new(Arc::new(Queue {
             woken: Mutex::default(),
             jobs: Mutex::default(),
             called: AtomicBool::new(false),
             home: std::thread::current().id(),
-        });
+        }));
     static RUNNING: Cell<bool> = const { Cell::new(false) };
     /// Set by a future that will never have a value.
     static ENDED: Cell<bool> = const { Cell::new(false) };
     /// What waits for values that nobody will send any more.
-    static LET_DOWN: RefCell<Vec<Waker>> = RefCell::default();
+    static LET_DOWN: RefCell<ManuallyDrop<Vec<Waker>>> = RefCell::default();
+}
+
+fn queue() -> Arc<Queue> {
+    QUEUE.with(|queue| Arc::clone(queue))
 }
 
 /// How another thread makes the main thread call [`run_ready`].
@@ -161,7 +170,7 @@ impl MainThread {
 /// In a test, [`Headless::advance`](crate::headless::Headless::advance) runs
 /// what has arrived.
 pub fn main_thread() -> MainThread {
-    MainThread(QUEUE.with(Arc::clone))
+    MainThread(queue())
 }
 
 /// What another async runtime, such as tokio, does for this app. Without one
@@ -297,16 +306,20 @@ mod pool {
 
 /// Does `work` on another thread, where there are some.
 pub(crate) fn elsewhere(work: Box<dyn FnOnce() + Send>) {
-    RUNTIME.with_borrow(Rc::clone).background(work);
+    runtime().background(work);
 }
 
 thread_local! {
-    static RUNTIME: RefCell<Rc<dyn Runtime>> = RefCell::new(Rc::new(Plain));
+    static RUNTIME: RefCell<ManuallyDrop<Rc<dyn Runtime>>> = RefCell::new(ManuallyDrop::new(Rc::new(Plain)));
+}
+
+fn runtime() -> Rc<dyn Runtime> {
+    RUNTIME.with_borrow(|runtime| Rc::clone(runtime))
 }
 
 /// Lets async code use another runtime too. Call it before [`launch`](crate::launch).
 pub fn set_runtime(runtime: impl Runtime + 'static) {
-    RUNTIME.set(Rc::new(runtime));
+    let _old = RUNTIME.with_borrow_mut(|current| std::mem::replace(&mut **current, Rc::new(runtime)));
 }
 
 /// Goes on with every task that was woken. Does nothing when called by one.
@@ -322,7 +335,7 @@ pub fn run_ready() {
     if RUNNING.replace(true) {
         return;
     }
-    let queue = QUEUE.with(Arc::clone);
+    let queue = queue();
     let take = || std::mem::take(&mut *queue.woken.lock().unwrap_or_else(PoisonError::into_inner));
     for _ in 0..ROUNDS {
         // Before looking: whoever adds something from now on calls again.
@@ -358,8 +371,7 @@ pub fn run_ready() {
 /// Runs something where the futures of the app's runtime work. What is dropped belongs in here too: the
 /// `Drop` of a type may start a task of that runtime.
 pub(crate) fn inside<R>(run: impl FnOnce() -> R) -> R {
-    // At the end of a thread it may be gone already.
-    let Ok(runtime) = RUNTIME.try_with(|runtime| runtime.borrow().clone()) else { return run() };
+    let runtime = runtime();
     let (mut run, mut result) = (Some(run), None);
     runtime.enter(&mut || {
         if let Some(run) = run.take() {
@@ -373,12 +385,12 @@ pub(crate) fn inside<R>(run: impl FnOnce() -> R) -> R {
 fn go_on(id: u64) {
     let work = TASKS.with_borrow_mut(|tasks| {
         let task = tasks.get_mut(&id)?;
-        Some((task.work.take()?, task.context.clone(), task.cause))
+        Some((task.work.take()?, task.context.clone(), task.cause, task.made.clone()))
     });
-    let Some((mut work, context, cause)) = work else {
+    let Some((mut work, context, cause, made)) = work else {
         return; // Done or stopped.
     };
-    let waker = Waker::from(Arc::new(TaskWaker { id, queue: QUEUE.with(Arc::clone) }));
+    let waker = Waker::from(Arc::new(TaskWaker { id, queue: queue() }));
     let _cause = crate::inspect::because_of(cause);
     let mut waits = false;
     ENDED.set(false);
@@ -386,9 +398,14 @@ fn go_on(id: u64) {
     guard(|| {
         let mut polling = Polling::from_waker(&waker);
         // Taken out first: the task may set another one.
-        let runtime = RUNTIME.with_borrow(Rc::clone);
+        let runtime = runtime();
         let mut poll = || waits = context.run(|| untrack(|| work.as_mut().poll(&mut polling))).is_pending();
-        runtime.enter(&mut poll);
+        let Some(made) = made else { return runtime.enter(&mut poll) };
+        let ((), new) = Scope::run(|| runtime.enter(&mut poll));
+        // Its screen may have gone meanwhile. Then what it has just created goes too.
+        if let Some(made) = made.upgrade() {
+            made.borrow_mut().add(new);
+        }
     });
     let goes_on = waits && !ENDED.take();
     // Dropped after the borrow: what a task holds may stop other tasks.
@@ -405,26 +422,30 @@ fn go_on(id: u64) {
 }
 
 pub(crate) fn stop(id: u64) {
-    if let Ok(Some(stopped)) = TASKS.try_with(|tasks| tasks.borrow_mut().remove(&id)) {
+    if let Some(stopped) = TASKS.with_borrow_mut(|tasks| tasks.remove(&id)) {
         inside(|| drop(stopped));
     }
 }
 
 /// Stops everything before new code is loaded: the tasks are old code. Also at the end of a test.
 pub(crate) fn forget_all() {
-    let stopped = TASKS.with_borrow_mut(std::mem::take);
+    let stopped = TASKS.with_borrow_mut(|tasks| std::mem::take(&mut **tasks));
     inside(|| drop(stopped));
 }
 
 /// Leaves the tasks where they are for ever. After a test has failed nobody knows what they need.
 pub(crate) fn abandon() {
-    std::mem::forget(TASKS.with_borrow_mut(std::mem::take));
+    std::mem::forget(TASKS.with_borrow_mut(|tasks| std::mem::take(&mut **tasks)));
 }
 
 /// Starts a task that no screen owns, and returns its number.
 pub(crate) fn start(work: impl Future<Output = ()> + 'static) -> u64 {
+    start_for(None, work)
+}
+
+fn start_for(made: Option<Weak<RefCell<Scope>>>, work: impl Future<Output = ()> + 'static) -> u64 {
     let id = NEXT_ID.replace(NEXT_ID.get() + 1);
-    let task = Task { work: Some(Box::pin(work)), context: Context::current(), cause: crate::inspect::cause() };
+    let task = Task { work: Some(Box::pin(work)), context: Context::current(), cause: crate::inspect::cause(), made };
     TASKS.with_borrow_mut(|tasks| tasks.insert(id, task));
     if RUNNING.get() {
         // Started by a task: it begins at once all the same.
@@ -441,8 +462,8 @@ pub(crate) fn start(work: impl Future<Output = ()> + 'static) -> u64 {
 /// Runs async code, at once up to the first `await` that has to wait.
 ///
 /// Started while a screen is being built, it stops when that screen (or `if`
-/// branch) is removed. Started by a handler, it runs to its end, like a
-/// request does. In `ux!` a handler can be async itself:
+/// branch) is removed, with the signals, effects and tasks that it has created.
+/// Started by a handler, it runs to its end, like a request does. In `ux!` a handler can be async itself:
 /// `on_click: async move || { … }`.
 ///
 /// ```
@@ -465,8 +486,18 @@ pub(crate) fn start(work: impl Future<Output = ()> + 'static) -> u64 {
 /// assert_eq!(app.texts(), ["3 s"]);
 /// ```
 pub fn spawn(work: impl Future<Output = ()> + 'static) {
-    let id = start(work);
-    on_cleanup(move || stop(id));
+    if !reactive::has_scope() {
+        start(work);
+        return;
+    }
+    let made = Rc::new(RefCell::new(Scope::default()));
+    let id = start_for(Some(Rc::downgrade(&made)), work);
+    reactive::own_task(id, made);
+}
+
+/// Whether a task still runs or waits.
+pub(crate) fn is_alive(id: u64) -> bool {
+    TASKS.with_borrow(|tasks| tasks.contains_key(&id))
 }
 
 /// What `ux!` makes of `on_click: async move || { … }`.
@@ -550,7 +581,7 @@ impl<T> Drop for Sender<T> {
         // Whoever drops this may be in the middle of something, so the task
         // goes on a little later.
         if let (Some(waker), Some(platform)) = (waker, try_platform()) {
-            let _ = LET_DOWN.try_with(|waiting| waiting.borrow_mut().push(waker));
+            LET_DOWN.with_borrow_mut(|waiting| waiting.push(waker));
             platform.timeout(0, Box::new(wake_let_down));
         }
     }
@@ -558,7 +589,7 @@ impl<T> Drop for Sender<T> {
 
 /// Goes on with the tasks whose question was closed without an answer.
 pub(crate) fn wake_let_down() {
-    let waiting = LET_DOWN.take();
+    let waiting = LET_DOWN.with_borrow_mut(|waiting| std::mem::take(&mut **waiting));
     waiting.into_iter().for_each(Waker::wake);
 }
 

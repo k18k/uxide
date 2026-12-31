@@ -128,31 +128,38 @@ pub fn run_hot() -> Result<(), String> {
     let mut generation = 0;
     let mut running = None;
     let restart = |project: &Project, running: &mut Option<Child>, generation: &mut usize| match build(project) {
-        Ok(true) if ios::publish_hot(project, &reload, &hot_file, generation) => {
+        Ok(true) if ios::publish_hot(project, &reload, &hot_file, generation, true) => {
             stop(running);
             *running = start(project, Some(&hot_file)).map_err(|error| println!("error: {error}")).ok();
+            running.is_some()
         }
-        Ok(_) => {}
-        Err(error) => println!("error: {error}"),
+        Ok(_) => false,
+        Err(error) => {
+            println!("error: {error}");
+            false
+        }
     };
     let mut seen = snapshot(&project.workspace_root);
-    restart(&project, &mut running, &mut generation);
+    // Whether the newest version runs, and not one from before a mistake.
+    let mut is_new = restart(&project, &mut running, &mut generation);
     println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
     loop {
         let Some(changed) = wait_for_change(&project.workspace_root, &mut seen) else { continue };
         println!("\nChanged: {}", relative(&changed, &project.workspace_root));
-        if project.is_app_code(&changed) {
+        if is_new && project.is_app_code(&changed) {
             let started = Instant::now();
-            if ios::publish_hot(&project, &reload, &hot_file, &mut generation) {
+            if ios::publish_hot(&project, &reload, &hot_file, &mut generation, false) {
                 println!("Reloaded ({:.1} s).", started.elapsed().as_secs_f32());
             }
             continue;
         }
-        println!("This is not the app's own code: restarting the app.");
+        if !project.is_app_code(&changed) {
+            println!("This is not the app's own code: restarting the app.");
+        }
         match find() {
             Ok(new) => {
                 project = new;
-                restart(&project, &mut running, &mut generation);
+                is_new = restart(&project, &mut running, &mut generation);
             }
             Err(error) => println!("error: {error}"),
         }

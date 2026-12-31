@@ -11,6 +11,7 @@ use crate::clean;
 use crate::doctor::version;
 use crate::elf;
 use crate::firebase;
+use crate::hot::Hot;
 use crate::icons;
 use crate::project::{INSPECT, Orientation, Platform, Project, Signing, with_dependencies};
 use crate::settings::{self, Build};
@@ -402,31 +403,24 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
     project.require(Platform::Android)?;
     let abi = local_abi();
     ensure_target(abi.triple)?;
-    let hot = project.target_dir.join("uxide").join("hot-build");
-    let mut build = Command::new("cargo");
-    build
-        .current_dir(&project.dir)
-        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", abi.triple])
-        // The first time everything is compiled once more, which takes a while.
-        .args((!is_first).then_some("--quiet"))
-        .env("CARGO_TARGET_DIR", &hot)
-        .env("RUSTFLAGS", {
-            let flags = elf::LINK_ARGS.iter().map(|flag| format!(" -C link-arg={flag}")).collect::<String>();
-            format!("-C prefer-dynamic{flags}")
-        })
-        .arg("--config")
-        .arg(settings::write(project, Build::Debug)?)
-        .envs(project.build_env());
-    aim(&mut build, project, tools, &abi)?;
-    if !succeeds(&mut build) {
-        return Ok(None);
-    }
-    let built = hot.join(abi.triple).join("debug");
+    let flags = elf::LINK_ARGS.iter().map(|flag| format!(" -C link-arg={flag}")).collect::<String>();
+    let hot = Hot {
+        project,
+        target: abi.triple,
+        prepare: &|command| {
+            command.env("RUSTFLAGS", format!("-C prefer-dynamic{flags}"));
+            aim(command, project, tools, &abi)
+        },
+        link: &[],
+        name: "-Wl,-soname,",
+        ending: "so",
+    };
+    let Some(whole) = hot.compile(is_first)? else { return Ok(None) };
+    let built = hot.built();
     // Without the names of functions it is a small part of the size, and it goes to the device each time.
     let library = built.join(format!("lib{}.small.so", project.lib));
-    let whole = built.join(format!("lib{}.so", project.lib));
     output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&library).arg(whole))?;
-    let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
+    let sysroot = output(Command::new("rustc").current_dir(&project.dir).args(["--print", "sysroot"]))?;
     let standard = Path::new(sysroot.trim()).join("lib/rustlib").join(abi.triple).join("lib");
     let mut needed = Vec::new();
     // They are in the app from the first time on, and looking for them takes a while.
@@ -705,13 +699,17 @@ pub fn run_hot(wanted: Option<&str>) -> Result<(), String> {
         println!("Building…");
         let started = Instant::now();
         match target.start_hot(project) {
-            Ok(true) => println!("Running ({:.1} s).", started.elapsed().as_secs_f32()),
+            Ok(true) => {
+                println!("Running ({:.1} s).", started.elapsed().as_secs_f32());
+                return true;
+            }
             Ok(false) => println!("Build failed (see above)."),
             Err(error) => println!("error: {error}"),
         }
+        false
     };
     let mut seen = snapshot(&project.workspace_root);
-    start(&project);
+    let mut is_running = start(&project);
     println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
     let mut generation = 0;
     loop {
@@ -719,7 +717,8 @@ pub fn run_hot(wanted: Option<&str>) -> Result<(), String> {
         let name = changed.as_ref().map_or("a file".to_string(), |path| relative(path, &project.workspace_root));
         println!("\nChanged: {name}");
         // Only the app's own code can be swapped; anything else needs a restart.
-        if changed.as_ref().is_some_and(|path| project.is_app_code(path)) {
+        let is_app_code = changed.as_ref().is_some_and(|path| project.is_app_code(path));
+        if is_running && is_app_code {
             let started = Instant::now();
             generation += 1;
             match target.reload(&project, generation) {
@@ -729,15 +728,17 @@ pub fn run_hot(wanted: Option<&str>) -> Result<(), String> {
             }
             continue;
         }
-        println!("This is not the app's own code: restarting the app.");
+        if !is_app_code {
+            println!("This is not the app's own code: restarting the app.");
+        }
         match Project::find() {
-            Ok(fresh) => project = fresh,
+            Ok(fresh) => project = fresh.without_packages(),
             Err(error) => {
                 println!("error: {error}");
                 continue;
             }
         }
-        start(&project);
+        is_running = start(&project);
     }
 }
 

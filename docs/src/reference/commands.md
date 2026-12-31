@@ -118,7 +118,7 @@ Whatever your `Cargo.toml` says under `[profile.dev]`, `[profile.dev.package."*"
 opt-level = 3
 ```
 
-A panic still names its file and line. To step through your code with all variables, set `debug = "full"` under `[profile.dev]` and start the app from `uxide open ios`.
+A panic still names its file and line. To step through your code in Xcode, set `debug = "full"` under `[profile.dev]` and `UXIDE_NAMES = ""` under `[ios.build_settings]`: the debugger needs the names in the app. Then start it from `uxide open ios`.
 
 ## Files it writes
 

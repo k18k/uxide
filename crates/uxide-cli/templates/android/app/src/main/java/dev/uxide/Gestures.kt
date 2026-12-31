@@ -438,7 +438,10 @@ internal class RowsView(context: Context) : ListView(context) {
 
     init {
         setOnScrollListener(object : OnScrollListener {
-            override fun onScrollStateChanged(view: AbsListView, state: Int) = position.moved()
+            override fun onScrollStateChanged(view: AbsListView, state: Int) {
+                isStill = state == OnScrollListener.SCROLL_STATE_IDLE
+                position.moved()
+            }
             override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) {}
         })
     }
@@ -483,7 +486,44 @@ internal class RowsView(context: Context) : ListView(context) {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (moving?.takes(event) == true) return true
         refresh?.watch(event)
-        return super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            tapX = event.x
+            tapY = event.y
+            // A finger that stops the list chooses nothing.
+            mayTap = isStill
+        } else if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            mayTap = false
+        }
+        val taken = super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP && mayTap) tapped(event)
+        return taken
+    }
+
+    private var isStill = true
+    private var mayTap = false
+    private var tapX = 0f
+    private var tapY = 0f
+
+    /** A view with a menu for a long press takes a short one too and does nothing with it. It is for the row. */
+    private fun tapped(event: MotionEvent) {
+        val isTap = abs(event.x - tapX) <= slop && abs(event.y - tapY) <= slop &&
+            event.eventTime - event.downTime < ViewConfiguration.getLongPressTimeout()
+        if (!isTap || onItemClickListener == null) return
+        val position = pointToPosition(event.x.toInt(), event.y.toInt())
+        val row = getChildAt(position - firstVisiblePosition) ?: return
+        if (waitsForLongPress(row, event.x - row.left, event.y - row.top) == true) performItemClick(row, position, getItemIdAtPosition(position))
+    }
+
+    /** Whether the view that gets a touch there knows only long ones; `null` if none takes it. */
+    private fun waitsForLongPress(view: View, x: Float, y: Float): Boolean? {
+        if (view is ViewGroup) for (index in view.childCount - 1 downTo 0) {
+            val child = view.getChildAt(index)
+            val ownX = x + view.scrollX - child.left - child.translationX
+            val ownY = y + view.scrollY - child.top - child.translationY
+            val isThere = child.visibility == VISIBLE && ownX >= 0 && ownY >= 0 && ownX < child.width && ownY < child.height
+            if (isThere) waitsForLongPress(child, ownX, ownY)?.let { return it }
+        }
+        return if (view.isClickable) false else if (view.isLongClickable) true else null
     }
 
     /** Ends the touch for the rows and the list. */
