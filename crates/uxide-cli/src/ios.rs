@@ -280,7 +280,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if wakes {
         entries.insert("UxideGroup".to_string(), group(config.ios_id()).into());
     }
-    if !is_mac && has_module("UxideRinging.swift") {
+    if !is_mac && (has_module("UxideRinging.swift") || has_module("UxideCallSound.swift")) {
         // Without both, iOS starts no app for a call, and a call falls silent behind the lock.
         let modes = entries.entry("UIBackgroundModes".to_string()).or_insert_with(|| toml::Value::Array(Vec::new()));
         if let toml::Value::Array(modes) = modes {
@@ -451,6 +451,7 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
     let shared = shared.map(|(_, wanted)| wanted.clone()).unwrap_or_default();
     write_if_changed(&folder.join("Wake.entitlements"), signed_plist(&shared, id).as_bytes())?;
     let lib = format!("{}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{}.a", project.target_dir.display(), project.lib);
+    let frameworks: String = config.ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();
     let mut settings = vec![
         ("PRODUCT_BUNDLE_IDENTIFIER", format!("{id}.wake")),
         ("MARKETING_VERSION", app["version"].clone()),
@@ -460,7 +461,8 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
         ("RUST_TARGET[sdk=iphoneos*]", "aarch64-apple-ios".to_string()),
         ("RUST_TARGET[sdk=iphonesimulator*]", "aarch64-apple-ios-sim".to_string()),
         ("EXCLUDED_ARCHS[sdk=iphonesimulator*]", "x86_64".to_string()),
-        ("OTHER_LDFLAGS", format!("\"{lib}\" -Wl,-dead_strip -Wl,-S,-x")),
+        // The library is the one of the app, and all of it has to link before what is not called goes.
+        ("OTHER_LDFLAGS", format!("\"{lib}\"{frameworks} -lc++ -Wl,-dead_strip,-dead_strip_dylibs,-S,-x")),
     ];
     if let Some(team) = &config.ios.team {
         settings.push(("DEVELOPMENT_TEAM", team.clone()));

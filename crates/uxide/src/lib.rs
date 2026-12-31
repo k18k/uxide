@@ -164,6 +164,8 @@ pub(crate) use windows as backend;
 // of those that it calls.
 #[path = "../../../modules/biometrics/mod.rs"]
 pub mod biometrics;
+#[path = "../../../modules/call_sound/mod.rs"]
+pub mod call_sound;
 #[path = "../../../modules/calls/mod.rs"]
 pub mod calls;
 #[path = "../../../modules/camera/mod.rs"]
