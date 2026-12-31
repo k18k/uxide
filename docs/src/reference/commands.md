@@ -29,7 +29,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 - Since 0.5: `mac` and `gtk`.
 - Since 0.6: `run --preview` and `preview install`.
 - Since 0.8: `windows`.
-- Since the next version: `clean`, and `build android --arch`.
+- Since 0.10: `clean`, and `build android --arch`.
 
 ## Options of `run`
 
@@ -99,11 +99,11 @@ Rust keeps what it has compiled, for every platform, processor and variant, and 
 uxide clean
 ```
 
-deletes release builds, the generated projects and what `--hot` has compiled. The next `uxide run` is still quick. `uxide clean --all` deletes the rest too, and the next build starts from nothing. Neither deletes the names and lines of your releases in `target/uxide/…/symbols`, without which a [crash report](../guide/after-release.md#crash-reports) cannot be read. `cargo clean` does. Since the next version.
+deletes release builds, the generated projects and what `--hot` has compiled. The next `uxide run` is still quick. `uxide clean --all` deletes the rest too, and the next build starts from nothing. Neither deletes the names and lines of your releases in `target/uxide/…/symbols`, without which a [crash report](../guide/after-release.md#crash-reports) cannot be read. `cargo clean` does. Since 0.10.
 
 ## Size and speed of a build
 
-Uxide has its own defaults for apps on phones, because those of Cargo are for programs on a computer. Since the next version.
+Uxide has its own defaults for apps on phones, because those of Cargo are for programs on a computer. Since 0.10.
 
 | | In `run` and `test` | In `build` |
 |---|---|---|

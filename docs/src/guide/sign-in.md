@@ -66,7 +66,7 @@ In a browser the page is a popup, which opens only when `sign_in` is called from
 
 ## An address that somebody else has made
 
-Some libraries speak OAuth themselves, and some ways to sign in are not OAuth at all. `sign_in_at` opens any address in the same window and gives back the one that the page went to in the end. It adds and checks nothing: that is up to the library. Since the next version.
+Some libraries speak OAuth themselves, and some ways to sign in are not OAuth at all. `sign_in_at` opens any address in the same window and gives back the one that the page went to in the end. It adds and checks nothing: that is up to the library. Since 0.10.
 
 ```rust
 use uxide::prelude::*;

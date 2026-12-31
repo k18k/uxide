@@ -64,7 +64,7 @@ since = "0.5"
 notes = { android = "Since 0.6.", web = "Since 0.6." }
 [[group.row.parts]]
 name = "`max_lines`"
-since = "next"
+since = "0.10"
 gtk = "no"
 windows = "no"
 web = "yes never"
@@ -423,7 +423,7 @@ docs = "../guide/sign-in.md"
 notes = { ios = "Tried with a server of our own, not with Google or Apple.", android = "Tried with a server of our own, not with Google." }
 [[group.row.parts]]
 name = "`sign_in_at`"
-since = "next"
+since = "0.10"
 ios = "yes never"
 android = "yes never"
 web = "yes never"

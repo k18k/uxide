@@ -39,7 +39,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, tests | next |
+| ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -111,7 +111,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
 | [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
-| ↳ `sign_in_at` | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | next |
+| ↳ `sign_in_at` | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.10 |
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 | [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |

@@ -2,7 +2,7 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## 0.10.0 (unreleased)
+## 0.10.0 (2026-12-31)
 
 To change in your app:
 
@@ -12,6 +12,7 @@ To change in your app:
 New:
 
 - **Much smaller builds**, without a setting. An app with a large library (matrix-sdk): the app for iOS 30 MB instead of 103, the APK 34 MB for one processor instead of 187 for three, the debug APK 62 MB instead of 833, and the app in the simulator 58 MB instead of 267. The names of functions stay out of the app and are kept beside it. (#206, #207)
+- `--hot` on iOS, Android and the Mac takes less than half the time in an app with a large library: 1.5 s instead of 3.9 on iOS. (#209)
 - `uxide clean` deletes old builds and leaves what crash reports need. `uxide doctor` says how much the builds take, and the other commands warn when the disk is nearly full. (#207)
 - `uxide build android --arch arm64-v8a` makes an APK for one processor, and every build says how large the app is. (#206)
 - `sign_in_at(address, redirect)` opens an address that a library has made in the window of the system for signing in. (#202)
