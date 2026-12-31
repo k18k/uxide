@@ -109,6 +109,8 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
 | [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
 | [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
+| [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
+| [Calls that ring, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | ↳ `sign_in_at` | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.10 |
@@ -166,6 +168,16 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`Notifications` that the app plans**, Web: A page that is closed cannot show one by itself. Send a message from a server.
 - **`Notifications` that the app plans**, Linux: One for later comes only if the app still runs then.
 - **`Notifications` that the app plans**, Windows: One for later comes only if the app still runs then.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, iOS: `Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, Web: The service worker shows what the server has sent.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, Linux: There are no messages from a server.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, Windows: There are no messages from a server.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, macOS: Nobody has asked for it yet.
+- **Calls that ring, `Ringing`**, iOS: The system takes the call in the simulator, which has no screen for it. Not seen on an iPhone yet.
+- **Calls that ring, `Ringing`**, Web: A page that is closed cannot ring.
+- **Calls that ring, `Ringing`**, Linux: Linux has no calls of the system.
+- **Calls that ring, `Ringing`**, Windows: Nobody has asked for it yet.
+- **Calls that ring, `Ringing`**, macOS: Nobody has asked for it yet.
 - **Messages from a server, `Notifications::register`**, iOS: Not tried with a key of Apple.
 - **Messages from a server, `Notifications::register`**, Android: Not tried with a project of Firebase.
 - **Messages from a server, `Notifications::register`**, Web: Not tried with the services of the browsers.

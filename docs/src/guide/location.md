@@ -127,4 +127,4 @@ NSMicrophoneUsageDescription = "Lets your friends hear you."
 
 ## What calls do not do
 
-They do not ring while the app is closed (a [message from a server](push.md) can only show a notification), do not show up in the phone's own list of calls, do not connect more than two people, and do not go on in the background.
+To let the phone ring for one while the app is closed, see [calls that ring](push.md#calls-that-ring). They do not show up in the phone's own list of calls, do not connect more than two people, and do not go on in the background.

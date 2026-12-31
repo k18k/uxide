@@ -426,6 +426,62 @@ mod tests {
         ux! { Text { "Chat" } }
     }
 
+    /// What the native side gets for a message, as when the app has no screen.
+    fn woken(kind: &str, message: Value) -> Value {
+        let (answer, seen) = (signal(None), signal(false));
+        crate::wake::woken(&format!("{kind}\n{message}"), move |said| {
+            answer.set(Some(said));
+            seen.set(true);
+        });
+        assert!(seen.get(), "nobody has answered");
+        serde_json::from_str(&answer.get().unwrap()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_message_that_wakes_the_app_is_shown_in_its_words() {
+        Notifications::on_wake(async |message| match message.data.get("order").map(String::as_str) {
+            Some("7") => Wake::Show {
+                id: "7".into(),
+                title: "Bakery".into(),
+                text: "Your bread is here".into(),
+                link: Some("/orders/7".into()),
+            },
+            Some("8") => Wake::Quiet,
+            _ => Wake::AsSent,
+        });
+        let message = |order: &str| json!({ "title": "News", "text": "", "data": { "order": order } });
+        let shown = json!({
+            "do": "show", "id": "7", "title": "Bakery", "text": "Your bread is here", "link": "/orders/7",
+        });
+        assert_eq!(woken("push", message("7")), shown);
+        assert_eq!(woken("push", message("8")), json!({ "do": "quiet" }));
+        assert_eq!(woken("push", message("9")), Value::Null);
+        assert_eq!(woken("nobody listens", message("7")), Value::Null);
+    }
+
+    #[test]
+    fn a_call_rings_and_the_app_hears_what_becomes_of_it() {
+        use crate::ringing::{Ring, RingEvent, Ringing};
+        let ring = Ring {
+            id: "a".into(),
+            name: "Ada".into(),
+            text: "Video call".into(),
+            is_video: true,
+            link: "/calls/a".into(),
+            seconds: 30,
+        };
+        let sent = ring.clone();
+        Notifications::on_wake(async move |_| Wake::Ring(sent.clone()));
+        assert_eq!(woken("push", json!({})), json!({ "do": "ring", "ring": ring }));
+        let heard = signal(Vec::new());
+        Ringing::on_event(async move |id, event| heard.update(|heard: &mut Vec<_>| heard.push((id, event))));
+        for what in ["rings", "answered", "ended", "declined"] {
+            woken("call", json!({ "id": "a", "what": what }));
+        }
+        let events = [RingEvent::Rings, RingEvent::Answered, RingEvent::Ended, RingEvent::Declined];
+        assert_eq!(heard.get(), events.map(|event| ("a".to_string(), event)));
+    }
+
     #[test]
     fn a_token_and_a_message_are_read_as_they_were_written() {
         for (service, name) in PushService::NAMES {
