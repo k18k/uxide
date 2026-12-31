@@ -729,7 +729,9 @@ pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation
         let built = succeeds(
             Command::new("cargo")
                 .current_dir(&project.dir)
-                .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib"])
+                // Not a `dylib`: for one, Rust describes the whole app again after every change, for
+                // others that could build on it. Here one function is asked for.
+                .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib"])
                 // The first time everything is compiled once more, which takes a while.
                 .args((*generation > 0).then_some("--quiet"))
                 .args(["--target", target])
@@ -738,7 +740,9 @@ pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation
                 .env("CARGO_TARGET_DIR", &hot)
                 .env("RUSTFLAGS", flags)
                 .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
-                .envs(project.build_env()),
+                .envs(project.build_env())
+                // Names are two thirds of the library, and it is copied and signed each time.
+                .args(["--", "-C", "link-arg=-Wl,-S,-x"]),
         );
         if !built {
             return Err("the build failed (see above)".to_string());

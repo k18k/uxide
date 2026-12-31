@@ -406,7 +406,7 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
     let mut build = Command::new("cargo");
     build
         .current_dir(&project.dir)
-        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib", "--target", abi.triple])
+        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", abi.triple])
         // The first time everything is compiled once more, which takes a while.
         .args((!is_first).then_some("--quiet"))
         .env("CARGO_TARGET_DIR", &hot)
@@ -422,11 +422,15 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
         return Ok(None);
     }
     let built = hot.join(abi.triple).join("debug");
-    let library = built.join(format!("lib{}.so", project.lib));
+    // Without the names of functions it is a small part of the size, and it goes to the device each time.
+    let library = built.join(format!("lib{}.small.so", project.lib));
+    let whole = built.join(format!("lib{}.so", project.lib));
+    output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&library).arg(whole))?;
     let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
     let standard = Path::new(sysroot.trim()).join("lib/rustlib").join(abi.triple).join("lib");
     let mut needed = Vec::new();
-    let mut waiting = vec![library.clone()];
+    // They are in the app from the first time on, and looking for them takes a while.
+    let mut waiting = if is_first { vec![library.clone()] } else { Vec::new() };
     while let Some(next) = waiting.pop() {
         let names = output(Command::new(tools.join("llvm-readelf")).arg("--needed-libs").arg(&next))?;
         for name in names.lines().map(str::trim).filter(|name| name.ends_with(".so")) {
@@ -611,11 +615,8 @@ impl Target {
     fn reload(&self, project: &Project, generation: usize) -> Result<bool, String> {
         let Some((library, _)) = compile_hot(project, &self.tools, false)? else { return Ok(false) };
         let id = project.config.android_id();
-        // Without the lines of the code it is a tenth of the size.
-        let small = library.with_extension("small.so");
-        output(Command::new(self.tools.join("llvm-strip")).arg("--strip-debug").arg("-o").arg(&small).arg(&library))?;
         let on_the_way = format!("/data/local/tmp/uxide-{id}.so");
-        output(self.adb().args(["push"]).arg(&small).arg(&on_the_way))?;
+        output(self.adb().args(["push"]).arg(&library).arg(&on_the_way))?;
         // An app may load code only from its own folder, and only what it cannot
         // change. The loader knows a library by its path, so each has its own.
         let place = format!("files/uxide-hot/{generation}.so");
