@@ -12,11 +12,12 @@ import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import org.json.JSONObject
 
 /** Messages that a server sends through Google. */
 class Push {
     fun register(call: Call) {
-        val context = call.activity.applicationContext
+        val context = call.context
         if (!start(context)) {
             return call.fail(
                 "the app has no google-services.json: name the file of your Firebase project with `google_services` " +
@@ -29,13 +30,19 @@ class Push {
             Shown.channel(context)
             remember(context, true)
             // From now on it may look after the token by itself, also at the next start.
-            FirebaseMessaging.getInstance().isAutoInitEnabled = true
-            find({ token -> call.reply(written(token)) }, call::fail)
+            // Not on the main thread: when it has a token already, it waits there for the network.
+            Thread {
+                val problem = runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = true }.exceptionOrNull()
+                Handler(Looper.getMainLooper()).post {
+                    if (problem == null) find({ token -> call.reply(written(token)) }, call::fail)
+                    else call.fail("Firebase gives no token: $problem")
+                }
+            }.start()
         }
     }
 
     fun unregister(call: Call) {
-        val context = call.activity.applicationContext
+        val context = call.context
         remember(context, false)
         last = null
         if (!start(context)) return call.reply()
@@ -49,7 +56,7 @@ class Push {
     fun tokens(call: Call) {
         tokenListeners += call
         call.onCancel { tokenListeners -= call }
-        val context = call.activity.applicationContext
+        val context = call.context
         val known = last
         if (known != null) return call.reply(written(known))
         // Without a network there is none now; Firebase tries again and tells the service.
@@ -146,7 +153,26 @@ class PushService : FirebaseMessagingService() {
         val link = data["link"]
         val id = notification?.tag ?: message.messageId ?: System.currentTimeMillis().toString()
         val show = { if (title != null || text != null) Shown.show(applicationContext, id, title, text, link) }
-        if (!isInFront()) return show()
+        if (!isInFront()) {
+            val waking = try {
+                @Suppress("UNCHECKED_CAST")
+                Class.forName("dev.uxide.Waking").getDeclaredConstructor().newInstance() as (Context, JSONObject) -> JSONObject?
+            } catch (_: ClassNotFoundException) {
+                return show()
+            }
+            val sent = JSONObject().put("title", title).put("text", text).put("link", link)
+                .put("data", JSONObject((data - listOf("link", "title", "body")) as Map<*, *>))
+            // No answer in time: better what the server has said than nothing.
+            val answer = waking(applicationContext, sent) ?: return show()
+            return when (answer.optString("do")) {
+                "quiet", "ring" -> Unit
+                "show" -> Shown.show(
+                    applicationContext, answer.getString("id"), answer.getString("title"), answer.getString("text"),
+                    answer.optString("link").ifEmpty { null },
+                )
+                else -> show()
+            }
+        }
         val rest = if (notification == null) data - listOf("link", "title", "body") else data - "link"
         main.post {
             if (Push.isShown(mapOf("title" to title, "text" to text, "link" to link, "data" to rest))) show()

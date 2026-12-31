@@ -17,7 +17,7 @@ internal object Shown {
     fun ask(call: Call, answered: (granted: Boolean) -> Unit) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return answered(true)
         val permission = Manifest.permission.POST_NOTIFICATIONS
-        if (!Modules.lists(call.activity, permission)) {
+        if (!Modules.lists(call.context, permission)) {
             return call.fail("add \"$permission\" to `permissions` under [android] in uxide.toml")
         }
         call.permissions(permission) { granted -> answered(granted) }

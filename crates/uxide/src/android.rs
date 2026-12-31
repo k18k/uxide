@@ -340,6 +340,8 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
             native(jni_str!("nativeActive"), jni_str!("(I)V"), native_active as *mut c_void),
             native(jni_str!("nativeKeyboard"), jni_str!("(Z)V"), native_keyboard as *mut c_void),
             native(jni_str!("nativeWake"), jni_str!("()V"), native_wake as *mut c_void),
+            native(jni_str!("nativeBegin"), jni_str!("()V"), native_begin as *mut c_void),
+            native(jni_str!("nativeWoken"), jni_str!("(JLjava/lang/String;)V"), native_woken as *mut c_void),
         ];
         // SAFETY: in Kotlin all of them are static functions of the class.
         unsafe { env.register_native_methods(&class, &functions)? };
@@ -362,12 +364,40 @@ fn read_text(env: &mut EnvUnowned, text: &JString) -> Option<String> {
     env.with_env(|env| text.try_to_string(env).map(Some)).resolve::<LogErrorAndDefault>().or(Some(String::new()))
 }
 
+thread_local! {
+    /// Whether `main` has run without a screen. What it has set up stays, also a runtime with work in it.
+    static BEGUN: Cell<bool> = const { Cell::new(false) };
+}
+
+fn run_main() {
+    let app_main = *APP_MAIN.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(app_main) = app_main {
+        app_main();
+    }
+}
+
+/// A message of a server has started the app, and nobody looks at it.
+extern "system" fn native_begin(_env: EnvUnowned, _class: JClass) {
+    set_platform(Rc::new(Android));
+    BEGUN.set(true);
+    guard(|| {
+        set_app_state(AppState::Background);
+        run_main();
+    });
+}
+
+extern "system" fn native_woken(mut env: EnvUnowned, _class: JClass, id: jlong, message: JString) {
+    let message = read_text(&mut env, &message).unwrap_or_default();
+    guard(|| {
+        crate::wake::woken(&message, move |answer| act("woken", None, Some(&answer), id as f64));
+    });
+}
+
 extern "system" fn native_start(_env: EnvUnowned, _class: JClass) {
     set_platform(Rc::new(Android));
     guard(|| {
-        let app_main = *APP_MAIN.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(app_main) = app_main {
-            app_main();
+        if !BEGUN.take() {
+            run_main();
         }
         if let Some(root) = crate::take_launched() {
             mount(root);

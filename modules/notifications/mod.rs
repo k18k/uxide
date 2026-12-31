@@ -64,6 +64,41 @@ fn follow_links() {
     });
 }
 
+/// Only for its name: an app that calls it gets what [`Notifications::on_wake`] needs.
+#[native_module(ios = "UxideWaking", android = "dev.uxide.Waking")]
+pub trait Waking {
+    #[inline]
+    fn ready();
+}
+
+/// What happens with a message of a server that came while nobody looked at the app; see
+/// [`Notifications::on_wake`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wake {
+    /// The system shows it as the server has sent it.
+    AsSent,
+    /// Nobody sees anything. iOS shows it as it was sent, unless Apple has allowed the app to hide messages.
+    Quiet,
+    /// This is shown instead. A later one with the same `id` replaces it.
+    Show { id: String, title: String, text: String, link: Option<String> },
+    /// The phone rings.
+    Ring(crate::ringing::Ring),
+}
+
+impl Wake {
+    fn answer(&self) -> String {
+        match self {
+            Wake::AsSent => String::new(),
+            Wake::Quiet => json!({ "do": "quiet" }).to_string(),
+            Wake::Show { id, title, text, link } => {
+                let link = link.as_deref().unwrap_or_default();
+                json!({ "do": "show", "id": id, "title": title, "text": text, "link": link }).to_string()
+            }
+            Wake::Ring(ring) => ring.answer(),
+        }
+    }
+}
+
 // All of these are `#[inline]`: a debug build for iOS sees from the compiled
 // code whether the app gets messages of a server, and must not find what nobody
 // calls.
@@ -169,6 +204,45 @@ impl Notifications {
                 Push::quiet().or(|| ()).run();
             }
         });
+    }
+
+    /// Runs for every message that comes while the app is behind or closed, and says what the user gets to
+    /// see: for messages that are encrypted, or that only say where to look. Call it in `main`, before
+    /// [`launch`](crate::launch): the app may have no screen then, and no component has run.
+    ///
+    /// ```ignore
+    /// #[uxide::main]
+    /// fn main() {
+    ///     Notifications::on_wake(async |message| match load(&message.data["order"]).await {
+    ///         Ok(order) => Wake::Show {
+    ///             id: order.id,
+    ///             title: order.shop,
+    ///             text: "Your order is here".into(),
+    ///             link: message.link,
+    ///         },
+    ///         Err(_) => Wake::AsSent,
+    ///     });
+    ///     uxide::launch(App);
+    /// }
+    /// ```
+    ///
+    /// It has some 18 seconds. After that the message is shown as it was sent.
+    #[inline]
+    pub fn on_wake(run: impl AsyncFn(PushMessage) -> Wake + 'static) {
+        let run = std::rc::Rc::new(run);
+        crate::wake::hear("push", move |message, done| {
+            let run = run.clone();
+            crate::tasks::start(async move {
+                let answer = match serde_json::from_str(&message) {
+                    Ok(message) => run(message).await,
+                    Err(_) => Wake::AsSent,
+                };
+                done(answer.answer());
+            });
+        });
+        if crate::platform::try_platform().is_some() {
+            Waking::ready().or(|| ()).run();
+        }
     }
 
     /// Gives the token back, as when the user signs out: messages to it do not

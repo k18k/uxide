@@ -112,6 +112,7 @@ pub mod tasks;
 mod theme;
 pub mod view;
 mod visits;
+mod wake;
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 pub mod web;
 mod window;
@@ -209,6 +210,8 @@ pub mod photos;
 pub mod recording;
 #[path = "../../../modules/reviews/mod.rs"]
 pub mod reviews;
+#[path = "../../../modules/ringing/mod.rs"]
+pub mod ringing;
 #[path = "../../../modules/scanning/mod.rs"]
 pub mod scanning;
 #[path = "../../../modules/screen/mod.rs"]

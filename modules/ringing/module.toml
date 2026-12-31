@@ -1,0 +1,18 @@
+# What the files of this module need, by their names.
+[android.permissions]
+"Ringing.kt" = ["android.permission.POST_NOTIFICATIONS", "android.permission.USE_FULL_SCREEN_INTENT", "android.permission.VIBRATE"]
+
+[android.manifest]
+"Ringing.kt" = '''
+        <!-- A call that rings, over the lock screen too. -->
+        <activity
+            android:name="dev.uxide.RingingActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+        <receiver
+            android:name="dev.uxide.RingingReceiver"
+            android:exported="false" />
+'''

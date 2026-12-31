@@ -95,6 +95,8 @@ import kotlin.math.roundToInt
  */
 object Bridge {
     private var activity: Activity? = null
+    /** The app without a screen, after a message of a server has started it. */
+    private var behind: Context? = null
     private var loaded = false
     private lateinit var root: FrameLayout
     private val main = Handler(Looper.getMainLooper())
@@ -139,6 +141,10 @@ object Bridge {
     @JvmStatic external fun nativeActive(state: Int)
     @JvmStatic external fun nativeKeyboard(visible: Boolean)
     @JvmStatic external fun nativeWake()
+    /** Runs the `main` of the app without showing anything. */
+    @JvmStatic external fun nativeBegin()
+    /** Hands over what a server has sent, or what the user has said to a call. */
+    @JvmStatic external fun nativeWoken(id: Long, message: String)
 
     /** Rust calls this from any thread. */
     @JvmStatic
@@ -151,10 +157,7 @@ object Bridge {
     @JvmStatic
     fun start(activity: Activity) {
         this.activity = activity
-        if (!loaded) {
-            System.loadLibrary("uxideapp")
-            loaded = true
-        }
+        load()
         sheets.clear()
         covers.clear()
         waiting.clear()
@@ -168,6 +171,27 @@ object Bridge {
         reportMotion()
         watchWindow?.invoke(activity.window)
         nativeStart()
+    }
+
+    private fun load() {
+        if (loaded) return
+        System.loadLibrary("uxideapp")
+        loaded = true
+    }
+
+    private val woken = HashMap<Long, (JSONObject) -> Unit>()
+    private var lastWoken = 0L
+
+    /** Lets the app look at a message, also when it has no screen. On the main thread; [done] gets its answer. */
+    internal fun wakeFor(context: Context, kind: String, message: JSONObject, done: (JSONObject) -> Unit) {
+        if (activity == null && behind == null) {
+            behind = context.applicationContext
+            load()
+            nativeBegin()
+        }
+        val id = ++lastWoken
+        woken[id] = done
+        nativeWoken(id, "$kind\n$message")
     }
 
     private var watchWindow: ((Window) -> Unit)? = null
@@ -274,7 +298,7 @@ object Bridge {
     private fun isDark(context: Context): Boolean =
         (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
-    private fun context(): Context = activity!!
+    private fun context(): Context = activity ?: behind!!
 
     internal fun px(points: Double): Int = (points * context().resources.displayMetrics.density).roundToInt()
 
@@ -896,6 +920,19 @@ object Bridge {
 
     @JvmStatic
     fun act(name: String, view: View?, text: String?, number: Double) {
+        // These need no screen.
+        when (name) {
+            "timeout" -> return main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong()).let {}
+            "store" -> {
+                val (key, value) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                val editor = context().getSharedPreferences("uxide", Context.MODE_PRIVATE).edit()
+                if (number != 0.0) editor.putString(key, value) else editor.remove(key)
+                return editor.apply()
+            }
+            "module" -> return Modules.call(context().applicationContext, activity, text ?: "", number.toLong())
+            "cancelModule" -> return Modules.cancel(number.toLong())
+            "woken" -> return woken.remove(number.toLong())?.invoke(JSONObject(text?.ifEmpty { "{}" } ?: "{}")) ?: Unit
+        }
         val activity = activity ?: return
         when (name) {
             "root" -> {
@@ -969,17 +1006,10 @@ object Bridge {
             "appSettings" -> activity.startActivity(
                 Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${activity.packageName}")),
             )
-            "timeout" -> main.postDelayed({ nativeEvent(number.toLong(), null, 0.0) }, (text ?: "0").toLong())
             "frame" -> android.view.Choreographer.getInstance().postFrameCallback { began ->
                 // The clock of "now" goes on while the phone sleeps, that of frames does not.
                 val age = System.nanoTime() - began
                 nativeEvent(number.toLong(), null, (SystemClock.elapsedRealtimeNanos() - age) / 1_000_000.0)
-            }
-            "store" -> {
-                val (key, value) = (text ?: "\n").split("\n", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-                val editor = activity.getSharedPreferences("uxide", Context.MODE_PRIVATE).edit()
-                if (number != 0.0) editor.putString(key, value) else editor.remove(key)
-                editor.apply()
             }
             "open" -> try {
                 activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(text)))
@@ -987,8 +1017,6 @@ object Bridge {
             }
             "clipboard" -> (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("", text))
-            "module" -> Modules.call(activity, text ?: "", number.toLong())
-            "cancelModule" -> Modules.cancel(number.toLong())
             "haptic" -> root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             "share" -> activity.startActivity(
                 Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null),
@@ -1021,9 +1049,9 @@ object Bridge {
 
     @JvmStatic
     fun ask(name: String, text: String?): String? = when (name) {
-            "dataFolder" -> activity?.filesDir?.path
-            "cacheFolder" -> activity?.cacheDir?.path
-        "storage" -> activity?.getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
+            "dataFolder" -> context().filesDir?.path
+            "cacheFolder" -> context().cacheDir?.path
+        "storage" -> context().getSharedPreferences("uxide", Context.MODE_PRIVATE)?.getString(text, null)
         "locale" -> Locale.getDefault().toLanguageTag()
         "textSize" -> textSize(JSONObject(text ?: "{}"))
         "localTime" -> java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
