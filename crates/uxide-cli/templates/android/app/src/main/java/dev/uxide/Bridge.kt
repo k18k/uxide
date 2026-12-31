@@ -75,6 +75,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import java.nio.ByteBuffer
 import java.lang.ref.WeakReference
 import org.json.JSONArray
 import org.json.JSONObject
@@ -129,6 +130,13 @@ object Bridge {
 
     @JvmStatic external fun nativeStart()
     @JvmStatic external fun nativeEvent(id: Long, text: String?, number: Double)
+    /** The frames of modules/video. [found] gets the count, width, height and rotation of a newer frame. */
+    @JvmStatic external fun nativeFrameNewer(feed: Int, count: Int, found: IntArray): Boolean
+    @JvmStatic external fun nativeFrameWrite(feed: Int, width: Int, height: Int, y: ByteBuffer, uv: ByteBuffer): Boolean
+    @JvmStatic external fun nativeFrameTaken(
+        width: Int, height: Int, rotation: Int, nanoseconds: Long,
+        y: ByteBuffer, yRow: Int, u: ByteBuffer, v: ByteBuffer, uvRow: Int, uvStep: Int,
+    )
     /** [headers] has a line for each, like `Name: value`. */
     @JvmStatic external fun nativeHttp(id: Long, status: Int, headers: String?, body: ByteArray?, error: String?)
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?

@@ -23,7 +23,7 @@ mod targets;
 type Items = Vec<Item>;
 
 /// The elements the framework provides; any other name is a component.
-const BUILT_IN: [&str; 27] = [
+const BUILT_IN: [&str; 28] = [
     "IconButton",
     "Split",
     "Slider",
@@ -34,6 +34,7 @@ const BUILT_IN: [&str; 27] = [
     "ProgressBar",
     "Lottie",
     "Video",
+    "VideoFrames",
     "WebView",
     "View",
     "Row",

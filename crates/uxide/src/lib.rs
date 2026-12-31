@@ -235,6 +235,8 @@ pub mod streams;
 pub mod testing;
 #[path = "../../../modules/transfers/mod.rs"]
 pub mod transfers;
+#[path = "../../../modules/video/mod.rs"]
+pub mod video;
 #[path = "../../../modules/web_view/mod.rs"]
 pub mod web_view;
 
@@ -304,6 +306,7 @@ pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtim
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
 pub use uxide_macros::{Route, app_value, component, main, native_module, t, tests, ux, wake};
+pub use video::VideoFrames;
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,
