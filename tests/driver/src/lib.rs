@@ -133,7 +133,22 @@ fn More() -> impl IntoView {
         View {
             padding: 16,
             Button { on_click: ask, "Ask" }
-            List { count: 50, height: 150, row: |index| ux! { Text { "Row {index}" } }, on_select: move |index| chosen.set(index) }
+            List {
+                count: 50,
+                height: 150,
+                row: move |index| {
+                    ux! {
+                        View {
+                            context_menu: move || {
+                                let mark = move || answer.set(format!("marked {index}"));
+                                [MenuItem::new("Mark", mark)]
+                            },
+                            Text { "Row {index}" }
+                        }
+                    }
+                },
+                on_select: move |index| chosen.set(index),
+            }
             Text { "Chosen: {chosen}" }
             Text { "Answer: {answer}" }
             Text { "Key: {key}" }

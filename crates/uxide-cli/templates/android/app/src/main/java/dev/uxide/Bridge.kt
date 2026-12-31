@@ -351,7 +351,11 @@ object Bridge {
                 }
             }
             "switch" -> Switch(context)
-            "spinner" -> ProgressBar(context).apply { isIndeterminate = true }
+            "spinner" -> ProgressBar(context).apply {
+                isIndeterminate = true
+                // Quiet, as on iOS, and not in a color of the system that the app does not have.
+                indeterminateTintList = ColorStateList.valueOf(palette.secondary)
+            }
             "image" -> PictureView(context)
             "icon" -> IconView(context)
             "canvas" -> CanvasView(context).also { note(it).mayFill = true }
