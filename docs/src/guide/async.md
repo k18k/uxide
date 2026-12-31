@@ -77,7 +77,7 @@ assert_eq!(app.texts(), ["1"]);
 ```
 
 - Started by a handler, code runs to its end even if the screen is gone by then, like a request with a callback.
-- The user can tap a button again while its handler still waits. Set a signal and use it for `disabled` where that matters.
+- Signals, effects and other tasks that the code creates go away with the component too, also those after an `await`. Until 0.10.0 those after an `await` stayed.
 - An effect does not depend on the signals that async code in it reads. Read them before `spawn`.
 - Two requests run at the same time when both are started with `fetch` before the first `await`.
 

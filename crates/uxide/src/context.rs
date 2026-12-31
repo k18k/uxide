@@ -31,6 +31,7 @@
 
 use std::any::{Any, TypeId};
 use std::cell::RefCell;
+use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
 /// One provided value; older values hang off `parent`.
@@ -45,19 +46,25 @@ struct Entry {
 pub struct Context(Option<Rc<Entry>>);
 
 thread_local! {
-    static CURRENT: RefCell<Context> = RefCell::new(Context::default());
+    /// Not dropped when a thread ends, see `tasks`.
+    static CURRENT: RefCell<ManuallyDrop<Context>> = RefCell::default();
+}
+
+/// Returns the old one, so that it is dropped after the borrow.
+fn swap(context: Context) -> Context {
+    CURRENT.with_borrow_mut(|current| std::mem::replace(&mut **current, context))
 }
 
 impl Context {
     /// The context at the place being built right now. Backends and the
     /// framework capture it for anything that runs later.
     pub fn current() -> Context {
-        CURRENT.with_borrow(Clone::clone)
+        CURRENT.with_borrow(|current| Context::clone(current))
     }
 
     /// Runs `build` with this context in effect, then restores the previous one.
     pub fn run<R>(&self, build: impl FnOnce() -> R) -> R {
-        let outer = CURRENT.replace(self.clone());
+        let outer = swap(self.clone());
         let _restore = Restore(Some(outer));
         build()
     }
@@ -110,7 +117,7 @@ impl Restore {
 impl Drop for Restore {
     fn drop(&mut self) {
         if let Some(context) = self.0.take() {
-            CURRENT.set(context);
+            swap(context);
         }
     }
 }
@@ -130,6 +137,7 @@ pub fn enter(name: &'static str) -> impl Drop {
 /// current component.
 pub fn provide_context<T: Clone + 'static>(value: T) {
     CURRENT.with_borrow_mut(|current| {
+        let current = &mut **current;
         let entry = Entry { kind: TypeId::of::<T>(), value: Box::new(value), parent: current.clone() };
         *current = Context(Some(Rc::new(entry)));
     });

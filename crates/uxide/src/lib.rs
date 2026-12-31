@@ -796,6 +796,109 @@ mod tests {
     }
 
     #[test]
+    fn what_a_task_creates_after_waiting_goes_with_its_screen() {
+        let (shown, source) = (signal(true), signal(0));
+        let (ran, ticks) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let app = Headless::mount({
+            let (ran, ticks) = (ran.clone(), ticks.clone());
+            move || {
+                ux! {
+                    if shown.get() {
+                        View {
+                            {
+                                let (ran, ticks) = (ran.clone(), ticks.clone());
+                                spawn(async move {
+                                    sleep(10).await;
+                                    effect(move || {
+                                        source.get();
+                                        ran.set(ran.get() + 1);
+                                    });
+                                    spawn(async move {
+                                        loop {
+                                            sleep(10).await;
+                                            ticks.set(ticks.get() + 1);
+                                        }
+                                    });
+                                });
+                                Text::new().text("on")
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        app.advance(10);
+        app.advance(10);
+        source.set(1);
+        assert_eq!((ran.get(), ticks.get()), (2, 1));
+        shown.set(false);
+        source.set(2);
+        app.advance(50);
+        assert_eq!((ran.get(), ticks.get()), (2, 1));
+    }
+
+    #[test]
+    fn what_a_handler_creates_after_waiting_stays() {
+        let made = signal(None::<Signal<i32>>);
+        let app = Headless::mount(move || {
+            ux! {
+                Button {
+                    on_click: async move || {
+                        sleep(10).await;
+                        made.set(Some(signal(7)));
+                    },
+                    "Make"
+                }
+            }
+        });
+        app.click("Make");
+        app.advance(10);
+        assert_eq!(made.get().unwrap().get(), 7);
+    }
+
+    #[test]
+    fn a_task_that_starts_others_all_the_time_forgets_those_that_ended() {
+        let count = signal(0);
+        let app = Headless::mount(move || {
+            spawn(async move {
+                loop {
+                    sleep(1).await;
+                    spawn(async move { count.update(|count| *count += 1) });
+                }
+            });
+            ux! { Text { "{count}" } }
+        });
+        for _ in 0..500 {
+            app.advance(1);
+        }
+        assert_eq!(app.texts(), ["500"]);
+    }
+
+    #[test]
+    fn a_thread_can_end_with_an_effect_that_wakes_a_task() {
+        /// Such as the end of a channel, which its reader hears of.
+        struct Wakes(std::task::Waker);
+        impl Drop for Wakes {
+            fn drop(&mut self) {
+                self.0.wake_by_ref();
+            }
+        }
+        // An abort here ends all tests.
+        let ended = std::thread::spawn(|| {
+            let app = Headless::mount(|| ux! { Text { "a" } });
+            crate::tasks::start(std::future::poll_fn(|polling| {
+                let wakes = Wakes(polling.waker().clone());
+                effect(move || {
+                    let _ = &wakes;
+                });
+                std::task::Poll::<()>::Pending
+            }));
+            drop(app);
+        });
+        assert!(ended.join().is_ok());
+    }
+
+    #[test]
     fn a_late_answer_for_a_removed_screen_is_ignored() {
         let app = Headless::mount(|| ux! { Stack { Button { on_click: || push("Posts", Posts), "Open" } } });
         app.click("Open");

@@ -8,6 +8,8 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 Fixed:
 
+- What `spawn` creates after an `await` belongs to its screen, as what it creates before: signals, effects, `on_cleanup` and other tasks. Until now they went on after the screen was gone. Work that has to outlive its screen starts in a handler.
+- When a test fails, or ends while something still waits, its message is shown and the other tests go on. In an app with a runtime of its own, such as tokio, that aborted them all.
 - With `--hot` on a Mac, every change left 256 files in `target`. `uxide clean` deletes those that are there.
 - When the first build with `--hot` has a mistake, the app starts once it is fixed. Until now the code was built and nothing started.
 - An app that Xcode puts on an iPhone, from `uxide open ios`, is as small as one from `uxide run`: 58 MB instead of 118 for an app with a large library. It had the names of all functions in it, for a debugger. `UXIDE_NAMES = ""` under `[ios.build_settings]` brings them back. (#206)

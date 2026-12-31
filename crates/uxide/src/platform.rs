@@ -5,6 +5,7 @@
 //! [`Platform`] and installs it when it mounts the app.
 
 use std::cell::{Cell, RefCell};
+use std::mem::ManuallyDrop;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -436,7 +437,8 @@ struct Defaults {
 
 thread_local! {
     static DEFAULTS: RefCell<Defaults> = RefCell::new(Defaults::default());
-    static PLATFORM: RefCell<Option<Rc<dyn Platform>>> = const { RefCell::new(None) };
+    /// Not dropped when a thread ends, see `tasks`.
+    static PLATFORM: RefCell<ManuallyDrop<Option<Rc<dyn Platform>>>> = const { RefCell::new(ManuallyDrop::new(None)) };
     static LAST_PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
@@ -486,7 +488,7 @@ pub fn set_platform(platform: Rc<dyn Platform>) {
     let same = PLATFORM.with_borrow(|current| current.as_ref().is_some_and(|current| Rc::ptr_eq(current, &platform)));
     // Dropped at the end, when `platform()` works again: the cleanup of the
     // screens it owns may call it.
-    let _old = PLATFORM.replace(Some(platform));
+    let _old = swap_platform(Some(platform));
     if !same {
         router::remember();
         router::reset();
@@ -515,7 +517,7 @@ pub(crate) fn finish_reload() {
 /// Makes another backend the current one without telling the router, and
 /// returns the one before. For taking a test's app down.
 pub(crate) fn swap_platform(platform: Option<Rc<dyn Platform>>) -> Option<Rc<dyn Platform>> {
-    PLATFORM.replace(platform)
+    PLATFORM.with_borrow_mut(|current| std::mem::replace(&mut **current, platform))
 }
 
 /// What the last panic on this thread said, with its place in the code.
@@ -525,13 +527,15 @@ pub(crate) fn take_panic_message() -> Option<String> {
 
 /// The backend, unless there is none yet or the app is about to end.
 pub(crate) fn try_platform() -> Option<Rc<dyn Platform>> {
-    PLATFORM.try_with(|platform| platform.try_borrow().ok()?.clone()).ok()?
+    PLATFORM.with(|platform| Option::clone(&*platform.try_borrow().ok()?))
 }
 
 /// The backend that runs the app. For the base of a package.
 #[doc(hidden)]
 pub fn platform() -> Rc<dyn Platform> {
-    PLATFORM.with_borrow(Clone::clone).expect("no platform yet: this can only be called while the app is running")
+    PLATFORM
+        .with_borrow(|platform| Option::clone(platform))
+        .expect("no platform yet: this can only be called while the app is running")
 }
 
 /// Remembers what a panic says, wherever it happens.
@@ -557,7 +561,7 @@ pub fn guard(run: impl FnOnce()) {
         let message = LAST_PANIC.take().unwrap_or_else(|| "The app hit an unexpected error.".to_string());
         crate::crashes::survived();
         crate::testing::panicked(&message);
-        if let Some(platform) = PLATFORM.with_borrow(Clone::clone) {
+        if let Some(platform) = PLATFORM.with_borrow(|platform| Option::clone(platform)) {
             platform.show_error(&message);
         }
     }

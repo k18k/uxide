@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::marker::PhantomData;
+use std::mem::ManuallyDrop;
 use std::panic::Location;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -80,6 +81,8 @@ enum Owned {
     Signal(u64),
     Effect(u64),
     Cleanup(Box<dyn FnOnce()>),
+    /// With what it has created.
+    Task(u64, Rc<RefCell<Scope>>),
 }
 
 #[derive(Default)]
@@ -129,7 +132,8 @@ impl Runtime {
 const THREAD_BITS: u32 = 40;
 
 thread_local! {
-    static RUNTIME: RefCell<Runtime> = RefCell::new(Runtime::default());
+    /// Not dropped when a thread ends, see `tasks`.
+    static RUNTIME: RefCell<ManuallyDrop<Runtime>> = RefCell::default();
     static THREAD: u64 = {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         NEXT.fetch_add(1, Ordering::Relaxed)
@@ -544,6 +548,7 @@ impl<T: 'static> Signal<T> {
             log_change(self.id);
         }
         let subscribers = RUNTIME.with_borrow_mut(|runtime| {
+            let runtime = &mut **runtime;
             let subscribers = match runtime.signals.get_mut(&self.id) {
                 Some(slot) => {
                     slot.changes += 1;
@@ -709,18 +714,54 @@ pub fn untrack<R>(read: impl FnOnce() -> R) -> R {
 
 /// Owns the signals and effects created while it was open, and frees them
 /// when dropped. A mounted screen keeps its scope for as long as it is shown.
+#[derive(Default)]
 pub struct Scope {
     owned: Vec<Owned>,
+}
+
+/// Whether something is being built that will own what is created now.
+pub(crate) fn has_scope() -> bool {
+    RUNTIME.with_borrow(|runtime| !runtime.scopes.is_empty())
+}
+
+/// Lets the screen being built stop a task.
+pub(crate) fn own_task(id: u64, made: Rc<RefCell<Scope>>) {
+    RUNTIME.with_borrow_mut(|runtime| runtime.own(Owned::Task(id, made)));
 }
 
 impl Scope {
     /// Runs `build`, collecting every signal and effect it creates.
     pub fn run<R>(build: impl FnOnce() -> R) -> (R, Scope) {
+        /// Closes the scope also when `build` panics, or it would own what others create.
+        struct Open;
+        impl Drop for Open {
+            fn drop(&mut self) {
+                drop(Scope { owned: close() });
+            }
+        }
+        fn close() -> Vec<Owned> {
+            RUNTIME.with_borrow_mut(|runtime| runtime.scopes.pop()).expect("the scope pushed below is still open")
+        }
         RUNTIME.with_borrow_mut(|runtime| runtime.scopes.push(Vec::new()));
+        let open = Open;
         let result = build();
-        let owned =
-            RUNTIME.with_borrow_mut(|runtime| runtime.scopes.pop()).expect("the scope pushed above is still open");
-        (result, Scope { owned })
+        std::mem::forget(open);
+        (result, Scope { owned: close() })
+    }
+
+    /// Takes over what another one owns.
+    pub(crate) fn add(&mut self, mut other: Scope) {
+        for owned in std::mem::take(&mut other.owned) {
+            // A task that runs as long as its screen may start others all the time. Now and then the
+            // ones that have ended and left nothing are forgotten.
+            if self.owned.len() >= 32 && self.owned.len().is_power_of_two() {
+                self.owned.retain(|owned| {
+                    !matches!(owned, Owned::Task(id, made)
+                        if made.borrow().owned.is_empty() && !crate::tasks::is_alive(*id))
+                });
+            }
+            self.owned.push(owned);
+        }
     }
 }
 
@@ -740,6 +781,10 @@ impl Drop for Scope {
                         dropped.extend(runtime.effects.remove(&id));
                     }
                     Owned::Cleanup(cleanup) => cleanups.push(cleanup),
+                    Owned::Task(id, made) => cleanups.push(Box::new(move || {
+                        crate::tasks::stop(id);
+                        drop(made);
+                    })),
                 }
             }
         });
