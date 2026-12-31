@@ -126,12 +126,12 @@ pub fn changed_path(before: &BTreeMap<PathBuf, SystemTime>, after: &BTreeMap<Pat
 /// Blocks until a source file under `root` changes, then returns it.
 pub fn wait_for_change(root: &Path, seen: &mut BTreeMap<PathBuf, SystemTime>) -> Option<PathBuf> {
     loop {
-        std::thread::sleep(std::time::Duration::from_millis(250));
+        std::thread::sleep(std::time::Duration::from_millis(100));
         if snapshot(root) == *seen {
             continue;
         }
         // Editors often save in several steps: wait until the files settle.
-        std::thread::sleep(std::time::Duration::from_millis(120));
+        std::thread::sleep(std::time::Duration::from_millis(60));
         let settled = snapshot(root);
         let changed = changed_path(seen, &settled);
         *seen = settled;

@@ -284,6 +284,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `` no available iOS simulator is called `…` ``: `xcrun simctl list devices available` shows the names.
 - `no iOS simulator is available; install one in Xcode`: Xcode > Settings > Components.
 - `could not list simulators (…). Is Xcode installed?`: The command line tools alone are not enough. `uxide doctor` says how to choose Xcode.
+- `warning: a change will take longer to load: …`: `--hot` could not write down how the app is compiled, so Cargo does it after every change. The reason stands behind it, such as a full disk.
 - `Could not reload: …. Waiting for the next change.`: `--hot` goes on with the old code. Save again, or restart the command.
 - ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#ios``: For `uxide build ios --archive`.
 - `a value under [ios.entitlements] has a variable that only Xcode knows: connect an iPhone to this Mac once, so that Xcode can sign the archive itself`: Without a registered device `uxide` writes the entitlements into the archive, and knows only `$(AppIdentifierPrefix)`, `$(TeamIdentifierPrefix)`, `$(PRODUCT_BUNDLE_IDENTIFIER)` and `$(CFBundleIdentifier)`. You can also write the value itself.

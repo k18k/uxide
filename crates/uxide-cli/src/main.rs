@@ -9,6 +9,7 @@ mod elf;
 mod firebase;
 mod fmt;
 mod gtk;
+mod hot;
 mod icons;
 mod inspector;
 mod ios;
@@ -209,6 +210,11 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    // During `--hot`, Cargo runs this command in the place of the compiler. See `hot`.
+    if let Some(folder) = std::env::var_os(hot::RECORD) {
+        let asked: Vec<_> = std::env::args_os().skip(1).collect();
+        return hot::as_compiler(folder.as_ref(), &asked);
     }
     // Without Visual Studio, Rust asks this command for libraries of Windows. See `windows::prepare`.
     let asked: Vec<_> = std::env::args_os().skip(1).collect();

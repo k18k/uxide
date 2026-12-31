@@ -2,6 +2,16 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## 0.10.1 (2026-12-31)
+
+- **A change is there in half the time with `--hot`** in the iOS simulator, on Android and on the Mac: 0.8 seconds in an app with a large library, where it was 1.5 on iOS and 2.1 on Android, and 0.2 in a small one. The app is compiled once more at the start, and after that only what differs from it. (#209)
+
+Fixed:
+
+- With `--hot` on a Mac, every change left 256 files in `target`. `uxide clean` deletes those that are there.
+- When the first build with `--hot` has a mistake, the app starts once it is fixed. Until now the code was built and nothing started.
+- An app that Xcode puts on an iPhone, from `uxide open ios`, is as small as one from `uxide run`: 58 MB instead of 118 for an app with a large library. It had the names of all functions in it, for a debugger. `UXIDE_NAMES = ""` under `[ios.build_settings]` brings them back. (#206)
+
 ## 0.10.0 (2026-12-31)
 
 To change in your app:

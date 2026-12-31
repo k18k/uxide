@@ -36,7 +36,9 @@ Windows lets nobody change a program while it runs. So the new version starts in
 
 ## In a large app
 
-A change is there in 0.3 seconds in a small app. In one with a large library, such as the SDK of a messenger, it was 1.5 seconds on an iOS simulator and 2 on an Android emulator. Nearly all of that is the compiler, and it depends on the size of the app's own crate and not on that of its libraries.
+A change is there in 0.2 seconds in a small app. In one with a large library, such as the SDK of a messenger, it is about one second, on an iOS simulator and an Android emulator. Until 0.10.0 it was 1.5 and 2 seconds.
+
+For that Uxide compiles your app twice when you start it. The first library stays loaded, and later versions take from it what has not changed: above all the inside of the libraries that you use. So a start takes a few seconds longer, and the first change after it can too.
 
 - Leave your own code unoptimized while you develop. With `opt-level = 1` under `[profile.dev]` the same change took ten seconds. The libraries [are optimized](../reference/commands.md#size-and-speed-of-a-build) all the same.
-- Move what talks to a large library into a crate of its own in the workspace, and let the crate with the screens call it. Every generic function that a crate uses is compiled in that crate, also those of others. A change in the other crate restarts the app.
+- A build script (`build.rs`) in the app's own crate costs a little: then Cargo looks at everything after each change, because the script may read your code.

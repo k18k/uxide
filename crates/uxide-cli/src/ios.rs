@@ -8,6 +8,7 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use crate::clean;
+use crate::hot::Hot;
 use crate::icons;
 use crate::privacy::Reason;
 use crate::project::{Device, Orientation, Platform, Project, with_packages};
@@ -479,9 +480,6 @@ fn try_xcodebuild(
         .arg(derived(project))
         .args(extra)
         .arg("UXIDE_RUST_IS_BUILT=YES")
-        // They are more than a third of a debug build, and only a debugger reads them. One that Xcode
-        // starts has them, and a release keeps them beside the app.
-        .args((configuration == "Debug").then_some("UXIDE_NAMES=-Wl,-S,-x"))
         .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
         .arg(action);
     let built = run_xcode(&mut build);
@@ -676,18 +674,20 @@ pub fn run_hot(device: Option<&str>) -> Result<(), String> {
         println!("Building…");
         let started = Instant::now();
         let result = build_for_simulator(project, &simulator).and_then(|built| {
-            if built && publish_hot(project, &reload, &hot_file, generation) {
+            let is_ready = built && publish_hot(project, &reload, &hot_file, generation, true);
+            if is_ready {
                 launch(project, &simulator, Some(&hot_file))?;
                 println!("Running ({:.1} s).", started.elapsed().as_secs_f32());
             }
-            Ok(())
+            Ok(is_ready)
         });
-        if let Err(error) = result {
+        result.unwrap_or_else(|error| {
             println!("error: {error}");
-        }
+            false
+        })
     };
     let mut seen = snapshot(&project.workspace_root);
-    start(&project, &mut generation);
+    let mut is_running = start(&project, &mut generation);
 
     println!("Hot reload is on. Edit the app's `src/`. Press Ctrl-C to stop.");
     loop {
@@ -696,63 +696,60 @@ pub fn run_hot(device: Option<&str>) -> Result<(), String> {
         println!("\nChanged: {name}");
 
         // Only the app's own code can be swapped; anything else needs a restart.
-        if changed.as_ref().is_some_and(|path| project.is_app_code(path)) {
+        let is_app_code = changed.as_ref().is_some_and(|path| project.is_app_code(path));
+        if is_running && is_app_code {
             let started = Instant::now();
-            if publish_hot(&project, &reload, &hot_file, &mut generation) {
+            if publish_hot(&project, &reload, &hot_file, &mut generation, false) {
                 println!("Reloaded ({:.1} s).", started.elapsed().as_secs_f32());
             }
         } else {
-            println!("This is not the app's own code: restarting the app.");
+            if !is_app_code {
+                println!("This is not the app's own code: restarting the app.");
+            }
             match Project::find() {
-                Ok(fresh) => project = fresh,
+                Ok(fresh) => project = fresh.without_packages(),
                 Err(error) => {
                     println!("error: {error}");
                     continue;
                 }
             }
-            start(&project, &mut generation);
+            is_running = start(&project, &mut generation);
         }
     }
 }
 
 /// Builds the app's code as a dynamic library and makes it the current one.
 /// Returns whether it worked.
-pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &mut usize) -> bool {
+/// `is_first` is before a start of the app.
+pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation: &mut usize, is_first: bool) -> bool {
     let target = if project.is_mac { MAC_TARGET } else { SIMULATOR_TARGET };
     let result = (|| -> Result<(), String> {
-        let hot = project.target_dir.join("uxide").join("hot-build");
-        let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
+        let sysroot = output(Command::new("rustc").current_dir(&project.dir).args(["--print", "sysroot"]))?;
         let std_libraries = Path::new(sysroot.trim()).join(format!("lib/rustlib/{target}/lib"));
         // Link the standard library and the framework dynamically, so that
         // every version of the app shares the one copy that is already loaded.
         let flags = format!("-C prefer-dynamic -C link-arg=-Wl,-rpath,{}", std_libraries.display());
-        let built = succeeds(
-            Command::new("cargo")
-                .current_dir(&project.dir)
-                // Not a `dylib`: for one, Rust describes the whole app again after every change, for
-                // others that could build on it. Here one function is asked for.
-                .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib"])
-                // The first time everything is compiled once more, which takes a while.
-                .args((*generation > 0).then_some("--quiet"))
-                .args(["--target", target])
-                .arg("--config")
-                .arg(settings::write(project, Build::Debug)?)
-                .env("CARGO_TARGET_DIR", &hot)
-                .env("RUSTFLAGS", flags)
-                .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
-                .envs(project.build_env())
-                // Names are two thirds of the library, and it is copied and signed each time.
-                .args(["--", "-C", "link-arg=-Wl,-S,-x"]),
-        );
-        if !built {
+        let hot = Hot {
+            project,
+            target,
+            prepare: &|command| {
+                let version = &project.config.ios.deployment_target;
+                command.env("RUSTFLAGS", &flags).env("IPHONEOS_DEPLOYMENT_TARGET", version);
+                Ok(())
+            },
+            // Names are two thirds of the library, and it is copied and signed each time.
+            link: &["-Wl,-S,-x"],
+            name: "-Wl,-install_name,",
+            ending: "dylib",
+        };
+        let Some(source) = hot.compile(is_first)? else {
             return Err("the build failed (see above)".to_string());
-        }
+        };
 
         // The loader recognises a library by its path and name, so every
         // version gets its own.
         *generation += 1;
         let library = reload.join(format!("app-{generation}.dylib"));
-        let source = hot.join(target).join("debug").join(format!("lib{}.dylib", project.lib));
         std::fs::copy(&source, &library).map_err(|error| format!("could not copy {}: {error}", source.display()))?;
         output(Command::new("install_name_tool").arg("-id").arg(&library).arg(&library))?;
         output(Command::new("codesign").args(["--force", "--sign", "-"]).arg(&library))?;
