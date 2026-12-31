@@ -36,6 +36,9 @@ class Ringing {
         call.reply()
     }
 
+    /** Only iOS has one of its own for calls. */
+    fun tokens(call: Call) = Unit
+
     fun stop(call: Call) {
         stop(call.context, call.string("id"))
         call.reply()
@@ -93,6 +96,7 @@ class Ringing {
             // The sound begins again until somebody does something.
             val notification = builder.build().apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
             manager(context).notify(id, 1, notification)
+            tell(context, id, "rings") {}
         }
 
         internal fun stop(context: Context, id: String) {
@@ -102,8 +106,11 @@ class Ringing {
 
         internal fun say(context: Context, id: String, isAnswered: Boolean, done: () -> Unit) {
             stop(context, id)
-            Bridge.wakeFor(context, "call", JSONObject().put("id", id).put("answered", isAnswered)) { done() }
+            tell(context, id, if (isAnswered) "answered" else "declined", done)
         }
+
+        private fun tell(context: Context, id: String, what: String, done: () -> Unit) =
+            Bridge.wakeFor(context, "call", JSONObject().put("id", id).put("what", what)) { done() }
     }
 }
 

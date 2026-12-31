@@ -24,8 +24,7 @@ pub(crate) fn hear(kind: &'static str, run: impl Fn(String, Box<dyn FnOnce(Strin
 #[cfg_attr(not(any(target_os = "ios", target_os = "android", test)), allow(dead_code))]
 pub(crate) fn woken(message: &str, done: impl FnOnce(String) + 'static) {
     let (kind, message) = message.split_once('\n').unwrap_or((message, ""));
-    let handler =
-        HANDLERS.with_borrow(|all| all.iter().find(|(known, _)| *known == kind).map(|(_, run)| run.clone()));
+    let handler = HANDLERS.with_borrow(|all| all.iter().find(|(known, _)| *known == kind).map(|(_, run)| run.clone()));
     match handler {
         Some(run) => run(message.to_string(), Box::new(done)),
         None => done(String::new()),

@@ -301,7 +301,7 @@ pub use stored::{Stored, stored};
 pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtime, sleep, spawn};
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
-pub use uxide_macros::{Route, app_value, component, main, native_module, t, tests, ux};
+pub use uxide_macros::{Route, app_value, component, main, native_module, t, tests, ux, wake};
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,

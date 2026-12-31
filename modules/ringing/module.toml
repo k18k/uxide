@@ -1,4 +1,8 @@
 # What the files of this module need, by their names.
+[ios.entitlements]
+# The messages for calls come through Apple too.
+"UxideRinging.swift" = { "aps-environment" = "development" }
+
 [android.permissions]
 "Ringing.kt" = ["android.permission.POST_NOTIFICATIONS", "android.permission.USE_FULL_SCREEN_INTENT", "android.permission.VIBRATE"]
 

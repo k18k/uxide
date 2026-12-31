@@ -30,7 +30,8 @@ final class UxideTesting: NSObject {
         if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
         let files = FileManager.default
         for folder in [FileManager.SearchPathDirectory.applicationSupportDirectory, .documentDirectory, .cachesDirectory] {
-            guard let place = files.urls(for: folder, in: .userDomainMask).first else { continue }
+            guard let own = files.urls(for: folder, in: .userDomainMask).first else { continue }
+            let place = folder == .applicationSupportDirectory ? UxideShared.folder ?? own : own
             for file in (try? files.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [] {
                 try? files.removeItem(at: file)
             }

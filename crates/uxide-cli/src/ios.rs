@@ -199,6 +199,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
             setting(key, &value);
         }
     }
+    setting("UXIDE_APP_ID", config.ios_id());
     let packaged = packaged(project, &folder);
     let mut entitlements = config.ios.entitlements.clone();
     if is_mac {
@@ -208,6 +209,8 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
             entitlements.entry(key.to_string()).or_insert_with(|| true.into());
         }
     }
+    let has_module = |file: &str| packaged.contains(&file);
+    let wakes = !is_mac && has_module("UxideWaking.swift");
     for (_, wanted) in modules::all().entitlements(is_mac).iter().filter(|(file, _)| packaged.contains(&file.as_str()))
     {
         for (key, value) in wanted {
@@ -221,14 +224,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     if !entitlements.is_empty() {
         setting("CODE_SIGN_ENTITLEMENTS", "App.entitlements");
-        let entries: String = entitlements
-            .iter()
-            .map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t")))
-            .collect();
-        let file = format!(
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n"
-        );
-        write_if_changed(&folder.join("App.entitlements"), file.as_bytes())?;
+        write_if_changed(&folder.join("App.entitlements"), plist(&entitlements).as_bytes())?;
     } else {
         remove(&folder.join("App.entitlements"))?;
     }
@@ -280,6 +276,20 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         entries.insert("UIApplicationSceneManifest".to_string(), scenes.into());
         if let Some(category) = &config.mac.category {
             entries.insert("LSApplicationCategoryType".to_string(), category.clone().into());
+        }
+    }
+    if wakes {
+        entries.insert("UxideGroup".to_string(), group(config.ios_id()).into());
+    }
+    if !is_mac && has_module("UxideRinging.swift") {
+        // Without both, iOS starts no app for a call, and a call falls silent behind the lock.
+        let modes = entries.entry("UIBackgroundModes".to_string()).or_insert_with(|| toml::Value::Array(Vec::new()));
+        if let toml::Value::Array(modes) = modes {
+            for mode in ["voip", "audio"] {
+                if !modes.iter().any(|own| own.as_str() == Some(mode)) {
+                    modes.push(mode.into());
+                }
+            }
         }
     }
     if !entries.contains_key("UILaunchScreen") && !entries.contains_key("UILaunchStoryboardName") {
@@ -343,7 +353,12 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("has_packages", if project.packages().is_some() { "YES" } else { "" }.to_string());
     let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
-    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some()));
+    let waking = if wakes { Some(write_waking(project, &folder, &values)?) } else { None };
+    if !wakes {
+        // Xcode would complain about what is left of an earlier one.
+        let _ = std::fs::remove_dir_all(folder.join("Wake"));
+    }
+    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some(), waking.as_deref()));
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
     values.insert("ios_libraries", of_system);
@@ -376,6 +391,77 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     splash::load(project)?.write_ios(&folder.join("App/Assets.xcassets"))?;
     icons::write_opaque(&icon, 1024, &folder.join("App/Assets.xcassets/AppIcon.appiconset/icon.png"))?;
     Ok(folder)
+}
+
+/// Where the app and its program for messages keep their files together.
+fn group(id: &str) -> String {
+    format!("group.{id}")
+}
+
+fn plist(entries: &BTreeMap<String, toml::Value>) -> String {
+    let entries: String =
+        entries.iter().map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t"))).collect();
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n")
+}
+
+/// The program inside of the app that iOS starts for a message of a server; see `Notifications::on_wake`. It is
+/// linked to the same Rust library, of which it takes only what `#[uxide::wake]` calls. Returns its settings.
+fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String, String> {
+    let config = &project.config;
+    let wake = folder.join("Wake");
+    let of_modules = modules::all()
+        .swift(false)
+        .iter()
+        .filter(|(name, _)| ["UxideSecrets.swift", "UxideWoken.swift"].contains(&name.as_str()));
+    for (name, contents) in of_modules {
+        write_if_changed(&wake.join(name), contents.as_bytes())?;
+    }
+    write_if_changed(&wake.join("UxideModules.swift"), include_bytes!("../templates/ios/App/UxideModules.swift"))?;
+    write_if_changed(&wake.join("UxideWake.swift"), include_bytes!("../templates/ios-wake/UxideWake.swift"))?;
+    let id = config.ios_id();
+    let value = |text: &str| toml::Value::String(text.to_string());
+    let mut extension = toml::Table::new();
+    extension.insert("NSExtensionPointIdentifier".into(), value("com.apple.usernotifications.service"));
+    extension.insert("NSExtensionPrincipalClass".into(), value("UxideWake"));
+    let mut info: BTreeMap<String, toml::Value> = [
+        ("CFBundleDevelopmentRegion", "en"),
+        ("CFBundleDisplayName", config.app.name.as_str()),
+        ("CFBundleExecutable", "$(EXECUTABLE_NAME)"),
+        ("CFBundleIdentifier", "$(PRODUCT_BUNDLE_IDENTIFIER)"),
+        ("CFBundleInfoDictionaryVersion", "6.0"),
+        ("CFBundleName", "$(PRODUCT_NAME)"),
+        ("CFBundlePackageType", "XPC!"),
+        ("CFBundleShortVersionString", "$(MARKETING_VERSION)"),
+        ("CFBundleVersion", "$(CURRENT_PROJECT_VERSION)"),
+        ("UxideGroup", &group(id)),
+    ]
+    .map(|(key, text)| (key.to_string(), value(text)))
+    .into();
+    info.insert("NSExtension".into(), extension.into());
+    let mut security = toml::Table::new();
+    security.insert("NSAllowsLocalNetworking".into(), true.into());
+    info.insert("NSAppTransportSecurity".into(), security.into());
+    write_if_changed(&folder.join("Wake-Info.plist"), plist(&info).as_bytes())?;
+    let shared = modules::all().ios_entitlements.iter().find(|(file, _)| file == "UxideWaking.swift");
+    let shared = shared.map(|(_, wanted)| wanted.clone()).unwrap_or_default();
+    write_if_changed(&folder.join("Wake.entitlements"), plist(&shared).as_bytes())?;
+    let lib = format!("{}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{}.a", project.target_dir.display(), project.lib);
+    let mut settings = vec![
+        ("PRODUCT_BUNDLE_IDENTIFIER", format!("{id}.wake")),
+        ("UXIDE_APP_ID", id.to_string()),
+        ("MARKETING_VERSION", app["version"].clone()),
+        ("CURRENT_PROJECT_VERSION", app["build"].clone()),
+        ("TARGETED_DEVICE_FAMILY", app["device_family"].clone()),
+        ("HEADER_SEARCH_PATHS", "$(SRCROOT)/include".to_string()),
+        ("RUST_TARGET[sdk=iphoneos*]", "aarch64-apple-ios".to_string()),
+        ("RUST_TARGET[sdk=iphonesimulator*]", "aarch64-apple-ios-sim".to_string()),
+        ("EXCLUDED_ARCHS[sdk=iphonesimulator*]", "x86_64".to_string()),
+        ("OTHER_LDFLAGS", format!("\"{lib}\" -Wl,-dead_strip -Wl,-S,-x")),
+    ];
+    if let Some(team) = &config.ios.team {
+        settings.push(("DEVELOPMENT_TEAM", team.clone()));
+    }
+    Ok(settings.iter().map(|(key, value)| format!("\"{key}\" = \"{}\"; ", in_quotes(value))).collect())
 }
 
 /// Which versions of Swift packages a build has used, next to `Cargo.lock` for
@@ -557,6 +643,7 @@ fn keep_entitlements(project: &Project, folder: &Path, app: &Path) -> Result<(),
         ("$(TeamIdentifierPrefix)", &team),
         ("$(PRODUCT_BUNDLE_IDENTIFIER)", id),
         ("$(CFBundleIdentifier)", id),
+        ("$(UXIDE_APP_ID)", id),
     ];
     let wanted = known.iter().fold(wanted, |text, (name, value)| text.replace(name, value));
     if wanted.contains("$(") {

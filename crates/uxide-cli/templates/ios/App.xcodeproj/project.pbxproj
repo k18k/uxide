@@ -59,11 +59,11 @@
 				A10000000000000000000003 /* Frameworks */,
 				A10000000000000000000008 /* Resources */,
 				A10000000000000000000012 /* Embed Frameworks */,
-			);
+{{ios_phases}}			);
 			buildRules = (
 			);
 			dependencies = (
-			);
+{{ios_dependencies}}			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000002 /* App */,
 			);
@@ -106,7 +106,7 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000006 /* App */,
-			);
+{{ios_targets}}			);
 		};
 /* End PBXProject section */
 

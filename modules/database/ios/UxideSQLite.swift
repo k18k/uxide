@@ -99,6 +99,10 @@ final class UxideSQLite {
             return own
         }
         #endif
+        if let shared = UxideShared.folder {
+            try FileManager.default.createDirectory(at: shared, withIntermediateDirectories: true)
+            return shared
+        }
         return try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
     }
 

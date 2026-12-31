@@ -1,5 +1,28 @@
 import UIKit
 
+/// What the app has together with the program that iOS starts for a message of a server.
+enum UxideShared {
+    /// The id of the app, in both.
+    static let id: String = {
+        let own = Bundle.main.bundleIdentifier ?? "app"
+        return Bundle.main.bundlePath.hasSuffix(".appex") && own.hasSuffix(".wake") ? String(own.dropLast(5)) : own
+    }()
+    private static let group = Bundle.main.object(forInfoDictionaryKey: "UxideGroup") as? String
+    /// Where both have their files; `nil` in an app that has no such program.
+    static let folder: URL? = {
+        let files = FileManager.default
+        guard let place = group.flatMap({ files.containerURL(forSecurityApplicationGroupIdentifier: $0) }) else { return nil }
+        let (shared, own) = (place.appendingPathComponent("Library/Application Support"), URL.applicationSupportDirectory)
+        // An earlier version of the app had them for itself.
+        if !Bundle.main.bundlePath.hasSuffix(".appex"), !files.fileExists(atPath: shared.path), files.fileExists(atPath: own.path) {
+            try? files.createDirectory(at: shared.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? files.moveItem(at: own, to: shared)
+        }
+        return shared
+    }()
+    static let notes = group.flatMap { UserDefaults(suiteName: $0) }
+}
+
 /// One call from Rust to a function of a native module.
 ///
 /// Read the arguments by their names, then answer once with `reply` or
@@ -22,6 +45,7 @@ final class UxideCall: NSObject {
     func string(_ name: String) -> String { arguments[name] as? String ?? "" }
     func int(_ name: String) -> Int { (arguments[name] as? NSNumber)?.intValue ?? 0 }
     func double(_ name: String) -> Double { (arguments[name] as? NSNumber)?.doubleValue ?? 0 }
+    func object(_ name: String) -> [String: Any]? { arguments[name] as? [String: Any] }
     func bool(_ name: String) -> Bool { (arguments[name] as? NSNumber)?.boolValue ?? false }
 
     /// The view of an element, given as an `ElementRef`. `nil` once it is gone.
@@ -63,6 +87,7 @@ final class UxideCall: NSObject {
         cancelled = nil
     }
 
+    #if !UXIDE_WAKE
     /// The controller on top, for presenting something over the app.
     var controller: UIViewController? {
         let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
@@ -70,6 +95,7 @@ final class UxideCall: NSObject {
         while let presented = top?.presentedViewController { top = presented }
         return top
     }
+    #endif
 
     private func send(_ text: String) {
         if Thread.isMainThread { answer(text) } else { DispatchQueue.main.async { self.answer(text) } }
@@ -89,6 +115,9 @@ final class UxideModules: NSObject {
 
     @objc(view:)
     static func view(_ id: Int) -> UIView? { elements.object(forKey: NSNumber(value: id)) }
+
+    /// Where `data_dir` is, if the app shares it.
+    @objc static func sharedFolder() -> NSString? { UxideShared.folder?.path as NSString? }
 
     /// Sets the direction of every view that is created from now on.
     @objc(turn:)
@@ -119,6 +148,7 @@ final class UxideModules: NSObject {
     }
 }
 
+#if !UXIDE_WAKE // which has no screen
 extension UxideCall {
     /// Presents a screen of the system in the app's appearance.
     func show(_ screen: UIViewController) {
@@ -146,3 +176,4 @@ extension UxideCall {
         return controller.children.lazy.map(appearance).first { $0 != .unspecified } ?? .unspecified
     }
 }
+#endif

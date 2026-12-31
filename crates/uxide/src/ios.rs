@@ -24,7 +24,7 @@
 //! stack are replaced; everything outside it stays as it is.
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::ffi::c_void;
+use std::ffi::{CStr, CString, c_char, c_void};
 use std::path::PathBuf;
 use std::ptr::{NonNull, null_mut};
 use std::rc::Rc;
@@ -1428,6 +1428,38 @@ pub fn begin() {
     mac::begin();
 }
 
+/// Hands a message to what `ready` sets up, the function marked `#[uxide::wake]`. The app may have no screen,
+/// and the program for messages never has one.
+///
+/// # Safety
+///
+/// `message` is a C string, and `done` takes `context` from the main thread, once.
+pub unsafe fn wake(
+    ready: fn(),
+    message: *const c_char,
+    context: *mut c_void,
+    done: extern "C" fn(*mut c_void, *const c_char),
+) {
+    thread_local! {
+        static IS_READY: Cell<bool> = const { Cell::new(false) };
+    }
+    if MainThreadMarker::new().is_none() {
+        return;
+    }
+    // SAFETY: the caller's promise.
+    let message = unsafe { CStr::from_ptr(message) }.to_string_lossy().into_owned();
+    if !IS_READY.replace(true) {
+        begin();
+        guard(ready);
+    }
+    guard(|| {
+        crate::wake::woken(&message, move |answer| {
+            let answer = CString::new(answer).unwrap_or_default();
+            done(context, answer.as_ptr());
+        });
+    });
+}
+
 /// Runs the root component once and returns the controller that shows it.
 pub fn mount(root: impl FnOnce() -> Node, mtm: MainThreadMarker) -> Retained<UIViewController> {
     begin();
@@ -2044,6 +2076,16 @@ impl Platform for Ios {
         if ON_MAC && crate::env("UXIDE_TEST_NAME").is_some() {
             let own = format!("uxidetest-{}", std::process::id());
             return Some(PathBuf::from(NSTemporaryDirectory().to_string()).join(own).join(place));
+        }
+        // An app with a program for messages of a server shares its files with that.
+        if kind == Folder::Data
+            && let Some(modules) = AnyClass::get(c"UxideModules")
+        {
+            // SAFETY: a class method of UxideModules.swift, which returns a string or nothing.
+            let shared: Option<Retained<NSString>> = unsafe { msg_send![modules, sharedFolder] };
+            if let Some(shared) = shared {
+                return Some(PathBuf::from(shared.to_string()));
+            }
         }
         Some(PathBuf::from(NSHomeDirectory().to_string()).join(place))
     }

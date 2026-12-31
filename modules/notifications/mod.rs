@@ -207,12 +207,13 @@ impl Notifications {
     }
 
     /// Runs for every message that comes while the app is behind or closed, and says what the user gets to
-    /// see: for messages that are encrypted, or that only say where to look. Call it in `main`, before
-    /// [`launch`](crate::launch): the app may have no screen then, and no component has run.
+    /// see: for messages that are encrypted, or that only say where to look. Call it in the
+    /// function marked [`#[uxide::wake]`](macro@crate::wake): the app may have no screen then, and no component
+    /// has run.
     ///
     /// ```ignore
-    /// #[uxide::main]
-    /// fn main() {
+    /// #[uxide::wake]
+    /// fn wake() {
     ///     Notifications::on_wake(async |message| match load(&message.data["order"]).await {
     ///         Ok(order) => Wake::Show {
     ///             id: order.id,
@@ -222,9 +223,18 @@ impl Notifications {
     ///         },
     ///         Err(_) => Wake::AsSent,
     ///     });
+    /// }
+    ///
+    /// #[uxide::main]
+    /// fn main() {
+    ///     wake();
     ///     uxide::launch(App);
     /// }
     /// ```
+    ///
+    /// On iOS it runs in a small program inside of the app, and only for messages with `"mutable-content": 1`
+    /// in `aps`. That program has the files of [`data_dir`](crate::data_dir) and the [`Secrets`](crate::Secrets) of
+    /// the app, but no other modules and no memory to spare: about 24 MB.
     ///
     /// It has some 18 seconds. After that the message is shown as it was sent.
     #[inline]
