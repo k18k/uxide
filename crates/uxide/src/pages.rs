@@ -121,6 +121,7 @@ fn the_quick_reference_has_every_property_of_every_element() {
         ("ProgressBar", CONTROLS, "impl ProgressBar {"),
         ("Lottie", "modules/lottie/mod.rs", "impl Lottie {"),
         ("Video", "modules/media/mod.rs", "impl Video {"),
+        ("VideoFrames", "modules/video/mod.rs", "impl VideoFrames {"),
         ("WebView", "modules/web_view/mod.rs", "impl WebView {"),
     ];
     let mut expected: BTreeMap<&str, BTreeMap<String, bool>> = BTreeMap::new();

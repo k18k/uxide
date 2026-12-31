@@ -2,7 +2,7 @@
 //! the screen with the element [`VideoFrames`]. For calls and for what else brings its own frames.
 
 // Elsewhere nobody asks for the frames.
-#![cfg_attr(not(any(target_os = "ios", target_os = "android", test)), allow(dead_code))]
+#![cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -165,7 +165,7 @@ fn write(id: u32, width: u32, height: u32, room: Room) -> bool {
     }
     let colors = frame.u.chunks_exact(wide).zip(frame.v.chunks_exact(wide));
     for ((u, v), to) in colors.zip(room.uv.chunks_mut(room.uv_row)) {
-        for ((pair, u), v) in to.chunks_exact_mut(2).zip(u).zip(v) {
+        for ((pair, u), v) in to.as_chunks_mut::<2>().0.iter_mut().zip(u).zip(v) {
             pair[0] = *u;
             pair[1] = *v;
         }
@@ -241,6 +241,12 @@ impl Drop for Running {
 pub struct CameraVideo {
     feed: VideoFeed,
     _running: Rc<Running>,
+}
+
+impl PartialEq for CameraVideo {
+    fn eq(&self, other: &Self) -> bool {
+        self.feed == other.feed
+    }
 }
 
 impl CameraVideo {
@@ -436,14 +442,29 @@ pub(crate) mod android {
 
     use super::{Plane, Room, newer, taken, write};
 
+    fn place(env: &Env, buffer: &JByteBuffer) -> jni::errors::Result<(*mut u8, usize)> {
+        Ok((env.get_direct_buffer_address(buffer)?, env.get_direct_buffer_capacity(buffer)?))
+    }
+
     /// The bytes of a direct buffer.
     ///
     /// # Safety
     ///
     /// Nobody writes into them for as long as the slice is used.
-    unsafe fn bytes<'a>(env: &Env, buffer: &'a JByteBuffer) -> jni::errors::Result<&'a mut [u8]> {
-        let (start, count) = (env.get_direct_buffer_address(buffer)?, env.get_direct_buffer_capacity(buffer)?);
+    unsafe fn bytes<'a>(env: &Env, buffer: &'a JByteBuffer) -> jni::errors::Result<&'a [u8]> {
+        let (start, count) = place(env, buffer)?;
         // SAFETY: Java keeps a direct buffer in its place for as long as it exists.
+        Ok(unsafe { std::slice::from_raw_parts(start, count) })
+    }
+
+    /// The same, to write into them.
+    ///
+    /// # Safety
+    ///
+    /// Nobody else uses them for as long as the slice is used.
+    unsafe fn bytes_mut<'a>(env: &Env, buffer: &'a mut JByteBuffer) -> jni::errors::Result<&'a mut [u8]> {
+        let (start, count) = place(env, buffer)?;
+        // SAFETY: as above.
         Ok(unsafe { std::slice::from_raw_parts_mut(start, count) })
     }
 
@@ -468,13 +489,13 @@ pub(crate) mod android {
         feed: jint,
         width: jint,
         height: jint,
-        y: JByteBuffer,
-        uv: JByteBuffer,
+        mut y: JByteBuffer,
+        mut uv: JByteBuffer,
     ) -> jboolean {
         env.with_env(|env| -> jni::errors::Result<bool> {
             let (y_row, uv_row) = (width as usize, (width as usize).div_ceil(2) * 2);
             // SAFETY: two buffers of the element, which waits for this call.
-            let room = unsafe { Room { y: bytes(env, &y)?, y_row, uv: bytes(env, &uv)?, uv_row } };
+            let room = unsafe { Room { y: bytes_mut(env, &mut y)?, y_row, uv: bytes_mut(env, &mut uv)?, uv_row } };
             Ok(write(feed as u32, width as u32, height as u32, room))
         })
         .resolve::<LogErrorAndDefault>()
@@ -497,7 +518,7 @@ pub(crate) mod android {
     ) {
         env.with_env(|env| -> jni::errors::Result<()> {
             // SAFETY: planes of a picture that Kotlin closes after this call. Nobody writes into them.
-            let (y, u, v) = unsafe { (&*bytes(env, &y)?, &*bytes(env, &u)?, &*bytes(env, &v)?) };
+            let (y, u, v) = unsafe { (bytes(env, &y)?, bytes(env, &u)?, bytes(env, &v)?) };
             let color = |bytes| Plane { bytes, row: uv_row as usize, step: uv_step as usize };
             let size = [width as u32, height as u32, rotation as u32];
             let light = Plane { bytes: y, row: y_row as usize, step: 1 };

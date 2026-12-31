@@ -147,6 +147,19 @@ windows = "no"
 notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.", windows = "Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place." }
 
 [[group.row]]
+elements = ["VideoFrames"]
+module = "video"
+traits = ["video/Camera"]
+since = "0.11"
+docs = "../guide/media.md#frames-of-your-own"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { ios = "The simulator has no camera: `CameraVideo` was not tried on an iPhone yet.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 elements = ["WebView"]
 module = "web_view"
 traits = ["web_view/WebViews"]

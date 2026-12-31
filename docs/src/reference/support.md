@@ -54,6 +54,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
 | ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
 | `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
+| [`VideoFrames`](../guide/media.md#frames-of-your-own) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
@@ -76,6 +77,11 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
 - **`Lottie`**, Windows: Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place.
+- **`VideoFrames`**, iOS: The simulator has no camera: `CameraVideo` was not tried on an iPhone yet.
+- **`VideoFrames`**, Web: Browsers have WebRTC and `Canvas` for it.
+- **`VideoFrames`**, Linux: Nobody has asked for it yet.
+- **`VideoFrames`**, Windows: Nobody has asked for it yet.
+- **`VideoFrames`**, macOS: Nobody has asked for it yet.
 
 ## Modules
 

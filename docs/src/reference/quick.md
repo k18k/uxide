@@ -266,6 +266,14 @@ It has only the properties of every visible element.
 | `on_end` | `\|\| …` | |
 | `on_error` | `\|reason: String\| …` | |
 
+### VideoFrames
+
+| Property | Type | Follows |
+|---|---|---|
+| `feed` | `VideoFeed` | |
+| `mirrored` | `bool` | yes |
+| `whole` | `bool` | |
+
 ### WebView
 
 | Property | Type | Follows |
