@@ -7,6 +7,7 @@ use std::process::{Child, Command, Stdio};
 use std::time::Instant;
 
 use crate::project::{Platform, Project};
+use crate::settings::{self, Build};
 use crate::util::{relative, snapshot, succeeds, wait_for_change, write_if_changed};
 use crate::windows;
 
@@ -188,8 +189,9 @@ pub fn compile(
     let (flags, triple) = aim(&mut build)?;
     switch(&mut build, platform, &flags);
     if release {
-        build.arg("--release").envs(project.release_settings());
+        build.arg("--release");
     }
+    build.arg("--config").arg(settings::write(project, Build::new(release))?);
     if !succeeds(build.envs(project.build_env())) {
         return Ok(None);
     }

@@ -628,6 +628,10 @@ fn expand_alone(element: &Element) -> TokenStream2 {
                         && closure.asyncness.is_some()
                     {
                         let handler = match closure.inputs.len() {
+                            // Not for those that say something new each time, such as `on_blur`.
+                            0 if ["on_click", "on_submit", "on_long_press"].iter().any(|name| prop == name) => {
+                                format_ident!("handler_once")
+                            }
                             0 => format_ident!("handler"),
                             _ => format_ident!("handler_with"),
                         };

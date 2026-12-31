@@ -31,8 +31,8 @@ mod windows;
 trait SignIn {
     /// Adds a state and a challenge to `url`, opens it, and answers with the
     /// address that the page went to in the end, or with `null` if the user closed
-    /// it.
-    fn open(url: String, redirect: String, fresh: bool) -> Result<Value, String>;
+    /// it. With `plain` it opens `url` as it is.
+    fn open(url: String, redirect: String, fresh: bool, plain: bool) -> Result<Value, String>;
 }
 
 /// Where the user signs in; see [`sign_in`].
@@ -276,10 +276,49 @@ impl<'de> Deserialize<'de> for Tokens {
 pub fn sign_in(provider: OAuth) -> Reply<Result<Code, SignInError>> {
     let (url, client_id) = (provider.address(), provider.client);
     reply(|done| {
-        SignIn::open(url, provider.redirect, provider.fresh).then(move |answer| {
+        SignIn::open(url, provider.redirect, provider.fresh, false).then(move |answer| {
             done(match answer {
                 Ok(Value::Null) => Err(SignInError::Cancelled),
                 Ok(answer) => finish(&answer, client_id),
+                Err(reason) => Err(SignInError::Failed(reason)),
+            });
+        });
+    })
+}
+
+/// Shows an address that somebody else has made in the same window of the system, and gives
+/// back the one that the page went to in the end: for an SDK that speaks OAuth itself, or for
+/// a way to sign in that is none, such as SAML or the SSO of Matrix.
+///
+/// `redirect` is where the page sends the user when they are done, such as
+/// `notes://signed-in`, with `scheme = "notes"` in `uxide.toml`. It has to stand in the address
+/// already, and in a browser it is the address of the app itself.
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// async fn enter(address: String) -> Result<String, String> {
+///     let back = sign_in_at(address, "notes://signed-in").await?;
+///     // The one who made the address knows what stands in this one, and checks it.
+///     Ok(back)
+/// }
+/// # let back = signal(String::new());
+/// # let app = uxide::headless::Headless::mount(move || ux! {
+/// #     Button { on_click: async move || back.set(enter("https://id.example.com/sso".into()).await.unwrap_or_default()), "Go" }
+/// # });
+/// # app.click("Go");
+/// # app.sign_in("notes://signed-in?loginToken=abc");
+/// # assert_eq!(back.get(), "notes://signed-in?loginToken=abc");
+/// ```
+///
+/// Uxide adds nothing to the address and checks nothing in the answer: a state and a proof
+/// (PKCE) are up to whoever made it. For everything else there is [`sign_in`].
+pub fn sign_in_at(address: impl Into<String>, redirect: impl Into<String>) -> Reply<Result<String, SignInError>> {
+    reply(|done| {
+        SignIn::open(address.into(), redirect.into(), false, true).then(move |answer| {
+            done(match answer {
+                Ok(Value::Null) => Err(SignInError::Cancelled),
+                Ok(answer) => Ok(answer["url"].as_str().unwrap_or_default().to_string()),
                 Err(reason) => Err(SignInError::Failed(reason)),
             });
         });
@@ -407,6 +446,29 @@ mod tests {
         assert_eq!(try_with("notes://in?error=server_error&error_description=Too+busy"), "Failed(\"Too busy\")");
         assert_eq!(try_with("notes://in?error=access_denied"), "Cancelled");
         assert_eq!(try_with(""), "Cancelled");
+    }
+
+    #[test]
+    fn an_address_of_somebody_else_stays_as_it_is_and_so_does_the_answer() {
+        let back = signal(String::new());
+        let app = Headless::mount(move || {
+            ux! {
+                Button {
+                    on_click: async move || back.set(match sign_in_at("https://id.test/sso?a=1", "app.test:/in").await {
+                        Ok(address) => address,
+                        Err(error) => format!("{error:?}"),
+                    }),
+                    "Go"
+                }
+            }
+        });
+        app.click("Go");
+        assert!(app.native_calls()[0].contains("\"https://id.test/sso?a=1\""), "{:?}", app.native_calls());
+        app.sign_in("app.test:/in?loginToken=7");
+        assert_eq!(back.get(), "app.test:/in?loginToken=7");
+        app.click("Go");
+        app.sign_in("");
+        assert_eq!(back.get(), "Cancelled");
     }
 
     #[test]

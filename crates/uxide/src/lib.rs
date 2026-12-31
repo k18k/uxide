@@ -290,7 +290,7 @@ pub use router::{Route, RouteValue, address, go, routes};
 pub use screen::{Orientation, keep_screen_on, lock_orientation};
 pub use secrets::{GuardedSecrets, Secrets};
 pub use sheets::{Dismissed, Sheet, dismiss};
-pub use sign_in::{OAuth, sign_in};
+pub use sign_in::{OAuth, sign_in, sign_in_at};
 pub use sockets::{Socket, socket, socket_bytes, socket_text};
 pub use splash::keep_splash_while;
 pub use split::Split;
@@ -346,9 +346,9 @@ pub mod prelude {
         open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root, provide_context,
         push, query, query_async, query_data, query_options, query_with, read_asset, record_audio, reduced_motion,
         replace, right_to_left, routes, rpc, save_file, scroll_handle, set_query_data, set_theme, set_theme_mode,
-        set_title, share, share_file, sheet, shortcut, shortcut_label, sign_in, signal, sleep, socket, socket_bytes,
-        socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context,
-        update_required, use_context, ux, web_page, wide, window_size, window_title,
+        set_title, share, share_file, sheet, shortcut, shortcut_label, sign_in, sign_in_at, signal, sleep, socket,
+        socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode, timestamp,
+        try_use_context, update_required, use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 
@@ -1785,6 +1785,10 @@ mod tests {
         assert!(app.open_link("shop://orders/8"));
         assert_eq!(app.address(), "/orders/8");
         assert!(!app.open_link("shop://nowhere"));
+        // With one slash, or three: a scheme has no host.
+        assert!(app.open_link("com.example.shop:/orders/9?from=mail"));
+        assert_eq!(app.texts(), ["Order 9"]);
+        assert!(app.open_link("com.example.shop:///orders/8"));
         assert_eq!(app.address(), "/orders/8");
     }
 
@@ -2544,6 +2548,126 @@ mod tests {
         assert!(app.is_refreshing(), "it lasts as long as the app says");
         app.click("Loaded");
         assert!(!app.is_refreshing());
+    }
+
+    #[test]
+    fn an_effect_hears_of_a_change_that_the_system_made_while_it_ran() {
+        let (index, items) = (signal(0), signal(vec!["a", "b"]));
+        let shown = Rc::new(std::cell::RefCell::new(Vec::new()));
+        let log = shown.clone();
+        effect(move || {
+            let text = items.with(|items| items[index.get()]);
+            log.borrow_mut().push(text);
+            // A table asks for its rows as soon as one of them has another height.
+            if index.get_untracked() == 0 {
+                crate::reactive::from_outside(|| index.set(1));
+            }
+        });
+        assert_eq!(*shown.borrow(), ["a", "b"]);
+        // It still hears of what comes later.
+        items.set(vec!["c", "d"]);
+        assert_eq!(*shown.borrow(), ["a", "b", "d"]);
+    }
+
+    #[test]
+    fn a_second_tap_does_nothing_while_the_first_one_still_waits() {
+        let app = Headless::mount(|| {
+            let (made, held) = (signal(0), signal(0));
+            ux! {
+                View {
+                    Button {
+                        on_click: async move || {
+                            sleep(500).await;
+                            made.update(|made| *made += 1);
+                        },
+                        "Create"
+                    }
+                    // Whoever wants every tap starts a task for each.
+                    Button {
+                        on_click: move || {
+                            spawn(async move {
+                                sleep(500).await;
+                                held.update(|held| *held += 1);
+                            })
+                        },
+                        "Like"
+                    }
+                    Text { "{made} made, {held} liked" }
+                }
+            }
+        });
+        for name in ["Create", "Create", "Like", "Like"] {
+            app.click(name);
+        }
+        app.advance(500);
+        assert_eq!(app.texts(), ["1 made, 2 liked"]);
+        app.click("Create");
+        app.advance(500);
+        assert_eq!(app.texts(), ["2 made, 2 liked"]);
+    }
+
+    /// Stands for a type of a library that has to be dropped in its runtime.
+    struct Client(Rc<Cell<Option<bool>>>);
+
+    impl Drop for Client {
+        fn drop(&mut self) {
+            self.0.set(Some(INSIDE.get()));
+        }
+    }
+
+    thread_local! {
+        static INSIDE: Cell<bool> = const { Cell::new(false) };
+    }
+
+    struct Marks;
+
+    impl crate::Runtime for Marks {
+        fn enter(&self, run: &mut dyn FnMut()) {
+            let before = INSIDE.replace(true);
+            run();
+            INSIDE.set(before);
+        }
+    }
+
+    #[test]
+    fn what_a_screen_and_a_task_held_is_dropped_inside_the_runtime() {
+        crate::set_runtime(Marks);
+        let [by_screen, by_task, by_end] = [(); 3].map(|()| Rc::new(Cell::new(None)));
+        let (screen, task, end) = (Rc::clone(&by_screen), Rc::clone(&by_task), Rc::clone(&by_end));
+        let app = Headless::mount(move || {
+            let shown = signal(true);
+            let end = Client(end.clone());
+            // No screen owns it, so it is still there at the end of the test.
+            after(0, move || {
+                spawn(async move {
+                    sleep(1_000_000).await;
+                    drop(end);
+                })
+            });
+            let (screen, task) = (screen.clone(), task.clone());
+            ux! {
+                View {
+                    Button { on_click: move || shown.set(false), "Close" }
+                    if shown.get() {
+                        {
+                            let task = Client(task.clone());
+                            spawn(async move {
+                                sleep(1_000_000).await;
+                                drop(task);
+                            });
+                            let kept = stored(Rc::new(Client(screen.clone())));
+                            ux! { Text { text: move || if kept.get().0.get().is_none() { "open" } else { "" } } }
+                        }
+                    }
+                }
+            }
+        });
+        app.advance(1);
+        assert_eq!((by_screen.get(), by_task.get()), (None, None));
+        app.click("Close");
+        assert_eq!((by_screen.get(), by_task.get(), by_end.get()), (Some(true), Some(true), None));
+        drop(app);
+        assert_eq!(by_end.get(), Some(true));
     }
 
     #[test]

@@ -7,9 +7,11 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::Instant;
 
+use crate::clean;
 use crate::icons;
 use crate::privacy::Reason;
 use crate::project::{Device, Orientation, Platform, Project, with_packages};
+use crate::settings::{self, Build};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -20,6 +22,8 @@ use crate::xcode;
 
 pub const SIMULATOR_TARGET: &str = "aarch64-apple-ios-sim";
 const DEVICE_TARGET: &str = "aarch64-apple-ios";
+/// Everything that this file compiles for.
+pub const TARGETS: [&str; 4] = [SIMULATOR_TARGET, DEVICE_TARGET, MAC_TARGET, "x86_64-apple-ios-macabi"];
 pub const MAC_TARGET: &str = "aarch64-apple-ios-macabi";
 
 pub struct Simulator {
@@ -143,8 +147,6 @@ fn mac_settings(project: &Project) -> Vec<(&'static str, String)> {
     if project.config.ios.team.is_none() {
         // Signed for this computer alone. A Mac starts nothing without a signature.
         settings.push(("CODE_SIGN_IDENTITY", "-".to_string()));
-        // Otherwise only an archive goes without the names of all functions.
-        settings.push(("DEPLOYMENT_POSTPROCESSING[config=Release]", "YES".to_string()));
     }
     settings
 }
@@ -331,9 +333,10 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     values.insert("package", project.package.clone());
     values.insert("project_dir", project.dir.display().to_string());
     values.insert("target_dir", project.target_dir.display().to_string());
-    let settings = project.release_settings();
-    let settings = settings.iter().map(|(name, value)| format!("  export {name}={value}\n")).collect();
-    values.insert("release_settings", settings);
+    let settings = [Build::Debug, Build::Release].map(|build| settings::write(project, build));
+    for (name, file) in ["debug_settings", "release_settings"].into_iter().zip(settings) {
+        values.insert(name, file?.display().to_string());
+    }
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
     values.insert("has_packages", if project.packages().is_some() { "YES" } else { "" }.to_string());
@@ -476,6 +479,9 @@ fn try_xcodebuild(
         .arg(derived(project))
         .args(extra)
         .arg("UXIDE_RUST_IS_BUILT=YES")
+        // They are more than a third of a debug build, and only a debugger reads them. One that Xcode
+        // starts has them, and a release keeps them beside the app.
+        .args((configuration == "Debug").then_some("UXIDE_NAMES=-Wl,-S,-x"))
         .args((!VERBOSE.load(Ordering::Relaxed)).then_some("-quiet"))
         .arg(action);
     let built = run_xcode(&mut build);
@@ -727,6 +733,8 @@ pub fn publish_hot(project: &Project, reload: &Path, hot_file: &Path, generation
                 // The first time everything is compiled once more, which takes a while.
                 .args((*generation > 0).then_some("--quiet"))
                 .args(["--target", target])
+                .arg("--config")
+                .arg(settings::write(project, Build::Debug)?)
                 .env("CARGO_TARGET_DIR", &hot)
                 .env("RUSTFLAGS", flags)
                 .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
@@ -827,7 +835,7 @@ pub fn build(as_archive: bool) -> Result<(), String> {
         println!("`uxide submit ios` uploads it.");
         return Ok(());
     }
-    println!("Built {}", app.display());
+    println!("Built {} ({})", app.display(), clean::readable(clean::size(&app)));
     if !has_team {
         println!("It is not signed: set `ios.team` in uxide.toml to sign it.");
     }

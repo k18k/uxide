@@ -464,6 +464,11 @@ object Bridge {
                 minHeight = 0
                 minLines = 1
             }
+            // It scrolls by itself from there on.
+            "mostLines" -> (view as EditText).apply {
+                maxLines = number.toInt()
+                minLines = minOf(minLines, maxLines)
+            }
             "returnKey" -> (view as EditText).imeOptions = when (text) {
                 "go" -> EditorInfo.IME_ACTION_GO
                 "next" -> EditorInfo.IME_ACTION_NEXT
@@ -924,7 +929,9 @@ object Bridge {
                 val id = number.toLong()
                 val screen = waiting.remove(id)
                 if (screen == null) {
-                    sheets[id]?.dismiss()
+                    // Taken out now, since the window closes later: a screen pushed right after this
+                    // belongs under the sheet and not into it.
+                    sheets.remove(id)?.dismiss()
                 } else {
                     sheets.remove(id)?.window?.decorView?.let(::release)
                     nativeEvent(screen, "removed", 0.0)

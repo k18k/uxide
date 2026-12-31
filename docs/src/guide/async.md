@@ -36,6 +36,8 @@ app.respond("https://example.com/things/7", Err("No connection"));
 assert_eq!(app.texts(), ["No connection"]);
 ```
 
+While such a handler waits, another tap on the same element does nothing. So two quick taps do not delete, send or create something twice. This is so for `on_click`, `on_long_press` and `on_submit`; the element does not look different, so show with a signal of yours that something takes longer. Where every tap counts, start a task for each: `on_click: move || spawn(like(id))`. Since the next version.
+
 There is no runtime to add or to start. Everything runs on the main thread between two events, so signals work as anywhere else, and the screen never stands still while code waits. Everything that takes a callback still does; use what reads better.
 
 ## What can be awaited

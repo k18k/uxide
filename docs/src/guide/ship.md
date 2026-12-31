@@ -72,7 +72,7 @@ uxide submit android            # to the internal track; --track production
 | `UXIDE_KEYSTORE`, `UXIDE_KEY_ALIAS` | Another file and alias than `uxide.toml` names, for example in a CI. Since 0.5 |
 | `UXIDE_GOOGLE_ACCOUNT` | The path of the JSON file of a [service account](ci.md#keys-for-google-play), for `submit` |
 
-`uxide build android` alone makes an APK for three processor types, signed if there is a key. The first bundle of a new app has to be uploaded by hand in the Play Console.
+`uxide build android` alone makes an APK for three processor types, signed if there is a key. With `--arch arm64-v8a` it is only for the one that nearly every phone has: a third of the size and of the time. Since the next version. The first bundle of a new app has to be uploaded by hand in the Play Console.
 
 ### Try a release build on a phone
 

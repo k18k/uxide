@@ -856,6 +856,9 @@ pub(crate) fn build_text_input(input: &crate::TextInput) -> View {
     if input.bare {
         set(&native, "bare", None, 1.0);
     }
+    if input.multiline && input.max_lines > 0 {
+        set(&native, "mostLines", None, f64::from(input.max_lines));
+    }
     set(&native, "inputType", None, f64::from(input_type(input)));
     let hint = input.content.map(|content| match content {
         ContentType::Name => "name",

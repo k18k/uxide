@@ -1094,7 +1094,7 @@ pub(crate) fn build_image(image: &crate::Image) -> Retained<UIView> {
     let color = image.placeholder.unwrap_or(Color::Surface);
     bind_color(&Prop::Static(color), move |color| background.setBackgroundColor(Some(color)));
     if image.corner_radius > 0.0 {
-        native.layer().setCornerRadius(image.corner_radius);
+        round_corners(&native, image.corner_radius);
     }
     let picture = Rc::new(Picture {
         view: native.clone(),
@@ -1136,7 +1136,10 @@ fn text_area(input: &crate::TextInput) -> Retained<UIView> {
     let mtm = main_thread();
     let field = UITextView::new(mtm);
     // Grows with its text instead of scrolling inside itself, unless its height comes from outside.
-    field.setScrollEnabled(input.frame.grow > 0.0 || input.frame.height.is_some());
+    field.setScrollEnabled(input.frame.grow > 0.0 || input.frame.height.is_some() || input.max_lines > 0);
+    if input.max_lines > 0 {
+        note(&field, MOST_LINES, f64::from(input.max_lines));
+    }
     let (target, size, weight) = (field.clone(), input.font_size.unwrap_or(TEXT_SIZE), input.weight);
     let own_font = input.font.clone();
     effect(move || {
@@ -2922,7 +2925,7 @@ impl ListSource {
             if let Some(reused) = cell.downcast_ref::<RowCell>()
                 && let Some(index) = reused.ivars().borrow().as_ref().map(|row| row.index)
             {
-                guard(|| index.set(position));
+                guard(|| crate::reactive::from_outside(|| index.set(position)));
             }
             return cell;
         }
@@ -3066,12 +3069,19 @@ fn natural_size(view: &UIView, space: Space) -> Extent {
     if view.downcast_ref::<UILabel>().is_some() || view.downcast_ref::<UITextView>().is_some() {
         let mut size = extent(view.sizeThatFits(CGSize::new(limit, PLENTY)));
         if let Some(field) = view.downcast_ref::<UITextView>().filter(|field| field.isEditable()) {
-            // Three lines at least, as on the other platforms.
+            // Three lines at least, as on the other platforms. Without a frame it is as high as its text.
+            let is_bare = field.layer().borderWidth() == 0.0;
             let insets = field.textContainerInset();
             // SAFETY: a plain number of a valid font.
             let line = field.font().map_or(TEXT_SIZE, |font| unsafe { font.lineHeight() });
-            let least = 3.0 * line + insets.top + insets.bottom;
-            size.height = if field.isScrollEnabled() { least } else { size.height.max(least) };
+            let lines = |count: f64| (count * line).ceil() + insets.top + insets.bottom;
+            let most = noted(field, MOST_LINES);
+            let least = lines(if is_bare { 1.0 } else { most.unwrap_or(3.0).min(3.0) });
+            size.height = match most {
+                Some(most) => size.height.min(lines(most)).max(least),
+                None if field.isScrollEnabled() => least,
+                None => size.height.max(least),
+            };
         }
         // Half a point less would break the text.
         return Extent { width: size.width.ceil().min(limit), height: size.height.ceil() };
@@ -3140,10 +3150,45 @@ fn put(view: &UIView, place: Place, space: CGSize) {
     if bounds.size != size {
         // The origin is how far something has scrolled.
         view.setBounds(CGRect::new(bounds.origin, size));
+        fit_corners(view, size);
     }
     let center = CGPoint::new(left + size.width / 2.0, top + size.height / 2.0);
     if view.center() != center {
         view.setCenter(center);
+    }
+}
+
+/// What a layer keeps for Uxide: the radius that the app wants.
+const RADIUS: &str = "uxideRadius";
+/// How many lines a text field shows before it scrolls.
+const MOST_LINES: &str = "uxideMostLines";
+
+/// Writes a number on a layer, which has a place for any name.
+fn note(view: &UIView, name: &str, number: f64) {
+    // SAFETY: a layer takes every key, and copies the text.
+    let () = unsafe { msg_send![&*view.layer(), setValue: &*NSNumber::new_f64(number), forKey: &*text(name)] };
+}
+
+fn noted(view: &UIView, name: &str) -> Option<f64> {
+    // SAFETY: a layer answers with nothing for a key that it does not have.
+    let found: Option<Retained<AnyObject>> = unsafe { msg_send![&*view.layer(), valueForKey: &*text(name)] };
+    Some(found?.downcast::<NSNumber>().ok()?.as_f64())
+}
+
+fn round_corners(view: &UIView, radius: f64) {
+    note(view, RADIUS, radius);
+    view.layer().setCornerRadius(radius);
+}
+
+/// A layer with a radius of more than half its height bends its sides. Elsewhere it becomes a pill.
+fn fit_corners(view: &UIView, size: CGSize) {
+    // Most views have none, and need no question.
+    if view.layer().cornerRadius() > 0.0
+        && let Some(wanted) = noted(view, RADIUS)
+    {
+        // Not to nothing for a view without a size: then nobody would look again.
+        let most = (size.width.min(size.height) / 2.0).max(0.01);
+        view.layer().setCornerRadius(wanted.min(most));
     }
 }
 
@@ -3807,7 +3852,7 @@ fn decorate_view(view: &UIView, looks: Looks, mtm: MainThreadMarker) {
     if above > 0.0 || below > 0.0 {
         let layer = view.layer();
         // A layer has one radius, for the corners it is told.
-        layer.setCornerRadius(above.max(below));
+        round_corners(view, above.max(below));
         let mut rounded = CACornerMask::empty();
         if above > 0.0 {
             rounded |= CACornerMask::LayerMinXMinYCorner | CACornerMask::LayerMaxXMinYCorner;

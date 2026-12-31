@@ -201,6 +201,9 @@ An option without its value says what is missing:
 - `` `--variant` needs the name of one in uxide.toml, such as `staging` ``: See [Several builds of one app](../guide/variants.md).
 - `` `--only` needs a part of a test's name ``: As in `--only greets`.
 - `` `--port` needs a number ``: As in `--port 9001`.
+- `` `--arch` needs architectures, such as `aarch64`, with commas between them ``: For `uxide build gtk` and `uxide build android`.
+- `` `…` is not an architecture of Android: arm64-v8a, armeabi-v7a, x86_64 or all ``: `arm64-v8a` is for nearly every phone, `x86_64` for emulators on some computers.
+- ```--arch` is for an APK: out of a bundle, Google Play gives every phone only its own part``: Leave it out with `--bundle`.
 - ``say where: `uxide test ios`, `android`, `web`, `mac` or `all`. `cargo test` needs no device.``: `uxide test` needs a platform.
 - `there is a … already`: The workflow of `uxide ci github` exists. Move it away to get a new one.
 - ``there is no template `…`: choose from …``: `uxide new --template` knows `tabs`, `sign-in` and `server`.

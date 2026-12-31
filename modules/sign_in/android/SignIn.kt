@@ -27,7 +27,8 @@ class SignIn {
         running = call
         val (state, verifier) = random() to random()
         val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
-        val url = call.string("url") + "&redirect_uri=${Uri.encode(redirect)}&state=$state&code_challenge=$challenge&code_challenge_method=S256"
+        val more = "&redirect_uri=${Uri.encode(redirect)}&state=$state&code_challenge=$challenge&code_challenge_method=S256"
+        val url = call.string("url") + if (call.bool("plain")) "" else more
         Modules.catchLink = { link ->
             val isOurs = link.substringBefore('?').substringBefore('#').trimEnd('/') == redirect.trimEnd('/')
             if (isOurs && running === call) {

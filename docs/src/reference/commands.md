@@ -15,6 +15,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `uxide patch keys` | Makes the two keys that sign patches, and prints what belongs into `uxide.toml` |
 | `uxide ci github` | Writes a [workflow](../guide/ci.md) that tests every push and ships every tag |
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
+| `uxide clean` | Deletes old builds to make [space on the disk](#space-on-the-disk). `--all` deletes everything that can be built again |
 | `uxide upgrade`, `uxide upgrade <version>` | Takes the [newest version](#a-newer-version) of Uxide, or this one |
 | `uxide check` | Compiles for every platform in `app.platforms`, without building |
 | `uxide fmt` | Formats Rust like `cargo fmt`, and the inside of `ux!` too. `--check` only says what is not formatted; `--stdin` is for [editors](../guide/editor.md#formatting) |
@@ -28,6 +29,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 - Since 0.5: `mac` and `gtk`.
 - Since 0.6: `run --preview` and `preview install`.
 - Since 0.8: `windows`.
+- Since the next version: `clean`, and `build android --arch`.
 
 ## Options of `run`
 
@@ -88,6 +90,35 @@ uxide upgrade
 Since 0.2. The command and the framework belong together, so this changes both: it installs the newest `uxide-cli`, raises `uxide` in every `Cargo.toml` of the workspace and in the workflow of `uxide ci github`, and updates `Cargo.lock` for it. Names that a version has changed are written anew in your code. A `uxide` from a path or a repository stays as it is.
 
 Commit before, so that `git diff` shows what it did. Run `cargo test` and `uxide check` after it: what needs a decision is left to you and the compiler, and the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) says why. Before 1.0 a new minor version (0.x) may change the API.
+
+## Space on the disk
+
+Rust keeps what it has compiled, for every platform, processor and variant, and deletes nothing by itself. With large libraries that is many gigabytes after some days. `uxide doctor` says how much it is, and `run`, `test` and `build` warn when less than 10 GB are free.
+
+```bash
+uxide clean
+```
+
+deletes release builds, the generated projects and what `--hot` has compiled. The next `uxide run` is still quick. `uxide clean --all` deletes the rest too, and the next build starts from nothing. Neither deletes the names and lines of your releases in `target/uxide/…/symbols`, without which a [crash report](../guide/after-release.md#crash-reports) cannot be read. `cargo clean` does. Since the next version.
+
+## Size and speed of a build
+
+Uxide has its own defaults for apps on phones, because those of Cargo are for programs on a computer. Since the next version.
+
+| | In `run` and `test` | In `build` |
+|---|---|---|
+| Your code | not optimized, so that a change is there quickly | `opt-level = "s"`, `lto = "fat"`, `codegen-units = 1` |
+| Dependencies | `opt-level = "s"`, `codegen-units = 1`, no debug information | the same |
+| Names of functions | left out of the app; it stays in `target` | left out of the app, and kept for crash reports |
+
+Whatever your `Cargo.toml` says under `[profile.dev]`, `[profile.dev.package."*"]` or `[profile.release]` wins. For the fastest code instead of the smallest, for example:
+
+```toml
+[profile.release]
+opt-level = 3
+```
+
+A panic still names its file and line. To step through your code with all variables, set `debug = "full"` under `[profile.dev]` and start the app from `uxide open ios`.
 
 ## Files it writes
 

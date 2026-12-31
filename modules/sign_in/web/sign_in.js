@@ -7,7 +7,9 @@
   const state = new URLSearchParams(location.search).get("state");
   let isPopup = false;
   try {
-    isPopup = state !== null && state === localStorage.getItem(KEY);
+    const wanted = localStorage.getItem(KEY);
+    // An address of somebody else has no state of ours. Then the window is known by its name.
+    isPopup = wanted === "" ? window.name === KEY : state !== null && state === wanted;
   } catch {
     // No storage, so no popup of ours either.
   }
@@ -23,22 +25,23 @@
   const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 
   uxide.modules.UxideSignIn = {
-    open({ url }) {
+    open({ url, plain }) {
       // At once, since a browser opens a window only during a click.
-      const popup = open("", "_blank", "popup,width=480,height=720");
+      const popup = open("", KEY, "popup,width=480,height=720");
       if (!popup) throw new Error("The browser did not open the window for signing in: call `sign_in` when something is tapped");
-      return this.follow(url, popup);
+      return this.follow(url, popup, plain);
     },
 
-    async follow(url, popup) {
-      if (!crypto.subtle) {
+    async follow(url, popup, plain) {
+      if (!plain && !crypto.subtle) {
         popup.close();
         throw new Error("Signing in needs a page with https");
       }
       const [state, verifier] = [random(), random()];
-      const challenge = encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+      const proof = async () => encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+      const challenge = plain ? "" : await proof();
       const redirect = new URL(".", document.baseURI).href;
-      localStorage.setItem(KEY, state);
+      localStorage.setItem(KEY, plain ? "" : state);
       const wanted = { redirect_uri: redirect, state, code_challenge: challenge, code_challenge_method: "S256" };
       const answers = channel();
       return new Promise((done) => {
@@ -58,7 +61,7 @@
           localStorage.removeItem(KEY);
           end(null);
         }, 500);
-        popup.location.href = `${url}&${new URLSearchParams(wanted)}`;
+        popup.location.href = plain ? url : `${url}&${new URLSearchParams(wanted)}`;
       });
     },
   };

@@ -7,7 +7,7 @@
 //! updates exactly the views that show it. Nothing is re-rendered or diffed.
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::marker::PhantomData;
@@ -321,7 +321,7 @@ pub mod hot {
     pub fn begin() {
         // Cached query answers are values of the app's types: see there.
         crate::query::forget_for_new_code();
-        crate::tasks::forget_for_new_code();
+        crate::tasks::forget_all();
         let kept = written(|type_name| !survives_reload(type_name));
         RUNTIME.with_borrow_mut(|runtime| {
             runtime.kept = Some(kept);
@@ -610,13 +610,45 @@ fn run_effect(id: u64) {
     // An effect that changes a signal it reads is already running; skip the
     // nested run instead of recursing forever.
     let Ok(mut run) = run.try_borrow_mut() else {
+        if FROM_OUTSIDE.get() {
+            MISSED.with_borrow_mut(|missed| missed.push(id));
+        }
         return;
     };
     let (outer, element) =
         RUNTIME.with_borrow_mut(|runtime| (runtime.observer.replace(id), runtime.elements.get(&id).copied()));
     let _inside = inspect::inside(element);
-    run();
+    loop {
+        // What it does now is its own again, wherever it was started from.
+        let from_outside = FROM_OUTSIDE.replace(false);
+        run();
+        FROM_OUTSIDE.set(from_outside);
+        let has_missed = MISSED.with_borrow_mut(|missed| {
+            let before = missed.len();
+            missed.retain(|effect| *effect != id);
+            missed.len() < before
+        });
+        if !has_missed {
+            break;
+        }
+    }
     RUNTIME.with_borrow_mut(|runtime| runtime.observer = outer);
+}
+
+thread_local! {
+    static FROM_OUTSIDE: Cell<bool> = const { Cell::new(false) };
+    /// Effects that were running when a change from outside came for them.
+    static MISSED: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// For a change that the system makes in the middle of an update, such as a table that gives a row
+/// another item while the row is changing. An effect that is running then runs once more. For a
+/// change of its own it does not: that would never end.
+#[cfg_attr(not(any(test, target_os = "ios")), allow(dead_code))]
+pub(crate) fn from_outside(change: impl FnOnce()) {
+    let before = FROM_OUTSIDE.replace(true);
+    change();
+    FROM_OUTSIDE.set(before);
 }
 
 /// A value computed from other signals. It is recomputed when they change,
@@ -663,6 +695,8 @@ pub(crate) fn reset_observer() {
             runtime.waiting.clear();
         }
     });
+    let _ = FROM_OUTSIDE.try_with(|from_outside| from_outside.set(false));
+    let _ = MISSED.try_with(|missed| missed.take());
 }
 
 /// Runs `read` without subscribing the running effect to the signals it reads.
@@ -693,16 +727,14 @@ impl Scope {
 impl Drop for Scope {
     fn drop(&mut self) {
         // Effects can hold native views; drop them after releasing the runtime.
-        let mut dropped = Vec::new();
+        let (mut values, mut dropped) = (Vec::new(), Vec::new());
         let mut cleanups = Vec::new();
         let owned = std::mem::take(&mut self.owned);
         let _ = RUNTIME.try_with(|runtime| {
             let mut runtime = runtime.borrow_mut();
             for owned in owned {
                 match owned {
-                    Owned::Signal(id) => {
-                        runtime.signals.remove(&id);
-                    }
+                    Owned::Signal(id) => values.extend(runtime.signals.remove(&id)),
                     Owned::Effect(id) => {
                         runtime.elements.remove(&id);
                         dropped.extend(runtime.effects.remove(&id));
@@ -711,10 +743,14 @@ impl Drop for Scope {
                 }
             }
         });
-        drop(dropped);
-        for cleanup in cleanups {
-            cleanup();
-        }
+        // Values too: one can be a library's own, whose `Drop` needs its runtime or reads a signal.
+        crate::tasks::inside(|| {
+            drop(dropped);
+            for cleanup in cleanups {
+                cleanup();
+            }
+            drop(values);
+        });
     }
 }
 

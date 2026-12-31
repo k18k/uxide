@@ -34,17 +34,19 @@ if [ "{{has_packages}}" = YES ] && [ "${UXIDE_ADDS_PACKAGES:-}" != YES ]; then
 fi
 cd "{{project_dir}}"
 if [ "$RUST_PROFILE" = release ]; then
-{{release_settings}}  # The dynamic library is only for looking into it: in the static one the
+  # The dynamic library is only for looking into it: in the static one the
   # linker has not yet dropped what the app never calls. The app must not be
   # linked to it, so the Xcode project names the static one by its full path.
   for triple in $triples; do
-    cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release -- \
+    cargo rustc -p "{{package}}" --lib --crate-type staticlib,cdylib --target "$triple" --release \
+      --config "{{release_settings}}" -- \
       -C link-arg=-Wl,-undefined,dynamic_lookup
   done
   linked="{{target_dir}}/$triple/release/lib{{lib}}.dylib"
 else
   for triple in $triples; do
-    cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple"
+    cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple" \
+      --config "{{debug_settings}}"
   done
   linked=
   static="{{target_dir}}/$triple/debug/lib{{lib}}.a"

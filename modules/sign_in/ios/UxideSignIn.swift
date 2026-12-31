@@ -17,7 +17,7 @@ final class UxideSignIn: NSObject, ASWebAuthenticationPresentationContextProvidi
         }
         let (state, verifier) = (random(), random())
         let challenge = encode(Data(SHA256.hash(data: Data(verifier.utf8))))
-        let more = "&redirect_uri=\(escape(redirect))&state=\(state)&code_challenge=\(challenge)&code_challenge_method=S256"
+        let more = call.bool("plain") ? "" : "&redirect_uri=\(escape(redirect))&state=\(state)&code_challenge=\(challenge)&code_challenge_method=S256"
         guard let url = URL(string: call.string("url") + more) else { return call.fail("not an address: \(call.string("url"))") }
         // A domain of the app, or a scheme, which needs no entry anywhere.
         let callback: ASWebAuthenticationSession.Callback = scheme == "https"

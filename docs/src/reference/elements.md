@@ -95,7 +95,8 @@ Since 0.1.2: `max_scale`, `selectable`. Since 0.5: `spans`.
 | `secure` | Hides what is typed |
 | `keyboard` | `Keyboard::Text`, `Number`, `Decimal`, `Email`, `Phone`, `Url`. With `Decimal` the user may type a dot or a comma, so accept both: `text.replace(',', ".")`. |
 | `content` | `ContentType::Name`, `Email`, `Password`, `NewPassword`, `OneTimeCode`; for autofill |
-| `multiline` | Several lines that grow with the text |
+| `multiline` | Several lines that grow with the text: at least three, and with `bare` at least one |
+| `max_lines` | With `multiline`: how many lines are shown before the text scrolls, as in a chat. Not on Linux and Windows. Since the next version |
 | `autofocus` | Takes the keyboard when it appears |
 | `focus`, `on_focus`, `on_blur` | [Moving the focus](../guide/scrolling.md#focus) |
 | `return_key` | `ReturnKey::Done`, `Go`, `Next`, `Search`, `Send` |

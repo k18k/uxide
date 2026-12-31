@@ -228,7 +228,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = {{build}};
-				ENABLE_PREVIEWS = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				LD_EXPORT_SYMBOLS = NO;
+				ENABLE_PREVIEWS = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -239,7 +241,7 @@
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				"RUST_TARGET[sdk=macosx*][arch=arm64]" = "aarch64-apple-ios-macabi";
 				"RUST_TARGET[sdk=macosx*][arch=x86_64]" = "x86_64-apple-ios-macabi";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}} $(UXIDE_NAMES)";
 				RUST_PROFILE = debug;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = {{scenes_generated}};
@@ -269,7 +271,9 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = {{build}};
-				ENABLE_PREVIEWS = YES;
+				ENABLE_DEBUG_DYLIB = NO;
+				LD_EXPORT_SYMBOLS = NO;
+				ENABLE_PREVIEWS = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -280,7 +284,8 @@
 				"RUST_TARGET[sdk=iphonesimulator*]" = "aarch64-apple-ios-sim";
 				"RUST_TARGET[sdk=macosx*][arch=arm64]" = "aarch64-apple-ios-macabi";
 				"RUST_TARGET[sdk=macosx*][arch=x86_64]" = "x86_64-apple-ios-macabi";
-				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}}";
+				OTHER_LDFLAGS = "\"{{target_dir}}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{{lib}}.a\"{{ios_libraries}}{{ios_frameworks}}{{ios_more_flags}} $(UXIDE_NAMES)";
+				DEPLOYMENT_POSTPROCESSING = YES;
 				RUST_PROFILE = release;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/App-Bridging-Header.h";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = {{scenes_generated}};

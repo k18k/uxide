@@ -646,15 +646,19 @@ pub fn open_address(address: &str) -> bool {
 }
 
 /// Opens a link that another app or the system handed over: an address on the
-/// web, or one with the app's own scheme, like `myapp://orders/7`.
+/// web, or one with the app's own scheme, like `myapp://orders/7` or `com.example.app:/orders/7`.
 pub fn open_link(link: &str) -> bool {
     let address = match link.split_once("://") {
         Some(("http" | "https", rest)) => match rest.find(['/', '?']) {
             Some(start) => rest[start..].to_string(),
             None => "/".to_string(),
         },
-        Some((_, rest)) => format!("/{rest}"),
-        None => link.to_string(),
+        Some((_, rest)) => format!("/{}", rest.trim_start_matches('/')),
+        // With one slash, as RFC 8252 has it for signing in.
+        None => match link.split_once(":/") {
+            Some((scheme, rest)) if !scheme.contains(['/', '?', '#']) => format!("/{rest}"),
+            _ => link.to_string(),
+        },
     };
     as_one_move(|| {
         let sheets = ROUTER.with_borrow(|router| router.screens.iter().filter(|open| open.kind == Kind::Sheet).count());

@@ -67,8 +67,25 @@ fn Shop() -> impl IntoView {
             Button { on_click: move || confirm("Delete?", "For ever.", move || sent.set("deleted".into())), "Delete" }
             Button { on_click: || push("Details", Details), "Details" }
             Button { on_click: || sheet(Terms), "Terms" }
+            Button { on_click: || sheet(Way), "Another way" }
             View { height: 2000 }
             Button { on_click: move || sent.set("far away".into()), "Far below" }
+        }
+    }
+}
+
+#[component]
+fn Way() -> impl IntoView {
+    ux! {
+        View {
+            padding: 24,
+            Button {
+                on_click: || {
+                    dismiss();
+                    push("Details", Details);
+                },
+                "To the details"
+            }
         }
     }
 }
@@ -218,6 +235,14 @@ mod tests {
         app.see_no("The terms").await;
         app.tap("Count").await;
         app.see("Counted 1").await;
+    }
+
+    async fn a_screen_opens_from_a_sheet_that_closes(app: Driver) {
+        app.tap("Another way").await;
+        app.tap("To the details").await;
+        app.see("All about it").await;
+        app.back().await;
+        app.see("Counted 0").await;
     }
 
     async fn it_scrolls_to_what_it_taps(app: Driver) {

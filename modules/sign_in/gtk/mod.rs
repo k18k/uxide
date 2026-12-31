@@ -89,10 +89,10 @@ fn listen(redirect: &str, came: impl Fn(String) + 'static) -> Result<(soup::Serv
     Ok((server, own))
 }
 
-pub(super) fn open(url: String, redirect: String, _fresh: bool, reply: Answer) {
+pub(super) fn open(url: String, redirect: String, _fresh: bool, plain: bool, reply: Answer) {
     // The one before is given up.
     end(Ok(Value::Null));
-    match begin(&url, redirect) {
+    match begin(&url, redirect, plain) {
         Ok((address, waiting)) => {
             waiting.window.present();
             WAITING.set(Some((waiting, reply)));
@@ -102,7 +102,7 @@ pub(super) fn open(url: String, redirect: String, _fresh: bool, reply: Answer) {
     }
 }
 
-fn begin(url: &str, mut redirect: String) -> Result<(String, Waiting), String> {
+fn begin(url: &str, mut redirect: String, plain: bool) -> Result<(String, Waiting), String> {
     if redirect.is_empty() {
         return Err("say where the provider sends the user back to, such as `.redirect(\"notes://signed-in\")`".into());
     }
@@ -128,10 +128,11 @@ fn begin(url: &str, mut redirect: String) -> Result<(String, Waiting), String> {
     let mut hash = glib::Checksum::new(glib::ChecksumType::Sha256).ok_or("no SHA-256 here")?;
     hash.update(verifier.as_bytes());
     let challenge = text(&hash.digest());
-    let address = format!(
-        "{url}&redirect_uri={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
+    let more = format!(
+        "&redirect_uri={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
         encode(&redirect)
     );
+    let address = if plain { url.to_string() } else { format!("{url}{more}") };
 
     // Nobody can see that the user has closed the page, so they say it here.
     let cancel = gtk4::Button::with_label(&crate::reactive::untrack(crate::language::words).cancel);
