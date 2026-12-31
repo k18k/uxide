@@ -2,6 +2,33 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## 0.10.0 (2026-12-31)
+
+To change in your app:
+
+- An `async` handler of `on_click`, `on_long_press` or `on_submit` does not start again while it still waits, so two quick taps do not create something twice. A signal that you have kept for that can go. Where every tap counts, write `on_click: move || spawn(…)`. (#205)
+- `uxide build ios` and `uxide build android` optimize for a small size, as `build web` does. `[profile.release]` in your `Cargo.toml` wins: `opt-level = 3` brings back the old way. (#206)
+
+New:
+
+- **Much smaller builds**, without a setting. An app with a large library (matrix-sdk): the app for iOS 30 MB instead of 103, the APK 34 MB for one processor instead of 187 for three, the debug APK 62 MB instead of 833, and the app in the simulator 58 MB instead of 267. The names of functions stay out of the app and are kept beside it. (#206, #207)
+- `--hot` on iOS, Android and the Mac takes less than half the time in an app with a large library: 1.5 s instead of 3.9 on iOS. (#209)
+- `uxide clean` deletes old builds and leaves what crash reports need. `uxide doctor` says how much the builds take, and the other commands warn when the disk is nearly full. (#207)
+- `uxide build android --arch arm64-v8a` makes an APK for one processor, and every build says how large the app is. (#206)
+- `sign_in_at(address, redirect)` opens an address that a library has made in the window of the system for signing in. (#202)
+- `max_lines` on a `TextInput` with `multiline`: it grows so far and then scrolls. (#199)
+
+Fixed:
+
+- Android: crates with C code, such as SQLite, build without `CC_…` and `AR_…` in the environment. (#196)
+- iOS: a large `corner_radius` makes a pill, as elsewhere. (#197)
+- iOS: a `multiline` field with `bare` begins with one line. (#199)
+- iOS: a row of a `List` that gets another item in the middle of its own update no longer keeps the old content. (#198)
+- Android: `dismiss(); push(…)` shows the new screen. (#200)
+- Links with one slash, like `com.example.app:/signed-in`, open their screen. (#201)
+- What a screen or a task held is dropped inside of your `Runtime`. (#203)
+- A task that is still there at the end of a test no longer ends all tests. (#204)
+
 ## 0.9.0 (2026-12-30)
 
 To change in your app:

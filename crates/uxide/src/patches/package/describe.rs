@@ -127,7 +127,7 @@ fn every_property(
         selectable: _,
         // Not sent: only windows show these looks, patches are for phones, and `content` has the
         // text. The day a phone shows them they need a place in the protocol. The same holds for
-        // the `font` of a field.
+        // the `font` of a field, and its `max_lines`: a field without grows with its text.
         spans: _,
         frame: _,
     }: view::Text,
@@ -139,6 +139,7 @@ fn every_property(
         keyboard: _,
         content: _,
         multiline: _,
+        max_lines: _,
         autofocus: _,
         plain: _,
         bare: _,

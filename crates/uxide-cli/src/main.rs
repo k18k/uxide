@@ -3,6 +3,7 @@
 
 mod android;
 mod ci;
+mod clean;
 mod doctor;
 mod elf;
 mod firebase;
@@ -20,6 +21,7 @@ mod program;
 mod project;
 mod qr;
 mod server;
+mod settings;
 mod sha256;
 mod splash;
 mod submit;
@@ -133,8 +135,9 @@ Usage: uxide <command>
         --test-key  Android: signed with the debug key of this computer, to try
                     it on a phone
         --msi       Windows: an installer too
-        --arch <names>  gtk: x86_64, aarch64, armv7 or all, with commas between
-                        them; this computer's without it
+        --arch <names>  with commas between them. gtk: x86_64, aarch64, armv7 or
+                        all; this computer's without it. Android: arm64-v8a,
+                        armeabi-v7a, x86_64 or all; all without it
 
   submit ios | mac | android
         Upload that build: to TestFlight, or to a track of Google Play.
@@ -157,6 +160,12 @@ Usage: uxide <command>
   doctor
         Check that everything the app's platforms need is installed, and say
         how to get what is missing.
+
+  clean [--all]
+        Delete old builds of the app to make space on the disk: release builds,
+        the generated projects and those of --hot. The names for crash reports
+        stay.
+        --all    everything that can be built again; the next build takes long
 
   upgrade [<version>]
         Take the newest version of Uxide, or this one: installs this command in
@@ -242,7 +251,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let mut with_server = true;
     let mut as_preview = false;
     let mut port = None;
-    let (mut architectures, mut test_key, mut msi) = (None, false, false);
+    let (mut architectures, mut test_key, mut msi, mut all) = (None, false, false, false);
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
         match argument.as_str() {
@@ -256,9 +265,11 @@ fn run(arguments: &[String]) -> Result<(), String> {
             "--archive" | "--bundle" => for_store = Some(argument.as_str()),
             "--test-key" => test_key = true,
             "--msi" => msi = true,
+            "--all" => all = true,
             "--arch" => {
-                let names = rest.next().ok_or("`--arch` needs architectures: x86_64, aarch64, armv7 or all")?;
-                architectures = Some(gtk::Processor::read(names)?);
+                let names =
+                    rest.next().ok_or("`--arch` needs architectures, such as `aarch64`, with commas between them")?;
+                architectures = Some(names.as_str());
             }
             "--module" => as_module = true,
             "--template" => {
@@ -316,6 +327,9 @@ fn run(arguments: &[String]) -> Result<(), String> {
 
     let options = Together { watch, hot, open, phone, inspect, port, device: device.as_deref(), env: env.clone() };
 
+    if matches!(words.first(), Some(&("run" | "test" | "build"))) && std::env::var_os(FOLLOW).is_none() {
+        clean::warn();
+    }
     if let [command @ ("run" | "test"), platforms @ ..] = words.as_slice()
         && (platforms.len() > 1 || platforms == ["all"] || (*command == "test" && !platforms.is_empty()))
     {
@@ -377,7 +391,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         }
         ["run", "gtk"] if hot => gtk::run_hot(),
         ["run", "gtk"] => gtk::run(watch),
-        ["build", "gtk"] => gtk::build(architectures),
+        ["build", "gtk"] => gtk::build(architectures.map(gtk::Processor::read).transpose()?),
         ["run", "windows"] => windows::run(match (hot, watch) {
             (true, _) => program::Way::Hot,
             (_, true) => program::Way::Watch,
@@ -389,7 +403,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["build", "mac"] => mac::ship(for_store == Some("--archive")),
         ["open", "mac"] => mac::open(),
         ["build", "ios"] => ios::build(for_store == Some("--archive")),
-        ["build", "android"] => android::build(for_store == Some("--bundle"), test_key),
+        ["build", "android"] => android::build(for_store == Some("--bundle"), test_key, architectures),
         ["submit", platform] => submit::run(platform, track),
         ["patch", "keys"] => patch::make_keys(),
         ["patch", platforms @ ..] if !platforms.is_empty() => patch::run(platforms, back),
@@ -404,6 +418,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         ["fmt"] if from_stdin => fmt::stdin(),
         ["fmt", paths @ ..] => fmt::run(paths, only_check),
         ["doctor"] => doctor::run(),
+        ["clean"] => clean::run(all),
         ["upgrade"] => upgrade::run(None),
         ["upgrade", version] => upgrade::run(Some(version)),
         ["open", "ios"] => ios::open(),
@@ -463,6 +478,9 @@ fn check() -> Result<(), String> {
         } else {
             util::ensure_target(target)?;
             check.args(["--target", target]);
+            if *platform == project::Platform::Android {
+                android::aim_check(&mut check, &project);
+            }
         }
         check.envs(project.build_env());
         if is_program {

@@ -153,10 +153,10 @@ fn answer(mut browser: TcpStream, path: &str) -> Option<String> {
     is_it.then(|| query.to_string())
 }
 
-pub(super) fn open(url: String, redirect: String, _fresh: bool, reply: Answer) {
+pub(super) fn open(url: String, redirect: String, _fresh: bool, plain: bool, reply: Answer) {
     // The one before is given up.
     end(Ok(Value::Null));
-    match begin(&url, redirect) {
+    match begin(&url, redirect, plain) {
         Ok((address, waiting)) => {
             WAITING.set(Some((waiting, reply)));
             platform().open_url(&address);
@@ -165,7 +165,7 @@ pub(super) fn open(url: String, redirect: String, _fresh: bool, reply: Answer) {
     }
 }
 
-fn begin(url: &str, mut redirect: String) -> Result<(String, Waiting), String> {
+fn begin(url: &str, mut redirect: String, plain: bool) -> Result<(String, Waiting), String> {
     if redirect.is_empty() {
         return Err("say where the provider sends the user back to, such as `.redirect(\"notes://signed-in\")`".into());
     }
@@ -188,10 +188,11 @@ fn begin(url: &str, mut redirect: String) -> Result<(String, Waiting), String> {
         links::wait_for(Some((redirect.clone(), Rc::new(move |url| came(url, &own)))));
     }
     let challenge = text(&sha256(verifier.as_bytes())?);
-    let address = format!(
-        "{url}&redirect_uri={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
+    let more = format!(
+        "&redirect_uri={}&state={state}&code_challenge={challenge}&code_challenge_method=S256",
         encode(&redirect)
     );
+    let address = if plain { url.to_string() } else { format!("{url}{more}") };
     // Nobody can see that the user has closed the page, so they say it here.
     let dialog = dialogs::wait(None, || end(Ok(Value::Null)));
     Ok((address, Waiting { dialog, _server: server }))

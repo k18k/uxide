@@ -5,7 +5,7 @@ use std::process::Command;
 
 use crate::project::{Platform, Project};
 use crate::util::output;
-use crate::{android, elf, gtk, icons, ios, web, windows};
+use crate::{android, clean, elf, gtk, icons, ios, web, windows};
 
 /// The version of Rust that Uxide needs, as in its Cargo.toml.
 const RUST: &str = env!("CARGO_PKG_RUST_VERSION");
@@ -223,6 +223,15 @@ pub fn run() -> Result<(), String> {
         if cfg!(windows) {
             report.check(windows::runtime());
         }
+    }
+
+    if let Ok(project) = &project {
+        let size = clean::readable(clean::size(&project.target_dir));
+        let free = clean::free(&project.workspace_root).map(|free| format!(", and {} are free", clean::readable(free)));
+        report.note(&format!(
+            "The builds take {size} on the disk{}. `uxide clean` deletes old ones",
+            free.unwrap_or_default()
+        ));
     }
 
     match report.missing {

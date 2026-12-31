@@ -64,6 +64,20 @@ Another app can claim the same scheme. The proof makes a stolen code useless, bu
 
 In a browser the page is a popup, which opens only when `sign_in` is called from a tap. A provider answers a page of yours only if it allows it (CORS); if not, let your server do the exchange.
 
+## An address that somebody else has made
+
+Some libraries speak OAuth themselves, and some ways to sign in are not OAuth at all. `sign_in_at` opens any address in the same window and gives back the one that the page went to in the end. It adds and checks nothing: that is up to the library. Since 0.10.
+
+```rust
+use uxide::prelude::*;
+
+async fn enter(address: String) -> Result<String, String> {
+    Ok(sign_in_at(address, "notes://signed-in").await?)
+}
+```
+
+The address has to name the same `redirect`. In a browser that is the address of the app itself, and on a computer one with a fixed port. In a test `app.sign_in("notes://signed-in?token=abc")` ends it.
+
 ## With a server of your own
 
 If you have one, do not call `exchange`. Send `code.code`, `code.verifier` and `code.redirect` to it. The server exchanges them, with the secret that the provider gave you, and answers with a session of its own.

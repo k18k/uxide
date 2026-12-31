@@ -17,7 +17,7 @@ import common
 # In bytes, compressed, for one phone. Raise it with a reason: users download it.
 # On 27 December 2026 the app had 2,283,043 and 1,539,036. The rest is room for
 # other versions of Rust, Xcode and the NDK on the computer that builds it.
-LIMITS = {"android": 2_400_000, "ios": 1_620_000}
+LIMITS = {"android": 2_400_000, "ios": 1_520_000}
 
 name = sys.argv[1] if len(sys.argv) == 2 else ""
 if name not in LIMITS:

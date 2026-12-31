@@ -33,3 +33,10 @@ Windows lets nobody change a program while it runs. So the new version starts in
 - Signals are matched by source file and creation order. Adding a signal above others in the same file can hand those below the wrong value when the types are equal.
 - Screens without an address, those opened with `push` instead of `go`, close, and so do sheets. A focused text field loses focus.
 - The app contains all of Uxide's native modules, with their permissions, while you use it.
+
+## In a large app
+
+A change is there in 0.3 seconds in a small app. In one with a large library, such as the SDK of a messenger, it was 1.5 seconds on an iOS simulator and 2 on an Android emulator. Nearly all of that is the compiler, and it depends on the size of the app's own crate and not on that of its libraries.
+
+- Leave your own code unoptimized while you develop. With `opt-level = 1` under `[profile.dev]` the same change took ten seconds. The libraries [are optimized](../reference/commands.md#size-and-speed-of-a-build) all the same.
+- Move what talks to a large library into a crate of its own in the workspace, and let the crate with the screens call it. Every generic function that a crate uses is compiled in that crate, also those of others. A change in the other crate restarts the app.

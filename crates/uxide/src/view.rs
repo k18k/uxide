@@ -1696,6 +1696,8 @@ pub struct TextInput {
     pub content: Option<ContentType>,
     /// Several lines that grow with the text, instead of one.
     pub multiline: bool,
+    /// With `multiline`: how many lines are shown before the text scrolls. 0 is all of them.
+    pub max_lines: u32,
     /// Takes the keyboard as soon as it appears.
     pub autofocus: bool,
     /// Turns off automatic capital letters and corrections, for codes and names.
@@ -1794,6 +1796,12 @@ impl TextInput {
     /// Lets the text have several lines. The field grows with them.
     pub fn multiline(mut self, multiline: bool) -> Self {
         self.multiline = multiline;
+        self
+    }
+
+    /// How far a `multiline` field grows before the text scrolls in it, as in a chat.
+    pub fn max_lines(mut self, lines: u32) -> Self {
+        self.max_lines = lines;
         self
     }
 

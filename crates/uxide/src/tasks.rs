@@ -355,6 +355,21 @@ pub fn run_ready() {
     }
 }
 
+/// Runs something where the futures of the app's runtime work. What is dropped belongs in here too: the
+/// `Drop` of a type may start a task of that runtime.
+pub(crate) fn inside<R>(run: impl FnOnce() -> R) -> R {
+    // At the end of a thread it may be gone already.
+    let Ok(runtime) = RUNTIME.try_with(|runtime| runtime.borrow().clone()) else { return run() };
+    let (mut run, mut result) = (Some(run), None);
+    runtime.enter(&mut || {
+        if let Some(run) = run.take() {
+            result = Some(run());
+        }
+    });
+    // A runtime that has not called it: better outside of it than not at all.
+    result.unwrap_or_else(|| run.take().expect("it has run or it is still there")())
+}
+
 fn go_on(id: u64) {
     let work = TASKS.with_borrow_mut(|tasks| {
         let task = tasks.get_mut(&id)?;
@@ -377,22 +392,33 @@ fn go_on(id: u64) {
     });
     let goes_on = waits && !ENDED.take();
     // Dropped after the borrow: what a task holds may stop other tasks.
-    let _ended = TASKS.with_borrow_mut(|tasks| {
+    let ended = TASKS.with_borrow_mut(|tasks| {
         if goes_on && let Some(task) = tasks.get_mut(&id) {
             task.work = Some(work);
             return None;
         }
         Some((tasks.remove(&id), work))
     });
+    if ended.is_some() {
+        inside(|| drop(ended));
+    }
 }
 
 pub(crate) fn stop(id: u64) {
-    let _stopped = TASKS.try_with(|tasks| tasks.borrow_mut().remove(&id));
+    if let Ok(Some(stopped)) = TASKS.try_with(|tasks| tasks.borrow_mut().remove(&id)) {
+        inside(|| drop(stopped));
+    }
 }
 
-/// Stops everything before new code is loaded: the tasks are old code.
-pub(crate) fn forget_for_new_code() {
-    let _stopped = TASKS.with_borrow_mut(std::mem::take);
+/// Stops everything before new code is loaded: the tasks are old code. Also at the end of a test.
+pub(crate) fn forget_all() {
+    let stopped = TASKS.with_borrow_mut(std::mem::take);
+    inside(|| drop(stopped));
+}
+
+/// Leaves the tasks where they are for ever. After a test has failed nobody knows what they need.
+pub(crate) fn abandon() {
+    std::mem::forget(TASKS.with_borrow_mut(std::mem::take));
 }
 
 /// Starts a task that no screen owns, and returns its number.
@@ -450,6 +476,30 @@ pub fn handler(run: impl AsyncFn() + 'static) -> impl Fn() + 'static {
     move || {
         let run = run.clone();
         spawn(async move { run().await });
+    }
+}
+
+/// What `ux!` makes of `on_click: async move || { … }`: while the code waits, another tap does
+/// nothing. So two quick taps do not create something twice.
+#[doc(hidden)]
+pub fn handler_once(run: impl AsyncFn() + 'static) -> impl Fn() + 'static {
+    /// Free again however the task ends: also with a panic, or when its screen goes away.
+    struct Busy(Rc<Cell<bool>>);
+    impl Drop for Busy {
+        fn drop(&mut self) {
+            self.0.set(false);
+        }
+    }
+    let (run, busy) = (Rc::new(run), Rc::new(Cell::new(false)));
+    move || {
+        if busy.replace(true) {
+            return;
+        }
+        let (run, busy) = (run.clone(), Busy(busy.clone()));
+        spawn(async move {
+            run().await;
+            drop(busy);
+        });
     }
 }
 

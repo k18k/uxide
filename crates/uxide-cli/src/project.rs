@@ -736,20 +736,6 @@ impl Project {
         self.generated("symbols").join(format!("{version}-{build}"))
     }
 
-    /// The settings of a release build that make crash reports readable, unless
-    /// the app has its own.
-    pub fn release_settings(&self) -> Vec<(&'static str, &'static str)> {
-        let manifest = std::fs::read_to_string(self.workspace_root.join("Cargo.toml")).unwrap_or_default();
-        let manifest: toml::Table = manifest.parse().unwrap_or_default();
-        let own = manifest.get("profile").and_then(|profile| profile.get("release"));
-        let settings = [
-            ("debug", "CARGO_PROFILE_RELEASE_DEBUG", "line-tables-only"),
-            ("strip", "CARGO_PROFILE_RELEASE_STRIP", "none"),
-        ];
-        let is_free = |name: &str| own.and_then(|own| own.get(name)).is_none();
-        settings.into_iter().filter(|(name, ..)| is_free(name)).map(|(_, variable, value)| (variable, value)).collect()
-    }
-
     /// Stops a command for a platform the app is not for.
     pub fn require(&self, platform: Platform) -> Result<(), String> {
         if self.config.app.platforms.contains(&platform) {

@@ -1641,6 +1641,15 @@ pub(crate) fn build_text_input(input: &crate::TextInput) -> HtmlElement {
 
 fn text_area(input: &crate::TextInput) -> HtmlElement {
     let native: HtmlTextAreaElement = element("textarea", "uxide-input").unchecked_into();
+    if input.max_lines > 0 {
+        let space = if input.bare { "0px" } else { "22px" };
+        style(&native, "max-height", &format!("calc({}lh + {space})", input.max_lines));
+        style(
+            &native,
+            "min-height",
+            &format!("calc({}lh + {space})", if input.bare { 1 } else { input.max_lines.min(3) }),
+        );
+    }
     native.set_placeholder(&input.placeholder);
     input_hints(&native, input);
     if let Some(value) = input.value {

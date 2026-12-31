@@ -96,6 +96,7 @@ Only for `ScrollView`:
 | `value` | `Signal<String>`, both ways | |
 | `placeholder` | text | |
 | `secure`, `multiline`, `autofocus`, `plain`, `bare` | `bool` | |
+| `max_lines` | `u32` | |
 | `keyboard` | `Keyboard` | |
 | `content` | `ContentType` | |
 | `return_key` | `ReturnKey` | |
@@ -467,6 +468,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `play_sound(source)` | | A short sound |
 | `record_audio().await` | `Result<Recording, String>` | Records from the microphone |
 | `sign_in(OAuth::new(url, id)…).await` | `Result<Code, SignInError>` | [Signs in](../guide/sign-in.md) in the browser |
+| `sign_in_at(address, redirect).await` | `Result<String, SignInError>` | The same with an address that somebody else has made |
 | `web_page()` | `WebPage` | For a `WebView`: `run(script)`, `post(text)`, `back()`, `reload()` |
 | `element_ref()` | `ElementRef` | A name of an element, for native code |
 
@@ -541,7 +543,7 @@ Write `uxide::` before these:
 | `uxide preview install ios`, `uxide preview install android` | `--device <name or serial>` |
 | `uxide test <platform>…` | `--only <text>`, `--device <name or serial>` |
 | `uxide build ios` | `--archive` for the App Store |
-| `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone |
+| `uxide build android` | `--bundle` for Google Play, `--test-key` to try it on a phone; `--arch arm64-v8a`, `armeabi-v7a`, `x86_64` or `all`, with commas between them |
 | `uxide build web` | |
 | `uxide build gtk` | `--arch x86_64`, `aarch64`, `armv7` or `all`, with commas between them |
 | `uxide build windows` | `--msi` for an installer too |
@@ -553,6 +555,7 @@ Write `uxide::` before these:
 | `uxide check` | |
 | `uxide fmt [<file>…]` | `--check`, `--stdin` |
 | `uxide doctor` | |
+| `uxide clean` | `--all` for everything that can be built again |
 | `uxide open ios`, `uxide open android`, `uxide open mac` | |
 | `uxide symbolicate <file>` | |
 | `uxide upgrade [<version>]` | |

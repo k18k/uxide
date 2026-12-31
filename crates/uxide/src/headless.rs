@@ -524,10 +524,20 @@ impl Screen {
     }
 }
 
+thread_local! {
+    /// How many apps a test has open.
+    static LIVE: Cell<usize> = const { Cell::new(0) };
+}
+
 impl Drop for Headless {
     /// Closes the app's screens while it is still the one their cleanup talks to.
     fn drop(&mut self) {
+        let is_last = LIVE.replace(LIVE.get() - 1) == 1;
         if std::thread::panicking() {
+            // At the end of the thread they would panic once more, which ends all other tests too.
+            if is_last {
+                crate::tasks::abandon();
+            }
             return;
         }
         let current = swap_platform(Some(self.state.clone()));
@@ -536,6 +546,10 @@ impl Drop for Headless {
         let loose = self.state.loose.screens.take();
         let root = self.state.root.take();
         drop((covers, sheets, loose, root));
+        // While everything is there that they use. Tasks do not know their app, so with the last one.
+        if is_last {
+            crate::tasks::forget_all();
+        }
         drop(swap_platform(current));
         if let Some(folder) = self.state.folder.take() {
             let _ = std::fs::remove_dir_all(folder);
@@ -585,6 +599,7 @@ impl Headless {
         let root = Screen::new(Box::new(move || component().into_view()));
         *state.root.borrow_mut() = Some(root);
         crate::visits::settle();
+        LIVE.set(LIVE.get() + 1);
         Headless { state }
     }
 
@@ -676,13 +691,18 @@ impl Headless {
 
     /// Ends the page that [`sign_in`](crate::sign_in()) opened at this address,
     /// such as `notes://signed-in?code=abc`; the right `state` is added unless it
-    /// has one. An empty address means that the user closed the page.
+    /// has one, but not for [`sign_in_at`](crate::sign_in_at). An empty address means that the user closed the page.
     pub fn sign_in(&self, url: &str) -> bool {
         if url.is_empty() {
             return self.reply_native("SignIn.open", serde_json::Value::Null);
         }
+        let is_plain = {
+            let open = self.state.native.borrow();
+            let asked = open.iter().find(|(_, call)| (call.module, call.function) == ("SignIn", "open"));
+            asked.is_some_and(|(_, call)| argument(call, "plain") == true)
+        };
         let sign = if url.contains('?') { '&' } else { '?' };
-        let url = if url.contains("state=") { url.to_string() } else { format!("{url}{sign}state=test") };
+        let url = if is_plain || url.contains("state=") { url.to_string() } else { format!("{url}{sign}state=test") };
         let redirect = url.split('?').next().unwrap_or_default();
         let answer = serde_json::json!({ "url": url, "redirect": redirect, "state": "test", "verifier": "test" });
         self.reply_native("SignIn.open", answer)

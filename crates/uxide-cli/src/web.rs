@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use crate::icons;
 use crate::project::{Platform, Project};
+use crate::settings::{self, Build};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -276,19 +277,6 @@ pub fn run_cargo(command: &mut Command) -> Result<bool, String> {
     cargo.wait().map(|status| status.success()).map_err(|error| format!("lost track of cargo: {error}"))
 }
 
-/// Settings that make a release build small, as far as the app does not set
-/// them itself in its Cargo.toml.
-fn small(project: &Project) -> Vec<String> {
-    let manifest = std::fs::read_to_string(project.workspace_root.join("Cargo.toml")).unwrap_or_default();
-    let manifest: toml::Table = manifest.parse().unwrap_or_default();
-    let own = manifest.get("profile").and_then(|profile| profile.get("release")).and_then(|release| release.as_table());
-    [("opt-level", "'s'"), ("lto", "true"), ("codegen-units", "1"), ("strip", "true")]
-        .into_iter()
-        .filter(|(name, _)| own.is_none_or(|own| !own.contains_key(*name)))
-        .flat_map(|(name, value)| ["--config".to_string(), format!("profile.release.{name}={value}")])
-        .collect()
-}
-
 /// Runs `wasm-opt`, if it is there, and says how large the code became.
 fn shrink(module: &Path) -> Result<(), String> {
     let size = || std::fs::metadata(module).map_or(0, |file| file.len());
@@ -353,7 +341,7 @@ fn compile(project: &Project, release: bool) -> Result<Option<Vec<u8>>, String> 
         TARGET,
     ]);
     if release {
-        build.arg("--release").args(small(project));
+        build.arg("--release").arg("--config").arg(settings::write(project, Build::Web)?);
     }
     build.envs(project.build_env());
     if !run_cargo(&mut build)? {

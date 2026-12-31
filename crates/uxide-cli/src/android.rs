@@ -7,10 +7,13 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use crate::clean;
+use crate::doctor::version;
 use crate::elf;
 use crate::firebase;
 use crate::icons;
 use crate::project::{INSPECT, Orientation, Platform, Project, Signing, with_dependencies};
+use crate::settings::{self, Build};
 use crate::splash;
 use crate::template::{self, Values, modules};
 use crate::util::{
@@ -32,6 +35,21 @@ pub const CHECK_TARGET: &str = "aarch64-linux-android";
 const ARM64: Abi = Abi { triple: "aarch64-linux-android", name: "arm64-v8a", clang: "aarch64-linux-android" };
 const ARM32: Abi = Abi { triple: "armv7-linux-androideabi", name: "armeabi-v7a", clang: "armv7a-linux-androideabi" };
 const X86_64: Abi = Abi { triple: "x86_64-linux-android", name: "x86_64", clang: "x86_64-linux-android" };
+
+/// The Rust targets of all of them.
+pub const TARGETS: [&str; 3] = [ARM64.triple, ARM32.triple, X86_64.triple];
+
+/// Reads what stands behind `--arch`: Android's names, or those that `build gtk` has.
+fn read_abis(names: &str) -> Result<Vec<Abi>, String> {
+    let read = |name: &str| match name.trim() {
+        "arm64-v8a" | "aarch64" => Ok(vec![ARM64]),
+        "armeabi-v7a" | "armv7" => Ok(vec![ARM32]),
+        "x86_64" => Ok(vec![X86_64]),
+        "all" => Ok(RELEASE_ABIS.to_vec()),
+        other => Err(format!("`{other}` is not an architecture of Android: arm64-v8a, armeabi-v7a, x86_64 or all")),
+    };
+    names.split(',').map(read).collect::<Result<Vec<_>, _>>().map(|all| all.concat())
+}
 
 /// The architecture of emulators on this computer.
 fn local_abi() -> Abi {
@@ -60,7 +78,8 @@ pub fn ndk(sdk: &Path) -> Result<PathBuf, String> {
     };
     let mut versions: Vec<PathBuf> =
         std::fs::read_dir(sdk.join("ndk")).map_err(|_| missing())?.flatten().map(|entry| entry.path()).collect();
-    versions.sort();
+    // As numbers: 100 comes after 27.
+    versions.sort_by_key(|path| version(&path.file_name().unwrap_or_default().to_string_lossy()));
     versions.pop().ok_or_else(missing)
 }
 
@@ -74,6 +93,39 @@ pub fn ndk_tools(sdk: &Path) -> Result<PathBuf, String> {
         "linux-x86_64"
     };
     Ok(ndk(sdk)?.join("toolchains/llvm/prebuilt").join(host).join("bin"))
+}
+
+/// Tells Cargo which linker it takes for this architecture, and the build scripts of crates with C
+/// code which compiler: SQLite, or the encryption of a connection. What the user has set stays.
+fn aim(build: &mut Command, project: &Project, tools: &Path, abi: &Abi) -> Result<(), String> {
+    let min_sdk = project.config.android.min_sdk;
+    let clang = tools.join(format!("{}{min_sdk}-clang", abi.clang));
+    if !clang.is_file() {
+        return Err(format!("the NDK has no compiler for Android {min_sdk} ({})", clang.display()));
+    }
+    let name = abi.triple.replace('-', "_");
+    build.env(format!("CARGO_TARGET_{}_LINKER", name.to_uppercase()), &clang);
+    let compilers = [
+        ("CC", clang),
+        ("CXX", tools.join(format!("{}{min_sdk}-clang++", abi.clang))),
+        ("AR", tools.join("llvm-ar")),
+        ("RANLIB", tools.join("llvm-ranlib")),
+    ];
+    for (tool, path) in compilers {
+        let is_set = |name: String| std::env::var_os(name).is_some();
+        if !is_set(format!("{tool}_{name}")) && !is_set(format!("{tool}_{}", abi.triple)) {
+            build.env(format!("{tool}_{name}"), path);
+        }
+    }
+    Ok(())
+}
+
+/// The same for `uxide check`, which needs a compiler only for crates with C code. So it goes on
+/// without the NDK.
+pub fn aim_check(build: &mut Command, project: &Project) {
+    if let Ok(tools) = sdk().and_then(|sdk| ndk_tools(&sdk)) {
+        let _ = aim(build, project, &tools, &ARM64);
+    }
 }
 
 /// The NDK's tool that finds the line of an address.
@@ -292,22 +344,15 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
     let folder = &project.generated("android");
     for abi in abis {
         ensure_target(abi.triple)?;
-        let linker = tools.join(format!("{}{}-clang", abi.clang, project.config.android.min_sdk));
-        if !linker.is_file() {
-            return Err(format!(
-                "the NDK has no compiler for Android {} ({})",
-                project.config.android.min_sdk,
-                linker.display()
-            ));
-        }
-        let variable = format!("CARGO_TARGET_{}_LINKER", abi.triple.to_uppercase().replace('-', "_"));
         let mut build = Command::new("cargo");
         build
             .current_dir(&project.dir)
             .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", abi.triple])
-            .env(variable, &linker);
+            .arg("--config")
+            .arg(settings::write(project, Build::new(release))?);
+        aim(&mut build, project, tools, abi)?;
         if release {
-            build.arg("--release").envs(project.release_settings());
+            build.arg("--release");
         }
         // Phones with 32 bits have small pages only.
         if abi.name != ARM32.name {
@@ -320,8 +365,13 @@ fn compile(project: &Project, tools: &Path, abis: &[Abi], release: bool) -> Resu
         let profile = if release { "release" } else { "debug" };
         let library = project.target_dir.join(abi.triple).join(profile).join(format!("lib{}.so", project.lib));
         let packed = packed_library(folder, abi);
-        let library = if release { split_symbols(project, tools, abi, &library)? } else { library };
-        pack(&packed, &library, &[])?;
+        if release {
+            keep_symbols(project, abi, &library)?;
+        }
+        // More than half of it are names, which only a debugger reads.
+        let small = library.with_extension("small.so");
+        output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&small).arg(&library))?;
+        pack(&packed, &small, &[])?;
     }
     Ok(true)
 }
@@ -352,12 +402,11 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
     project.require(Platform::Android)?;
     let abi = local_abi();
     ensure_target(abi.triple)?;
-    let linker = tools.join(format!("{}{}-clang", abi.clang, project.config.android.min_sdk));
     let hot = project.target_dir.join("uxide").join("hot-build");
     let mut build = Command::new("cargo");
     build
         .current_dir(&project.dir)
-        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "dylib", "--target", abi.triple])
+        .args(["rustc", "-p", &project.package, "--lib", "--crate-type", "cdylib", "--target", abi.triple])
         // The first time everything is compiled once more, which takes a while.
         .args((!is_first).then_some("--quiet"))
         .env("CARGO_TARGET_DIR", &hot)
@@ -365,17 +414,23 @@ fn compile_hot(project: &Project, tools: &Path, is_first: bool) -> Result<Option
             let flags = elf::LINK_ARGS.iter().map(|flag| format!(" -C link-arg={flag}")).collect::<String>();
             format!("-C prefer-dynamic{flags}")
         })
-        .env(format!("CARGO_TARGET_{}_LINKER", abi.triple.to_uppercase().replace('-', "_")), linker)
+        .arg("--config")
+        .arg(settings::write(project, Build::Debug)?)
         .envs(project.build_env());
+    aim(&mut build, project, tools, &abi)?;
     if !succeeds(&mut build) {
         return Ok(None);
     }
     let built = hot.join(abi.triple).join("debug");
-    let library = built.join(format!("lib{}.so", project.lib));
+    // Without the names of functions it is a small part of the size, and it goes to the device each time.
+    let library = built.join(format!("lib{}.small.so", project.lib));
+    let whole = built.join(format!("lib{}.so", project.lib));
+    output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&library).arg(whole))?;
     let sysroot = output(Command::new("rustc").args(["--print", "sysroot"]))?;
     let standard = Path::new(sysroot.trim()).join("lib/rustlib").join(abi.triple).join("lib");
     let mut needed = Vec::new();
-    let mut waiting = vec![library.clone()];
+    // They are in the app from the first time on, and looking for them takes a while.
+    let mut waiting = if is_first { vec![library.clone()] } else { Vec::new() };
     while let Some(next) = waiting.pop() {
         let names = output(Command::new(tools.join("llvm-readelf")).arg("--needed-libs").arg(&next))?;
         for name in names.lines().map(str::trim).filter(|name| name.ends_with(".so")) {
@@ -408,16 +463,12 @@ fn newest(folder: &Path, name: &str) -> Option<PathBuf> {
     found.into_iter().max_by_key(|path| path.metadata().and_then(|about| about.modified()).ok())
 }
 
-/// Keeps the library with the names and lines of the code, and returns one
-/// without them for the app.
-fn split_symbols(project: &Project, tools: &Path, abi: &Abi, library: &Path) -> Result<PathBuf, String> {
+/// Keeps the library with the names and lines of the code, for crash reports.
+fn keep_symbols(project: &Project, abi: &Abi, library: &Path) -> Result<(), String> {
     let app = &project.config.app;
     let kept = project.symbols(&app.version, app.build.into()).join("android").join(format!("{}.so", abi.name));
     let contents = std::fs::read(library).map_err(|error| format!("could not read {}: {error}", library.display()))?;
-    write_if_changed(&kept, &contents)?;
-    let small = library.with_extension("small.so");
-    output(Command::new(tools.join("llvm-strip")).arg("--strip-all").arg("-o").arg(&small).arg(library))?;
-    Ok(small)
+    write_if_changed(&kept, &contents)
 }
 
 fn gradle(folder: &Path, sdk: &Path, task: &str) -> bool {
@@ -564,11 +615,8 @@ impl Target {
     fn reload(&self, project: &Project, generation: usize) -> Result<bool, String> {
         let Some((library, _)) = compile_hot(project, &self.tools, false)? else { return Ok(false) };
         let id = project.config.android_id();
-        // Without the lines of the code it is a tenth of the size.
-        let small = library.with_extension("small.so");
-        output(Command::new(self.tools.join("llvm-strip")).arg("--strip-debug").arg("-o").arg(&small).arg(&library))?;
         let on_the_way = format!("/data/local/tmp/uxide-{id}.so");
-        output(self.adb().args(["push"]).arg(&small).arg(&on_the_way))?;
+        output(self.adb().args(["push"]).arg(&library).arg(&on_the_way))?;
         // An app may load code only from its own folder, and only what it cannot
         // change. The loader knows a library by its path, so each has its own.
         let place = format!("files/uxide-hot/{generation}.so");
@@ -718,7 +766,13 @@ fn check_signing(project: &Project) -> Result<(), String> {
 
 /// `uxide build android`: an optimized build for every phone architecture, as an
 /// APK, or as the bundle that Google Play wants. With `test_key` an APK for trying it on a phone.
-pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
+pub fn build(as_bundle: bool, test_key: bool, architectures: Option<&str>) -> Result<(), String> {
+    if as_bundle && architectures.is_some() {
+        return Err(
+            "`--arch` is for an APK: out of a bundle, Google Play gives every phone only its own part".to_string()
+        );
+    }
+    let abis = architectures.map_or(Ok(RELEASE_ABIS.to_vec()), read_abis)?;
     if as_bundle && test_key {
         return Err("`--test-key` is for an APK that you try on a phone, and `--bundle` for Google Play".to_string());
     }
@@ -741,14 +795,14 @@ pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
     let sdk = sdk()?;
     let tools = ndk_tools(&sdk)?;
     println!("Building for Android (release)…");
-    if !compile(&project, &tools, &RELEASE_ABIS, true)? {
+    if !compile(&project, &tools, &abis, true)? {
         return Err("the build failed".to_string());
     }
-    let folder = generate(&project, &sdk, &RELEASE_ABIS, false)?;
+    let folder = generate(&project, &sdk, &abis, false)?;
     if !gradle(&folder, &sdk, if as_bundle { ":app:bundleRelease" } else { ":app:assembleRelease" }) {
         return Err("the build failed".to_string());
     }
-    let used = used_modules(&compiled(&folder, &RELEASE_ABIS), false);
+    let used = used_modules(&compiled(&folder, &abis), false);
     crate::patch::released(&project, Platform::Android, used.iter().map(|(name, _)| name.clone()).collect())?;
     if let Some(names) = modules::left_out(&modules::all().android, &used) {
         println!("Not used by the app, so not in it: {names}");
@@ -757,7 +811,8 @@ pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
     if as_bundle {
         // For `uxide submit`, which must not send an old one.
         write_if_changed(&bundle(&project).with_extension("build"), project.config.app.build.to_string().as_bytes())?;
-        println!("Built and signed {}", bundle(&project).display());
+        let app = bundle(&project);
+        println!("Built and signed {} ({})", app.display(), clean::readable(clean::size(&app)));
         println!("`uxide submit android` uploads it to Google Play.");
         return Ok(());
     }
@@ -767,7 +822,7 @@ pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
         let app = outputs.join("app-release-test.apk");
         std::fs::rename(outputs.join("app-release.apk"), &app)
             .map_err(|error| format!("{}: {error}", app.display()))?;
-        println!("Built {}", app.display());
+        println!("Built {} ({})", app.display(), clean::readable(clean::size(&app)));
         println!("Signed with the debug key of this computer: for trying it on a phone, not for publishing.");
         println!(
             "A phone that has the app with another key refuses it. Do not remove that app to get around this: its"
@@ -777,7 +832,8 @@ pub fn build(as_bundle: bool, test_key: bool) -> Result<(), String> {
         return Ok(());
     }
     let name = if is_signed { "app-release.apk" } else { "app-release-unsigned.apk" };
-    println!("Built {}", outputs.join(name).display());
+    let app = outputs.join(name);
+    println!("Built {} ({})", app.display(), clean::readable(clean::size(&app)));
     if !is_signed {
         println!("It is not signed, so no phone installs it.");
         println!("To try it on a phone: `uxide build android --test-key`");
@@ -842,9 +898,18 @@ pub fn open() -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{pick_device, ready_devices};
+    use super::{pick_device, read_abis, ready_devices};
 
     const LISTING: &str = "List of devices attached\nR5CT\tdevice\nemulator-5554\tdevice\nZX1\tunauthorized\n\n";
+
+    #[test]
+    fn architectures_have_the_names_of_android_and_those_of_rust() {
+        let names = |text| read_abis(text).map(|abis| abis.iter().map(|abi| abi.name).collect::<Vec<_>>());
+        assert_eq!(names("arm64-v8a"), Ok(vec!["arm64-v8a"]));
+        assert_eq!(names("aarch64, armv7"), Ok(vec!["arm64-v8a", "armeabi-v7a"]));
+        assert_eq!(names("all").map(|all| all.len()), Ok(3));
+        assert!(names("mips").is_err_and(|error| error.contains("x86_64")));
+    }
 
     #[test]
     fn a_device_is_never_chosen_from_several() {
