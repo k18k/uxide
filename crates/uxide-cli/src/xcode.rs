@@ -100,7 +100,7 @@ impl Parts {
                  INFOPLIST_FILE = \"Wake-Info.plist\"; PRODUCT_NAME = Wake; SKIP_INSTALL = YES; \
                  SWIFT_OBJC_BRIDGING_HEADER = \"App/App-Bridging-Header.h\"; SWIFT_VERSION = 5.0; \
                  LD_EXPORT_SYMBOLS = NO; LD_RUNPATH_SEARCH_PATHS = \"@executable_path/../../Frameworks\"; \
-                 ENABLE_DEBUG_DYLIB = NO; ENABLE_PREVIEWS = NO; DEPLOYMENT_POSTPROCESSING = YES; \
+                 ENABLE_USER_SCRIPT_SANDBOXING = NO; ENABLE_DEBUG_DYLIB = NO; ENABLE_PREVIEWS = NO; DEPLOYMENT_POSTPROCESSING = YES; \
                  STRIP_STYLE = all; RUST_PROFILE = {profile}; {settings} }};"
             ))
         });
