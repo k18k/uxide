@@ -39,7 +39,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
+| ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |

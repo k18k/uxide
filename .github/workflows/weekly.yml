@@ -140,7 +140,8 @@ jobs:
           printf '\n[android.signing]\nkeystore = "release.jks"\nalias = "upload"\n' >> uxide.toml
           ANDROID_KEYSTORE=$(base64 -w 0 "$RUNNER_TEMP/try.jks") GOOGLE_ACCOUNT='{}' \
             python3 "$GITHUB_WORKSPACE/scripts/run-workflow.py" .github/workflows/app.yml android "uxide submit"
-          jarsigner -verify "$(find target/uxide -name '*.aab' | head -n 1)" | grep "jar verified"
+          # Gradle leaves another one in its own folders, which has no signature.
+          jarsigner -verify "$(find target/uxide -name app-release.aab)" | grep "jar verified"
         env:
           ANDROID_KEYSTORE_PASSWORD: only-for-this-run
         working-directory: ${{ runner.temp }}/my-app

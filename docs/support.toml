@@ -67,7 +67,6 @@ name = "`max_lines`"
 since = "0.10"
 gtk = "no"
 windows = "no"
-web = "yes never"
 notes = { gtk = "The field grows without end; give it a `height`.", windows = "The field grows without end; give it a `height`." }
 
 [[group.row]]
