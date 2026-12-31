@@ -199,7 +199,6 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
             setting(key, &value);
         }
     }
-    setting("UXIDE_APP_ID", config.ios_id());
     let packaged = packaged(project, &folder);
     let mut entitlements = config.ios.entitlements.clone();
     if is_mac {
@@ -224,7 +223,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     if !entitlements.is_empty() {
         setting("CODE_SIGN_ENTITLEMENTS", "App.entitlements");
-        write_if_changed(&folder.join("App.entitlements"), plist(&entitlements).as_bytes())?;
+        write_if_changed(&folder.join("App.entitlements"), signed_plist(&entitlements, config.ios_id()).as_bytes())?;
     } else {
         remove(&folder.join("App.entitlements"))?;
     }
@@ -398,6 +397,12 @@ fn group(id: &str) -> String {
     format!("group.{id}")
 }
 
+/// Entitlements with the id of the app in them: Xcode registers them at Apple, also for the program for messages,
+/// whose own id is another one.
+fn signed_plist(entries: &BTreeMap<String, toml::Value>, id: &str) -> String {
+    plist(entries).replace("$(UXIDE_APP_ID)", id)
+}
+
 fn plist(entries: &BTreeMap<String, toml::Value>) -> String {
     let entries: String =
         entries.iter().map(|(key, value)| format!("\t<key>{}</key>\n{}", xml(key), plist_value(value, "\t"))).collect();
@@ -444,11 +449,10 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
     write_if_changed(&folder.join("Wake-Info.plist"), plist(&info).as_bytes())?;
     let shared = modules::all().ios_entitlements.iter().find(|(file, _)| file == "UxideWaking.swift");
     let shared = shared.map(|(_, wanted)| wanted.clone()).unwrap_or_default();
-    write_if_changed(&folder.join("Wake.entitlements"), plist(&shared).as_bytes())?;
+    write_if_changed(&folder.join("Wake.entitlements"), signed_plist(&shared, id).as_bytes())?;
     let lib = format!("{}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{}.a", project.target_dir.display(), project.lib);
     let mut settings = vec![
         ("PRODUCT_BUNDLE_IDENTIFIER", format!("{id}.wake")),
-        ("UXIDE_APP_ID", id.to_string()),
         ("MARKETING_VERSION", app["version"].clone()),
         ("CURRENT_PROJECT_VERSION", app["build"].clone()),
         ("TARGETED_DEVICE_FAMILY", app["device_family"].clone()),
@@ -643,7 +647,6 @@ fn keep_entitlements(project: &Project, folder: &Path, app: &Path) -> Result<(),
         ("$(TeamIdentifierPrefix)", &team),
         ("$(PRODUCT_BUNDLE_IDENTIFIER)", id),
         ("$(CFBundleIdentifier)", id),
-        ("$(UXIDE_APP_ID)", id),
     ];
     let wanted = known.iter().fold(wanted, |text, (name, value)| text.replace(name, value));
     if wanted.contains("$(") {
