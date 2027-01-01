@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use crate::module::{Cancel, NativeCall};
 use crate::patches::inside::platform;
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 /// Who calls: a package by its place, or the app itself.
 pub const APP: u32 = 0;
@@ -21,7 +21,7 @@ struct Wishes {
     splash: Vec<u32>,
     /// The last one counts.
     turned: Vec<(u32, String)>,
-    shortcuts: Vec<(u32, Vec<Value>)>,
+    shortcuts: Vec<(u32, Vec<Json<'static>>)>,
     /// Who hears the keys.
     keys: Vec<(u32, Reply)>,
     /// How to call each of these modules again.
@@ -64,7 +64,7 @@ fn want(all: &mut Vec<u32>, from: u32, on: bool) -> bool {
 }
 
 pub fn call(from: u32, call: NativeCall) -> Cancel {
-    let arguments = || serde_json::from_str::<Value>(&call.arguments).unwrap_or_default();
+    let arguments = || crate::data::any(&call.arguments);
     let is_new = match (call.module, call.function) {
         ("Awake", "keep") => {
             let on = arguments()["on"] == true;
@@ -74,11 +74,11 @@ pub fn call(from: u32, call: NativeCall) -> Cancel {
             WISHES.with_borrow_mut(|wishes| want(&mut wishes.splash, from, what == "keep"))
         }
         ("Turning", "lock") => {
-            let wanted = arguments()["orientation"].as_str().unwrap_or_default().to_string();
+            let wanted = arguments()["orientation"].as_text().unwrap_or_default().to_string();
             return turn(from, wanted, call);
         }
         ("Keys", "show") => {
-            let own = arguments()["shortcuts"].as_array().cloned().unwrap_or_default();
+            let own = arguments()["shortcuts"].items().to_vec();
             return show(from, own, call);
         }
         ("Keys", "listen") => return listen(from, call),
@@ -118,9 +118,9 @@ fn turn(from: u32, wanted: String, mut call: NativeCall) -> Cancel {
     platform().native_call(call)
 }
 
-fn show(from: u32, own: Vec<Value>, mut call: NativeCall) -> Cancel {
+fn show(from: u32, own: Vec<Json<'static>>, mut call: NativeCall) -> Cancel {
     remember(&call);
-    let all: Vec<Value> = WISHES.with_borrow_mut(|wishes| {
+    let all: Vec<Json<'static>> = WISHES.with_borrow_mut(|wishes| {
         wishes.shortcuts.retain(|(other, _)| *other != from);
         wishes.shortcuts.push((from, own));
         wishes.shortcuts.iter().flat_map(|(_, all)| all.clone()).collect()

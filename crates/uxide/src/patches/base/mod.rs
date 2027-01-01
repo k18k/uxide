@@ -26,9 +26,7 @@ use crate::{
     AppInfo, AppState, Context, Dialog, Dismissed, ElementRef, Focus, Mode, Request, Scope, Scroll, Sheet, Signal,
     Theme, effect, on_cleanup, signal,
 };
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
+use uxv::Json;
 
 use door::Door;
 use element::{color, name};
@@ -395,7 +393,7 @@ impl Base {
         effect(move || {
             let now = index.get() as u64;
             if last.replace(now) != now {
-                base.send(Event::Write(number, crate::patches::protocol::write(&now)));
+                base.send(Event::Write(number, crate::patches::crossing::write(&now)));
             }
         });
         node
@@ -610,10 +608,10 @@ impl Base {
     }
 
     /// Ties a signal to the one of the package with the same number.
-    fn link<T: Serialize + DeserializeOwned + Clone + 'static>(&self, id: u32, own: Signal<T>, now: Vec<u8>) {
+    fn link<T: uxv::Uxv + Clone + 'static>(&self, id: u32, own: Signal<T>, now: Vec<u8>) {
         let now = match self.since(id) {
             Some(Change::Write(_, bytes)) => {
-                if let Ok(value) = crate::patches::protocol::read(&bytes) {
+                if let Ok(value) = crate::patches::crossing::read(&bytes) {
                     own.set(value);
                 }
                 bytes
@@ -624,7 +622,7 @@ impl Base {
         let received = last.clone();
         let receive = move |bytes: &[u8]| {
             received.replace(bytes.to_vec());
-            if let Ok(value) = crate::patches::protocol::read(bytes)
+            if let Ok(value) = crate::patches::crossing::read(bytes)
                 && own.is_alive()
             {
                 own.set(value);
@@ -634,7 +632,7 @@ impl Base {
         self.keep(|inner| &inner.signals, id, shared);
         let base = self.clone();
         effect(move || {
-            let bytes = crate::patches::protocol::write(&own.get());
+            let bytes = crate::patches::crossing::write(&own.get());
             // What has just come from the package does not go back.
             if *last.borrow() != bytes {
                 last.replace(bytes.clone());
@@ -996,24 +994,23 @@ impl Base {
 
     /// The arguments of a call, with the names here for the elements in them.
     fn with_own_elements(&self, arguments: String) -> String {
-        fn rename(base: &Base, value: &mut Value) {
+        fn rename(base: &Base, value: &mut Json<'_>) {
+            if let Some(id) = value["$element"].as_number() {
+                // One that is gone has no view either way.
+                let own = base.0.elements.borrow().get(&id).map_or(0, |own| own.id());
+                *value = uxv::json!({ "$element": own });
+                return;
+            }
             match value {
-                Value::Object(fields) => match fields.get("$element").and_then(Value::as_u64) {
-                    // One that is gone has no view either way.
-                    Some(id) => {
-                        let own = base.0.elements.borrow().get(&id).map_or(0, |own| own.id());
-                        fields.insert("$element".into(), own.into());
-                    }
-                    None => fields.values_mut().for_each(|value| rename(base, value)),
-                },
-                Value::Array(all) => all.iter_mut().for_each(|value| rename(base, value)),
+                Json::Object(fields) => fields.iter_mut().for_each(|(_, value)| rename(base, value)),
+                Json::List(all) => all.iter_mut().for_each(|value| rename(base, value)),
                 _ => {}
             }
         }
         if !arguments.contains("$element") {
             return arguments;
         }
-        let Ok(mut value) = serde_json::from_str::<Value>(&arguments) else { return arguments };
+        let Ok(mut value) = Json::parse(&arguments) else { return arguments };
         rename(self, &mut value);
         value.to_string()
     }
@@ -1091,16 +1088,16 @@ type Pass = Box<dyn FnOnce(&Base) -> Passed>;
 pub struct Props(Vec<Pass>);
 
 impl Props {
-    pub fn value(mut self, value: &impl Serialize) -> Self {
-        let bytes = crate::patches::protocol::write(value);
+    pub fn value(mut self, value: &impl uxv::Uxv) -> Self {
+        let bytes = crate::patches::crossing::write(value);
         self.0.push(Box::new(move |_| Passed::Value(bytes)));
         self
     }
 
     /// Both sides can change it, and both see that.
-    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(mut self, own: Signal<T>) -> Self {
+    pub fn signal<T: uxv::Uxv + Clone + 'static>(mut self, own: Signal<T>) -> Self {
         self.0.push(Box::new(move |base| {
-            let (id, now) = (base.fresh(), crate::patches::protocol::write(&own.get_untracked()));
+            let (id, now) = (base.fresh(), crate::patches::crossing::write(&own.get_untracked()));
             base.link(id, own, now.clone());
             Passed::Signal(id, now)
         }));

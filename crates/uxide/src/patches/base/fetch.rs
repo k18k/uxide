@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use serde::Deserialize;
+use uxv::Uxv;
 
 use super::keeper::{self, Notes, Patch};
 use super::open;
@@ -13,14 +13,16 @@ use crate::seals::Seals;
 use crate::{Request, Response, Scope, after, app_active, app_info, effect, timestamp, untrack};
 
 /// The file with the name of a base, beside the packages.
-#[derive(Deserialize)]
+#[derive(Uxv)]
+#[uxv(loose)]
 struct Signed {
     /// A [`Note`] as JSON. It is a text, because the signature is for these very letters.
     patch: String,
     signatures: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
+#[uxv(loose)]
 struct Note {
     /// The id of the app, so that a patch cannot be taken for another one with the same key.
     app: String,
@@ -29,7 +31,7 @@ struct Note {
     made: u64,
     /// Without one the app goes back to what it was built with.
     file: Option<String>,
-    #[serde(default)]
+    #[uxv(default)]
     sha256: String,
 }
 
@@ -67,7 +69,7 @@ fn look() {
     for (package, _) in carried.packages {
         let address = format!("{}/{package}/{fits}.json", place(&carried));
         get(address, move |answer| {
-            let Ok(Signed { patch, signatures }) = serde_json::from_slice(&answer.body) else {
+            let Ok(Signed { patch, signatures }) = crate::data::told_bytes(&answer.body) else {
                 return refuse(package, "the note about it cannot be read");
             };
             let keys = carried.keys.lines().map(str::trim).filter(|key| !key.is_empty()).map(str::to_string).collect();
@@ -105,7 +107,7 @@ fn refuse(package: &str, why: &str) {
 /// A note that is really from the author.
 fn take(package: &'static str, fits: &str, note: &str) {
     let Some(carried) = keeper::carried() else { return };
-    let Ok(Note { app, package: own, fits: wanted, made, file, sha256 }) = serde_json::from_str(note) else {
+    let Ok(Note { app, package: own, fits: wanted, made, file, sha256 }) = crate::data::told(note) else {
         return refuse(package, "the note about it cannot be read");
     };
     if app != app_info().id || own != package || wanted != fits {

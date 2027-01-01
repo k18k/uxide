@@ -15,8 +15,6 @@ use crate::patches::protocol::{
 };
 use crate::view::{Color, IntoView, Native, Node};
 use crate::{AppState, BuildScreen, Confirmed, Header, HttpDone, Mode, Scope, Signal, effect, on_cleanup, signal};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use describe::describe_all;
 pub(crate) use phone::measure_text;
@@ -96,29 +94,25 @@ fn listen(run: impl Fn(Argument) + 'static) -> u32 {
 }
 
 /// Ties a signal to the one of the base with the same number.
-fn link<T: Serialize + DeserializeOwned + Clone + 'static>(id: u32, own: Signal<T>, now: Vec<u8>) {
+fn link<T: uxv::Uxv + Clone + 'static>(id: u32, own: Signal<T>, now: Vec<u8>) {
     let last = Rc::new(RefCell::new(now));
     let received = last.clone();
     let receive = move |bytes: &[u8]| {
         received.replace(bytes.to_vec());
         if own.is_alive() {
-            own.set(known(bytes));
+            own.set(crate::patches::crossing::known(bytes));
         }
     };
     let receive: Write = Rc::new(receive);
     keep(|state| &state.signals, id, receive);
     effect(move || {
-        let bytes = crate::patches::protocol::write(&own.get());
+        let bytes = crate::patches::crossing::write(&own.get());
         // What has just come from the base does not go back.
         if *last.borrow() != bytes {
             last.replace(bytes.clone());
             tell(Change::Write(id, bytes));
         }
     });
-}
-
-fn known<T: DeserializeOwned>(bytes: &[u8]) -> T {
-    crate::patches::protocol::read(bytes).expect("the base passes the type that the package was built for")
 }
 
 /// What the base has given to a component, in its order.
@@ -128,18 +122,18 @@ pub struct Props(Vec<Passed>);
 pub type Component = fn(&Props) -> Node;
 
 impl Props {
-    pub fn value<T: DeserializeOwned>(&self, at: usize) -> T {
+    pub fn value<T: uxv::Uxv>(&self, at: usize) -> T {
         match self.0.get(at) {
-            Some(Passed::Value(bytes)) => known(bytes),
+            Some(Passed::Value(bytes)) => crate::patches::crossing::known(bytes),
             _ => panic!("property {at} is no value"),
         }
     }
 
     /// A signal of the base. Both sides can change it, and both see that.
     #[track_caller]
-    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(&self, at: usize) -> Signal<T> {
+    pub fn signal<T: uxv::Uxv + Clone + 'static>(&self, at: usize) -> Signal<T> {
         let Some(Passed::Signal(id, bytes)) = self.0.get(at) else { panic!("property {at} is no signal") };
-        let own = signal(known::<T>(bytes));
+        let own = signal(crate::patches::crossing::known::<T>(bytes));
         link(*id, own, bytes.clone());
         own
     }
@@ -157,18 +151,18 @@ impl Props {
 pub struct Gift(Vec<Box<dyn Fn() -> Passed>>);
 
 impl Gift {
-    pub fn value(mut self, value: &impl Serialize) -> Self {
-        let bytes = crate::patches::protocol::write(value);
+    pub fn value(mut self, value: &impl uxv::Uxv) -> Self {
+        let bytes = crate::patches::crossing::write(value);
         self.0.push(Box::new(move || Passed::Value(bytes.clone())));
         self
     }
 
     /// Both sides can change it, and both see that.
-    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(mut self, own: Signal<T>) -> Self {
-        let (id, now) = (fresh(), crate::patches::protocol::write(&own.get_untracked()));
+    pub fn signal<T: uxv::Uxv + Clone + 'static>(mut self, own: Signal<T>) -> Self {
+        let (id, now) = (fresh(), crate::patches::crossing::write(&own.get_untracked()));
         link(id, own, now);
         // It may change before the base hears of the component.
-        self.0.push(Box::new(move || Passed::Signal(id, crate::patches::protocol::write(&own.get_untracked()))));
+        self.0.push(Box::new(move || Passed::Signal(id, crate::patches::crossing::write(&own.get_untracked()))));
         self
     }
 
@@ -353,7 +347,7 @@ pub fn take(event: Event, component: Option<Component>) -> Vec<Change> {
             if let (Some(build), Some((number, index))) = (row_builder, row) {
                 show(id, move || {
                     let own = signal(index as usize);
-                    let receive = move |bytes: &[u8]| own.set(known::<u64>(bytes) as usize);
+                    let receive = move |bytes: &[u8]| own.set(crate::patches::crossing::known::<u64>(bytes) as usize);
                     let receive: Write = Rc::new(receive);
                     keep(|state| &state.signals, number, receive);
                     build(own)

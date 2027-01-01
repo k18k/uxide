@@ -18,5 +18,5 @@ other-price = []
 other-native = []
 
 [dependencies]
-serde.workspace = true
+uxv.workspace = true
 uxide.workspace = true

@@ -31,7 +31,7 @@ keywords = ["mobile", "ios", "android", "ui", "framework"]
 # phones and browsers, also when an app turns it on by mistake.
 server = ["dep:hyper", "dep:tokio"]
 # Components that a patch can replace past the stores, see docs/src/guide/patches.md.
-patchable = ["dep:wasmi", "dep:serde", "dep:serde_json", "serde/derive"]
+patchable = ["dep:wasmi", "dep:serde"]
 # Only for the app that `uxide preview install` makes: it runs packages of others and has none
 # of its own.
 preview = ["patchable"]
@@ -79,9 +79,8 @@ harness = false
 
 [dependencies]
 uxide-macros = { path = "crates/uxide-macros", version = "=0.10.1" }
-# Only for patches.
-serde = { version = "1", optional = true }
-serde_json = { version = "1", optional = true }
+# Only for what Uxide says to its patches, in a format of its own.
+serde = { version = "1", features = ["derive"], optional = true }
 uxv = { path = "crates/uxv", version = "0.1.0" }
 
 [dev-dependencies]

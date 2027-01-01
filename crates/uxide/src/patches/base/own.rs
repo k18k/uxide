@@ -8,8 +8,6 @@ use std::sync::Mutex;
 use crate::patches::protocol::{Argument, Event, Passed};
 use crate::view::{Color, IntoView, Node, Prop, Text, View};
 use crate::{Signal, signal};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use super::Base;
 use super::door::{Door, Shapes};
@@ -62,17 +60,17 @@ pub struct Given {
 }
 
 impl Given {
-    pub fn value<T: DeserializeOwned>(&self, at: usize) -> T {
+    pub fn value<T: uxv::Uxv>(&self, at: usize) -> T {
         match self.all.get(at) {
-            Some(Passed::Value(bytes)) => known(bytes),
+            Some(Passed::Value(bytes)) => crate::patches::crossing::known(bytes),
             _ => panic!("property {at} is no value"),
         }
     }
 
     #[track_caller]
-    pub fn signal<T: Serialize + DeserializeOwned + Clone + 'static>(&self, at: usize) -> Signal<T> {
+    pub fn signal<T: uxv::Uxv + Clone + 'static>(&self, at: usize) -> Signal<T> {
         let Some(Passed::Signal(id, bytes)) = self.all.get(at) else { panic!("property {at} is no signal") };
-        let own = signal(known::<T>(bytes));
+        let own = signal(crate::patches::crossing::known::<T>(bytes));
         self.base.link(*id, own, bytes.clone());
         own
     }
@@ -82,10 +80,6 @@ impl Given {
         let (id, base) = (*id, self.base.clone());
         move |arguments| base.send(Event::Call(id, Argument::Given(arguments)))
     }
-}
-
-fn known<T: DeserializeOwned>(bytes: &[u8]) -> T {
-    crate::patches::protocol::read(bytes).expect("the shapes were compared")
 }
 
 /// Builds a component of the app for a package.
@@ -167,21 +161,21 @@ pub fn all_installed() -> Vec<(String, Base)> {
 /// What a patch has to fit, and what is in these files, as JSON for `uxide patch`. It loads
 /// the app on the computer that builds it, because only the app knows its types.
 pub fn describe(files: impl Iterator<Item = String>) -> String {
-    let part = |name: &str, shape: &str| serde_json::json!({ "name": name, "shape": shape });
+    let part = |name: &str, shape: &str| uxv::json!({ "name": name, "shape": shape });
     let parts = |all: &[(String, String)]| all.iter().map(|(name, shape)| part(name, shape)).collect::<Vec<_>>();
     let mut app: Vec<_> = entries()
         .iter()
-        .map(|entry| serde_json::json!({ "name": entry.name, "package": entry.package, "shape": (entry.shape)() }))
+        .map(|entry| uxv::json!({ "name": entry.name, "package": entry.package, "shape": (entry.shape)() }))
         .collect();
     app.sort_by_key(|entry| entry["name"].to_string());
     let packages: Vec<_> = files
         .map(|file| {
             let opened = std::fs::read(&file).map_err(|error| error.to_string()).and_then(|bytes| Door::open(&bytes));
             match opened {
-                Ok(door) => serde_json::json!({ "has": parts(&door.shapes.has), "needs": parts(&door.shapes.needs) }),
-                Err(error) => serde_json::json!({ "error": error }),
+                Ok(door) => uxv::json!({ "has": parts(&door.shapes.has), "needs": parts(&door.shapes.needs) }),
+                Err(error) => uxv::json!({ "error": error }),
             }
         })
         .collect();
-    serde_json::json!({ "version": crate::patches::protocol::VERSION, "app": app, "packages": packages }).to_string()
+    uxv::json!({ "version": crate::patches::protocol::VERSION, "app": app, "packages": packages }).to_string()
 }

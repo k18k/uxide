@@ -80,7 +80,12 @@ macro_rules! whole_numbers {
 
             fn schema(_schemas: &mut Schemas) -> Json<'static> {
                 let schema = of_type("integer");
-                if $number::MIN == 0 { schema.with("minimum", 0) } else { schema }
+                // The size of these two is another one in a browser.
+                match stringify!($number) {
+                    "usize" => schema.with("minimum", 0),
+                    "isize" => schema,
+                    _ => schema.with("minimum", $number::MIN).with("maximum", $number::MAX),
+                }
             }
         }
 
@@ -97,11 +102,36 @@ macro_rules! whole_numbers {
 }
 whole_numbers!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize);
 
+thread_local! {
+    static EXACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn is_exact() -> bool {
+    EXACT.get()
+}
+
+/// Lets numbers with a point be texts where JSON has no number for them, such as infinity: between two parts of one
+/// program, where nobody else reads it.
+pub fn exact<T>(run: impl FnOnce() -> T) -> T {
+    struct Before(bool);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            EXACT.set(self.0);
+        }
+    }
+    let _before = Before(EXACT.replace(true));
+    run()
+}
+
 macro_rules! numbers {
     ($($number:ident),*) => {$(
         impl Uxv for $number {
             fn read(json: Json<'_>, at: &mut Check) -> Option<Self> {
-                let Json::Number(number) = json else { return other(at, "number") };
+                let number = match json {
+                    Json::Number(number) => number,
+                    Json::Text(text) if is_exact() => return text.parse().ok().or_else(|| other(at, "number")),
+                    _ => return other(at, "number"),
+                };
                 match number.parse::<$number>() {
                     Ok(number) if number.is_finite() => Some(number),
                     _ => {
@@ -119,6 +149,8 @@ macro_rules! numbers {
             fn write(&self, out: &mut String) {
                 if self.is_finite() {
                     let _ = write!(out, "{self:?}");
+                } else if is_exact() {
+                    let _ = write!(out, "\"{self}\"");
                 } else {
                     out.push_str("null");
                 }

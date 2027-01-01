@@ -347,7 +347,7 @@ struct Folder {
 fn a_schema_says_what_the_json_looks_like() {
     assert_eq!(
         Place::json_schema().to_string(),
-        r#"{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"page":{"type":"integer","minimum":0,"minimum":1},"next":{"anyOf":[{"type":"integer","minimum":0},{"type":"null"}]}},"required":["page"],"additionalProperties":false}"#
+        r#"{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"page":{"type":"integer","minimum":0,"minimum":1,"maximum":4294967295},"next":{"anyOf":[{"type":"integer","minimum":0,"maximum":4294967295},{"type":"null"}]}},"required":["page"],"additionalProperties":false}"#
             .replace(r#""minimum":0,"minimum":1"#, r#""minimum":1"#)
     );
     let schema = Folder::json_schema();

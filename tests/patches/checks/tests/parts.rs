@@ -105,8 +105,8 @@ fn a_package_that_does_not_fit_is_refused_and_the_app_goes_on() {
     let field = refused("offer", &package("offer", "other-price"));
     assert!(
         field.contains("`Offer` has other properties")
-            && field.contains("Price { cents: u32 }")
-            && field.contains("Price { cents: u32, currency: String }"),
+            && field.contains("price: { cents: 0..4294967295 } |")
+            && field.contains("price: { cents: 0..4294967295, currency: string } |"),
         "{field}"
     );
     let native = refused("offer", &package("offer", "other-native"));

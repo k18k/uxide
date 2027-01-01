@@ -55,7 +55,7 @@ fn way(own: &Type) -> syn::Result<Way> {
             _ => false,
         };
         if has_no_way {
-            let message = "this cannot cross into a package: take a value that serde can write, a `Signal` of one, or an \
+            let message = "this cannot cross into a package: take a value with `#[derive(Uxv)]`, a `Signal` of one, or an \
                            `Rc<dyn Fn(…)>`";
             return Err(syn::Error::new_spanned(own, message));
         }

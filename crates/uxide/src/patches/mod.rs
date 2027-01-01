@@ -18,9 +18,9 @@ mod package;
 #[cfg(target_os = "wasi")]
 pub(crate) use package::measure_text;
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
-mod protocol;
+mod crossing;
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
-mod shape;
+mod protocol;
 #[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
 mod wire;
 
@@ -30,21 +30,14 @@ pub use base::{
     Base, Carried, Entry, Given, Preview, Props as Gift, UXIDE, WHOLE, carry, describe, install, keep_in, package,
 };
 
+#[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
+#[doc(hidden)]
+pub use crossing::{known, shape_of, write};
 #[cfg(feature = "patchable")]
 pub use offer::{apply_patch, patch_ready};
 #[cfg(all(feature = "patchable", target_os = "wasi"))]
 #[doc(hidden)]
 pub use package::{Gift, Props as Given, launched, mount, tell_shape};
-#[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
-#[doc(hidden)]
-pub use {shape::shape_of, wire::write};
-
-/// Bytes from the other side. Their shape was compared before anything ran.
-#[cfg(all(feature = "patchable", any(not(target_family = "wasm"), target_os = "wasi")))]
-#[doc(hidden)]
-pub fn known<T: serde::de::DeserializeOwned>(bytes: &[u8]) -> T {
-    wire::read(bytes).expect("both sides have the same shape")
-}
 
 /// Code of `#[uxide::main]` that only an app with packages has.
 #[doc(hidden)]

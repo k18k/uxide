@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// The first number that a package gives out.
 #[cfg(target_os = "wasi")]
@@ -587,17 +587,18 @@ pub use super::wire::{read, write};
 
 #[cfg(test)]
 mod tests {
-    use super::{Change, Event, Reply, VERSION, Wanted};
-    use crate::patches::shape_of;
+    use super::VERSION;
 
     /// An app in a store reads what a later package writes. When this fails, raise
     /// `VERSION` if it is the same as in the last release, and write down the new number:
     /// apps with another version are then not offered the patch.
     #[test]
     fn whoever_changes_the_protocol_raises_its_version() {
-        let shapes = [shape_of::<Change>(), shape_of::<Event>(), shape_of::<Wanted>(), shape_of::<Reply>()];
+        let (code, _) = include_str!("protocol.rs").split_once("#[cfg(test)]").unwrap();
+        let says_something = |line: &&str| !line.trim_start().starts_with("//") && !line.trim().is_empty();
+        let code = code.lines().filter(says_something).flat_map(str::bytes).filter(|byte| !byte.is_ascii_whitespace());
         let add = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
-        let hash = shapes.concat().bytes().fold(0xcbf2_9ce4_8422_2325, add);
-        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (3, "efd22f60cfc5775e"));
+        let hash = code.fold(0xcbf2_9ce4_8422_2325, add);
+        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (4, "8f2fd09f05acee1a"));
     }
 }
