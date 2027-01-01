@@ -298,6 +298,12 @@ pub mod modules {
         first.trim_start_matches("// For:").split_whitespace()
     }
 
+    /// Whether one of these files names this picture.
+    pub fn shows(files: &[&Source], picture: &str) -> bool {
+        let name = format!("\"{}\"", picture.trim_end_matches(".xml"));
+        files.iter().any(|(_, contents)| contents.contains(&name))
+    }
+
     /// The files an app needs, by the code the compiler has made of it.
     pub fn used<'a>(all: &'a [Source], compiled: &[Vec<u8>]) -> Vec<&'a Source> {
         let mut missing: Vec<&str> = all.iter().flat_map(needed_by).collect();
@@ -419,6 +425,18 @@ pub mod modules {
                     assert!(code.contains(&format!("\"file:{name}\"")), "{script} does not say where it loads {name}");
                 }
             }
+        }
+
+        #[test]
+        fn an_app_has_the_pictures_of_the_files_it_uses_and_no_others() {
+            let own = own();
+            let pictures = |name: &str| -> Vec<&str> {
+                let used = used(&own.android, &[name.as_bytes().to_vec()]);
+                own.drawables.iter().map(|(file, _)| &**file).filter(|file| shows(&used, file)).collect()
+            };
+            assert_eq!(pictures("dev.uxide.Ringing"), ["uxide_notification.xml", "uxide_call.xml"]);
+            assert_eq!(pictures("dev.uxide.Push"), ["uxide_notification.xml"]);
+            assert!(pictures("dev.uxide.Haptics").is_empty());
         }
 
         #[test]

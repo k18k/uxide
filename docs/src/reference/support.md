@@ -119,7 +119,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [The number on the icon of the app, `Notifications::badge`](../guide/files.md#notifications) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, not tried | 0.11 |
 | [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
 | [The sound of a call that the app makes itself, `CallSound`](../guide/push.md#the-call-itself) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
-| [Calls that ring, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
+| [Calls of the system, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | ↳ `sign_in_at` | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.10 |
@@ -196,11 +196,11 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **The sound of a call that the app makes itself, `CallSound`**, Linux: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Windows: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, macOS: Nobody has asked for it yet.
-- **Calls that ring, `Ringing`**, iOS: The simulator takes a call, has no screen for it, and ends it when it is answered. Not seen on an iPhone yet.
-- **Calls that ring, `Ringing`**, Web: A page that is closed cannot ring.
-- **Calls that ring, `Ringing`**, Linux: Linux has no calls of the system.
-- **Calls that ring, `Ringing`**, Windows: Nobody has asked for it yet.
-- **Calls that ring, `Ringing`**, macOS: Nobody has asked for it yet.
+- **Calls of the system, `Ringing`**, iOS: The simulator takes a call, has no screen for it, and ends it when it is answered. One that the user starts is left out of the system there. Not seen on an iPhone yet.
+- **Calls of the system, `Ringing`**, Web: A page that is closed cannot ring.
+- **Calls of the system, `Ringing`**, Linux: Linux has no calls of the system.
+- **Calls of the system, `Ringing`**, Windows: Nobody has asked for it yet.
+- **Calls of the system, `Ringing`**, macOS: Nobody has asked for it yet.
 - **Messages from a server, `Notifications::register`**, iOS: Not tried with a key of Apple.
 - **Messages from a server, `Notifications::register`**, Android: Not tried with a project of Firebase.
 - **Messages from a server, `Notifications::register`**, Web: Not tried with the services of the browsers.

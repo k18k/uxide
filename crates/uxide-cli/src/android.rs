@@ -306,10 +306,9 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     // Names from before 0.1.2.
     remove(&code.join("Device.kt"))?;
     remove(&code.join("Network.kt"))?;
-    // The only one so far is the icon of notifications.
     for (name, contents) in &modules::all().drawables {
         let file = folder.join("app/src/main/res/drawable").join(name);
-        if is_used("Shown.kt") { write_if_changed(&file, contents.as_bytes())? } else { remove(&file)? }
+        if modules::shows(&used, name) { write_if_changed(&file, contents.as_bytes())? } else { remove(&file)? }
     }
     firebase::write(project, &folder, is_used(firebase::MODULE))?;
     write_if_changed(

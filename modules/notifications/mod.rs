@@ -734,18 +734,14 @@ mod tests {
     #[test]
     fn a_call_rings_and_the_app_hears_what_becomes_of_it() {
         use crate::ringing::{Ring, RingEvent, Ringing};
-        let ring = Ring {
-            id: "a".into(),
-            name: "Ada".into(),
-            text: "Video call".into(),
-            is_video: true,
-            own_sound: false,
-            link: "/calls/a".into(),
-            seconds: 30,
-        };
+        let ring = Ring::new("a", "Ada").text("Video call").video().link("/calls/a");
         let sent = ring.clone();
         Notifications::on_wake(async move |_| Wake::Ring(sent.clone()));
-        assert_eq!(woken("push", json!({})), json!({ "do": "ring", "ring": ring }));
+        let written = json!({
+            "id": "a", "name": "Ada", "text": "Video call", "is_video": true, "own_sound": false, "link": "/calls/a",
+            "seconds": 30,
+        });
+        assert_eq!(woken("push", json!({})), json!({ "do": "ring", "ring": written }));
         let heard = signal(Vec::new());
         Ringing::on_event(async move |id, event| heard.update(|heard: &mut Vec<_>| heard.push((id, event))));
         for what in ["rings", "answered", "muted", "unmuted", "ended", "declined"] {

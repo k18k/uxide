@@ -1,4 +1,4 @@
-<!-- For: dev.uxide.Ringing -->
+<!-- On the buttons of a call that rings: a receiver. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="32dp"
     android:height="32dp"
