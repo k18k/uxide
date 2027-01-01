@@ -120,6 +120,8 @@ fn main() {
 | `Wake::Quiet` | Nothing. iOS shows it all the same, without a sound: only apps with a permission of Apple may hide a message |
 | `Wake::Ring(…)` | [The phone rings](#calls-that-ring) |
 
+`Notifications::badge(count)` works in here too: call it before the answer, and the number on the icon is right while the app is closed. Without a function for messages the server can send `badge` in `aps`, and the app sets the right number when it starts.
+
 There is no screen and no component when this runs, so it works with `data_dir`, `Secrets` and your own requests, and not with signals of the app. If the app is only behind, it runs in the same process as the app on Android, and beside it on iOS.
 
 - **iOS** starts a small program of its own inside of your app for each message with `"mutable-content": 1` in `aps`. It contains what `#[uxide::wake]` calls and no more, so do not name a component there. It may use some 24 MB of memory. Files of `data_dir` and the `Secrets` belong to both; those of an earlier version of your app are moved at its first start. A database that both write needs the file locks of SQLite, and nobody may hold one when the app goes behind: iOS ends an app that sleeps with one. For the App Store, Xcode makes a second id, `<id of the app>.wake`, and the group `group.<id of the app>` in your account.
@@ -239,6 +241,5 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 
 - Messages that wake the app to do something without showing anything, on iOS.
 - Buttons, pictures and answers in a notification, except for what the services do by themselves.
-- Setting the number on the icon from the app. Leave `badge` out of your messages, or nobody takes it away.
 
 All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. A message that wakes the closed app, and one for a call, have come through Apple to the simulator and through Firebase to an emulator with real keys. The simulator has no screen for calls: that a call rings on an iPhone has not been seen, and phones with Android have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).

@@ -33,6 +33,13 @@ pub trait Notifications {
     fn cancel(id: String);
 }
 
+/// The native half of [`Notifications::badge`].
+#[native_module(ios = "UxideBadge", android = "dev.uxide.Badge", web = "UxideBadge", mac)]
+pub trait Badge {
+    #[inline]
+    fn set(count: u32);
+}
+
 /// The native half of [`Notifications::register`] and what belongs to it, under
 /// the name that tests and messages show.
 #[native_module(ios = "UxidePush", android = "dev.uxide.Push", web = "UxidePush", mac)]
@@ -255,6 +262,33 @@ impl Notifications {
         }
     }
 
+    /// Sets the number on the icon of the app; 0 takes it away. It stays when the app is closed, until the next
+    /// call.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    ///
+    /// #[component]
+    /// fn App() -> impl IntoView {
+    ///     let unread = signal(3u32);
+    ///     effect(move || Notifications::badge(unread.get()));
+    ///     ux! { Button { on_click: move || unread.set(0), "Mark all as read" } }
+    /// }
+    /// # let app = uxide::headless::Headless::mount(App);
+    /// # app.click("Mark all as read");
+    /// # assert_eq!(app.native_calls(), [r#"Badge.set({"count":3})"#, r#"Badge.set({"count":0})"#]);
+    /// ```
+    ///
+    /// In [`on_wake`](Self::on_wake) it works too, before the answer, so the number is right while the app is closed.
+    ///
+    /// iOS shows it only if the user allows notifications, see [`ask`](Self::ask). On Android the number belongs to
+    /// the notifications: it is there only while one is shown, and many phones have a dot in its place. In a browser
+    /// the user must have installed the app. On Linux and Windows nothing happens.
+    #[inline]
+    pub fn badge(count: u32) {
+        Badge::set(count).or(|| ()).run();
+    }
+
     /// Gives the token back, as when the user signs out: messages to it do not
     /// arrive any more, and [`on_token`](Self::on_token) stays silent until the
     /// next [`register`](Self::register).
@@ -424,6 +458,17 @@ mod tests {
     fn Quiet() -> impl IntoView {
         Notifications::on_message(|_| false);
         ux! { Text { "Chat" } }
+    }
+
+    #[test]
+    fn a_message_that_wakes_the_app_can_set_the_number_on_its_icon() {
+        let app = Headless::mount(|| "");
+        Notifications::on_wake(async |message| {
+            Notifications::badge(message.data["unread"].parse().unwrap_or(0));
+            Wake::Quiet
+        });
+        assert_eq!(woken("push", json!({ "data": { "unread": 2 } })), json!({ "do": "quiet" }));
+        assert!(app.native_calls().contains(&r#"Badge.set({"count":2})"#.to_string()));
     }
 
     /// What the native side gets for a message, as when the app has no screen.
