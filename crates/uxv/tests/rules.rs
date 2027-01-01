@@ -494,3 +494,71 @@ fn check_runs_every_rule_too() {
         (None, Some(vec!["differs".into()]), Some(vec!["minimum".into()]))
     );
 }
+
+/// Generic wholes, and one part of several wholes that have something in common.
+#[test]
+fn a_part_of_a_generic_whole_and_of_several_wholes() {
+    #[derive(Uxv)]
+    struct Page<T> {
+        title: String,
+        rows: Vec<Row<T>>,
+        foot: Foot,
+    }
+    #[derive(Uxv)]
+    #[uxv(in = Page<T>)]
+    struct Row<T> {
+        #[uxv(rule = is_no_title)]
+        name: String,
+        value: T,
+    }
+    /// It has no `T` of its own.
+    #[derive(Uxv)]
+    #[uxv(in = for<T> Page<T>)]
+    struct Foot {
+        #[uxv(rule = is_no_title)]
+        text: String,
+    }
+    fn is_no_title<T: Uxv>(name: &str, page: &Page<T>) -> bool {
+        page.title != name
+    }
+    let text = r#"{ "title": "a", "rows": [{ "name": "b", "value": 1 }, { "name": "a", "value": 2 }], "foot": { "text": "a" } }"#;
+    assert_eq!(said::<Page<u32>>(text), ["rows[1].name: is_no_title", "foot.text: is_no_title"]);
+
+    trait Shop {
+        fn products(&self) -> &[u32];
+    }
+    #[derive(Uxv)]
+    struct Order {
+        products: Vec<u32>,
+        lines: Vec<Line>,
+    }
+    #[derive(Uxv)]
+    struct Offer {
+        on_sale: Vec<u32>,
+        best: Line,
+    }
+    impl Shop for Order {
+        fn products(&self) -> &[u32] {
+            &self.products
+        }
+    }
+    impl Shop for Offer {
+        fn products(&self) -> &[u32] {
+            &self.on_sale
+        }
+    }
+    #[derive(Uxv)]
+    #[uxv(in = for<W: Shop> W)]
+    struct Line {
+        #[uxv(rule = is_there::<W>)]
+        product: u32,
+    }
+    fn is_there<W: Shop>(product: &u32, whole: &W) -> bool {
+        whole.products().contains(product)
+    }
+    assert_eq!(
+        said::<Order>(r#"{ "products": [1], "lines": [{ "product": 1 }, { "product": 2 }] }"#),
+        ["lines[1].product: is_there"]
+    );
+    assert_eq!(said::<Offer>(r#"{ "on_sale": [1], "best": { "product": 3 } }"#), ["best.product: is_there"]);
+}

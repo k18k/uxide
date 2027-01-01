@@ -152,6 +152,20 @@ pub fn rule<W, F: Rule<V, Others, W, How>, V, Others, How>(
     }
 }
 
+/// Runs any rule once the whole is there.
+pub fn late<W, F: Rule<V, Others, W, How>, V, Others, How>(
+    rule: F,
+    name: &'static str,
+    value: &V,
+    others: Others,
+    whole: Option<&W>,
+    at: &mut Check,
+) {
+    if at.is_right() {
+        rule.run(name, value, others, whole, at);
+    }
+}
+
 /// Runs a rule of a struct, for which all of its fields have to be right.
 pub fn of_all<W, F: Rule<V, (), W, How>, V, How>(rule: F, name: &'static str, value: &V, whole: &W, at: &mut Check) {
     if at.is_right() {
