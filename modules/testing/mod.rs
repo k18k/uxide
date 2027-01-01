@@ -45,6 +45,8 @@ trait Testing {
     fn press_key(key: String, ctrl: bool, shift: bool, alt: bool);
     /// Tells the command about a panic, which ends the app in a browser.
     fn failed(message: String);
+    /// What the user does to a call of the system: `answer`, `end`, `muted` or `unmuted`. Says whether there is one.
+    fn press_call(what: String) -> bool;
     /// What the window of an app on a Mac shows, as a PNG in Base64.
     fn picture() -> String;
 }
@@ -341,6 +343,54 @@ impl Driver {
                     sleep(300).await;
                 }
             }
+        }
+    }
+
+    async fn press_call(&self, at: &Location<'_>, what: &str, problem: &str) {
+        if self.headless().is_none() && (TOUCHES_ITSELF || !cfg!(any(target_os = "ios", target_os = "android"))) {
+            self.fail(at, "the system has calls only on iOS and Android").await;
+        }
+        let pressed = self.wait(async || {
+            match &self.0 {
+                Way::Headless(app) => app.press_call(what),
+                Way::Screen => Testing::press_call(what.to_string()).await,
+            }
+            .then_some(())
+        });
+        if pressed.await.is_none() {
+            self.fail(at, problem).await;
+        }
+    }
+
+    /// Answers the call that [rings](crate::ringing::Ring::ring), as a tap on "Answer" on the screen of the system
+    /// does.
+    #[track_caller]
+    pub fn answer_call(&self) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move { self.press_call(at, "answer", "no call rings").await }
+    }
+
+    /// Declines the call that rings, or hangs up the one that goes on, on the screen of the system. Android has one
+    /// only for a call that rings.
+    #[track_caller]
+    pub fn end_call(&self) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        let problem = match cfg!(target_os = "android") {
+            true => "no call rings, and Android has no screen of its own for one that goes on",
+            false => "the system has no call to end",
+        };
+        async move { self.press_call(at, "end", problem).await }
+    }
+
+    /// Mutes the call that goes on, or takes that back, on the screen of the system. Android has none for it.
+    #[track_caller]
+    pub fn mute_call(&self, on: bool) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move {
+            if cfg!(target_os = "android") {
+                self.fail(at, "Android has no screen of its own for a call that goes on, and nothing to mute it").await;
+            }
+            self.press_call(at, if on { "muted" } else { "unmuted" }, "the system has no call that goes on").await;
         }
     }
 

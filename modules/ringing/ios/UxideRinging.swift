@@ -101,11 +101,15 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
 
     @objc func mute(_ call: UxideCall) {
         let id = call.string("id")
-        if Self.onlyInApp.contains(id) { Self.say(id, call.bool("on") ? "muted" : "unmuted") }
+        #if targetEnvironment(simulator)
+        let isOn = Self.onlyInApp.contains(id) || Self.calls.values.contains { $0.ring.id == id && $0.isAnswered }
+        if isOn { Self.say(id, call.bool("on") ? "muted" : "unmuted") }
+        #else
         for (uuid, one) in Self.calls where one.ring.id == id && one.isAnswered {
             let action = CXSetMutedCallAction(call: uuid, muted: call.bool("on"))
             CXCallController().request(CXTransaction(action: action)) { _ in }
         }
+        #endif
         call.reply()
     }
 
@@ -228,21 +232,26 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        let uuid = action.callUUID
-        guard let ring = Self.calls[uuid]?.ring else { return action.fail() }
-        Self.calls[uuid]?.isAnswered = true
+        if !Self.answer(action.callUUID, then: action.fulfill) { action.fail() }
+    }
+
+    private static func answer(_ uuid: UUID, then fulfill: () -> Void) -> Bool {
+        guard let ring = calls[uuid]?.ring else { return false }
+        calls[uuid]?.isAnswered = true
         if ring.own_sound {
             // The system turns the sound on after this, and wants to know before what kind it is.
             try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
-            action.fulfill()
-            Self.say(ring.id, "answered")
+            fulfill()
+            say(ring.id, "answered")
             // The phone may be locked, and then the app has no screen yet.
             UxideFirstScreen.prepare()
-            return UxideLinks.open(ring.link)
+            UxideLinks.open(ring.link)
+        } else {
+            fulfill()
+            // iOS brings the app to the front now, on a locked phone after the user has unlocked it.
+            handOver(uuid, tries: 120)
         }
-        action.fulfill()
-        // iOS brings the app to the front now, on a locked phone after the user has unlocked it.
-        Self.handOver(uuid, tries: 120)
+        return true
     }
 
     /// Opens the call in the app, once that is in front, and ends the one of the system: for as long as there is one,
@@ -265,9 +274,15 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         action.fulfill()
+        #if targetEnvironment(simulator)
+        // Nobody has hung up: it has no screen for a call, and ends each one a moment after it began. The app keeps
+        // it, so that one can try what comes then.
+        return
+        #else
         // Also after "Answer", as long as the call is not in the app yet.
         guard let one = Self.calls.removeValue(forKey: action.callUUID) else { return }
         Self.say(one.ring.id, one.isAnswered && one.ring.own_sound ? "ended" : "declined")
+        #endif
     }
 
     func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
@@ -303,3 +318,29 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         for run in all { run() }
     }
 }
+
+#if targetEnvironment(simulator)
+/// For `uxide test`. CallKit has no screen for a call here, so it does not hear of what the test does.
+extension UxideRinging: UxidePressesCalls {
+    static func press(_ what: String) -> Bool {
+        if what == "answer" {
+            guard let uuid = calls.first(where: { !$0.value.isAnswered })?.key else { return false }
+            isHeard = true
+            return answer(uuid) {}
+        }
+        if let id = onlyInApp.first {
+            if what == "end" { onlyInApp.remove(id) }
+            say(id, what == "end" ? "ended" : what)
+            return true
+        }
+        guard let (uuid, one) = calls.first else { return false }
+        if what == "end" {
+            end(uuid, .remoteEnded)
+            say(one.ring.id, one.isAnswered && one.ring.own_sound ? "ended" : "declined")
+            return true
+        }
+        if one.isAnswered { say(one.ring.id, what) }
+        return one.isAnswered
+    }
+}
+#endif

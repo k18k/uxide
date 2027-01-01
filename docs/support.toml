@@ -473,7 +473,7 @@ web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "The simulator takes a call, has no screen for it, and ends it when it is answered. One that the user starts is left out of the system there. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "The simulator has no screen for a call: there only a test answers one, and a call that the user starts is left out of the system. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Messages from a server, `Notifications::register`"

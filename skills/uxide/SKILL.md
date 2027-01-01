@@ -616,7 +616,7 @@ mod tests {
     use uxide::testing::Driver;
 
     async fn a_tap_counts(app: Driver) {
-        app.tap("Clicked 0 times").await;       // also long_press, type_into(field, text), submit, back
+        app.tap("Clicked 0 times").await;       // also long_press, type_into(field, text), submit, back, answer_call, end_call, mute_call
         app.see("Clicked 1 times").await;       // waits; also see_no, texts, size, screenshot, respond(url, …)
     }
 }

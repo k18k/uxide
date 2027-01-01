@@ -42,6 +42,10 @@ pub(super) fn press_key(_key: String, _ctrl: bool, _shift: bool, _alt: bool, _re
     refuse();
 }
 
+pub(super) fn press_call(_what: String, _reply: Reply<bool>) {
+    refuse();
+}
+
 /// Only a browser tells about a panic this way.
 #[allow(dead_code)]
 pub(super) fn failed(_message: String, _reply: Reply<()>) {

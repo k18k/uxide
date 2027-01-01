@@ -341,6 +341,8 @@ struct Android {
     id: String,
     target: android::Target,
     pictures: PathBuf,
+    /// Whether the app has calls that ring.
+    rings: bool,
     port: Mutex<Option<u16>>,
 }
 
@@ -351,7 +353,8 @@ impl Android {
         if !target.install(project)? {
             return Err("the build failed".to_string());
         }
-        Ok(Android { id: project.config.android_id().to_string(), target, pictures, port: Mutex::new(None) })
+        let rings = project.generated("android").join("app/src/main/java/dev/uxide/Ringing.kt").is_file();
+        Ok(Android { id: project.config.android_id().to_string(), target, pictures, rings, port: Mutex::new(None) })
     }
 
     fn input(&self, arguments: &[&str]) -> Result<(), String> {
@@ -377,6 +380,12 @@ impl Device for Android {
     fn start(&mut self, env: &BTreeMap<String, String>) -> Result<(), String> {
         // With everything the app has stored, and its permissions.
         let _ = output(self.target.adb().args(["shell", "pm", "clear", &self.id]));
+        if self.rings {
+            // A call rings only with this one, and a test cannot touch the question of the system. Before Android 13
+            // there is none to give.
+            let permission = "android.permission.POST_NOTIFICATIONS";
+            let _ = output(self.target.adb().args(["shell", "pm", "grant", &self.id, permission]));
+        }
         // A server on this computer that `[run.env]` names.
         for port in crate::server::ports(env) {
             let _ = output(self.target.adb().args(["reverse", &format!("tcp:{port}"), &format!("tcp:{port}")]));

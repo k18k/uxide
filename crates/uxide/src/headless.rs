@@ -87,6 +87,7 @@ struct State {
     #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
     streams: RefCell<HashMap<u64, crate::rpc::Chunks>>,
     native_log: RefCell<Vec<String>>,
+    calls: RefCell<Vec<SystemCall>>,
     /// The databases of [`Headless::use_database`]: whether one is encrypted, and its name.
     #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     databases: RefCell<Option<Databases>>,
@@ -472,6 +473,9 @@ impl Platform for State {
             return Box::new(|| {});
         }
         self.native_log.borrow_mut().push(format!("{}.{}({})", call.module, call.function, call.arguments));
+        if call.module == "Calls" {
+            self.hear_of_call(&call);
+        }
         self.native.borrow_mut().push((id, call));
         let state = self.me.borrow().clone();
         Box::new(move || {
@@ -486,7 +490,46 @@ impl Platform for State {
     }
 }
 
+/// A call that the system knows of.
+struct SystemCall {
+    id: String,
+    link: String,
+    /// The system keeps it after the answer.
+    stays: bool,
+    is_answered: bool,
+}
+
+fn say_of_call(id: &str, what: &str) {
+    crate::wake::woken(&format!("call\n{}", serde_json::json!({ "id": id, "what": what })), |_| ());
+}
+
 impl State {
+    /// What iOS does with the calls of [`Ringing`](crate::ringing::Ringing).
+    fn hear_of_call(&self, call: &NativeCall) {
+        let text = |value: serde_json::Value| value.as_str().unwrap_or_default().to_string();
+        let id = text(argument(call, "id"));
+        match call.function {
+            "ring" | "call" => {
+                let ring = argument(call, "ring");
+                let id = text(ring["id"].clone());
+                if self.calls.borrow().iter().any(|one| one.id == id) {
+                    return;
+                }
+                let is_answered = call.function == "call";
+                let (link, stays) = (text(ring["link"].clone()), ring["own_sound"] == true);
+                self.calls.borrow_mut().push(SystemCall { id: id.clone(), link, stays, is_answered });
+                if !is_answered {
+                    say_of_call(&id, "rings");
+                }
+            }
+            "stop" => self.calls.borrow_mut().retain(|one| one.id != id),
+            "mute" if self.calls.borrow().iter().any(|one| one.id == id && one.is_answered) => {
+                say_of_call(&id, if argument(call, "on") == true { "muted" } else { "unmuted" });
+            }
+            _ => {}
+        }
+    }
+
     /// The screens of the `Stack` the user is looking at.
     fn pile(&self) -> Pile {
         let last_in = |screen: &Screen| {
@@ -733,6 +776,39 @@ impl Headless {
         let pressed = serde_json::json!({ "id": id, "button": button, "text": text });
         self.fire(|| crate::wake::woken(&format!("button\n{pressed}"), |_| ()));
         crate::wake::hears("button")
+    }
+
+    /// What the user does to a call of the system: `answer`, `end`, `muted` or `unmuted`. Returns whether there is one.
+    pub(crate) fn press_call(&self, what: &str) -> bool {
+        let mut link = None;
+        let said = {
+            let mut calls = self.state.calls.borrow_mut();
+            let Some(at) = calls.iter().position(|one| match what {
+                "answer" => !one.is_answered,
+                "end" => true,
+                _ => one.is_answered,
+            }) else {
+                return false;
+            };
+            let id = calls[at].id.clone();
+            match what {
+                "answer" => {
+                    link = Some(calls[at].link.clone());
+                    calls[at].is_answered = true;
+                    if !calls[at].stays {
+                        calls.remove(at);
+                    }
+                    (id, "answered")
+                }
+                "end" => (id, if calls.remove(at).is_answered { "ended" } else { "declined" }),
+                _ => (id, what),
+            }
+        };
+        self.fire(|| say_of_call(&said.0, said.1));
+        if let Some(link) = link {
+            self.open_link(&link);
+        }
+        true
     }
 
     /// From now on a real SQLite answers every call of [`Database`](crate::Database), and of an
