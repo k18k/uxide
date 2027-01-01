@@ -4,7 +4,7 @@ description = "PDF documents as components in Rust: invoices, reports, tickets a
 language = "en"
 
 [output.html]
-site-url = "/uxide/uxpdf/"
+site-url = "/uxpdf/"
 git-repository-url = "https://github.com/k18k/uxide/tree/main/crates/uxpdf"
 no-section-label = true
 additional-css = ["uxpdf.css"]

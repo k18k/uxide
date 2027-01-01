@@ -2,8 +2,8 @@
 
 PDF documents as components, in Rust: invoices, reports, tickets and letters, from JSON or any other data.
 
-**[Documentation](https://k18k.github.io/uxide/uxpdf/)** · **[Try it in the browser](https://k18k.github.io/uxide/uxpdf/playground/)** ·
-[Templates](https://k18k.github.io/uxide/uxpdf/templates.html)
+**[Documentation](https://docs.uxide.dev/uxpdf/)** · **[Try it in the browser](https://docs.uxide.dev/uxpdf/playground/)** ·
+[Templates](https://docs.uxide.dev/uxpdf/templates.html)
 
 <img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/src/images/uxpdf-templates.jpg" alt="An invoice, a report with a chart and a résumé, made with uxpdf">
 
@@ -66,7 +66,7 @@ of your own with kerning, and fallbacks for letters they lack. Passwords with AE
 PDF/A-3b, PDF/UA-1, attached files and electronic invoices, and fields to fill in.
 
 It does not have HTML, changing files that exist, scripts such as Arabic, Hebrew and Hindi, signatures and footnotes. The
-documentation [compares it with others](https://k18k.github.io/uxide/uxpdf/compared.html).
+documentation [compares it with others](https://docs.uxide.dev/uxpdf/compared.html).
 
 ## How it is tested
 

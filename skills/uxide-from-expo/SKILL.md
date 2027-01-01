@@ -5,7 +5,7 @@ description: Move an Expo or React Native app to Uxide, the Rust framework for i
 
 # Moving an Expo app to Uxide
 
-Load the `uxide` skill too, or read https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md. It has the API; this page has the order of the work. The tables of what replaces what are in https://k18k.github.io/uxide/guide/expo.html: read them before the first screen.
+Load the `uxide` skill too, or read https://raw.githubusercontent.com/k18k/uxide/main/skills/uxide/SKILL.md. It has the API; this page has the order of the work. The tables of what replaces what are in https://docs.uxide.dev/guide/expo.html: read them before the first screen.
 
 ## 0. Say whether it is a good idea
 

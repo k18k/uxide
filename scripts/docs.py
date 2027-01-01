@@ -17,7 +17,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/src"
-SITE = "https://k18k.github.io/uxide/"
+SITE = "https://docs.uxide.dev/"
 
 ABOUT = """\
 > One Rust codebase for iOS, Android, the web, macOS and Linux, with each platform's own views: UIKit, Android views, the DOM, GTK 4.

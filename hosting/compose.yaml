@@ -1,0 +1,50 @@
+# The documentation behind tunnels of Entrypoint. The keys come from `.env` next to this file, and only the
+# tunnels have them. See README.md.
+x-tunnel: &tunnel
+  image: ghcr.io/k18k/entrypoint-connector:0.2.1
+  restart: unless-stopped
+  depends_on: [docs]
+  # Longer than the connector takes to leave its group.
+  stop_grace_period: 40s
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 128m
+  pids_limit: 128
+  networks: [inside, outside]
+  logging: &logging
+    options: { max-size: 10m, max-file: "2" }
+
+services:
+  docs:
+    image: ghcr.io/k18k/uxide-docs:latest
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      start_period: 20s
+      start_interval: 1s
+    # It has no way to the internet.
+    networks: [inside]
+    logging: *logging
+
+  docs-tunnel:
+    <<: *tunnel
+    command: ["tunnel", "--upstream", "http://docs:8080", "--health", "/health"]
+    environment:
+      ENTRYPOINT_CONNECT: ${DOCS_CONNECT}
+
+  # The old address of the playground, which only leads to the new one.
+  old-playground-tunnel:
+    <<: *tunnel
+    command: ["tunnel", "--upstream", "http://docs:8081", "--health", "/health"]
+    environment:
+      ENTRYPOINT_CONNECT: ${OLD_PLAYGROUND_CONNECT}
+
+networks:
+  inside:
+    internal: true
+  outside: {}

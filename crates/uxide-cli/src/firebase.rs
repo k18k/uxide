@@ -21,7 +21,7 @@ pub fn write(project: &Project, folder: &Path, is_used: bool) -> Result<(), Stri
         if is_used {
             println!(
                 "No messages of a server on Android without `google_services`: \
-                 https://k18k.github.io/uxide/guide/push.html#android"
+                 https://docs.uxide.dev/guide/push.html#android"
             );
         }
         return remove(&target);

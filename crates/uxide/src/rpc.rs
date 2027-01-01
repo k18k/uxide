@@ -155,7 +155,7 @@
 //!   let call = double("two");
 //!   ```
 //!
-//! The [guide](https://k18k.github.io/uxide/guide/server.html) explains all of it.
+//! The [guide](https://docs.uxide.dev/guide/server.html) explains all of it.
 
 mod call;
 mod error;

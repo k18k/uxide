@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.10. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://k18k.github.io/uxide/reference/support.html).
+What Uxide has, what is partly there and what is missing. State of December 2026, version 0.10. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://docs.uxide.dev/reference/support.html).
 
 ## Principles
 
@@ -31,14 +31,14 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 ## Not planned
 
 - **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
-- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://k18k.github.io/uxide/guide/patches.html) replace them. The [preview app](https://k18k.github.io/uxide/guide/preview.html) stands on the same ground.
+- **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://docs.uxide.dev/guide/patches.html) replace them. The [preview app](https://docs.uxide.dev/guide/preview.html) stands on the same ground.
 - **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
-- **An element for maps.** Android has none of its own, so it would stand on a service of somebody else. A [`Native`](https://k18k.github.io/uxide/guide/native.html) element shows the map of your choice. (#243)
-- **PDF in the framework.** It is a crate of its own, [uxpdf](https://k18k.github.io/uxide/uxpdf/), which works [in an app](https://k18k.github.io/uxide/guide/pdf.html) and without Uxide.
+- **An element for maps.** Android has none of its own, so it would stand on a service of somebody else. A [`Native`](https://docs.uxide.dev/guide/native.html) element shows the map of your choice. (#243)
+- **PDF in the framework.** It is a crate of its own, [uxpdf](https://docs.uxide.dev/uxpdf/), which works [in an app](https://docs.uxide.dev/guide/pdf.html) and without Uxide.
 
 ## Status
 
-`[x]` done, `[~]` partly, `[ ]` missing. What is missing only on some platforms is not here but in [the table](https://k18k.github.io/uxide/reference/support.html).
+`[x]` done, `[~]` partly, `[ ]` missing. What is missing only on some platforms is not here but in [the table](https://docs.uxide.dev/reference/support.html).
 
 ### Core
 
@@ -87,15 +87,15 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 
 - [x] `--cfg uxide_gtk` makes a build an app for Linux; a server is [another build](docs/src/contributing/architecture.md#a-server-and-an-app-are-separate-builds)
 - [x] Linux: all elements, navigation, dialogs, network, storage, keys and menus, with [a guide](docs/src/guide/gtk.md). Tried only on virtual screens, with X11 and Wayland.
-- [~] Linux: [most modules](https://k18k.github.io/uxide/reference/support.html#modules), tested with a made-up camera, microphone, browser and place
+- [~] Linux: [most modules](https://docs.uxide.dev/reference/support.html#modules), tested with a made-up camera, microphone, browser and place
 - [x] Components for some targets, checked by the compiler, with `else` for the others
 - [x] macOS through Mac Catalyst: all elements, navigation, dialogs, the menu bar, keys, files, folders, databases, sockets and the rest that [an app in a window](tests/mac) tries by itself
-- [~] macOS: modules that need a camera, a microphone, a finger or a permission [compile and are not tried](https://k18k.github.io/uxide/reference/support.html#modules)
+- [~] macOS: modules that need a camera, a microphone, a finger or a permission [compile and are not tried](https://docs.uxide.dev/reference/support.html#modules)
 - [~] `uxide run mac` with `--watch` and `--hot`, `uxide build mac`, `uxide submit mac`. Signing with a team, notarization and the App Store have not been tried.
 - [x] `uxide run gtk`, and `uxide build gtk` with `.deb`, `.rpm` and a package for pacman, for `x86_64`, `aarch64` and `armv7`
 - [x] A manifest for Flatpak
 - [ ] Linux: AppImage, Snap, signed packages
-- [~] Windows with WinUI 3: all elements, navigation, dialogs, network, storage, keys and menus, `uxide run windows` and `uxide build windows`, with [a guide](docs/src/guide/windows.md). What a camera, a microphone or a finger is needed for [is not tried](https://k18k.github.io/uxide/reference/support.html#modules).
+- [~] Windows with WinUI 3: all elements, navigation, dialogs, network, storage, keys and menus, `uxide run windows` and `uxide build windows`, with [a guide](docs/src/guide/windows.md). What a camera, a microphone or a finger is needed for [is not tried](https://docs.uxide.dev/reference/support.html#modules).
 - [x] Windows: an installer, with `uxide build windows --msi`
 - [ ] Windows: a package for the Microsoft Store, `uxide test windows`, patches
 
@@ -131,12 +131,12 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 - [ ] Comparing screenshots with stored ones; pictures of a browser
 - [x] `uxide new`, `run`, `build`, `open`; several platforms at once
 - [x] Starts with several screens (`uxide new --template`), and `uxide upgrade` for the next version
-- [x] A [playground in the browser](https://uxide-playground.mwdentry.stream/), and [the server for it](https://github.com/k18k/uxide/tree/main/playground) to host your own
+- [x] A [playground in the browser](https://playground.uxide.dev/), and [the server for it](https://github.com/k18k/uxide/tree/main/playground) to host your own
 - [x] Projects generated from `uxide.toml`; every icon size made from one image
 - [x] `--watch` on every platform
-- [x] [Documentation](https://k18k.github.io/uxide/) with tested examples
+- [x] [Documentation](https://docs.uxide.dev/) with tested examples
 - [x] A skill for coding agents, with tested examples, and an `AGENTS.md` in new apps
-- [x] Hot reload that keeps state and the open screens, on every platform; on iOS in the simulator only. The [documentation](https://k18k.github.io/uxide/guide/hot-reload.html) lists its limits.
+- [x] Hot reload that keeps state and the open screens, on every platform; on iOS in the simulator only. The [documentation](https://docs.uxide.dev/guide/hot-reload.html) lists its limits.
 - [~] A panic in a handler shows an alert instead of closing the app (iOS and Android). On the web it stops the app after showing the message.
 - [~] Readable errors for the usual mistakes in `ux!`. Some type errors are still hard to read.
 - [x] Inspector, in the app and on your computer: the elements with their place in the code, the signals, and what has changed why
@@ -149,7 +149,7 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 - [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
 - [x] Which screens are used, for any analytics service (`on_screen`), and the question of App Tracking Transparency
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
-- [~] [Patches](https://k18k.github.io/uxide/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet
+- [~] [Patches](https://docs.uxide.dev/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet
 - [x] A splash screen of your own, which can wait for the first data
 - [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them
 - [x] Several builds of one app side by side, such as staging and production (`--variant`)
@@ -180,4 +180,4 @@ The app in `examples/tour`, December 2026:
 | A list with a million rows (iOS) | responds at once, 0% CPU when idle, 390 MB of memory |
 | A list with 90,000 rows (web) | 2 ms to change the row count, 15 rows in the DOM |
 
-Start time, memory, sizes and scrolling next to the same app made with Expo are in [Measurements](https://k18k.github.io/uxide/contributing/measurements.html), from an emulator and a simulator. They have not been measured on phones.
+Start time, memory, sizes and scrolling next to the same app made with Expo are in [Measurements](https://docs.uxide.dev/contributing/measurements.html), from an emulator and a simulator. They have not been measured on phones.

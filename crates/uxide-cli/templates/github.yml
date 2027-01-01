@@ -3,7 +3,7 @@
 # Every push is tested. A tag such as v1.2.0 builds the app, signs it and uploads
 # it to the stores; v1.2.0-staging does the same with [variant.staging] of
 # uxide.toml. `Run workflow` on GitHub ships a branch. What that needs is
-# explained at https://k18k.github.io/uxide/guide/ci.html
+# explained at https://docs.uxide.dev/guide/ci.html
 name: App
 
 on:

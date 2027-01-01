@@ -10,7 +10,7 @@ pub struct User {
 }
 
 /// Gives the token of a new session. An example needs no password; yours does:
-/// https://k18k.github.io/uxide/guide/sessions.html
+/// https://docs.uxide.dev/guide/sessions.html
 #[rpc::mutation]
 pub async fn sign_in(app: App, name: String) -> rpc::Result<String> {
     let name = name.trim().to_string();

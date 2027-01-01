@@ -56,3 +56,29 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # docs.uxide.dev: the server takes this image by itself, see hosting/README.md.
+  image:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read # to get what the job above has built
+      contents: read
+      packages: write # to publish the image
+    env:
+      IMAGE: ghcr.io/k18k/uxide-docs
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          gh run download "$GITHUB_RUN_ID" --name github-pages --dir "$RUNNER_TEMP/book"
+          mkdir hosting/site && tar -xf "$RUNNER_TEMP/book/artifact.tar" -C hosting/site
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" hosting
+      - run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # One after the other: the first one creates the package.
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

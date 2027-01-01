@@ -144,7 +144,7 @@ impl Notifications {
     /// of later ones too. The [guide] has the steps at Apple and in Firebase, and
     /// what the server sends.
     ///
-    /// [guide]: https://k18k.github.io/uxide/guide/push.html
+    /// [guide]: https://docs.uxide.dev/guide/push.html
     #[inline]
     pub fn register() -> Call<Push, Result<PushToken, String>> {
         Push::register()

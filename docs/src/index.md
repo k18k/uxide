@@ -36,7 +36,7 @@ fn main() {
 }
 ```
 
-[Try it in the playground](https://uxide-playground.mwdentry.stream/): change this example and see it run, without installing anything.
+[Try it in the playground](https://playground.uxide.dev/): change this example and see it run, without installing anything.
 
 ## How it works
 
@@ -46,9 +46,9 @@ State lives in signals. `"Count: {count}"` is tied to that one label: when `coun
 
 ## PDF documents too
 
-[uxpdf](https://k18k.github.io/uxide/uxpdf/) is the same idea for paper: invoices, reports and tickets from components. It works [inside an app](guide/pdf.md), on a server, as a command and in the browser, where you can [try it now](https://k18k.github.io/uxide/uxpdf/playground/).
+[uxpdf](https://docs.uxide.dev/uxpdf/) is the same idea for paper: invoices, reports and tickets from components. It works [inside an app](guide/pdf.md), on a server, as a command and in the browser, where you can [try it now](https://docs.uxide.dev/uxpdf/playground/).
 
-[![An invoice, a report with a chart and a résumé, made with uxpdf](images/uxpdf-templates.jpg)](https://k18k.github.io/uxide/uxpdf/templates.html)
+[![An invoice, a report with a chart and a résumé, made with uxpdf](images/uxpdf-templates.jpg)](https://docs.uxide.dev/uxpdf/templates.html)
 
 ## Is it ready?
 

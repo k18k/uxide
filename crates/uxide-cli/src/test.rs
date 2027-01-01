@@ -53,7 +53,7 @@ pub fn run(platforms: &[&str], wanted: Option<&str>, device: Option<&str>) -> Re
         .any(|file| std::fs::read_to_string(file).is_ok_and(|code| code.contains("uxide::tests")));
     if !has_tests {
         return Err("this app has no tests for a device. They go into a module with `#[uxide::tests]`, \
-                    see https://k18k.github.io/uxide/guide/testing.html"
+                    see https://docs.uxide.dev/guide/testing.html"
             .to_string());
     }
     let project = project.with_tests();

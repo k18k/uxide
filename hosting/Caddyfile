@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# The documentation.
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	respond /health 200
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}
+
+# The address where the playground was until January 2027. What follows the `#` in a link, the code of
+# the visitor, stays: browsers take it along.
+:8081 {
+	handle /health {
+		respond 200
+	}
+	handle {
+		redir https://playground.uxide.dev{uri} 308
+	}
+}

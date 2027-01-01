@@ -58,7 +58,7 @@ mod windows;
 /// The camera fills the screen, with a button to close it, and closes with the first
 /// code. iOS wants `NSCameraUsageDescription` under `[ios.info]` in `uxide.toml`.
 /// On Android it brings along the library ZXing, whose license an app has to
-/// mention: see the [guide](https://k18k.github.io/uxide/guide/media.html#scanning-codes).
+/// mention: see the [guide](https://docs.uxide.dev/guide/media.html#scanning-codes).
 /// Among browsers, those based on Chromium can read codes on Android and on a Mac;
 /// in others it fails with a reason.
 #[native_module(ios = "UxideScanner", android = "dev.uxide.Scanner", web = "UxideScanner", gtk = gtk, windows = windows, mac)]

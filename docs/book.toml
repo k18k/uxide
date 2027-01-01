@@ -4,7 +4,7 @@ description = "Build iOS, Android, web, macOS, Linux and Windows apps from one R
 language = "en"
 
 [output.html]
-site-url = "/uxide/"
+site-url = "/"
 git-repository-url = "https://github.com/k18k/uxide"
 edit-url-template = "https://github.com/k18k/uxide/edit/main/docs/{path}"
 no-section-label = true

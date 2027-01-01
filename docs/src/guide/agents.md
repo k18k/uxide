@@ -8,8 +8,8 @@ Uxide is newer than what most models have learned. Without help, an assistant gu
 
 | File | For |
 |---|---|
-| [llms-full.txt](https://k18k.github.io/uxide/llms-full.txt) | The whole documentation in one file. Attach it to a chat, or give its address to an assistant with a large context |
-| [llms.txt](https://k18k.github.io/uxide/llms.txt) | A list of all pages with one line about each. For an assistant that can open addresses and reads only what it needs |
+| [llms-full.txt](https://docs.uxide.dev/llms-full.txt) | The whole documentation in one file. Attach it to a chat, or give its address to an assistant with a large context |
+| [llms.txt](https://docs.uxide.dev/llms.txt) | A list of all pages with one line about each. For an assistant that can open addresses and reads only what it needs |
 
 Three pages are worth naming when a question is small:
 
@@ -42,7 +42,7 @@ In a chat without the skill, begin with this and change the last two lines:
 
 ```text
 I am writing an app with Uxide, a Rust framework with native views for iOS,
-Android and the web. Read https://k18k.github.io/uxide/llms-full.txt first.
+Android and the web. Read https://docs.uxide.dev/llms-full.txt first.
 It is not Dioxus, Leptos or React Native: when they differ, the page is right.
 - A component runs once. Only closures, memo and texts like "{count}" follow a signal.
 - Use only elements and properties that the quick reference lists.

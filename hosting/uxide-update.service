@@ -1,0 +1,10 @@
+[Unit]
+Description=Newest documentation and playground of Uxide
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/uxide-docs/update.sh
+# Unpacking must not take the processor from the playground.
+Nice=10

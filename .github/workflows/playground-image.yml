@@ -1,9 +1,11 @@
 # Builds the image of the playground and publishes it, so that a small server
-# only has to download it. Started by hand.
+# only has to download it. Every release does that, and it can be started by hand
+# from a tag. playground.uxide.dev takes the newest one by itself.
 name: Playground image
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

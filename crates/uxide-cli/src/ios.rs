@@ -972,7 +972,7 @@ pub fn build(as_archive: bool) -> Result<(), String> {
     let has_team = project.config.ios.team.is_some();
     if as_archive && !has_team {
         return Err("the App Store takes only signed apps: set `team` under [ios] in uxide.toml, \
-                    see https://k18k.github.io/uxide/guide/ship.html#ios"
+                    see https://docs.uxide.dev/guide/ship.html#ios"
             .to_string());
     }
     ensure_target(DEVICE_TARGET)?;
@@ -1053,7 +1053,7 @@ pub fn optimized(project: &Project, as_archive: bool) -> Result<PathBuf, String>
     for (api, name) in privacy.missing(&reasons(&used), &code) {
         println!(
             "The app uses {} ({api}). The App Store wants the reason: say it with {api} under [ios.privacy.reasons] \
-             in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know",
+             in uxide.toml, see https://docs.uxide.dev/guide/ship.html#what-apple-wants-to-know",
             name.trim_start_matches("_OBJC_CLASS_$_").trim_start_matches('_')
         );
     }

@@ -1,5 +1,5 @@
 //! What a procedure gets first. Its type says who may call. Add a `Session` with a middleware here
-//! once people sign in: https://k18k.github.io/uxide/guide/sessions.html
+//! once people sign in: https://docs.uxide.dev/guide/sessions.html
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 

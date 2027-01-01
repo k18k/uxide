@@ -6,10 +6,10 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 New, on iOS and Android:
 
-- **The app can look at a message of a server before the user sees it**, also while it is closed: `Notifications::on_wake` in a function with `#[uxide::wake]`. For messages that are encrypted, or that only say where to look. See [the guide](https://k18k.github.io/uxide/guide/push.html#while-the-app-is-closed).
-- **The number on the icon of the app**: `Notifications::badge(count)`, also in `#[uxide::wake]`, so that it is right while the app is closed. On the Mac and in browsers too. See [the guide](https://k18k.github.io/uxide/guide/files.html#notifications). (#230)
+- **The app can look at a message of a server before the user sees it**, also while it is closed: `Notifications::on_wake` in a function with `#[uxide::wake]`. For messages that are encrypted, or that only say where to look. See [the guide](https://docs.uxide.dev/guide/push.html#while-the-app-is-closed).
+- **The number on the icon of the app**: `Notifications::badge(count)`, also in `#[uxide::wake]`, so that it is right while the app is closed. On the Mac and in browsers too. See [the guide](https://docs.uxide.dev/guide/files.html#notifications). (#230)
 - **Calls that ring**, with CallKit on iOS and over the lock screen on Android: `Wake::Ring` and `Ringing`. With `own_sound` an answered call stays one of the system on iOS and works on a locked phone.
-- **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://k18k.github.io/uxide/guide/media.html#frames-of-your-own).
+- **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://docs.uxide.dev/guide/media.html#frames-of-your-own).
 - **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
 
 An iOS app with a function for messages (`#[uxide::wake]`) has the Rust code once, in a framework that the app and its program for messages share, in a release and while you try it on an iPhone. Otherwise both would have all of it: a release of 47 MB instead of 80 in an app with large libraries. It does not work with `xcframeworks`, and there both keep their own.
@@ -89,7 +89,7 @@ Fixed:
 
 New:
 
-- `uxide build windows` makes an installer too, an `.msi` file: the app gets into the Start menu and the list of installed apps, where people can remove it, and a newer version takes the place of the older one. It asks for no administrator, and nothing has to be installed to build it. The [guide](https://k18k.github.io/uxide/guide/windows.html#the-installer) says more.
+- `uxide build windows` makes an installer too, an `.msi` file: the app gets into the Start menu and the list of installed apps, where people can remove it, and a newer version takes the place of the older one. It asks for no administrator, and nothing has to be installed to build it. The [guide](https://docs.uxide.dev/guide/windows.html#the-installer) says more.
 
 ## 0.8.0 (2026-12-30)
 
@@ -100,7 +100,7 @@ To change in your app:
 
 New:
 
-- Apps for Windows 11 with the views of WinUI 3: `uxide run windows` opens the app in a window, and `uxide build windows` makes a folder and a `.zip` to give away. Rust is all that a developer has to install. The [guide](https://k18k.github.io/uxide/guide/windows.html) says what is there and what is not. (#139)
+- Apps for Windows 11 with the views of WinUI 3: `uxide run windows` opens the app in a window, and `uxide build windows` makes a folder and a `.zip` to give away. Rust is all that a developer has to install. The [guide](https://docs.uxide.dev/guide/windows.html) says what is there and what is not. (#139)
 - `uxide run windows --hot`: the new version starts in the place of the old one and goes on with its state. (#139)
 - `[windows]` in `uxide.toml`, with the sizes of the window and `developer`.
 - A component without a body can be for Windows, for Linux or for both: `#[component(gtk, windows)]`, with a file in the folder of each.
@@ -120,7 +120,7 @@ To change in your app:
 
 - An app with 0.5 gets no patches that are made with this version. Send it a new version through the stores first.
 
-- The server of an app has a new shape, and the one before is gone: `#[endpoint]`, `#[endpoints]` with `Handlers`, `serve_in`, `Layer`, `query_endpoint`, `mutation_endpoint` and `stream_endpoint`. There is no way to keep both. The [guide](https://k18k.github.io/uxide/guide/server.html) shows the new one. (#172)
+- The server of an app has a new shape, and the one before is gone: `#[endpoint]`, `#[endpoints]` with `Handlers`, `serve_in`, `Layer`, `query_endpoint`, `mutation_endpoint` and `stream_endpoint`. There is no way to keep both. The [guide](https://docs.uxide.dev/guide/server.html) shows the new one. (#172)
 - What belongs to it is in `uxide::rpc` and no longer in the prelude: `rpc::Refusal`, `rpc::Topic`, `rpc::Failed`, `rpc::Service`.
 
 New:
@@ -149,7 +149,7 @@ To change in your app:
 
 New:
 
-- [What works where](https://k18k.github.io/uxide/reference/support.html): a table of every element, module and command for each platform, with how it was tried, and which gaps will stay.
+- [What works where](https://docs.uxide.dev/reference/support.html): a table of every element, module and command for each platform, with how it was tried, and which gaps will stay.
 - `width` and `height` under `[desktop]`: how large the window of a desktop app is at the first start.
 - The examples run on computers too, and `folio` on phones.
 - `spans` of a `Text` have their looks on Android and the web too, and `font` of a `TextInput` works there.
@@ -161,7 +161,7 @@ New:
 - `Headless`: `use_database()` runs `Database` in a real SQLite. (#165)
 - `uxide run web --hot` and `uxide run gtk --hot`: hot reload on every platform. The web page loads again and goes on with its state and its open screens; on Linux the window stays. And everywhere a signal with a type of your own keeps its value if the type has `Serialize` and `Deserialize`.
 - `uxide run` starts the server of a full-stack app too, on every platform, and starts it again when its code has changed. If its port is taken, the next free one will do, and the app is told. `server` under `[run]` names one in a package of its own.
-- [`uxide run --preview`](https://k18k.github.io/uxide/guide/preview.html): your app on a phone from a QR code, with native views and without a build for that phone. Changes load by themselves, and the app keeps its state, also on an iPhone. `uxide preview install` puts the app that scans the code on your phone. Tried in simulators and emulators, not on phones yet. (#157)
+- [`uxide run --preview`](https://docs.uxide.dev/guide/preview.html): your app on a phone from a QR code, with native views and without a build for that phone. Changes load by themselves, and the app keeps its state, also on an iPhone. `uxide preview install` puts the app that scans the code on your phone. Tried in simulators and emulators, not on phones yet. (#157)
 - `Tabs`, `Stack` and `routes` work inside of a patchable component.
 - `uxide test mac` runs the tests of an app in a window that nobody sees.
 
@@ -184,10 +184,10 @@ Fixed:
 
 New:
 
-- [Desktop apps for macOS](https://k18k.github.io/uxide/guide/desktop.html#macos) with the controls of the Mac: `uxide run mac` opens the app in a window, also with `--watch` and `--hot`, and `uxide build mac` makes an image for Macs with processors from Apple and Intel, signed and shown to Apple if there is a team. Shortcuts stand in the menu bar. `mac` is a target of its own. Not tried: signing with a team, the App Store, and modules such as the camera.
+- [Desktop apps for macOS](https://docs.uxide.dev/guide/desktop.html#macos) with the controls of the Mac: `uxide run mac` opens the app in a window, also with `--watch` and `--hot`, and `uxide build mac` makes an image for Macs with processors from Apple and Intel, signed and shown to Apple if there is a team. Shortcuts stand in the menu bar. `mac` is a target of its own. Not tried: signing with a team, the App Store, and modules such as the camera.
 - `[desktop]` in `uxide.toml`: how small people can make the window. `shortcut_label("Ctrl+S")`: `⌘S` or `Ctrl+S`, as the user knows it.
-- [Desktop apps for Linux](https://k18k.github.io/uxide/guide/desktop.html) with the widgets of GTK 4: `uxide run gtk` opens the app in a window, and `uxide build gtk` makes packages for Debian and Ubuntu, Fedora and openSUSE, and Arch, and a manifest for Flatpak, for `x86_64`, `aarch64` and `armv7` with `--arch`. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://k18k.github.io/uxide/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
-- [Components for some targets](https://k18k.github.io/uxide/guide/targets.html): `#[component(ios, android)]` or `#[component(not(web))]`. The compiler refuses such a component elsewhere, unless `Name {} else { … }` says what takes its place. `#[component(gtk)]` without a body, and `gtk` in `#[native_module]`, take a native half in Rust from the folder `gtk`.
+- [Desktop apps for Linux](https://docs.uxide.dev/guide/desktop.html) with the widgets of GTK 4: `uxide run gtk` opens the app in a window, and `uxide build gtk` makes packages for Debian and Ubuntu, Fedora and openSUSE, and Arch, and a manifest for Flatpak, for `x86_64`, `aarch64` and `armv7` with `--arch`. It is tried on virtual screens only. A server and a desktop app are [separate builds](https://docs.uxide.dev/contributing/architecture.html#a-server-and-a-desktop-app-are-separate-builds); nothing changes for servers and tests.
+- [Components for some targets](https://docs.uxide.dev/guide/targets.html): `#[component(ios, android)]` or `#[component(not(web))]`. The compiler refuses such a component elsewhere, unless `Name {} else { … }` says what takes its place. `#[component(gtk)]` without a body, and `gtk` in `#[native_module]`, take a native half in Rust from the folder `gtk`.
 - `Split`: two areas with a line between them that the user drags. `IconButton`: a button that is only an icon. `Handler`: a handler as a property of your own component.
 - `spans` of a `Text` gives its parts colors, weights and fonts of their own, and `font` a `TextInput` its font: on iOS, macOS and Linux for now, see the roadmap.
 - `Request::start` returns something to `cancel()` the request with. iOS, macOS and Linux close the connection.
@@ -209,7 +209,7 @@ Fixed:
 
 New:
 
-- [Patches](https://k18k.github.io/uxide/guide/patches.html): components with `#[component(patchable)]` can be corrected in an app that is in the stores already. `uxide patch ios android` makes and signs the files for any server, and refuses what does not fit a released version. A broken patch gives its place to the one before it. Only an app with the feature `patchable` contains anything of it. Tried in simulators and emulators, not on phones, and no store has reviewed such an app yet.
+- [Patches](https://docs.uxide.dev/guide/patches.html): components with `#[component(patchable)]` can be corrected in an app that is in the stores already. `uxide patch ios android` makes and signs the files for any server, and refuses what does not fit a released version. A broken patch gives its place to the one before it. Only an app with the feature `patchable` contains anything of it. Tried in simulators and emulators, not on phones, and no store has reviewed such an app yet.
 
 Fixed:
 
@@ -219,7 +219,7 @@ Fixed:
 
 To change in your app:
 
-- `serve` and `serve_with` of an `endpoint` give a warning, because they do not say who may call it: write `todo::serve_in(&public, async |(), id| …)` with `let public = Layer::new();`. What reads the headers of a request belongs into a [step](https://k18k.github.io/uxide/guide/server.html#the-server).
+- `serve` and `serve_with` of an `endpoint` give a warning, because they do not say who may call it: write `todo::serve_in(&public, async |(), id| …)` with `let public = Layer::new();`. What reads the headers of a request belongs into a [step](https://docs.uxide.dev/guide/server.html#the-server).
 - An `endpoint` that is described with `-> Result<Post, PostError>` gives `PostError` to the app as `Failed::Refused`, and its handler returns `Ok(Err(…))`.
 - A release build sends nothing to the server of `http::set_base_url` if its address begins with `http://`, unless the server is on the device itself. For one in a network of your own there is `http::allow_unencrypted()`.
 - A `Refusal` is not an `Error` any more, so that `?` can turn every error into one. Make it with `Refusal::new`.
@@ -233,8 +233,8 @@ New:
 - `uxide::server::run_blocking(service, "127.0.0.1:8080")` puts a `Service` on the network, with the feature `server`. Slow or silent connections cannot hold it up, and it ends without cutting off open requests. `uxide new --template server` uses it, in place of axum.
 - `Service` has limits for the size of a request, the time for an answer and the number of open streams, and `merge`, `nest` and `allow_origin`. A panic or an error in a handler goes to the log of the server, and the app hears only that something went wrong.
 - `AnswerOf<add_post>` and `ErrorOf<add_post>` name the types of an endpoint.
-- The guide has a page on [PDF documents](https://k18k.github.io/uxide/guide/pdf.html) in an app and on its server, made with the crate [uxpdf](https://k18k.github.io/uxide/uxpdf/).
-- The guide has a page on [sessions](https://k18k.github.io/uxide/guide/sessions.html) with signing in and out written out, and says [which changes](https://k18k.github.io/uxide/guide/server.html#apps-that-are-not-updated) of a description older apps survive.
+- The guide has a page on [PDF documents](https://docs.uxide.dev/guide/pdf.html) in an app and on its server, made with the crate [uxpdf](https://docs.uxide.dev/uxpdf/).
+- The guide has a page on [sessions](https://docs.uxide.dev/guide/sessions.html) with signing in and out written out, and says [which changes](https://docs.uxide.dev/guide/server.html#apps-that-are-not-updated) of a description older apps survive.
 
 Fixed:
 
@@ -253,14 +253,14 @@ New:
 
 - The project has a [logo](https://github.com/k18k/uxide/tree/main/assets/logo). An app that names no icon gets a plain gray one instead of a `U`.
 - `Database::encrypted("records.db")` is a database that nobody can read from a copy of the app's files: SQLCipher encrypts it, with a key that the Keychain or the Keystore keeps. `encrypt_from` moves a plain database into it. Only an app that calls it contains SQLCipher.
-- `Scanner` reads codes on Android too, with the library ZXing, whose license your app has to [mention](https://k18k.github.io/uxide/guide/media.html#scanning-codes). An `.or(…)` you wrote for Android still compiles. `Scanner::scan_only` looks for some kinds of codes only.
+- `Scanner` reads codes on Android too, with the library ZXing, whose license your app has to [mention](https://docs.uxide.dev/guide/media.html#scanning-codes). An `.or(…)` you wrote for Android still compiles. `Scanner::scan_only` looks for some kinds of codes only.
 - Android: `Permission::access` answers `Denied` also after the user has refused a module that asks by itself, such as `Scanner`. An app that uses the camera stays visible in Google Play for devices without one.
 - `Lottie` plays the animations that designers hand over, in JSON or as `.lottie`: once or again and again, faster or slower, or moved by the app with `progress`. The library for it is only in an app that uses the element.
 - Android: the controls of a `Video` have picture in picture, as on iOS and in browsers.
 - `on_next` and `on_previous` on a player show buttons for another title on the lock screen, in the notification and in browsers.
-- Messages from a server: `Notifications::register` gives the token of Apple, Firebase or the browser, `on_token` hears of every later one, `on_message` of messages while the app is in front, and a tap opens the app at the link in the message. `google_services` under `[android]` and `push_key` under `[web]` in `uxide.toml` set it up; the [guide](https://k18k.github.io/uxide/guide/push.html) has the steps and a sender in Rust. Only an app that calls it contains any of it.
-- The documentation has [measurements](https://k18k.github.io/uxide/contributing/measurements.html) of the same app made with Uxide and with Expo, with the scripts to repeat them on your phone, and says where Expo is ahead.
-- The documentation has a page on [what is different from Dioxus, Leptos and React Native](https://k18k.github.io/uxide/guide/differences.html), a [quick reference](https://k18k.github.io/uxide/reference/quick.html) with everything in tables, and a list of all [errors](https://k18k.github.io/uxide/reference/errors.html) with their fixes.
+- Messages from a server: `Notifications::register` gives the token of Apple, Firebase or the browser, `on_token` hears of every later one, `on_message` of messages while the app is in front, and a tap opens the app at the link in the message. `google_services` under `[android]` and `push_key` under `[web]` in `uxide.toml` set it up; the [guide](https://docs.uxide.dev/guide/push.html) has the steps and a sender in Rust. Only an app that calls it contains any of it.
+- The documentation has [measurements](https://docs.uxide.dev/contributing/measurements.html) of the same app made with Uxide and with Expo, with the scripts to repeat them on your phone, and says where Expo is ahead.
+- The documentation has a page on [what is different from Dioxus, Leptos and React Native](https://docs.uxide.dev/guide/differences.html), a [quick reference](https://docs.uxide.dev/reference/quick.html) with everything in tables, and a list of all [errors](https://docs.uxide.dev/reference/errors.html) with their fixes.
 
 Fixed:
 
@@ -448,7 +448,7 @@ Fixed:
 The first release.
 
 - `uxide`: signals bound directly to native views, the built-in elements, navigation, queries and mutations, context, theme, and backends for iOS (UIKit), Android (Android views), the web (DOM) and tests without a screen (`headless`).
-- A [documentation site](https://k18k.github.io/uxide/) with tested examples.
+- A [documentation site](https://docs.uxide.dev/) with tested examples.
 - `skills/uxide`: a skill for coding agents, and an `AGENTS.md` in every new app.
 - One app for phones and computers: `wide()`, `window_size()`, `Tabs` that become a sidebar, and `if` at the root of `ux!` for two different layouts.
 - Addresses for screens with `#[derive(Route)]`, `routes` and `go`: links that open the app, and the browser's address bar, back and forward.

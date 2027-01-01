@@ -65,6 +65,7 @@ If publishing stops halfway, run the failed jobs again: crates that are already 
    ```
 
 2. Check that [docs.rs/uxide](https://docs.rs/uxide) built the documentation.
+3. Open [the playground](https://playground.uxide.dev/) some minutes after the workflow. It takes the new version [by itself](https://github.com/k18k/uxide/blob/main/hosting/README.md).
 
 ## uxpdf
 

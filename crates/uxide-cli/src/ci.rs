@@ -28,7 +28,7 @@ pub fn write(host: &str, folder: &Path, keystore: Option<&str>) -> Result<(), St
         .replace("{{keystore}}", keystore.unwrap_or("release.jks"));
     crate::util::write_if_changed(&file, workflow.as_bytes())?;
     println!("Wrote {PLACE}: it tests every push, and a tag like v1.0.0 goes to the stores.");
-    println!("The keys for that are explained at https://k18k.github.io/uxide/guide/ci.html");
+    println!("The keys for that are explained at https://docs.uxide.dev/guide/ci.html");
     Ok(())
 }
 

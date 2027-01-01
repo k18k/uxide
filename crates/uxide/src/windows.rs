@@ -77,7 +77,7 @@ pub(crate) mod share;
 pub(crate) mod storage;
 pub(crate) mod touch;
 
-/// WinUI, for [controls of your own](https://k18k.github.io/uxide/guide/windows.html#controls-of-your-own):
+/// WinUI, for [controls of your own](https://docs.uxide.dev/guide/windows.html#controls-of-your-own):
 /// the classes that Uxide itself uses, and the crate that turns one into another. A control that
 /// is not here can come from bindings of your own, made with `windows-bindgen`.
 pub mod winui {

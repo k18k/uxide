@@ -174,7 +174,7 @@ pub fn ship(for_store: bool) -> Result<(), String> {
     let has_team = project.config.ios.team.is_some();
     if for_store && !has_team {
         return Err("the App Store takes only signed apps: set `team` under [ios] in uxide.toml, \
-                    see https://k18k.github.io/uxide/guide/mac.html"
+                    see https://docs.uxide.dev/guide/mac.html"
             .to_string());
     }
     let started = Instant::now();
@@ -200,7 +200,7 @@ pub fn ship(for_store: bool) -> Result<(), String> {
     if !has_team {
         println!(
             "It is signed for this computer alone, and other Macs refuse to open it: set `ios.team` in uxide.toml, \
-             see https://k18k.github.io/uxide/guide/mac.html"
+             see https://docs.uxide.dev/guide/mac.html"
         );
     } else if !is_known {
         println!(
