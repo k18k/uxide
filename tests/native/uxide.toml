@@ -1,0 +1,17 @@
+# An app that takes every module along: scripts/native.sh builds it, so that no mistake in Swift or Kotlin
+# waits for somebody who uses the module.
+[app]
+name = "Uxide modules"
+id = "dev.uxide.native"
+version = "1.0.0"
+build = 1
+platforms = ["ios", "android"]
+
+[ios.info]
+NSCameraUsageDescription = "Nobody runs this app."
+NSContactsUsageDescription = "Nobody runs this app."
+NSFaceIDUsageDescription = "Nobody runs this app."
+NSLocationWhenInUseUsageDescription = "Nobody runs this app."
+NSMicrophoneUsageDescription = "Nobody runs this app."
+NSPhotoLibraryUsageDescription = "Nobody runs this app."
+NSUserTrackingUsageDescription = "Nobody runs this app."

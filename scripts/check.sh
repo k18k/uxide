@@ -67,9 +67,16 @@ step scripts/templates.sh
 # Nothing that the smallest app does not use may be in it.
 step scripts/size.sh
 
-# The app for the Mac, which checks itself in a real window.
+# The app for the Mac, which checks itself in a real window, and the Swift and Kotlin of every module.
 if [ "$(uname)" = Darwin ]; then
     step scripts/mac.sh
+    step cargo fmt --manifest-path tests/native/Cargo.toml --check
+    step scripts/native.sh ios
+    if [ -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}" ]; then
+        step scripts/native.sh android
+    else
+        printf '\nThe Kotlin of the modules was NOT compiled: there is no Android SDK.\n'
+    fi
 fi
 
 # The backend for Windows. Its crates are plain Rust, so Clippy needs no Windows; scripts/windows.sh

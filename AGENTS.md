@@ -30,7 +30,7 @@ Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps w
 | `hosting/` | What runs on docs.uxide.dev and playground.uxide.dev, and how the server takes new versions by itself. See [its README](hosting/README.md) |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
-| `tests/` | Apps that check Uxide itself: `mac` in a window, `driver` with every step of `uxide test`, `rpc` with a server that must not get into the app, `patches` compiled and from a package, and [`phone`](tests/phone/README.md), a list of what only a person with a device can try |
+| `tests/` | Apps that check Uxide itself: `mac` in a window, `driver` with every step of `uxide test`, `rpc` with a server that must not get into the app, `patches` compiled and from a package, `native` with every module only to compile their Swift and Kotlin, and [`phone`](tests/phone/README.md), a list of what only a person with a device can try |
 | `bench/compare/` | The same app in Uxide and in Expo, and scripts that measure both. See [its page](docs/src/contributing/measurements.md) |
 
 ## Commands
@@ -39,6 +39,7 @@ Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps w
 cargo test -p uxide        # the framework, no device needed
 scripts/check.sh           # what CI checks: format, Clippy for every platform, tests, docs
 scripts/mac.sh             # on a Mac: an app that checks itself in an invisible window (check.sh runs it too)
+scripts/native.sh          # a part of it on a Mac: compiles the Swift and Kotlin of every module, in about a minute
 scripts/gtk.sh         # a part of it: the backend for Linux, in a real window; needs GTK 4 and libsoup
 scripts/windows.sh         # the backend for Windows, in a real window; needs Windows 11, check.sh does not run it
 ```
