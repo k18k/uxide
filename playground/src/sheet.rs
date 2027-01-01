@@ -120,8 +120,8 @@ pub const SNIPPETS: &[(&str, &str)] = &[
 
 /// They hold whole screens, so they do not go between other elements.
 const AT_THE_ROOT: &[&str] = &["Tabs", "Tab", "Stack"];
-/// Made with methods, which a click cannot write.
-const WITH_METHODS: &[&str] = &["Native"];
+/// Made with methods or from a struct, which a click cannot write.
+const WITH_METHODS: &[&str] = &["Native", "Form", "Field"];
 
 /// An app with everything that a click puts in.
 pub fn all_snippets() -> String {

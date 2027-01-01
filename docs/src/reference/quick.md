@@ -136,10 +136,11 @@ Only for `ScrollView`:
 
 ### Field
 
+Its `label` stands above it, in place of that of the struct.
+
 | Property | Type | Follows |
 |---|---|---|
 | `of` | `SignUp::EMAIL`, made by `#[derive(Uxv)]` | |
-| `label` | text | yes |
 | `placeholder` | text | |
 | `form` | `FormOf<T>`, only for two forms of one struct | |
 
