@@ -42,6 +42,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| [`Form`, `Field`](../guide/forms.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.11 |
 | `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |

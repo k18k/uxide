@@ -142,9 +142,34 @@ Two areas with a line between them that the user drags, for [wide windows](../gu
 | `min`, `max` | How small and how large the first one can get |
 | `vertical` | `true`: the first area stands above the second, and `size` is its height |
 
+## Form
+
+The fields of a [form that comes from a struct](../guide/forms.md), and its button. Since 0.11.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `form` | What `form::<SignUp>()` returns | |
+| `on_submit` | `\|data: SignUp\| …`, when nothing is wrong | |
+| a string, or `text` | The button. Without one, call `form.submit()` | yes |
+| `disabled` | `bool`: the button waits, while the data is on its way | yes |
+| `gap` | Points between the fields; 16 unless set | |
+| children | A layout of your own. Without any it shows every field | |
+
+## Field
+
+One field of a [form](../guide/forms.md#a-layout-of-your-own). Since 0.11.
+
+| Property | Value | Reactive |
+|---|---|---|
+| `of` | Which one: `SignUp::EMAIL` | |
+| `label` | In place of that of the struct | yes |
+| `placeholder` | An example, shown while it is empty | |
+| `form` | Only for two forms of the same struct on one screen | |
+| a child | [An element of yours](../guide/forms.md#an-element-of-yours) in place of the usual one | |
+
 ## Slider, Select, Segments, RadioGroup, Checkbox, ProgressBar
 
-[Forms, choices and menus](../guide/controls.md) shows them. Since 0.2.
+[Choices and menus](../guide/controls.md) shows them. Since 0.2.
 
 | Element | Properties |
 |---|---|

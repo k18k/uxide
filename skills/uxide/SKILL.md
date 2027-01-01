@@ -318,6 +318,42 @@ assert_eq!(app.texts(), ["Saved"]);
 
 Changing the layout rebuilds what is inside the `if`, so create shared state above it. `window_size()` gives exact points.
 
+## Forms
+
+A form comes from a struct, also for one field. Do not write signals, checks and error texts by hand. `cargo add uxv`:
+
+```rust
+use uxide::prelude::*;
+use uxv::Uxv;
+
+#[derive(Uxv)]
+struct SignUp {
+    #[uxv(email, label = "E-mail")]
+    email: String,
+    #[uxv(password, min = 8)]
+    password: String,
+    #[uxv(rule = accepted, label = "I agree to the terms")]
+    terms: bool,
+}
+
+fn accepted(terms: &bool) -> bool {
+    *terms
+}
+
+#[component]
+fn Join() -> impl IntoView {
+    let form = form::<SignUp>();
+    ux! { Form { form: form, on_submit: |data: SignUp| alert("Welcome", &data.email), "Join" } }
+}
+# let app = uxide::headless::Headless::mount(Join);
+# app.click("Join");
+```
+
+- It shows every field, with its keyboard, and its mistakes at the right moment. Never disable the button for a mistake; `disabled: move || join.pending()` is for the time while it sends.
+- A layout of your own: put `Field { of: SignUp::EMAIL }` inside, in a `Row` or an `if`. An element inside a `Field` takes the place of the usual one, with `form.get(…)` and `form.set(…)`. Lists, maps and structs in the struct need that.
+- Steps: `if form.check([SignUp::EMAIL]) { step.set(2) }`. Data that comes later: `form.fill(data)`. From the server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
+- Rules: `min`, `max`, `email`, `url`, `date`, `same_as = password`, `rule = a_function`. An empty text is fine unless the field says `min = 1`. Other languages: `set_form_words`. [More](https://docs.uxide.dev/guide/forms.html).
+
 ## Data from a server
 
 Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. For a server of your own see the next part. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.

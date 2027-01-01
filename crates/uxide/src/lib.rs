@@ -386,6 +386,7 @@ mod documentation {
         Components: "docs/src/guide/components.md",
         State: "docs/src/guide/state.md",
         Elements: "docs/src/guide/elements.md",
+        FormsOfStructs: "docs/src/guide/forms.md",
         Controls: "docs/src/guide/controls.md",
         Motion: "docs/src/guide/motion.md",
         Canvas: "docs/src/guide/canvas.md",

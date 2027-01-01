@@ -232,12 +232,18 @@ impl Inner {
         Json::Object(all.filter(|(_, json): &(Cow<'static, str>, _)| *json != Json::Null).collect())
     }
 
+    fn is_choice(&self, issue: &Issue) -> bool {
+        let [Step::Key(name)] = &issue.path[..] else { return false };
+        self.place(name).is_some_and(|place| matches!(self.fields[place].value, Value::OneOf(..)))
+    }
+
     fn say(&self, issue: &Issue) -> String {
         if let Some(own) = SAY.with_borrow(Clone::clone).and_then(|say| say(issue)) {
             return own;
         }
         let limit = issue.limit.as_deref().unwrap_or_default();
         match &*issue.code {
+            "required" if self.is_choice(issue) => "Choose one".into(),
             "required" => "Fill this in".into(),
             "minLength" | "minItems" if limit == "1" => "Fill this in".into(),
             "minLength" => format!("Use at least {limit} characters"),
@@ -300,15 +306,17 @@ impl Inner {
         (value, wrong, whole)
     }
 
-    /// Takes the user to the first of these fields that is wrong.
+    /// Takes the user to the first of these fields that is wrong. Returns whether the cursor could go there: it can go
+    /// into a text, and not into a list or a checkbox.
     fn go_to_first(&self, wrong: impl Fn(usize) -> bool) -> bool {
         let first = self.shown.borrow().iter().copied().find(|place| wrong(*place));
-        if let Some(place) = first
-            && let Value::Text(_) = self.fields[place].value
-        {
-            self.fields[place].focus.take();
+        match first.map(|place| &self.fields[place]) {
+            Some(One { value: Value::Text(_), focus, .. }) => {
+                focus.take();
+                true
+            }
+            _ => false,
         }
-        first.is_some()
     }
 }
 
@@ -504,13 +512,16 @@ impl<T: Uxv + 'static> FormOf<T> {
         if value.is_some() {
             return value;
         }
-        let is_shown = inner.go_to_first(|place| wrong[place].is_some());
-        // A mistake that nobody can see would be a button that does nothing.
-        let shown = inner.shown.borrow();
-        let hidden = wrong.iter().enumerate().find(|(place, wrong)| wrong.is_some() && !shown.contains(place));
-        let hidden =
-            hidden.and_then(|(place, wrong)| Some(format!("{}: {}", inner.fields[place].label, wrong.as_ref()?)));
-        if let Some(text) = whole.or(hidden.filter(|_| !is_shown)) {
+        // A mistake that the user does not see would be a button that does nothing. So without a cursor at it, it
+        // stands at the button too.
+        let text = (!inner.go_to_first(|place| wrong[place].is_some())).then(|| {
+            let shown = inner.shown.borrow();
+            let places = shown.iter().copied().chain(0..inner.fields.len());
+            places
+                .into_iter()
+                .find_map(|place| Some(format!("{}: {}", inner.fields[place].label, wrong[place].as_ref()?)))
+        });
+        if let Some(text) = whole.or(text.flatten()) {
             inner.whole.set(Some(text));
         }
         None
@@ -597,7 +608,7 @@ impl<T: Uxv + 'static> Form<T> {
         self
     }
 
-    /// Whether the button does not react now, while the data is on its way: `move || join.is_running()`. Not for
+    /// Whether the button does not react now, while the data is on its way: `move || join.pending()`. Not for
     /// mistakes: the button shows them.
     pub fn disabled<M>(mut self, disabled: impl IntoProp<bool, M>) -> Self {
         self.disabled = disabled.into_prop();
@@ -964,7 +975,7 @@ mod tests {
         app.type_text("Age", "ten");
         app.click("Join");
         assert_eq!(app.focused().as_deref(), Some("Again"));
-        for text in ["It is not the same as “Password”", "Write a whole number", "Fill this in", "This is not right"]
+        for text in ["It is not the same as “Password”", "Write a whole number", "Choose one", "This is not right"]
         {
             assert!(says(&app, text), "{text}: {:?}", app.texts());
         }
@@ -980,7 +991,7 @@ mod tests {
         app.submit("E-mail");
         assert_eq!(app.focused().as_deref(), Some("Password"));
         app.submit("Age");
-        assert!(says(&app, "Fill this in"));
+        assert!(says(&app, "Choose one"));
         assert_eq!(app.focused().as_deref(), Some("E-mail"));
     }
 
@@ -1045,9 +1056,19 @@ mod tests {
         app.type_text("Again", "12345678");
         app.click("Join");
         // Nothing on the screen is wrong, so the form says what is.
-        assert!(says(&app, "Plan: Fill this in"), "{:?}", app.texts());
+        assert!(says(&app, "Plan: Choose one"), "{:?}", app.texts());
         step.set(1);
         assert_eq!(sent.get(), 0);
+    }
+
+    #[test]
+    fn a_mistake_without_a_cursor_stands_at_the_button_too() {
+        let (app, ..) = mounted();
+        for (label, text) in [("E-mail", "ada@example.com"), ("Password", "12345678"), ("Again", "12345678")] {
+            app.type_text(label, text);
+        }
+        app.click("Join");
+        assert!(says(&app, "Choose one") && says(&app, "Plan: Choose one"), "{:?}", app.texts());
     }
 
     #[test]
@@ -1079,6 +1100,6 @@ mod tests {
         let (app, ..) = mounted();
         set_form_words(|issue| (&*issue.code == "accepted").then(|| "Bez zgody się nie da".into()));
         app.click("Join");
-        assert!(says(&app, "Bez zgody się nie da") && says(&app, "Choose one") || says(&app, "Fill this in"));
+        assert!(says(&app, "Bez zgody się nie da") && says(&app, "Choose one"));
     }
 }
