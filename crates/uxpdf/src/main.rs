@@ -86,7 +86,7 @@ fn new(path: &Path, template: &str) -> Result<(), String> {
     let version = env!("CARGO_PKG_VERSION");
     let manifest = format!(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n\
-         uxpdf = \"{version}\"\nserde = {{ version = \"1\", features = [\"derive\"] }}\n\n\
+         uxpdf = \"{version}\"\nuxv = \"0.1\"\n\n\
          # A project of its own, also inside of another one.\n[workspace]\n"
     );
     write(&path.join("Cargo.toml"), manifest)?;
@@ -111,12 +111,14 @@ fn build(more: &[&str]) -> Result<PathBuf, String> {
     }
     let mut found = None;
     for line in String::from_utf8_lossy(&output.stdout).lines() {
-        let Ok(message) = serde_json::from_str::<serde_json::Value>(line) else { continue };
-        let is_program =
-            message["target"]["kind"].as_array().is_some_and(|kinds| kinds.iter().any(|kind| kind == "bin"));
-        if message["reason"] == "compiler-artifact" && is_program {
-            let files = message["filenames"].as_array().into_iter().flatten().filter_map(|file| file.as_str());
-            found = files.map(PathBuf::from).find(|file| !file.extension().is_some_and(|end| end == "js")).or(found);
+        let Ok(message) = uxv::Json::parse(line) else { continue };
+        let kinds = message.get("target").and_then(|target| target.get("kind")).map_or(&[][..], uxv::Json::items);
+        let is_program = kinds.iter().any(|kind| kind.as_text() == Some("bin"));
+        let is_artifact = message.get("reason").and_then(uxv::Json::as_text) == Some("compiler-artifact");
+        if is_artifact && is_program {
+            let files = message.get("filenames").map_or(&[][..], uxv::Json::items);
+            let mut files = files.iter().filter_map(uxv::Json::as_text).map(PathBuf::from);
+            found = files.find(|file| !file.extension().is_some_and(|end| end == "js")).or(found);
         }
     }
     found.ok_or("the project has no program: put `uxpdf::generators!(…)` into src/main.rs".into())

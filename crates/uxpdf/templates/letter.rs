@@ -1,7 +1,7 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     from: Vec<String>,
     to: Vec<String>,

@@ -6,34 +6,39 @@
 mod module {
     use std::cell::RefCell;
 
-    use serde_json::json;
     use uxpdf::wasm;
+    use uxv::Json;
 
     thread_local! {
         static FILE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
 
     fn done(input: &[u8]) -> Vec<u8> {
-        let read: serde_json::Value = serde_json::from_slice(input).unwrap_or_default();
-        let text = |name: &str| read[name].as_str().unwrap_or_default();
+        let input = String::from_utf8_lossy(input);
+        let read = Json::parse(&input).unwrap_or_default();
+        let text = |name: &str| read.get(name).and_then(Json::as_text).unwrap_or_default();
         match text("task") {
-            "neat" => return json!({ "code": uxpdf_playground::neat::neat(text("code")) }).to_string().into_bytes(),
+            "neat" => {
+                let code = uxpdf_playground::neat::neat(text("code"));
+                return Json::object().with("code", code).to_string().into_bytes();
+            }
             "file" => return FILE.take(),
             _ => {}
         }
-        match uxpdf_playground::make(text("code"), text("data")) {
+        let answer = match uxpdf_playground::make(text("code"), text("data")) {
             Ok(made) => {
                 let size = made.bytes.len();
                 FILE.set(made.bytes);
-                json!({ "name": made.name, "pages": made.pages, "warnings": made.warnings, "size": size })
+                let about = Json::object().with("name", made.name).with("pages", made.pages);
+                about.with("warnings", made.warnings).with("size", size)
             }
-            Err(problem) => json!({ "problem": {
-                "message": problem.message, "line": problem.line, "column": problem.column,
-                "endLine": problem.end_line, "endColumn": problem.end_column,
-            } }),
-        }
-        .to_string()
-        .into_bytes()
+            Err(problem) => {
+                let about = Json::object().with("message", problem.message).with("line", problem.line);
+                let about = about.with("column", problem.column).with("endLine", problem.end_line);
+                Json::object().with("problem", about.with("endColumn", problem.end_column))
+            }
+        };
+        answer.to_string().into_bytes()
     }
 
     #[unsafe(no_mangle)]
@@ -50,7 +55,7 @@ mod module {
     #[unsafe(no_mangle)]
     unsafe extern "C" fn uxpdf_run(input: *mut u8, length: usize) {
         std::panic::set_hook(Box::new(|panic| {
-            wasm::say(format!("{{\"panic\":{}}}", json!(panic.to_string())).into_bytes())
+            wasm::say(Json::object().with("panic", panic.to_string()).to_string().into_bytes())
         }));
         // SAFETY: the page passes what `uxpdf_room` gave, once.
         let input = unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(input, length)) };
@@ -214,12 +219,11 @@ mod tasks {
     }
 
     pub fn page(to: &Path) -> Result<(), String> {
-        let templates: Vec<serde_json::Value> = TEMPLATES
-            .iter()
-            .map(|(name, title, code, data)| serde_json::json!({ "name": name, "title": title, "code": code, "data": data }))
-            .collect();
+        let about = |(name, title, code, data): &(&'static str, &'static str, &'static str, &'static str)| {
+            uxv::Json::object().with("name", *name).with("title", *title).with("code", *code).with("data", *data)
+        };
         // Nothing in it may end the element it stands in.
-        let templates = serde_json::Value::from(templates).to_string().replace("</", "<\\/");
+        let templates = uxv::Json::List(TEMPLATES.iter().map(about).collect()).to_string().replace("</", "<\\/");
         let page = include_str!("page.html").replace("{{templates}}", &templates);
         std::fs::write(to, page).map_err(|error| format!("{}: {error}", to.display()))
     }

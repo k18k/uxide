@@ -14,6 +14,7 @@ use crate::errors::{Errors, Issue};
 /// assert_eq!(json.get("name").and_then(Json::as_text), Some("Ada"));
 /// assert_eq!(json.get("tags").and_then(|tags| tags.at(1)).and_then(Json::as_text), Some("b"));
 /// assert_eq!(json.to_string(), r#"{"name":"Ada","tags":["a","b"],"age":36}"#);
+/// assert_eq!(Json::object().with("tags", json.get("tags").unwrap().items().len()).to_string(), r#"{"tags":2}"#);
 /// # Ok::<(), uxv::Errors>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -54,6 +55,21 @@ impl<'a> Json<'a> {
             Json::List(items) => items.get(index),
             _ => None,
         }
+    }
+
+    /// The items of a list, and nothing of anything else.
+    pub fn items(&self) -> &[Json<'a>] {
+        if let Json::List(items) = self { items } else { &[] }
+    }
+
+    /// The keys and values of an object, and nothing of anything else.
+    pub fn entries(&self) -> &[(Cow<'a, str>, Json<'a>)] {
+        if let Json::Object(entries) = self { entries } else { &[] }
+    }
+
+    /// An object without anything in it, for [`with`](Self::with).
+    pub fn object() -> Self {
+        Json::Object(Vec::new())
     }
 
     pub fn as_text(&self) -> Option<&str> {

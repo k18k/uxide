@@ -17,11 +17,11 @@ The [templates](templates.md) are `invoice`, `monthly_report`, `letter`, `ticket
 ## What is in a document
 
 ```rust
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
 /// The data. Fields that are missing in the JSON are an error with their name.
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     title: String,
     points: Vec<String>,

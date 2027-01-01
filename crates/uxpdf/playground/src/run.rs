@@ -10,6 +10,7 @@ use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
 use syn::{BinOp, Block, Expr, Fields, FnArg, Item, ItemFn, Lit, Pat, Stmt, Token, Type, UnOp};
 use uxpdf::{Color, Column, Numbers, PageSize, PdfView, Theme};
+use uxv::Json as Data;
 
 use crate::Problem;
 use crate::elements::Items;
@@ -49,6 +50,7 @@ type Step<T> = Result<T, Stop>;
 
 struct Structure {
     fields: Vec<(String, Type, bool)>,
+    is_loose: bool,
 }
 
 pub struct Program {
@@ -113,18 +115,14 @@ impl Program {
                     let Fields::Named(fields) = &item.fields else {
                         return Err(unknown(item.span(), "a `struct` without names for its fields"));
                     };
-                    let fields = fields.named.iter().map(|field| {
-                        let has_default = field.attrs.iter().any(|attribute| {
-                            attribute.path().is_ident("serde")
-                                && quote::quote!(#attribute).to_string().contains("default")
-                        });
-                        (
-                            field.ident.as_ref().map(ToString::to_string).unwrap_or_default(),
-                            field.ty.clone(),
-                            has_default,
-                        )
-                    });
-                    program.structs.insert(item.ident.to_string(), Structure { fields: fields.collect() });
+                    let mut read = Vec::new();
+                    for field in &fields.named {
+                        let has_default = attributes(&field.attrs, "default")?;
+                        let name = field.ident.as_ref().map(ToString::to_string).unwrap_or_default();
+                        read.push((name, field.ty.clone(), has_default));
+                    }
+                    let is_loose = attributes(&item.attrs, "loose")?;
+                    program.structs.insert(item.ident.to_string(), Structure { fields: read, is_loose });
                 }
                 Item::Enum(item) => {
                     let names = item.variants.iter().map(|variant| variant.ident.to_string()).collect();
@@ -216,24 +214,17 @@ impl Program {
             }
             _ => None,
         };
-        let read: serde_json::Value = match last.ident.to_string().as_str() {
+        let read = match last.ident.to_string().as_str() {
             "String" => return Ok(Value::text(data)),
-            "Json" => {
-                serde_json::from_str(data).map_err(|error| wrong(format!("cannot read the input: JSON: {error}")))?
-            }
-            "Yaml" => {
-                let read = <uxpdf::Yaml<serde_json::Value> as uxpdf::FromInput>::from_input(data.into());
-                read.map_err(|error| wrong(error.to_string()))?.0
-            }
-            _ => return Err(unknown(ty.span(), "this kind of input: take `Json<…>`, `Yaml<…>` or `String`")),
+            "Json" => Data::parse(data).map_err(|errors| wrong(format!("cannot read the input: {errors}")))?,
+            _ => return Err(unknown(ty.span(), "this kind of input: take `Json<…>` or `String`")),
         };
         let ty = inner(last).ok_or_else(|| Problem::new(ty.span(), "say what is in it: `Json<Input>`"))?;
         self.typed(&ty, &read, "").map_err(|message| wrong(format!("cannot read the input: {message}")))
     }
 
-    /// Data as a type of the code wants it, as serde does it.
-    fn typed(&self, ty: &Type, data: &serde_json::Value, place: &str) -> Result<Value, String> {
-        use serde_json::Value as Data;
+    /// Data as a type of the code wants it, as uxv does it.
+    fn typed(&self, ty: &Type, data: &Data<'_>, place: &str) -> Result<Value, String> {
         let at = if place.is_empty() { String::new() } else { format!(" in `{place}`") };
         if let Type::Reference(reference) = ty {
             return self.typed(&reference.elem, data, place);
@@ -252,29 +243,30 @@ impl Program {
         };
         let expected = |what: &str| Err(format!("expected {what}{at}, not `{data}`"));
         match name.as_str() {
-            "f64" | "f32" => data.as_f64().map(Value::Float).map_or_else(|| expected("a number"), Ok),
-            "u8" | "u16" | "u32" | "u64" | "usize" => {
-                data.as_u64().map(|number| Value::Int(number as i64)).map_or_else(|| expected("a whole number"), Ok)
-            }
+            "f64" | "f32" => data.as_number().map(Value::Float).map_or_else(|| expected("a number"), Ok),
+            "u8" | "u16" | "u32" | "u64" | "usize" => data
+                .as_number::<u64>()
+                .map(|number| Value::Int(number as i64))
+                .map_or_else(|| expected("a whole number"), Ok),
             "i8" | "i16" | "i32" | "i64" | "isize" => {
-                data.as_i64().map(Value::Int).map_or_else(|| expected("a whole number"), Ok)
+                data.as_number().map(Value::Int).map_or_else(|| expected("a whole number"), Ok)
             }
             "bool" => data.as_bool().map(Value::Bool).map_or_else(|| expected("`true` or `false`"), Ok),
-            "String" | "str" => data.as_str().map(Value::text).map_or_else(|| expected("a text"), Ok),
-            "Color" => match data.as_str() {
+            "String" | "str" => data.as_text().map(Value::text).map_or_else(|| expected("a text"), Ok),
+            "Color" => match data.as_text() {
                 Some(text) => Color::parse(text).map(Value::Color).map_err(|error| error.to_string()),
                 None => expected("a color such as \"#D9480F\""),
             },
-            "Theme" => serde_json::from_value(data.clone())
+            "Theme" => <Theme as uxv::Uxv>::from_value(data.clone())
                 .map(|theme| Value::Theme(Rc::new(theme)))
-                .map_err(|error| error.to_string()),
+                .map_err(|errors| format!("{errors}{at}")),
             "Option" => match (data, inner()) {
                 (Data::Null, _) => Ok(Value::Option(None)),
                 (_, Some(ty)) => Ok(Value::option(Some(self.typed(&ty, data, place)?))),
                 _ => Err("say what is in the `Option`".into()),
             },
             "Vec" => match (data, inner()) {
-                (Data::Array(list), Some(ty)) => {
+                (Data::List(list), Some(ty)) => {
                     let list = list
                         .iter()
                         .enumerate()
@@ -285,7 +277,7 @@ impl Program {
             },
             _ => {
                 if let Some(names) = self.enums.get(&name) {
-                    let text = data.as_str().unwrap_or_default();
+                    let text = data.as_text().unwrap_or_default();
                     let known = names.iter().find(|known| *known == text || snake(known) == text);
                     return known
                         .map(|known| Value::Name(format!("{name}::{known}").into()))
@@ -295,15 +287,19 @@ impl Program {
                     return Err(format!("the type `{name}` is not known{at}"));
                 };
                 let Data::Object(fields) = data else { return expected("an object") };
+                let known = |key: &str| structure.fields.iter().any(|(own, ..)| own == key);
+                if let Some((key, _)) = fields.iter().find(|(key, _)| !structure.is_loose && !known(key)) {
+                    return Err(format!("{key} is not known{}", if at.is_empty() { " here" } else { &at }));
+                }
                 let mut value = BTreeMap::new();
                 for (field, ty, has_default) in &structure.fields {
                     let place = if place.is_empty() { field.clone() } else { format!("{place}.{field}") };
                     let is_option = matches!(ty, Type::Path(path) if path.path.segments.last().is_some_and(|last| last.ident == "Option"));
-                    let read = match fields.get(field) {
+                    let read = match data.get(field) {
                         Some(data) => self.typed(ty, data, &place)?,
                         None if is_option => Value::Option(None),
                         None if *has_default => empty(ty).ok_or(format!("`{place}` has no default"))?,
-                        None => return Err(format!("missing field `{place}`")),
+                        None => return Err(format!("{place} is missing")),
                     };
                     value.insert(field.clone(), read);
                 }
@@ -1309,7 +1305,23 @@ fn literal_value(literal: &Lit) -> Done<Value> {
     })
 }
 
-/// What `#[serde(default)]` gives.
+/// Whether a struct or a field has `#[uxv(wanted)]`. Anything else in there would change what the document takes, and
+/// the playground does not know it.
+fn attributes(all: &[syn::Attribute], wanted: &str) -> Done<bool> {
+    let mut is_there = false;
+    for attribute in all.iter().filter(|attribute| attribute.path().is_ident("uxv")) {
+        let list = attribute.meta.require_list()?;
+        for name in Punctuated::<syn::Meta, Token![,]>::parse_terminated.parse2(list.tokens.clone())? {
+            if !name.path().is_ident(wanted) || name.require_path_only().is_err() {
+                return Err(unknown(name.span(), "this in `#[uxv(…)]`"));
+            }
+            is_there = true;
+        }
+    }
+    Ok(is_there)
+}
+
+/// What `#[uxv(default)]` gives.
 fn empty(ty: &Type) -> Option<Value> {
     let Type::Path(path) = ty else { return None };
     Some(match path.path.segments.last()?.ident.to_string().as_str() {

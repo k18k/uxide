@@ -1,14 +1,14 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     month: String,
     summary: String,
     days: Vec<Day>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Day {
     name: String,
     orders: u32,

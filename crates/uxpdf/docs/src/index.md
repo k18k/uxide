@@ -25,7 +25,7 @@ fn Invoice(input: Json<Input>) {
 
 {{template invoice}}
 
-- **From data to a file.** A document takes JSON, YAML or anything else, and the types of Rust check it.
+- **From data to a file.** A document takes JSON or anything else, and the types of Rust check it.
 - **Three ways to run it.** As a function in a Rust program, as [one command](command.md) without anything to install, or
   as [WebAssembly](wasm.md) in browsers and in Node.
 - **Made for real documents.** Tables repeat their headings, headings stay with their text, pages know their number, and a

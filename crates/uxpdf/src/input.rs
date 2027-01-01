@@ -3,7 +3,7 @@
 use crate::{Error, Pdf};
 
 /// What a document with `#[pdf]` can take as its input: [`Json`](crate::Json),
-/// `Yaml`, a `String` or a `Vec<u8>`. Implement it to read another format.
+/// a `String` or a `Vec<u8>`. Implement it to read another format.
 pub trait FromInput: Sized {
     fn from_input(input: Vec<u8>) -> Result<Self, Error>;
 }
@@ -20,48 +20,31 @@ impl FromInput for String {
     }
 }
 
-macro_rules! input_format {
-    ($(#[$about:meta])* $name:ident, $feature:literal, $title:literal, $read:expr) => {
-        $(#[$about])*
-        #[cfg(feature = $feature)]
-        #[derive(Clone, Debug, Default, PartialEq)]
-        pub struct $name<T>(pub T);
+/// Input in JSON, for any type with `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv). Its fields can be read
+/// directly: `input.month`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Json<T>(pub T);
 
-        #[cfg(feature = $feature)]
-        impl<T: serde::de::DeserializeOwned> FromInput for $name<T> {
-            fn from_input(input: Vec<u8>) -> Result<Self, Error> {
-                let text = String::from_input(input)?;
-                // Some programs on Windows begin a file with this mark.
-                let text = text.trim_start_matches('\u{feff}');
-                let read: fn(&str) -> Result<T, String> = $read;
-                read(text).map($name).map_err(|error| Error::Input(format!("{}: {error}", $title)))
-            }
-        }
-
-        #[cfg(feature = $feature)]
-        impl<T> std::ops::Deref for $name<T> {
-            type Target = T;
-            fn deref(&self) -> &T {
-                &self.0
-            }
-        }
-    };
+impl<T: uxv::Uxv> FromInput for Json<T> {
+    fn from_input(input: Vec<u8>) -> Result<Self, Error> {
+        let text = String::from_input(input)?;
+        // Some programs on Windows begin a file with this mark.
+        let text = text.trim_start_matches('\u{feff}');
+        T::from_json(text).map(Json).map_err(|errors| Error::Input(errors.to_string()))
+    }
 }
 
-input_format! {
-    /// Input in JSON, for any type with `#[derive(Deserialize)]`. Its fields can be
-    /// read directly: `input.month`.
-    Json, "json", "JSON", |text| serde_json::from_str(text).map_err(|error| error.to_string())
-}
-input_format! {
-    /// Input in YAML, with the feature `yaml`.
-    Yaml, "yaml", "YAML", |text| serde_saphyr::from_str(text).map_err(|error| error.to_string())
+impl<T> std::ops::Deref for Json<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.0
+    }
 }
 
 /// A function that makes a document from nothing or from one input.
 #[diagnostic::on_unimplemented(
     message = "this cannot be built into a command or a module",
-    note = "`generators!` takes functions with `#[pdf]` that have no parameter, or one that is `Json<T>`, `Yaml<T>`, `String` or `Vec<u8>`"
+    note = "`generators!` takes functions with `#[pdf]` that have no parameter, or one that is `Json<T>`, `String` or `Vec<u8>`"
 )]
 pub trait Make<Input> {
     #[doc(hidden)]

@@ -8,16 +8,16 @@ PDF documents as components, in Rust: invoices, reports, tickets and letters, fr
 <img src="https://raw.githubusercontent.com/k18k/uxide/main/docs/src/images/uxpdf-templates.jpg" alt="An invoice, a report with a chart and a résumé, made with uxpdf">
 
 ```rust
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     number: String,
     items: Vec<Item>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Item {
     name: String,
     price: f64,
@@ -73,8 +73,8 @@ documentation [compares it with others](https://docs.uxide.dev/uxpdf/compared.ht
 Files from its tests pass [veraPDF](https://verapdf.org) for PDF/A-3b and PDF/UA-1, and are read by qpdf, pdf.js and Apple's
 PDFKit. Tens of thousands of random documents and damaged pictures and fonts go through it without a panic.
 
-Rust 1.88 is enough; the feature `yaml` needs 1.89. Without default features there is no dependency besides its macros. The
-command needs the feature `json`, which is on.
+Rust 1.88 is enough. There is no dependency but its macros and [uxv](https://crates.io/crates/uxv), which reads the data and
+has none itself.
 
 uxpdf is made beside [Uxide](https://github.com/k18k/uxide), a framework for apps with native views, and does not need it. The
 license is MIT or Apache 2.0; Roboto, the font in it, is under Apache 2.0.
