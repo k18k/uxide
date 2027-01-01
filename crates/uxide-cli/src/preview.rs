@@ -323,9 +323,21 @@ fn all_modules() -> String {
     let needs_an_account = |file: &str| all.ios_entitlements.iter().any(|(own, _)| own == file);
     // Tests, the inspector and patches are about the app around them.
     let is_own = |name: &&str| {
-        !["Testing", "Inspecting", "Patches", "Push", "Waking", "Ringing", "AccessTracking", "AppleSignIn"]
-            .iter()
-            .any(|own| name.ends_with(own))
+        ![
+            "Testing",
+            "Inspecting",
+            "Patches",
+            "Push",
+            "Waking",
+            "Ringing",
+            "CallSound",
+            "CameraVideo",
+            "VideoFrames",
+            "AccessTracking",
+            "AppleSignIn",
+        ]
+        .iter()
+        .any(|own| name.ends_with(own))
     };
     let names = |sources: &'static [modules::Source]| {
         sources.iter().filter(|(file, _)| !needs_an_account(file)).flat_map(modules::needed_by)

@@ -1,0 +1,6 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideCameraVideo.swift" = ["NSCameraUsageDescription"]
+
+[android.permissions]
+"CameraVideo.kt" = ["android.permission.CAMERA"]

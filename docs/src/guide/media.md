@@ -212,6 +212,42 @@ Android has no reader of codes of its own. An app that calls `Scanner` gets the 
 
 Always leave a way to type the code.
 
+## Frames of your own
+
+For video calls, and for whatever makes its pictures itself: `CameraVideo` gives the frames of a camera to Rust, and `VideoFrames` shows frames from Rust. Both on iOS and Android.
+
+```rust
+use uxide::prelude::*;
+use uxide::video::{CameraVideo, VideoFeed, VideoFrames};
+
+#[component]
+fn Call(friend: VideoFeed) -> impl IntoView {
+    let camera = signal(None::<CameraVideo>);
+    spawn(async move {
+        // On the thread of the camera: hand the frame to your encoder.
+        let started = CameraVideo::start(true, |_frame| {}).await;
+        match started {
+            Ok(running) => camera.set(Some(running)),
+            Err(reason) => alert("No camera", &reason),
+        }
+    });
+    ux! {
+        View {
+            grow: 1,
+            VideoFrames { feed: friend, grow: 1, label: "Ola" }
+            if let Some(camera) = camera.get() {
+                VideoFrames { feed: camera.feed(), mirrored: true, height: 150, label: "You" }
+            }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(|| ux! { Call { friend: VideoFeed::new() } });
+# app.reply_native("Camera.start", serde_json::Value::Null);
+# assert_eq!(app.natives().len(), 2);
+```
+
+What arrives from a decoder goes to `feed.show(frame)`, from any thread, as I420: brightness and two colors, and how far the picture has to be turned. The screen always takes the newest one. `feed.clear()` takes it away. The camera stops when nothing holds the `CameraVideo` any more. For the sound see [the call itself](push.md#the-call-itself).
+
 ## Lottie animations
 
 Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since 0.3. It has not been tried on a phone yet.

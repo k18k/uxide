@@ -209,6 +209,19 @@ fn call<T>(
     }
 }
 
+/// What a library in Rust needs that calls Java on its own, such as WebRTC: the `JavaVM` and the
+/// `Context` of the app, a global reference. Both stay valid as long as the app runs.
+pub fn java() -> (*mut c_void, *mut c_void) {
+    static CONTEXT: std::sync::OnceLock<Global<JObject<'static>>> = std::sync::OnceLock::new();
+    let context = CONTEXT.get_or_init(|| {
+        call(jni_str!("appContext"), jni_sig!("()Landroid/content/Context;"), &[], |env, context| {
+            env.new_global_ref(context.l()?)
+        })
+    });
+    let vm = JavaVM::singleton().expect("the app's library is loaded by its activity");
+    (vm.get_raw().cast(), context.as_raw().cast())
+}
+
 /// For the functions that return nothing.
 fn nothing(_: &mut Env, _: JValueOwned) -> jni::errors::Result<()> {
     Ok(())
@@ -330,6 +343,21 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
                 jni_str!("nativeHttp"),
                 jni_str!("(JILjava/lang/String;[BLjava/lang/String;)V"),
                 native_http as *mut c_void,
+            ),
+            native(
+                jni_str!("nativeFrameNewer"),
+                jni_str!("(II[I)Z"),
+                crate::video::android::newer_frame as *mut c_void,
+            ),
+            native(
+                jni_str!("nativeFrameWrite"),
+                jni_str!("(IIILjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;)Z"),
+                crate::video::android::write_frame as *mut c_void,
+            ),
+            native(
+                jni_str!("nativeFrameTaken"),
+                jni_str!("(IIIJLjava/nio/ByteBuffer;ILjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;II)V"),
+                crate::video::android::frame_taken as *mut c_void,
             ),
             native(jni_str!("nativeRow"), jni_str!("(JJI)Landroid/view/View;"), native_row as *mut c_void),
             native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),

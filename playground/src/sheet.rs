@@ -114,6 +114,7 @@ pub const SNIPPETS: &[(&str, &str)] = &[
 }"#,
     ),
     ("Lottie", r#"Lottie { source: "https://example.com/done.json", repeat: true, height: 160 }"#),
+    ("VideoFrames", r#"VideoFrames { feed: uxide::video::VideoFeed::new(), height: 160 }"#),
     ("WebView", r#"WebView { html: "<h1>A web page</h1>", height: 160 }"#),
 ];
 

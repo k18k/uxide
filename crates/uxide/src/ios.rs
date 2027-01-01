@@ -59,11 +59,11 @@ use objc2_ui_kit::{
     UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
     UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
     UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
-    UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction, UIContextualActionStyle, UIControl,
-    UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont, UIFontDescriptor,
-    UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute, UIFontMetrics,
-    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIApplicationState, UIBarButtonItem,
+    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
+    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
+    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
+    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
     UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
     UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
@@ -1559,6 +1559,12 @@ fn receive_events() {
     observe("UxideOpenLink", |link| {
         crate::router::open_link(&link);
     });
+    if let Some(mtm) = MainThreadMarker::new()
+        && UIApplication::sharedApplication(mtm).applicationState() == UIApplicationState::Background
+    {
+        // A call was answered on a locked phone.
+        set_app_state(AppState::Background);
+    }
     observe("UIApplicationDidBecomeActiveNotification", |_| set_app_state(AppState::Active));
     observe("UIApplicationWillResignActiveNotification", |_| set_app_state(AppState::Covered));
     observe("UIApplicationDidEnterBackgroundNotification", |_| set_app_state(AppState::Background));
@@ -1821,7 +1827,13 @@ impl Ios {
             return;
         }
         sheet.prepare(self.mtm);
-        top.presentViewController_animated_completion(&sheet.controller, animated, None);
+        top.presentViewController_animated_completion(&sheet.controller, animated && self.is_seen(), None);
+    }
+
+    /// Whether anybody can see a change. Behind other apps an animation does not end, and the screens that come
+    /// after it are lost.
+    fn is_seen(&self) -> bool {
+        UIApplication::sharedApplication(self.mtm).applicationState() != UIApplicationState::Background
     }
 
     fn needs_stack(&self, what: &str) {
@@ -1836,18 +1848,18 @@ impl Platform for Ios {
         let Some(navigation) = self.navigation() else {
             return self.needs_stack("push");
         };
-        navigation.pushViewController_animated(&self.owned_screen(Some(title), false, build).0, true);
+        navigation.pushViewController_animated(&self.owned_screen(Some(title), false, build).0, self.is_seen());
     }
 
     fn pop(&self) {
         if let Some(navigation) = self.navigation() {
-            navigation.popViewControllerAnimated(true);
+            navigation.popViewControllerAnimated(self.is_seen());
         }
     }
 
     fn pop_to_root(&self) {
         if let Some(navigation) = self.navigation() {
-            navigation.popToRootViewControllerAnimated(true);
+            navigation.popToRootViewControllerAnimated(self.is_seen());
         }
     }
 
@@ -1916,7 +1928,7 @@ impl Platform for Ios {
             return;
         };
         if above.is_empty() {
-            return under.dismissViewControllerAnimated_completion(true, None);
+            return under.dismissViewControllerAnimated_completion(self.is_seen(), None);
         }
         // UIKit closes everything above it too, so that comes back.
         let mtm = self.mtm;

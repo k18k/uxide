@@ -147,6 +147,19 @@ windows = "no"
 notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.", windows = "Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place." }
 
 [[group.row]]
+elements = ["VideoFrames"]
+module = "video"
+traits = ["video/Camera"]
+since = "0.11"
+docs = "../guide/media.md#frames-of-your-own"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { ios = "The simulator has no camera: `CameraVideo` was not tried on an iPhone yet.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 elements = ["WebView"]
 module = "web_view"
 traits = ["web_view/WebViews"]
@@ -411,6 +424,19 @@ mac = "no"
 notes = { ios = "`Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.", web = "The service worker shows what the server has sent.", gtk = "There are no messages from a server.", windows = "There are no messages from a server.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
+name = "The sound of a call that the app makes itself, `CallSound`"
+module = "call_sound"
+traits = ["call_sound/Sound"]
+since = "0.11"
+docs = "../guide/push.md#the-call-itself"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 name = "Calls that ring, `Ringing`"
 module = "ringing"
 traits = ["ringing/Ringing"]
@@ -421,7 +447,7 @@ web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "The system takes the call in the simulator, which has no screen for it. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "The simulator takes a call, has no screen for it, and ends it when it is answered. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Messages from a server, `Notifications::register`"

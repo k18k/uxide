@@ -203,7 +203,13 @@ fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<Pa
     let dependencies = with_dependencies(&config.android.dependencies, of_modules.flat_map(|(_, all)| all));
     values.insert(
         "android_dependencies",
-        dependencies.iter().map(|dependency| format!("    implementation(\"{dependency}\")\n")).collect(),
+        dependencies
+            .iter()
+            .map(|dependency| match dependency.ends_with(".jar") || dependency.ends_with(".aar") {
+                true => format!("    implementation(files(\"{}\"))\n", project.dir.join(dependency).display()),
+                false => format!("    implementation(\"{dependency}\")\n"),
+            })
+            .collect(),
     );
     let signing = config.android.signing.as_ref();
     // The passwords are read during the build and are written nowhere.

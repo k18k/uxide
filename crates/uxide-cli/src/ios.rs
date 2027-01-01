@@ -11,7 +11,7 @@ use crate::clean;
 use crate::hot::Hot;
 use crate::icons;
 use crate::privacy::Reason;
-use crate::project::{Device, Orientation, Platform, Project, with_packages};
+use crate::project::{Config, Device, Orientation, Platform, Project, with_packages};
 use crate::settings::{self, Build};
 use crate::splash;
 use crate::template::{self, Values, modules};
@@ -280,7 +280,7 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     if wakes {
         entries.insert("UxideGroup".to_string(), group(config.ios_id()).into());
     }
-    if !is_mac && has_module("UxideRinging.swift") {
+    if !is_mac && (has_module("UxideRinging.swift") || has_module("UxideCallSound.swift")) {
         // Without both, iOS starts no app for a call, and a call falls silent behind the lock.
         let modes = entries.entry("UIBackgroundModes".to_string()).or_insert_with(|| toml::Value::Array(Vec::new()));
         if let toml::Value::Array(modes) = modes {
@@ -357,9 +357,21 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
         // Xcode would complain about what is left of an earlier one.
         let _ = std::fs::remove_dir_all(folder.join("Wake"));
     }
-    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some(), waking.as_deref()));
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
-    let of_system = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
+    let of_system: String = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
+    let flags = if wakes { shared_flags(config, &of_system) } else { None };
+    let shared = [Build::Debug, Build::Release]
+        .map(|build| flags.as_ref().map(|_| shared_code(project, build)).unwrap_or_default());
+    let waking = waking.as_deref().map(|settings| (settings, &shared));
+    values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some(), waking));
+    if flags.is_some() {
+        write_if_changed(&folder.join("Shared-Info.plist"), shared_info(config).as_bytes())?;
+    }
+    values.insert("shares", if flags.is_some() { "YES" } else { "" }.to_string());
+    values.insert("shared_flags", flags.unwrap_or_default());
+    for (name, shared) in ["shared_debug", "shared_release"].into_iter().zip(shared) {
+        values.insert(name, if shared.is_empty() { shared } else { format!("\t\t\t\t{shared}\n") });
+    }
     values.insert("ios_libraries", of_system);
     let sources = modules::all().swift(is_mac).iter().map(|(file, _)| file.as_str());
     let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file, is_mac)).collect();
@@ -409,6 +421,43 @@ fn plist(entries: &BTreeMap<String, toml::Value>) -> String {
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n")
 }
 
+/// Where the code of the app and of the program for messages is once for both: in a release and on an iPhone.
+fn shared_code(project: &Project, build: Build) -> String {
+    let target = project.target_dir.display().to_string();
+    let path = format!("{target}/$(RUST_TARGET)/$(RUST_PROFILE)/uxide-shared/UxideShared.framework/UxideShared");
+    // As in `build-rust.sh`.
+    let sdk = if build == Build::Release { "iphone*" } else { "iphoneos*" };
+    format!("\"UXIDE_CODE[sdk={sdk}]\" = \"{}\";", in_quotes(&path))
+}
+
+/// What that framework is linked with, besides the libraries that Rust asks for. `None` if only Xcode can do
+/// it, and then both programs get the code: Rust may call functions of a compiled framework.
+fn shared_flags(config: &Config, of_system: &str) -> Option<String> {
+    let own = config.ios.build_settings.get("OTHER_LDFLAGS").map(String::as_str).unwrap_or_default();
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || " -_,./+=:".contains(c);
+    if !config.ios.xcframeworks.is_empty() || !own.chars().all(is_plain) {
+        return None;
+    }
+    let frameworks: String = config.ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();
+    Some(format!("{frameworks}{of_system} {own}").trim().to_string())
+}
+
+fn shared_info(config: &Config) -> String {
+    let info: BTreeMap<String, toml::Value> = [
+        ("CFBundleExecutable", "UxideShared".to_string()),
+        ("CFBundleIdentifier", format!("{}.shared", config.ios_id())),
+        ("CFBundleInfoDictionaryVersion", "6.0".to_string()),
+        ("CFBundleName", "UxideShared".to_string()),
+        ("CFBundlePackageType", "FMWK".to_string()),
+        ("CFBundleShortVersionString", config.app.version.clone()),
+        ("CFBundleVersion", config.app.build.to_string()),
+        ("MinimumOSVersion", config.ios.deployment_target.clone()),
+    ]
+    .map(|(key, text)| (key.to_string(), text.into()))
+    .into();
+    plist(&info)
+}
+
 /// The program inside of the app that iOS starts for a message of a server; see `Notifications::on_wake`. It is
 /// linked to the same Rust library, of which it takes only what `#[uxide::wake]` calls. Returns its settings.
 fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String, String> {
@@ -451,6 +500,8 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
     let shared = shared.map(|(_, wanted)| wanted.clone()).unwrap_or_default();
     write_if_changed(&folder.join("Wake.entitlements"), signed_plist(&shared, id).as_bytes())?;
     let lib = format!("{}/$(RUST_TARGET)/$(RUST_PROFILE)/lib{}.a", project.target_dir.display(), project.lib);
+    let code = "$(UXIDE_CODE)";
+    let frameworks: String = config.ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();
     let mut settings = vec![
         ("PRODUCT_BUNDLE_IDENTIFIER", format!("{id}.wake")),
         ("MARKETING_VERSION", app["version"].clone()),
@@ -460,7 +511,9 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
         ("RUST_TARGET[sdk=iphoneos*]", "aarch64-apple-ios".to_string()),
         ("RUST_TARGET[sdk=iphonesimulator*]", "aarch64-apple-ios-sim".to_string()),
         ("EXCLUDED_ARCHS[sdk=iphonesimulator*]", "x86_64".to_string()),
-        ("OTHER_LDFLAGS", format!("\"{lib}\" -Wl,-dead_strip -Wl,-S,-x")),
+        // The library is the one of the app, and all of it has to link before what is not called goes.
+        ("UXIDE_CODE", lib),
+        ("OTHER_LDFLAGS", format!("\"{code}\"{frameworks} -lc++ -Wl,-dead_strip,-dead_strip_dylibs,-S,-x")),
     ];
     if let Some(team) = &config.ios.team {
         settings.push(("DEVELOPMENT_TEAM", team.clone()));
@@ -897,7 +950,9 @@ pub fn api_key() -> Result<Vec<String>, String> {
 /// Keeps the names and lines of the code for `uxide symbolicate`.
 pub fn keep_symbols(project: &Project, from: &Path) -> Result<(), String> {
     let app = &project.config.app;
-    let source = from.join(format!("{}.dSYM/Contents/Resources/DWARF/App", bundle(project)));
+    let shared = from.join("UxideShared.framework.dSYM/Contents/Resources/DWARF/UxideShared");
+    let own = from.join(format!("{}.dSYM/Contents/Resources/DWARF/App", bundle(project)));
+    let source = if shared.is_file() { shared } else { own };
     if let Ok(contents) = std::fs::read(source) {
         write_if_changed(
             &project.symbols(&app.version, app.build.into()).join(platform(project).name()).join("App"),
@@ -990,7 +1045,8 @@ pub fn optimized(project: &Project, as_archive: bool) -> Result<PathBuf, String>
         derived(project).join("Build/Products").join(if is_mac { "Release-maccatalyst" } else { "Release-iphoneos" });
     let place = if as_archive { Path::new(&archive).join("Products/Applications") } else { products.clone() };
     let built = place.join(bundle(project));
-    let code = std::fs::read(built.join(if is_mac { "Contents/MacOS/App" } else { "App" })).unwrap_or_default();
+    let mut code = std::fs::read(built.join(if is_mac { "Contents/MacOS/App" } else { "App" })).unwrap_or_default();
+    code.extend(std::fs::read(built.join("Frameworks/UxideShared.framework/UxideShared")).unwrap_or_default());
     for (api, name) in privacy.missing(&reasons(&used), &code) {
         println!(
             "The app uses {} ({api}). The App Store wants the reason: say it with {api} under [ios.privacy.reasons] \

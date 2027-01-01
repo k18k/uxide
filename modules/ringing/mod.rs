@@ -19,6 +19,10 @@ pub trait Ringing {
     /// Nobody waits any more, or somebody has answered on another device: it stops ringing.
     #[inline]
     fn stop(id: String);
+    /// The user has muted an answered call in the app, and the screen of the system should show it. Only iOS
+    /// has one, for a call with `own_sound`.
+    #[inline]
+    fn mute(id: String, on: bool);
     #[inline]
     fn tokens() -> Events<PushToken>;
 }
@@ -34,6 +38,9 @@ impl Ringing {
             let event = match said["what"].as_str() {
                 Some("rings") => RingEvent::Rings,
                 Some("answered") => RingEvent::Answered,
+                Some("ended") => RingEvent::Ended,
+                Some("muted") => RingEvent::Muted(true),
+                Some("unmuted") => RingEvent::Muted(false),
                 _ => RingEvent::Declined,
             };
             let (run, id) = (run.clone(), said["id"].as_str().unwrap_or_default().to_string());
@@ -60,10 +67,13 @@ impl Ringing {
 pub enum RingEvent {
     /// It begins to ring. See whether the caller still waits, and [`stop`](Ringing::stop) it when not.
     Rings,
-    /// The app opens at the `link` and has the call from now on: the system forgets it, since it would keep the
-    /// microphone from a web view.
+    /// The app opens at the `link` and has the call from now on.
     Answered,
     Declined,
+    /// The user has hung up an answered call on a screen of the system. Only with [`own_sound`](Ring::own_sound).
+    Ended,
+    /// The same with its microphone. It also comes after [`mute`](Ringing::mute).
+    Muted(bool),
 }
 
 /// A call that comes in.
@@ -73,9 +83,14 @@ pub struct Ring {
     pub id: String,
     /// Who calls.
     pub name: String,
-    /// What it is, such as "Snug video call".
+    /// What it is, such as "Video call".
     pub text: String,
     pub is_video: bool,
+    /// The app carries the sound itself, with [`CallSound`](crate::call_sound::CallSound). Then an answered call
+    /// stays one of the system on iOS until you [`stop`](Ringing::stop) it, and works on a locked phone: the app
+    /// runs and opens the `link` before anybody sees it. Without this the system forgets the call once the app is
+    /// in front, since it would keep the microphone from a web view.
+    pub own_sound: bool,
     /// Where the app opens when the user answers, such as `/calls/7`.
     pub link: String,
     /// How long it rings.
@@ -84,9 +99,12 @@ pub struct Ring {
 
 impl Serialize for Ring {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let Ring { id, name, text, is_video, link, seconds } = self;
-        json!({ "id": id, "name": name, "text": text, "is_video": is_video, "link": link, "seconds": seconds })
-            .serialize(serializer)
+        let Ring { id, name, text, is_video, own_sound, link, seconds } = self;
+        json!({
+            "id": id, "name": name, "text": text, "is_video": is_video, "own_sound": own_sound, "link": link,
+            "seconds": seconds,
+        })
+        .serialize(serializer)
     }
 }
 

@@ -33,7 +33,7 @@ final class HostController: UIViewController {
                 self?.loadIfChanged()
             }
         } else {
-            show(uxide_main())
+            show(UxideFirstScreen.take())
         }
     }
 

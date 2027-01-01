@@ -164,6 +164,8 @@ pub(crate) use windows as backend;
 // of those that it calls.
 #[path = "../../../modules/biometrics/mod.rs"]
 pub mod biometrics;
+#[path = "../../../modules/call_sound/mod.rs"]
+pub mod call_sound;
 #[path = "../../../modules/calls/mod.rs"]
 pub mod calls;
 #[path = "../../../modules/camera/mod.rs"]
@@ -233,6 +235,8 @@ pub mod streams;
 pub mod testing;
 #[path = "../../../modules/transfers/mod.rs"]
 pub mod transfers;
+#[path = "../../../modules/video/mod.rs"]
+pub mod video;
 #[path = "../../../modules/web_view/mod.rs"]
 pub mod web_view;
 
@@ -302,6 +306,7 @@ pub use tasks::{MainThread, Runtime, answer, background, main_thread, set_runtim
 pub use theme::{Mode, Rgb, Theme, set_theme, set_theme_mode, theme, theme_mode};
 pub use transfers::{Progress, Transfer};
 pub use uxide_macros::{Route, app_value, component, main, native_module, t, tests, ux, wake};
+pub use video::VideoFrames;
 pub use view::{
     Align, Appear, Button, Canvas, Children, Color, ContentType, Drag, Dynamic, Frame, Icon, Image, IntoView, Justify,
     Keyboard, Layers, List, Native, Node, Pinch, Prop, ReturnKey, Row, ScrollView, Separators, Span, Spinner, Stack,

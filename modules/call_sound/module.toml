@@ -1,0 +1,22 @@
+# What the files of this module need, by their names.
+[ios.info]
+"UxideCallSound.swift" = ["NSMicrophoneUsageDescription"]
+
+[android.permissions]
+"CallSound.kt" = [
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.WAKE_LOCK",
+]
+
+[android.manifest]
+"CallSound.kt" = '''
+        <!-- Lets a call go on while the screen is off. -->
+        <service
+            android:name="dev.uxide.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+'''
