@@ -136,7 +136,7 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         else { return }
         let time = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample))
         uxide_video_taken(
-            UInt32(CVPixelBufferGetWidth(picture)), UInt32(CVPixelBufferGetHeight(picture)), Int64(time * 1_000_000),
+            false, UInt32(CVPixelBufferGetWidth(picture)), UInt32(CVPixelBufferGetHeight(picture)), Int64(time * 1_000_000),
             y.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRowOfPlane(picture, 0),
             uv.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRowOfPlane(picture, 1))
     }
@@ -208,7 +208,7 @@ private final class MadeUpCamera {
         let uv = [UInt16](repeating: color, count: width * height / 4)
         uv.withUnsafeBytes { uv in
             uxide_video_taken(
-                UInt32(width), UInt32(height), Int64(CACurrentMediaTime() * 1_000_000), y, width,
+                false, UInt32(width), UInt32(height), Int64(CACurrentMediaTime() * 1_000_000), y, width,
                 uv.bindMemory(to: UInt8.self).baseAddress, width)
         }
         count += 1

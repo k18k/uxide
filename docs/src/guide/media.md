@@ -250,6 +250,47 @@ What arrives from a decoder goes to `feed.show(frame)`, from any thread, as I420
 
 The iOS simulator has no camera, so `CameraVideo` gives a picture to try with there: blue for the front and green for the back, with a bar that moves and a light corner at the top left. For the sound see [the call itself](push.md#the-call-itself).
 
+### Show the screen to others
+
+`ScreenVideo` gives the same frames of the screen, for a call or for help from afar:
+
+```rust
+use uxide::prelude::*;
+use uxide::video::ScreenVideo;
+
+#[component]
+fn Share() -> impl IntoView {
+    let screen = signal(None::<ScreenVideo>);
+    let share = move || spawn(async move {
+        // On a thread of its own: hand the frame to your encoder.
+        match ScreenVideo::start(|_frame| {}).await {
+            Ok(started) => {
+                started.on_end(move || screen.set(None));
+                screen.set(Some(started));
+            }
+            Err(reason) => alert("Your screen is not shown", &reason),
+        }
+    });
+    ux! {
+        if screen.get().is_some() {
+            Button { on_click: move || screen.set(None), "Stop" }
+        } else {
+            Button { on_click: share, "Show my screen" }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Share);
+# app.click("Show my screen");
+# app.reply_native("Screen.start", serde_json::Value::Null);
+# app.click("Stop");
+# app.click("Show my screen");
+```
+
+- **Android** shows the whole screen, also other apps, or one app that the user chooses. It asks each time. Google Play wants you to declare the service for it, of the type `mediaProjection`.
+- **iOS** shows only your app, and nothing while another one is in front. In the simulator the app draws its screen itself, ten times each second.
+- It stops when nothing holds the `ScreenVideo` any more. `on_end` runs when it ends without you: the user stops it in the status bar of Android, or the system does.
+- The longer side has at most 1280 points, and a frame is never turned: after the phone was turned, the next ones have another size. While nothing changes on the screen, no new frames may come, so let your encoder repeat the last one.
+
 ## Lottie animations
 
 Designers hand over small animations as Lottie files: a tick after a payment, an empty list that waves. `Lottie` plays them. Since 0.3. It has not been tried on a phone yet.

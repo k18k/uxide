@@ -137,6 +137,7 @@ object Bridge {
         width: Int, height: Int, rotation: Int, nanoseconds: Long,
         y: ByteBuffer, yRow: Int, u: ByteBuffer, v: ByteBuffer, uvRow: Int, uvStep: Int,
     )
+    @JvmStatic external fun nativeScreenTaken(width: Int, height: Int, nanoseconds: Long, points: ByteBuffer, row: Int)
     /** [headers] has a line for each, like `Name: value`. */
     @JvmStatic external fun nativeHttp(id: Long, status: Int, headers: String?, body: ByteArray?, error: String?)
     @JvmStatic external fun nativeRow(list: Long, row: Long, position: Int): View?

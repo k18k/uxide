@@ -20,6 +20,6 @@ void uxide_wake(const char *message, void *context, void (*done)(void *context, 
 // of the newest frame of a feed, if it is another one than `count`.
 bool uxide_video_newer(uint32_t feed, uint32_t count, uint32_t *found);
 bool uxide_video_write(uint32_t feed, uint32_t width, uint32_t height, uint8_t *y, size_t y_row, uint8_t *uv, size_t uv_row);
-void uxide_video_taken(uint32_t width, uint32_t height, int64_t microseconds, const uint8_t *y, size_t y_row, const uint8_t *uv, size_t uv_row);
+void uxide_video_taken(bool is_screen, uint32_t width, uint32_t height, int64_t microseconds, const uint8_t *y, size_t y_row, const uint8_t *uv, size_t uv_row);
 
 #endif

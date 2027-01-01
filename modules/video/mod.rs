@@ -4,7 +4,7 @@
 // Elsewhere nobody asks for the frames.
 #![cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use serde_json::{Value, json};
 use uxide_macros::native_module;
 
+use crate::context::Context;
 use crate::module::ElementRef;
 use crate::prop::IntoProp;
 use crate::tasks::{Reply, reply};
@@ -260,49 +261,200 @@ impl Plane<'_> {
 
 type Taken = Arc<dyn Fn(&Arc<VideoFrame>) + Send + Sync>;
 
-/// Who gets the frames of the camera. There is one camera at a time.
-static CAMERA: Mutex<Option<(VideoFeed, Option<Taken>)>> = Mutex::new(None);
+/// Something of the device that gives frames, one at a time. It names nothing of the platform: the code that takes
+/// frames is in every app.
+struct Source {
+    /// Who gets them.
+    goes_to: Mutex<Option<(VideoFeed, Taken)>>,
+    /// Frames that were given out. Once nobody has one any more, the next picture goes into it: a new place in memory
+    /// for each of them takes longer than the copy.
+    used: Mutex<Vec<Arc<VideoFrame>>>,
+    /// Starts that have no answer yet.
+    starting: AtomicU32,
+}
 
-/// Frames that were given out. Once nobody has one any more, the next picture goes into it: a new place in memory
-/// for each of them takes longer than the copy.
-static USED: Mutex<Vec<Arc<VideoFrame>>> = Mutex::new(Vec::new());
+static CAMERA: Source = Source::new();
+static SCREEN: Source = Source::new();
 
 /// One on the screen, one with the encoder, and one more.
 const KEPT: usize = 3;
 
-/// Takes a frame of the camera, on its own thread.
-fn taken(size: [u32; 3], microseconds: i64, y: Plane, u: Plane, v: Plane) {
-    let Some((feed, run)) = open(&CAMERA).clone() else { return };
-    let [width, height, rotation] = size;
-    if width == 0 || height == 0 {
-        return;
+impl Source {
+    const fn new() -> Self {
+        Source { goes_to: Mutex::new(None), used: Mutex::new(Vec::new()), starting: AtomicU32::new(0) }
     }
-    let (wide, high) = (width.div_ceil(2) as usize, height.div_ceil(2) as usize);
-    let free = {
-        let mut used = open(&USED);
-        let free = used.iter().position(|frame| Arc::strong_count(frame) == 1);
-        free.map(|at| used.swap_remove(at))
-    };
-    // The one that nobody has is taken apart, and its memory is used again.
-    let (mut light, mut first, mut second) =
-        free.and_then(Arc::into_inner).map(|frame| (frame.y, frame.u, frame.v)).unwrap_or_default();
-    let whole = y.pack(width as usize, height as usize, &mut light).is_some()
-        && u.pack(wide, high, &mut first).is_some()
-        && v.pack(wide, high, &mut second).is_some();
-    if !whole {
-        return;
-    }
-    let frame = Arc::new(VideoFrame { width, height, y: light, u: first, v: second, rotation, microseconds });
-    {
-        let mut used = open(&USED);
-        if used.len() < KEPT {
-            used.push(frame.clone());
+
+    /// Takes a picture, on the thread it comes on. `fill` writes the brightness and both colors, and says whether the
+    /// picture was whole.
+    fn take(
+        &self,
+        [width, height, rotation]: [u32; 3],
+        microseconds: i64,
+        fill: impl FnOnce(&mut Vec<u8>, &mut Vec<u8>, &mut Vec<u8>) -> Option<()>,
+    ) {
+        let Some((feed, run)) = open(&self.goes_to).clone() else { return };
+        if width == 0 || height == 0 {
+            return;
         }
-    }
-    feed.share(frame.clone());
-    if let Some(run) = run {
+        let free = {
+            let mut used = open(&self.used);
+            let free = used.iter().position(|frame| Arc::strong_count(frame) == 1);
+            free.map(|at| used.swap_remove(at))
+        };
+        // The one that nobody has is taken apart, and its memory is used again.
+        let (mut y, mut u, mut v) =
+            free.and_then(Arc::into_inner).map(|frame| (frame.y, frame.u, frame.v)).unwrap_or_default();
+        if fill(&mut y, &mut u, &mut v).is_none() {
+            return;
+        }
+        let frame = Arc::new(VideoFrame { width, height, y, u, v, rotation, microseconds });
+        {
+            let mut used = open(&self.used);
+            if used.len() < KEPT {
+                used.push(frame.clone());
+            }
+        }
+        feed.share(frame.clone());
         run(&frame);
     }
+
+    /// A start of it has an answer. Returns what keeps it running.
+    fn started(&'static self, is_running: bool, feed: &VideoFeed, run: Taken, stop: fn()) -> Option<Rc<Running>> {
+        let others = self.starting.fetch_sub(1, Ordering::Relaxed) - 1;
+        if is_running {
+            *open(&self.goes_to) = Some((feed.clone(), run));
+            return Some(Rc::new(Running { source: self, feed: feed.clone(), stop }));
+        }
+        // The one before was let go meanwhile, and has left the end to this one.
+        if others == 0 && open(&self.goes_to).is_none() {
+            self.end(stop);
+        }
+        None
+    }
+
+    fn end(&self, stop: fn()) {
+        open(&self.used).clear();
+        // The platform may be gone when the app closes.
+        if crate::platform::try_platform().is_some() {
+            stop();
+        }
+    }
+}
+
+/// A source that runs, known by its feed.
+struct Running {
+    source: &'static Source,
+    feed: VideoFeed,
+    stop: fn(),
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut goes_to = open(&self.source.goes_to);
+        // Another one may have taken its place, such as the camera on the back: that one goes on.
+        if goes_to.as_ref().is_none_or(|(feed, _)| *feed != self.feed) {
+            return;
+        }
+        *goes_to = None;
+        drop(goes_to);
+        if self.source.starting.load(Ordering::Relaxed) == 0 {
+            self.source.end(self.stop);
+        }
+    }
+}
+
+/// Takes a frame in brightness and two colors, as cameras give them.
+fn taken(source: &Source, size: [u32; 3], microseconds: i64, y: Plane, u: Plane, v: Plane) {
+    let (wide, high) = (size[0].div_ceil(2) as usize, size[1].div_ceil(2) as usize);
+    source.take(size, microseconds, |light, first, second| {
+        y.pack(size[0] as usize, size[1] as usize, light)?;
+        u.pack(wide, high, first)?;
+        v.pack(wide, high, second)
+    });
+}
+
+/// The brightness of a row, as BT.601 says, which calls have.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn light_of(points: &[[u8; 4]], light: &mut [u8]) {
+    #[allow(unused_mut)]
+    let mut done = 0;
+    // As in `mix`: a loop over single points takes many times as long.
+    #[cfg(target_arch = "aarch64")]
+    for (from, to) in points.as_chunks::<AT_ONCE>().0.iter().zip(light.as_chunks_mut::<AT_ONCE>().0) {
+        use std::arch::aarch64::*;
+        // SAFETY: each processor of this kind has these, and both places are as long as they read and write.
+        unsafe {
+            let uint8x16x4_t(red, green, blue, _) = vld4q_u8(from.as_ptr().cast());
+            let low = vmull_u8(vget_low_u8(red), vdup_n_u8(66));
+            let low = vmlal_u8(low, vget_low_u8(green), vdup_n_u8(129));
+            let low = vmlal_u8(low, vget_low_u8(blue), vdup_n_u8(25));
+            let high = vmull_u8(vget_high_u8(red), vdup_n_u8(66));
+            let high = vmlal_u8(high, vget_high_u8(green), vdup_n_u8(129));
+            let high = vmlal_u8(high, vget_high_u8(blue), vdup_n_u8(25));
+            let both = vcombine_u8(vrshrn_n_u16::<8>(low), vrshrn_n_u16::<8>(high));
+            vst1q_u8(to.as_mut_ptr(), vaddq_u8(both, vdupq_n_u8(16)));
+        }
+        done += AT_ONCE;
+    }
+    for (light, [red, green, blue, _]) in light[done..].iter_mut().zip(&points[done..]) {
+        let [red, green, blue] = [red, green, blue].map(|value| u32::from(*value));
+        *light = ((66 * red + 129 * green + 25 * blue + 128) >> 8) as u8 + 16;
+    }
+}
+
+/// Both colors of each two points of a row.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn colors_of(points: &[[u8; 4]], u: &mut [u8], v: &mut [u8]) {
+    const HALF: usize = AT_ONCE / 2;
+    #[allow(unused_mut)]
+    let mut done = 0;
+    #[cfg(target_arch = "aarch64")]
+    for ((from, u), v) in
+        points.as_chunks::<AT_ONCE>().0.iter().zip(u.as_chunks_mut::<HALF>().0).zip(v.as_chunks_mut::<HALF>().0)
+    {
+        use std::arch::aarch64::*;
+        // SAFETY: as in `light_of`.
+        unsafe {
+            let uint8x16x4_t(red, green, blue, _) = vld4q_u8(from.as_ptr().cast());
+            let middle = |values| vreinterpretq_s16_u16(vshrq_n_u16::<1>(vpaddlq_u8(values)));
+            let (red, green, blue) = (middle(red), middle(green), middle(blue));
+            let shifted = |value| vqmovun_s16(vaddq_s16(vrshrq_n_s16::<8>(value), vdupq_n_s16(128)));
+            let first = vmlsq_n_s16(vmlsq_n_s16(vmulq_n_s16(blue, 112), red, 38), green, 74);
+            let second = vmlsq_n_s16(vmlsq_n_s16(vmulq_n_s16(red, 112), green, 94), blue, 18);
+            vst1_u8(u.as_mut_ptr(), shifted(first));
+            vst1_u8(v.as_mut_ptr(), shifted(second));
+        }
+        done += HALF;
+    }
+    let both = u[done..].iter_mut().zip(&mut v[done..]);
+    for ((u, v), pair) in both.zip(points[done * 2..].chunks(2)) {
+        let last = pair[pair.len() - 1];
+        let [red, green, blue] = [0, 1, 2].map(|at| (i32::from(pair[0][at]) + i32::from(last[at])) / 2);
+        *u = (((112 * blue - 38 * red - 74 * green + 128) >> 8) + 128) as u8;
+        *v = (((112 * red - 94 * green - 18 * blue + 128) >> 8) + 128) as u8;
+    }
+}
+
+/// Takes a frame in red, green, blue and a fourth value that counts for nothing, as Android gives those of the screen.
+#[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
+fn taken_rgb(source: &Source, [width, height]: [u32; 2], microseconds: i64, bytes: &[u8], row: usize) {
+    let (width, height) = (width as usize, height as usize);
+    source.take([width as u32, height as u32, 0], microseconds, |y, u, v| {
+        let wide = width.div_ceil(2);
+        y.resize(width * height, 0);
+        u.resize(wide * height.div_ceil(2), 0);
+        v.resize(u.len(), 0);
+        for (at, light) in y.chunks_exact_mut(width).enumerate() {
+            let start = at * row;
+            let points = bytes.get(start..start + width * 4)?.as_chunks::<4>().0;
+            light_of(points, light);
+            if at % 2 == 0 {
+                let colors = at / 2 * wide..(at / 2 + 1) * wide;
+                colors_of(points, &mut u[colors.clone()], &mut v[colors]);
+            }
+        }
+        Some(())
+    });
 }
 
 #[native_module(ios = "UxideCameraVideo", android = "dev.uxide.CameraVideo")]
@@ -311,35 +463,8 @@ trait Camera {
     fn stop() -> ();
 }
 
-thread_local! {
-    /// Starts that have no answer yet.
-    static STARTING: Cell<u32> = const { Cell::new(0) };
-}
-
-/// A camera that runs, known by its feed.
-struct Running(VideoFeed);
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        let mut camera = open(&CAMERA);
-        // Another one may have taken its place, such as the one on the back: that one goes on.
-        if camera.as_ref().is_none_or(|(feed, _)| *feed != self.0) {
-            return;
-        }
-        *camera = None;
-        drop(camera);
-        if STARTING.get() == 0 {
-            stop();
-        }
-    }
-}
-
-fn stop() {
-    open(&USED).clear();
-    // The platform may be gone when the app closes.
-    if crate::platform::try_platform().is_some() {
-        Camera::stop().or(|| ()).run();
-    }
+fn stop_camera() {
+    Camera::stop().or(|| ()).run();
 }
 
 /// The camera, running. Made by [`CameraVideo::start`]. When nothing holds it any more, it stops.
@@ -384,23 +509,129 @@ impl CameraVideo {
         let feed = VideoFeed::new();
         reply(move |done| {
             let missing = || Err("The camera gives frames on iOS and Android".into());
-            STARTING.set(STARTING.get() + 1);
+            CAMERA.starting.fetch_add(1, Ordering::Relaxed);
             Camera::start(front).or(missing).then(move |answer| {
-                STARTING.set(STARTING.get() - 1);
-                // The one before was let go meanwhile, and has left the end to this one.
-                if answer.is_err() && STARTING.get() == 0 && open(&CAMERA).is_none() {
-                    stop();
-                }
-                done(answer.map(|_| {
-                    let running = Rc::new(Running(feed.clone()));
-                    *open(&CAMERA) = Some((feed.clone(), Some(Arc::new(run))));
-                    Self { feed, _running: running }
-                }));
+                let running = CAMERA.started(answer.is_ok(), &feed, Arc::new(run), stop_camera);
+                done(answer.and_then(|_| Ok(Self { feed, _running: running.ok_or("The camera has stopped")? })));
             });
         })
     }
 
     /// What it sees, for [`VideoFrames`].
+    pub fn feed(&self) -> VideoFeed {
+        self.feed.clone()
+    }
+}
+
+#[native_module(ios = "UxideScreenVideo", android = "dev.uxide.ScreenVideo")]
+trait Screen {
+    fn start() -> Result<Value, String>;
+    fn stop() -> ();
+    /// Comes when the system or the user has ended it.
+    fn ended() -> Events<()>;
+}
+
+fn stop_screen() {
+    Screen::stop().or(|| ()).run();
+}
+
+type Handlers = Rc<RefCell<Vec<Rc<dyn Fn()>>>>;
+
+/// The frames of the screen, to show it to others in a call. Made by [`ScreenVideo::start`]. When nothing holds it any
+/// more, it stops.
+#[derive(Clone)]
+pub struct ScreenVideo {
+    feed: VideoFeed,
+    ended: Handlers,
+    _running: Rc<Running>,
+    _listening: Rc<Listening>,
+}
+
+struct Listening(Cell<Option<crate::module::Cancel>>);
+
+impl Drop for Listening {
+    fn drop(&mut self) {
+        if let Some(cancel) = self.0.take() {
+            cancel();
+        }
+    }
+}
+
+impl PartialEq for ScreenVideo {
+    fn eq(&self, other: &Self) -> bool {
+        self.feed == other.feed
+    }
+}
+
+impl ScreenVideo {
+    /// Starts to take what the screen shows: on Android all of it, also other apps, and on iOS this app. The system
+    /// asks the user each time, and it fails with a reason when they do not want it.
+    ///
+    /// ```
+    /// use uxide::prelude::*;
+    /// use uxide::video::ScreenVideo;
+    ///
+    /// #[component]
+    /// fn Share() -> impl IntoView {
+    ///     let screen = signal(None::<ScreenVideo>);
+    ///     let share = move || spawn(async move {
+    ///         match ScreenVideo::start(|_frame| { /* to the encoder */ }).await {
+    ///             Ok(started) => {
+    ///                 started.on_end(move || screen.set(None));
+    ///                 screen.set(Some(started));
+    ///             }
+    ///             Err(why) => alert("Your screen is not shown", &why),
+    ///         }
+    ///     });
+    ///     ux! {
+    ///         if screen.get().is_some() {
+    ///             Button { on_click: move || screen.set(None), "Stop" }
+    ///         } else {
+    ///             Button { on_click: share, "Show my screen" }
+    ///         }
+    ///     }
+    /// }
+    /// # let app = uxide::headless::Headless::mount(Share);
+    /// # app.click("Show my screen");
+    /// # app.reply_native("Screen.start", serde_json::Value::Null);
+    /// # app.click("Stop");
+    /// # app.click("Show my screen");
+    /// # app.reply_native("Screen.start", serde_json::Value::Null);
+    /// # app.reply_native("Screen.ended", serde_json::Value::Null);
+    /// # app.click("Show my screen");
+    /// ```
+    ///
+    /// `run` gets each frame on a thread of its own, as that of [`CameraVideo::start`]. The longer side has at most
+    /// 1280 points. A screen that does not change may give no new frames.
+    pub fn start(run: impl Fn(&Arc<VideoFrame>) + Send + Sync + 'static) -> Reply<Result<Self, String>> {
+        let feed = VideoFeed::new();
+        reply(move |done| {
+            let missing = || Err("The screen gives frames on iOS and Android".into());
+            SCREEN.starting.fetch_add(1, Ordering::Relaxed);
+            Screen::start().or(missing).then(move |answer| {
+                let running = SCREEN.started(answer.is_ok(), &feed, Arc::new(run), stop_screen);
+                done(answer.and_then(|_| {
+                    let running = running.ok_or("The screen has stopped")?;
+                    let ended = Handlers::default();
+                    let (handlers, shown) = (ended.clone(), feed.clone());
+                    let cancel = Screen::ended().or_nothing().listen(move |()| {
+                        shown.clear();
+                        let handlers = handlers.borrow().clone();
+                        handlers.iter().for_each(|run| run());
+                    });
+                    let listening = Rc::new(Listening(Cell::new(Some(cancel))));
+                    Ok(Self { feed, ended, _running: running, _listening: listening })
+                }));
+            });
+        })
+    }
+
+    /// Runs when it ends without the app: the user has stopped it in the status bar of Android, or the system has.
+    pub fn on_end(&self, run: impl Fn() + 'static) {
+        self.ended.borrow_mut().push(Rc::new(Context::bind(run)));
+    }
+
+    /// What it takes, for [`VideoFrames`].
     pub fn feed(&self) -> VideoFeed {
         self.feed.clone()
     }
@@ -485,7 +716,7 @@ impl IntoView for VideoFrames {
 /// What Swift calls, see `uxide.h`.
 #[cfg(all(target_os = "ios", not(test)))]
 mod ios {
-    use super::{Plane, Room, newer, taken, write};
+    use super::{CAMERA, Plane, Room, SCREEN, newer, taken, write};
 
     /// # Safety
     ///
@@ -525,6 +756,7 @@ mod ios {
     /// Both planes have as many bytes as the caller says.
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn uxide_video_taken(
+        is_screen: bool,
         width: u32,
         height: u32,
         microseconds: i64,
@@ -540,7 +772,8 @@ mod ios {
             (std::slice::from_raw_parts(y, y_row * rows), uv)
         };
         let color = |start: usize| Plane { bytes: &uv[start..], row: uv_row, step: 2 };
-        taken([width, height, 0], microseconds, Plane { bytes: y, row: y_row, step: 1 }, color(0), color(1));
+        let source = if is_screen { &SCREEN } else { &CAMERA };
+        taken(source, [width, height, 0], microseconds, Plane { bytes: y, row: y_row, step: 1 }, color(0), color(1));
     }
 }
 
@@ -552,7 +785,7 @@ pub(crate) mod android {
     use jni::sys::{jboolean, jint, jlong};
     use jni::{Env, EnvUnowned};
 
-    use super::{Plane, Room, newer, taken, write};
+    use super::{CAMERA, Plane, Room, SCREEN, newer, taken, taken_rgb, write};
 
     fn place(env: &Env, buffer: &JByteBuffer) -> jni::errors::Result<(*mut u8, usize)> {
         Ok((env.get_direct_buffer_address(buffer)?, env.get_direct_buffer_capacity(buffer)?))
@@ -634,7 +867,25 @@ pub(crate) mod android {
             let color = |bytes| Plane { bytes, row: uv_row as usize, step: uv_step as usize };
             let size = [width as u32, height as u32, rotation as u32];
             let light = Plane { bytes: y, row: y_row as usize, step: 1 };
-            taken(size, nanoseconds / 1000, light, color(u), color(v));
+            taken(&CAMERA, size, nanoseconds / 1000, light, color(u), color(v));
+            Ok(())
+        })
+        .resolve::<LogErrorAndDefault>();
+    }
+
+    pub extern "system" fn screen_taken(
+        mut env: EnvUnowned,
+        _class: JClass,
+        width: jint,
+        height: jint,
+        nanoseconds: jlong,
+        points: JByteBuffer,
+        row: jint,
+    ) {
+        env.with_env(|env| -> jni::errors::Result<()> {
+            // SAFETY: a picture that Kotlin closes after this call. Nobody writes into it.
+            let points = unsafe { bytes(env, &points)? };
+            taken_rgb(&SCREEN, [width as u32, height as u32], nanoseconds / 1000, points, row as usize);
             Ok(())
         })
         .resolve::<LogErrorAndDefault>();
@@ -737,6 +988,47 @@ mod tests {
         app.click("Off");
         app.fail_native("Camera.start", "no");
         assert_eq!(stops(), 3);
+    }
+
+    #[test]
+    fn a_wide_row_has_the_same_colors_as_its_points_alone() {
+        // Every mixture of none, some and all of each color, and much in between.
+        let point = |at: usize| match at {
+            0..27 => [at % 3, at / 3 % 3, at / 9].map(|part| [0, 128, 255][part]),
+            _ => [at * 37 % 256, at * 91 % 256, at * 151 % 256].map(|value| value as u8),
+        };
+        let points: Vec<[u8; 4]> = (0..600).map(|at| point(at / 2)).map(|[r, g, b]| [r, g, b, 7]).collect();
+        let (mut light, mut u, mut v) = (vec![0; 600], vec![0; 300], vec![0; 300]);
+        super::light_of(&points, &mut light);
+        super::colors_of(&points, &mut u, &mut v);
+        for at in 0..600 {
+            let mut own = [0];
+            super::light_of(&points[at..=at], &mut own);
+            assert_eq!(light[at], own[0], "{at}");
+        }
+        for at in 0..300 {
+            let (mut first, mut second) = ([0], [0]);
+            super::colors_of(&points[at * 2..at * 2 + 2], &mut first, &mut second);
+            assert_eq!((u[at], v[at]), (first[0], second[0]), "{at}");
+        }
+    }
+
+    #[test]
+    fn a_screen_in_red_green_and_blue_becomes_a_frame() {
+        let source = super::Source::new();
+        let feed = VideoFeed::new();
+        *open(&source.goes_to) = Some((feed.clone(), std::sync::Arc::new(|_| {})));
+        // White, black, red / white, black, red / blue three times, with 2 bytes between the rows.
+        let (white, black, red, blue) = ([255, 255, 255, 0], [0, 0, 0, 0], [255, 0, 0, 0], [0, 0, 255, 0]);
+        let row = |points: [[u8; 4]; 3]| points.concat().into_iter().chain([9, 9]).collect::<Vec<u8>>();
+        let bytes = [row([white, black, red]), row([white, black, red]), row([blue; 3])].concat();
+        super::taken_rgb(&source, [3, 3], 5, &bytes, 14);
+        let frame = feed.latest().unwrap();
+        assert_eq!(frame.y, [235, 16, 82, 235, 16, 82, 41, 41, 41]);
+        assert_eq!((&frame.u[..], &frame.v[..]), (&[128, 90, 240, 240][..], &[128, 240, 110, 110][..]));
+        // One that ends too early is left out.
+        super::taken_rgb(&source, [3, 3], 6, &bytes[..30], 14);
+        assert_eq!(feed.latest().unwrap().microseconds, 5);
     }
 
     #[test]
