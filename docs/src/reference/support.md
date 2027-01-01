@@ -184,7 +184,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **The sound of a call that the app makes itself, `CallSound`**, Linux: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Windows: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, macOS: Nobody has asked for it yet.
-- **Calls that ring, `Ringing`**, iOS: The system takes the call in the simulator, which has no screen for it. Not seen on an iPhone yet.
+- **Calls that ring, `Ringing`**, iOS: The simulator takes a call, has no screen for it, and ends it when it is answered. Not seen on an iPhone yet.
 - **Calls that ring, `Ringing`**, Web: A page that is closed cannot ring.
 - **Calls that ring, `Ringing`**, Linux: Linux has no calls of the system.
 - **Calls that ring, `Ringing`**, Windows: Nobody has asked for it yet.
