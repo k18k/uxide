@@ -7,4 +7,4 @@ publish = false
 
 [dependencies]
 uxide = { path = "../.." }
-serde = { version = "1", features = ["derive"] }
+uxv = { path = "../../crates/uxv" }

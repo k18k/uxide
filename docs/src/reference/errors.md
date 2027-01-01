@@ -471,7 +471,7 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - `The animation … cannot be shown: …`: A `Lottie` without `on_error`. The reason follows; see below.
 - ``the Android side failed in `Bridge.…` (see the device log for the Java exception)``: `adb logcat` shows the exception. Please [report it](https://github.com/k18k/uxide/issues).
 - ``could not call `Bridge.…`: …``: The same: the Kotlin half of Uxide does not fit the Rust half. Stop `uxide run` and start it again.
-- `the input of a job cannot be read again: …`: What goes into `background_job` has to survive serde: writing it as JSON and reading it.
+- `the input of a job cannot be read again: …`: What goes into `background_job` has to be the same after it was written as JSON and read.
 - `The work in the background failed`: A panic in `background` or in a job, without a message.
 - `The app hit an unexpected error.`: A panic without a message.
 - `The Rust app did not start`: iOS: `#[uxide::main]` does not call `uxide::launch`.
@@ -543,7 +543,7 @@ Requests:
 - `Something went wrong on the server`: A procedure has panicked or returned an error with `?`. The log of the server says which one.
 - `The server took too long`, `This is too large: at most … bytes`, `Too many streams are open`, `The server has too many streams open`: The [limits](../guide/server.md#limits) of the server.
 - ``… is not encrypted, and a release build sends nothing there: use https, or `http::allow_unencrypted` ``: `http::set_base_url` has an address with `http://`.
-- `Unexpected answer: …`: The JSON does not fit the type. What serde says follows, such as ``missing field `title` ``.
+- `Unexpected answer: …`: The JSON does not fit the type. What is wrong follows, such as `title is missing`.
 - `Could not reach the server`: There is no network, or in a browser the server does not allow requests from this page (CORS).
 - `Not a valid address: …`: The address of the request is wrong. A path like `/posts` needs `http::set_base_url`.
 - `This browser cannot make requests`: The browser refused to start a request.
@@ -620,7 +620,7 @@ Signing in and messages:
 Databases:
 
 - `` only a struct with named fields can be a row of `…` ``: `Sql::insert` takes the names of the columns from the fields, which a tuple or a number does not have.
-- `` this cannot be a row of `…`: … ``: serde says why, such as a map with keys that are no texts.
+- `` this cannot be a row of `…`: … ``: it says what is wrong.
 
 ## Tests
 

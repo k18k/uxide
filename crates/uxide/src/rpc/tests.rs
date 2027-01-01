@@ -619,7 +619,7 @@ fn an_app_from_last_month_and_a_new_server_understand_each_other() {
     // The old app sends `tags`, which nobody reads any more, and gets a field it does not know.
     let service = later::router(later::App);
     let answer = wait_for(service.answer(api::notes::write(1, "x".into(), vec!["a".into()]).into()));
-    assert_eq!(super::call::told_as_text::<Note>(&answer.text()), Ok(note(1, "x")));
+    assert_eq!(crate::data::told::<Note>(&answer.text()), Ok(note(1, "x")));
     // The new app and a server that is still the old one.
     let request = later::notes::write(2, "y".into(), Some("red".into())).header("Authorization", "Bearer me");
     assert_eq!(ask(request).0, 422, "`tags` is missing: an argument that is not optional has to stay");

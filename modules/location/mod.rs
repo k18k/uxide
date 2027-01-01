@@ -26,9 +26,6 @@
 //! # assert_eq!(app.texts(), ["52.000, 21.000"]);
 //! ```
 
-use serde::ser::SerializeStruct;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
 use uxide_macros::native_module;
 
 use crate::module::Call;
@@ -40,7 +37,7 @@ mod windows;
 
 /// How exact a place has to be. The more exact, the longer it takes and the more
 /// of the battery it needs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uxv::Uxv)]
 pub enum Accuracy {
     /// A few kilometers: for the weather.
     City,
@@ -65,44 +62,8 @@ pub struct Place {
     /// Where the user is going, in degrees from the north to the right.
     pub heading: Option<f64>,
     /// When, in milliseconds since 1970.
+    #[uxv(default)]
     pub timestamp: f64,
-}
-
-impl Serialize for Accuracy {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_str(&format_args!("{self:?}"))
-    }
-}
-
-impl Serialize for Place {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut place = serializer.serialize_struct("Place", 7)?;
-        place.serialize_field("latitude", &self.latitude)?;
-        place.serialize_field("longitude", &self.longitude)?;
-        place.serialize_field("accuracy", &self.accuracy)?;
-        place.serialize_field("altitude", &self.altitude)?;
-        place.serialize_field("speed", &self.speed)?;
-        place.serialize_field("heading", &self.heading)?;
-        place.serialize_field("timestamp", &self.timestamp)?;
-        place.end()
-    }
-}
-
-impl<'de> Deserialize<'de> for Place {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let needed =
-            |name| value[name].as_f64().ok_or_else(|| serde::de::Error::custom(format!("a place without `{name}`")));
-        Ok(Place {
-            latitude: needed("latitude")?,
-            longitude: needed("longitude")?,
-            accuracy: needed("accuracy")?,
-            altitude: value["altitude"].as_f64(),
-            speed: value["speed"].as_f64(),
-            heading: value["heading"].as_f64(),
-            timestamp: value["timestamp"].as_f64().unwrap_or_default(),
-        })
-    }
 }
 
 impl Place {

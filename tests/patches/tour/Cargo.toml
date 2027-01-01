@@ -8,5 +8,5 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-serde.workspace = true
+uxv.workspace = true
 uxide.workspace = true

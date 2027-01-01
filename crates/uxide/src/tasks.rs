@@ -45,8 +45,6 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::{Context as Polling, Poll, Wake, Waker};
 use std::thread::ThreadId;
 
-use serde::de::DeserializeOwned;
-
 use crate::context::Context;
 use crate::module::{Call, WorksHere};
 use crate::platform::{Dialog, Request, Response, after, guard, take_panic_message, try_platform};
@@ -681,7 +679,7 @@ impl Request {
     ///     Ok(paid.await? + open.await?)
     /// }
     /// ```
-    pub fn fetch<T: DeserializeOwned + 'static>(self) -> Reply<Result<T, String>> {
+    pub fn fetch<T: uxv::Uxv + 'static>(self) -> Reply<Result<T, String>> {
         Reply(answer(|done| self.send_json(done)))
     }
 }

@@ -3,10 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use serde::de::Error;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::module::Call;
 
@@ -220,7 +218,7 @@ impl Notification {
         Notifying::show(self.id, self.title, self.text, self.seconds, self.link).or(|| ()).run();
     }
 
-    fn json(&self) -> Value {
+    fn json(&self) -> Json<'static> {
         let button =
             |Button { id, label, is_reply }: &Button| json!({ "id": id, "label": label, "is_reply": is_reply });
         let Notification { id, title, text, link, seconds, buttons, .. } = self;
@@ -229,11 +227,8 @@ impl Notification {
     }
 }
 
-impl Serialize for Notification {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.json().serialize(serializer)
-    }
-}
+// Only native code reads it.
+crate::data::by_hand!(Notification, |_json| None, |own| own.json());
 
 /// A button of a notification that the user has pressed; see [`Notifications::on_button`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -412,7 +407,7 @@ impl Notifications {
         crate::wake::hear("push", move |message, done| {
             let run = run.clone();
             crate::tasks::start(async move {
-                let answer = match serde_json::from_str(&message) {
+                let answer = match crate::data::told(&message) {
                     Ok(message) => run(message).await,
                     Err(_) => Wake::AsSent,
                 };
@@ -444,8 +439,8 @@ impl Notifications {
     pub fn on_button(run: impl AsyncFn(Pressed) + 'static) {
         let run = std::rc::Rc::new(run);
         crate::wake::hear("button", move |said, done| {
-            let said: Value = serde_json::from_str(&said).unwrap_or_default();
-            let text = |name: &str| said[name].as_str().unwrap_or_default().to_string();
+            let said: Json<'static> = crate::data::any(&said);
+            let text = |name: &str| said[name].as_text().unwrap_or_default().to_string();
             let pressed = Pressed {
                 id: text("id"),
                 button: text("button"),
@@ -550,25 +545,8 @@ impl PushToken {
     }
 }
 
-impl Serialize for PushToken {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        json!({ "service": self.service.name(), "token": self.token }).serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for PushToken {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let service = PushService::NAMES.iter().find(|(_, name)| value["service"] == **name);
-        let (service, _) = service.ok_or_else(|| D::Error::custom("a push token without a known `service`"))?;
-        let token = value["token"].as_str().ok_or_else(|| D::Error::custom("a push token without `token`"))?;
-        Ok(PushToken::new(*service, token))
-    }
-}
-
 /// What a server has sent; see [`Notifications::on_message`].
-#[derive(Debug, Clone, PartialEq, Eq, Default, uxv::Uxv)]
-#[uxv(loose, default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PushMessage {
     pub title: String,
     pub text: String,
@@ -580,27 +558,21 @@ pub struct PushMessage {
     pub data: BTreeMap<String, String>,
 }
 
-impl Serialize for PushMessage {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let PushMessage { title, text, link, data } = self;
-        json!({ "title": title, "text": text, "link": link, "data": data }).serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for PushMessage {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |name: &str| value[name].as_str().unwrap_or_default().to_string();
-        let written = |value: &Value| value.as_str().map_or_else(|| value.to_string(), str::to_string);
-        let data = value["data"].as_object().into_iter().flatten();
-        Ok(PushMessage {
+// All of `data` becomes a text.
+crate::data::by_hand!(
+    PushMessage,
+    |value| {
+        let text = |name: &str| value[name].as_text().unwrap_or_default().to_string();
+        let written = |value: &Json<'_>| value.as_text().map_or_else(|| value.to_string(), str::to_string);
+        Some(PushMessage {
             title: text("title"),
             text: text("text"),
             link: Some(text("link")).filter(|link| !link.is_empty()),
-            data: data.map(|(name, value)| (name.clone(), written(value))).collect(),
+            data: value["data"].entries().iter().map(|(name, value)| (name.to_string(), written(value))).collect(),
         })
-    }
-}
+    },
+    |own| json!({ "title": &own.title, "text": &own.text, "link": own.link.as_deref(), "data": own.data.to_value() })
+);
 
 #[cfg(test)]
 mod tests {
@@ -687,7 +659,7 @@ mod tests {
     fn a_notification_without_buttons_is_the_plain_one() {
         let app = Headless::mount(|| "");
         Notification::new("a", "Your order", "In an hour").after(60).show();
-        let plain = r#"Notifying.show({"id":"a","link":null,"seconds":60,"text":"In an hour","title":"Your order"})"#;
+        let plain = r#"Notifying.show({"id":"a","title":"Your order","text":"In an hour","seconds":60,"link":null})"#;
         assert_eq!(app.native_calls(), [plain]);
     }
 
@@ -703,14 +675,14 @@ mod tests {
     }
 
     /// What the native side gets for a message, as when the app has no screen.
-    fn woken(kind: &str, message: Value) -> Value {
+    fn woken(kind: &str, message: Json<'static>) -> Json<'static> {
         let (answer, seen) = (signal(None), signal(false));
         crate::wake::woken(&format!("{kind}\n{message}"), move |said| {
             answer.set(Some(said));
             seen.set(true);
         });
         assert!(seen.get(), "nobody has answered");
-        serde_json::from_str(&answer.get().unwrap()).unwrap_or_default()
+        crate::data::any(&answer.get().unwrap())
     }
 
     #[test]
@@ -732,8 +704,8 @@ mod tests {
         });
         assert_eq!(woken("push", message("7")), shown);
         assert_eq!(woken("push", message("8")), json!({ "do": "quiet" }));
-        assert_eq!(woken("push", message("9")), Value::Null);
-        assert_eq!(woken("nobody listens", message("7")), Value::Null);
+        assert_eq!(woken("push", message("9")), Json::Null);
+        assert_eq!(woken("nobody listens", message("7")), Json::Null);
     }
 
     #[test]
@@ -767,15 +739,15 @@ mod tests {
     fn a_token_and_a_message_are_read_as_they_were_written() {
         for (service, name) in PushService::NAMES {
             let token = PushToken::new(service, "abc");
-            let text = serde_json::to_string(&token).unwrap();
+            let text = uxv::Uxv::to_json(&token);
             assert_eq!(text, format!(r#"{{"service":"{name}","token":"abc"}}"#));
-            assert_eq!(serde_json::from_str::<PushToken>(&text).unwrap(), token);
+            assert_eq!(crate::data::told::<PushToken>(&text).unwrap(), token);
         }
-        assert!(serde_json::from_str::<PushToken>(r#"{"service":"pigeon","token":"abc"}"#).is_err());
+        assert!(crate::data::told::<PushToken>(r#"{"service":"pigeon","token":"abc"}"#).is_err());
         let message: PushMessage =
-            serde_json::from_str(r#"{"title":"Hi","link":"","data":{"count":3,"kind":"order"}}"#).unwrap();
+            crate::data::told(r#"{"title":"Hi","link":"","data":{"count":3,"kind":"order"}}"#).unwrap();
         assert_eq!((message.title.as_str(), message.text.as_str(), message.link.as_deref()), ("Hi", "", None));
         assert_eq!((message.data["count"].as_str(), message.data["kind"].as_str()), ("3", "order"));
-        assert_eq!(serde_json::from_str::<PushMessage>(&serde_json::to_string(&message).unwrap()).unwrap(), message);
+        assert_eq!(crate::data::told::<PushMessage>(&uxv::Uxv::to_json(&message)).unwrap(), message);
     }
 }

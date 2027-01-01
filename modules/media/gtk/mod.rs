@@ -9,7 +9,7 @@ use uxide::gtk::gtk4;
 
 use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use super::Player;
 use crate::gtk::gstreamer::{FRAMES, Pipeline, named, part};
@@ -35,7 +35,7 @@ struct Film {
     told: RefCell<(&'static str, f64)>,
     /// Where the film is shown: in its place and perhaps on the whole screen.
     screens: RefCell<Vec<glib::WeakRef<gtk4::Picture>>>,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 }
 
 thread_local! {
@@ -65,7 +65,7 @@ fn prepare(url: &str) -> Result<(Pipeline, Option<glib::Object>), String> {
     Ok((pipeline, frames))
 }
 
-pub(super) fn open(id: u64, url: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn open(id: u64, url: String, reply: Reply<Json<'static>>) -> Cancel {
     let (pipeline, frames) = match prepare(&url) {
         Ok(made) => made,
         Err(reason) => {

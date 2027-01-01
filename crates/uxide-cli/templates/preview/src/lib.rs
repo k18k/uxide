@@ -4,11 +4,11 @@
 
 use std::rc::Rc;
 
-use serde::{Deserialize, Serialize};
 use uxide::patches::{Base, Gift, Preview, UXIDE, WHOLE};
 use uxide::prelude::*;
 use uxide::scanning::Scanner;
 use uxide::{http, native_module, set_theme, set_theme_mode};
+use uxv::Uxv;
 
 /// Takes every native module along: the build looks for their names in the compiled code.
 const MODULES: &str = include_str!("modules.txt");
@@ -17,7 +17,7 @@ const MODULES: &str = include_str!("modules.txt");
 const KEPT: usize = 10;
 
 /// What the computer says about the app.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Uxv)]
 struct About {
     /// Counts the versions of the code.
     version: usize,
@@ -26,7 +26,7 @@ struct About {
     app: Preview,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 struct Project {
     name: String,
     place: String,

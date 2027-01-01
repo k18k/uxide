@@ -1,13 +1,13 @@
 //! What is on the desk: the request that is being written, its answer, and what is kept for later.
 
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
 use uxide::{now, untrack};
+use uxv::Uxv;
 
 use crate::model::{AuthKind, BodyKind, Draft, Pair};
 
 /// A request that was sent.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct Past {
     pub draft: Draft,
     /// Nothing if the server did not answer.
@@ -58,7 +58,7 @@ pub struct Desk {
 const PAST: usize = 100;
 
 /// A signal that is in the storage of the app too.
-fn kept<T: Clone + Serialize + serde::de::DeserializeOwned + 'static>(key: &'static str) -> Signal<Vec<T>> {
+fn kept<T: Clone + Uxv + 'static>(key: &'static str) -> Signal<Vec<T>> {
     let values = signal(storage::get_json::<Vec<T>>(key).unwrap_or_default());
     effect(move || values.with(|values| storage::set_json(key, values)));
     values

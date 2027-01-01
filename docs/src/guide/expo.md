@@ -26,12 +26,12 @@ Move what has no screen: calculations, parsing, the rules of your data. Take the
 
 | TypeScript | Rust |
 |---|---|
-| `interface` | `struct` with `#[derive(Clone, PartialEq, Serialize, Deserialize)]` |
+| `interface` | `struct` with `#[derive(Clone, PartialEq, Uxv)]` |
 | `"a" \| "b"`, a tagged union | `enum` |
 | `T \| null`, `T?` | `Option<T>` |
 | `throw`, `Promise` that rejects | `Result<T, String>` |
-| Zod | the types themselves; serde refuses what does not fit |
-| `camelCase` in JSON | `#[serde(rename_all = "camelCase")]` on the struct |
+| Zod | `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv) on the struct, with its [rules](server.md#the-input-is-checked) |
+| `camelCase` in JSON | `#[uxv(rename_all = "camelCase")]` on the struct |
 | `date-fns` | `Date`, `Time`, [`format`](languages.md) with `ago` for "4 minutes ago", and the crate `jiff` for calculations |
 
 ### 2. Keep the identity of the app

@@ -1,5 +1,5 @@
-use serde::Deserialize;
 use uxide::prelude::*;
+use uxv::Uxv;
 
 const CITIES: [(&str, f64, f64); 6] = [
     ("Warsaw", 52.23, 21.01),
@@ -10,12 +10,12 @@ const CITIES: [(&str, f64, f64); 6] = [
     ("New York", 40.71, -74.01),
 ];
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Place {
     current: Current,
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Current {
     temperature_2m: f64,
     wind_speed_10m: f64,

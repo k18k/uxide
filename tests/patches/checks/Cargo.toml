@@ -6,7 +6,7 @@ publish.workspace = true
 
 [dev-dependencies]
 app = { path = "../app" }
-serde_json.workspace = true
+uxv.workspace = true
 shop = { path = "../shop" }
 tour-screens = { path = "../tour" }
 uxide.workspace = true

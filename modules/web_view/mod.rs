@@ -2,8 +2,8 @@
 
 use std::rc::Rc;
 
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::context::Context;
 use crate::module::{ElementRef, element_ref};
@@ -123,7 +123,7 @@ impl WebView {
     /// ux! { WebView { source: "https://example.com/board", before: "window.settings = { theme: 'dark' }", grow: 1 } }
     /// # }
     /// # let app = uxide::headless::Headless::mount(Board);
-    /// # assert!(app.native_data("WebView").unwrap()["before"].as_str().unwrap().contains("window.settings"));
+    /// # assert!(app.native_data("WebView").unwrap()["before"].as_text().unwrap().contains("window.settings"));
     /// ```
     ///
     /// It also runs where a link leads. Look at `location.origin` in it before you hand over a secret. It stays as it
@@ -191,15 +191,17 @@ impl IntoView for WebView {
             move || (source.as_ref().map(Prop::current), html.as_ref().map(Prop::current))
         };
         // "load", or an object with one of the others.
-        let hear = move |event: Value| {
-            if let (Some(url), Some(id)) = (event["navigate"]["url"].as_str(), event["navigate"]["id"].as_u64()) {
+        let hear = move |event: Json<'static>| {
+            if let (Some(url), Some(id)) =
+                (event["navigate"]["url"].as_text(), event["navigate"]["id"].as_number::<u64>())
+            {
                 let go = on_navigate.as_ref().is_none_or(|decide| decide(url));
                 WebViews::decide(element, id as u32, go).run();
-            } else if let (Some(text), Some(run)) = (event["message"].as_str(), &on_message) {
+            } else if let (Some(text), Some(run)) = (event["message"].as_text(), &on_message) {
                 run(text.to_string());
-            } else if let (Some(reason), Some(run)) = (event["error"].as_str(), &on_error) {
+            } else if let (Some(reason), Some(run)) = (event["error"].as_text(), &on_error) {
                 run(reason.to_string());
-            } else if let (Some("load"), Some(run)) = (event.as_str(), &on_load) {
+            } else if let (Some("load"), Some(run)) = (event.as_text(), &on_load) {
                 run();
             }
         };
@@ -223,7 +225,7 @@ impl IntoView for WebView {
             })
             .on_event({
                 let hear = hear.clone();
-                move |event: Value| hear(event)
+                move |event: Json<'static>| hear(event)
             });
         #[cfg(uxide_gtk)]
         {

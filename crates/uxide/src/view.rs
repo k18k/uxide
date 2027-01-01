@@ -15,9 +15,6 @@ use std::hash::Hash;
 use std::panic::Location;
 use std::rc::Rc;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use crate::canvas::{Point, Shape, Size};
 use crate::context::{Context, Restore};
 use crate::gradient::Fill;
@@ -2786,24 +2783,24 @@ impl Native {
         self
     }
 
-    /// What the element shows, when a number is not enough: anything serde
+    /// What the element shows, when a number is not enough: anything with
     /// writes. It arrives as JSON: in Swift give the view
     /// `@objc var data: String`, in Kotlin `fun setData(json: String)`. In
     /// JavaScript the property `data` gets the value itself.
-    pub fn data(mut self, data: impl Serialize) -> Self {
+    pub fn data(mut self, data: impl uxv::ToJson) -> Self {
         self.data = Some(Prop::Static(json(&data)));
         self
     }
 
-    /// Runs with what the element reports: any type that serde reads. In Swift
+    /// Runs with what the element reports: any type with `#[derive(Uxv)]`. In Swift
     /// give the view `@objc var onEvent: ((String) -> Void)?` and call it with
     /// JSON, in Kotlin call `Bridge.emit(this, json)`, and in JavaScript
     /// dispatch `new CustomEvent("uxide", { detail: value })`.
     #[track_caller]
-    pub fn on_event<T: DeserializeOwned>(mut self, handler: impl Fn(T) + 'static) -> Self {
+    pub fn on_event<T: uxv::Uxv>(mut self, handler: impl Fn(T) + 'static) -> Self {
         let name = self.name.clone();
         let handler = crate::context::handler_with("on_event", handler);
-        self.on_event = Some(Rc::new(move |json| match serde_json::from_str(json) {
+        self.on_event = Some(Rc::new(move |json| match crate::data::told(json) {
             Ok(event) => handler(event),
             Err(error) => {
                 panic!("`{name}` reported {json}, which is not a `{}`: {error}", std::any::type_name::<T>())
@@ -2813,7 +2810,7 @@ impl Native {
     }
 
     /// Like `data`, sent again when the signals it reads change.
-    pub fn data_with<T: Serialize>(mut self, data: impl Fn() -> T + 'static) -> Self {
+    pub fn data_with<T: uxv::ToJson>(mut self, data: impl Fn() -> T + 'static) -> Self {
         self.data = Some(Prop::Dynamic(Rc::new(move || json(&data()))));
         self
     }
@@ -2824,8 +2821,8 @@ impl Native {
 /// Runs with what a native element reports, as JSON.
 pub type OnEvent = Rc<dyn Fn(&str)>;
 
-fn json(data: &impl Serialize) -> String {
-    serde_json::to_string(data).expect("the data of a native element can be written as JSON")
+fn json(data: &impl uxv::ToJson) -> String {
+    crate::data::text_of(data)
 }
 
 impl IntoView for Native {

@@ -2,16 +2,15 @@
 
 use std::rc::Rc;
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::reactive::{Signal, permanent_signal};
 use crate::tasks::{Reply, reply};
 
 #[native_module(ios = "UxideCallSound", android = "dev.uxide.CallSound")]
 trait Sound {
-    fn start(title: String) -> Result<Value, String>;
+    fn start(title: String) -> Result<Json<'static>, String>;
     fn speaker(on: bool) -> ();
     fn choose(id: String) -> ();
     /// Now, and whenever something is connected, taken away or chosen.
@@ -66,23 +65,27 @@ struct Outputs {
     now: String,
 }
 
-impl Serialize for Output {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        json!({ "id": self.id, "kind": format!("{:?}", self.kind), "name": self.name }).serialize(serializer)
-    }
-}
+crate::data::by_hand!(
+    Output,
+    |one| {
+        let (kind, _) = OutputKind::NAMES.iter().find(|(_, name)| one["kind"] == *name)?;
+        Some(Output { id: text(&one["id"]), kind: *kind, name: text(&one["name"]) })
+    },
+    |one| json!({ "id": &one.id, "kind": format!("{:?}", one.kind), "name": &one.name })
+);
 
-impl<'de> Deserialize<'de> for Outputs {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
-        let output = |one: &Value| {
-            let (kind, _) = OutputKind::NAMES.iter().find(|(_, name)| one["kind"] == **name)?;
-            Some(Output { id: text(&one["id"]), kind: *kind, name: text(&one["name"]) })
-        };
-        let all = value["all"].as_array().into_iter().flatten().filter_map(output).collect();
-        Ok(Outputs { all, now: text(&value["now"]) })
-    }
+// An output of a kind that this version does not know is left out.
+crate::data::by_hand!(
+    Outputs,
+    |value| {
+        let all = value["all"].items().iter().filter_map(|one| crate::data::told_value(one.clone()).ok()).collect();
+        Some(Outputs { all, now: text(&value["now"]) })
+    },
+    |own| json!({ "all": own.all.to_value(), "now": &own.now })
+);
+
+fn text(value: &Json<'_>) -> String {
+    value.as_text().unwrap_or_default().to_string()
 }
 
 thread_local! {
@@ -137,7 +140,7 @@ impl CallSound {
     ///     ux! { Switch { value: speaker, label: "Speaker" } }
     /// }
     /// # let app = uxide::headless::Headless::mount(|| ux! { Call { name: "Ola" } });
-    /// # app.reply_native("Sound.start", serde_json::Value::Null);
+    /// # app.reply_native("Sound.start", uxv::Json::Null);
     /// # assert!(app.native_calls().iter().any(|call| call.starts_with("Sound.speaker(")));
     /// ```
     ///
@@ -220,7 +223,7 @@ mod tests {
         });
         let stops = || app.native_calls().iter().filter(|call| call.starts_with("Sound.stop")).count();
         app.click("Call");
-        app.reply_native("Sound.start", serde_json::Value::Null);
+        app.reply_native("Sound.start", uxv::Json::Null);
         assert_eq!(stops(), 0);
         app.click("Hang up");
         assert_eq!(stops(), 1);
@@ -235,15 +238,15 @@ mod tests {
             let now = move || CallSound::output().map(|now| format!("{:?} {}", now.kind, now.name));
             ux! { Text { text: move || now().unwrap_or("nowhere".into()) } }
         });
-        app.reply_native("Sound.start", serde_json::Value::Null);
+        app.reply_native("Sound.start", uxv::Json::Null);
         assert_eq!(app.texts(), ["nowhere"]);
         let ear = Output::new("ear", OutputKind::Ear, "");
         let buds = Output::new("7", OutputKind::Bluetooth, "Ada's buds");
-        app.reply_native("Sound.outputs", serde_json::json!({ "all": [ear, buds], "now": "7" }));
+        app.reply_native("Sound.outputs", uxv::json!({ "all": [ear, buds], "now": "7" }));
         assert_eq!(app.texts(), ["Bluetooth Ada's buds"]);
         CallSound::choose(&CallSound::outputs()[0]);
         assert!(app.native_calls().contains(&r#"Sound.choose({"id":"ear"})"#.to_string()));
-        app.reply_native("Sound.outputs", serde_json::json!({ "all": [ear], "now": "ear" }));
+        app.reply_native("Sound.outputs", uxv::json!({ "all": [ear], "now": "ear" }));
         assert_eq!(app.texts(), ["Ear "]);
         held.set(None);
         assert_eq!(app.texts(), ["nowhere"]);

@@ -4,7 +4,7 @@ use uxide::gtk::gtk4;
 
 use gtk4::prelude::*;
 use gtk4::{FileChooserAction, gio, glib};
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::module::Reply;
 
@@ -30,7 +30,7 @@ pub(crate) fn choose(
 
 /// Tells about a file what an app wants to know. The answer has the shape that the other
 /// platforms send.
-pub(crate) fn describe(file: Option<gio::File>, reply: Reply<Option<Value>>) {
+pub(crate) fn describe(file: Option<gio::File>, reply: Reply<Option<Json<'static>>>) {
     let Some(file) = file else { return reply(None) };
     let url = file.uri().to_string();
     let wanted = "standard::display-name,standard::content-type,standard::size";
@@ -51,6 +51,6 @@ pub(crate) fn describe(file: Option<gio::File>, reply: Reply<Option<Value>>) {
     file.query_info_async(wanted, gio::FileQueryInfoFlags::NONE, priority, gio::Cancellable::NONE, done);
 }
 
-pub(super) fn pick_file(reply: Reply<Option<Value>>) {
+pub(super) fn pick_file(reply: Reply<Option<Json<'static>>>) {
     choose(FileChooserAction::Open, |_| {}, move |file| describe(file, reply));
 }

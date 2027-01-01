@@ -2,18 +2,18 @@
 
 This page shows how to load data from a server with `query`, how to change it with `mutation` in a form, and how to set what every request needs.
 
-Add `serde` with the `derive` feature to your app (`uxide new` does it for you). You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is yours and in Rust too, [call it like functions](server.md) instead; this page is for all others.
+Types of the data take `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv), which `uxide new` puts into your app. An answer is read as it comes: a new field that your type does not know is ignored, and [rules](server.md#the-input-is-checked) do not run. You do not need an async runtime or an HTTP crate. To await requests in a handler, see [Async code](async.md). If the server is yours and in Rust too, [call it like functions](server.md) instead; this page is for all others.
 
 ## Reading
 
 `query` fetches, decodes and caches an answer under a key:
 
 ```rust
-use serde::Deserialize;
+use uxv::Uxv;
 use uxide::headless::Headless;
 use uxide::prelude::*;
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Post {
     title: String,
 }
@@ -78,15 +78,15 @@ When the key depends on a signal, such as a search text, use `query_with`: it ta
 `mutation` describes a request that changes something:
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
-#[derive(Serialize)]
+#[derive(Uxv)]
 struct NewPost {
     title: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Created {
     id: u32,
 }

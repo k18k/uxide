@@ -232,6 +232,12 @@ impl From<bool> for Json<'_> {
     }
 }
 
+impl From<&bool> for Json<'_> {
+    fn from(is: &bool) -> Self {
+        Json::Bool(*is)
+    }
+}
+
 impl<'a> From<&'a str> for Json<'a> {
     fn from(text: &'a str) -> Self {
         Json::Text(text.into())
@@ -258,6 +264,12 @@ macro_rules! from_numbers {
             }
         }
 
+        impl From<&$number> for Json<'_> {
+            fn from(number: &$number) -> Self {
+                (*number).into()
+            }
+        }
+
         impl From<$number> for Json<'_> {
             fn from(number: $number) -> Self {
                 Json::Number(number.to_string().into())
@@ -272,6 +284,12 @@ macro_rules! from_floats {
         impl PartialEq<$number> for Json<'_> {
             fn eq(&self, number: &$number) -> bool {
                 self.as_number() == Some(*number)
+            }
+        }
+
+        impl From<&$number> for Json<'_> {
+            fn from(number: &$number) -> Self {
+                (*number).into()
             }
         }
 
@@ -298,8 +316,8 @@ from_floats!(f32, f64);
 /// );
 /// ```
 ///
-/// A value is anything with an `Into<Json>`: texts, numbers, `bool`, and lists and `Option`s of them. For data with
-/// `#[derive(Uxv)]` write `data.to_value()`. A key is a text or `(an expression)`.
+/// A value is anything with `#[derive(Uxv)]`, a text, a number, and lists and `Option`s of them. It is only looked at,
+/// so the program can go on using it. A key is a text or `(an expression)`.
 #[macro_export]
 macro_rules! json {
     (null) => { $crate::Json::Null };
@@ -310,7 +328,12 @@ macro_rules! json {
         $crate::__json!(@object entries $($entries)*);
         $crate::Json::Object(entries)
     }};
-    ($value:expr) => { $crate::Json::from($value) };
+    ($value:expr) => {{
+        #[allow(unused_imports)]
+        use $crate::made::{GivenData as _, GivenInto as _, GivenRef as _, GivenRefRef as _};
+        #[allow(clippy::needless_borrow)]
+        (&$crate::made::Given(&$value)).json()
+    }};
 }
 
 /// Takes one value after the other. What looks like JSON goes back to `json!`, and the rest is an expression.
@@ -347,6 +370,134 @@ macro_rules! __json {
         $entries.push(($key.into(), $crate::json!($value)));
         $crate::__json!(@object $entries $($($rest)*)?);
     };
+}
+
+impl<'a> From<&&'a str> for Json<'a> {
+    fn from(text: &&'a str) -> Self {
+        Json::Text((*text).into())
+    }
+}
+
+impl<'a, T: Clone + Into<Json<'a>>> From<&[T]> for Json<'a> {
+    fn from(items: &[T]) -> Self {
+        Json::List(items.iter().cloned().map(Into::into).collect())
+    }
+}
+
+/// What can be written as JSON: everything with an [`Uxv`](crate::Uxv), and texts that belong to somebody else, which
+/// nobody could read back.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be written as JSON",
+    note = "a type of yours takes `#[derive(Uxv)]`. `uxv::json!({{ \"name\": name }})` writes any other JSON"
+)]
+pub trait ToJson {
+    fn append_to(&self, out: &mut String);
+}
+
+impl<T: crate::Uxv> ToJson for T {
+    fn append_to(&self, out: &mut String) {
+        self.write(out);
+    }
+}
+
+macro_rules! borrowed {
+    ($([$($generics:tt)*] $kind:ty),*) => {$(
+        impl<$($generics)*> ToJson for $kind {
+            fn append_to(&self, out: &mut String) {
+                Json::from(self.clone()).write_to(out);
+            }
+        }
+    )*};
+}
+borrowed!([] &str, [] Option<&str>, [] Vec<&str>, [] &[&str], [const COUNT: usize] [&str; COUNT]);
+
+/// What a program can keep while somebody develops it: also texts of the code, which nobody owns. Reading one of them
+/// keeps its few bytes for ever, so this is for nothing else.
+pub trait Saved: Sized {
+    fn save(&self) -> Json<'static>;
+    fn saved(json: Json<'static>) -> Option<Self>;
+}
+
+impl<T: crate::Uxv> Saved for T {
+    fn save(&self) -> Json<'static> {
+        self.to_value()
+    }
+
+    fn saved(json: Json<'static>) -> Option<Self> {
+        T::read(json, &mut Default::default())
+    }
+}
+
+fn forever(json: &Json<'_>) -> Option<&'static str> {
+    json.as_text().map(|text| &*Box::leak(Box::from(text)))
+}
+
+macro_rules! saved_texts {
+    ($($kind:ty, |$json:ident| $read:expr;)*) => {$(
+        impl Saved for $kind {
+            fn save(&self) -> Json<'static> {
+                Json::from(self.clone())
+            }
+
+            fn saved($json: Json<'static>) -> Option<Self> {
+                $read
+            }
+        }
+    )*};
+}
+saved_texts! {
+    &'static str, |json| forever(&json);
+    Option<&'static str>, |json| Some(forever(&json));
+    Vec<&'static str>, |json| json.items().iter().map(forever).collect();
+}
+
+/// A value in `json!`, which takes the first of these ways that fits.
+pub struct Given<'a, T: ?Sized>(pub &'a T);
+
+fn appended(value: &impl ToJson) -> Json<'static> {
+    let mut out = String::new();
+    value.append_to(&mut out);
+    Json::parse(&out).map(Json::into_owned).unwrap_or_default()
+}
+
+pub trait GivenData {
+    fn json(&self) -> Json<'static>;
+}
+
+impl<T: ToJson> GivenData for Given<'_, T> {
+    fn json(&self) -> Json<'static> {
+        appended(self.0)
+    }
+}
+
+pub trait GivenRef {
+    fn json(&self) -> Json<'static>;
+}
+
+impl<T: crate::Uxv> GivenRef for Given<'_, &T> {
+    fn json(&self) -> Json<'static> {
+        appended(*self.0)
+    }
+}
+
+pub trait GivenRefRef {
+    fn json(&self) -> Json<'static>;
+}
+
+impl<T: crate::Uxv> GivenRefRef for Given<'_, &&T> {
+    fn json(&self) -> Json<'static> {
+        appended(**self.0)
+    }
+}
+
+pub trait GivenInto {
+    fn json(&self) -> Json<'static>;
+}
+
+impl<'a, T: Clone + Into<Json<'a>>> GivenInto for &Given<'_, T> {
+    fn json(&self) -> Json<'static> {
+        self.0.clone().into().into_owned()
+    }
 }
 
 /// Writes a text in quotes.

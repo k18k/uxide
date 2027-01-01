@@ -31,7 +31,7 @@ Never read or copy signing keys, and never print secrets from `.env`. Tell the u
 
 Move the files without UI, with their tests: types, parsing, calculations. Translate the tests before the code and let them pass. Compare results with the old code on real examples where money, dates or signatures are involved.
 
-- `interface` → `struct` with `Clone, PartialEq, Serialize, Deserialize`; JSON in camelCase needs `#[serde(rename_all = "camelCase")]`.
+- `interface` → `struct` with `Clone, PartialEq, Serialize, Deserialize`; JSON in camelCase needs `#[uxv(rename_all = "camelCase")]`.
 - A union of texts → `enum`. `null` and `undefined` → `Option`. `throw` → `Result`.
 - A `number` is `f64`, or `i64` for counts and for money in cents. Ask which one it is.
 

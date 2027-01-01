@@ -20,7 +20,7 @@ Now three components change the list. Instead of handing the signal through ever
 
 ## Old data
 
-The new field `note` has `#[serde(default)]`: lists saved before have no notes, and get empty ones instead of being thrown away.
+The new field `note` has `#[uxv(default)]`: lists saved before have no notes, and get empty ones instead of being thrown away.
 
 ## Try
 

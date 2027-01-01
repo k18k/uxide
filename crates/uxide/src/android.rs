@@ -295,7 +295,7 @@ pub(crate) fn folder(kind: Folder) -> Option<PathBuf> {
 
 /// The width of a text, how far it goes above its line, and the height of a line.
 pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, font: Option<&str>) -> (f64, f64, f64) {
-    let label = serde_json::json!({ "text": text, "size": size, "weight": weight.number(), "font": font });
+    let label = uxv::json!({ "text": text, "size": size, "weight": weight.number(), "font": font });
     let answer = ask("textSize", Some(&label.to_string())).unwrap_or_default();
     let mut numbers = answer.split(' ').map(|number| number.parse().unwrap_or(0.0));
     let mut next = || numbers.next().unwrap_or(0.0);
@@ -743,7 +743,7 @@ fn follow_header(screen: &View, header: Header) {
             .into_iter()
             .map(|action| {
                 let run = action.on_click;
-                serde_json::json!({
+                uxv::json!({
                     "label": action.label,
                     "icon": action.icon.map(outline),
                     "leading": action.leading,
@@ -752,7 +752,7 @@ fn follow_header(screen: &View, header: Header) {
                 })
             })
             .collect();
-        act("actions", Some(&screen), Some(&serde_json::Value::Array(actions).to_string()), 0.0);
+        act("actions", Some(&screen), Some(&uxv::Json::List(actions).to_string()), 0.0);
     });
 }
 
@@ -1237,7 +1237,7 @@ impl Platform for Android {
         });
         let Dialog { title, message, action, cancel, destructive } = dialog;
         let words = words();
-        let details = serde_json::json!({
+        let details = uxv::json!({
             "title": title, "message": message, "action": action.as_ref().unwrap_or(&words.ok), "cancel": cancel.as_ref().unwrap_or(&words.cancel), "destructive": destructive,
         });
         act("alert", None, Some(&details.to_string()), id as f64);
@@ -1300,7 +1300,7 @@ fn point(text: &str) -> Option<Point> {
 fn drawing(shapes: &[Shape]) -> String {
     let _ = text_scale();
     let shape = |shape: &Shape| match &shape.mark {
-        Mark::Outline { segments, fill, stroke, dash } => serde_json::json!({
+        Mark::Outline { segments, fill, stroke, dash } => uxv::json!({
             "path": path_data(segments),
             "fill": match fill {
                 Some(Fill::Color(color)) => Some(argb(color.alpha(shape.opacity))),
@@ -1314,7 +1314,7 @@ fn drawing(shapes: &[Shape]) -> String {
             "width": stroke.map_or(0.0, |(width, _)| width),
             "dash": dash,
         }),
-        Mark::Label { text, at, size, weight, font, color, align } => serde_json::json!({
+        Mark::Label { text, at, size, weight, font, color, align } => uxv::json!({
             "text": text,
             "x": at.x,
             "y": at.y,
@@ -1329,7 +1329,7 @@ fn drawing(shapes: &[Shape]) -> String {
             },
         }),
     };
-    serde_json::Value::from(shapes.iter().map(shape).collect::<Vec<_>>()).to_string()
+    uxv::Json::from(shapes.iter().map(shape).collect::<Vec<_>>()).to_string()
 }
 
 /// Applies what every visible element has: growing, fixed size, opacity.
@@ -1609,13 +1609,13 @@ pub(crate) fn build_spans(text: &crate::Text) -> View {
             let theme = theme();
             let family = font.as_deref().or(theme.font_family());
             let part = |span: &crate::Span| {
-                serde_json::json!({
+                uxv::json!({
                     "text": span.text,
                     "color": span.color.map(argb),
                     "background": span.background.map(argb),
                     // Android has one thing for both, so a part needs all of it.
                     "letters": (span.weight.is_some() || span.font.is_some()).then(|| {
-                        serde_json::json!({
+                        uxv::json!({
                             "weight": span.weight.unwrap_or(weight).number(),
                             "font": span.font.as_deref().or(family),
                         })
@@ -1627,7 +1627,7 @@ pub(crate) fn build_spans(text: &crate::Text) -> View {
                     "strike": span.strike,
                 })
             };
-            let parts = serde_json::Value::from(spans.current().iter().map(part).collect::<Vec<_>>());
+            let parts = uxv::Json::from(spans.current().iter().map(part).collect::<Vec<_>>());
             set(&target, "spans", Some(&parts.to_string()), 0.0);
         });
     }

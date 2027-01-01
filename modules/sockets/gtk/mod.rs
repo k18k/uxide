@@ -7,8 +7,8 @@ use uxide::gtk::gtk4;
 
 use glib::translate::{IntoGlib, ToGlibPtr};
 use gtk4::{gio, glib};
-use serde_json::{Value, json};
 use soup::prelude::*;
+use uxv::{Json, json};
 
 use crate::bytes::Bytes;
 use crate::module::{Cancel, Reply};
@@ -21,7 +21,7 @@ fn socket(id: u32) -> Option<soup::WebsocketConnection> {
     OPEN.with_borrow(|open| open.get(&id).cloned()).filter(|socket| socket.state() == soup::WebsocketState::Open)
 }
 
-pub(super) fn connect(id: u32, url: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn connect(id: u32, url: String, reply: Reply<Json<'static>>) -> Cancel {
     let stop = gio::Cancellable::new();
     let lost = |why: &str| json!({ "closed": if why.is_empty() { "the connection was lost" } else { why } });
     let message = match crate::gtk::net::message("GET", &url, &[]) {

@@ -3,10 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::bytes::Bytes;
 use crate::context::Context;
@@ -24,7 +22,7 @@ mod windows;
 /// end, `{"closed": "why"}`.
 #[native_module(ios = "UxideSockets", android = "dev.uxide.Sockets", web = "UxideSockets", gtk = gtk, windows = windows, mac)]
 trait Sockets {
-    fn connect(id: u32, url: String) -> Events<Value>;
+    fn connect(id: u32, url: String) -> Events<Json<'static>>;
     fn send(id: u32, text: String);
     fn send_bytes(id: u32, bytes: Bytes);
 }
@@ -46,8 +44,8 @@ impl Socket {
 
     /// Sends a value as JSON. Returns `false` without sending it while there
     /// is no connection.
-    pub fn send(&self, message: &impl Serialize) -> bool {
-        serde_json::to_string(message).is_ok_and(|text| self.send_text(text))
+    pub fn send(&self, message: &impl uxv::ToJson) -> bool {
+        self.send_text(crate::data::text_of(message))
     }
 
     /// Sends a text as it is.
@@ -110,11 +108,11 @@ impl Connection {
         self.cancel.replace(Some(cancel));
     }
 
-    fn happened(self: &Rc<Self>, event: &Value) {
-        if let Some(text) = event["text"].as_str() {
+    fn happened(self: &Rc<Self>, event: &Json<'_>) {
+        if let Some(text) = event["text"].as_text() {
             (self.receive)(Message::Text(text.to_string()));
         } else if !event["bytes"].is_null() {
-            if let Ok(Bytes(bytes)) = serde_json::from_value(event["bytes"].clone()) {
+            if let Ok(Bytes(bytes)) = crate::data::told_value(event["bytes"].clone()) {
                 (self.receive)(Message::Bytes(bytes));
             }
         } else if event["open"].as_bool() == Some(true) {
@@ -189,10 +187,10 @@ thread_local! {
 /// # app.socket_receive(url, "\"Hi!\"");
 /// # assert_eq!(app.texts(), ["Hi!"]);
 /// ```
-pub fn socket<T: DeserializeOwned>(url: impl Into<String>, receive: impl Fn(T) + 'static) -> Socket {
+pub fn socket<T: uxv::Uxv>(url: impl Into<String>, receive: impl Fn(T) + 'static) -> Socket {
     let url = url.into();
     let from = url.clone();
-    socket_text(url, move |text| match serde_json::from_str(&text) {
+    socket_text(url, move |text| match crate::data::told(&text) {
         Ok(message) => receive(message),
         // A mistake to find while developing; no reason to disturb a user.
         Err(error) if cfg!(debug_assertions) => {

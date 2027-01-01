@@ -8,9 +8,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context as Polling, Poll, Waker};
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use crate::platform::after;
 use crate::reactive::batch;
 
@@ -140,16 +137,16 @@ pub struct BackgroundJob<P, O> {
 /// `work` is a function, or a closure that captures nothing: a browser starts it in
 /// a copy of the app with a memory of its own. So everything it needs is in
 /// `input`, and what goes in and out is written as JSON there, which is why the
-/// types need serde. On iOS and Android nothing is copied. For something short,
+/// types need `#[derive(Uxv)]`. On iOS and Android nothing is copied. For something short,
 /// [`background`](crate::background) takes any closure.
 ///
 /// In a test with `Headless` the work is done at once, before the call returns. Work
 /// that ends only when it is stopped never ends there: test it with `uxide test`.
 pub fn background_job<P, I, O>(work: fn(&Job<P>, I) -> O, input: I) -> BackgroundJob<P, O>
 where
-    P: Serialize + DeserializeOwned + Send + 'static,
-    I: Serialize + DeserializeOwned + Send + 'static,
-    O: Serialize + DeserializeOwned + Send + 'static,
+    P: uxv::Uxv + Send + 'static,
+    I: uxv::Uxv + Send + 'static,
+    O: uxv::Uxv + Send + 'static,
 {
     let stopper = Stopper { stopped: Arc::default(), waker: Arc::default() };
     let shared = Arc::new(Shared { news: Mutex::default(), stopper });
@@ -186,13 +183,13 @@ where
 #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
 fn start<P, I, O>(work: fn(&Job<P>, I) -> O, input: I, shared: Arc<Shared<P, O>>) -> Started<P, O>
 where
-    P: Serialize + DeserializeOwned + 'static,
-    I: Serialize + DeserializeOwned + 'static,
-    O: Serialize + DeserializeOwned + 'static,
+    P: uxv::Uxv + 'static,
+    I: uxv::Uxv + 'static,
+    O: uxv::Uxv + 'static,
 {
-    let input = serde_json::to_string(&input).unwrap_or_default();
+    let input = input.to_json();
     let end = worker::start(work, &input, shared);
-    let here: Work<P, O> = Box::new(move |own| match serde_json::from_str(&input) {
+    let here: Work<P, O> = Box::new(move |own| match crate::data::told(&input) {
         Ok(input) => work(own, input),
         Err(error) => panic!("the input of a job cannot be read again: {error}"),
     });
@@ -332,9 +329,7 @@ pub(crate) mod worker {
     use std::sync::Arc;
 
     use js_sys::{Function, Object, Reflect};
-    use serde::Serialize;
-    use serde::de::DeserializeOwned;
-    use serde_json::{Value, json};
+    use uxv::{Json, json};
     use wasm_bindgen::{JsCast, JsValue};
 
     use super::{Job, News, Shared};
@@ -346,20 +341,20 @@ pub(crate) mod worker {
 
     pub(super) fn start<P, I, O>(work: Work<P, I, O>, input: &str, shared: Arc<Shared<P, O>>) -> Cancel
     where
-        P: Serialize + DeserializeOwned + 'static,
-        I: DeserializeOwned + 'static,
-        O: Serialize + DeserializeOwned + 'static,
+        P: uxv::Uxv + 'static,
+        I: uxv::Uxv + 'static,
+        O: uxv::Uxv + 'static,
     {
         let run: Run = run::<P, I, O>;
         let reply = move |answer: &str| {
-            let answer: Value = serde_json::from_str(answer).unwrap_or_default();
+            let answer: Json<'static> = crate::data::any(answer);
             let answer = answer.get("Ok").unwrap_or(&answer);
-            let text = |name: &str| answer[name].as_str();
-            let unreadable = |error: serde_json::Error| News::Failed(format!("unexpected answer of a job: {error}"));
+            let text = |name: &str| answer[name].as_text();
+            let unreadable = |error: uxv::Errors| News::Failed(format!("unexpected answer of a job: {error}"));
             shared.tell(if let Some(report) = text("report") {
-                serde_json::from_str(report).map_or_else(unreadable, News::Report)
+                crate::data::told(report).map_or_else(unreadable, News::Report)
             } else if let Some(result) = text("done") {
-                serde_json::from_str(result).map_or_else(unreadable, News::Done)
+                crate::data::told(result).map_or_else(unreadable, News::Done)
             } else if let Some(message) = text("error") {
                 News::Failed(message.to_string())
             } else {
@@ -406,26 +401,22 @@ pub(crate) mod worker {
 
     fn run<P, I, O>(job: &JsValue)
     where
-        P: Serialize + 'static,
-        I: DeserializeOwned + 'static,
-        O: Serialize + 'static,
+        P: uxv::Uxv + 'static,
+        I: uxv::Uxv + 'static,
+        O: uxv::Uxv + 'static,
     {
         // A panic ends the worker, so say why before it does.
         std::panic::set_hook(Box::new(|info| post("error", &info.to_string())));
         // SAFETY: as in `work`; `start` made both numbers for the same types.
         let work: Work<P, I, O> = unsafe { std::mem::transmute(number(job, "work")) };
         let input = Reflect::get(job, &JsValue::from_str("input")).ok().and_then(|input| input.as_string());
-        let input = match serde_json::from_str(&input.unwrap_or_default()) {
+        let input = match crate::data::told(&input.unwrap_or_default()) {
             Ok(input) => input,
             Err(error) => return post("error", &format!("the input of a job cannot be read again: {error}")),
         };
-        let write = |value: &dyn Fn() -> serde_json::Result<String>| value().unwrap_or_default();
-        let own = Job {
-            stopped: Arc::default(),
-            report: Box::new(move |value: P| post("report", &write(&|| serde_json::to_string(&value)))),
-        };
+        let own = Job { stopped: Arc::default(), report: Box::new(move |value: P| post("report", &value.to_json())) };
         let result = work(&own, input);
-        post("done", &write(&|| serde_json::to_string(&result)));
+        post("done", &result.to_json());
     }
 }
 

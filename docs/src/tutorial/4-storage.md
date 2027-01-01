@@ -1,11 +1,11 @@
 # 4. A list that stays
 
-This chapter keeps the list on the device, so that it is still there after the next start. So far the app has a list whose things can be [ticked off and removed](3-tick-off.md). Load the page again, and it is empty. Four lines change that: `use serde`, the `derive`, and the last two.
+This chapter keeps the list on the device, so that it is still there after the next start. So far the app has a list whose things can be [ticked off and removed](3-tick-off.md). Load the page again, and it is empty. Four lines change that: `use uxv`, the `derive`, and the last two.
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Item {
     id: u32,
     name: String,
@@ -22,7 +22,7 @@ effect(move || items.with(|items| storage::set_json("items", items)));
 ```
 
 - `storage` keeps small texts on the device, under a name. `get_json` reads one back as a list of items. The first time there is none, and `unwrap_or_default()` makes that an empty list.
-- `serde` turns an `Item` into text and back. `uxide new` has put it into `Cargo.toml` already.
+- `Uxv` turns an `Item` into text and back. `uxide new` has put it into `Cargo.toml` already.
 - An `effect` runs now, and again whenever a signal it reads changes. It is for things outside the screen, such as saving. For values use `memo`.
 
 `storage` is right for settings and short lists. For thousands of rows there is a [database](../guide/database.md), and for passwords [`Secrets`](../guide/files.md).
@@ -35,4 +35,4 @@ There is a second kind of test now. `Headless` works without a device and can lo
 
 ## Try
 
-Add something, load the page again, and look. Then rename the field `done` to `bought` everywhere and load once more: the old data does not fit any more, so the list is empty. For an app that people use, `#[serde(alias = "done")]` on the field reads the old name too.
+Add something, load the page again, and look. Then rename the field `done` to `bought` everywhere and load once more: the old data does not fit any more, so the list is empty. For an app that people use, `#[uxv(alias = "done")]` on the field reads the old name too.

@@ -8,7 +8,7 @@ use uxide::gtk::gtk4;
 
 use gtk4::prelude::*;
 use gtk4::{gdk, gio, glib};
-use serde_json::Value;
+use uxv::Json;
 
 use crate::gtk::gstreamer::{FRAMES, Picture, Pipeline};
 use crate::module::Reply;
@@ -119,7 +119,7 @@ pub(crate) fn open(
     window.present();
 }
 
-pub(super) fn take_photo(reply: Reply<Option<Value>>) {
+pub(super) fn take_photo(reply: Reply<Option<Json<'static>>>) {
     open(
         "",
         true,

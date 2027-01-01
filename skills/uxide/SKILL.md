@@ -356,19 +356,19 @@ fn Join() -> impl IntoView {
 
 ## Data from a server
 
-Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. For a server of your own see the next part. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
+Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. For a server of your own see the next part. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Data takes `#[derive(Uxv)]` of the crate `uxv`, never serde; it is not in the prelude.
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::headless::Headless;
 use uxide::prelude::*;
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Todo {
     title: String,
 }
 
-#[derive(Serialize)]
+#[derive(Uxv)]
 struct NewTodo {
     title: String,
 }
@@ -528,7 +528,7 @@ assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 
 ## Async code
 
-Handlers in `ux!` can be async (while one waits, another tap on the same element does nothing, so no `busy` signal is needed against double taps; for every tap `on_click: move || spawn(…)`); elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, `background_job(work, input).on_report(…)` for those with progress or in a browser (`fn work(job: &Job<P>, input: I) -> O`, serde types, gives `None` if stopped), and `answer(|done| pick_photo(done))` for anything with a callback.
+Handlers in `ux!` can be async (while one waits, another tap on the same element does nothing, so no `busy` signal is needed against double taps; for every tap `on_click: move || spawn(…)`); elsewhere use `spawn(async move { … })`. Await `Request` (or `.fetch::<T>()` for JSON), `Dialog` (gives `bool`), `sleep(500)`, native calls such as `Secrets::get("token").or(|| None)`, `background(move || work())` for long computations, `background_job(work, input).on_report(…)` for those with progress or in a browser (`fn work(job: &Job<P>, input: I) -> O`, types with `Uxv`, gives `None` if stopped), and `answer(|done| pick_photo(done))` for anything with a callback.
 
 ```rust
 use uxide::prelude::*;
@@ -566,7 +566,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(FormData::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; without `after` at once. `Notifications::cancel(id)` removes it. `Notifications::badge(count)` sets the number on the icon of the app, 0 takes it away; also in `#[uxide::wake]`.
 - Buttons (iOS, Android): `.reply("answer", "Answer").button("read", "Mark as read")` on a `Notification`. In `#[uxide::wake]`: `Notifications::on_button(async |pressed| …)` with `pressed.id`, `.button`, `.text`, `.link`. Tests: `app.press_notification("7", "answer", "Yes")`.
-- Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` is serde: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.
+- Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` has `Uxv`: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.
 - Look at a message before it is shown, also while the app is closed (iOS, Android): `#[uxide::wake] fn wake() { Notifications::on_wake(async |message| Wake::Show(Notification::new(id, title, text).link("/x"))) }`, and call `wake()` first in `main`. Other answers: `Wake::AsSent`, `Wake::Quiet`, `Wake::Ring(Ring::new(id, name).text("Video call").video().own_sound().link("/calls/7"))`, which lets the phone ring (`.ring()` does it from the app); `Ringing::on_event(async |id, event| …)` in `wake` hears `Rings`, `Answered`, `Declined`, and with `own_sound()` (the app uses `CallSound`; on iOS the call then works on a locked phone) `Ended` and `Muted(on)`; `Ringing::stop(id)` ends it, `Ringing::mute(id, on)` tells the system. A call that the user starts: `Ring::new(id, name).call()` before `CallSound::start`, `Ringing::connected(id)` when the other side answers, `Ringing::stop(id)` at the end; iOS shows it on the lock screen. No components and no signals of the app in there. iOS needs `"mutable-content": 1`, and for calls the token of `Ringing::on_token`.
 - The sound of a call that the app carries itself: `let sound = CallSound::start("Ada").await?` (`uxide::call_sound`), kept in a signal until the call ends. `CallSound::speaker(true)` for a single button; for a list `CallSound::outputs()`, `CallSound::output()` (both reactive, `Output` has `kind: OutputKind` and `name`) and `CallSound::choose(&output)`.
 - `Permission::Microphone.ask(|granted| …)` and the reactive `.access()` (`Granted`, `Denied`, `NotAsked`…), also for `Camera`, `Location`, `Contacts`, `Photos`, `Notifications`; `open_app_settings()` after a no. iOS needs its text under `[ios.info]`, and in an app with several `languages` also under `[ios.info.pl]`. Tests: `app.deny(Permission::Camera)`. Do not ask before `pick_photo` and `take_photo`, they do it.
@@ -682,7 +682,7 @@ fn sign_in(open: Signal<bool>) {
 
 `.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://docs.uxide.dev/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
 
-When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
+When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything with `Uxv`, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
 Before you use an element or a module on a platform for the first time, look it up in [What works where](https://docs.uxide.dev/reference/support.html) ([as Markdown](https://docs.uxide.dev/reference/support.md)). It has every element, module and command for iOS, Android, the web, Linux and macOS, says which gaps will stay and what to use instead, and how well each was tried. Tell the user when something they rely on was never tried there.
 

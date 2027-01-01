@@ -6,14 +6,14 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::context::Context;
 use crate::module::Cancel;
 use crate::platform::{Request, Response, after, now, platform, timestamp, unencrypted};
 use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
-use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal, told_as_text};
+use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal};
 use crate::window::app_active;
 
 #[cfg(uxide_gtk)]
@@ -25,7 +25,7 @@ mod windows;
 /// or, without any of the others, `{"refused": 401, "body": "…"}`.
 #[native_module(ios = "UxideStreams", android = "dev.uxide.Streams", web = "UxideStreams", gtk = gtk, windows = windows, mac)]
 trait Streams {
-    fn open(url: String, headers: Vec<(String, String)>, body: String) -> Events<Value>;
+    fn open(url: String, headers: Vec<(String, String)>, body: String) -> Events<Json<'static>>;
 }
 
 /// What listens to a procedure, from [`subscription`].
@@ -118,8 +118,8 @@ impl Connection {
         self.cancel.replace(Some(cancel));
     }
 
-    fn happened(self: &Rc<Self>, event: &Value) {
-        if let Some(text) = event["text"].as_str() {
+    fn happened(self: &Rc<Self>, event: &Json<'_>) {
+        if let Some(text) = event["text"].as_text() {
             self.read(text);
         } else if event["open"] == true {
             self.failures.set(0);
@@ -128,9 +128,9 @@ impl Connection {
                 self.error.set(None);
             }
             self.open.set(true);
-        } else if let Some(status) = event["refused"].as_u64() {
+        } else if let Some(status) = event["refused"].as_number::<u64>() {
             self.close();
-            let response = Response::new(status as u16).with_body(event["body"].as_str().unwrap_or_default());
+            let response = Response::new(status as u16).with_body(event["body"].as_text().unwrap_or_default());
             // Too many, or a server that is busy or being started: later it may work.
             if matches!(status, 408 | 429 | 500..) {
                 self.wait();
@@ -275,7 +275,7 @@ pub fn subscription<P: Mounted<Kind: IsSubscription>>(
                     start();
                 }
             }
-            Told::Message(text) => match told_as_text(&text) {
+            Told::Message(text) => match crate::data::told(&text) {
                 Ok(message) => receive(message),
                 // A mistake to find while developing; no reason to disturb a user.
                 Err(error) if cfg!(debug_assertions) => {
@@ -329,8 +329,8 @@ pub fn subscription<P: Mounted<Kind: IsSubscription>>(
 
 /// The answer of a server in a test, as the native half tells it.
 #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
-pub(crate) fn as_event(response: &Response, is_stream: bool) -> Value {
-    use serde_json::json;
+pub(crate) fn as_event(response: &Response, is_stream: bool) -> Json<'static> {
+    use uxv::json;
     if is_stream { json!({ "open": true }) } else { json!({ "refused": response.status, "body": response.text() }) }
 }
 

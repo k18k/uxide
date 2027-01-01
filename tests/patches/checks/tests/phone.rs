@@ -7,16 +7,13 @@ fn package() -> Vec<u8> {
 }
 
 fn run(app: &Headless, file: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
-    let answer = |call: &str, answer: serde_json::Value| assert!(app.reply_native(call, answer), "{call}");
+    let answer = |call: &str, answer: uxv::Json<'static>| assert!(app.reply_native(call, answer), "{call}");
     for button in ["Rate", "Store", "Contact", "Database", "Remind", "File", "Add up"] {
         assert!(app.click(button), "{button}");
     }
-    answer("Contacts.pickPhone", serde_json::Value::Null);
-    answer("Database.run", serde_json::json!([]));
-    answer(
-        "Files.pickFile",
-        serde_json::json!({ "url": format!("file://{file}"), "name": "a.txt", "mime": "", "size": 3 }),
-    );
+    answer("Contacts.pickPhone", uxv::Json::Null);
+    answer("Database.run", uxv::json!([]));
+    answer("Files.pickFile", uxv::json!({ "url": format!("file://{file}"), "name": "a.txt", "mime": "", "size": 3 }));
     app.advance(100);
     (app.texts(), app.native_calls(), app.errors())
 }

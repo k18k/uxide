@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **`json!`** writes any JSON as it looks: `json!({ "name": name, "tags": ["a", null] })`.
+- **`json!`** writes any JSON as it looks: `json!({ "name": name, "tags": ["a", null] })`, with data of your types in it.
 - `json["tags"][1]` reads any JSON, and compares: `json["age"] == 36`. What is not there is `null`. `data.to_value()` makes `Json` of data.
 - **Rules that read the whole**, from anywhere inside of it: a rule takes `&Order` after its value, and `#[uxv(in = Order)]` says what the struct is a part of. In anything else it does not compile. `in = Page<T>`, `in = for<T> Page<T>` and `in = for<W: Shop> W` are for generic wholes, and for several that have something in common.
 - A struct with `in = …` can be checked alone as well, without the rules that read its whole.

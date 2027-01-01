@@ -2,20 +2,20 @@
 //!
 //! ```
 //! use uxide::prelude::*;
+//! use uxv::Uxv;
 //!
 //! async fn enter() -> Result<(), String> {
 //!     let provider = OAuth::new("https://id.example.com/authorize", "my-client").redirect("notes://signed-in");
 //!     let tokens = sign_in(provider.scopes(["openid", "profile"])).await?.exchange("https://id.example.com/token").await?;
-//!     Secrets::set("session", serde_json::to_string(&tokens).unwrap_or_default()).await;
+//!     Secrets::set("session", tokens.to_json()).await;
 //!     Ok(())
 //! }
 //! ```
 
 use std::fmt;
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::context::Context;
 use crate::platform::{Request, Response, platform, timestamp};
@@ -32,7 +32,7 @@ trait SignIn {
     /// Adds a state and a challenge to `url`, opens it, and answers with the
     /// address that the page went to in the end, or with `null` if the user closed
     /// it. With `plain` it opens `url` as it is.
-    fn open(url: String, redirect: String, fresh: bool, plain: bool) -> Result<Value, String>;
+    fn open(url: String, redirect: String, fresh: bool, plain: bool) -> Result<Json<'static>, String>;
 }
 
 /// Where the user signs in; see [`sign_in`].
@@ -199,9 +199,9 @@ fn ask(url: String, body: String, old: Option<String>) -> Reply<Result<Tokens, S
     reply(|done| {
         let read_answer = move |answer: Result<Response, String>| {
             answer.and_then(|answer| {
-                let value: Value = serde_json::from_slice(&answer.body).unwrap_or_default();
+                let value: Json<'static> = crate::data::told_bytes(&answer.body).unwrap_or_default();
                 read(&value, old).ok_or_else(|| {
-                    let reason = value["error_description"].as_str().or(value["error"].as_str());
+                    let reason = value["error_description"].as_text().or(value["error"].as_text());
                     reason.map_or_else(|| format!("The provider answered {}", answer.status), str::to_string)
                 })
             })
@@ -210,36 +210,16 @@ fn ask(url: String, body: String, old: Option<String>) -> Reply<Result<Tokens, S
     })
 }
 
-fn read(value: &Value, old: Option<String>) -> Option<Tokens> {
-    let text = |name: &str| value[name].as_str().map(str::to_string);
+fn read(value: &Json<'_>, old: Option<String>) -> Option<Tokens> {
+    let text = |name: &str| value[name].as_text().map(str::to_string);
     // Some write the seconds as a text.
-    let seconds = value["expires_in"].as_f64().or_else(|| value["expires_in"].as_str()?.parse().ok());
+    let seconds = value["expires_in"].as_number::<f64>().or_else(|| value["expires_in"].as_text()?.parse().ok());
     Some(Tokens {
         access: text("access_token")?,
         refresh: text("refresh_token").or(old),
         id: text("id_token"),
         expires_at: seconds.map(|seconds| timestamp() + seconds * 1000.0),
     })
-}
-
-impl Serialize for Tokens {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let Tokens { access, refresh, id, expires_at } = self;
-        json!({ "access": access, "refresh": refresh, "id": id, "expires_at": expires_at }).serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for Tokens {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |name: &str| value[name].as_str().map(str::to_string);
-        Ok(Tokens {
-            access: text("access").ok_or_else(|| serde::de::Error::custom("tokens without `access`"))?,
-            refresh: text("refresh"),
-            id: text("id"),
-            expires_at: value["expires_at"].as_f64(),
-        })
-    }
 }
 
 /// Lets the user sign in at a provider that speaks OAuth 2 or OpenID Connect, in
@@ -279,7 +259,7 @@ pub fn sign_in(provider: OAuth) -> Reply<Result<Code, SignInError>> {
     reply(|done| {
         SignIn::open(url, provider.redirect, provider.fresh, false).then(move |answer| {
             done(match answer {
-                Ok(Value::Null) => Err(SignInError::Cancelled),
+                Ok(Json::Null) => Err(SignInError::Cancelled),
                 Ok(answer) => finish(&answer, client_id),
                 Err(reason) => Err(SignInError::Failed(reason)),
             });
@@ -318,16 +298,16 @@ pub fn sign_in_at(address: impl Into<String>, redirect: impl Into<String>) -> Re
     reply(|done| {
         SignIn::open(address.into(), redirect.into(), false, true).then(move |answer| {
             done(match answer {
-                Ok(Value::Null) => Err(SignInError::Cancelled),
-                Ok(answer) => Ok(answer["url"].as_str().unwrap_or_default().to_string()),
+                Ok(Json::Null) => Err(SignInError::Cancelled),
+                Ok(answer) => Ok(answer["url"].as_text().unwrap_or_default().to_string()),
                 Err(reason) => Err(SignInError::Failed(reason)),
             });
         });
     })
 }
 
-fn finish(answer: &Value, client_id: String) -> Result<Code, SignInError> {
-    let text = |name: &str| answer[name].as_str().unwrap_or_default().to_string();
+fn finish(answer: &Json<'_>, client_id: String) -> Result<Code, SignInError> {
+    let text = |name: &str| answer[name].as_text().unwrap_or_default().to_string();
     let url = text("url");
     let query = url.split('#').next().and_then(|url| url.split_once('?')).map_or("", |(_, query)| query);
     let value = |wanted: &str| {
@@ -358,28 +338,16 @@ pub struct AppleUser {
     pub user: String,
     /// A JWT. Your server checks it with the keys of Apple, and that it has the
     /// `nonce` in it.
+    #[uxv(alias = "identityToken", default)]
     pub identity_token: String,
     /// For your server, to get tokens from Apple. It ends after five minutes.
+    #[uxv(default)]
     pub code: String,
     /// Only the first time: keep it. It can be an address of Apple that passes mail
     /// on.
     pub email: Option<String>,
     /// Only the first time, and only if the user wants to.
     pub name: Option<String>,
-}
-
-impl<'de> Deserialize<'de> for AppleUser {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |name: &str| value[name].as_str().filter(|text| !text.is_empty()).map(str::to_string);
-        Ok(AppleUser {
-            user: text("user").ok_or_else(|| serde::de::Error::custom("no `user`"))?,
-            identity_token: text("identityToken").unwrap_or_default(),
-            code: text("code").unwrap_or_default(),
-            email: text("email"),
-            name: text("name"),
-        })
-    }
 }
 
 /// Sign in with Apple, with the window of iOS. Apple wants it in apps that offer
@@ -503,7 +471,7 @@ mod tests {
         app.respond("https://id.example.com/token", Ok((200, answer)));
         let first = shown.get().unwrap();
         assert!(first.access == "one" && first.is_fresh());
-        assert_eq!(serde_json::from_str::<Tokens>(&serde_json::to_string(&first).unwrap()).unwrap(), first);
+        assert_eq!(crate::data::told::<Tokens>(&uxv::Uxv::to_json(&first)).unwrap(), first);
         app.click("Renew");
         app.respond("https://id.example.com/token", Ok((200, r#"{ "access_token": "two", "expires_in": "1" }"#)));
         let second = shown.get().unwrap();

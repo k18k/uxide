@@ -175,7 +175,7 @@ pub use call::{
     Call, ErrorOf, Failed, Function, Messages, Mounted, Mutation, OutputOf, Procedure, Returned, Running, kind,
     mutation, query, query_options, value,
 };
-pub(crate) use call::{key_of, refusal, told_as_text};
+pub(crate) use call::{key_of, refusal};
 pub use error::{Error, HasNoText, HasText, Never, OwnError, Refusal, Result, Text};
 #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 pub use feeds::{Chunks, Feed, Topic};

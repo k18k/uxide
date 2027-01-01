@@ -118,9 +118,8 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 name = "courier"
 version = "0.1.0"
 dependencies = [
- "serde",
- "serde_json",
  "uxide",
+ "uxv",
 ]
 
 [[package]]
@@ -266,8 +265,8 @@ dependencies = [
 name = "gallery"
 version = "0.1.0"
 dependencies = [
- "serde",
  "uxide",
+ "uxv",
 ]
 
 [[package]]
@@ -1113,8 +1112,8 @@ dependencies = [
 name = "shopping"
 version = "0.1.0"
 dependencies = [
- "serde",
  "uxide",
+ "uxv",
 ]
 
 [[package]]
@@ -1350,8 +1349,8 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 name = "tour"
 version = "0.1.0"
 dependencies = [
- "serde",
  "uxide",
+ "uxv",
 ]
 
 [[package]]
@@ -1562,8 +1561,8 @@ dependencies = [
 name = "weather"
 version = "0.1.0"
 dependencies = [
- "serde",
  "uxide",
+ "uxv",
 ]
 
 [[package]]

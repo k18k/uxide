@@ -8,8 +8,8 @@ use std::pin::{Pin, pin};
 use std::rc::Rc;
 use std::task::{Context as Polling, Poll, Waker};
 
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::headless::Headless;
 use crate::platform::{HttpDone, Request, Response, env, guard, platform};
@@ -30,7 +30,7 @@ trait Testing {
     /// is still appearing.
     fn ready();
     /// Every element with a text or a label, as in [`Seen`].
-    fn look() -> Vec<Value>;
+    fn look() -> Vec<Json<'static>>;
     /// Scrolls so that this element of the last `look` is on the screen.
     fn show(index: usize);
     /// Replaces what is in the field with the focus. On iOS it only selects
@@ -116,9 +116,9 @@ struct Seen {
 }
 
 impl Seen {
-    fn read(index: usize, seen: &Value) -> Seen {
-        let text = |name: &str| seen[name].as_str().unwrap_or_default().to_string();
-        let number = |name: &str| seen[name].as_f64().unwrap_or_default();
+    fn read(index: usize, seen: &Json<'_>) -> Seen {
+        let text = |name: &str| seen[name].as_text().unwrap_or_default().to_string();
+        let number = |name: &str| seen[name].as_number::<f64>().unwrap_or_default();
         Seen {
             index,
             text: text("text"),
@@ -559,13 +559,13 @@ fn answer_held(url: &str, result: Result<(u16, &str), &str>) -> bool {
 }
 
 /// Says something to `uxide test`, which answers when it is done.
-fn tell(message: &Value, done: impl FnOnce(Result<Response, String>) + 'static) {
+fn tell(message: &Json<'static>, done: impl FnOnce(Result<Response, String>) + 'static) {
     let address = env("UXIDE_TEST_SERVER").unwrap_or_default();
     platform().http(Request::post(address).json(message), Box::new(done));
 }
 
 /// Something that only happens from outside the app: a real touch, a key.
-async fn act(at: &Location<'_>, what: Value) {
+async fn act(at: &Location<'_>, what: Json<'static>) {
     // Not at the start of the test: `keep_splash_while` can wait for a request, which the
     // test answers.
     if !IS_READY.replace(true) {
@@ -647,7 +647,7 @@ pub(crate) fn panicked(message: &str) {
         let mut report = json!({ "failed": problem(message) });
         if cfg!(target_abi = "macabi") {
             Testing::picture().then(move |png| {
-                report["png"] = png.into();
+                report = report.with("png", png);
                 tell(&report, drop);
             });
         } else {

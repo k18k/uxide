@@ -3,8 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::files::{PickedFile, file_name};
 use crate::module::{Cancel, Events};
@@ -19,20 +19,20 @@ mod windows;
 /// `{"file": …}`, `{"status": 200, "body": "…"}` or `{"error": "…"}`.
 #[native_module(ios = "UxideTransfers", android = "dev.uxide.Transfers", web = "UxideTransfers", gtk = gtk, windows = windows, mac)]
 trait Transfers {
-    fn download(url: String, method: String, headers: Vec<(String, String)>, name: String) -> Events<Value>;
-    fn upload(url: String, method: String, headers: Vec<(String, String)>, file: String) -> Events<Value>;
+    fn download(url: String, method: String, headers: Vec<(String, String)>, name: String) -> Events<Json<'static>>;
+    fn upload(url: String, method: String, headers: Vec<(String, String)>, file: String) -> Events<Json<'static>>;
 }
 
 /// Tells about progress, but not more often than somebody can see.
 #[cfg(any(uxide_gtk, uxide_windows))]
 struct Teller {
-    reply: crate::module::Reply<Value>,
+    reply: crate::module::Reply<Json<'static>>,
     last: std::cell::Cell<Option<std::time::Instant>>,
 }
 
 #[cfg(any(uxide_gtk, uxide_windows))]
 impl Teller {
-    fn new(reply: &crate::module::Reply<Value>) -> Teller {
+    fn new(reply: &crate::module::Reply<Json<'static>>) -> Teller {
         Teller { reply: reply.clone(), last: std::cell::Cell::new(None) }
     }
 
@@ -40,7 +40,7 @@ impl Teller {
         const PAUSE: std::time::Duration = std::time::Duration::from_millis(100);
         if Some(bytes) == total || self.last.get().is_none_or(|last| last.elapsed() > PAUSE) {
             self.last.set(Some(std::time::Instant::now()));
-            (self.reply)(serde_json::json!({ "bytes": bytes, "total": total }));
+            (self.reply)(uxv::json!({ "bytes": bytes, "total": total }));
         }
     }
 }
@@ -74,15 +74,18 @@ impl Transfer {
     }
 
     fn start(
-        events: Events<Value, Transfers>,
+        events: Events<Json<'static>, Transfers>,
         progress: impl Fn(Progress) + 'static,
-        done: impl FnOnce(&Value) + 'static,
+        done: impl FnOnce(&Json<'_>) + 'static,
     ) -> Transfer {
         let transfer = Transfer(Rc::new(RefCell::new(None)));
         let (own, done) = (transfer.clone(), Cell::new(Some(done)));
         let cancel = events.listen(move |event| {
-            if let Some(bytes) = event["bytes"].as_f64() {
-                progress(Progress { bytes: bytes as u64, total: event["total"].as_f64().map(|total| total as u64) });
+            if let Some(bytes) = event["bytes"].as_number::<f64>() {
+                progress(Progress {
+                    bytes: bytes as u64,
+                    total: event["total"].as_number::<f64>().map(|total| total as u64),
+                });
             } else if let Some(done) = done.take() {
                 own.cancel();
                 done(&event);
@@ -93,10 +96,10 @@ impl Transfer {
     }
 }
 
-fn error_in(event: &Value) -> String {
-    match event["status"].as_u64() {
+fn error_in(event: &Json<'_>) -> String {
+    match event["status"].as_number::<u64>() {
         Some(status) => format!("The server answered {status}"),
-        None => event["error"].as_str().unwrap_or("The connection was lost").to_string(),
+        None => event["error"].as_text().unwrap_or("The connection was lost").to_string(),
     }
 }
 
@@ -130,7 +133,7 @@ impl Request {
         let events = Transfers::download(request.url, request.method, request.headers, file_name(name));
         Transfer::start(events, progress, move |event| {
             done(match &event["file"] {
-                Value::Null => Err(error_in(event)),
+                Json::Null => Err(error_in(event)),
                 file => Ok(PickedFile::from_answer(file)),
             });
         })
@@ -150,11 +153,11 @@ impl Request {
         }
         let events = Transfers::upload(request.url, request.method, request.headers, file.url.clone());
         Transfer::start(events, progress, move |event| {
-            done(match event["status"].as_u64() {
+            done(match event["status"].as_number::<u64>() {
                 Some(status) => Ok(Response {
-                    headers: serde_json::from_value(event["headers"].clone()).unwrap_or_default(),
+                    headers: crate::data::told_value(event["headers"].clone()).unwrap_or_default(),
                     status: status as u16,
-                    body: event["body"].as_str().unwrap_or_default().as_bytes().to_vec(),
+                    body: event["body"].as_text().unwrap_or_default().as_bytes().to_vec(),
                 }),
                 None => Err(error_in(event)),
             });

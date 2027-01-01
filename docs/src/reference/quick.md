@@ -316,8 +316,8 @@ It has only the properties of every visible element.
 |---|---|---|
 | `swift`, `kotlin`, `js` | text: the class, or the name of the element | |
 | `value` | `Signal<f64>`, both ways | |
-| `data` | anything serde writes | yes, as `.data_with(move \|\| …)` |
-| `on_event` | `\|event: T\| …`, any type serde reads | |
+| `data` | a number, a text, a list or a type with `#[derive(Uxv)]` | yes, as `.data_with(move \|\| …)` |
+| `on_event` | `\|event: T\| …`, any type with `#[derive(Uxv)]` | |
 
 ## Values
 

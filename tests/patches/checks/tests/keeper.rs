@@ -59,14 +59,14 @@ fn put(folder: &Path, patches: &[(u64, &[u8])]) {
     let entry = |(made, bytes): &(u64, &[u8])| {
         let file = format!("offer-{made}.wasm");
         std::fs::write(folder.join(&file), bytes).unwrap();
-        serde_json::json!({ "made": made, "file": file })
+        uxv::json!({ "made": made, "file": file })
     };
-    let notes = serde_json::json!({ "patches": patches.iter().map(entry).collect::<Vec<_>>() });
+    let notes = uxv::json!({ "patches": patches.iter().map(entry).collect::<Vec<_>>() });
     std::fs::write(folder.join("offer.json"), notes.to_string()).unwrap();
 }
 
-fn notes(folder: &Path) -> serde_json::Value {
-    serde_json::from_str(&std::fs::read_to_string(folder.join("offer.json")).unwrap()).unwrap()
+fn notes(folder: &Path) -> uxv::Json<'static> {
+    uxv::Json::parse(&std::fs::read_to_string(folder.join("offer.json")).unwrap()).unwrap().into_owned()
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_patch_that_fails_at_its_start_gives_its_place_to_the_one_before() {
         (is_there, has(app, "The cart is empty"), app.errors())
     });
     assert_eq!(went_on, (true, true, vec![]), "the user goes on in the same start, and sees no error");
-    assert_eq!(notes(&folder)["bad"], serde_json::json!([200]));
+    assert_eq!(notes(&folder)["bad"], uxv::json!([200]));
     // It never comes back.
     assert!(start(&folder, "", |app| has(app, NEW)));
 }
@@ -105,7 +105,7 @@ fn without_a_good_patch_the_app_has_what_it_was_built_with() {
         app.advance(0);
         has(app, OLD) && app.click("Buy tea") && has(app, "In the cart: 1") && app.errors().is_empty()
     }));
-    assert_eq!(notes(&folder)["bad"], serde_json::json!([300, 200, 150]));
+    assert_eq!(notes(&folder)["bad"], uxv::json!([300, 200, 150]));
     // Nor does anything else on the device stop it.
     std::fs::write(folder.join("offer.json"), "{ half").unwrap();
     assert!(start(&folder, "", |app| has(app, OLD)));
@@ -164,8 +164,9 @@ struct Offered {
 }
 
 fn note(app: &str, made: u64, file: Option<&str>) -> String {
-    let patch = serde_json::json!({ "app": app, "package": "offer", "fits": FITS, "made": made, "file": file, "sha256": "ABCD" });
-    serde_json::json!({ "patch": patch.to_string(), "signatures": ["seal"] }).to_string()
+    let patch =
+        uxv::json!({ "app": app, "package": "offer", "fits": FITS, "made": made, "file": file, "sha256": "ABCD" });
+    uxv::json!({ "patch": patch.to_string(), "signatures": ["seal"] }).to_string()
 }
 
 /// Goes through what a phone does: asks, checks the seal, loads, checks the file.
@@ -305,7 +306,7 @@ fn a_package_that_the_app_has_is_not_loaded_again() {
     assert!(start(&folder, URL, move |app| load(app, &offered(200), true, "abcd")));
     assert_eq!(start(&folder, URL, move |app| hear(app, 300, "")), (0, false));
     let files = |folder: &Path| -> Vec<_> {
-        notes(folder)["patches"].as_array().unwrap().iter().map(|patch| patch["file"].clone()).collect()
+        notes(folder)["patches"].items().iter().map(|patch| patch["file"].clone()).collect()
     };
     assert_eq!(files(&folder), ["offer-200.wasm", "offer-200.wasm"]);
     assert!(start(&folder, "", |app| has(app, NEW)));

@@ -7,7 +7,7 @@ publish = false
 
 [dependencies]
 uxide = { path = "../.." }
-serde = { version = "1", features = ["derive"] }
+uxv = { path = "../../crates/uxv" }
 
 # The app after each chapter of the tutorial, with the tests of that chapter.
 # The last one is src/lib.rs.

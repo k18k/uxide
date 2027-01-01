@@ -1,7 +1,7 @@
 //! Taking a photo.
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::files::{PickedFile, receive};
 
@@ -13,7 +13,7 @@ pub(crate) mod windows;
 // Tests know this, the photos and the files as "Files".
 #[native_module(ios = "UxideCamera", android = "dev.uxide.Camera", web = "UxideCamera", gtk = gtk, windows = windows, mac)]
 trait Files {
-    fn take_photo() -> Option<Value>;
+    fn take_photo() -> Option<Json<'static>>;
 }
 
 /// Lets the user take a photo with the camera; `done` runs if they do. iOS

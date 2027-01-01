@@ -38,7 +38,7 @@ The files go next to `src/` in your app, and Uxide copies them into the generate
 
 ### When a number is not enough
 
-`data` sends anything serde can write, such as the points of a chart. In `ux!` and with `data_with`, a closure sends it again when a signal changes. Since 0.1.1.
+`data` sends anything with `#[derive(Uxv)]`, a list or a number, such as the points of a chart. In `ux!` and with `data_with`, a closure sends it again when a signal changes. Since 0.1.1.
 
 ```rust
 use uxide::prelude::*;
@@ -59,14 +59,14 @@ fn Chart(points: Signal<Vec<f64>>) -> impl IntoView {
 
 ### Reports from the element
 
-`on_event` runs with anything the element reports, as a type that serde reads. Since 0.1.2.
+`on_event` runs with anything the element reports, as a type with `#[derive(Uxv)]`. Since 0.1.2.
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
-#[derive(Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Uxv)]
+#[uxv(rename_all = "lowercase")]
 enum Event {
     Connected,
     Failed(String),

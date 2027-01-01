@@ -5,8 +5,8 @@ use std::cell::Cell;
 use uxide::gtk::gtk4;
 
 use gtk4::{gio, glib};
-use serde_json::{Value, json};
 use soup::prelude::*;
+use uxv::{Json, json};
 
 use super::Teller;
 use crate::gtk::{headers_of, session};
@@ -19,7 +19,7 @@ fn told(error: glib::Error) -> String {
     error.message().to_string()
 }
 
-fn start(reply: Reply<Value>, work: impl Future<Output = Result<Value, String>> + 'static) -> Cancel {
+fn start(reply: Reply<Json<'static>>, work: impl Future<Output = Result<Json<'static>, String>> + 'static) -> Cancel {
     let task = glib::spawn_future_local(async move {
         reply(work.await.unwrap_or_else(|error| json!({ "error": error })));
     });
@@ -42,7 +42,7 @@ pub(super) fn download(
     method: String,
     headers: Vec<(String, String)>,
     name: String,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 ) -> Cancel {
     let teller = Teller::new(&reply);
     start(reply, async move {
@@ -89,7 +89,7 @@ pub(super) fn upload(
     method: String,
     headers: Vec<(String, String)>,
     file: String,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 ) -> Cancel {
     let teller = Teller::new(&reply);
     start(reply, async move {

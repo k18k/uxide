@@ -1,13 +1,13 @@
 //! The app of the tutorial: https://docs.uxide.dev/tutorial/index.html
 
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
+use uxv::Uxv;
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Item {
     id: u32,
     name: String,
-    #[serde(default)]
+    #[uxv(default)]
     note: String,
     done: bool,
 }

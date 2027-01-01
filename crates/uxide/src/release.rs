@@ -4,8 +4,7 @@
 use std::cell::RefCell;
 use std::sync::OnceLock;
 
-use serde::de::DeserializeOwned;
-use serde_json::Value;
+use uxv::Json;
 
 use crate::platform::{Request, platform};
 use crate::reactive::{Signal, effect, permanent_signal, untrack};
@@ -103,24 +102,24 @@ const KEPT: &str = "uxide.flags";
 const FRESH: f64 = 10.0 * 60.0 * 1000.0;
 
 thread_local! {
-    static FLAGS: RefCell<Option<Signal<Value>>> = const { RefCell::new(None) };
+    static FLAGS: RefCell<Option<Signal<Json<'static>>>> = const { RefCell::new(None) };
 }
 
-fn flags() -> Signal<Value> {
-    FLAGS.with_borrow_mut(|flags| *flags.get_or_insert_with(|| permanent_signal(Value::Null)))
+fn flags() -> Signal<Json<'static>> {
+    FLAGS.with_borrow_mut(|flags| *flags.get_or_insert_with(|| permanent_signal(Json::Null)))
 }
 
-fn learn(all: Value) {
+fn learn(all: Json<'static>) {
     flags().set(all.clone());
     crate::patches::inside::tell(|| crate::patches::inside::News::Flags(all));
 }
 
 /// For the other half of a patchable app: the file, if there is one.
-pub(crate) fn known() -> Option<Value> {
+pub(crate) fn known() -> Option<Json<'static>> {
     FLAGS.with_borrow(|flags| *flags).map(|flags| flags.get_untracked()).filter(|all| !all.is_null())
 }
 
-pub(crate) fn hear(all: Value) {
+pub(crate) fn hear(all: Json<'static>) {
     if flags().with_untracked(|known| *known != all) {
         flags().set(all);
     }
@@ -175,7 +174,7 @@ pub(crate) fn forget() {
 /// back to the app after ten minutes.
 pub fn load_flags(url: impl Into<String>) {
     let (url, all) = (url.into(), flags());
-    if let Some(kept) = storage::get(KEPT).and_then(|kept| serde_json::from_str(&kept).ok()) {
+    if let Some(kept) = storage::get(KEPT).and_then(|kept| crate::data::told(&kept).ok()) {
         learn(kept);
     }
     let last = RefCell::new(None::<f64>);
@@ -189,8 +188,8 @@ pub fn load_flags(url: impl Into<String>) {
             Request::get(url.clone()).send(move |answer| {
                 let Ok(answer) = answer else { return };
                 if answer.status == 200
-                    && let Ok(found) = serde_json::from_slice::<Value>(&answer.body)
-                    && found.is_object()
+                    && let Ok(found) = crate::data::told_bytes::<Json<'static>>(&answer.body)
+                    && matches!(found, Json::Object(_))
                 {
                     storage::set(KEPT, &found.to_string());
                     if untrack(|| all.get()) != found {
@@ -208,19 +207,19 @@ pub fn flag(name: &str, default: bool) -> bool {
     flag_value(name, default)
 }
 
-/// A number, a text or anything else that serde reads, from the file of
+/// A number, a text or anything else with `#[derive(Uxv)]`, from the file of
 /// [`load_flags`]: `flag_value("items-per-page", 20)`.
-pub fn flag_value<T: DeserializeOwned>(name: &str, default: T) -> T {
+pub fn flag_value<T: uxv::Uxv>(name: &str, default: T) -> T {
     let found = flags().with(|flags| flags["flags"].get(name).cloned());
-    found.and_then(|found| serde_json::from_value(found).ok()).unwrap_or(default)
+    found.and_then(|found| crate::data::told_value(found).ok()).unwrap_or(default)
 }
 
 /// Whether this build is older than `minimum_build` in the file of
 /// [`load_flags`]. Follows the file.
 pub fn update_required() -> bool {
     let minimum = flags().with(|flags| match &flags["minimum_build"] {
-        Value::Object(each) => each.get(platform_name()).and_then(Value::as_u64),
-        all => all.as_u64(),
+        each @ Json::Object(_) => each[platform_name()].as_number(),
+        all => all.as_number::<u64>(),
     });
     minimum.is_some_and(|minimum| u64::from(app_info().build) < minimum)
 }
@@ -229,7 +228,7 @@ pub fn update_required() -> bool {
 /// be in the file of [`load_flags`], under `store`. A page in a browser is
 /// loaded again instead.
 pub fn open_store() {
-    let own = flags().with_untracked(|flags| flags["store"][platform_name()].as_str().map(str::to_string));
+    let own = flags().with_untracked(|flags| flags["store"][platform_name()].as_text().map(str::to_string));
     if let Some(address) = own {
         open_url(&address);
     } else if platform_name() == "android" {

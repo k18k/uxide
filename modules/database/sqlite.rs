@@ -3,7 +3,7 @@
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
 
-use serde_json::Value;
+use uxv::Json;
 
 use super::{Rows, Sql};
 use crate::bytes::Bytes;
@@ -116,7 +116,7 @@ impl Connection {
         answers
     }
 
-    fn step(&self, sql: &str, values: &[Value]) -> Result<Rows, String> {
+    fn step(&self, sql: &str, values: &[Json<'static>]) -> Result<Rows, String> {
         struct Statement(*mut Prepared, &'static Functions);
         impl Drop for Statement {
             fn drop(&mut self) {
@@ -163,26 +163,29 @@ impl Connection {
         }
     }
 
-    fn bind(&self, statement: *mut Prepared, index: c_int, value: &Value) -> c_int {
+    fn bind(&self, statement: *mut Prepared, index: c_int, value: &Json<'_>) -> c_int {
         /// Tells SQLite to make its own copy.
         const COPY: *const c_void = usize::MAX as *const c_void;
         let sqlite = self.sqlite;
-        let bytes = value.is_object().then(|| serde_json::from_value::<Bytes>(value.clone()).unwrap_or_default().0);
+        let bytes = matches!(value, Json::Object(_))
+            .then(|| crate::data::told_value::<Bytes>(value.clone()).unwrap_or_default().0);
         // SAFETY: the statement is prepared, and the pointers are valid for the lengths given with
         // them during the call, in which SQLite copies them.
         unsafe {
             match (value, bytes) {
-                (Value::Null, _) => (sqlite.sqlite3_bind_null)(statement, index),
+                (Json::Null, _) => (sqlite.sqlite3_bind_null)(statement, index),
                 // A null pointer or a dangling one of an empty vector would store NULL.
                 (_, Some(bytes)) if bytes.is_empty() => (sqlite.sqlite3_bind_zeroblob)(statement, index, 0),
                 (_, Some(bytes)) => {
                     (sqlite.sqlite3_bind_blob)(statement, index, bytes.as_ptr().cast(), bytes.len() as c_int, COPY)
                 }
-                (Value::Number(number), _) => match number.as_i64() {
+                (Json::Number(_), _) => match value.as_number::<i64>() {
                     Some(number) => (sqlite.sqlite3_bind_int64)(statement, index, number),
-                    None => (sqlite.sqlite3_bind_double)(statement, index, number.as_f64().unwrap_or_default()),
+                    None => {
+                        (sqlite.sqlite3_bind_double)(statement, index, value.as_number::<f64>().unwrap_or_default())
+                    }
                 },
-                (Value::String(text), _) => self.bind_text(statement, index, text, COPY),
+                (Json::Text(text), _) => self.bind_text(statement, index, text, COPY),
                 (other, _) => self.bind_text(statement, index, &other.to_string(), COPY),
             }
         }
@@ -196,7 +199,7 @@ impl Connection {
         unsafe { (self.sqlite.sqlite3_bind_text)(statement, index, text.as_ptr().cast(), text.len() as c_int, copy) }
     }
 
-    fn column(&self, statement: *mut Prepared, index: c_int) -> Value {
+    fn column(&self, statement: *mut Prepared, index: c_int) -> Json<'static> {
         let sqlite = self.sqlite;
         const INTEGER: c_int = 1;
         const FLOAT: c_int = 2;
@@ -222,7 +225,7 @@ impl Connection {
             FLOAT => unsafe { (sqlite.sqlite3_column_double)(statement, index) }.into(),
             TEXT => String::from_utf8_lossy(&bytes()).into_owned().into(),
             BLOB => Bytes(bytes()).into(),
-            _ => Value::Null,
+            _ => Json::Null,
         }
     }
 }
@@ -236,7 +239,7 @@ mod tests {
         let database = Connection::open(":memory:").unwrap();
         let table = Sql::new("CREATE TABLE kept (a, b, c, d, e)");
         let row = Sql::new("INSERT INTO kept VALUES (?, ?, ?, ?, ?)").bind(1_i64 << 60).bind(0.5).bind("a\0ż");
-        let row = row.bind(Bytes(vec![0, 255])).bind(Value::Null);
+        let row = row.bind(Bytes(vec![0, 255])).bind(Json::Null);
         let read = || Sql::new("SELECT * FROM kept");
         let rows = database.run(&[table, row, read()]).unwrap().pop().unwrap();
         let expected = (1_i64 << 60, 0.5, "a\0ż".to_string(), Bytes(vec![0, 255]), None::<i64>);

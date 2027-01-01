@@ -15,7 +15,7 @@ mod types;
 
 pub use errors::{Check, Errors, Issue, Step};
 pub use field::{Field, Path, Place, Spot};
-pub use json::Json;
+pub use json::{Json, ToJson};
 pub use own::{Data, Part};
 pub use schema::{Schemas, of_type};
 pub use types::Key;
@@ -26,7 +26,7 @@ pub use uxv_macros::Uxv;
 #[doc(hidden)]
 pub mod made {
     pub use crate::field::Nested;
-    pub use crate::json::write_text;
+    pub use crate::json::{Given, GivenData, GivenInto, GivenRef, GivenRefRef, Saved, write_text};
     pub use crate::object::*;
     pub use crate::own::{Alone, late, of_all, rule};
     pub use crate::rules::*;
@@ -96,7 +96,7 @@ pub trait Uxv: Sized {
         out
     }
 
-    /// The same as any JSON, to put it into [`json!`](json!) or to look into it.
+    /// The same as any JSON, to look into it.
     fn to_value(&self) -> Json<'static> {
         made::value_of(self)
     }

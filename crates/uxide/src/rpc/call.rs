@@ -6,10 +6,11 @@ use std::marker::PhantomData;
 use std::rc::Rc;
 
 use uxv::made::Entries;
-use uxv::{Check, Errors, Json, Uxv};
+use uxv::{Errors, Json, Uxv};
 
 use super::error::{Error, OwnError};
 use crate::context::Context;
+use crate::data::{told, told_value};
 use crate::platform::{Request, Response};
 use crate::query::{Query, QueryOptions, query_from};
 use crate::reactive::{Signal, signal};
@@ -287,30 +288,15 @@ impl Reason {
             return Failed::Invalid(issues);
         }
         // An error that was added after this app was built is not a broken answer.
-        let known = self.refused.and_then(|refused| told(refused).ok());
+        let known = self.refused.and_then(|refused| told_value(refused).ok());
         known.map_or(Failed::Other(self.message), Failed::Refused)
     }
-}
-
-/// Reads what the server says. It has checked that, and may be newer than this app: what is unknown here, or breaks a
-/// rule of this version, is no reason to show nothing.
-fn told<T: Uxv>(json: Json<'_>) -> std::result::Result<T, Errors> {
-    let mut at = Check::default();
-    match T::read(json, &mut at) {
-        Some(value) => Ok(value),
-        None => at.end(None),
-    }
-}
-
-/// The same for a text.
-pub(crate) fn told_as_text<T: Uxv>(text: &str) -> std::result::Result<T, Errors> {
-    told(Json::parse(text)?)
 }
 
 fn read<T: Uxv>(result: std::result::Result<Response, String>) -> std::result::Result<T, Reason> {
     let response = result.map_err(Reason::other)?;
     if (200..300).contains(&response.status) {
-        return told_as_text(&response.text()).map_err(|error| Reason::other(format!("Unexpected answer: {error}")));
+        return told(&response.text()).map_err(|error| Reason::other(format!("Unexpected answer: {error}")));
     }
     Err(reason(&response))
 }

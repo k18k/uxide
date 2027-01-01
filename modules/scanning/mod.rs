@@ -1,25 +1,16 @@
 //! Reading QR codes and barcodes with the camera.
 
-use serde::{Deserialize, Deserializer};
-use serde_json::Value;
 use uxide_macros::native_module;
 
 /// What a code says.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, uxv::Uxv)]
+#[uxv(loose, default)]
 pub struct ScannedCode {
     pub text: String,
     /// `qr`, `ean13`, `ean8`, `code128`, `code39`, `code93`, `itf`, `upce`, `codabar`,
     /// `datamatrix`, `pdf417` or `aztec`. The twelve digits of a UPC-A come as an
     /// `ean13` with a 0 before them.
     pub kind: String,
-}
-
-impl<'de> Deserialize<'de> for ScannedCode {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |name: &str| value[name].as_str().unwrap_or_default().to_string();
-        Ok(ScannedCode { text: text("text"), kind: text("kind") })
-    }
 }
 
 #[cfg(uxide_gtk)]
@@ -52,7 +43,7 @@ mod windows;
 /// }
 /// # let app = uxide::headless::Headless::mount(Ticket);
 /// # app.click("Scan");
-/// # app.reply_native("Scanner.scan", serde_json::json!({ "text": "A-17", "kind": "qr" }));
+/// # app.reply_native("Scanner.scan", uxv::json!({ "text": "A-17", "kind": "qr" }));
 /// ```
 ///
 /// The camera fills the screen, with a button to close it, and closes with the first
@@ -73,7 +64,7 @@ pub trait Scanner {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use uxv::json;
 
     use super::*;
     use crate::headless::Headless;

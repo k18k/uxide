@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::Interface;
 use windows_future::AsyncOperationProgressHandler;
 
@@ -22,7 +22,7 @@ fn told(error: windows_core::Error) -> String {
     words_of(&error)
 }
 
-fn start(reply: Reply<Value>, work: impl Future<Output = Result<Value, String>> + 'static) -> Cancel {
+fn start(reply: Reply<Json<'static>>, work: impl Future<Output = Result<Json<'static>, String>> + 'static) -> Cancel {
     let task = crate::tasks::start(async move {
         reply(work.await.unwrap_or_else(|error| json!({ "error": error })));
     });
@@ -56,7 +56,7 @@ pub(super) fn download(
     method: String,
     headers: Vec<(String, String)>,
     name: String,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 ) -> Cancel {
     let teller = Teller::new(&reply);
     start(reply, async move {
@@ -123,7 +123,7 @@ pub(super) fn upload(
     method: String,
     headers: Vec<(String, String)>,
     file: String,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 ) -> Cancel {
     let teller = Rc::new(Teller::new(&reply));
     start(reply, async move {

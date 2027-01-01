@@ -101,7 +101,7 @@ fn a_shortcut_of_a_package_is_silent_while_the_app_covers_it() {
     uxide::patches::install("app", &package()).unwrap();
     let app = Headless::mount(app::SharedApp);
     let press = |key: &str| {
-        let event = serde_json::json!({ "key": key, "ctrl": true, "shift": false, "alt": false, "field": false });
+        let event = uxv::json!({ "key": key, "ctrl": true, "shift": false, "alt": false, "field": false });
         assert!(app.reply_native("Keys.listen", event));
         app.advance(0);
     };

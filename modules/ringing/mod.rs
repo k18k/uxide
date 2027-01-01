@@ -1,8 +1,7 @@
 //! Calls that ring like those of the phone itself.
 
-use serde::{Serialize, Serializer};
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::notifications::PushToken;
 
@@ -57,8 +56,8 @@ impl Ringing {
     pub fn on_event(run: impl AsyncFn(String, RingEvent) + 'static) {
         let run = std::rc::Rc::new(run);
         crate::wake::hear("call", move |said, done| {
-            let said: Value = serde_json::from_str(&said).unwrap_or_default();
-            let event = match said["what"].as_str() {
+            let said: Json<'static> = crate::data::any(&said);
+            let event = match said["what"].as_text() {
                 Some("rings") => RingEvent::Rings,
                 Some("answered") => RingEvent::Answered,
                 Some("ended") => RingEvent::Ended,
@@ -66,7 +65,7 @@ impl Ringing {
                 Some("unmuted") => RingEvent::Muted(false),
                 _ => RingEvent::Declined,
             };
-            let (run, id) = (run.clone(), said["id"].as_str().unwrap_or_default().to_string());
+            let (run, id) = (run.clone(), said["id"].as_text().unwrap_or_default().to_string());
             crate::tasks::start(async move {
                 run(id, event).await;
                 done(String::new());
@@ -200,19 +199,21 @@ impl Ring {
     }
 }
 
-impl Serialize for Ring {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+impl Ring {
+    fn json(&self) -> Json<'static> {
         let Ring { id, name, text, is_video, own_sound, link, seconds } = self;
         json!({
             "id": id, "name": name, "text": text, "is_video": is_video, "own_sound": own_sound, "link": link,
             "seconds": seconds,
         })
-        .serialize(serializer)
     }
 }
 
+// Only native code reads it.
+crate::data::by_hand!(Ring, |_json| None, |ring| ring.json());
+
 impl Ring {
     pub(crate) fn answer(&self) -> String {
-        json!({ "do": "ring", "ring": self }).to_string()
+        json!({ "do": "ring", "ring": self.json() }).to_string()
     }
 }

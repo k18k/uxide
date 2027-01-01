@@ -7,12 +7,12 @@ use std::cell::OnceCell;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
 
-use serde_json::Value;
+use uxv::Json;
 
 use crate::dates::{Date, Time};
 use crate::module::Reply;
 
-pub(super) fn write(what: Value, reply: Reply<String>) {
+pub(super) fn write(what: Json<'static>, reply: Reply<String>) {
     thread_local! {
         static ICU: OnceCell<Option<Icu>> = const { OnceCell::new() };
     }
@@ -118,20 +118,20 @@ impl Icu {
         })
     }
 
-    fn write(&self, what: &Value) -> Option<String> {
-        let locale = CString::new(what["locale"].as_str()?).ok()?;
-        match what["kind"].as_str()? {
+    fn write(&self, what: &Json<'_>) -> Option<String> {
+        let locale = CString::new(what["locale"].as_text()?).ok()?;
+        match what["kind"].as_text()? {
             "date" => {
-                let date: Date = serde_json::from_value(what["date"].clone()).ok()?;
-                self.date(&locale, what["fields"].as_str()?, moment(date, Time { hour: 0, minute: 0 }))
+                let date: Date = crate::data::told_value(what["date"].clone()).ok()?;
+                self.date(&locale, what["fields"].as_text()?, moment(date, Time { hour: 0, minute: 0 }))
             }
             "time" => {
-                let time: Time = serde_json::from_value(what["time"].clone()).ok()?;
+                let time: Time = crate::data::told_value(what["time"].clone()).ok()?;
                 // `j` is the hour as the country writes it, of 12 or of 24.
                 self.date(&locale, "jm", moment(Date { year: 1970, month: 1, day: 1 }, time))
             }
-            "ago" => self.ago(&locale, what["value"].as_f64()?, what["unit"].as_str()?),
-            kind => self.number(&locale, &skeleton(kind, what), what["value"].as_f64()?),
+            "ago" => self.ago(&locale, what["value"].as_number::<f64>()?, what["unit"].as_text()?),
+            kind => self.number(&locale, &skeleton(kind, what), what["value"].as_number::<f64>()?),
         }
     }
 
@@ -210,9 +210,9 @@ fn moment(date: Date, time: Time) -> f64 {
 }
 
 /// What to write, in ICU's language for it.
-fn skeleton(kind: &str, what: &Value) -> String {
-    let currency = what["currency"].as_str().map(|code| format!("currency/{code}")).unwrap_or_default();
-    match (kind, what["places"].as_u64()) {
+fn skeleton(kind: &str, what: &Json<'_>) -> String {
+    let currency = what["currency"].as_text().map(|code| format!("currency/{code}")).unwrap_or_default();
+    match (kind, what["places"].as_number::<u64>()) {
         ("percent", _) => "percent scale/100 precision-integer".to_string(),
         ("currency", _) => currency,
         ("compact", _) if currency.is_empty() => "compact-short".to_string(),

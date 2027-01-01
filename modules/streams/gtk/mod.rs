@@ -5,8 +5,8 @@ use std::time::Duration;
 use uxide::gtk::gtk4;
 
 use gtk4::{gio, glib};
-use serde_json::{Value, json};
 use soup::prelude::*;
+use uxv::{Json, json};
 
 use super::take_text;
 use crate::module::{Cancel, Reply};
@@ -14,7 +14,7 @@ use crate::module::{Cancel, Reply};
 /// The server says something at least every 15 seconds.
 const SILENCE: Duration = Duration::from_secs(45);
 
-pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, reply: Reply<Json<'static>>) -> Cancel {
     let task = glib::spawn_future_local(async move {
         let end = listen(&url, &headers, body, &reply).await;
         reply(end.unwrap_or_else(|error| json!({ "closed": error })));
@@ -23,7 +23,12 @@ pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, re
     Box::new(move || task.abort())
 }
 
-async fn listen(url: &str, headers: &[(String, String)], body: String, reply: &Reply<Value>) -> Result<Value, String> {
+async fn listen(
+    url: &str,
+    headers: &[(String, String)],
+    body: String,
+    reply: &Reply<Json<'static>>,
+) -> Result<Json<'static>, String> {
     const PIECE: usize = 16 * 1024;
     let told = |error: glib::Error| error.message().to_string();
     let silent = |_| "the server has said nothing for too long".to_string();

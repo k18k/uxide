@@ -10,7 +10,7 @@ const WORD: Color = Color::Custom("word");
 /// The same JSON with spaces and lines. It keeps the order of the keys and every digit, which
 /// reading it into a value would not. `None` if it is not JSON.
 pub fn pretty(text: &str) -> Option<String> {
-    serde_json::from_str::<serde::de::IgnoredAny>(text).ok()?;
+    uxv::Json::parse(text).ok()?;
     let mut pretty = String::with_capacity(text.len() * 2);
     let mut depth = 0;
     let line = |pretty: &mut String, depth: usize| {

@@ -1,15 +1,15 @@
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
 use crate::session::Session;
 
-#[derive(Serialize)]
+#[derive(Uxv)]
 struct Credentials {
     email: String,
     password: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Answer {
     token: String,
 }
