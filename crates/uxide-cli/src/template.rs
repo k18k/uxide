@@ -433,7 +433,7 @@ pub mod modules {
             assert!(own.ios_libraries.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.ios_entitlements.iter().all(|(file, _)| has(&own.ios, file)));
             assert!(own.android_dependencies.iter().all(|(file, _)| has(&own.android, file)));
-            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (15, 8, 7));
+            assert_eq!((own.ios_info.len(), own.android_manifest.len(), own.asked_on_android.len()), (15, 9, 7));
         }
     }
 }

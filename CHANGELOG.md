@@ -7,6 +7,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 New, on iOS and Android:
 
 - **The app can look at a message of a server before the user sees it**, also while it is closed: `Notifications::on_wake` in a function with `#[uxide::wake]`. For messages that are encrypted, or that only say where to look. See [the guide](https://docs.uxide.dev/guide/push.html#while-the-app-is-closed).
+- **Buttons in a notification, and an answer typed into it**: `Notification::new(…).reply("answer", "Answer").button("read", "Mark as read").show()`. `Notifications::on_button` hears of them, also while the app is closed. See [the guide](https://docs.uxide.dev/guide/files.html#buttons). (#231)
 - **The number on the icon of the app**: `Notifications::badge(count)`, also in `#[uxide::wake]`, so that it is right while the app is closed. On the Mac and in browsers too. See [the guide](https://docs.uxide.dev/guide/files.html#notifications). (#230)
 - **Calls that ring**, with CallKit on iOS and over the lock screen on Android: `Wake::Ring` and `Ringing`. With `own_sound` an answered call stays one of the system on iOS and works on a locked phone.
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://docs.uxide.dev/guide/media.html#frames-of-your-own).

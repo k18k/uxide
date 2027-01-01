@@ -78,6 +78,175 @@ pub trait Waking {
     fn ready();
 }
 
+/// Shows a notification with buttons. Apart, so that only an app with buttons has what they need.
+#[native_module(ios = "UxideButtons", android = "dev.uxide.Buttons")]
+pub trait Buttons {
+    #[inline]
+    fn show(notification: Notification);
+}
+
+/// Only for its name: an app that calls it gets what [`Notifications::on_button`] needs.
+#[native_module(ios = "UxidePressed", android = "dev.uxide.Pressing")]
+pub trait Pressing {
+    #[inline]
+    fn ready();
+}
+
+/// What the user gets to see, from the app itself with [`show`](Self::show) or in the place of a message with
+/// [`Wake::Show`].
+///
+/// ```
+/// use uxide::notifications::Notification;
+/// # let app = uxide::headless::Headless::mount(|| "");
+/// # uxide::Notifications::on_button(async |_| ());
+///
+/// Notification::new("chat-7", "Ada", "Are you there?")
+///     .link("/chats/7")
+///     .reply("answer", "Answer")
+///     .button("read", "Mark as read")
+///     .show();
+/// # assert!(app.native_calls().iter().any(|call| call.starts_with("Buttons.show")));
+/// # assert!(app.errors().is_empty());
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Notification {
+    id: String,
+    title: String,
+    text: String,
+    link: Option<String>,
+    seconds: u32,
+    buttons: Vec<Button>,
+    with_buttons: WithButtons,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Button {
+    id: String,
+    label: String,
+    is_reply: bool,
+}
+
+/// How one with buttons is shown. Only [`Notification::button`] and [`Notification::reply`] name that code, so it
+/// is not in an app without them.
+#[derive(Clone, Copy)]
+struct WithButtons(Option<fn(Notification)>);
+
+impl PartialEq for WithButtons {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.is_some() == other.0.is_some()
+    }
+}
+
+impl Eq for WithButtons {}
+
+impl std::fmt::Debug for WithButtons {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.is_some())
+    }
+}
+
+impl Notification {
+    /// One with the same `id` is replaced.
+    pub fn new(id: impl Into<String>, title: impl Into<String>, text: impl Into<String>) -> Self {
+        Notification {
+            id: id.into(),
+            title: title.into(),
+            text: text.into(),
+            link: None,
+            seconds: 0,
+            buttons: Vec::new(),
+            with_buttons: WithButtons(None),
+        }
+    }
+
+    /// Where a tap opens the app, an address like `/orders/7` (see [`crate::routes`]).
+    pub fn link(mut self, address: impl Into<String>) -> Self {
+        self.link = Some(address.into());
+        self
+    }
+
+    /// Shows it in so many seconds and not at once. It comes also when the app is closed by then. In
+    /// [`Wake::Show`] it changes nothing.
+    pub fn after(mut self, seconds: u32) -> Self {
+        self.seconds = seconds;
+        self
+    }
+
+    /// A button under the text. A press goes to [`Notifications::on_button`] with this `id`, without opening the
+    /// app, and takes the notification away. Android shows three of them.
+    #[inline]
+    pub fn button(self, id: impl Into<String>, label: impl Into<String>) -> Self {
+        self.with(Button { id: id.into(), label: label.into(), is_reply: false })
+    }
+
+    /// Like [`button`](Self::button), but it asks for a text first, which comes along.
+    #[inline]
+    pub fn reply(self, id: impl Into<String>, label: impl Into<String>) -> Self {
+        self.with(Button { id: id.into(), label: label.into(), is_reply: true })
+    }
+
+    #[inline]
+    fn with(mut self, button: Button) -> Self {
+        self.buttons.push(button);
+        self.with_buttons = WithButtons(Some(|notification| {
+            if cfg!(debug_assertions)
+                && !crate::wake::hears("button")
+                && let Some(platform) = crate::platform::try_platform()
+            {
+                platform.show_error(
+                    "A notification has buttons, and nobody hears of them: call `Notifications::on_button` in the \
+                     function with `#[uxide::wake]`.",
+                );
+            }
+            let plain = notification.clone();
+            Buttons::show(notification).otherwise(move || plain.show_plain()).run();
+        }));
+        self
+    }
+
+    /// Shows it. The user has to allow that first, see [`Notifications::ask`]. On Linux, Windows and the Mac it has
+    /// no buttons.
+    #[inline]
+    pub fn show(self) {
+        match self.with_buttons.0 {
+            Some(show) => show(self),
+            None => self.show_plain(),
+        }
+    }
+
+    #[inline]
+    fn show_plain(self) {
+        Notifications::show(self.id, self.title, self.text, self.seconds, self.link).or(|| ()).run();
+    }
+
+    fn json(&self) -> Value {
+        let button =
+            |Button { id, label, is_reply }: &Button| json!({ "id": id, "label": label, "is_reply": is_reply });
+        let Notification { id, title, text, link, seconds, buttons, .. } = self;
+        let (link, buttons): (_, Vec<_>) = (link.as_deref().unwrap_or_default(), buttons.iter().map(button).collect());
+        json!({ "id": id, "title": title, "text": text, "link": link, "seconds": seconds, "buttons": buttons })
+    }
+}
+
+impl Serialize for Notification {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.json().serialize(serializer)
+    }
+}
+
+/// A button of a notification that the user has pressed; see [`Notifications::on_button`].
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Pressed {
+    /// The one of the notification.
+    pub id: String,
+    /// The one of the button.
+    pub button: String,
+    /// What the user has written, for a [`reply`](Notification::reply).
+    pub text: String,
+    /// The one of the notification.
+    pub link: Option<String>,
+}
+
 /// What happens with a message of a server that came while nobody looked at the app; see
 /// [`Notifications::on_wake`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,8 +255,8 @@ pub enum Wake {
     AsSent,
     /// Nobody sees anything. iOS shows it as it was sent, unless Apple has allowed the app to hide messages.
     Quiet,
-    /// This is shown instead. A later one with the same `id` replaces it.
-    Show { id: String, title: String, text: String, link: Option<String> },
+    /// This is shown instead.
+    Show(Notification),
     /// The phone rings.
     Ring(crate::ringing::Ring),
 }
@@ -97,10 +266,7 @@ impl Wake {
         match self {
             Wake::AsSent => String::new(),
             Wake::Quiet => json!({ "do": "quiet" }).to_string(),
-            Wake::Show { id, title, text, link } => {
-                let link = link.as_deref().unwrap_or_default();
-                json!({ "do": "show", "id": id, "title": title, "text": text, "link": link }).to_string()
-            }
+            Wake::Show(notification) => json!({ "do": "show", "notification": notification }).to_string(),
             Wake::Ring(ring) => ring.answer(),
         }
     }
@@ -222,12 +388,7 @@ impl Notifications {
     /// #[uxide::wake]
     /// fn wake() {
     ///     Notifications::on_wake(async |message| match load(&message.data["order"]).await {
-    ///         Ok(order) => Wake::Show {
-    ///             id: order.id,
-    ///             title: order.shop,
-    ///             text: "Your order is here".into(),
-    ///             link: message.link,
-    ///         },
+    ///         Ok(order) => Wake::Show(Notification::new(order.id, order.shop, "Your order is here").link("/orders")),
     ///         Err(_) => Wake::AsSent,
     ///     });
     /// }
@@ -259,6 +420,45 @@ impl Notifications {
         });
         if crate::platform::try_platform().is_some() {
             Waking::ready().or(|| ()).run();
+        }
+    }
+
+    /// Runs when the user presses a button of a [`Notification`], also while the app is closed. Call it in the
+    /// function marked [`#[uxide::wake]`](macro@crate::wake): the app may have no screen then.
+    ///
+    /// ```ignore
+    /// #[uxide::wake]
+    /// fn wake() {
+    ///     Notifications::on_button(async |pressed| match pressed.button.as_str() {
+    ///         "answer" => send(&pressed.id, &pressed.text).await,
+    ///         _ => mark_as_read(&pressed.id).await,
+    ///     });
+    /// }
+    /// ```
+    ///
+    /// The systems give it some ten seconds. In a test [`Headless::press_notification`] does what the user does.
+    ///
+    /// [`Headless::press_notification`]: crate::headless::Headless::press_notification
+    #[inline]
+    pub fn on_button(run: impl AsyncFn(Pressed) + 'static) {
+        let run = std::rc::Rc::new(run);
+        crate::wake::hear("button", move |said, done| {
+            let said: Value = serde_json::from_str(&said).unwrap_or_default();
+            let text = |name: &str| said[name].as_str().unwrap_or_default().to_string();
+            let pressed = Pressed {
+                id: text("id"),
+                button: text("button"),
+                text: text("text"),
+                link: Some(text("link")).filter(|link| !link.is_empty()),
+            };
+            let run = run.clone();
+            crate::tasks::start(async move {
+                run(pressed).await;
+                done(String::new());
+            });
+        });
+        if crate::platform::try_platform().is_some() {
+            Pressing::ready().or(|| ()).run();
         }
     }
 
@@ -461,6 +661,32 @@ mod tests {
     }
 
     #[test]
+    fn a_button_of_a_notification_reaches_the_app_with_what_the_user_wrote() {
+        let app = Headless::mount(|| "");
+        let chat = || Notification::new("chat-7", "Ada", "Are you there?").link("/chats/7").reply("answer", "Answer");
+        crate::wake::forget("button");
+        assert!(!app.press_notification("chat-7", "answer", "Yes"));
+        chat().show();
+        assert!(app.errors()[0].starts_with("A notification has buttons, and nobody hears of them"));
+        let heard = signal(Vec::new());
+        Notifications::on_button(async move |pressed| heard.update(|heard: &mut Vec<_>| heard.push(pressed)));
+        chat().show();
+        assert_eq!(app.errors().len(), 1);
+        assert!(app.press_notification("chat-7", "answer", "Yes"));
+        let pressed = Pressed { id: "chat-7".into(), button: "answer".into(), text: "Yes".into(), link: None };
+        assert_eq!(heard.get(), [pressed]);
+    }
+
+    #[test]
+    fn a_notification_without_buttons_is_the_plain_one() {
+        let app = Headless::mount(|| "");
+        Notification::new("a", "Your order", "In an hour").after(60).show();
+        let plain =
+            r#"Notifications.show({"id":"a","link":null,"seconds":60,"text":"In an hour","title":"Your order"})"#;
+        assert_eq!(app.native_calls(), [plain]);
+    }
+
+    #[test]
     fn a_message_that_wakes_the_app_can_set_the_number_on_its_icon() {
         let app = Headless::mount(|| "");
         Notifications::on_wake(async |message| {
@@ -485,18 +711,19 @@ mod tests {
     #[test]
     fn a_message_that_wakes_the_app_is_shown_in_its_words() {
         Notifications::on_wake(async |message| match message.data.get("order").map(String::as_str) {
-            Some("7") => Wake::Show {
-                id: "7".into(),
-                title: "Bakery".into(),
-                text: "Your bread is here".into(),
-                link: Some("/orders/7".into()),
-            },
+            Some("7") => Wake::Show(
+                Notification::new("7", "Bakery", "Your bread is here").link("/orders/7").button("thanks", "Thank you"),
+            ),
             Some("8") => Wake::Quiet,
             _ => Wake::AsSent,
         });
         let message = |order: &str| json!({ "title": "News", "text": "", "data": { "order": order } });
         let shown = json!({
-            "do": "show", "id": "7", "title": "Bakery", "text": "Your bread is here", "link": "/orders/7",
+            "do": "show",
+            "notification": {
+                "id": "7", "title": "Bakery", "text": "Your bread is here", "link": "/orders/7", "seconds": 0,
+                "buttons": [{ "id": "thanks", "label": "Thank you", "is_reply": false }],
+            },
         });
         assert_eq!(woken("push", message("7")), shown);
         assert_eq!(woken("push", message("8")), json!({ "do": "quiet" }));

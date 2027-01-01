@@ -85,7 +85,7 @@ Your code does not run here for a message that comes while the app is behind or 
 Since 0.11, on iOS and Android. A server may not know what a message says, because it is encrypted, or may not want to tell Apple and Google. Then it sends only where to look, and the app says what the user gets to see:
 
 ```rust,ignore (needs a phone and a server)
-use uxide::notifications::{PushMessage, Wake};
+use uxide::notifications::{Notification, PushMessage, Wake};
 use uxide::prelude::*;
 
 #[uxide::wake]
@@ -95,12 +95,9 @@ fn wake() {
 
 async fn arrived(message: PushMessage) -> Wake {
     match load_order(&message.data["order"]).await {
-        Ok(order) => Wake::Show {
-            id: order.id,
-            title: order.shop,
-            text: "Your order is here".into(),
-            link: message.link,
-        },
+        Ok(order) => Wake::Show(
+            Notification::new(order.id, order.shop, "Your order is here").link("/orders").button("thanks", "Thank you"),
+        ),
         // Better what the server has said than nothing.
         Err(_) => Wake::AsSent,
     }
@@ -116,7 +113,7 @@ fn main() {
 | | |
 |---|---|
 | `Wake::AsSent` | The system shows the message of the server. The same happens without an answer within 18 seconds |
-| `Wake::Show { id, title, text, link }` | This is shown instead. On Android a later one with the same `id` replaces it; on iOS those with the same `id` stand together |
+| `Wake::Show(Notification::new(id, title, text))` | This is shown instead, also [with buttons](files.md#buttons). On Android a later one with the same `id` replaces it; on iOS those with the same `id` stand together |
 | `Wake::Quiet` | Nothing. iOS shows it all the same, without a sound: only apps with a permission of Apple may hide a message |
 | `Wake::Ring(…)` | [The phone rings](#calls-that-ring) |
 
@@ -240,6 +237,6 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 ## What is missing
 
 - Messages that wake the app to do something without showing anything, on iOS.
-- Buttons, pictures and answers in a notification, except for what the services do by themselves.
+- Pictures in a notification, except for what the services do by themselves. Buttons are only in those that the app shows itself, and in `Wake::Show`.
 
 All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. A message that wakes the closed app, and one for a call, have come through Apple to the simulator and through Firebase to an emulator with real keys. The simulator has no screen for calls: that a call rings on an iPhone has not been seen, and phones with Android have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).

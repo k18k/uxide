@@ -413,6 +413,19 @@ mac = "yes never"
 notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then.", windows = "One for later comes only if the app still runs then." }
 
 [[group.row]]
+name = "Buttons in a notification, `Notification` and `Notifications::on_button`"
+traits = ["notifications/Buttons", "notifications/Pressing"]
+since = "0.11"
+docs = "../guide/files.md#buttons"
+ios = "yes sim"
+android = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { web = "A page cannot show one by itself, and only some browsers have buttons for those of a server.", gtk = "The notification comes without buttons.", windows = "The notification comes without buttons.", mac = "The notification comes without buttons." }
+
+[[group.row]]
 name = "The number on the icon of the app, `Notifications::badge`"
 traits = ["notifications/Badge"]
 since = "0.11"

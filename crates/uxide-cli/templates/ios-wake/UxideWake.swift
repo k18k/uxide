@@ -19,7 +19,7 @@ final class UxideWake: UNNotificationServiceExtension {
             let message: [String: Any] = [
                 "title": content.title, "text": content.body, "link": content.userInfo["link"] as? String ?? "", "data": data,
             ]
-            UxideShared.wake("push", message) { self.finish(Self.changed(content, $0)) }
+            UxideShared.wake("push", message) { self.show(content, $0) }
         }
     }
 
@@ -33,16 +33,16 @@ final class UxideWake: UNNotificationServiceExtension {
         show = nil
     }
 
-    private static func changed(_ sent: UNNotificationContent, _ answer: [String: Any]) -> UNNotificationContent {
-        guard let content = sent.mutableCopy() as? UNMutableNotificationContent else { return sent }
-        func text(_ name: String) -> String { answer[name] as? String ?? "" }
+    private func show(_ sent: UNNotificationContent, _ answer: [String: Any]) {
+        guard let content = sent.mutableCopy() as? UNMutableNotificationContent else { return finish(sent) }
+        if let count = UxideBadge.count { content.badge = count as NSNumber }
         switch answer["do"] as? String {
         case "show":
-            content.title = text("title")
-            content.body = text("text")
+            guard let json = answer["notification"], let data = try? JSONSerialization.data(withJSONObject: json),
+                  let notification = try? JSONDecoder().decode(UxideButtons.Notification.self, from: data) else { break }
             // Those of one thing stand together, and iOS lets nobody replace an earlier one from here.
-            content.threadIdentifier = text("id")
-            if !text("link").isEmpty { content.userInfo["link"] = text("link") }
+            content.threadIdentifier = notification.id
+            return notification.write(to: content) { self.finish(content) }
         case "quiet":
             // Only apps with a permission of Apple may hide it. It makes no sound and lights no screen.
             content.sound = nil
@@ -58,8 +58,7 @@ final class UxideWake: UNNotificationServiceExtension {
             }
         default: break
         }
-        if let count = UxideBadge.count { content.badge = count as NSNumber }
-        return content
+        finish(content)
     }
 }
 

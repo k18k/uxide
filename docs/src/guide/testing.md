@@ -75,6 +75,7 @@ assert_eq!(app.texts(), ["Ada Lovelace"]);
 | `web_message("text")`, `web_navigate(url)` | Plays the page in a [`WebView`](web-view.md) |
 | `sign_in("notes://signed-in?code=abc")` | Ends the page that [`sign_in`](sign-in.md) has opened |
 | `receive_push(&message)` | A [message from a server](push.md) arrives |
+| `press_notification("chat-7", "answer", "Yes")` | The user presses [a button of a notification](files.md#buttons), here one that asks for a text |
 
 Most of them return `false` when they find nothing, so wrap them in `assert!`.
 

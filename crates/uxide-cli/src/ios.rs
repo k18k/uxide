@@ -466,7 +466,7 @@ fn write_waking(project: &Project, folder: &Path, app: &Values) -> Result<String
     let of_modules = modules::all()
         .swift(false)
         .iter()
-        .filter(|(name, _)| ["UxideSecrets.swift", "UxideWoken.swift"].contains(&name.as_str()));
+        .filter(|(name, _)| ["UxideSecrets.swift", "UxideWoken.swift", "UxideButtons.swift"].contains(&name.as_str()));
     for (name, contents) in of_modules {
         write_if_changed(&wake.join(name), contents.as_bytes())?;
     }

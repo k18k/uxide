@@ -7,6 +7,7 @@ UxideAccessPhotos
 UxideAwake
 UxideBadge
 UxideBiometrics
+UxideButtons
 UxideCalls
 UxideCamera
 UxideCheckbox
@@ -28,6 +29,7 @@ UxideNotifications
 UxideNowPlaying
 UxidePhotos
 UxidePlayers
+UxidePressed
 UxideProgressBar
 UxideRadioGroup
 UxideRecorder
@@ -55,6 +57,7 @@ dev.uxide.Access
 dev.uxide.Awake
 dev.uxide.Badge
 dev.uxide.Biometrics
+dev.uxide.Buttons
 dev.uxide.Camera
 dev.uxide.CheckboxView
 dev.uxide.Contacts
@@ -75,6 +78,7 @@ dev.uxide.Notifications
 dev.uxide.NowPlaying
 dev.uxide.Photos
 dev.uxide.Players
+dev.uxide.Pressing
 dev.uxide.ProgressView
 dev.uxide.RadioGroupView
 dev.uxide.Recorder

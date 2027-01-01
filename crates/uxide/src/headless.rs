@@ -727,6 +727,14 @@ impl Headless {
         quiet() == before
     }
 
+    /// The user presses a button of a [`Notification`](crate::notifications::Notification), after writing `text` if
+    /// it is one for that. Returns whether [`Notifications::on_button`](crate::Notifications::on_button) listens.
+    pub fn press_notification(&self, id: &str, button: &str, text: &str) -> bool {
+        let pressed = serde_json::json!({ "id": id, "button": button, "text": text });
+        self.fire(|| crate::wake::woken(&format!("button\n{pressed}"), |_| ()));
+        crate::wake::hears("button")
+    }
+
     /// From now on a real SQLite answers every call of [`Database`](crate::Database), and of an
     /// encrypted one, also those that wait already. The databases are in memory, each app begins
     /// with none, and nothing is encrypted.
