@@ -559,22 +559,33 @@ pub fn derived(project: &Project) -> PathBuf {
 /// the project.
 pub fn compile(project: &Project, folder: &Path, platform: &str, profile: &str) -> Result<bool, String> {
     crate::patch::prepare(project, profile == "release")?;
-    let before = packaged(project, folder);
-    let compiled = succeeds(
-        Command::new("sh")
-            .arg(folder.join("build-rust.sh"))
-            .env("PLATFORM_NAME", platform)
-            .env("RUST_PROFILE", profile)
-            .env("ARCHS", if project.is_mac && profile == "release" { "x86_64 arm64" } else { "arm64" })
-            .env("SRCROOT", folder)
-            .env("UXIDE_ADDS_PACKAGES", "YES")
-            .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
-            .envs(project.build_env()),
-    );
-    if compiled && packaged(project, folder) != before {
-        generate(project)?;
+    let script = folder.join("build-rust.sh");
+    let run = || {
+        succeeds(
+            Command::new("sh")
+                .arg(&script)
+                .env("PLATFORM_NAME", platform)
+                .env("RUST_PROFILE", profile)
+                .env("ARCHS", if project.is_mac && profile == "release" { "x86_64 arm64" } else { "arm64" })
+                .env("SRCROOT", folder)
+                .env("UXIDE_ADDS_PACKAGES", "YES")
+                .env("IPHONEOS_DEPLOYMENT_TARGET", &project.config.ios.deployment_target)
+                .envs(project.build_env()),
+        )
+    };
+    let (before, old) = (packaged(project, folder), std::fs::read(&script).ok());
+    if !run() {
+        return Ok(false);
     }
-    Ok(compiled)
+    if packaged(project, folder) != before {
+        generate(project)?;
+        // Now that the app is known to have a program for messages, the script makes the framework for both. In the
+        // first build of such an app it did not know yet.
+        if std::fs::read(&script).ok() != old {
+            return Ok(run());
+        }
+    }
+    Ok(true)
 }
 
 /// How a run of Xcode has ended.

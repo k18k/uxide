@@ -10,6 +10,9 @@ build/
 /tests/driver/target/
 /tests/rpc/target/
 /tests/phone/target/
+/tests/native/target/
+# Written by scripts/native.sh.
+/tests/native/src/modules.txt
 /.claude/
 # Written from demo/gallery/app.rs by demo/make-steps.py.
 /demo/gallery/steps/
