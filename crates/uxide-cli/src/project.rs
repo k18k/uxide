@@ -630,12 +630,8 @@ impl Project {
         let source = std::fs::read_to_string(&config_path)
             .map_err(|error| format!("could not read {}: {error}", config_path.display()))?;
         let variant = VARIANT.get().cloned();
-        let local = std::fs::read_to_string(dir.join(LOCAL)).ok();
-        let mut config = Config::read_with(&source, local.as_deref(), variant.as_deref())
+        let mut config = Config::read(&source, variant.as_deref())
             .map_err(|error| format!("{}:\n{error}", config_path.display()))?;
-        if let Some(team) = std::env::var("UXIDE_TEAM").ok().filter(|team| !team.is_empty()) {
-            config.ios.team = Some(team);
-        }
         for package in &mut config.ios.packages {
             package.path = package.path.as_ref().map(|path| dir.join(path));
         }
@@ -658,10 +654,6 @@ impl Project {
             is_mac: false,
         };
         // Said once, also when `--watch` reads everything again.
-        static SAID_LOCAL: Once = Once::new();
-        if let Some(local) = &local {
-            SAID_LOCAL.call_once(|| about_local(&project.dir, local));
-        }
         static SAID: Once = Once::new();
         if let Err(warning) = crate::doctor::versions(&project) {
             SAID.call_once(|| eprintln!("warning: {warning}"));
@@ -731,9 +723,7 @@ impl Project {
         let variant = ("UXIDE_VARIANT", self.variant.clone().unwrap_or_default());
         let packages = self.packages().map(|file| file.display().to_string()).unwrap_or_default();
         let packages = ("UXIDE_PACKAGES", packages);
-        // Cargo sees when that file changes, but not that there is one now.
-        let local = ("UXIDE_LOCAL", if self.dir.join(LOCAL).is_file() { "1" } else { "" }.to_string());
-        self.is_test.then(|| ("UXIDE_TESTS", "1".to_string())).into_iter().chain([variant, packages, local]).collect()
+        self.is_test.then(|| ("UXIDE_TESTS", "1".to_string())).into_iter().chain([variant, packages]).collect()
     }
 
     /// The file about the packages that the app carries, if it has any.
@@ -808,9 +798,6 @@ impl Project {
     }
 }
 
-/// What one person or one computer says about the app, beside `uxide.toml` and not in the repository.
-pub const LOCAL: &str = "uxide.local.toml";
-
 /// This command, with the commit if it was not built from what crates.io has: see `build.rs`.
 pub const VERSION: &str = env!("UXIDE_VERSION");
 
@@ -821,29 +808,6 @@ fn other_writer(before: &str, now: &str) -> Option<String> {
              version yourself, there are two on this computer: `which -a uxide`."
         )
     })
-}
-
-/// What is good to know about `uxide.local.toml`.
-fn about_local(dir: &Path, local: &str) {
-    // 1 is "no", and anything else that there is no repository.
-    let asked = Command::new("git").current_dir(dir).args(["check-ignore", "-q", LOCAL]).output();
-    if asked.is_ok_and(|answer| answer.status.code() == Some(1)) {
-        eprintln!("warning: {LOCAL} is for this computer alone: add it to .gitignore");
-    }
-    // A release with the server of this computer would be found out late.
-    if std::env::args().nth(1).is_some_and(|command| command == "build" || command == "submit") {
-        let table: toml::Table = local.parse().unwrap_or_default();
-        println!("{LOCAL} changes {}", names(&table, "").join(", "));
-    }
-}
-
-/// The whole names of all values, such as `ios.team`.
-fn names(table: &toml::Table, before: &str) -> Vec<String> {
-    let of = |(key, value): (&String, &toml::Value)| match value {
-        toml::Value::Table(table) => names(table, &format!("{before}{key}.")),
-        _ => vec![format!("{before}{key}")],
-    };
-    table.iter().flat_map(of).collect()
 }
 
 /// A command that is older than the app's `uxide` does not know everything that is
@@ -1028,32 +992,17 @@ fn with_new_names(error: String) -> String {
 }
 
 impl Config {
-    #[cfg(test)]
-    fn read(source: &str, wanted: Option<&str>) -> Result<Config, String> {
-        Self::read_with(source, None, wanted)
-    }
-
     /// Reads `uxide.toml`, as it is for a variant if one is wanted. All of them
-    /// are looked at, so that a mistake does not wait for the day of a release. What stands in the local file counts
-    /// as if it stood in this one.
-    fn read_with(source: &str, local: Option<&str>, wanted: Option<&str>) -> Result<Config, String> {
-        // By itself too: somebody else has no local one.
-        let mut base: Config = toml::from_str(source).map_err(|error| with_new_names(error.to_string()))?;
+    /// are looked at, so that a mistake does not wait for the day of a release.
+    fn read(source: &str, wanted: Option<&str>) -> Result<Config, String> {
+        let base: Config = toml::from_str(source).map_err(|error| with_new_names(error.to_string()))?;
         base.check()?;
-        let mut whole: toml::Table = source.parse().map_err(|error: toml::de::Error| error.to_string())?;
-        if let Some(local) = local {
-            let in_local = |error: String| format!("with {LOCAL}: {}", error.trim_start_matches("uxide.toml: "));
-            let changes: toml::Table = local.parse().map_err(|error: toml::de::Error| in_local(error.to_string()))?;
-            cover(&mut whole, &changes);
-            base = Config::deserialize(whole.clone()).map_err(|error| in_local(error.to_string()))?;
-            base.check().map_err(in_local)?;
-        }
         let mut chosen = None;
         for (name, changes) in &base.variants {
             if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
                 return Err(format!("the variant `{name}` needs a name of letters, digits, `-` and `_`"));
             }
-            let mut table = whole.clone();
+            let mut table: toml::Table = source.parse().map_err(|error: toml::de::Error| error.to_string())?;
             table.remove("variant");
             if changes.contains_key("id") {
                 // It is for every platform, unless the variant has others too.
@@ -1379,24 +1328,6 @@ id = "com.example.shop.beta"
 
         let beta = Config::read(SOURCE, Some("beta")).unwrap();
         assert_eq!((beta.ios_id(), beta.android_id()), ("com.example.shop", "com.example.shop.beta"));
-    }
-
-    #[test]
-    fn a_local_file_counts_as_if_its_lines_stood_in_the_other_one() {
-        let local =
-            "[ios]\nteam = \"ABCDE12345\"\n[values]\nserver = \"http://10.0.0.2\"\n[variant.mine]\nname = \"Mine\"";
-        let read = |variant| Config::read_with(SOURCE, Some(local), variant).unwrap();
-        let usual = read(None);
-        assert_eq!(usual.ios.team.as_deref(), Some("ABCDE12345"));
-        assert_eq!(usual.values["server"].as_str(), Some("http://10.0.0.2"));
-        assert_eq!(usual.values["retries"].as_integer(), Some(3));
-        let staging = read(Some("staging"));
-        assert_eq!(staging.ios.team.as_deref(), Some("ABCDE12345"));
-        assert_eq!(staging.values["server"].as_str(), Some("https://staging.example.com"));
-        assert_eq!(read(Some("mine")).app.name, "Mine");
-        let wrong = Config::read_with(SOURCE, Some("[ios]\nteem = \"A\""), None).unwrap_err();
-        assert!(wrong.starts_with("with uxide.local.toml:") && wrong.contains("teem"), "{wrong}");
-        assert_eq!(super::names(&local.parse().unwrap(), ""), ["ios.team", "values.server", "variant.mine.name"]);
     }
 
     #[test]

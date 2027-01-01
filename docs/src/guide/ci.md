@@ -42,7 +42,7 @@ The tests and a signed bundle for Android have run on GitHub. A signed build for
 
 ## Keys for the App Store
 
-1. Join the Apple Developer Program, and set `team` under `[ios]` in `uxide.toml`. An open source app, whose builders have different teams, leaves it out and sets the variable `UXIDE_TEAM` in the workflow.
+1. Join the Apple Developer Program, and set `team` under `[ios]` in `uxide.toml`.
 2. Register the `id` of the app and create the app in App Store Connect.
 3. There, under Users and Access → Integrations, create a key for the App Store Connect API with the role Admin. With it Xcode makes the certificates it needs itself.
 

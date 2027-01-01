@@ -11,7 +11,7 @@ use crate::clean;
 use crate::hot::Hot;
 use crate::icons;
 use crate::privacy::Reason;
-use crate::project::{Config, Device, LOCAL, Orientation, Platform, Project, with_packages};
+use crate::project::{Config, Device, Orientation, Platform, Project, with_packages};
 use crate::settings::{self, Build};
 use crate::splash;
 use crate::template::{self, Values, modules};
@@ -350,7 +350,6 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     }
     // For a build that Xcode starts by itself.
     values.insert("variant", project.variant.clone().unwrap_or_default());
-    values.insert("local", if project.dir.join(LOCAL).is_file() { "1" } else { "" }.to_string());
     values.insert("has_packages", if project.packages().is_some() { "YES" } else { "" }.to_string());
     let of_modules = modules::all().ios_packages.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let packages = with_packages(&config.ios.packages, of_modules.flat_map(|(_, packages)| packages));
