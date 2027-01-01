@@ -9,6 +9,7 @@ final class UxideWebView: UIView, WKNavigationDelegate, WKUIDelegate {
     private struct Wanted: Decodable, Equatable {
         let source: String?
         let html: String?
+        let before: String?
         let media: Bool
         let talks: Bool
         let asks: Bool
@@ -85,6 +86,11 @@ final class UxideWebView: UIView, WKNavigationDelegate, WKUIDelegate {
             settings.userContentController.addUserScript(WKUserScript(
                 source: "window.uxide = { post(text) { webkit.messageHandlers.uxide.postMessage(String(text)); } };",
                 injectionTime: .atDocumentStart, forMainFrameOnly: true
+            ))
+        }
+        if let before = wanted.before {
+            settings.userContentController.addUserScript(WKUserScript(
+                source: before, injectionTime: .atDocumentStart, forMainFrameOnly: true
             ))
         }
         if wanted.html != nil {

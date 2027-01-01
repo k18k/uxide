@@ -1,0 +1,5 @@
+# What the files of this module need, by their names. The app has it only if it
+# has the file.
+
+[android.dependencies]
+"PageStart.kt" = ["androidx.webkit:webkit:1.18.0"]
