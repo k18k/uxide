@@ -190,6 +190,8 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Linux: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Windows: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, macOS: Nobody has asked for it yet.
+- **The sound of a call that the app makes itself, `CallSound`**, iOS: Choosing another place than the loudspeaker needs a phone, and was not tried yet.
+- **The sound of a call that the app makes itself, `CallSound`**, Android: An emulator has only a loudspeaker: the ear and headphones were not tried yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Web: Browsers make calls with WebRTC and need none of this.
 - **The sound of a call that the app makes itself, `CallSound`**, Linux: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Windows: Nobody has asked for it yet.
