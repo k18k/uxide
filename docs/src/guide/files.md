@@ -147,6 +147,10 @@ fn remind(order: u32) {
 
 `show(id, title, text, seconds, link)` works also when the app is closed by then. A tap opens the app at `link`, one of its [addresses](navigation.md#addresses). `cancel(id)` removes it.
 
+`Notifications::badge(count)` sets the number on the icon of the app, and 0 takes it away. In an effect it follows a signal: `effect(move || Notifications::badge(unread.get()))`. Since 0.11.
+
+- iOS and the Mac show the number only if the user allows notifications. In a browser it needs an installed app.
+- On Android the number belongs to the notifications that are shown: without one there is none, and many phones have a dot in its place. `cancel` those that the user has read.
 - Android may show a notification some minutes late.
 - There are no buttons and no pictures in a notification, and none that comes again every day: plan each one.
 - A server can send some too: see [Messages from a server](push.md).

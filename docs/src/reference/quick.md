@@ -469,7 +469,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `share("text")`, `share_file(name, mime, bytes)`, `save_file(name, mime, bytes, …)` | | Hands something out |
 | `copy_to_clipboard("text")`, `open_url(url)`, `haptic()` | | |
 | `pick_date(start, \|date\| …)`, `pick_time(start, \|time\| …)` | `Date`, `Time` | The pickers of the system. `Date::today()`, `Time::now()` |
-| `Notifications::ask()`, `show(…)`, `cancel(id)`, `register()`, `unregister()`, `on_token(…)`, `on_message(…)`, `on_wake(…)` | | [Notifications](../guide/files.md) and [messages from a server](../guide/push.md) |
+| `Notifications::ask()`, `show(…)`, `cancel(id)`, `badge(count)`, `register()`, `unregister()`, `on_token(…)`, `on_message(…)`, `on_wake(…)` | | [Notifications](../guide/files.md) and [messages from a server](../guide/push.md) |
 | `Permission::Camera.ask(\|granted\| …)`, `.access()` | `bool`, `Access` | Also `Microphone`, `Location`, `Contacts`, `Photos`, `Notifications`, `Tracking` |
 | `open_app_settings()` | | Where the user can allow what they refused |
 | `player(source)` | `Player` | `play()`, `pause()`, `toggle()`, `seek(s)`, `position()`, `duration()`, `state()`, and [more](../guide/media.md) |

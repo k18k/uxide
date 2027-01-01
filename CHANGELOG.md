@@ -7,6 +7,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 New, on iOS and Android:
 
 - **The app can look at a message of a server before the user sees it**, also while it is closed: `Notifications::on_wake` in a function with `#[uxide::wake]`. For messages that are encrypted, or that only say where to look. See [the guide](https://k18k.github.io/uxide/guide/push.html#while-the-app-is-closed).
+- **The number on the icon of the app**: `Notifications::badge(count)`, also in `#[uxide::wake]`, so that it is right while the app is closed. On the Mac and in browsers too. See [the guide](https://k18k.github.io/uxide/guide/files.html#notifications). (#230)
 - **Calls that ring**, with CallKit on iOS and over the lock screen on Android: `Wake::Ring` and `Ringing`. With `own_sound` an answered call stays one of the system on iOS and works on a locked phone.
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://k18k.github.io/uxide/guide/media.html#frames-of-your-own).
 - **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.

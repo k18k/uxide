@@ -13,6 +13,7 @@ final class UxideWake: UNNotificationServiceExtension {
         DispatchQueue.main.async {
             self.show = show
             self.sent = content
+            UxideBadge.count = nil
             var data: [String: Any] = [:]
             for case let (name as String, value) in content.userInfo where name != "aps" && name != "link" { data[name] = value }
             let message: [String: Any] = [
@@ -57,6 +58,7 @@ final class UxideWake: UNNotificationServiceExtension {
             }
         default: break
         }
+        if let count = UxideBadge.count { content.badge = count as NSNumber }
         return content
     }
 }
@@ -81,6 +83,17 @@ final class UxideRinging: NSObject {
     }
 
     @objc func stop(_ call: UxideCall) { call.reply() }
+}
+
+/// The number on the icon comes with the message that is being looked at.
+@objc(UxideBadge)
+final class UxideBadge: NSObject {
+    fileprivate static var count: Int?
+
+    @objc func set(_ call: UxideCall) {
+        Self.count = Int(call.double("count"))
+        call.reply()
+    }
 }
 
 @objc(UxideWaking)

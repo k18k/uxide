@@ -5,6 +5,7 @@ UxideAccessMicrophone
 UxideAccessNotifications
 UxideAccessPhotos
 UxideAwake
+UxideBadge
 UxideBiometrics
 UxideCalls
 UxideCamera
@@ -52,6 +53,7 @@ android.permission.READ_MEDIA_IMAGES
 android.permission.RECORD_AUDIO
 dev.uxide.Access
 dev.uxide.Awake
+dev.uxide.Badge
 dev.uxide.Biometrics
 dev.uxide.Camera
 dev.uxide.CheckboxView

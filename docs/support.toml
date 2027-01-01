@@ -413,6 +413,19 @@ mac = "yes never"
 notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then.", windows = "One for later comes only if the app still runs then." }
 
 [[group.row]]
+name = "The number on the icon of the app, `Notifications::badge`"
+traits = ["notifications/Badge"]
+since = "0.11"
+docs = "../guide/files.md#notifications"
+ios = "yes sim"
+android = "yes sim"
+web = "yes never"
+gtk = "no"
+windows = "no"
+mac = "yes never"
+notes = { android = "Only while a notification is shown. Many phones have a dot in place of the number.", web = "Only for an installed app, and not in every browser.", gtk = "Each desktop has a way of its own.", windows = "Nobody has asked for it yet." }
+
+[[group.row]]
 name = "Looking at a message before it is shown, `Notifications::on_wake`"
 traits = ["notifications/Waking"]
 since = "0.11"
