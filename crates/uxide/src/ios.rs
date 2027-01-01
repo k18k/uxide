@@ -1448,7 +1448,10 @@ pub unsafe fn wake(
     }
     // SAFETY: the caller's promise.
     let message = unsafe { CStr::from_ptr(message) }.to_string_lossy().into_owned();
-    if !IS_READY.replace(true) {
+    // An app that runs is ready: its `main` has called the same function. Beginning again would take away the routes
+    // of its screens, and no address would open any more.
+    let app_runs = crate::platform::try_platform().is_some();
+    if !IS_READY.replace(true) && !app_runs {
         begin();
         guard(ready);
     }

@@ -94,7 +94,7 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
     // MARK: A call of the system
 
     private static func begin(_ ring: Ring, done: @escaping () -> Void) {
-        if calls.values.contains(where: { $0.ring.id == ring.id }) { return done() }
+        if let (uuid, _) = calls.first(where: { $0.value.ring.id == ring.id }) { return again(uuid, done) }
         let uuid = UUID()
         calls[uuid] = (ring, false)
         let update = CXCallUpdate()
@@ -117,6 +117,12 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(ring.seconds)) {
             if calls[uuid]?.isAnswered == false { end(uuid, .unanswered) }
         }
+    }
+
+    /// The same call once more, from a second message or from the app itself. iOS wants to hear of a call for each
+    /// message, and only says that it knows this one.
+    private static func again(_ uuid: UUID, _ done: @escaping () -> Void) {
+        provider.reportNewIncomingCall(with: uuid, update: CXCallUpdate()) { _ in DispatchQueue.main.async(execute: done) }
     }
 
     private static func end(_ uuid: UUID, _ why: CXCallEndedReason) {
@@ -150,6 +156,8 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
             UxideShared.notes?.removeObject(forKey: "uxide.ring")
             return Self.begin(ring, done: completion)
         }
+        // A second message for the call that rings: another one that ends at once could take the first along.
+        if let uuid = Self.calls.keys.first { return Self.again(uuid, completion) }
         // iOS ends an app that reports no call for such a message.
         let (uuid, update) = (UUID(), CXCallUpdate())
         update.localizedCallerName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String

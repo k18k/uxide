@@ -2,11 +2,27 @@
 //! `uxide test` on a platform.
 
 use uxide::prelude::*;
+use uxide::ringing::{Ring, Ringing};
 
 const TEA: &str = "https://example.com/tea";
 
+#[derive(Route)]
+enum Page {
+    #[route("/")]
+    Home,
+    #[route("/details")]
+    Details,
+}
+
 #[component]
 fn App() -> impl IntoView {
+    routes(
+        || Page::Home,
+        |page| match page {
+            Page::Home => {}
+            Page::Details => push("Details", Details),
+        },
+    );
     ux! {
         Tabs {
             Tab { title: "Shop", icon: icons::HOME, Stack { title: "Shop", Shop {} } }
@@ -66,12 +82,30 @@ fn Shop() -> impl IntoView {
             Button { menu: [MenuItem::new("Rename", move || sent.set("renamed".into()))], "Actions" }
             Button { on_click: move || confirm("Delete?", "For ever.", move || sent.set("deleted".into())), "Delete" }
             Button { on_click: || push("Details", Details), "Details" }
+            Button { on_click: || go(Page::Details), "By address" }
+            Button { on_click: async move || sent.set(ring().await), "Ring" }
             Button { on_click: || sheet(Terms), "Terms" }
             Button { on_click: || sheet(Way), "Another way" }
             View { height: 2000 }
             Button { on_click: move || sent.set("far away".into()), "Far below" }
         }
     }
+}
+
+/// A call comes in while the app is used, and the caller gives up.
+async fn ring() -> String {
+    let call = Ring {
+        id: "1".into(),
+        name: "Ada".into(),
+        text: "A call".into(),
+        is_video: false,
+        own_sound: true,
+        link: "/details".into(),
+        seconds: 5,
+    };
+    Ringing::ring(call).or(|| ()).await;
+    Ringing::stop("1").or(|| ()).await;
+    "it rang".into()
 }
 
 #[component]
@@ -156,8 +190,14 @@ fn More() -> impl IntoView {
     }
 }
 
+#[uxide::wake]
+fn wake() {
+    Ringing::on_event(async |_, _| {});
+}
+
 #[uxide::main]
 fn main() {
+    wake();
     uxide::launch(App);
 }
 
@@ -239,6 +279,17 @@ mod tests {
         app.back().await;
         app.see("Counted 0").await;
         app.see_no("All about it").await;
+    }
+
+    async fn a_call_that_rings_leaves_the_screens_alone(app: Driver) {
+        if !cfg!(target_os = "ios") || cfg!(target_abi = "macabi") {
+            // On Android a banner would lie over the buttons of the next tests, and others have no calls.
+            return;
+        }
+        app.tap("Ring").await;
+        app.see("Sent: it rang").await;
+        app.tap("By address").await;
+        app.see("All about it").await;
     }
 
     async fn it_works_in_a_sheet(app: Driver) {
