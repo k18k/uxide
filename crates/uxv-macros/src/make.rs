@@ -82,9 +82,15 @@ pub fn all(input: Input) -> Result<TokenStream> {
     });
     // A struct is a whole of its own and stands anywhere, or a part of the one that it names.
     let (whole, outer, more, given) = match &input.attributes.whole {
-        Some(whole) => (parts.put(whole.clone()), parts.put(whole.clone()), "", "let whole = __outer;"),
-        None => ("Self".to_string(), "__Outer".to_string(), "__Outer", "let whole = self; let __from = at.begin();"),
+        Some(whole) => (parts.put(whole.clone()), parts.put(whole.clone()), String::new(), "let whole = __outer;"),
+        None => (
+            "Self".to_string(),
+            "__Outer".to_string(),
+            "__Outer".to_string(),
+            "let whole = self; let __from = at.begin();",
+        ),
     };
+    let any = parts.put(input.attributes.any.params.clone());
     let back = if more.is_empty() { "" } else { "at.from(__from);" };
     let bounds: String = types.iter().map(|name| format!("{name}: ::uxv::Part<{whole}>, ")).collect();
     let wheres_and = match (bounds.is_empty(), has_wheres) {
@@ -105,7 +111,7 @@ pub fn all(input: Input) -> Result<TokenStream> {
     let code = format!(
         "#[automatically_derived] #[allow(clippy::all, unused)] impl<{params}> ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
          #[automatically_derived] #[allow(clippy::all, unused)] \
-         impl<{params} {more}> ::uxv::Part<{outer}> for {name} {names} {wheres_and} {{ \
+         impl<{params} {any} {more}> ::uxv::Part<{outer}> for {name} {names} {wheres_and} {{ \
              fn walk(&self, __outer: &{outer}, at: &mut ::uxv::Check) {{ {given} {walk} {own} {back} }} \
          }} \
          #[automatically_derived] impl<{params}> ::uxv::made::Nested for {name} {names} {wheres} {{ type Inside = Self; }} \
@@ -153,6 +159,8 @@ enum Phase<'a> {
     Near(&'a str),
     /// Once all of it is there: only the rules that read the whole.
     Far(&'a str),
+    /// The same for a struct with `in = for<T> …`: all of its own rules, since before nobody knows the `T`.
+    Late(&'a str),
 }
 
 impl Phase<'_> {
@@ -160,13 +168,20 @@ impl Phase<'_> {
     fn into(self, field: &Field, value: &str, parts: &mut Parts) -> String {
         match self {
             Phase::Near(_) => format!("::uxv::Uxv::check_in({value}, at);"),
-            Phase::Far(_) if is_plain(&field.kind) => String::new(),
-            Phase::Far(whole) => {
+            Phase::Far(_) | Phase::Late(_) if is_plain(&field.kind) => String::new(),
+            Phase::Far(whole) | Phase::Late(whole) => {
                 let kind = parts.put(field.kind.clone());
                 let span = field.kind.clone().into_iter().next().map_or_else(Span::call_site, |token| token.span());
                 parts.put_at(span, &format!("<{kind} as ::uxv::Part<{whole}>>::walk({value}, whole, at);"))
             }
         }
+    }
+}
+
+fn phases<'a>(attributes: &Container, whole: &'a str) -> (Phase<'a>, Phase<'a>) {
+    match attributes.any.params.is_empty() {
+        true => (Phase::Near(whole), Phase::Far(whole)),
+        false => (Phase::Near(""), Phase::Late(whole)),
     }
 }
 
@@ -184,7 +199,7 @@ fn is_plain(kind: &TokenStream) -> bool {
 }
 
 fn of_struct(shape: &Shape, attributes: &Container, words: &str, whole: &str, parts: &mut Parts) -> Made {
-    let (near, far) = (Phase::Near(whole), Phase::Far(whole));
+    let (near, far) = phases(attributes, whole);
     let of_self: fn(&Field) -> String = |field| format!("(&self.{})", field.own);
     match shape {
         Shape::Unit => Made {
@@ -358,6 +373,10 @@ fn checks(rules: &Rules, fields: &[Field], phase: Phase, parts: &mut Parts) -> S
         }
     }
     for rule in &rules.own {
+        // Nobody knows the whole yet, not even its type.
+        if matches!(phase, Phase::Near("")) {
+            break;
+        }
         let path = parts.put(rule.path.clone());
         let others: Vec<usize> = rule.others.iter().map(place).collect();
         let list = |write: &dyn Fn(&usize) -> String| others.iter().map(write).collect::<String>();
@@ -365,10 +384,11 @@ fn checks(rules: &Rules, fields: &[Field], phase: Phase, parts: &mut Parts) -> S
         // One function for both phases, so that a mistake is shown once.
         let (whole, given_whole) = match phase {
             Phase::Near(whole) => (whole, NONE.to_string()),
-            Phase::Far(whole) => (whole, format!("{SOME}(whole)")),
+            Phase::Far(whole) | Phase::Late(whole) => (whole, format!("{SOME}(whole)")),
         };
+        let run = if matches!(phase, Phase::Late(_)) { "late" } else { "rule" };
         let call = format!(
-            "::uxv::made::rule::<{whole}, _, _, _, _>({path}, {:?}, __v, ({given}), {given_whole}, at);",
+            "::uxv::made::{run}::<{whole}, _, _, _, _>({path}, {:?}, __v, ({given}), {given_whole}, at);",
             rule.name
         );
         let call = parts.put_at(rule.span, &call);
@@ -595,7 +615,7 @@ fn pattern(variant: &Variant) -> String {
 }
 
 fn of_enum(variants: &[Variant], attributes: &Container, words: &str, whole: &str, parts: &mut Parts) -> Made {
-    let (near, far) = (Phase::Near(whole), Phase::Far(whole));
+    let (near, far) = phases(attributes, whole);
     let (mut read, mut write, mut check, mut walk) = (String::new(), String::new(), String::new(), String::new());
     let (mut schemas, mut units) = (Vec::new(), Vec::new());
     let tag = attributes.tag.as_deref();

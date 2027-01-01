@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Rules that read the whole**, from anywhere inside of it: a rule takes `&Order` after its value, and `#[uxv(in = Order)]` says what the struct is a part of. In anything else it does not compile.
+- **Rules that read the whole**, from anywhere inside of it: a rule takes `&Order` after its value, and `#[uxv(in = Order)]` says what the struct is a part of. In anything else it does not compile. `in = Page<T>`, `in = for<T> Page<T>` and `in = for<W: Shop> W` are for generic wholes, and for several that have something in common.
 - **Rules that know where they are**: `&Place` has the index in every list around the value.
 - **Rules of a struct**: `#[uxv(rule = a_function)]` above it.
 - A rule can return an `Issue` with a code of its own, also one that points at an item of its list.

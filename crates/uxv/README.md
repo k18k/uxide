@@ -170,6 +170,41 @@ assert_eq!(
 - **It runs once all of the data could be read**, and only where the value itself is right.
 - **A rule for a whole list can point at one item**: `Err(place.item(2).then(Line::PRODUCT).issue("twice"))`.
 
+**Generic wholes** work as well. `in = Page<T>` is for a struct with a `T` of its own, and `in = for<T> Page<T>` for one without. So a struct can also be a part of several wholes that have something in common:
+
+```rust
+use uxv::Uxv;
+
+trait Shop {
+    fn products(&self) -> &[u32];
+}
+
+#[derive(Uxv)]
+#[uxv(in = for<W: Shop> W)]
+struct Line {
+    #[uxv(rule = is_there::<W>)]
+    product: u32,
+}
+
+fn is_there<W: Shop>(product: &u32, whole: &W) -> bool {
+    whole.products().contains(product)
+}
+
+#[derive(Uxv)]
+struct Order { products: Vec<u32>, lines: Vec<Line> }
+
+impl Shop for Order {
+    fn products(&self) -> &[u32] {
+        &self.products
+    }
+}
+
+let errors = Order::from_json(r#"{ "products": [1], "lines": [{ "product": 2 }] }"#).err().unwrap();
+assert_eq!(errors.to_string(), "lines[0].product is refused by the rule `is_there`");
+```
+
+With `for`, the functions in `rule = …` of this struct run only once all of the data could be read.
+
 ### Names and ways
 
 `#[derive(Uxv)]` gives each field a constant, `Order::CUSTOMERS`, and from there a way into the data that the compiler checks: `Order::CUSTOMERS.item(1).then(Customer::LINES).item(0)`.

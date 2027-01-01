@@ -27,7 +27,7 @@ pub mod made {
     pub use crate::field::Nested;
     pub use crate::json::write_text;
     pub use crate::object::*;
-    pub use crate::own::{of_all, rule};
+    pub use crate::own::{late, of_all, rule};
     pub use crate::rules::*;
     pub use crate::schema::{Shape, any_of, described, holds, limit, one_of, tuple, value_of};
     pub use crate::types::{read_text, write_as_text};

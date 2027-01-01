@@ -97,6 +97,8 @@ pub struct Container {
     pub case: Option<Case>,
     /// What it is a part of.
     pub whole: Option<TokenStream>,
+    /// What stands in `in = for<T> Order<T>`.
+    pub any: Generics,
     /// Rules about all of it.
     pub own: Vec<Rule>,
     pub is_loose: bool,
@@ -454,7 +456,14 @@ fn container(items: Vec<Item>) -> Result<Container> {
             "default" => all.has_default = true,
             "untagged" => all.is_untagged = true,
             "tag" => all.tag = Some(item.text()?),
-            "in" => all.whole = Some(item.value()?),
+            "in" => {
+                let mut value = open(item.value()?);
+                if matches!(value.peek(), Some(TokenTree::Ident(ident)) if ident.to_string() == "for") {
+                    value.next();
+                    all.any = generics(&mut value)?;
+                }
+                all.whole = Some(value.collect());
+            }
             "rule" => all.own.push(item.rule(false)?),
             _ => {
                 let known = ["rename_all", "loose", "default", "tag", "untagged", "in", "rule"];
@@ -525,7 +534,11 @@ impl Item {
             }
             path.pop();
         }
-        let Some(TokenTree::Ident(name)) = path.last() else { return fail(self.span, "write `rule = a_function`") };
+        // `name::<T>` is called `name`.
+        let end = path.windows(3).position(|next| is(next.first(), ':') && is(next.get(2), '<')).unwrap_or(path.len());
+        let Some(TokenTree::Ident(name)) = path[..end].last() else {
+            return fail(self.span, "write `rule = a_function`");
+        };
         let (name, span) = (plain(name), name.span());
         Ok(Rule { span, path: path.into_iter().collect(), name, others })
     }
