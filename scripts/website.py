@@ -2,6 +2,7 @@
 """Checks uxide.dev, the files in website/: what search engines read says the same as the page, the version is the
 released one, and every file that it names is there. CI runs it."""
 
+import hashlib
 import html
 import json
 import re
@@ -54,7 +55,7 @@ for name in ("index.html", "llms.txt"):
 ids = set(re.findall(r'\bid="([^"]+)"', page))
 for file in ("index.html", "404.html"):
     for link in re.findall(r'(?:href="(?=#)|(?:href|src|content)="(?=/|https://uxide\.dev/))([^"]+)"', (SITE / file).read_text()):
-        path = link.removeprefix("https://uxide.dev").lstrip("/")
+        path = link.removeprefix("https://uxide.dev").lstrip("/").split("?")[0]
         if path.startswith("#"):
             if path[1:] not in ids:
                 problems.append(f"{file} leads to {link}, which is not there")
@@ -63,6 +64,11 @@ for file in ("index.html", "404.html"):
 for font in re.findall(r"url\(/([^)]+)\)", page):
     if not (SITE / font).is_file():
         problems.append(f"index.html names {font}, which is not there")
+
+# Browsers keep the script for a year, so its address has to change with it.
+script = hashlib.sha256((SITE / "tour.js").read_bytes()).hexdigest()[:8]
+if f'src="/tour.js?{script}"' not in page:
+    problems.append(f"tour.js has changed: write /tour.js?{script} into index.html")
 
 for problem in problems:
     print(f"error: website: {problem}", file=sys.stderr)

@@ -43,12 +43,15 @@
 		Cross-Origin-Opener-Policy same-origin
 		# `style` attributes need unsafe-inline. Scripts do not get it.
 		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-		# Browsers ask whether there is a newer one.
-		Cache-Control "no-cache"
 	}
-	# Their names change with their contents.
-	header /fonts/*.woff2 Cache-Control "public, max-age=31536000, immutable"
-	header *.png Cache-Control "public, max-age=86400"
+	# Their addresses change with their contents.
+	@lasting path /fonts/*.woff2 /tour.js
+	header @lasting Cache-Control "public, max-age=31536000, immutable"
+	@pictures path *.png *.svg
+	header @pictures Cache-Control "public, max-age=86400"
+	# For the rest browsers ask whether there is a newer one.
+	@changing not path /fonts/*.woff2 /tour.js *.png *.svg
+	header @changing Cache-Control "no-cache"
 	respond /health 200
 	file_server
 	handle_errors {
