@@ -1,8 +1,8 @@
 //! Every kind of code that is for the server alone, each with a text that is easy to find in a
 //! program: `MARK-…`.
 
-use uxv::Uxv;
 use uxide::rpc;
+use uxv::Uxv;
 
 #[rpc::server]
 pub mod context;
