@@ -74,7 +74,7 @@ mod reload;
 mod runtime;
 mod screens;
 pub(crate) mod share;
-mod storage;
+pub(crate) mod storage;
 pub(crate) mod touch;
 
 /// WinUI, for [controls of your own](https://k18k.github.io/uxide/guide/windows.html#controls-of-your-own):

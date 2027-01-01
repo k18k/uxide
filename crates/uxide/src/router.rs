@@ -43,7 +43,7 @@ use std::rc::Rc;
 use std::sync::Mutex;
 
 use crate::context::Context;
-use crate::platform::platform;
+use crate::platform::{platform, try_platform};
 use crate::reactive::{Signal, effect, on_cleanup, permanent_signal, untrack};
 
 /// The screens of an app that have an address. Derive it on an enum:
@@ -619,9 +619,25 @@ pub(crate) mod of_package {
     }
 }
 
-/// Opens a route, as a link to its address would.
+/// Opens a route, as a link to its address would. In a debug build an error says so when the
+/// app has no [`routes`] that take it.
 pub fn go(route: impl Route) {
-    open_address(&route.address());
+    let address = route.address();
+    if !open_address(&address)
+        && cfg!(debug_assertions)
+        && let Some(platform) = try_platform()
+    {
+        platform.show_error(&why_not(&address));
+    }
+}
+
+/// Why nothing has opened. Without it a tap just does nothing, and everything looks at fault but the routes.
+fn why_not(address: &str) -> String {
+    if ROUTER.with_borrow(|router| router.open.is_some()) {
+        format!("The app has no route for `{address}`: no address of the enum in `routes(…)` is like that.")
+    } else {
+        format!("Nothing can open `{address}`: call `routes(…)` in the root component.")
+    }
 }
 
 /// Opens an address. Returns whether the app has it.
@@ -660,13 +676,18 @@ pub fn open_link(link: &str) -> bool {
             _ => link.to_string(),
         },
     };
-    as_one_move(|| {
+    let is_open = as_one_move(|| {
         let sheets = ROUTER.with_borrow(|router| router.screens.iter().filter(|open| open.kind == Kind::Sheet).count());
         for _ in 0..sheets {
             crate::dismiss();
         }
         open_address(&address)
-    })
+    });
+    // It comes from outside, so nobody in front of the app has made a mistake.
+    if !is_open && cfg!(debug_assertions) {
+        eprintln!("uxide: {}", why_not(&address));
+    }
+    is_open
 }
 
 /// Goes to a place the user has been to: a move through the browser's history.

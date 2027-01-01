@@ -1846,6 +1846,31 @@ impl Ios {
     }
 }
 
+/// On any thread.
+pub(crate) fn folder(kind: Folder) -> Option<PathBuf> {
+    let place = match kind {
+        Folder::Data => "Library/Application Support",
+        Folder::Cache => "Library/Caches",
+    };
+    // On a Mac nothing deletes the files of the test before, so each start gets a new folder in
+    // the one for temporary files, which macOS empties. `UxideSQLite.swift` does the same.
+    if ON_MAC && std::env::var_os("UXIDE_TEST_NAME").is_some() {
+        let own = format!("uxidetest-{}", std::process::id());
+        return Some(PathBuf::from(NSTemporaryDirectory().to_string()).join(own).join(place));
+    }
+    // An app with a program for messages of a server shares its files with that.
+    if kind == Folder::Data
+        && let Some(modules) = AnyClass::get(c"UxideModules")
+    {
+        // SAFETY: a class method of UxideModules.swift, which returns a string or nothing.
+        let shared: Option<Retained<NSString>> = unsafe { msg_send![modules, sharedFolder] };
+        if let Some(shared) = shared {
+            return Some(PathBuf::from(shared.to_string()));
+        }
+    }
+    Some(PathBuf::from(NSHomeDirectory().to_string()).join(place))
+}
+
 impl Platform for Ios {
     fn push(&self, title: String, build: BuildScreen) {
         let Some(navigation) = self.navigation() else {
@@ -2082,27 +2107,7 @@ impl Platform for Ios {
     }
 
     fn folder(&self, kind: Folder) -> Option<PathBuf> {
-        let place = match kind {
-            Folder::Data => "Library/Application Support",
-            Folder::Cache => "Library/Caches",
-        };
-        // On a Mac nothing deletes the files of the test before, so each start gets a new folder in
-        // the one for temporary files, which macOS empties. `UxideSQLite.swift` does the same.
-        if ON_MAC && crate::env("UXIDE_TEST_NAME").is_some() {
-            let own = format!("uxidetest-{}", std::process::id());
-            return Some(PathBuf::from(NSTemporaryDirectory().to_string()).join(own).join(place));
-        }
-        // An app with a program for messages of a server shares its files with that.
-        if kind == Folder::Data
-            && let Some(modules) = AnyClass::get(c"UxideModules")
-        {
-            // SAFETY: a class method of UxideModules.swift, which returns a string or nothing.
-            let shared: Option<Retained<NSString>> = unsafe { msg_send![modules, sharedFolder] };
-            if let Some(shared) = shared {
-                return Some(PathBuf::from(shared.to_string()));
-            }
-        }
-        Some(PathBuf::from(NSHomeDirectory().to_string()).join(place))
+        folder(kind)
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {

@@ -92,7 +92,7 @@ Most of them return `false` when they find nothing, so wrap them in `assert!`.
 | `texts()`, `buttons()`, `icons()`, `images()` | What the visible screen shows: the top sheet, or the selected tab with the top screen of its stack |
 | `is_disabled("Label")` | `Some(true)`, `Some(false)`, or `None` without such a button or tappable container |
 | `tabs()`, `tab_badges()`, `pushed_titles()`, `sheets()` | Where the user is |
-| `title()`, `header_actions()` | The title bar of the visible screen and the names of its buttons |
+| `title()`, `header_actions()` | The title bar of the visible screen and the names of its buttons, which `click("Label")` presses |
 | `focused()`, `scrolled_to()`, `is_refreshing()` | The field with the cursor, where [code has scrolled to](scrolling.md), and whether a list loads again |
 | `labels()`, `is_selected("Text")`, `unnamed_controls()` | What [screen readers](accessibility.md) get, and what has no name for them |
 | `dialogs()`, `dialog_buttons()` | Open dialogs, as `"title: message"`, and the buttons of the first |

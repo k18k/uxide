@@ -20,9 +20,8 @@ pub fn write(project: &Project, folder: &Path, is_used: bool) -> Result<(), Stri
     let Some(file) = project.config.android.google_services.as_ref().filter(|_| is_used) else {
         if is_used {
             println!(
-                "The app registers for messages of a server, but has no Firebase project, so on Android it gets an \
-                 error instead of a token: name its google-services.json with `google_services` under [android] in \
-                 uxide.toml, see https://k18k.github.io/uxide/guide/push.html#android"
+                "No messages of a server on Android without `google_services`: \
+                 https://k18k.github.io/uxide/guide/push.html#android"
             );
         }
         return remove(&target);

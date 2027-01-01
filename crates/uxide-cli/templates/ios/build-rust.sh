@@ -69,9 +69,11 @@ if [ "$RUST_PROFILE" = release ]; then
   linked="{{target_dir}}/$triple/release/lib{{lib}}.dylib"
 else
   for triple in $triples; do
+    # Only the framework needs the list, and cargo prints a note about it in each build.
+    set --
+    if [ "$is_shared" = YES ]; then set -- --print "native-static-libs={{target_dir}}/$triple/uxide-libraries"; fi
     cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple" \
-      --config "{{debug_settings}}" -- \
-      --print "native-static-libs={{target_dir}}/$triple/uxide-libraries"
+      --config "{{debug_settings}}" -- "$@"
   done
   linked=
   static="{{target_dir}}/$triple/debug/lib{{lib}}.a"

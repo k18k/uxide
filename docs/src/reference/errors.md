@@ -339,7 +339,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `openssl does not take the key: …`: The `private_key` in the file of the account is damaged.
 - `could not run curl: …`: `curl` is missing.
 - `` this can be `uxide submit ios`, `mac` or `android` ``: The web is not submitted; see [Hosting a web app](../guide/hosting.md).
-- ``The app registers for messages of a server, but has no Firebase project, so on Android it gets an error instead of a token: name its google-services.json with `google_services` under [android] in uxide.toml, see https://k18k.github.io/uxide/guide/push.html#android``: The build goes on.
+- ``No messages of a server on Android without `google_services`: https://k18k.github.io/uxide/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
 
 ## The command: web
 
@@ -367,7 +367,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `there is no home folder`: Uxide Preview is built in `~/.cache/uxide`. Set `HOME`, or `XDG_CACHE_HOME` for another place.
 - `could not open …: …`: The folder in which Uxide Preview is built. The system says why.
 - `wasm-opt failed, so the code stays as it is: …`: The build is complete, only larger.
-- ``The app registers for messages of a server, but has no key for them, so in a browser it gets an error instead of a token: set `push_key` under [web] in uxide.toml, see https://k18k.github.io/uxide/guide/push.html#web``: The build goes on.
+- ``No messages of a server on Android without `google_services`: https://k18k.github.io/uxide/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
 
 ## The command: tests, format, versions
 
@@ -449,7 +449,10 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - ``a signal was changed inside of `with` or `update` of the same signal: do it after that``: The closure of `with` still holds the value. Take a copy with `get()`, or compute the new value first and call `set` after it.
 - ``a signal was read inside of `update` of the same signal: use the value that `update` gives you``: `count.update(|n| *n += count.get())` cannot work: `n` is the value.
 - ``no `…` in the context: a component above this one must call `provide_context` with it``: Call `provide_context` in a component around this one, before its `ux!`. `try_use_context` gives an `Option` instead.
-- `no platform yet: this can only be called while the app is running`: `alert`, `storage`, `push` and others work after `uxide::launch` only. In a test, mount a component first: `Headless::mount(App)`.
+- `no platform on this thread: this can only be called on the main thread, while the app is running`: `alert`, `storage`, `push` and others work after `uxide::launch` only, and on the main thread: [`main_thread().run(…)`](../guide/async.md#back-to-the-main-thread) leads there. In a test, mount a component first: `Headless::mount(App)`.
+- `` `…()` was called on a thread that belongs to no app: in a test, ask for the folder on the thread of the test and hand the path over ``: Each test with `Headless` has a `data_dir()` and a `cache_dir()` of its own, and another thread does not know of which test it is. In an app every thread may ask.
+- ``Nothing can open `…`: call `routes(…)` in the root component.``: `go` was called, and no component on the screen has called [`routes`](../guide/navigation.md). Only debug builds say this. For a link from outside it is a line in the log.
+- ``The app has no route for `…`: no address of the enum in `routes(…)` is like that.``: `go` got a route of another enum than the one in `routes`, or a link from outside names a screen that does not exist. Only debug builds say this.
 - `` `push` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``, `` `replace` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``, on iOS `` `…` needs a `Stack`: wrap the screen (or the tab's content) in `Stack { ... }`. ``: The tab or the app has no `Stack` as its root.
 - `` `…` is not available here. Say what happens without it, with `.or` or `.otherwise`. ``: The app has no native code for this module on this platform.
 - `….…: …`, such as `Biometrics.unlock: add NSFaceIDUsageDescription under [ios.info] in uxide.toml`: A native module, its function, and what it reported. The reasons are under [native code](#the-running-app-native-code).
