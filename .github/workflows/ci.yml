@@ -137,7 +137,7 @@ jobs:
       - run: cargo package -p uxide -p uxide-macros -p uxide-cli -p uxpdf -p uxpdf-macros -p uxv -p uxv-macros --locked
       # The same for uxpdf: a new project makes its document.
       - run: cargo run -p uxpdf --locked -- new "$RUNNER_TEMP/my-invoice"
-      - run: cargo add uxpdf --path "$GITHUB_WORKSPACE/crates/uxpdf" && cargo add uxv --path "$GITHUB_WORKSPACE/crates/uxv" && cargo run -- input.json -o - | head -c 5 | grep -qF '%PDF-'
+      - run: cargo add uxv --path "$GITHUB_WORKSPACE/crates/uxv" && cargo add uxpdf --path "$GITHUB_WORKSPACE/crates/uxpdf" && cargo run -- input.json -o - | head -c 5 | grep -qF '%PDF-'
         working-directory: ${{ runner.temp }}/my-invoice
       # What a newcomer does first: create an app and test it.
       - run: cargo run -p uxide-cli --locked -- new "$RUNNER_TEMP/my-app"
