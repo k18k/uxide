@@ -38,12 +38,27 @@ pub fn variant() -> Option<String> {
 pub fn tracked() -> TokenStream {
     quote!(
         const _: ::core::option::Option<&str> = ::core::option_env!("UXIDE_VARIANT");
+        const _: ::core::option::Option<&str> = ::core::option_env!("UXIDE_LOCAL");
     )
 }
 
+/// `uxide.toml` in this folder, and the one of this computer beside it.
+pub fn sources(folder: &std::path::Path) -> Option<(String, String)> {
+    let source = std::fs::read_to_string(folder.join("uxide.toml")).ok()?;
+    Some((source, std::fs::read_to_string(folder.join("uxide.local.toml")).unwrap_or_default()))
+}
+
 impl Config {
-    pub fn read(source: &str, variant: Option<String>) -> Config {
+    /// What stands in `local` counts as if it stood in `source`.
+    pub fn read(source: &str, local: &str, variant: Option<String>) -> Config {
         let mut values = BTreeMap::new();
+        for source in [source, local] {
+            Self::collect(source, &mut values);
+        }
+        Config { values, variant }
+    }
+
+    fn collect(source: &str, values: &mut BTreeMap<String, Value>) {
         let mut section = String::new();
         let mut rest = source;
         while !rest.is_empty() {
@@ -56,11 +71,10 @@ impl Config {
             } else if rest.starts_with('#') {
                 rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
             } else {
-                rest = entry(rest, &section, &mut values);
+                rest = entry(rest, &section, values);
                 rest = &rest[rest.find('\n').unwrap_or(rest.len())..];
             }
         }
-        Config { values, variant }
     }
 
     /// A value of a section, the variant's own first. A variant writes what
@@ -217,7 +231,7 @@ server = "http://localhost:8008"
 "##;
 
     fn read(variant: &str) -> Config {
-        Config::read(SOURCE, (!variant.is_empty()).then(|| variant.to_string()))
+        Config::read(SOURCE, "", (!variant.is_empty()).then(|| variant.to_string()))
     }
 
     fn text(config: &Config, section: &str, name: &str) -> String {
@@ -245,6 +259,16 @@ server = "http://localhost:8008"
         assert_eq!(staging.get("values", "debug"), Some(&Value::Plain("true".into())));
         assert_eq!(staging.get("values", "retries"), Some(&Value::Plain("3".into())));
         assert_eq!(text(&read("dev"), "values", "server"), "http://localhost:8008");
+    }
+
+    #[test]
+    fn a_local_file_changes_the_usual_values_and_not_those_of_a_variant() {
+        let read = |variant: Option<&str>| {
+            Config::read(SOURCE, "[values]\nserver = \"http://10.0.0.2\"", variant.map(str::to_string))
+        };
+        assert_eq!(text(&read(None), "values", "server"), "http://10.0.0.2");
+        assert_eq!(read(None).get("values", "retries"), Some(&Value::Plain("3".into())));
+        assert_eq!(text(&read(Some("staging")), "values", "server"), "https://staging.example.com");
     }
 
     #[test]

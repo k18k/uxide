@@ -13,6 +13,11 @@ New, on iOS and Android:
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://docs.uxide.dev/guide/media.html#frames-of-your-own).
 - **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
 
+New, for developers:
+
+- **Settings of one computer**: `uxide.local.toml` beside `uxide.toml`, with the same keys, such as the `team` of an open source app or the address of a server at home. `uxide new` puts it into `.gitignore`. `UXIDE_TEAM` sets the team alone. See [the reference](https://docs.uxide.dev/reference/config.html#uxidelocaltoml). (#221)
+- The command says so when another version of `uxide` wrote the project for Xcode, Gradle, Linux or Windows last, and one built from a branch says its commit: `uxide 0.11.0+20a09b0`. Two versions on one computer led to errors of Xcode that had nothing to do with the app. (#220)
+
 An iOS app with a function for messages (`#[uxide::wake]`) has the Rust code once, in a framework that the app and its program for messages share, in a release and while you try it on an iPhone. Otherwise both would have all of it: a release of 47 MB instead of 80 in an app with large libraries. It does not work with `xcframeworks`, and there both keep their own.
 
 Fixed:

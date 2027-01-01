@@ -314,7 +314,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
                 return Ok(());
             }
             "--version" | "-V" => {
-                println!("uxide {}", env!("CARGO_PKG_VERSION"));
+                println!("uxide {}", crate::project::VERSION);
                 return Ok(());
             }
             flag if flag.starts_with('-') => return Err(format!("unknown option `{flag}`\n\n{USAGE}")),
