@@ -1,4 +1,6 @@
 #![doc = include_str!("../README.md")]
+// Clippy does not see that they are `const` already, where the system has no thread locals of its own.
+#![cfg_attr(target_os = "android", allow(clippy::missing_const_for_thread_local))]
 
 // So that `#[derive(Uxv)]` works in here too.
 extern crate self as uxv;

@@ -102,8 +102,6 @@ macro_rules! whole_numbers {
 }
 whole_numbers!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize);
 
-// Clippy does not see the `const` where a system has no thread locals of its own.
-#[allow(clippy::missing_const_for_thread_local)]
 thread_local! {
     static EXACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
