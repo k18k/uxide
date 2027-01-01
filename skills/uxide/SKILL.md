@@ -424,15 +424,15 @@ mod api { // src/api.rs, with a file for each module
     use uxide::rpc;
 
     pub mod posts { // src/api/posts.rs
-        use serde::{Deserialize, Serialize};
+        use uxv::Uxv;
         use uxide::rpc;
 
         #[rpc::server] // what only the server needs: also at a function or a whole module
         use super::context::{App, Session};
 
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Uxv)]
         pub struct Post { pub id: u32, pub title: String }
-        #[derive(Serialize, Deserialize, rpc::Error)] // must not implement `std::error::Error`
+        #[derive(Uxv, rpc::Error)] // must not implement `std::error::Error`
         pub enum AddError { TitleTaken }
 
         #[rpc::query]
@@ -521,6 +521,7 @@ assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 - `uxide run <platform>` starts this server with the app; put its address into `[run.env]` and read it with `env("API_URL")`. HTTPS is the work of what stands before it.
 - `?` turns any error into a plain 500 for the app, and the reason goes to the log. `rpc::Refusal::new(404, "…")` is for what the user should read. Functions that several procedures call return `Result<T, rpc::Refusal>`.
 - Never put a check into single procedures: write a middleware that makes another type of context, and take that.
+- Types of a procedure take `#[derive(Uxv)]`, not serde. Their rules, such as `#[uxv(min = 1)]`, run on the server by themselves before the body: do not check them again there. The app gets `Failed::Invalid(errors)`. `#[uxv(in = Order)]` and `fn rule(value: &u32, order: &Order, place: &uxv::Place) -> bool` for a rule that reads the whole.
 - Every call is a `POST /rpc/posts.add` with JSON. Do not add methods or addresses.
 - For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new procedure.
 - The [guide](https://docs.uxide.dev/guide/server.html) has the limits, a middleware that sees the answer, and how it fits into axum, and [another page](https://docs.uxide.dev/guide/sessions.html) signing in and out.

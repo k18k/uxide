@@ -67,6 +67,26 @@ impl<'de> Deserialize<'de> for Bytes {
     }
 }
 
+impl<W> uxv::Part<W> for Bytes {}
+
+impl uxv::Uxv for Bytes {
+    fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Self> {
+        let bytes = json.as_text().and_then(from_base64).map(Bytes);
+        if bytes.is_none() {
+            at.issue("type", Some("bytes in base64".into()));
+        }
+        bytes
+    }
+
+    fn write(&self, out: &mut String) {
+        uxv::made::write_as_text(&base64(&self.0), out);
+    }
+
+    fn schema(_: &mut uxv::Schemas) -> uxv::Json<'static> {
+        uxv::of_type("string").with("contentEncoding", "base64")
+    }
+}
+
 const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 pub(crate) fn base64(bytes: &[u8]) -> String {

@@ -79,6 +79,22 @@ impl Serialize for CallSignal {
     }
 }
 
+impl<W> uxv::Part<W> for CallSignal {}
+
+impl uxv::Uxv for CallSignal {
+    fn read(json: uxv::Json<'_>, _: &mut uxv::Check) -> Option<Self> {
+        serde_json::from_str(&json.to_string()).ok().map(CallSignal)
+    }
+
+    fn write(&self, out: &mut String) {
+        out.push_str(&self.0.to_string());
+    }
+
+    fn schema(_: &mut uxv::Schemas) -> uxv::Json<'static> {
+        true.into()
+    }
+}
+
 impl<'de> Deserialize<'de> for CallSignal {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         Value::deserialize(deserializer).map(CallSignal)

@@ -275,16 +275,24 @@ pub fn run_module(folder: &str) -> Result<(), String> {
 /// source, the published version otherwise.
 pub fn dependency(features: &[&str]) -> String {
     let features = if features.is_empty() { String::new() } else { format!(", features = {features:?}") };
-    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    match checkout.canonicalize() {
-        Ok(path) if path.join("crates/uxide/src/lib.rs").is_file() => {
-            // Windows writes a complete path with `\\?\` in front, which few programs understand.
-            let path = path.display().to_string();
-            format!("{{ path = {:?}{features} }}", path.trim_start_matches(r"\\?\"))
-        }
+    match checkout() {
+        Some(path) => format!("{{ path = {path:?}{features} }}"),
         _ if features.is_empty() => format!("{:?}", env!("CARGO_PKG_VERSION")),
         _ => format!("{{ version = {:?}{features} }}", env!("CARGO_PKG_VERSION")),
     }
+}
+
+/// The same for `uxv`, which has a version of its own.
+pub fn uxv() -> String {
+    checkout().map_or("\"0.1\"".to_string(), |path| format!("{{ path = {:?} }}", format!("{path}/crates/uxv")))
+}
+
+/// The folder of Uxide, for a command that was built in it.
+fn checkout() -> Option<String> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().ok()?;
+    // Windows writes a complete path with `\\?\` in front, which few programs understand.
+    let text = path.display().to_string().trim_start_matches(r"\\?\").to_string();
+    path.join("crates/uxide/src/lib.rs").is_file().then_some(text)
 }
 
 /// Whether a folder holds something that a new app would clash with.
@@ -436,10 +444,11 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     };
 
     let manifest = format!(
-        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{}\n[dependencies]\nuxide = {}\n# For the data your app reads from a server: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
+        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{}\n[dependencies]\nuxide = {}\n# For forms and for what goes to a server of yours: #[derive(Uxv)].\nuxv = {}\n# For the data of other servers: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
         wanted.and_then(|template| template.rust).map_or(String::new(), |rust| format!("rust-version = \"{rust}\"\n")),
         dependency(&[]),
+        uxv(),
         wanted.map_or(String::new(), |template| match template.server_features {
             [] => template.manifest.to_string(),
             features => format!("{}uxide = {}\n", template.manifest, dependency(features)),

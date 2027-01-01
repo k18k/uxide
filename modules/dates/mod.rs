@@ -136,7 +136,23 @@ impl FromStr for Time {
 }
 
 macro_rules! stored_as_text {
-    ($kind:ty) => {
+    ($kind:ty, $format:literal) => {
+        impl<W> uxv::Part<W> for $kind {}
+
+        impl uxv::Uxv for $kind {
+            fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Self> {
+                uxv::made::read_text(json, at)
+            }
+
+            fn write(&self, out: &mut String) {
+                uxv::made::write_as_text(self, out);
+            }
+
+            fn schema(_: &mut uxv::Schemas) -> uxv::Json<'static> {
+                uxv::of_type("string").with("format", $format)
+            }
+        }
+
         impl Serialize for $kind {
             fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.collect_str(self)
@@ -151,8 +167,8 @@ macro_rules! stored_as_text {
     };
 }
 
-stored_as_text!(Date);
-stored_as_text!(Time);
+stored_as_text!(Date, "date");
+stored_as_text!(Time, "time");
 
 #[cfg(uxide_gtk)]
 mod gtk;

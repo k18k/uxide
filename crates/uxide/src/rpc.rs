@@ -6,16 +6,16 @@
 //!     use uxide::rpc;
 //!
 //!     pub mod todos {
-//!         use serde::{Deserialize, Serialize};
+//!         use uxv::Uxv;
 //!         use uxide::rpc;
 //!
 //!         #[rpc::server]
 //!         use super::context::{App, Session};
 //!
-//!         #[derive(Clone, PartialEq, Serialize, Deserialize)]
+//!         #[derive(Clone, PartialEq, Uxv)]
 //!         pub struct Todo { pub id: u32, pub title: String }
 //!
-//!         #[derive(Serialize, Deserialize, rpc::Error)]
+//!         #[derive(Uxv, rpc::Error)]
 //!         pub enum AddError { Empty, TooLong { most: usize } }
 //!
 //!         // The first argument is the context, the others are the input.
@@ -173,7 +173,7 @@ pub use call::{
     Call, ErrorOf, Failed, Function, Messages, Mounted, Mutation, OutputOf, Procedure, Returned, Running, kind,
     mutation, query, query_options, value,
 };
-pub(crate) use call::{key_of, refusal};
+pub(crate) use call::{key_of, refusal, told_as_text};
 pub use error::{Error, HasNoText, HasText, Never, OwnError, Refusal, Result, Text};
 #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 pub use feeds::{Chunks, Feed, Topic};

@@ -51,7 +51,8 @@ pub enum Accuracy {
 }
 
 /// A place on the earth, and how it is known.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, uxv::Uxv)]
+#[uxv(loose)]
 pub struct Place {
     pub latitude: f64,
     pub longitude: f64,

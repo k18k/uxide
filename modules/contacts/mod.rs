@@ -31,7 +31,7 @@ use serde_json::Value;
 use uxide_macros::native_module;
 
 /// What the user has chosen.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, uxv::Uxv)]
 pub struct Picked {
     pub name: String,
     /// The phone number or the e-mail address, as it is written in the contacts.

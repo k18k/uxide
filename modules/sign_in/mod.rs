@@ -136,7 +136,7 @@ impl From<SignInError> for String {
 
 /// What the provider has answered. It is worth nothing without `verifier`, works
 /// once, and only for a few minutes.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, uxv::Uxv)]
 pub struct Code {
     pub code: String,
     /// Proves that whoever has the code also started the sign-in (PKCE).
@@ -163,7 +163,8 @@ impl Code {
 }
 
 /// What the app shows to servers instead of a password.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, uxv::Uxv)]
+#[uxv(loose)]
 pub struct Tokens {
     /// For the header `Authorization: Bearer …`.
     pub access: String,
@@ -350,7 +351,8 @@ fn finish(answer: &Value, client_id: String) -> Result<Code, SignInError> {
 }
 
 /// Who signed in with [`AppleSignIn`].
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, uxv::Uxv)]
+#[uxv(loose)]
 pub struct AppleUser {
     /// The same for this user in all apps of your team.
     pub user: String,

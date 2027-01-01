@@ -10,11 +10,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 
-use serde::Serialize;
+use uxv::Uxv;
 
 use super::alarm::Alarm;
 use super::error::Refusal;
-use super::service::report;
 
 /// Messages for everybody who listens. Keep one for as long as the server runs, and
 /// return its [`feed`](Topic::feed) from a subscription.
@@ -79,13 +78,13 @@ fn lock<T>(kept: &Mutex<T>) -> MutexGuard<'_, T> {
     kept.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-impl<T: Serialize + Send + Sync + 'static> Default for Topic<T> {
+impl<T: Uxv + Send + Sync + 'static> Default for Topic<T> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<T: Serialize + Send + Sync + 'static> Topic<T> {
+impl<T: Uxv + Send + Sync + 'static> Topic<T> {
     /// Remembers the last 256 messages.
     pub fn new() -> Self {
         Self::keeping(256)
@@ -103,10 +102,7 @@ impl<T: Serialize + Send + Sync + 'static> Topic<T> {
     /// Sends a message to everybody who listens. Never waits: who is too slow for all
     /// of them is told to load everything anew.
     pub fn send(&self, message: T) {
-        let text = match serde_json::to_string(&message) {
-            Ok(text) => text,
-            Err(error) => return report(&format!("a message of a topic cannot be sent: {error}")),
-        };
+        let text = message.to_json();
         let listening = {
             let mut kept = lock(&self.0);
             kept.count += 1;

@@ -500,17 +500,21 @@ impl Notifications {
 }
 
 /// Who takes the message for a [`PushToken`] from your server.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uxv::Uxv)]
 pub enum PushService {
     /// The Apple Push Notification service, for apps from the App Store and
     /// TestFlight: `api.push.apple.com`.
+    #[uxv(rename = "apns")]
     Apple,
     /// The same for apps that Xcode or `uxide run` has put on a device:
     /// `api.sandbox.push.apple.com`. The other one does not know their tokens.
+    #[uxv(rename = "apns-sandbox")]
     AppleSandbox,
     /// Firebase Cloud Messaging, on Android.
+    #[uxv(rename = "fcm")]
     Firebase,
     /// The Web Push service of the browser, whose address is in the token.
+    #[uxv(rename = "web")]
     Web,
 }
 
@@ -531,7 +535,7 @@ impl PushService {
 /// The address of this app on this device; see [`Notifications::register`].
 ///
 /// As JSON it is `{"service": "fcm", "token": "…"}`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uxv::Uxv)]
 pub struct PushToken {
     pub service: PushService,
     /// As the service itself writes it: hexadecimal digits from Apple, the id of
@@ -563,7 +567,8 @@ impl<'de> Deserialize<'de> for PushToken {
 }
 
 /// What a server has sent; see [`Notifications::on_message`].
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, uxv::Uxv)]
+#[uxv(loose, default)]
 pub struct PushMessage {
     pub title: String,
     pub text: String,

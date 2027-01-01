@@ -18,16 +18,16 @@ The first argument is the context, the others are the input:
 #     use uxide::rpc;
 #     pub mod todos {
 // api/todos.rs
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::rpc;
 
 #[rpc::server]
 use super::context::{App, Session};
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 pub struct Todo { pub id: u32, pub owner: String, pub title: String, pub done: bool }
 
-#[derive(Serialize, Deserialize, rpc::Error)]
+#[derive(Uxv, rpc::Error)]
 pub enum AddError { Empty, TooLong { most: usize } }
 
 #[rpc::query]
@@ -210,13 +210,13 @@ On the network every call is a `POST` to the full name, such as `POST /rpc/accou
 # mod api {
 #     use uxide::rpc;
 #     pub mod todos {
-#         use serde::{Deserialize, Serialize};
+#         use uxv::Uxv;
 #         use uxide::rpc;
 #         #[rpc::server]
 #         use super::context::{App, Session};
-#         #[derive(Clone, PartialEq, Serialize, Deserialize)]
+#         #[derive(Clone, PartialEq, Uxv)]
 #         pub struct Todo { pub id: u32, pub owner: String, pub title: String }
-#         #[derive(Serialize, Deserialize, rpc::Error)]
+#         #[derive(Uxv, rpc::Error)]
 #         pub enum AddError { Empty, TooLong { most: usize } }
 #         #[rpc::query]
 #         pub async fn list(app: App) -> rpc::Result<Vec<Todo>> { Ok(app.all.lock().unwrap().clone()) }
@@ -316,11 +316,52 @@ There is one `Result`, and `?` works on everything:
 | `?` on any `std::error::Error` | "Something went wrong on the server", with status 500. The reason stays in the log of the server |
 | `rpc::Refusal::new(404, "This todo is gone")` | This message and status, so write it for the person who uses the app |
 | The procedure's own error, `AddError::Empty.into()` | `Failed::Refused(AddError::Empty)`, to match on |
+| Nothing: the input breaks a [rule](#the-input-is-checked) | `Failed::Invalid(errors)`, and the procedure did not run |
 
 - The log is the standard error output, or what you give to `rpc::on_server_error(|message| …)`. A procedure that panics is answered like one with an error.
-- An error of your own has `#[derive(Serialize, Deserialize, rpc::Error)]`. It must not implement `std::error::Error`, because then `?` would have two ways to turn it into an answer.
+- An error of your own has `#[derive(Uxv, rpc::Error)]`. It must not implement `std::error::Error`, because then `?` would have two ways to turn it into an answer.
 - Give it a `Display` if there will be more variants later: an app that does not know one shows this text. Without it the text is "The server refused this". A query keeps only a text too.
 - A function that several procedures call returns `Result<T, rpc::Refusal>`. Then `?` works in all of them.
+
+## The input is checked
+
+What an app sends may come from anybody. The types of a procedure take `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv), and the rules stand in them, once for the app and the server:
+
+```rust
+use uxv::{Place, Uxv};
+
+#[derive(Uxv)]
+struct Order {
+    #[uxv(email)]
+    email: String,
+    #[uxv(min = 1, max = 50)]
+    lines: Vec<Line>,
+}
+
+#[derive(Uxv)]
+#[uxv(in = Order)]
+struct Line {
+    #[uxv(rule = is_new)]
+    product: u32,
+    #[uxv(min = 1)]
+    count: u32,
+}
+
+/// A rule of your own can read all of the order, and knows where it is.
+fn is_new(product: &u32, order: &Order, place: &Place) -> bool {
+    !order.lines[..place.index()].iter().any(|line| line.product == *product)
+}
+
+let text = r#"{ "email": "ada", "lines": [{ "product": 1, "count": 0 }] }"#;
+let errors = Order::from_json(text).err().unwrap();
+assert_eq!(errors.to_string(), "lines[0].count is less than 1, email is not of the form email");
+```
+
+A procedure with `order: Order` runs only for an order that is right, so it checks nothing of this again. If not, the app gets all mistakes at once, each with the way to it: `order.lines[0].count`. The same struct makes a [form](forms.md).
+
+- **What nobody knows is refused**, such as a misspelled field. `#[uxv(loose)]` at a struct ignores it.
+- **An app reads answers as they come**: it ignores new fields and runs no rules, so that a newer server does not break it.
+- **The rules see only the data.** What needs the database belongs into the procedure.
 
 ## Apps that are not updated
 
@@ -329,12 +370,14 @@ People keep an app for months, and the server has to understand all of them. The
 | A change of a procedure | Apps from before it |
 |---|---|
 | A new argument that is an `Option` | work: the server gets `None` |
-| A new argument of another type | **break**: 400 |
+| A new argument of another type | **break**: 422 |
 | An argument less | work: the server ignores what they send |
-| A new field in an answer | work: they ignore it |
-| A field less in an answer, or with another type | **break**, unless it is an `Option` in the app or has `#[serde(default)]` |
+| A field less in a struct that the server takes | **break**: 422, unless the struct has `#[uxv(loose)]` |
+| A stricter rule for what the server takes | work, and get its error for what breaks it |
+| A new field in an answer, or a new rule for it | work: an app shows what the server says |
+| A field less in an answer, or with another type | **break**, unless it is an `Option` in the app or has `#[uxv(default)]` |
 | A new variant in the error | work: they get `Failed::Other` with its text |
-| A new variant in an answer | **break** when they get it, unless the enum has a variant with `#[serde(other)]` |
+| A new variant in an answer | **break** when they get it, unless the enum has a variant with `#[uxv(other)]` |
 | Another name, or another place in the router | **break**: 404 |
 
 For a change that breaks them, add a procedure with a new name, and keep the old one until the old apps are gone. [`update_required`](after-release.md) can ask people for a newer version.
@@ -518,13 +561,13 @@ Without streams, `service.answer(request).await` gives the `Response` alone, and
 # mod api {
 #     use uxide::rpc;
 #     pub mod todos {
-#         use serde::{Deserialize, Serialize};
+#         use uxv::Uxv;
 #         use uxide::rpc;
 #         #[rpc::server]
 #         use super::context::{App, Session};
-#         #[derive(Clone, PartialEq, Serialize, Deserialize)]
+#         #[derive(Clone, PartialEq, Uxv)]
 #         pub struct Todo { pub id: u32, pub owner: String, pub title: String }
-#         #[derive(Serialize, Deserialize, rpc::Error)]
+#         #[derive(Uxv, rpc::Error)]
 #         pub enum AddError { Empty, TooLong { most: usize } }
 #         #[rpc::query]
 #         pub async fn list(app: App) -> rpc::Result<Vec<Todo>> { Ok(app.all.lock().unwrap().clone()) }

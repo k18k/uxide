@@ -10,9 +10,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::task::Poll;
 use std::time::Duration;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Value, json};
+use uxv::made::{Alone, Entries, Object};
+use uxv::{Check, Data, Json, Uxv};
 
 use super::alarm::Alarm;
 use super::call::{Mounted, Procedure};
@@ -32,7 +31,7 @@ impl From<Refusal> for Response {
         if let Some(cause) = &refusal.cause {
             report(cause);
         }
-        said(refusal.status, &json!({ "error": refusal.message }))
+        said(refusal.status, &refusal.message, None)
     }
 }
 
@@ -56,8 +55,16 @@ fn refused(error: Error<Never>) -> Refusal {
     }
 }
 
-fn said(status: u16, body: &Value) -> Response {
-    whole(status, body.to_string().into_bytes())
+/// The body of every refusal: a text, and what an app reads of it.
+fn said(status: u16, text: &String, more: Option<(&str, String)>) -> Response {
+    let mut body = String::new();
+    Entries::write(&mut body, |entries| {
+        entries.field("error", text);
+        if let Some((name, json)) = more {
+            entries.entry(name, |out| out.push_str(&json));
+        }
+    });
+    whole(status, body.into_bytes())
 }
 
 fn whole(status: u16, body: Vec<u8>) -> Response {
@@ -177,21 +184,41 @@ pub fn passed(answer: impl Into<Response>) -> Response {
 
 /// The input of a procedure on its way to it.
 #[doc(hidden)]
-pub struct Given(Value);
+pub struct Given {
+    arguments: Object<'static>,
+    at: Check,
+}
 
 impl Given {
     fn new(request: &Request) -> Result<Given, Refusal> {
-        match &request.body {
-            Some(body) if !body.is_empty() => serde_json::from_slice(body)
-                .map(Given)
-                .map_err(|error| Refusal::new(400, format!("The body is not JSON: {error}"))),
-            _ => Ok(Given(Value::Null)),
-        }
+        let not_json = |error: &dyn std::fmt::Display| Refusal::new(400, format!("The body is not JSON: {error}"));
+        let text =
+            std::str::from_utf8(request.body.as_deref().unwrap_or_default()).map_err(|error| not_json(&error))?;
+        let body = match text {
+            "" => Json::object(),
+            text => Json::parse(text).map_err(|error| not_json(&error))?.into_owned(),
+        };
+        let mut at = Check::default();
+        let Some(arguments) = Object::open(body, &mut at) else {
+            return Err(Refusal::new(400, "The body has to be an object with the arguments"));
+        };
+        Ok(Given { arguments, at })
     }
 
-    pub fn read<T: DeserializeOwned>(&self, name: &str) -> Result<T, Refusal> {
-        serde_json::from_value(self.0.get(name).cloned().unwrap_or_default())
-            .map_err(|error| Refusal::new(400, format!("`{name}` is wrong: {error}")))
+    /// Reads and checks an argument. What is wrong comes at the end, with all the others.
+    pub fn read<T: Data>(&mut self, name: &'static str) -> Option<T> {
+        let value = self.arguments.field(&[name], &mut self.at, T::missing, |json, at| T::read(json, at));
+        if let Some(value) = &value {
+            self.at.key(name, |at| value.walk(&Alone, at));
+        }
+        value
+    }
+
+    /// The arguments, or the answer that says what is wrong with them.
+    pub fn end<T>(self, all: Option<T>) -> Result<T, Outcome> {
+        self.at
+            .end(all)
+            .map_err(|errors| Outcome::Whole(said(422, &errors.to_string(), Some(("issues", errors.to_json())))))
     }
 }
 
@@ -211,17 +238,16 @@ fn failed<E: OwnError>(error: Error<E>) -> Finished {
         // With a text for the apps that do not know this error.
         Reason::Own(error) => {
             let text = error.text().unwrap_or_else(|| "The server refused this".to_string());
-            let error = serde_json::to_value(&error)?;
-            Ok(Outcome::Whole(said(422, &json!({ "error": text, "refused": error }))))
+            Ok(Outcome::Whole(said(422, &text, Some(("refused", error.to_json())))))
         }
     }
 }
 
 /// For a query and a mutation.
 #[doc(hidden)]
-pub fn plain<T: Serialize, E: OwnError>(result: super::Result<T, E>) -> Finished {
+pub fn plain<T: Uxv, E: OwnError>(result: super::Result<T, E>) -> Finished {
     match result {
-        Ok(answer) => Ok(Outcome::Whole(whole(200, serde_json::to_vec(&answer)?))),
+        Ok(answer) => Ok(Outcome::Whole(whole(200, answer.to_json().into_bytes()))),
         Err(error) => failed(error),
     }
 }

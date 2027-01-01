@@ -229,7 +229,9 @@ impl Check {
         self.issues.truncate(MOST);
     }
 
-    pub(crate) fn end<T>(self, value: Option<T>) -> Result<T, Errors> {
+    /// The value, or everything that is wrong.
+    #[doc(hidden)]
+    pub fn end<T>(self, value: Option<T>) -> Result<T, Errors> {
         match value {
             Some(value) if self.issues.is_empty() => Ok(value),
             // A reader of one's own that gives nothing and says nothing.

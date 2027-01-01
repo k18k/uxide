@@ -13,7 +13,7 @@ use crate::context::Context;
 use crate::module::Cancel;
 use crate::platform::{Request, Response, after, now, platform, timestamp, unencrypted};
 use crate::reactive::{Signal, effect, on_cleanup, signal, untrack};
-use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal};
+use crate::rpc::{Call, Mounted, kind::IsSubscription, refusal, told_as_text};
 use crate::window::app_active;
 
 #[cfg(uxide_gtk)]
@@ -135,7 +135,7 @@ impl Connection {
             if matches!(status, 408 | 429 | 500..) {
                 self.wait();
             } else {
-                self.error.set(Some(refusal(&response).0));
+                self.error.set(Some(refusal(&response)));
             }
         } else {
             self.close();
@@ -275,7 +275,7 @@ pub fn subscription<P: Mounted<Kind: IsSubscription>>(
                     start();
                 }
             }
-            Told::Message(text) => match serde_json::from_str(&text) {
+            Told::Message(text) => match told_as_text(&text) {
                 Ok(message) => receive(message),
                 // A mistake to find while developing; no reason to disturb a user.
                 Err(error) if cfg!(debug_assertions) => {

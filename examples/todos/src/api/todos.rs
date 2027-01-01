@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
 use uxide::rpc;
+use uxv::Uxv;
 
 #[rpc::server]
 use super::context::{App, Session};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct Todo {
     pub id: u32,
     pub owner: String,
@@ -13,7 +13,7 @@ pub struct Todo {
 }
 
 /// What the app has something to say about.
-#[derive(Serialize, Deserialize, rpc::Error)]
+#[derive(Uxv, rpc::Error)]
 pub enum AddError {
     Empty,
     TooLong { most: usize },
