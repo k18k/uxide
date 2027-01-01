@@ -166,12 +166,70 @@ fn write(id: u32, width: u32, height: u32, room: Room) -> bool {
     }
     let colors = frame.u.chunks_exact(wide).zip(frame.v.chunks_exact(wide));
     for ((u, v), to) in colors.zip(room.uv.chunks_mut(room.uv_row)) {
-        for ((pair, u), v) in to.as_chunks_mut::<2>().0.iter_mut().zip(u).zip(v) {
-            pair[0] = *u;
-            pair[1] = *v;
-        }
+        by_turns(u, v, to);
     }
     true
+}
+
+/// So many colors at a time.
+const AT_ONCE: usize = 16;
+
+/// Writes `u` and `v` by turns.
+#[inline]
+fn mix(u: &[u8; AT_ONCE], v: &[u8; AT_ONCE], to: &mut [u8; AT_ONCE * 2]) {
+    // Phones have an instruction for it. Apps are made small, and then the compiler does not find it by itself: one
+    // byte after the other takes ten times as long.
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: each processor of this kind has it, and the three places are as long as it reads and writes.
+    unsafe {
+        use std::arch::aarch64::{uint8x16x2_t, vld1q_u8, vst2q_u8};
+        vst2q_u8(to.as_mut_ptr(), uint8x16x2_t(vld1q_u8(u.as_ptr()), vld1q_u8(v.as_ptr())));
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    for at in 0..AT_ONCE {
+        to[at * 2] = u[at];
+        to[at * 2 + 1] = v[at];
+    }
+}
+
+/// Takes every second value, beginning with the first.
+#[inline]
+fn pick(from: &[u8; AT_ONCE * 2], to: &mut [u8; AT_ONCE]) {
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: as in `mix`.
+    unsafe {
+        use std::arch::aarch64::{vld2q_u8, vst1q_u8};
+        vst1q_u8(to.as_mut_ptr(), vld2q_u8(from.as_ptr()).0);
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    for at in 0..AT_ONCE {
+        to[at] = from[at * 2];
+    }
+}
+
+/// Writes two rows into one: the first value of each, then the second of each, and so on.
+fn by_turns(u: &[u8], v: &[u8], to: &mut [u8]) {
+    let ((us, u), (vs, v)) = (u.as_chunks(), v.as_chunks());
+    let (most, rest) = to.split_at_mut(us.len() * AT_ONCE * 2);
+    for ((to, u), v) in most.as_chunks_mut().0.iter_mut().zip(us).zip(vs) {
+        mix(u, v, to);
+    }
+    for ((to, u), v) in rest.as_chunks_mut::<2>().0.iter_mut().zip(u).zip(v) {
+        *to = [*u, *v];
+    }
+}
+
+/// Takes the first value of a row and every second one after it.
+fn every_second(from: &[u8], to: &mut [u8]) {
+    let mut done = 0;
+    for (to, from) in to.as_chunks_mut().0.iter_mut().zip(from.as_chunks().0) {
+        pick(from, to);
+        done += AT_ONCE;
+    }
+    // The last value has nothing after it, so what is left may be a whole portion of them.
+    for (to, from) in to[done..].iter_mut().zip(from[done * 2..].iter().step_by(2)) {
+        *to = *from;
+    }
 }
 
 /// A plane as a camera gives it: `row` bytes from one row to the next, and `step` from one value to the next.
@@ -183,17 +241,20 @@ struct Plane<'a> {
 }
 
 impl Plane<'_> {
-    fn packed(self, wide: usize, high: usize) -> Option<Vec<u8>> {
-        let mut packed = Vec::with_capacity(wide * high);
-        for row in 0..high {
+    /// Writes the values without gaps, in place of what was there.
+    fn pack(self, wide: usize, high: usize, packed: &mut Vec<u8>) -> Option<()> {
+        packed.resize(wide * high, 0);
+        for (row, to) in packed.chunks_exact_mut(wide).enumerate() {
             let start = row * self.row;
-            let row = self.bytes.get(start..start + (wide - 1) * self.step + 1)?;
+            let from = self.bytes.get(start..start + (wide - 1) * self.step + 1)?;
             match self.step {
-                1 => packed.extend_from_slice(row),
-                step => packed.extend(row.iter().step_by(step)),
+                1 => to.copy_from_slice(from),
+                // As most cameras have the colors.
+                2 => every_second(from, to),
+                step => to.iter_mut().zip(from.iter().step_by(step)).for_each(|(to, from)| *to = *from),
             }
         }
-        Some(packed)
+        Some(())
     }
 }
 
@@ -201,6 +262,13 @@ type Taken = Arc<dyn Fn(&Arc<VideoFrame>) + Send + Sync>;
 
 /// Who gets the frames of the camera. There is one camera at a time.
 static CAMERA: Mutex<Option<(VideoFeed, Option<Taken>)>> = Mutex::new(None);
+
+/// Frames that were given out. Once nobody has one any more, the next picture goes into it: a new place in memory
+/// for each of them takes longer than the copy.
+static USED: Mutex<Vec<Arc<VideoFrame>>> = Mutex::new(Vec::new());
+
+/// One on the screen, one with the encoder, and one more.
+const KEPT: usize = 3;
 
 /// Takes a frame of the camera, on its own thread.
 fn taken(size: [u32; 3], microseconds: i64, y: Plane, u: Plane, v: Plane) {
@@ -210,9 +278,27 @@ fn taken(size: [u32; 3], microseconds: i64, y: Plane, u: Plane, v: Plane) {
         return;
     }
     let (wide, high) = (width.div_ceil(2) as usize, height.div_ceil(2) as usize);
-    let planes = (y.packed(width as usize, height as usize), u.packed(wide, high), v.packed(wide, high));
-    let (Some(y), Some(u), Some(v)) = planes else { return };
-    let frame = Arc::new(VideoFrame { width, height, y, u, v, rotation, microseconds });
+    let free = {
+        let mut used = open(&USED);
+        let free = used.iter().position(|frame| Arc::strong_count(frame) == 1);
+        free.map(|at| used.swap_remove(at))
+    };
+    // The one that nobody has is taken apart, and its memory is used again.
+    let (mut light, mut first, mut second) =
+        free.and_then(Arc::into_inner).map(|frame| (frame.y, frame.u, frame.v)).unwrap_or_default();
+    let whole = y.pack(width as usize, height as usize, &mut light).is_some()
+        && u.pack(wide, high, &mut first).is_some()
+        && v.pack(wide, high, &mut second).is_some();
+    if !whole {
+        return;
+    }
+    let frame = Arc::new(VideoFrame { width, height, y: light, u: first, v: second, rotation, microseconds });
+    {
+        let mut used = open(&USED);
+        if used.len() < KEPT {
+            used.push(frame.clone());
+        }
+    }
     feed.share(frame.clone());
     if let Some(run) = run {
         run(&frame);
@@ -249,6 +335,7 @@ impl Drop for Running {
 }
 
 fn stop() {
+    open(&USED).clear();
     // The platform may be gone when the app closes.
     if crate::platform::try_platform().is_some() {
         Camera::stop().or(|| ()).run();
@@ -653,11 +740,32 @@ mod tests {
     }
 
     #[test]
+    fn colors_come_apart_and_together_again_at_every_width() {
+        for wide in 1..70 {
+            let (u, v): (Vec<u8>, Vec<u8>) = (0..wide as u8).map(|at| (at, 200 - at)).unzip();
+            let mut both = vec![7; wide * 2 + 3];
+            super::by_turns(&u, &v, &mut both);
+            assert_eq!(both[wide * 2..], [7; 3], "{wide}");
+            let expected: Vec<u8> = (0..wide as u8).flat_map(|at| [at, 200 - at]).collect();
+            assert_eq!(both[..wide * 2], expected);
+            for (start, color) in [(0, &u), (1, &v)] {
+                let mut apart = vec![0; wide];
+                super::every_second(&both[start..start + wide * 2 - 1], &mut apart);
+                assert_eq!(apart, *color, "{wide}");
+            }
+        }
+    }
+
+    #[test]
     fn colors_of_a_camera_come_apart() {
+        let packed = |plane: Plane, wide, high| {
+            let mut values = vec![9; 99];
+            plane.pack(wide, high, &mut values).map(|()| values)
+        };
         let colors = [1, 2, 3, 4, 0, 5, 6, 7, 8];
         let plane = |start: usize| Plane { bytes: &colors[start..], row: 5, step: 2 };
-        assert_eq!(plane(0).packed(2, 2).unwrap(), [1, 3, 5, 7]);
-        assert_eq!(plane(1).packed(2, 2).unwrap(), [2, 4, 6, 8]);
-        assert_eq!(plane(1).packed(2, 3), None);
+        assert_eq!(packed(plane(0), 2, 2).unwrap(), [1, 3, 5, 7]);
+        assert_eq!(packed(plane(1), 2, 2).unwrap(), [2, 4, 6, 8]);
+        assert_eq!(packed(plane(1), 2, 3), None);
     }
 }

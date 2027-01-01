@@ -13,10 +13,49 @@ final class UxideVideoFrames: UIView {
         @objc func tick() { view?.look() }
     }
 
+    /// Writes frames into buffers for the screen. Away from the main thread, which draws the rest of the app, and for
+    /// all views one after the other. Only used on that queue.
+    private final class Writer {
+        private var pool: CVPixelBufferPool?
+        private var size: (UInt32, UInt32) = (0, 0)
+
+        func write(_ feed: UInt32, _ width: UInt32, _ height: UInt32) -> CVPixelBuffer? {
+            guard let buffer = buffer(width, height) else { return nil }
+            CVPixelBufferLockBaseAddress(buffer, [])
+            defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+            let y = CVPixelBufferGetBaseAddressOfPlane(buffer, 0)?.assumingMemoryBound(to: UInt8.self)
+            let uv = CVPixelBufferGetBaseAddressOfPlane(buffer, 1)?.assumingMemoryBound(to: UInt8.self)
+            let isWritten = uxide_video_write(
+                feed, width, height, y, CVPixelBufferGetBytesPerRowOfPlane(buffer, 0),
+                uv, CVPixelBufferGetBytesPerRowOfPlane(buffer, 1))
+            return isWritten ? buffer : nil
+        }
+
+        private func buffer(_ width: UInt32, _ height: UInt32) -> CVPixelBuffer? {
+            if pool == nil || size != (width, height) {
+                size = (width, height)
+                pool = nil
+                let wanted: [CFString: Any] = [
+                    kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                    kCVPixelBufferWidthKey: Int(width), kCVPixelBufferHeightKey: Int(height),
+                    kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
+                ]
+                CVPixelBufferPoolCreate(nil, nil, wanted as CFDictionary, &pool)
+            }
+            guard let pool else { return nil }
+            var buffer: CVPixelBuffer?
+            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+            return buffer
+        }
+    }
+
+    private static let work = DispatchQueue(label: "uxide.frames", qos: .userInteractive)
+
     private let picture = AVSampleBufferDisplayLayer()
     private var wanted = Wanted(feed: 0, mirrored: false, whole: false)
     private var link: CADisplayLink?
-    private var pool: CVPixelBufferPool?
+    private let writer = Writer()
+    private var isWriting = false
     private var count: UInt32 = 0
     /// Of the frame on the screen, before it is turned.
     private var size = CGSize.zero
@@ -69,43 +108,31 @@ final class UxideVideoFrames: UIView {
     }
 
     private func look() {
+        // The one before is still being written.
+        guard !isWriting else { return }
         var found: [UInt32] = [0, 0, 0, 0]
         guard uxide_video_newer(wanted.feed, count, &found) else { return }
         count = found[0]
-        let (width, height) = (Int(found[1]), Int(found[2]))
-        guard width > 0 else { return picture.sampleBufferRenderer.flush(removingDisplayedImage: true) }
-        if size != CGSize(width: width, height: height) || rotation != Int(found[3]) {
-            size = CGSize(width: width, height: height)
-            rotation = Int(found[3])
-            pool = nil
-            setNeedsLayout()
+        guard found[1] > 0 else { return picture.sampleBufferRenderer.flush(removingDisplayedImage: true) }
+        isWriting = true
+        let (feed, writer) = (wanted.feed, writer)
+        Self.work.async { [weak self] in
+            let buffer = writer.write(feed, found[1], found[2])
+            DispatchQueue.main.async { self?.show(buffer, of: feed, found) }
         }
-        guard let buffer = buffer(width, height) else { return }
-        CVPixelBufferLockBaseAddress(buffer, [])
-        let y = CVPixelBufferGetBaseAddressOfPlane(buffer, 0)?.assumingMemoryBound(to: UInt8.self)
-        let uv = CVPixelBufferGetBaseAddressOfPlane(buffer, 1)?.assumingMemoryBound(to: UInt8.self)
-        let isWritten = uxide_video_write(
-            wanted.feed, found[1], found[2], y, CVPixelBufferGetBytesPerRowOfPlane(buffer, 0),
-            uv, CVPixelBufferGetBytesPerRowOfPlane(buffer, 1))
-        CVPixelBufferUnlockBaseAddress(buffer, [])
-        // Another frame has come meanwhile: the next look finds it.
-        guard isWritten else { return count = 0 }
-        show(buffer)
     }
 
-    private func buffer(_ width: Int, _ height: Int) -> CVPixelBuffer? {
-        if pool == nil {
-            let wanted: [CFString: Any] = [
-                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-                kCVPixelBufferWidthKey: width, kCVPixelBufferHeightKey: height,
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
-            ]
-            CVPixelBufferPoolCreate(nil, nil, wanted as CFDictionary, &pool)
+    private func show(_ buffer: CVPixelBuffer?, of feed: UInt32, _ found: [UInt32]) {
+        isWriting = false
+        guard feed == wanted.feed else { return }
+        // Another frame has come meanwhile, or none: the next look finds it.
+        guard let buffer else { return count = 0 }
+        let next = CGSize(width: Int(found[1]), height: Int(found[2]))
+        if size != next || rotation != Int(found[3]) {
+            (size, rotation) = (next, Int(found[3]))
+            setNeedsLayout()
         }
-        guard let pool else { return nil }
-        var buffer: CVPixelBuffer?
-        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
-        return buffer
+        show(buffer)
     }
 
     private func show(_ buffer: CVPixelBuffer) {
