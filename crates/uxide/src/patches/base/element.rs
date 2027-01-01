@@ -14,8 +14,6 @@ use crate::view::{
     Spinner, Stack, Switch, Tab, Tabs, Text, TextInput, View, Weight,
 };
 use crate::{Fill, Gradient, Point, Segment, Shape, Signal, Size, signal};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use super::{Base, Place};
 
@@ -189,10 +187,10 @@ impl Base {
     }
 
     /// The base's own signal for one of the package.
-    fn shared<T: Serialize + DeserializeOwned + Clone + 'static>(&self, linked: &Linked<T>) -> Option<Signal<T>> {
+    fn shared<T: uxv::Uxv + Clone + 'static>(&self, linked: &Linked<T>) -> Option<Signal<T>> {
         let (id, now) = linked.as_ref()?;
         let own = signal(now.clone());
-        self.link(*id, own, crate::patches::protocol::write(now));
+        self.link(*id, own, crate::patches::crossing::write(now));
         Some(own)
     }
 

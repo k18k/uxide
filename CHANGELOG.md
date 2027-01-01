@@ -46,7 +46,7 @@ To change for data: **Uxide reads and writes JSON with [uxv](https://docs.rs/uxv
 - `uxv::json!` in place of `serde_json::json!`, and `json["name"].as_text()` in place of `as_str()`.
 - In tests, `app.native_calls()` has the arguments in the order in which the function declares them, and no longer by the alphabet.
 - `Sql::insert` names the columns in the order of the struct.
-- Properties of [patchable components](https://docs.uxide.dev/guide/patches.html) still need serde.
+- Properties of [patchable components](https://docs.uxide.dev/guide/patches.html) take `#[derive(Uxv)]` too. A released app with patches needs a new build: the format has changed.
 
 Data that is stored on a device stays readable.
 

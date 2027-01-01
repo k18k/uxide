@@ -16,14 +16,14 @@ A web app needs none of this, because a page always loads its newest version. Th
 ```toml
 [dependencies]
 uxide = { version = "0.4.1", features = ["patchable"] }
-serde = { version = "1", features = ["derive"] }
+uxv = "0.1"
 ```
 
 ```rust,ignore (needs the feature patchable)
 use std::rc::Rc;
 use uxide::prelude::*;
 
-#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, uxv::Uxv)]
 pub struct Tea {
     name: String,
     price: f64,
@@ -68,7 +68,7 @@ ux! {
 
 The two sides share no memory. The properties of a patchable or a native component can be:
 
-- a value that serde can write and read, such as a number, a `String`, a `Vec` or a struct of yours,
+- a value with `#[derive(Uxv)]`, such as a number, a `String`, a `Vec` or a struct of yours,
 - a `Signal` of such a value, which both sides can read and change,
 - an `Rc<dyn Fn(…)>` with such values and without an answer.
 

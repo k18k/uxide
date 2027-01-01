@@ -10,8 +10,6 @@ use crate::patches::protocol::{
 };
 use crate::view::{self, Color, KeyedRows, Node, Prop, Separators};
 use crate::{ElementRef, Fill, Point, Scope, ScrollTo, Segment, Shape, Signal, Size, effect, signal};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use super::{Builder, follow_header, fresh, keep, link, listen, missing, own_of, tell};
 
@@ -228,10 +226,10 @@ fn maybe<T: Clone + 'static>(prop: &Option<Prop<T>>, scalar: fn(T) -> Scalar) ->
 }
 
 /// A signal of the app that an element changes too.
-fn shared<T: Serialize + DeserializeOwned + Clone + 'static>(own: Option<Signal<T>>) -> Linked<T> {
+fn shared<T: uxv::Uxv + Clone + 'static>(own: Option<Signal<T>>) -> Linked<T> {
     let own = own?;
     let (id, now) = (fresh(), own.get_untracked());
-    link(id, own, crate::patches::protocol::write(&now));
+    link(id, own, crate::patches::crossing::write(&now));
     Some((id, now))
 }
 

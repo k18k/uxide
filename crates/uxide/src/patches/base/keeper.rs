@@ -5,7 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 
 use super::{Base, Version, open, own};
 use crate::patches::inside::{News, tell};
@@ -33,28 +33,28 @@ const TRIES: u32 = 2;
 const CRASHES: u32 = 3;
 
 /// What is written down about one package.
-#[derive(Debug, Default, Serialize, Deserialize)]
+#[derive(Debug, Default, Uxv)]
 pub struct Notes {
     /// The newest last. Without a file it takes all others back.
-    #[serde(default)]
+    #[uxv(default)]
     pub patches: Vec<Patch>,
     /// The one that was started and has not proved itself, and how often.
-    #[serde(default)]
+    #[uxv(default)]
     trying: Option<(u64, u32)>,
-    #[serde(default)]
+    #[uxv(default)]
     pub bad: Vec<u64>,
     /// How often this one has ended the app.
-    #[serde(default)]
+    #[uxv(default)]
     crashes: Option<(u64, u32)>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct Patch {
     /// When it was made: also its name.
     pub made: u64,
     pub file: Option<String>,
     /// What the author has signed. Empty for one that an older version of Uxide has loaded.
-    #[serde(default)]
+    #[uxv(default)]
     pub sha256: String,
 }
 
@@ -97,14 +97,14 @@ pub fn folder() -> Option<PathBuf> {
 impl Notes {
     pub fn read(package: &str) -> Notes {
         let text = folder().and_then(|folder| std::fs::read_to_string(folder.join(format!("{package}.json"))).ok());
-        text.and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+        text.and_then(|text| crate::data::told(&text).ok()).unwrap_or_default()
     }
 
     /// In one step, so that there is never half a file.
     pub fn write(&self, package: &str) {
         let Some(folder) = folder() else { return };
         let (new, own) = (folder.join(format!("{package}.json.new")), folder.join(format!("{package}.json")));
-        let text = serde_json::to_string(self).unwrap_or_default();
+        let text = self.to_json();
         if std::fs::write(&new, text).is_ok() {
             let _ = std::fs::rename(new, own);
         }

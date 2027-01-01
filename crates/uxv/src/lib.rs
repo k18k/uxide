@@ -32,7 +32,7 @@ pub mod made {
     pub use crate::rules::*;
     pub use crate::schema::{Shape, any_of, described, holds, limit, one_of, tuple, value_of};
     pub use crate::serve::*;
-    pub use crate::types::{read_text, write_as_text};
+    pub use crate::types::{exact, read_text, write_as_text};
 }
 
 #[diagnostic::on_unimplemented(

@@ -11,9 +11,7 @@ publish = false
 
 [workspace.dependencies]
 uxide = { path = "../..", features = ["patchable"] }
-serde = { version = "1", features = ["derive"] }
 uxv = { path = "../../crates/uxv" }
-serde_json = "1"
 
 # The interpreter is slow without, and needs more stack than a thread of a test has.
 [profile.dev.package."*"]

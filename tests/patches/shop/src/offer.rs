@@ -5,12 +5,12 @@
 
 use std::rc::Rc;
 
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
+use uxv::Uxv;
 
 use crate::Stars;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Uxv)]
 pub struct Price {
     pub cents: u32,
     #[cfg(feature = "other-price")]

@@ -46,7 +46,7 @@ Messages of Rust itself, such as `borrow of moved value`, are in [Messages from 
 For the components of the page [Patches](../guide/patches.md).
 
 - `` expected `patchable`, `patchable = "name"` or `native` ``: Something else stands in the brackets of `#[component(…)]`.
-- `` this cannot cross into a package: take a value that serde can write, a `Signal` of one, or an `Rc<dyn Fn(…)>` ``: A property of a patchable or a native component has a type such as `Children`, a reference or `impl Fn`. See [What goes in and out](../guide/patches.md#what-goes-in-and-out).
+- `` this cannot cross into a package: take a value with `#[derive(Uxv)]`, a `Signal` of one, or an `Rc<dyn Fn(…)>` ``: A property of a patchable or a native component has a type such as `Children`, a reference or `impl Fn`. See [What goes in and out](../guide/patches.md#what-goes-in-and-out).
 - `` only an `Rc<dyn Fn(…)>` without an answer can cross into a package ``: The closure returns something. Give the component a `Signal` with the answer.
 
 ## The compiler: warnings
@@ -481,7 +481,8 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 
 - `` The package `…` of this app does not fit it: … ``: The app and the package it carries come from different builds. Build it again with `uxide`.
 - `` `…` cannot cross the boundary yet ``: A patchable component uses something that works only in the native part. Move it into a `#[component(native)]`.
-- `a value cannot go to the other part of the app: …`: serde could not write a property. It says why.
+- `a value cannot go to the other part of the app: …`: A mistake in Uxide. Please [report it](https://github.com/k18k/uxide/issues).
+- `both sides have the same shape, but …`: A property of a patchable component could be written and not read again. A type with an `impl Uxv` of its own has to read what it writes.
 - `property … is no value`, `property … is no signal`, `property … is no callback`: A mistake in Uxide. Please [report it](https://github.com/k18k/uxide/issues).
 
 ## The running app: in place of an element
