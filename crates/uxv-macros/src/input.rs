@@ -19,8 +19,10 @@ pub struct Input {
 /// `<T: Bound>` in the three ways in which an `impl` needs it.
 #[derive(Default)]
 pub struct Generics {
-    /// With bounds, and that of uxv.
+    /// With bounds, and that of uxv, between `<` and `>`.
     pub params: TokenStream,
+    /// The names of the types alone.
+    pub types: Vec<String>,
     pub names: TokenStream,
     pub wheres: TokenStream,
 }
@@ -85,6 +87,7 @@ pub struct Rules {
 /// A function of the app, with the other fields that it looks at.
 pub struct Rule {
     pub path: TokenStream,
+    pub span: Span,
     pub name: String,
     pub others: Vec<Ident>,
 }
@@ -92,6 +95,10 @@ pub struct Rule {
 #[derive(Default)]
 pub struct Container {
     pub case: Option<Case>,
+    /// What it is a part of.
+    pub whole: Option<TokenStream>,
+    /// Rules about all of it.
+    pub own: Vec<Rule>,
     pub is_loose: bool,
     pub has_default: bool,
     pub is_untagged: bool,
@@ -183,7 +190,7 @@ fn generics(tokens: &mut Tokens) -> Result<Generics> {
         return Ok(Generics::default());
     }
     tokens.next();
-    let (mut params, mut names) = (String::new(), String::new());
+    let (mut params, mut names, mut types) = (String::new(), String::new(), Vec::new());
     while !is(tokens.peek(), '>') {
         let mut depth = 0;
         let mut param = Vec::new();
@@ -207,6 +214,9 @@ fn generics(tokens: &mut Tokens) -> Result<Generics> {
         let param = &param[..end];
         let is_const = param[0].to_string() == "const";
         names.push_str(&format!("{}, ", param[usize::from(is_const)]));
+        if !is_const {
+            types.push(param[0].to_string());
+        }
         let text: TokenStream = param.iter().cloned().collect();
         let bound = match (is_const, param.len()) {
             (true, _) => "",
@@ -217,11 +227,7 @@ fn generics(tokens: &mut Tokens) -> Result<Generics> {
     }
     tokens.next();
     let parse = |text: String| text.parse().unwrap_or_default();
-    Ok(Generics {
-        params: parse(format!("<{params}>")),
-        names: parse(format!("<{names}>")),
-        wheres: TokenStream::new(),
-    })
+    Ok(Generics { params: parse(params), types, names: parse(format!("<{names}>")), wheres: TokenStream::new() })
 }
 
 fn wheres(tokens: &mut Tokens, generics: &mut Generics) {
@@ -235,6 +241,10 @@ fn wheres(tokens: &mut Tokens, generics: &mut Generics) {
             break;
         }
         found.extend(tokens.next());
+    }
+    // So that more can follow.
+    if found.len() > 1 && !is(found.last(), ',') {
+        found.push(TokenTree::Punct(proc_macro::Punct::new(',', proc_macro::Spacing::Alone)));
     }
     generics.wheres = found.into_iter().collect();
 }
@@ -328,7 +338,31 @@ fn fields(stream: TokenStream, is_named: bool, case: Option<Case>) -> Result<Vec
             }
         }
     }
+    in_order(&all)?;
     Ok(all)
+}
+
+/// The places of the fields, each after those that its rules name: a rule waits until these are right.
+pub fn in_order(fields: &[Field]) -> Result<Vec<usize>> {
+    let mut order: Vec<usize> = Vec::new();
+    while order.len() < fields.len() {
+        let waits = |field: &Field| {
+            let mut named = field.rules.names();
+            named.find(|name| !order.iter().any(|at| fields[*at].own == name.to_string())).cloned()
+        };
+        let next = (0..fields.len()).find(|at| !order.contains(at) && waits(&fields[*at]).is_none());
+        let Some(next) = next else {
+            let (_, stuck) = (0..fields.len())
+                .filter(|at| !order.contains(at))
+                .find_map(|at| waits(&fields[at]).map(|name| (at, name)))
+                .expect("a field that cannot come next waits for another one");
+            let text = "these rules wait for each other, since a rule runs only when the fields that it names are right. \
+                        Put them into one: a rule of the struct, `#[uxv(rule = …)]` above it";
+            return fail(stuck.span(), text);
+        };
+        order.push(next);
+    }
+    Ok(order)
 }
 
 const RULES: [&str; 11] =
@@ -359,6 +393,11 @@ impl Field {
 }
 
 impl Rules {
+    /// The other fields that the rules look at.
+    pub fn names(&self) -> impl Iterator<Item = &Ident> {
+        self.own.iter().flat_map(|rule| &rule.others).chain(&self.same_as)
+    }
+
     fn take(&mut self, item: Item, of_field: bool) -> Result<()> {
         let form = match item.name.as_str() {
             "min" => return item.value().map(|value| self.min = Some(value)),
@@ -415,7 +454,12 @@ fn container(items: Vec<Item>) -> Result<Container> {
             "default" => all.has_default = true,
             "untagged" => all.is_untagged = true,
             "tag" => all.tag = Some(item.text()?),
-            _ => return item.unknown("a struct or an enum", &["rename_all", "loose", "default", "tag", "untagged"]),
+            "in" => all.whole = Some(item.value()?),
+            "rule" => all.own.push(item.rule(false)?),
+            _ => {
+                let known = ["rename_all", "loose", "default", "tag", "untagged", "in", "rule"];
+                return item.unknown("a struct or an enum", &known);
+            }
         }
     }
     Ok(all)
@@ -470,7 +514,7 @@ impl Item {
         let mut others = Vec::new();
         if let Some(TokenTree::Group(group)) = path.last() {
             if !of_field {
-                return fail(group.span(), "a rule for items sees only the item");
+                return fail(group.span(), "only the rule of a field can name other fields");
             }
             for token in group.stream() {
                 match token {
@@ -482,8 +526,8 @@ impl Item {
             path.pop();
         }
         let Some(TokenTree::Ident(name)) = path.last() else { return fail(self.span, "write `rule = a_function`") };
-        let name = plain(name);
-        Ok(Rule { path: path.into_iter().collect(), name, others })
+        let (name, span) = (plain(name), name.span());
+        Ok(Rule { span, path: path.into_iter().collect(), name, others })
     }
 }
 

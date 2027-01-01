@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use crate::{Json, Schemas, Uxv};
+use crate::{Json, Part, Place, Schemas, Uxv};
 
 /// One step on the way to a value: the key of an object, or the place in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -11,6 +11,8 @@ pub enum Step {
     Key(Cow<'static, str>),
     At(usize),
 }
+
+impl<W> Part<W> for Step {}
 
 impl Uxv for Step {
     fn read(json: Json<'_>, at: &mut Check) -> Option<Self> {
@@ -153,7 +155,7 @@ const MOST: usize = 100;
 /// Collects what is wrong while data is read or checked, and knows where that is.
 #[derive(Debug, Default)]
 pub struct Check {
-    path: Vec<Step>,
+    place: Place,
     issues: Vec<Issue>,
 }
 
@@ -161,7 +163,7 @@ impl Check {
     /// Something is wrong with the value here. After 100 of them no more are kept.
     pub fn issue(&mut self, code: impl Into<Cow<'static, str>>, limit: Option<Cow<'static, str>>) {
         if self.issues.len() < MOST {
-            self.issues.push(Issue { path: self.path.clone(), code: code.into(), limit });
+            self.issues.push(Issue { path: self.place.steps.clone(), code: code.into(), limit });
         }
     }
 
@@ -176,14 +178,43 @@ impl Check {
     }
 
     fn step<T>(&mut self, step: Step, run: impl FnOnce(&mut Self) -> T) -> T {
-        self.path.push(step);
+        self.place.steps.push(step);
         let result = run(self);
-        self.path.pop();
+        self.place.steps.pop();
         result
     }
 
+    /// Where it is now.
+    pub(crate) fn place(&self) -> &Place {
+        &self.place
+    }
+
+    /// From here on, `indexes` count from this place. Returns from where they did.
+    #[doc(hidden)]
+    pub fn begin(&mut self) -> usize {
+        std::mem::replace(&mut self.place.whole, self.place.steps.len())
+    }
+
+    #[doc(hidden)]
+    pub fn from(&mut self, whole: usize) -> usize {
+        std::mem::replace(&mut self.place.whole, whole)
+    }
+
+    /// Whether nothing is wrong here, nor with anything inside. Once there are so many mistakes that the next ones
+    /// are not kept, nobody can tell any more.
+    #[doc(hidden)]
+    pub fn is_right(&self) -> bool {
+        self.issues.len() < MOST && !self.issues.iter().any(|issue| issue.path.starts_with(&self.place.steps))
+    }
+
+    /// Adds a mistake whose path begins here.
+    pub(crate) fn inside(&mut self, mut issue: Issue) {
+        issue.path.splice(..0, self.place.steps.iter().cloned());
+        self.add(vec![issue]);
+    }
+
     pub(crate) fn depth(&self) -> usize {
-        self.path.len()
+        self.place.steps.len()
     }
 
     /// Tries something whose issues may not count.

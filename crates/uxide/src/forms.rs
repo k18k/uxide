@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-use uxv::{Errors, Field as Name, Issue, Json, Step, Uxv};
+use uxv::{Data, Errors, Field as Name, Issue, Json, Step, Uxv};
 
 use crate::context::handler_with;
 use crate::handles::{Focus, focus_handle};
@@ -287,7 +287,7 @@ impl Inner {
     }
 
     /// Looks at everything again, and shows it at the fields that are checked. Returns what is wrong with each.
-    fn look<T: Uxv>(&self) -> (Option<T>, Vec<Option<String>>, Option<String>) {
+    fn look<T: Data>(&self) -> (Option<T>, Vec<Option<String>>, Option<String>) {
         let (value, (mut wrong, whole)) = match T::from_value(self.json()) {
             Ok(value) => (Some(value), (vec![None; self.fields.len()], None)),
             Err(errors) => (None, self.sorted(&errors)),
@@ -318,6 +318,48 @@ impl Inner {
             _ => false,
         }
     }
+}
+
+/// One field or several of a struct, for [`FormOf::check`]: `SignUp::EMAIL` or `(SignUp::EMAIL, SignUp::AGE)`.
+#[diagnostic::on_unimplemented(
+    message = "expected a field of `{T}`, or several in parentheses",
+    note = "write `form.check((SignUp::EMAIL, SignUp::AGE))`, with up to twelve"
+)]
+pub trait Names<T> {
+    #[doc(hidden)]
+    fn names(self) -> Vec<&'static str>;
+}
+
+impl<T, V> Names<T> for Name<T, V> {
+    fn names(self) -> Vec<&'static str> {
+        vec![self.name()]
+    }
+}
+
+macro_rules! names {
+    ($($($name:ident)+;)*) => {$(
+        impl<T, $($name),+> Names<T> for ($(Name<T, $name>,)+) {
+            #[allow(non_snake_case)]
+            fn names(self) -> Vec<&'static str> {
+                let ($($name,)+) = self;
+                vec![$($name.name()),+]
+            }
+        }
+    )*};
+}
+names! {
+    A;
+    A B;
+    A B C;
+    A B C D;
+    A B C D E;
+    A B C D E F;
+    A B C D E F G;
+    A B C D E F G H;
+    A B C D E F G H I;
+    A B C D E F G H I J;
+    A B C D E F G H I J K;
+    A B C D E F G H I J K L;
 }
 
 /// A form of a struct with `#[derive(Uxv)]`: what its fields hold, and what is wrong with them. Made by [`form`].
@@ -371,7 +413,7 @@ impl<T> Copy for FormOf<T> {}
 ///
 /// For a layout of your own, put a [`Field`] where each should be.
 #[track_caller]
-pub fn form<T: Uxv + 'static>() -> FormOf<T> {
+pub fn form<T: Data + 'static>() -> FormOf<T> {
     let schema = T::json_schema();
     let needed = schema.get("required").map(Json::items).unwrap_or_default();
     let properties = schema.get("properties").map(Json::entries).unwrap_or_default();
@@ -396,12 +438,12 @@ pub fn form<T: Uxv + 'static>() -> FormOf<T> {
     form
 }
 
-impl<T: Uxv + 'static> FormOf<T> {
+impl<T: Data + 'static> FormOf<T> {
     fn inner(&self) -> Rc<Inner> {
         self.inner.get_untracked()
     }
 
-    fn one<R>(&self, field: Name<T>, run: impl FnOnce(&One) -> R) -> R {
+    fn one<V, R>(&self, field: Name<T, V>, run: impl FnOnce(&One) -> R) -> R {
         let inner = self.inner();
         let place = inner.place(field.name()).expect("the schema of a struct has all of its fields");
         run(&inner.fields[place])
@@ -413,12 +455,13 @@ impl<T: Uxv + 'static> FormOf<T> {
     }
 
     /// What a field holds, or `None` if that does not fit. Reactive.
-    pub fn get<V: Uxv>(&self, field: Name<T>) -> Option<V> {
-        V::from_value(self.one(field, One::json)).ok()
+    pub fn get<V: Data>(&self, field: Name<T, V>) -> Option<V> {
+        let json = self.one(field, One::json);
+        if json == Json::Null { V::missing() } else { V::from_value(json).ok() }
     }
 
     /// Changes a field, as if the user had done it. This is how an element of your own takes part.
-    pub fn set<V: Uxv>(&self, field: Name<T>, value: V) {
+    pub fn set<V: Uxv>(&self, field: Name<T, V>, value: V) {
         let text = value.to_json();
         self.one(field, |one| one.set(&Json::parse(&text).unwrap_or_default()));
     }
@@ -445,10 +488,10 @@ impl<T: Uxv + 'static> FormOf<T> {
     }
 
     /// Checks only these fields and shows what is wrong with them, for a form in steps:
-    /// `if form.check([SignUp::EMAIL, SignUp::PASSWORD]) { step.set(2) }`.
-    pub fn check(&self, fields: impl IntoIterator<Item = Name<T>>) -> bool {
+    /// `if form.check((SignUp::EMAIL, SignUp::AGE)) { step.set(2) }`.
+    pub fn check(&self, fields: impl Names<T>) -> bool {
         let inner = self.inner();
-        let places: Vec<usize> = fields.into_iter().filter_map(|field| inner.place(field.name())).collect();
+        let places: Vec<usize> = fields.names().into_iter().filter_map(|name| inner.place(name)).collect();
         batch(|| places.iter().for_each(|place| inner.fields[*place].is_checked.set(true)));
         let (_, wrong, _) = untrack(|| inner.look::<T>());
         inner.go_to_first(|place| places.contains(&place) && wrong[place].is_some());
@@ -457,7 +500,7 @@ impl<T: Uxv + 'static> FormOf<T> {
 
     /// Shows a mistake at a field that only a server can know, such as a name that is taken. It goes when the user
     /// changes the field.
-    pub fn fail(&self, field: Name<T>, text: impl std::fmt::Display) {
+    pub fn fail<V>(&self, field: Name<T, V>, text: impl std::fmt::Display) {
         self.one(field, |one| {
             let about = untrack(|| one.json());
             batch(|| {
@@ -573,14 +616,14 @@ pub struct Form<T> {
     frame: Frame,
 }
 
-impl<T: Uxv + 'static> Default for Form<T> {
+impl<T: Data + 'static> Default for Form<T> {
     #[track_caller]
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<T: Uxv + 'static> Form<T> {
+impl<T: Data + 'static> Form<T> {
     /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
@@ -649,7 +692,7 @@ impl<T: Uxv + 'static> Form<T> {
     frame_methods!();
 }
 
-impl<T: Uxv + 'static> IntoView for Form<T> {
+impl<T: Data + 'static> IntoView for Form<T> {
     fn into_view(self) -> Node {
         let Form { form, on_submit, button, disabled, mut children, gap, frame } = self;
         let form = form.or_else(try_use_context).expect("a `Form` needs `form: form`, with what `form::<T>()` returns");
@@ -733,20 +776,20 @@ struct Look {
 /// # assert_eq!(given.get(), 4);
 /// ```
 pub struct Field<T> {
-    of: Option<Name<T>>,
+    of: Option<&'static str>,
     form: Option<FormOf<T>>,
     look: Look,
     frame: Frame,
 }
 
-impl<T: Uxv + 'static> Default for Field<T> {
+impl<T: Data + 'static> Default for Field<T> {
     #[track_caller]
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl<T: Uxv + 'static> Field<T> {
+impl<T: Data + 'static> Field<T> {
     /// An empty one. `ux!` calls this.
     #[track_caller]
     pub fn new() -> Self {
@@ -754,8 +797,8 @@ impl<T: Uxv + 'static> Field<T> {
     }
 
     /// Which field of the struct: `SignUp::EMAIL`.
-    pub fn of(mut self, field: Name<T>) -> Self {
-        self.of = Some(field);
+    pub fn of<V>(mut self, field: Name<T, V>) -> Self {
+        self.of = Some(field.name());
         self
     }
 
@@ -783,18 +826,18 @@ impl<T> Field<T> {
     frame_methods!();
 }
 
-impl<T: Uxv + 'static> IntoView for Field<T> {
+impl<T: Data + 'static> IntoView for Field<T> {
     fn into_view(self) -> Node {
         let form = self.form.or_else(try_use_context).unwrap_or_else(|| {
             let of = std::any::type_name::<T>();
             panic!("there is no form of `{of}` here: call `form::<{of}>()` in this component or in one above it")
         });
         let of = self.of.expect("a `Field` needs `of`, such as `of: SignUp::EMAIL`");
-        field(form, of.name(), self.look, self.frame)
+        field(form, of, self.look, self.frame)
     }
 }
 
-fn field<T: Uxv + 'static>(form: FormOf<T>, name: &str, look: Look, mut frame: Frame) -> Node {
+fn field<T: Data + 'static>(form: FormOf<T>, name: &str, look: Look, mut frame: Frame) -> Node {
     let inner = form.inner();
     let place = inner.place(name).expect("the schema of a struct has all of its fields");
     inner.shown.borrow_mut().push(place);
@@ -1023,7 +1066,7 @@ mod tests {
         let now = form.value().unwrap();
         assert_eq!((now.email.as_str(), now.age, now.plan), ("bob@example.com", Some(40), Plan::Free));
         assert!(form.is_changed());
-        assert_eq!(form.get::<u8>(SignUp::AGE), Some(40));
+        assert_eq!(form.get(SignUp::AGE), Some(Some(40)));
     }
 
     #[test]
@@ -1039,7 +1082,7 @@ mod tests {
                         Field { of: SignUp::EMAIL, label: "Your address" }
                         Button {
                             on_click: move || {
-                                if form.check([SignUp::EMAIL]) {
+                                if form.check(SignUp::EMAIL) {
                                     step.set(2)
                                 }
                             },

@@ -7,11 +7,11 @@ use std::net::IpAddr;
 use uxv::{Errors, Json, Uxv};
 
 /// What is wrong, one line for each thing.
-fn wrong<T: Uxv + std::fmt::Debug>(text: &str) -> Vec<String> {
+fn wrong<T: uxv::Data + std::fmt::Debug>(text: &str) -> Vec<String> {
     T::from_json(text).unwrap_err().0.iter().map(ToString::to_string).collect()
 }
 
-fn back<T: Uxv + PartialEq + std::fmt::Debug>(text: &str) -> T {
+fn back<T: uxv::Data + PartialEq + std::fmt::Debug>(text: &str) -> T {
     let value = T::from_json(text).unwrap_or_else(|errors| panic!("{errors}"));
     assert_eq!(T::from_json(&value.to_json()).unwrap(), value, "{}", value.to_json());
     assert_eq!(value.check(), Ok(()));
@@ -52,7 +52,6 @@ fn everything_that_is_wrong_comes_at_once_with_its_place() {
         [
             "email is not of the form email",
             "password has fewer than 8 characters",
-            "again is not the same as password",
             "age is less than 18",
             "terms is refused by the rule `accepted`",
             "debug is not known here",
@@ -74,9 +73,10 @@ fn everything_that_is_wrong_comes_at_once_with_its_place() {
 
 #[test]
 fn a_value_made_by_the_program_can_be_checked_too() {
-    let data = SignUp { email: "a@b.pl".into(), password: "1".into(), again: "2".into(), age: None, terms: true };
+    let data =
+        SignUp { email: "a@b.pl".into(), password: "12345678".into(), again: "2".into(), age: None, terms: true };
     let errors = data.check().unwrap_err();
-    assert_eq!(errors.to_string(), "password has fewer than 8 characters, again is not the same as password");
+    assert_eq!(errors.to_string(), "again is not the same as password");
     assert_eq!(errors.of("again").count(), 1);
 }
 

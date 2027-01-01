@@ -85,7 +85,20 @@ It works for numbers, `bool`, `char`, `String`, `Cow<'static, str>`, `Option`, `
 
 They hold for what is in an `Option` too, and say nothing about `None`. There are no regular expressions: write a function.
 
-**A rule may look at other fields.** It gets them by name, and runs as soon as those can be read, also while others are wrong:
+## Rules of your own
+
+A rule is a function. It says what it needs, in this order, and leaves out the rest:
+
+| Argument | What it is |
+|---|---|
+| `postcode: &str` | The value of the field. As `&Option<String>` the rule runs for `None` too |
+| `country: &str` | Other fields beside it, named in `rule = fits(country)` |
+| `order: &Order` | [The whole](#the-whole) that the struct is in |
+| `place: &Place` | Where it is: `place.index()` in the list around it, and `place.indexes()` in all of them |
+
+It returns `bool`, or `Result<(), Issue>` with a code of its own.
+
+**A rule waits for the fields that it names.** It runs as soon as they are right, also while others are wrong. So a wrong country is one mistake, and not also a wrong postcode:
 
 ```rust
 use uxv::Uxv;
@@ -105,6 +118,63 @@ fn later(to: &u32, from: &u32) -> bool {
 let errors = Trip::from_json(r#"{ "from": 5, "to": 4 }"#).err().unwrap();
 assert_eq!(errors.to_string(), "title is missing, to is refused by the rule `later`");
 ```
+
+Two rules that wait for each other do not compile. Put them into one, above the struct: `#[uxv(rule = a_function)]` gets all of it, once its fields are right.
+
+### The whole
+
+A rule deep inside can read all of the data. `in = Order` says what a struct is a part of:
+
+```rust
+use uxv::{Place, Uxv};
+
+#[derive(Uxv)]
+struct Order {
+    products: Vec<u32>,
+    customers: Vec<Customer>,
+}
+
+#[derive(Uxv)]
+#[uxv(in = Order)]
+struct Customer {
+    lines: Vec<Line>,
+}
+
+#[derive(Uxv)]
+#[uxv(in = Order)]
+struct Line {
+    #[uxv(rule = is_there, rule = not_twice_in_a_row)]
+    product: u32,
+}
+
+fn is_there(product: &u32, order: &Order) -> bool {
+    order.products.contains(product)
+}
+
+fn not_twice_in_a_row(product: &u32, order: &Order, place: &Place) -> bool {
+    let [customer, line] = place.indexes()[..] else { return false };
+    line == 0 || order.customers[customer].lines[line - 1].product != *product
+}
+
+let text = r#"{ "products": [1, 2], "customers": [{ "lines": [] }, { "lines": [{ "product": 1 }, { "product": 1 }, { "product": 3 }] }] }"#;
+let errors = Order::from_json(text).err().unwrap();
+assert_eq!(
+    errors.to_string(),
+    "customers[1].lines[1].product is refused by the rule `not_twice_in_a_row`, \
+     customers[1].lines[2].product is refused by the rule `is_there`"
+);
+```
+
+- **The path comes by itself**, with the place in every list.
+- **In anything else it does not compile**: "`Line` cannot stand in `Invoice`". Everything between the two needs `in = Order` as well. A struct without it is a whole of its own, and stands anywhere.
+- **It runs once all of the data could be read**, and only where the value itself is right.
+- **A rule for a whole list can point at one item**: `Err(place.item(2).then(Line::PRODUCT).issue("twice"))`.
+
+### Names and ways
+
+`#[derive(Uxv)]` gives each field a constant, `Order::CUSTOMERS`, and from there a way into the data that the compiler checks: `Order::CUSTOMERS.item(1).then(Customer::LINES).item(0)`.
+
+A type with an `impl Uxv` of your own needs one line more, so that it can stand in others: `impl<W> uxv::Part<W> for Color {}`. A function that reads any data takes `T: uxv::Data`.
 
 ## Names and defaults
 
