@@ -1110,13 +1110,15 @@ fn windows_of(of: impl Fn(&str, &str) -> Option<String>) -> TokenStream2 {
 /// hands over the rest, and code that builds the app again when that file
 /// changes.
 fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
-    let folder = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default());
-    let Some((source, local)) = config::sources(&folder) else {
+    let Some(path) = std::env::var_os("CARGO_MANIFEST_DIR").map(|dir| std::path::Path::new(&dir).join("uxide.toml"))
+    else {
         return (Vec::new(), TokenStream2::new(), TokenStream2::new(), windows_of(|_, _| None));
     };
-    let files = ["uxide.toml", "uxide.local.toml"].map(|name| folder.join(name));
-    let files = files.iter().filter(|file| file.is_file()).map(|file| file.to_string_lossy());
-    let config = Config::read(&source, &local, config::variant());
+    let Ok(source) = std::fs::read_to_string(&path) else {
+        return (Vec::new(), TokenStream2::new(), TokenStream2::new(), windows_of(|_, _| None));
+    };
+    let path = path.to_string_lossy();
+    let config = Config::read(&source, config::variant());
     let of = |section: &str, key: &str| config.get(section, key).map(|value| value.text().to_string());
     let value = |key: &str, usual: &str| of("app", key).unwrap_or_else(|| usual.to_string());
     let (name, id, version) = (value("name", ""), value("id", ""), value("version", "1.0.0"));
@@ -1128,7 +1130,7 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
     let variant = config::variant().unwrap_or_default();
     let tracked = config::tracked();
     (
-        Some(languages_in(&local)).filter(|own| !own.is_empty()).unwrap_or_else(|| languages_in(&source)),
+        languages_in(&source),
         quote! {
             let id = if cfg!(target_abi = "macabi") {
                 #mac_id
@@ -1142,7 +1144,7 @@ fn app_config() -> (Vec<String>, TokenStream2, TokenStream2, TokenStream2) {
             ::uxide::set_app(#name, id, #version, #build, #variant);
         },
         quote!(
-            #(const _: &[u8] = ::core::include_bytes!(#files);)*
+            const _: &[u8] = ::core::include_bytes!(#path);
             #tracked
         ),
         windows_of(of),
@@ -1190,9 +1192,9 @@ fn languages_in(source: &str) -> Vec<String> {
 pub fn app_value(input: TokenStream) -> TokenStream {
     let name = parse_macro_input!(input as LitStr);
     let folder = std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_default();
-    let (source, local) = config::sources(std::path::Path::new(&folder)).unwrap_or_default();
+    let source = std::fs::read_to_string(std::path::Path::new(&folder).join("uxide.toml")).unwrap_or_default();
     let (_, _, tracked, _) = app_config();
-    match config::expand(&name, &Config::read(&source, &local, config::variant())) {
+    match config::expand(&name, &Config::read(&source, config::variant())) {
         Ok(value) => quote!({ #tracked #value }).into(),
         Err(error) => error.into_compile_error().into(),
     }

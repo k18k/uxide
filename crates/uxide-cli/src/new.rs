@@ -451,7 +451,7 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
         ("uxide.toml".into(), config.into_bytes()),
         ("assets/icon.png".into(), DEFAULT_ICON.to_vec()),
         ("AGENTS.md".into(), fill(AGENTS).into_bytes()),
-        (".gitignore".into(), b"/target/\n/uxide.local.toml\n".to_vec()),
+        (".gitignore".into(), b"/target/\n".to_vec()),
     ];
     match wanted {
         Some(template) => files.extend(template.files.iter().map(|(path, text)| (path.to_string(), tidy(text)))),
@@ -527,7 +527,7 @@ mod tests {
         run(folder, None).unwrap();
         let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap();
         assert!(read("Cargo.toml").contains("name = \"chat-app\""));
-        assert_eq!(read(".gitignore"), "*.log\n/target/\n/uxide.local.toml\n");
+        assert_eq!(read(".gitignore"), "*.log\n/target/\n");
         assert_eq!(read("AGENTS.md"), "Be kind.");
         assert!(run(folder, None).is_err_and(|error| error.contains("already")));
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();

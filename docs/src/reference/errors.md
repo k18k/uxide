@@ -260,8 +260,6 @@ From `uxide new`:
 
 - `` uxide.toml: `patchable.url = "…"` is not an address, like `https://example.com/patches` ``: It has to begin with `https://`, or with `http://localhost` for a test on this computer.
 - `` uxide.toml: `patchable.keys` has to be a list of the keys that `uxide patch keys` prints ``: The list is empty, or one of the texts is not a key. A private key does not belong there.
-- `with uxide.local.toml: …`: `uxide.toml` is right by itself, and what follows is wrong in the [file of this computer](config.md#uxidelocaltoml) beside it, or with both together.
-- `warning: uxide.local.toml is for this computer alone: add it to .gitignore`: It would go into the repository with the next commit, and then everybody had your values.
 - ``uxide … wrote this project last, and uxide … writes it anew. If you have not changed the version yourself, there are two on this computer: `which -a uxide`.``: After an upgrade this is as it should be. If it comes again and again, an older command from crates.io and one from a branch take turns, and each writes its own project for Xcode or Gradle.
 
 ## The command: patches

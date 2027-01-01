@@ -249,25 +249,3 @@ API_URL = "http://localhost:8008"
 |---|---|---|
 | `server` | the program of the app's package, if its `uxide` has the feature `server` | The [server](../guide/server.md#run-both) that starts with the app: the name of a package in the workspace, or `false` for none. Since 0.6 |
 | `env` | | What `uxide::env("API_URL")` returns; see [values for development](commands.md#values-for-development) |
-
-## uxide.local.toml
-
-What belongs to one person or one computer, and not into the repository: a file with this name beside `uxide.toml`, with the same keys. Since 0.11.
-
-```toml
-[ios]
-team = "ABCDE12345"
-
-[android]
-google_services = "/Users/ada/keys/google-services.json"
-
-[values]
-server = "http://192.168.0.10:8080"
-```
-
-- It counts as if its lines stood in `uxide.toml`. So a value of a [variant](../guide/variants.md) still comes before one of `[values]`, and `[variant.…]` may stand here too. A list takes the place of the other list.
-- `uxide new` puts it into `.gitignore`. In an older project add it yourself; a warning says so until then.
-- It counts for a release too. `uxide build` and `uxide submit` say which values it changes.
-- `uxide.toml` has to be right without it, since nobody else has it.
-
-For the team alone there is the variable `UXIDE_TEAM`, for a server that builds the app. It comes before both files.
