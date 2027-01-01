@@ -48,14 +48,30 @@ pub fn all(input: Input) -> Result<TokenStream> {
     let generics = input.generics;
     let (params, names, wheres) = (parts.put(generics.params), parts.put(generics.names), parts.put(generics.wheres));
     let Made { uxv, fields } = made;
+    let constants = match &input.body {
+        Body::Struct(Shape::Named(fields)) => constants(fields),
+        _ => String::new(),
+    };
     let fields = fields.map_or(String::new(), |fields| {
         format!("#[automatically_derived] impl {params} ::uxv::made::Fields for {name} {names} {wheres} {{ {fields} }}")
     });
     let code = format!(
-        "#[automatically_derived] #[allow(clippy::all, unused)] impl {params} ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields}"
+        "#[automatically_derived] #[allow(clippy::all, unused)] impl {params} ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
+         #[automatically_derived] #[allow(dead_code, missing_docs, unreachable_pub)] \
+         impl {params} {name} {names} {wheres} {{ {constants} }}"
     );
     let code = code.parse().map_err(|error| Problem(span, format!("uxv has written code that is none: {error}")))?;
     Ok(parts.fill(code))
+}
+
+/// `SignUp::EMAIL`, a name for each field that the compiler knows.
+fn constants(fields: &[Field]) -> String {
+    let of = |field: &&Field| !matches!(field.way, Way::Skip | Way::Flatten);
+    let write = |field: &Field| {
+        let constant = field.own.trim_start_matches("r#").to_uppercase();
+        format!("pub const {constant}: ::uxv::Field<Self> = ::uxv::Field::new({:?});", field.names[0])
+    };
+    fields.iter().filter(of).map(write).collect()
 }
 
 struct Made {

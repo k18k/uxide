@@ -4,6 +4,7 @@
 extern crate self as uxv;
 
 mod errors;
+mod field;
 mod json;
 mod object;
 mod rules;
@@ -11,6 +12,7 @@ mod schema;
 mod types;
 
 pub use errors::{Check, Errors, Issue, Step};
+pub use field::Field;
 pub use json::Json;
 pub use schema::{Schemas, of_type};
 pub use types::Key;
