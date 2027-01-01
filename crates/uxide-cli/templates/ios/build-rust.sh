@@ -20,11 +20,12 @@ case "$PLATFORM_NAME" in
 esac
 
 # Where the code is that the app has together with the program for messages of a server.
-shared_in() { echo "{{target_dir}}/$1/release/uxide-shared"; }
+shared_in() { echo "{{target_dir}}/$1/$RUST_PROFILE/uxide-shared"; }
 is_shared=
-case "$PLATFORM_NAME:$RUST_PROFILE" in iphone*:release) is_shared="{{shares}}" ;; esac
+# In the simulator nobody waits for a smaller app to be copied.
+case "$PLATFORM_NAME:$RUST_PROFILE" in iphone*:release|iphoneos:debug) is_shared="{{shares}}" ;; esac
 
-# The last phase of the app: Xcode embeds no framework in only one of the two kinds of builds.
+# The last phase of the app: Xcode embeds no framework in only some of the builds.
 if [ "${1:-}" = embed ]; then
   if [ "$is_shared" != YES ]; then exit 0; fi
   place="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
@@ -34,7 +35,7 @@ if [ "${1:-}" = embed ]; then
   if [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ] && [ "${CODE_SIGNING_ALLOWED:-YES}" != NO ]; then
     codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --timestamp=none "$place/UxideShared.framework"
   fi
-  if [ -n "${DWARF_DSYM_FOLDER_PATH:-}" ]; then
+  if [ "$RUST_PROFILE" = release ] && [ -n "${DWARF_DSYM_FOLDER_PATH:-}" ]; then
     mkdir -p "$DWARF_DSYM_FOLDER_PATH"
     rm -rf "$DWARF_DSYM_FOLDER_PATH/UxideShared.framework.dSYM"
     cp -R "$(shared_in "$triples")/UxideShared.framework.dSYM" "$DWARF_DSYM_FOLDER_PATH/"
@@ -69,7 +70,8 @@ if [ "$RUST_PROFILE" = release ]; then
 else
   for triple in $triples; do
     cargo rustc -p "{{package}}" --lib --crate-type staticlib --target "$triple" \
-      --config "{{debug_settings}}"
+      --config "{{debug_settings}}" -- \
+      --print "native-static-libs={{target_dir}}/$triple/uxide-libraries"
   done
   linked=
   static="{{target_dir}}/$triple/debug/lib{{lib}}.a"
@@ -78,18 +80,23 @@ fi
 # The app and the program for messages would each have all of the code. So it goes into a framework, and
 # both are linked to that. The functions that Swift calls are those of the headers.
 share() {
-  static="{{target_dir}}/$1/release/lib{{lib}}.a"
+  static="{{target_dir}}/$1/$RUST_PROFILE/lib{{lib}}.a"
   place=$(shared_in "$1")
   new="$place.new.$$"
   framework="$new/UxideShared.framework"
   mkdir -p "$framework"
   words=$(cat "$SRCROOT"/include/*.h | grep -oE '[A-Za-z_][A-Za-z0-9_]*' | sort -u)
-  xcrun nm -gUj "$linked" | sed 's/^_//' | sort -u > "$new/has"
+  xcrun nm -gUj "${linked:-"$static"}" 2>/dev/null | sed 's/^_//' | sort -u > "$new/has"
   echo "$words" | comm -12 - "$new/has" | sed 's/^/_/' > "$new/exports"
-  # Those of the system that the code asks for by itself; the dynamic library knows them.
-  libraries=$(xcrun otool -L "$linked" | sed -n \
-    -e 's|^.*/System/Library/Frameworks/\([A-Za-z0-9]*\)\.framework.*|-framework \1|p' \
-    -e 's|^[[:space:]]*/usr/lib/lib\([A-Za-z0-9+]*\)\..*|-l\1|p' | sort -u)
+  # Those of the system that the code asks for by itself; the dynamic library knows them, or the compiler.
+  if [ -n "$linked" ]; then
+    libraries=$(xcrun otool -L "$linked" | sed -n \
+      -e 's|^.*/System/Library/Frameworks/\([A-Za-z0-9]*\)\.framework.*|-framework \1|p' \
+      -e 's|^[[:space:]]*/usr/lib/lib\([A-Za-z0-9+]*\)\..*|-l\1|p' | sort -u)
+  else
+    # Clang adds its own.
+    libraries=$(sed 's/-lclang_rt[^ ]*//g' "{{target_dir}}/$1/uxide-libraries")
+  fi
   simulator=
   case "$1" in *-sim) simulator=-simulator ;; esac
   # shellcheck disable=SC2086 # Each word of the flags is one.
@@ -100,8 +107,10 @@ share() {
     -Wl,-exported_symbols_list,"$new/exports" -Wl,-dead_strip,-dead_strip_dylibs,-application_extension \
     -install_name @rpath/UxideShared.framework/UxideShared -o "$framework/UxideShared"
   # Libraries that came compiled name object files of another computer.
-  xcrun dsymutil "$framework/UxideShared" -o "$new/UxideShared.framework.dSYM" 2>&1 \
-    | grep -vE "unable to open object file|^note: " || true
+  if [ "$RUST_PROFILE" = release ]; then
+    xcrun dsymutil "$framework/UxideShared" -o "$new/UxideShared.framework.dSYM" 2>&1 \
+      | grep -vE "unable to open object file|^note: " || true
+  fi
   xcrun strip -S -x "$framework/UxideShared"
   cp "$SRCROOT/Shared-Info.plist" "$framework/Info.plist"
   rm -rf "$place"

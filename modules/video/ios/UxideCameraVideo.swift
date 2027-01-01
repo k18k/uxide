@@ -8,6 +8,30 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private var session: AVCaptureSession?
     private let frames = DispatchQueue(label: "uxide.camera", qos: .userInitiated)
 
+    override init() {
+        super.init()
+        let center = NotificationCenter.default
+        // iOS gives no camera to an app that nobody sees, such as one behind the screen of a call, and takes it away
+        // for other apps. It does not always give it back by itself.
+        for name in [UIApplication.didBecomeActiveNotification, AVCaptureSession.interruptionEndedNotification] {
+            center.addObserver(self, selector: #selector(goOn), name: name, object: nil)
+        }
+        center.addObserver(self, selector: #selector(failed), name: AVCaptureSession.runtimeErrorNotification, object: nil)
+    }
+
+    @objc private func goOn() {
+        DispatchQueue.main.async {
+            guard let session = self.session, UIApplication.shared.applicationState == .active else { return }
+            self.frames.async { if !session.isRunning { session.startRunning() } }
+        }
+    }
+
+    @objc private func failed(_ note: Notification) {
+        NSLog("The camera has stopped: %@", String(describing: note.userInfo?[AVCaptureSessionErrorKey]))
+        // After a moment: the same error would come again at once.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.goOn() }
+    }
+
     @objc func start(_ call: UxideCall) {
         // Without this text iOS closes the app.
         guard Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") != nil else {
@@ -49,8 +73,8 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             connection.videoRotationAngle = 90
         }
         self.session = session
-        // It takes a moment, which must not hold up the screen.
-        frames.async { session.startRunning() }
+        // It takes a moment, which must not hold up the screen. Behind others it waits for its turn.
+        goOn()
         call.reply(String?.none)
     }
 

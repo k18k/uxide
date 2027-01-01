@@ -11,10 +11,11 @@ New, on iOS and Android:
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://k18k.github.io/uxide/guide/media.html#frames-of-your-own).
 - **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
 
-An iOS release with a function for messages (`#[uxide::wake]`) has the Rust code once, in a framework that the app and its program for messages share. Otherwise both would have all of it: 47 MB instead of 80 in an app with large libraries. It does not work with `xcframeworks`, and there both keep their own.
+An iOS app with a function for messages (`#[uxide::wake]`) has the Rust code once, in a framework that the app and its program for messages share, in a release and while you try it on an iPhone. Otherwise both would have all of it: a release of 47 MB instead of 80 in an app with large libraries. It does not work with `xcframeworks`, and there both keep their own.
 
 Fixed:
 
+- iOS: `push`, `pop` and sheets while nobody sees the app, as after a call that was answered behind the lock. They waited in the middle of their animation, and what came after them was lost.
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
 
 To change in your own Kotlin modules: `call.activity` fails when a message has started the app without a screen. Use the new `call.context` for what needs none.

@@ -360,15 +360,18 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     let of_system = modules::all().ios_libraries.iter().filter(|(file, _)| packaged.contains(&file.as_str()));
     let of_system: String = of_system.flat_map(|(_, names)| names).map(|name| format!(" -l{name}")).collect();
     let flags = if wakes { shared_flags(config, &of_system) } else { None };
-    let shared = flags.as_ref().map(|_| shared_code(project)).unwrap_or_default();
-    let waking = waking.as_deref().map(|settings| (settings, shared.as_str()));
+    let shared = [Build::Debug, Build::Release]
+        .map(|build| flags.as_ref().map(|_| shared_code(project, build)).unwrap_or_default());
+    let waking = waking.as_deref().map(|settings| (settings, &shared));
     values.extend(xcode::parts(&config.ios, &packages, config.app.assets.is_some(), waking));
     if flags.is_some() {
         write_if_changed(&folder.join("Shared-Info.plist"), shared_info(config).as_bytes())?;
     }
     values.insert("shares", if flags.is_some() { "YES" } else { "" }.to_string());
     values.insert("shared_flags", flags.unwrap_or_default());
-    values.insert("shared_code", if shared.is_empty() { shared } else { format!("\t\t\t\t{shared}\n") });
+    for (name, shared) in ["shared_debug", "shared_release"].into_iter().zip(shared) {
+        values.insert(name, if shared.is_empty() { shared } else { format!("\t\t\t\t{shared}\n") });
+    }
     values.insert("ios_libraries", of_system);
     let sources = modules::all().swift(is_mac).iter().map(|(file, _)| file.as_str());
     let that_wait: Vec<_> = sources.filter(|file| modules::all().changes_project(file, is_mac)).collect();
@@ -418,11 +421,13 @@ fn plist(entries: &BTreeMap<String, toml::Value>) -> String {
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n{entries}</dict>\n</plist>\n")
 }
 
-/// In a release for an iPhone, the framework with the code of the app and of the program for messages.
-fn shared_code(project: &Project) -> String {
+/// Where the code of the app and of the program for messages is once for both: in a release and on an iPhone.
+fn shared_code(project: &Project, build: Build) -> String {
     let target = project.target_dir.display().to_string();
-    let path = format!("{target}/$(RUST_TARGET)/release/uxide-shared/UxideShared.framework/UxideShared");
-    format!("\"UXIDE_CODE[sdk=iphone*]\" = \"{}\";", in_quotes(&path))
+    let path = format!("{target}/$(RUST_TARGET)/$(RUST_PROFILE)/uxide-shared/UxideShared.framework/UxideShared");
+    // As in `build-rust.sh`.
+    let sdk = if build == Build::Release { "iphone*" } else { "iphoneos*" };
+    format!("\"UXIDE_CODE[sdk={sdk}]\" = \"{}\";", in_quotes(&path))
 }
 
 /// What that framework is linked with, besides the libraries that Rust asks for. `None` if only Xcode can do

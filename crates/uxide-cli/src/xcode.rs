@@ -72,8 +72,8 @@ impl Parts {
     }
 
     /// The program inside of the app that iOS starts for a message of a server. `settings` are those that
-    /// it shares with the app, and `shared` those of a release whose code is in one place for both.
-    fn waking(&mut self, settings: &str, shared: &str) {
+    /// it shares with the app, and `shared` those of a debug build and of a release whose code is in one place for both.
+    fn waking(&mut self, settings: &str, shared: &[String; 2]) {
         let folder = self.object("isa = PBXFileSystemSynchronizedRootGroup; path = Wake; sourceTree = \"<group>\";");
         self.files.push_str(&format!("\t\t\t\t{folder},\n"));
         let product = self.object(
@@ -92,8 +92,7 @@ impl Parts {
             phase("PBXShellScriptBuildPhase"),
             quoted("\"$SRCROOT/build-rust.sh\"")
         ));
-        let [debug, release] = [("Debug", "debug"), ("Release", "release")].map(|(name, profile)| {
-            let code = if profile == "release" { shared } else { "" };
+        let [debug, release] = [("Debug", "debug", &shared[0]), ("Release", "release", &shared[1])].map(|(name, profile, code)| {
             self.object(&format!(
                 "isa = XCBuildConfiguration; name = {name}; buildSettings = {{ \
                  APPLICATION_EXTENSION_API_ONLY = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = UXIDE_WAKE; CODE_SIGN_STYLE = Automatic; DEAD_CODE_STRIPPING = YES; \
@@ -123,7 +122,7 @@ impl Parts {
              files = ( {copied}, ); name = \"Embed Wake\"; runOnlyForDeploymentPostprocessing = 0;"
         ));
         self.phases.push_str(&format!("\t\t\t\t{embed},\n"));
-        if !shared.is_empty() {
+        if !shared[1].is_empty() {
             let embed = self.object(&format!(
                 "{} alwaysOutOfDate = 1; name = \"Embed Shared\"; shellPath = /bin/sh; shellScript = {};",
                 phase("PBXShellScriptBuildPhase"),
@@ -151,8 +150,8 @@ impl Parts {
 }
 
 /// The values for the template of the project. `waking` has the settings of the program for messages of a
-/// server, if the app has one, and those of a release that shares its code with it.
-pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Option<(&str, &str)>) -> Values {
+/// server, if the app has one, and those of a debug build and of a release that share their code with it.
+pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Option<(&str, &[String; 2])>) -> Values {
     let mut parts = Parts::default();
     if has_assets {
         // A folder as it is, unlike those that Xcode takes apart.
