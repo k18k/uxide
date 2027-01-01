@@ -70,7 +70,7 @@ pub fn all(input: Input) -> Result<TokenStream> {
     let generics = input.generics;
     let types = generics.types;
     let (params, names, wheres) = (parts.put(generics.params), parts.put(generics.names), parts.put(generics.wheres));
-    let Made { uxv, fields, walk } = made;
+    let Made { uxv, fields, walk, alone } = made;
     let constants = match &input.body {
         Body::Struct(Shape::Named(fields)) => constants(fields, &mut parts),
         _ => String::new(),
@@ -92,24 +92,68 @@ pub fn all(input: Input) -> Result<TokenStream> {
     };
     let any = parts.put(input.attributes.any.params.clone());
     let back = if more.is_empty() { "" } else { "at.from(__from);" };
-    let bounds: String = types.iter().map(|name| format!("{name}: ::uxv::Part<{whole}>, ")).collect();
-    let wheres_and = match (bounds.is_empty(), has_wheres) {
-        (true, _) => wheres.clone(),
-        (false, true) => format!("{wheres} {bounds}"),
-        (false, false) => format!("where {bounds}"),
+    // What a generic struct holds has to fit as well. A field that holds the struct itself would ask in circles.
+    let held: Vec<String> = match types.is_empty() {
+        true => Vec::new(),
+        false => {
+            let is_asked =
+                |field: &&Field| mentions(&field.kind, &types) && !mentions(&field.kind, std::slice::from_ref(&name));
+            let usual = |field: &&Field| matches!(field.way, Way::Usual | Way::Flatten);
+            held(&input.body)
+                .into_iter()
+                .filter(usual)
+                .filter(is_asked)
+                .map(|field| parts.put(field.kind.clone()))
+                .collect()
+        }
     };
+    let bounds = |whole: &str| {
+        let all: String = types.iter().chain(&held).map(|kind| format!("{kind}: ::uxv::Part<{whole}>, ")).collect();
+        match (all.is_empty(), has_wheres) {
+            (true, _) => wheres.clone(),
+            (false, true) => format!("{wheres} {all}"),
+            (false, false) => format!("where {all}"),
+        }
+    };
+    let (wheres_and, wheres_alone) = (bounds(&whole), bounds(ALONE));
     let own: String = input
         .attributes
         .own
         .iter()
         .map(|rule| {
             let path = parts.put(rule.path.clone());
-            let call = format!("::uxv::made::of_all::<{whole}, _, _, _>({path}, {:?}, self, whole, at);", rule.name);
+            let call =
+                format!("::uxv::made::of_all::<{whole}, _, _, _>({path}, {:?}, self, {SOME}(whole), at);", rule.name);
             parts.put_at(rule.span, &call)
         })
         .collect();
+    // A part can be checked alone too, without the rules for which it needs its whole.
+    let alone = match &input.attributes.whole {
+        None => String::new(),
+        Some(_) => {
+            let is_known = input.attributes.any.params.is_empty();
+            let own: String = input
+                .attributes
+                .own
+                .iter()
+                .filter(|_| is_known)
+                .map(|rule| {
+                    let path = parts.put(rule.path.clone());
+                    let call =
+                        format!("::uxv::made::of_all::<{outer}, _, _, _>({path}, {:?}, self, {NONE}, at);", rule.name);
+                    parts.put_at(rule.span, &call)
+                })
+                .collect();
+            format!(
+                "#[automatically_derived] #[allow(clippy::all, unused)] \
+                 impl<{params}> ::uxv::Part<{ALONE}> for {name} {names} {wheres_alone} {{ \
+                     fn walk(&self, whole: &{ALONE}, at: &mut ::uxv::Check) {{ {alone} {own} }} \
+                 }}"
+            )
+        }
+    };
     let code = format!(
-        "#[automatically_derived] #[allow(clippy::all, unused)] impl<{params}> ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
+        "{alone} #[automatically_derived] #[allow(clippy::all, unused)] impl<{params}> ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
          #[automatically_derived] #[allow(clippy::all, unused)] \
          impl<{params} {any} {more}> ::uxv::Part<{outer}> for {name} {names} {wheres_and} {{ \
              fn walk(&self, __outer: &{outer}, at: &mut ::uxv::Check) {{ {given} {walk} {own} {back} }} \
@@ -120,6 +164,29 @@ pub fn all(input: Input) -> Result<TokenStream> {
     );
     let code = code.parse().map_err(|error| Problem(span, format!("uxv has written code that is none: {error}")))?;
     Ok(parts.fill(code))
+}
+
+/// All fields, also those of variants.
+fn held(body: &Body) -> Vec<&Field> {
+    fn of(shape: &Shape) -> &[Field] {
+        match shape {
+            Shape::Unit => &[],
+            Shape::Tuple(fields) | Shape::Named(fields) => fields,
+        }
+    }
+    match body {
+        Body::Struct(shape) => of(shape).iter().collect(),
+        Body::Enum(variants) => variants.iter().flat_map(|variant| of(&variant.shape)).collect(),
+    }
+}
+
+/// Whether one of these names stands in a type.
+fn mentions(kind: &TokenStream, names: &[String]) -> bool {
+    kind.clone().into_iter().any(|token| match token {
+        TokenTree::Ident(ident) => names.contains(&ident.to_string()),
+        TokenTree::Group(group) => mentions(&group.stream(), names),
+        _ => false,
+    })
 }
 
 /// `SignUp::EMAIL`, a name for each field that the compiler knows.
@@ -138,6 +205,8 @@ struct Made {
     fields: Option<String>,
     /// Runs the rules that read `whole`.
     walk: String,
+    /// Goes through what is in it, where it has no whole.
+    alone: String,
 }
 
 const READ: &str = "fn read(json: ::uxv::Json<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self>";
@@ -161,20 +230,24 @@ enum Phase<'a> {
     Far(&'a str),
     /// The same for a struct with `in = for<T> …`: all of its own rules, since before nobody knows the `T`.
     Late(&'a str),
+    /// For a struct with `in = …` that stands in nothing: only what is in it, without rules that read a whole.
+    Alone,
 }
+
+const ALONE: &str = "::uxv::made::Alone";
 
 impl Phase<'_> {
     /// Goes into a value.
     fn into(self, field: &Field, value: &str, parts: &mut Parts) -> String {
-        match self {
-            Phase::Near(_) => format!("::uxv::Uxv::check_in({value}, at);"),
-            Phase::Far(_) | Phase::Late(_) if is_plain(&field.kind) => String::new(),
-            Phase::Far(whole) | Phase::Late(whole) => {
-                let kind = parts.put(field.kind.clone());
-                let span = field.kind.clone().into_iter().next().map_or_else(Span::call_site, |token| token.span());
-                parts.put_at(span, &format!("<{kind} as ::uxv::Part<{whole}>>::walk({value}, whole, at);"))
-            }
-        }
+        let whole = match self {
+            Phase::Near(_) => return format!("::uxv::Uxv::check_in({value}, at);"),
+            _ if is_plain(&field.kind) => return String::new(),
+            Phase::Far(whole) | Phase::Late(whole) => whole,
+            Phase::Alone => ALONE,
+        };
+        let kind = parts.put(field.kind.clone());
+        let span = field.kind.clone().into_iter().next().map_or_else(Span::call_site, |token| token.span());
+        parts.put_at(span, &format!("<{kind} as ::uxv::Part<{whole}>>::walk({value}, whole, at);"))
     }
 }
 
@@ -210,6 +283,7 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, whole: &str, pa
             ),
             fields: None,
             walk: String::new(),
+            alone: String::new(),
         },
         Shape::Named(fields) => {
             let code = Named::new(fields, attributes.has_default, near, parts);
@@ -241,6 +315,7 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, whole: &str, pa
                     check = check_named(fields, of_self, near, parts),
                 ),
                 walk: check_named(fields, of_self, far, parts),
+                alone: check_named(fields, of_self, Phase::Alone, parts),
                 fields: Some(format!(
                     "fn read_fields(object: &mut ::uxv::made::Object<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self> {{
                         {default}
@@ -285,6 +360,7 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, whole: &str, pa
                 ),
                 fields: None,
                 walk: check_tuple(fields, of_self, far, parts),
+                alone: check_tuple(fields, of_self, Phase::Alone, parts),
             }
         }
     }
@@ -374,7 +450,7 @@ fn checks(rules: &Rules, fields: &[Field], phase: Phase, parts: &mut Parts) -> S
     }
     for rule in &rules.own {
         // Nobody knows the whole yet, not even its type.
-        if matches!(phase, Phase::Near("")) {
+        if matches!(phase, Phase::Near("") | Phase::Alone) {
             break;
         }
         let path = parts.put(rule.path.clone());
@@ -385,6 +461,7 @@ fn checks(rules: &Rules, fields: &[Field], phase: Phase, parts: &mut Parts) -> S
         let (whole, given_whole) = match phase {
             Phase::Near(whole) => (whole, NONE.to_string()),
             Phase::Far(whole) | Phase::Late(whole) => (whole, format!("{SOME}(whole)")),
+            Phase::Alone => (ALONE, NONE.to_string()),
         };
         let run = if matches!(phase, Phase::Late(_)) { "late" } else { "rule" };
         let call = format!(
@@ -615,6 +692,7 @@ fn pattern(variant: &Variant) -> String {
 }
 
 fn of_enum(variants: &[Variant], attributes: &Container, words: &str, whole: &str, parts: &mut Parts) -> Made {
+    let mut alone = String::new();
     let (near, far) = phases(attributes, whole);
     let (mut read, mut write, mut check, mut walk) = (String::new(), String::new(), String::new(), String::new());
     let (mut schemas, mut units) = (Vec::new(), Vec::new());
@@ -694,17 +772,19 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, whole: &st
                 );
             }
         }
-        let walked = match &variant.shape {
-            Shape::Unit => String::new(),
-            Shape::Tuple(fields) => check_tuple(fields, value, far, parts),
-            Shape::Named(fields) => check_named(fields, value, far, parts),
-        };
         // Without a tag, the name of the variant is a step on the way.
         let is_bare = attributes.is_untagged || tag.is_some() || matches!(variant.shape, Shape::Unit);
-        walk.push_str(&match is_bare {
-            true => format!("{pattern} => {{ {walked} }}"),
-            false => format!("{pattern} => at.key({name:?}, |at| {{ {walked} }}), "),
-        });
+        for (phase, all) in [(far, &mut walk), (Phase::Alone, &mut alone)] {
+            let walked = match &variant.shape {
+                Shape::Unit => String::new(),
+                Shape::Tuple(fields) => check_tuple(fields, value, phase, parts),
+                Shape::Named(fields) => check_named(fields, value, phase, parts),
+            };
+            all.push_str(&match is_bare {
+                true => format!("{pattern} => {{ {walked} }}"),
+                false => format!("{pattern} => at.key({name:?}, |at| {{ {walked} }}), "),
+            });
+        }
         if attributes.is_untagged {
             read.push_str(&format!(
                 "|json: ::uxv::Json<'_>, at: &mut ::uxv::Check| -> ::core::option::Option<Self> {{ {content} }}, "
@@ -796,5 +876,6 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, whole: &st
         ),
         fields: None,
         walk: format!("match {on_self} {{ {walk} }}"),
+        alone: format!("match {on_self} {{ {alone} }}"),
     }
 }

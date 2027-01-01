@@ -167,6 +167,7 @@ assert_eq!(
 
 - **The path comes by itself**, with the place in every list.
 - **In anything else it does not compile**: "`Line` cannot stand in `Invoice`". Everything between the two needs `in = Order` as well. A struct without it is a whole of its own, and stands anywhere.
+- **Alone it can be checked too.** `Line::from_json(…)` and `line.check()` run everything but the rules that read the order, since there is none. So can a `Vec<Line>`.
 - **It runs once all of the data could be read**, and only where the value itself is right.
 - **A rule for a whole list can point at one item**: `Err(place.item(2).then(Line::PRODUCT).issue("twice"))`.
 
