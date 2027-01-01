@@ -231,6 +231,8 @@ impl Theme {
     }
 }
 
+impl<W> uxv::Part<W> for Color {}
+
 /// As in [`Color::parse`].
 impl uxv::Uxv for Color {
     fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Color> {
@@ -258,6 +260,8 @@ impl uxv::Uxv for Color {
         uxv::of_type("string").with("examples", vec!["#D9480F", "accent"])
     }
 }
+
+impl<W> uxv::Part<W> for Theme {}
 
 /// Its colors, sizes and tables. Fonts do not come with data, and are not written.
 impl uxv::Uxv for Theme {

@@ -1,7 +1,7 @@
 //! Writes the code. It is put together as text, and what comes from the app goes in as it was, so that the compiler
 //! shows a mistake where it is.
 
-use proc_macro::{Group, TokenStream, TokenTree};
+use proc_macro::{Group, Span, TokenStream, TokenTree};
 
 use crate::input::{Body, Container, Default, Field, Input, Rules, Shape, Variant, Way};
 use crate::{Problem, Result};
@@ -18,11 +18,28 @@ impl Parts {
         format!("{PART}{}", self.0.len() - 1)
     }
 
+    /// Code that the compiler shows at this place if something is wrong with it.
+    fn put_at(&mut self, span: Span, code: &str) -> String {
+        fn place(code: TokenStream, span: Span) -> TokenStream {
+            let move_to = |mut token: TokenTree| {
+                if let TokenTree::Group(group) = &token {
+                    token = TokenTree::Group(Group::new(group.delimiter(), place(group.stream(), span)));
+                }
+                token.set_span(span);
+                token
+            };
+            code.into_iter().map(move_to).collect()
+        }
+        let code = code.parse().unwrap_or_default();
+        // With a space, since another name may follow.
+        self.put(place(code, span)) + " "
+    }
+
     fn fill(&self, code: TokenStream) -> TokenStream {
         code.into_iter()
             .flat_map(|token| match token {
                 TokenTree::Ident(ident) => match ident.to_string().strip_prefix(PART).map(str::parse::<usize>) {
-                    Some(Ok(place)) => self.0[place].clone(),
+                    Some(Ok(place)) => self.fill(self.0[place].clone()),
                     _ => TokenTree::Ident(ident).into(),
                 },
                 TokenTree::Group(group) => {
@@ -41,35 +58,70 @@ pub fn all(input: Input) -> Result<TokenStream> {
     let name = input.name.to_string();
     let span = input.name.span();
     let words = words(&input.docs, &mut parts);
+    let has_wheres = !input.generics.wheres.is_empty();
+    let whole = match &input.attributes.whole {
+        Some(whole) => parts.put(whole.clone()),
+        None => "Self".to_string(),
+    };
     let made = match &input.body {
-        Body::Struct(shape) => of_struct(shape, &input.attributes, &words, &mut parts),
-        Body::Enum(variants) => of_enum(variants, &input.attributes, &words, &mut parts),
+        Body::Struct(shape) => of_struct(shape, &input.attributes, &words, &whole, &mut parts),
+        Body::Enum(variants) => of_enum(variants, &input.attributes, &words, &whole, &mut parts),
     };
     let generics = input.generics;
+    let types = generics.types;
     let (params, names, wheres) = (parts.put(generics.params), parts.put(generics.names), parts.put(generics.wheres));
-    let Made { uxv, fields } = made;
+    let Made { uxv, fields, walk } = made;
     let constants = match &input.body {
-        Body::Struct(Shape::Named(fields)) => constants(fields),
+        Body::Struct(Shape::Named(fields)) => constants(fields, &mut parts),
         _ => String::new(),
     };
     let fields = fields.map_or(String::new(), |fields| {
-        format!("#[automatically_derived] impl {params} ::uxv::made::Fields for {name} {names} {wheres} {{ {fields} }}")
+        format!(
+            "#[automatically_derived] impl<{params}> ::uxv::made::Fields for {name} {names} {wheres} {{ {fields} }}"
+        )
     });
+    // A struct is a whole of its own and stands anywhere, or a part of the one that it names.
+    let (whole, outer, more, given) = match &input.attributes.whole {
+        Some(whole) => (parts.put(whole.clone()), parts.put(whole.clone()), "", "let whole = __outer;"),
+        None => ("Self".to_string(), "__Outer".to_string(), "__Outer", "let whole = self; let __from = at.begin();"),
+    };
+    let back = if more.is_empty() { "" } else { "at.from(__from);" };
+    let bounds: String = types.iter().map(|name| format!("{name}: ::uxv::Part<{whole}>, ")).collect();
+    let wheres_and = match (bounds.is_empty(), has_wheres) {
+        (true, _) => wheres.clone(),
+        (false, true) => format!("{wheres} {bounds}"),
+        (false, false) => format!("where {bounds}"),
+    };
+    let own: String = input
+        .attributes
+        .own
+        .iter()
+        .map(|rule| {
+            let path = parts.put(rule.path.clone());
+            let call = format!("::uxv::made::of_all::<{whole}, _, _, _>({path}, {:?}, self, whole, at);", rule.name);
+            parts.put_at(rule.span, &call)
+        })
+        .collect();
     let code = format!(
-        "#[automatically_derived] #[allow(clippy::all, unused)] impl {params} ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
-         #[automatically_derived] #[allow(dead_code, missing_docs, unreachable_pub)] \
-         impl {params} {name} {names} {wheres} {{ {constants} }}"
+        "#[automatically_derived] #[allow(clippy::all, unused)] impl<{params}> ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields} \
+         #[automatically_derived] #[allow(clippy::all, unused)] \
+         impl<{params} {more}> ::uxv::Part<{outer}> for {name} {names} {wheres_and} {{ \
+             fn walk(&self, __outer: &{outer}, at: &mut ::uxv::Check) {{ {given} {walk} {own} {back} }} \
+         }} \
+         #[automatically_derived] impl<{params}> ::uxv::made::Nested for {name} {names} {wheres} {{ type Inside = Self; }} \
+         #[automatically_derived] #[allow(dead_code, missing_docs, unreachable_pub, private_interfaces, private_bounds)] \
+         impl<{params}> {name} {names} {wheres} {{ {constants} }}"
     );
     let code = code.parse().map_err(|error| Problem(span, format!("uxv has written code that is none: {error}")))?;
     Ok(parts.fill(code))
 }
 
 /// `SignUp::EMAIL`, a name for each field that the compiler knows.
-fn constants(fields: &[Field]) -> String {
+fn constants(fields: &[Field], parts: &mut Parts) -> String {
     let of = |field: &&Field| !matches!(field.way, Way::Skip | Way::Flatten);
     let write = |field: &Field| {
-        let constant = field.own.trim_start_matches("r#").to_uppercase();
-        format!("pub const {constant}: ::uxv::Field<Self> = ::uxv::Field::new({:?});", field.names[0])
+        let (constant, kind) = (field.own.trim_start_matches("r#").to_uppercase(), parts.put(field.kind.clone()));
+        format!("pub const {constant}: ::uxv::Field<Self, {kind}> = ::uxv::Field::new({:?});", field.names[0])
     };
     fields.iter().filter(of).map(write).collect()
 }
@@ -78,6 +130,8 @@ struct Made {
     uxv: String,
     /// For those that have names, which can stand among those of another struct.
     fields: Option<String>,
+    /// Runs the rules that read `whole`.
+    walk: String,
 }
 
 const READ: &str = "fn read(json: ::uxv::Json<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self>";
@@ -92,7 +146,45 @@ fn words(docs: &[TokenTree], parts: &mut Parts) -> String {
     format!("&[{}]", lines.join(", "))
 }
 
-fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Parts) -> Made {
+/// When rules run, with the code for the type of the whole.
+#[derive(Clone, Copy)]
+enum Phase<'a> {
+    /// While the data is read, or for a value that the program has made.
+    Near(&'a str),
+    /// Once all of it is there: only the rules that read the whole.
+    Far(&'a str),
+}
+
+impl Phase<'_> {
+    /// Goes into a value.
+    fn into(self, field: &Field, value: &str, parts: &mut Parts) -> String {
+        match self {
+            Phase::Near(_) => format!("::uxv::Uxv::check_in({value}, at);"),
+            Phase::Far(_) if is_plain(&field.kind) => String::new(),
+            Phase::Far(whole) => {
+                let kind = parts.put(field.kind.clone());
+                let span = field.kind.clone().into_iter().next().map_or_else(Span::call_site, |token| token.span());
+                parts.put_at(span, &format!("<{kind} as ::uxv::Part<{whole}>>::walk({value}, whole, at);"))
+            }
+        }
+    }
+}
+
+/// Whether nothing in this type can have rules, so that nobody has to go through a list of numbers.
+fn is_plain(kind: &TokenStream) -> bool {
+    const PLAIN: [&str; 21] = [
+        "String", "bool", "char", "u8", "u16", "u32", "u64", "u128", "usize", "i8", "i16", "i32", "i64", "i128",
+        "isize", "f32", "f64", "Option", "Vec", "Box", "str",
+    ];
+    kind.clone().into_iter().all(|token| match token {
+        TokenTree::Ident(ident) => PLAIN.contains(&ident.to_string().as_str()),
+        TokenTree::Punct(punct) => matches!(punct.as_char(), '<' | '>' | ','),
+        _ => false,
+    })
+}
+
+fn of_struct(shape: &Shape, attributes: &Container, words: &str, whole: &str, parts: &mut Parts) -> Made {
+    let (near, far) = (Phase::Near(whole), Phase::Far(whole));
     let of_self: fn(&Field) -> String = |field| format!("(&self.{})", field.own);
     match shape {
         Shape::Unit => Made {
@@ -102,9 +194,10 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Par
                 {SCHEMA} {{ <() as ::uxv::Uxv>::schema(schemas) }}"
             ),
             fields: None,
+            walk: String::new(),
         },
         Shape::Named(fields) => {
-            let code = Named::new(fields, attributes.has_default, parts);
+            let code = Named::new(fields, attributes.has_default, near, parts);
             let close = if attributes.is_loose { "" } else { "object.close(at);" };
             let default = match attributes.has_default {
                 true => "let __default: Self = ::core::default::Default::default();",
@@ -130,8 +223,9 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Par
                     }}
                     {CHECK} {{ {check} }}",
                     loose = attributes.is_loose,
-                    check = code.check(fields, of_self, parts),
+                    check = check_named(fields, of_self, near, parts),
                 ),
+                walk: check_named(fields, of_self, far, parts),
                 fields: Some(format!(
                     "fn read_fields(object: &mut ::uxv::made::Object<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self> {{
                         {default}
@@ -148,7 +242,7 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Par
             }
         }
         Shape::Tuple(fields) => {
-            let content = tuple(fields, parts);
+            let content = tuple(fields, near, parts);
             // One field alone is the value itself, with what may be missing in it.
             let like_it = match &fields[..] {
                 [field] if matches!(field.way, Way::Usual) => {
@@ -172,9 +266,10 @@ fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Par
                     all = content.all,
                     write = write_tuple(fields, of_self, parts),
                     schema = content.schema,
-                    check = check_tuple(fields, of_self, parts),
+                    check = check_tuple(fields, of_self, near, parts),
                 ),
                 fields: None,
+                walk: check_tuple(fields, of_self, far, parts),
             }
         }
     }
@@ -242,49 +337,84 @@ fn keywords(rules: &Rules, kind: &str, parts: &mut Parts) -> String {
     all
 }
 
-/// The checks of a field whose value is `__v`.
-fn checks(rules: &Rules, fields: &[Field], parts: &mut Parts) -> String {
+/// The checks of a field whose value is `__v`. `__o3` is the fourth field, and `__w3` whether that is right.
+fn checks(rules: &Rules, fields: &[Field], phase: Phase, parts: &mut Parts) -> String {
     let mut all = String::new();
-    for (limit, name) in [(&rules.min, "min"), (&rules.max, "max")] {
-        if let Some(limit) = limit {
-            all.push_str(&format!("::uxv::made::{name}(__v, {}, at);", parts.put(limit.clone())));
-        }
-    }
-    if let Some(form) = rules.form {
-        all.push_str(&format!("::uxv::made::form(__v, {form:?}, at);"));
-    }
     let place = |other: &proc_macro::Ident| fields.iter().position(|field| field.own == other.to_string()).unwrap_or(0);
-    if let Some(other) = &rules.same_as {
-        let (at, name) = (place(other), &fields[place(other)].names[0]);
-        all.push_str(&format!("if let {SOME}(__o) = __r{at} {{ ::uxv::made::same(__v, __o, {name:?}, at); }}"));
+    if let Phase::Near(_) = phase {
+        for (limit, name) in [(&rules.min, "min"), (&rules.max, "max")] {
+            if let Some(limit) = limit {
+                all.push_str(&format!("::uxv::made::{name}(__v, {}, at);", parts.put(limit.clone())));
+            }
+        }
+        if let Some(form) = rules.form {
+            all.push_str(&format!("::uxv::made::form(__v, {form:?}, at);"));
+        }
+        if let Some(other) = &rules.same_as {
+            let (at, name) = (place(other), &fields[place(other)].names[0]);
+            all.push_str(&format!(
+                "if let ({SOME}(__o), true) = (__r{at}, __w{at}) {{ ::uxv::made::same(__v, __o, {name:?}, at); }}"
+            ));
+        }
     }
     for rule in &rules.own {
         let path = parts.put(rule.path.clone());
         let others: Vec<usize> = rule.others.iter().map(place).collect();
         let list = |write: &dyn Fn(&usize) -> String| others.iter().map(write).collect::<String>();
-        let (found, looked) = (list(&|at| format!("{SOME}(__o{at}), ")), list(&|at| format!("__r{at}, ")));
-        let given = list(&|at| format!(", __o{at}"));
-        let call = format!("if !{path}(__v{given}) {{ at.issue({:?}, {NONE}); }}", rule.name);
+        let given = list(&|at| format!("__o{at}, "));
+        // One function for both phases, so that a mistake is shown once.
+        let (whole, given_whole) = match phase {
+            Phase::Near(whole) => (whole, NONE.to_string()),
+            Phase::Far(whole) => (whole, format!("{SOME}(whole)")),
+        };
+        let call = format!(
+            "::uxv::made::rule::<{whole}, _, _, _, _>({path}, {:?}, __v, ({given}), {given_whole}, at);",
+            rule.name
+        );
+        let call = parts.put_at(rule.span, &call);
+        let (found, looked) =
+            (list(&|at| format!("{SOME}(__o{at}), true, ")), list(&|at| format!("__r{at}, __w{at}, ")));
         all.push_str(&match others.is_empty() {
             true => call,
             false => format!("if let ({found}) = ({looked}) {{ {call} }}"),
         });
     }
     if let Some(each) = &rules.each {
-        let inner = checks(each, fields, parts);
-        all.push_str(&format!("::uxv::made::Items::each(__v, |__i, __v| at.item(__i, |at| {{ {inner} }}));"));
+        let inner = checks(each, fields, phase, parts);
+        if !inner.is_empty() {
+            all.push_str(&format!("::uxv::made::Items::each(__v, |__i, __v| at.item(__i, |at| {{ {inner} }}));"));
+        }
     }
     all
 }
 
-/// Runs the rules of all fields, where `__r0` and so on are those that there are.
-fn rules(fields: &[Field], place: impl Fn(usize, &Field, &str) -> String, parts: &mut Parts) -> String {
-    let all: Vec<(usize, String)> =
-        fields.iter().enumerate().map(|(at, field)| (at, checks(&field.rules, fields, parts))).collect();
-    all.into_iter()
-        .filter(|(_, code)| !code.is_empty())
-        .map(|(at, code)| format!("if let {SOME}(__v) = __r{at} {{ {} }}", place(at, &fields[at], &code)))
-        .collect()
+/// Runs the rules of all fields, where `__r0` and so on are those that there are. A field comes after those that its
+/// rules name, and these rules run only when those are right: one mistake is not to become two.
+fn rules(fields: &[Field], phase: Phase, place: impl Fn(usize, &Field, &str) -> String, parts: &mut Parts) -> String {
+    let order = crate::input::in_order(fields).unwrap_or_default();
+    let mut all = String::new();
+    for at in order {
+        let field = &fields[at];
+        let code = checks(&field.rules, fields, phase, parts);
+        if !code.is_empty() {
+            all.push_str(&format!("if let {SOME}(__v) = __r{at} {{ {} }}", place(at, field, &code)));
+        }
+        if fields.iter().any(|other| other.rules.names().any(|name| name.to_string() == field.own)) {
+            // Rules that have not run say nothing: a field is right only if those that it waits for are right too.
+            let others: String = field
+                .rules
+                .names()
+                .filter_map(|name| fields.iter().position(|other| other.own == name.to_string()))
+                .map(|other| format!("__w{other} && "))
+                .collect();
+            let own = match field.way {
+                Way::Flatten | Way::Skip => "true".to_string(),
+                _ => place(at, field, "at.is_right()").trim_end_matches(';').to_string(),
+            };
+            all.push_str(&format!("let __w{at} = {others}{own};"));
+        }
+    }
+    all
 }
 
 fn in_field(_: usize, field: &Field, code: &str) -> String {
@@ -301,7 +431,7 @@ struct Named {
 
 impl Named {
     /// Reads from `object`.
-    fn new(fields: &[Field], has_default: bool, parts: &mut Parts) -> Named {
+    fn new(fields: &[Field], has_default: bool, near: Phase, parts: &mut Parts) -> Named {
         let mut read = String::new();
         // What is flattened gets what the others have left.
         let (rest, own): (Vec<_>, Vec<_>) =
@@ -329,7 +459,7 @@ impl Named {
         for at in 0..fields.len() {
             read.push_str(&format!("let __r{at} = __f{at}.as_ref();"));
         }
-        read.push_str(&rules(fields, in_field, parts));
+        read.push_str(&rules(fields, near, in_field, parts));
         let all = fields.iter().enumerate().map(|(at, field)| format!("{}: __f{at}?, ", field.own)).collect();
         let mut shape = String::new();
         for field in fields {
@@ -350,22 +480,22 @@ impl Named {
         }
         Named { read, all, shape }
     }
+}
 
-    fn check(&self, fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
-        let mut code = String::new();
-        for (at, field) in fields.iter().enumerate() {
-            let value = value(field);
-            code.push_str(&format!("let __r{at} = {SOME}({value});"));
-            match field.way {
-                Way::Usual => {
-                    code.push_str(&format!("at.key({:?}, |at| ::uxv::Uxv::check_in({value}, at));", field.names[0]))
-                }
-                Way::Flatten => code.push_str(&format!("::uxv::Uxv::check_in({value}, at);")),
-                _ => {}
-            }
+/// Runs the rules for a value that is there.
+fn check_named(fields: &[Field], value: impl Fn(&Field) -> String, phase: Phase, parts: &mut Parts) -> String {
+    let mut code = String::new();
+    for (at, field) in fields.iter().enumerate() {
+        let value = value(field);
+        code.push_str(&format!("let __r{at} = {SOME}({value});"));
+        let into = phase.into(field, &value, parts);
+        match field.way {
+            Way::Usual if !into.is_empty() => code.push_str(&in_field(at, field, &into)),
+            Way::Flatten => code.push_str(&into),
+            _ => {}
         }
-        code + &rules(fields, in_field, parts)
     }
+    code + &rules(fields, phase, in_field, parts)
 }
 
 /// Writes into `entries`.
@@ -389,7 +519,7 @@ struct Tuple {
 }
 
 /// Reads from `json`. One field is the value itself, and more of them are a list.
-fn tuple(fields: &[Field], parts: &mut Parts) -> Tuple {
+fn tuple(fields: &[Field], near: Phase, parts: &mut Parts) -> Tuple {
     let (mut read, mut schemas) = (String::new(), Vec::new());
     if let [field] = fields {
         let (kind, one) = (parts.put(field.kind.clone()), read_one(field, parts));
@@ -409,7 +539,7 @@ fn tuple(fields: &[Field], parts: &mut Parts) -> Tuple {
     for at in 0..fields.len() {
         read.push_str(&format!("let __r{at} = __f{at}.as_ref();"));
     }
-    read.push_str(&rules(fields, in_place(fields.len()), parts));
+    read.push_str(&rules(fields, near, in_place(fields.len()), parts));
     let schema = match &schemas[..] {
         [one] => one.clone(),
         all => format!("::uxv::made::tuple(::std::vec![{}])", all.join(", ")),
@@ -430,17 +560,18 @@ fn write_tuple(fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut P
     format!("::uxv::made::write_list(out, &[{}])", all.join(", "))
 }
 
-fn check_tuple(fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
+fn check_tuple(fields: &[Field], value: impl Fn(&Field) -> String, phase: Phase, parts: &mut Parts) -> String {
     let place = in_place(fields.len());
     let mut code = String::new();
     for (at, field) in fields.iter().enumerate() {
         let value = value(field);
         code.push_str(&format!("let __r{at} = {SOME}({value});"));
-        if matches!(field.way, Way::Usual) {
-            code.push_str(&place(at, field, &format!("::uxv::Uxv::check_in({value}, at);")));
+        let into = phase.into(field, &value, parts);
+        if matches!(field.way, Way::Usual) && !into.is_empty() {
+            code.push_str(&place(at, field, &into));
         }
     }
-    code + &rules(fields, place, parts)
+    code + &rules(fields, phase, place, parts)
 }
 
 /// The name that a field of a variant has in the code.
@@ -463,8 +594,9 @@ fn pattern(variant: &Variant) -> String {
     }
 }
 
-fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mut Parts) -> Made {
-    let (mut read, mut write, mut check) = (String::new(), String::new(), String::new());
+fn of_enum(variants: &[Variant], attributes: &Container, words: &str, whole: &str, parts: &mut Parts) -> Made {
+    let (near, far) = (Phase::Near(whole), Phase::Far(whole));
+    let (mut read, mut write, mut check, mut walk) = (String::new(), String::new(), String::new(), String::new());
     let (mut schemas, mut units) = (Vec::new(), Vec::new());
     let tag = attributes.tag.as_deref();
     let close = if attributes.is_loose { "" } else { "object.close(at);" };
@@ -474,7 +606,7 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mu
         let names = variant.names.iter().map(|name| format!("{name:?}")).collect::<Vec<_>>().join(" | ");
         // From an object that is open: reads, closes and gives the value.
         let from_object = |fields: &[Field], parts: &mut Parts| {
-            let code = Named::new(fields, false, parts);
+            let code = Named::new(fields, false, near, parts);
             let read = format!(
                 "{{
                     let value = (|object: &mut ::uxv::made::Object<'_>, at: &mut ::uxv::Check| -> ::core::option::Option<Self> {{
@@ -485,7 +617,7 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mu
                 }}",
                 code.read, code.all
             );
-            (read, code.shape.clone(), code.check(fields, value, parts))
+            (read, code.shape.clone(), check_named(fields, value, near, parts))
         };
         let (content, written, checked, schema);
         match (&variant.shape, tag) {
@@ -511,14 +643,14 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mu
                     }}"
                 );
                 written = format!("::uxv::made::Fields::write_fields({}, entries);", bound(&fields[0]));
-                checked = check_tuple(fields, value, parts);
+                checked = check_tuple(fields, value, near, parts);
                 schema = format!("<{kind} as ::uxv::made::Fields>::shape(shape, schemas);");
             }
             (Shape::Tuple(fields), None) => {
-                let code = tuple(fields, parts);
+                let code = tuple(fields, near, parts);
                 content = format!("{{ {} {SOME}(Self::{ident}({})) }}", code.read, code.all);
                 written = write_tuple(fields, value, parts);
-                checked = check_tuple(fields, value, parts);
+                checked = check_tuple(fields, value, near, parts);
                 schema = code.schema;
             }
             (Shape::Named(fields), Some(_)) => {
@@ -542,6 +674,17 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mu
                 );
             }
         }
+        let walked = match &variant.shape {
+            Shape::Unit => String::new(),
+            Shape::Tuple(fields) => check_tuple(fields, value, far, parts),
+            Shape::Named(fields) => check_named(fields, value, far, parts),
+        };
+        // Without a tag, the name of the variant is a step on the way.
+        let is_bare = attributes.is_untagged || tag.is_some() || matches!(variant.shape, Shape::Unit);
+        walk.push_str(&match is_bare {
+            true => format!("{pattern} => {{ {walked} }}"),
+            false => format!("{pattern} => at.key({name:?}, |at| {{ {walked} }}), "),
+        });
         if attributes.is_untagged {
             read.push_str(&format!(
                 "|json: ::uxv::Json<'_>, at: &mut ::uxv::Check| -> ::core::option::Option<Self> {{ {content} }}, "
@@ -632,5 +775,6 @@ fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mu
             schemas.join(", ")
         ),
         fields: None,
+        walk: format!("match {on_self} {{ {walk} }}"),
     }
 }

@@ -449,7 +449,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `reduced_motion()` | `bool` | Whether the user wants less motion. Reactive |
 | `app_active()`, `app_state()` | `bool`, `AppState` | Whether the app is in front. Reactive |
 | `keyboard_visible()`, `hide_keyboard()` | `bool` | The keyboard on the screen. Reactive |
-| `form::<T>()` | `FormOf<T>` | A form of a struct: `check([…])`, `submit()`, `fill(data)`, `fail(field, text)`, `fail_all(text)`, `refuse(&errors)`, `get(field)`, `set(field, value)`, `value()`, `is_changed()` |
+| `form::<T>()` | `FormOf<T>` | A form of a struct: `check((…))`, `submit()`, `fill(data)`, `fail(field, text)`, `fail_all(text)`, `refuse(&errors)`, `get(field)`, `set(field, value)`, `value()`, `is_changed()` |
 | `set_form_words(\|issue\| …)` | | What forms say about mistakes |
 | `focus_handle()` | `Focus` | For a `TextInput`: `take()`, `release()`, `is_focused()` |
 | `scroll_handle()` | `Scroll` | For a `List` or a `ScrollView`: `to_start()`, `to_end()`, `to(points)`, `to_row(index)` |

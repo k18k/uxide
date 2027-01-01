@@ -152,7 +152,7 @@ fn Steps() -> impl IntoView {
     let form = form::<SignUp>();
     let step = signal(1);
     let next = move || {
-        if form.check([SignUp::EMAIL]) {
+        if form.check(SignUp::EMAIL) {
             step.set(2);
         }
     };

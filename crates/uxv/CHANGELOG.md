@@ -2,7 +2,14 @@
 
 ## Unreleased
 
-- `#[derive(Uxv)]` gives each field a name that the compiler knows: `SignUp::EMAIL`. Forms of Uxide use it. A constant of yours with the same name needs another one.
+- **Rules that read the whole**, from anywhere inside of it: a rule takes `&Order` after its value, and `#[uxv(in = Order)]` says what the struct is a part of. In anything else it does not compile.
+- **Rules that know where they are**: `&Place` has the index in every list around the value.
+- **Rules of a struct**: `#[uxv(rule = a_function)]` above it.
+- A rule can return an `Issue` with a code of its own, also one that points at an item of its list.
+- A rule takes `&str` for a `String`, and `&Option<T>` to run for `None` too.
+- `#[derive(Uxv)]` gives each field a name that the compiler knows, `SignUp::EMAIL`, and ways such as `Order::ITEMS.item(1).then(Item::COUNT)`. Forms of Uxide use them. A constant of yours with the same name needs another one.
+- To change: **a rule waits until the fields that it names are right**, `same_as` too. One mistake is one error now. Two rules that wait for each other do not compile; put them into one above the struct.
+- To change: a type with an `impl Uxv` of your own needs `impl<W> uxv::Part<W> for Color {}`, and a function that reads any data takes `T: uxv::Data` in place of `T: Uxv`.
 - A list that needs at least one item says "is empty", as a text does.
 
 ## 0.1.0 (2027-01-01)

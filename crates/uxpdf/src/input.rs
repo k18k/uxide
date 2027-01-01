@@ -25,7 +25,7 @@ impl FromInput for String {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Json<T>(pub T);
 
-impl<T: uxv::Uxv> FromInput for Json<T> {
+impl<T: uxv::Data> FromInput for Json<T> {
     fn from_input(input: Vec<u8>) -> Result<Self, Error> {
         let text = String::from_input(input)?;
         // Some programs on Windows begin a file with this mark.

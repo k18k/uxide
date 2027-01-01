@@ -351,7 +351,7 @@ fn Join() -> impl IntoView {
 
 - It shows every field, with its keyboard, and its mistakes at the right moment. Never disable the button for a mistake; `disabled: move || join.pending()` is for the time while it sends.
 - A layout of your own: put `Field { of: SignUp::EMAIL }` inside, in a `Row` or an `if`. An element inside a `Field` takes the place of the usual one, with `form.get(…)` and `form.set(…)`. Lists, maps and structs in the struct need that.
-- Steps: `if form.check([SignUp::EMAIL]) { step.set(2) }`. Data that comes later: `form.fill(data)`. From the server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
+- Steps: `if form.check(SignUp::EMAIL) { step.set(2) }`. Data that comes later: `form.fill(data)`. From the server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
 - Rules: `min`, `max`, `email`, `url`, `date`, `same_as = password`, `rule = a_function`. An empty text is fine unless the field says `min = 1`. Other languages: `set_form_words`. [More](https://docs.uxide.dev/guide/forms.html).
 
 ## Data from a server

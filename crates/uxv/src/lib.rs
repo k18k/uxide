@@ -7,13 +7,15 @@ mod errors;
 mod field;
 mod json;
 mod object;
+mod own;
 mod rules;
 mod schema;
 mod types;
 
 pub use errors::{Check, Errors, Issue, Step};
-pub use field::Field;
+pub use field::{Field, Path, Place, Spot};
 pub use json::Json;
+pub use own::{Data, Part};
 pub use schema::{Schemas, of_type};
 pub use types::Key;
 /// Reads, writes and checks a struct or an enum: see [the crate](crate).
@@ -22,8 +24,10 @@ pub use uxv_macros::Uxv;
 /// What the code of the macro calls. It may change with every version.
 #[doc(hidden)]
 pub mod made {
+    pub use crate::field::Nested;
     pub use crate::json::write_text;
     pub use crate::object::*;
+    pub use crate::own::{of_all, rule};
     pub use crate::rules::*;
     pub use crate::schema::{Shape, any_of, described, holds, limit, one_of, tuple, value_of};
     pub use crate::types::{read_text, write_as_text};
@@ -45,7 +49,7 @@ pub trait Uxv: Sized {
     /// What it looks like, as JSON Schema.
     fn schema(schemas: &mut Schemas) -> Json<'static>;
 
-    /// Runs the rules for what is in it.
+    /// Runs the rules for what is in it, but for those that read the whole.
     fn check_in(&self, _at: &mut Check) {}
 
     /// What `null` stands for, if it may stand there.
@@ -64,14 +68,23 @@ pub trait Uxv: Sized {
     }
 
     /// Reads JSON and checks it. Everything that is wrong comes at once.
-    fn from_json(text: &str) -> Result<Self, Errors> {
+    fn from_json(text: &str) -> Result<Self, Errors>
+    where
+        Self: Part<Self>,
+    {
         Self::from_value(Json::parse(text)?)
     }
 
     /// The same for data that was JSON before, or comes from another format.
-    fn from_value(json: Json<'_>) -> Result<Self, Errors> {
+    fn from_value(json: Json<'_>) -> Result<Self, Errors>
+    where
+        Self: Part<Self>,
+    {
         let mut at = Check::default();
         let value = Self::read(json, &mut at);
+        if let Some(value) = &value {
+            value.walk(value, &mut at);
+        }
         at.end(value)
     }
 
@@ -82,9 +95,13 @@ pub trait Uxv: Sized {
     }
 
     /// Runs the rules for a value that your program has made itself. [`from_json`](Self::from_json) has done it.
-    fn check(&self) -> Result<(), Errors> {
+    fn check(&self) -> Result<(), Errors>
+    where
+        Self: Part<Self>,
+    {
         let mut at = Check::default();
         self.check_in(&mut at);
+        self.walk(self, &mut at);
         at.end(Some(()))
     }
 
