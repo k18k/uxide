@@ -1,10 +1,9 @@
-# The documentation and uxide.dev behind tunnels of Entrypoint. The keys come from `.env` next to this file, and only the
-# tunnels have them. See README.md.
+# The documentation and uxide.dev behind a tunnel of Cloudflare. The keys come from `.env` next to this file, and
+# only the tunnels have them. See README.md.
 x-tunnel: &tunnel
-  image: ghcr.io/k18k/entrypoint-connector:0.2.1
   restart: unless-stopped
   depends_on: [docs]
-  # Longer than the connector takes to leave its group.
+  # Longer than it takes to let the last answers through.
   stop_grace_period: 40s
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -31,21 +30,23 @@ services:
     networks: [inside]
     logging: *logging
 
-  docs-tunnel:
+  # Cloudflare knows which address leads to which port, see README.md.
+  cloudflared:
     <<: *tunnel
-    command: ["tunnel", "--upstream", "http://docs:8080", "--health", "/health"]
+    image: cloudflare/cloudflared:2026.12.2
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    read_only: true
     environment:
-      ENTRYPOINT_CONNECT: ${DOCS_CONNECT}
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      start_period: 30s
+      start_interval: 1s
 
-  website-tunnel:
-    <<: *tunnel
-    command: ["tunnel", "--upstream", "http://docs:8082", "--health", "/health"]
-    environment:
-      ENTRYPOINT_CONNECT: ${WEBSITE_CONNECT}
-
-  # The old address of the playground, which only leads to the new one.
+  # The old address of the playground, on another domain, which only leads to the new one.
   old-playground-tunnel:
     <<: *tunnel
+    image: ghcr.io/k18k/entrypoint-connector:0.2.1
     command: ["tunnel", "--upstream", "http://docs:8081", "--health", "/health"]
     environment:
       ENTRYPOINT_CONNECT: ${OLD_PLAYGROUND_CONNECT}

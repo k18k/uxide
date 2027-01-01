@@ -30,7 +30,7 @@ docker run -d --restart=always -p 8080:8080 --memory 4g --cpus 2 --pids-limit 51
 
 One rust-analyzer answers all visitors. It takes 0.8 to 1.6 GB. On a server with 4 GB in all, or beside other services, use [`compose.yaml`](compose.yaml): one app is compiled at a time, and the container has no way to the internet. The proxy sends the domain to `172.31.77.2:8080`, and has to wait up to 90 seconds for an answer. The workflow *Playground image*, started by hand, builds the image that it names.
 
-A server without a public address takes [`compose.tunnel.yaml`](compose.tunnel.yaml) too, which adds a tunnel of [Entrypoint](https://github.com/k18k/entrypoint). Its key is in a `.env` file beside it, and only the tunnel has it:
+A server without a public address takes [`compose.tunnel.yaml`](compose.tunnel.yaml) too, which adds a [tunnel of Cloudflare](https://developers.cloudflare.com/tunnel/) to `http://172.31.77.2:8080`. Its token is `TUNNEL_TOKEN` in a `.env` file beside it, and only the tunnel has it:
 
 ```bash
 docker compose -f compose.yaml -f compose.tunnel.yaml up -d
