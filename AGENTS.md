@@ -75,4 +75,11 @@ When two ways of doing something, or two pieces of code that conflict, exclude e
 
 A later point never outweighs an earlier one. Say in the commit or the pull request what you have chosen and why.
 
+Who decides:
+
+- **The owner** decides what people see of Uxide: which features there are, what the public API looks like and how it feels to build with it. A new feature starts after their yes. Show them the API when it is new or differs from what the issue says.
+- **Whoever develops** decides the rest without asking: how it is built, in which order, and when a pull request is merged, which is only after every check is green. Fixing a bug needs no permission.
+
+The [principles](ROADMAP.md#principles) say what fits into Uxide and what does not.
+
 Code, comments and docs are in plain English. Comments explain why, not what.
