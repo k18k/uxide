@@ -152,8 +152,45 @@ fn remind(order: u32) {
 - iOS and the Mac show the number only if the user allows notifications. In a browser it needs an installed app.
 - On Android the number belongs to the notifications that are shown: without one there is none, and many phones have a dot in its place. `cancel` those that the user has read.
 - Android may show a notification some minutes late.
-- There are no buttons and no pictures in a notification, and none that comes again every day: plan each one.
+- There are no pictures in a notification, and none that comes again every day: plan each one.
 - A server can send some too: see [Messages from a server](push.md).
+
+### Buttons
+
+A `Notification` can have buttons, and one of them can ask for a text. A press does not open the app: it runs the function that `Notifications::on_button` got, also while the app is closed, and takes the notification away. Since 0.11, on iOS and Android.
+
+```rust,ignore (needs the parts of an app around it)
+use uxide::notifications::Notification;
+use uxide::prelude::*;
+
+fn tell(chat: &Chat) {
+    Notification::new(&chat.id, &chat.name, &chat.last)
+        .link(format!("/chats/{}", chat.id))
+        .reply("answer", "Answer")
+        .button("read", "Mark as read")
+        .show();
+}
+
+#[uxide::wake]
+fn wake() {
+    Notifications::on_button(async |pressed| match pressed.button.as_str() {
+        "answer" => send(&pressed.id, &pressed.text).await,
+        _ => mark_as_read(&pressed.id).await,
+    });
+}
+
+#[uxide::main]
+fn main() {
+    wake();
+    uxide::launch(App);
+}
+```
+
+- `pressed` has the `id` of the notification, the `button`, the `text` of the user and the `link`.
+- There may be no screen when it runs, so it works with `data_dir`, `Secrets` and your own requests. It has some ten seconds.
+- `.after(3600)` shows it in an hour. Android shows three buttons, and iOS shows them after a long press.
+- On Linux, Windows and the Mac the notification comes without buttons. In a browser nothing comes.
+- In a test the user is `app.press_notification("7", "answer", "On my way")`.
 
 ## In front or in the background
 

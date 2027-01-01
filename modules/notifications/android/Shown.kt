@@ -1,4 +1,4 @@
-// For: dev.uxide.Notifications dev.uxide.Push dev.uxide.Badge
+// For: dev.uxide.Notifications dev.uxide.Push dev.uxide.Badge dev.uxide.Buttons
 // Shared by the native halves of ../mod.rs.
 package dev.uxide
 
@@ -7,9 +7,13 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
 
 /** Notifications on the screen: those the app has planned, and those of a server. */
 internal object Shown {
@@ -63,11 +67,27 @@ internal object Shown {
         return left
     }
 
-    fun show(context: Context, id: String, title: String?, text: String?, link: String?) {
+    /** What a press does: [ButtonReceiver] hears of it, which is only in an app with buttons. */
+    private fun button(context: Context, id: String, link: String?, button: JSONObject): Notification.Action {
+        val (name, label) = button.getString("id") to button.getString("label")
+        val press = Intent().setClassName(context, "dev.uxide.ButtonReceiver")
+            .putExtra("id", id).putExtra("button", name).putExtra("link", link)
+        val isReply = button.getBoolean("is_reply")
+        // Android writes the text of the user into it.
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (isReply) mutable else PendingIntent.FLAG_IMMUTABLE
+        val pending = PendingIntent.getBroadcast(context, "$id\n$name".hashCode(), press, flags)
+        val action = Notification.Action.Builder(null, label, pending)
+        if (isReply) action.addRemoteInput(RemoteInput.Builder("text").setLabel(label).build())
+        return action.build()
+    }
+
+    /** The [buttons] are JSON, as the Rust half writes them. */
+    fun show(context: Context, id: String, title: String?, text: String?, link: String?, buttons: String? = null) {
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
         link?.let { open.data = Uri.parse(it) }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val notification = Notification.Builder(context, channel(context))
+        val builder = Notification.Builder(context, channel(context))
             .setSmallIcon(context.resources.getIdentifier("uxide_notification", "drawable", context.packageName))
             .setContentTitle(title)
             .setContentText(text)
@@ -75,7 +95,8 @@ internal object Shown {
             .setContentIntent(PendingIntent.getActivity(context, id.hashCode(), open, flags))
             .setAutoCancel(true)
             .setNumber(number(context, id))
-            .build()
-        context.getSystemService(NotificationManager::class.java).notify(id, 0, notification)
+        val all = JSONArray(buttons ?: "[]")
+        for (place in 0 until all.length()) builder.addAction(button(context, id, link, all.getJSONObject(place)))
+        context.getSystemService(NotificationManager::class.java).notify(id, 0, builder.build())
     }
 }

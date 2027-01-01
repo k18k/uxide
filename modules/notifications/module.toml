@@ -4,7 +4,10 @@
 "UxidePush.swift" = { "aps-environment" = "development" }
 # The app and the program that iOS starts for a message share files and secrets. The first group for the
 # Keychain is the one that an app has by itself, so what is there already stays readable.
-"UxideWoken.swift" = { "aps-environment" = "development" }
+# These two call the function with `#[uxide::wake]`, and no app without one can be linked with them. So they are in
+# a debug build too only if the app calls them, as what is named here is.
+"UxideWoken.swift" = {}
+"UxidePressed.swift" = {}
 "UxideWaking.swift" = { "com.apple.security.application-groups" = ["group.$(UXIDE_APP_ID)"], "keychain-access-groups" = ["$(AppIdentifierPrefix)$(UXIDE_APP_ID)"] }
 
 [mac.entitlements]
@@ -31,6 +34,12 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+'''
+"Buttons.kt" = '''
+        <!-- Hears of the buttons in a notification. -->
+        <receiver
+            android:name="dev.uxide.ButtonReceiver"
+            android:exported="false" />
 '''
 "Push.kt" = '''
         <!-- Takes the messages of a server from Firebase. -->

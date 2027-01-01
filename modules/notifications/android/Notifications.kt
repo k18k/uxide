@@ -1,4 +1,4 @@
-// For: dev.uxide.Notifications
+// For: dev.uxide.Notifications dev.uxide.Buttons
 // The native half of ../mod.rs.
 package dev.uxide
 
@@ -16,21 +16,8 @@ class Notifications {
     fun ask(call: Call) = Shown.ask(call) { granted -> call.reply(granted) }
 
     fun show(call: Call) {
-        val context = call.context
-        val id = call.string("id")
-        val intent = Intent(context, NotificationReceiver::class.java)
-            .putExtra("id", id)
-            .putExtra("title", call.string("title"))
-            .putExtra("text", call.string("text"))
-        if (!call.arguments.isNull("link")) intent.putExtra("link", call.string("link"))
-        val seconds = call.long("seconds")
-        if (seconds <= 0) {
-            Planned.forget(context, id)
-            NotificationReceiver.show(context, intent)
-        } else {
-            Planned.keep(context, id, intent, System.currentTimeMillis() + seconds * 1000)
-            Planned.start(context, id, intent, seconds * 1000)
-        }
+        val link = if (call.arguments.isNull("link")) null else call.string("link")
+        show(call.context, call.string("id"), call.string("title"), call.string("text"), link, call.long("seconds"), null)
         call.reply()
     }
 
@@ -41,10 +28,29 @@ class Notifications {
         context.getSystemService(NotificationManager::class.java).cancel(id, 0)
         call.reply()
     }
+
+    internal companion object {
+        /** At once, or in so many [seconds]. The [buttons] are JSON. */
+        fun show(context: Context, id: String, title: String, text: String, link: String?, seconds: Long, buttons: String?) {
+            val intent = Intent(context, NotificationReceiver::class.java)
+                .putExtra("id", id).putExtra("title", title).putExtra("text", text)
+            link?.let { intent.putExtra("link", it) }
+            buttons?.let { intent.putExtra("buttons", it) }
+            if (seconds <= 0) {
+                Planned.forget(context, id)
+                NotificationReceiver.show(context, intent)
+            } else {
+                Planned.keep(context, id, intent, System.currentTimeMillis() + seconds * 1000)
+                Planned.start(context, id, intent, seconds * 1000)
+            }
+        }
+    }
 }
 
 /** Notifications for later. The system forgets its alarms when the phone restarts, so they are written down too. */
 private object Planned {
+    private val parts = listOf("title", "text", "link", "buttons")
+
     private fun list(context: Context) = context.getSharedPreferences("uxide.notifications", Context.MODE_PRIVATE)
 
     private fun alarm(context: Context, id: String, intent: Intent, flags: Int): PendingIntent? =
@@ -52,7 +58,7 @@ private object Planned {
 
     fun keep(context: Context, id: String, intent: Intent, time: Long) {
         val note = JSONObject().put("time", time)
-        for (name in listOf("title", "text", "link")) intent.getStringExtra(name)?.let { note.put(name, it) }
+        for (name in parts) intent.getStringExtra(name)?.let { note.put(name, it) }
         list(context).edit().putString(id, note.toString()).apply()
     }
 
@@ -80,7 +86,7 @@ private object Planned {
         for ((id, note) in list(context).all) {
             val content = JSONObject(note as? String ?: continue)
             val intent = Intent(context, NotificationReceiver::class.java).putExtra("id", id)
-            for (name in listOf("title", "text", "link")) if (content.has(name)) intent.putExtra(name, content.getString(name))
+            for (name in parts) if (content.has(name)) intent.putExtra(name, content.getString(name))
             start(context, id, intent, maxOf(0, content.getLong("time") - System.currentTimeMillis()))
         }
     }
@@ -97,7 +103,7 @@ class NotificationReceiver : BroadcastReceiver() {
     companion object {
         fun show(context: Context, content: Intent) {
             fun text(name: String) = content.getStringExtra(name)
-            Shown.show(context, text("id") ?: "", text("title"), text("text"), text("link"))
+            Shown.show(context, text("id") ?: "", text("title"), text("text"), text("link"), text("buttons"))
         }
     }
 }

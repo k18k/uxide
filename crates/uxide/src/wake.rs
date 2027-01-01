@@ -30,3 +30,13 @@ pub(crate) fn woken(message: &str, done: impl FnOnce(String) + 'static) {
         None => done(String::new()),
     }
 }
+
+/// Whether somebody listens to this kind.
+pub(crate) fn hears(kind: &str) -> bool {
+    HANDLERS.with_borrow(|all| all.iter().any(|(known, _)| *known == kind))
+}
+
+#[cfg(test)]
+pub(crate) fn forget(kind: &str) {
+    HANDLERS.with_borrow_mut(|all| all.retain(|(known, _)| *known != kind));
+}

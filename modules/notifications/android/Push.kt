@@ -166,10 +166,12 @@ class PushService : FirebaseMessagingService() {
             val answer = waking(applicationContext, sent) ?: return show()
             return when (answer.optString("do")) {
                 "quiet", "ring" -> Unit
-                "show" -> Shown.show(
-                    applicationContext, answer.getString("id"), answer.getString("title"), answer.getString("text"),
-                    answer.optString("link").ifEmpty { null },
-                )
+                "show" -> answer.getJSONObject("notification").let {
+                    Shown.show(
+                        applicationContext, it.getString("id"), it.getString("title"), it.getString("text"),
+                        it.getString("link").ifEmpty { null }, it.getJSONArray("buttons").toString(),
+                    )
+                }
                 else -> show()
             }
         }
