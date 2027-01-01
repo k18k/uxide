@@ -246,7 +246,9 @@ fn Call(friend: VideoFeed) -> impl IntoView {
 # assert_eq!(app.natives().len(), 2);
 ```
 
-What arrives from a decoder goes to `feed.show(frame)`, from any thread, as I420: brightness and two colors, and how far the picture has to be turned. The screen always takes the newest one. `feed.clear()` takes it away. The camera stops when nothing holds the `CameraVideo` any more. For the sound see [the call itself](push.md#the-call-itself).
+What arrives from a decoder goes to `feed.show(frame)`, from any thread, as I420: brightness and two colors, and how far the picture has to be turned. The screen always takes the newest one. `feed.clear()` takes it away. The camera stops when nothing holds the `CameraVideo` any more. To go from the front to the back, start the other one: it takes the place of the first.
+
+The iOS simulator has no camera, so `CameraVideo` gives a picture to try with there: blue for the front and green for the back, with a bar that moves and a light corner at the top left. For the sound see [the call itself](push.md#the-call-itself).
 
 ## Lottie animations
 

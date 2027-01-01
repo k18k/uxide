@@ -157,7 +157,7 @@ web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "The simulator has no camera. The picture of `CameraVideo` was seen on an iPhone that is held upright, not yet on one that is turned.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "The simulator gives a made-up picture. That of a real camera was seen on an iPhone that is held upright, not yet on one that is turned.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 elements = ["WebView"]
