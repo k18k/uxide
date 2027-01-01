@@ -1380,6 +1380,7 @@ dependencies = [
  "soup3",
  "tokio",
  "uxide-macros",
+ "uxv",
  "wasm-bindgen",
  "wasmi",
  "web-sys",

@@ -83,7 +83,7 @@ impl Issue {
             "uniqueKeys" => "has the same key twice".into(),
             "enum" => format!("is none of {limit}"),
             "anyOf" => "fits none of the variants".into(),
-            "minLength" if limit == "1" => "is empty".into(),
+            "minLength" | "minItems" if limit == "1" => "is empty".into(),
             "minLength" => format!("has fewer than {limit} characters"),
             "maxLength" => format!("has more than {limit} characters"),
             "minimum" => format!("is less than {limit}"),

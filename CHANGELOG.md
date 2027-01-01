@@ -16,6 +16,7 @@ New, on iOS and Android:
 
 New, on every platform:
 
+- **Forms that come from a struct**: `form::<SignUp>()` and `Form { form: form, on_submit: join, "Join" }` make the fields, their keyboards, their rules and what is said about mistakes out of a struct with `#[derive(Uxv)]`. `Field { of: SignUp::EMAIL }` is for a layout of your own. See [the guide](https://docs.uxide.dev/guide/forms.html). (#240)
 - **`WebView` with `before`**: JavaScript that runs in each page before its own scripts, for settings that a page asks for at its start. In a browser only in your own pages. See [the guide](https://docs.uxide.dev/guide/web-view.html#something-for-the-start-of-a-page). (#233)
 
 New, for developers:
@@ -34,6 +35,8 @@ Fixed:
 - iOS: `CameraVideo` gives upright pictures in landscape too. Not tried on a phone yet. (#217)
 - Fewer messages in every build that nobody can do anything about. (#227)
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
+
+To change in your app: `Form`, the files and texts for a server, is called `FormData` now, and does the same. `Form` and `Field` are the new elements, so a component of yours with one of these names needs another.
 
 To change in your app: `Notifications::show` with its five arguments is gone. Write `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; `Notification` is in the prelude. In a test, `native_calls()` names it `Notifying.show`.
 

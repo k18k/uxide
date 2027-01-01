@@ -99,16 +99,16 @@ enum Field {
 /// use uxide::prelude::*;
 ///
 /// fn upload(photo: PickedFile, status: Signal<String>) {
-///     let form = Form::new().text("title", "Receipt").file("photo", photo);
+///     let form = FormData::new().text("title", "Receipt").file("photo", photo);
 ///     Request::post("/receipts").send_form(form, move |answer| status.set(format!("{answer:?}")));
 /// }
 /// ```
 #[derive(Default)]
-pub struct Form {
+pub struct FormData {
     fields: Vec<(String, Field)>,
 }
 
-impl Form {
+impl FormData {
     pub fn new() -> Self {
         Self::default()
     }
@@ -132,7 +132,7 @@ fn quoted(text: &str) -> String {
 impl Request {
     /// Sends `form` as the body (`multipart/form-data`). The files are read
     /// into memory first, so this is for photos and documents, not for films.
-    pub fn send_form(self, form: Form, done: impl FnOnce(Result<crate::Response, String>) + 'static) {
+    pub fn send_form(self, form: FormData, done: impl FnOnce(Result<crate::Response, String>) + 'static) {
         let context = Context::current();
         let done: HttpDone = Box::new(move |answer| context.run(|| done(answer)));
         // Unlike anything in the files.

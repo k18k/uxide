@@ -1064,6 +1064,7 @@ dependencies = [
  "serde_json",
  "soup3",
  "uxide-macros",
+ "uxv",
  "wasm-bindgen",
  "web-sys",
  "windows-collections",
@@ -1082,6 +1083,17 @@ dependencies = [
  "quote",
  "syn 3.0.12",
 ]
+
+[[package]]
+name = "uxv"
+version = "0.1.0"
+dependencies = [
+ "uxv-macros",
+]
+
+[[package]]
+name = "uxv-macros"
+version = "0.1.0"
 
 [[package]]
 name = "version-compare"

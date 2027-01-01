@@ -318,6 +318,42 @@ assert_eq!(app.texts(), ["Saved"]);
 
 Changing the layout rebuilds what is inside the `if`, so create shared state above it. `window_size()` gives exact points.
 
+## Forms
+
+A form comes from a struct, also for one field. Do not write signals, checks and error texts by hand. `cargo add uxv`:
+
+```rust
+use uxide::prelude::*;
+use uxv::Uxv;
+
+#[derive(Uxv)]
+struct SignUp {
+    #[uxv(email, label = "E-mail")]
+    email: String,
+    #[uxv(password, min = 8)]
+    password: String,
+    #[uxv(rule = accepted, label = "I agree to the terms")]
+    terms: bool,
+}
+
+fn accepted(terms: &bool) -> bool {
+    *terms
+}
+
+#[component]
+fn Join() -> impl IntoView {
+    let form = form::<SignUp>();
+    ux! { Form { form: form, on_submit: |data: SignUp| alert("Welcome", &data.email), "Join" } }
+}
+# let app = uxide::headless::Headless::mount(Join);
+# app.click("Join");
+```
+
+- It shows every field, with its keyboard, and its mistakes at the right moment. Never disable the button for a mistake; `disabled: move || join.pending()` is for the time while it sends.
+- A layout of your own: put `Field { of: SignUp::EMAIL }` inside, in a `Row` or an `if`. An element inside a `Field` takes the place of the usual one, with `form.get(…)` and `form.set(…)`. Lists, maps and structs in the struct need that.
+- Steps: `if form.check([SignUp::EMAIL]) { step.set(2) }`. Data that comes later: `form.fill(data)`. From the server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
+- Rules: `min`, `max`, `email`, `url`, `date`, `same_as = password`, `rule = a_function`. An empty text is fine unless the field says `min = 1`. Other languages: `set_form_words`. [More](https://docs.uxide.dev/guide/forms.html).
+
 ## Data from a server
 
 Use `query` to read and `mutation` to write. For a form with several steps use `mutation_async(async |input: T| { …?; Ok(()) })`: both have `run`, `run_then`, `pending()` and `error()`, so never keep those by hand. For a server of your own see the next part. Requests and timers can be awaited without `tokio` or `reqwest` (see Async code). Add `serde` with the `derive` feature; it is not in the prelude.
@@ -526,7 +562,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
 - For a PDF (invoice, receipt, report, ticket) use the crate `uxpdf`: a function with `#[pdf]` and `uxpdf! { … }`, in a file of its own, then `share_file("receipt.pdf", "application/pdf", Receipt(order).bytes()?)`. See the [guide](https://docs.uxide.dev/guide/pdf.html).
-- `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
+- `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(FormData::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; without `after` at once. `Notifications::cancel(id)` removes it. `Notifications::badge(count)` sets the number on the icon of the app, 0 takes it away; also in `#[uxide::wake]`.
 - Buttons (iOS, Android): `.reply("answer", "Answer").button("read", "Mark as read")` on a `Notification`. In `#[uxide::wake]`: `Notifications::on_button(async |pressed| …)` with `pressed.id`, `.button`, `.text`, `.link`. Tests: `app.press_notification("7", "answer", "Yes")`.
 - Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` is serde: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.

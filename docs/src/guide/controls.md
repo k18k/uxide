@@ -1,8 +1,8 @@
-# Forms, choices and menus
+# Choices and menus
 
-This page shows the controls of a form or a settings screen: sliders, choices, checkboxes, progress and menus. Since 0.2.
+This page shows the controls of a settings screen, one by one: sliders, choices, checkboxes, progress and menus. Since 0.2.
 
-`TextInput` and `Switch` are in [Elements and layout](elements.md#text-fields-and-switches), the pickers for dates in [Dates and times](dates.md). Each control is the platform's own, tied to a signal both ways: the user changes the signal, and the signal changes the control.
+A form with rules for what goes in comes from a struct: see [Forms](forms.md). `TextInput` and `Switch` are in [Elements and layout](elements.md#text-fields-and-switches), the pickers for dates in [Dates and times](dates.md). Each control is the platform's own, tied to a signal both ways: the user changes the signal, and the signal changes the control.
 
 ```rust
 use uxide::prelude::*;

@@ -124,6 +124,26 @@ Only for `ScrollView`:
 | `text`, or a string | text | yes |
 | `disabled` | `bool` | yes |
 
+### Form
+
+| Property | Type | Follows |
+|---|---|---|
+| `form` | `FormOf<T>`, from `form::<T>()` | |
+| `on_submit` | `\|data: T\| …` | |
+| `text`, or a string | text: the button | yes |
+| `disabled` | `bool` | yes |
+| `gap` | number | |
+
+### Field
+
+Its `label` stands above it, in place of that of the struct.
+
+| Property | Type | Follows |
+|---|---|---|
+| `of` | `SignUp::EMAIL`, made by `#[derive(Uxv)]` | |
+| `placeholder` | text | |
+| `form` | `FormOf<T>`, only for two forms of one struct | |
+
 ### Slider
 
 | Property | Type | Follows |
@@ -375,7 +395,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `fetch_json(url)`, `fetch_json_with(\|\| url)` | `Resource<T>` | Loads without a cache: `get()` is a `Load<T>`, `reload()` |
 | `Request::get(url)`, `post`, `put`, `delete`, `new(method, url)` | `Request` | `.header(…)`, `.json(&value)`, `.body(…)`, then `.await`, `.fetch::<T>()`, `.send(…)`, `.send_json(…)`, `.send_form(form, …)`, `.download(…)`, `.upload(…)` |
 | `Response` | | `status`, `body`, `header(name)`, `text()`, `json::<T>()` |
-| `Form::new()` | `Form` | `.text(name, value)`, `.file(name, file)` |
+| `FormData::new()` | `FormData` | `.text(name, value)`, `.file(name, file)` |
 | `http::set_base_url(url)`, `http::set_header(name, value)` | | For every request to your server |
 | `socket(url, \|message: T\| …)` | `Socket` | A WebSocket with JSON: `send(&value)`, `is_open()` |
 | `socket_text(url, …)`, `socket_bytes(url, …)` | `Socket` | With texts or bytes: `send_text`, `send_bytes` |
@@ -429,6 +449,8 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `reduced_motion()` | `bool` | Whether the user wants less motion. Reactive |
 | `app_active()`, `app_state()` | `bool`, `AppState` | Whether the app is in front. Reactive |
 | `keyboard_visible()`, `hide_keyboard()` | `bool` | The keyboard on the screen. Reactive |
+| `form::<T>()` | `FormOf<T>` | A form of a struct: `check([…])`, `submit()`, `fill(data)`, `fail(field, text)`, `fail_all(text)`, `refuse(&errors)`, `get(field)`, `set(field, value)`, `value()`, `is_changed()` |
+| `set_form_words(\|issue\| …)` | | What forms say about mistakes |
 | `focus_handle()` | `Focus` | For a `TextInput`: `take()`, `release()`, `is_focused()` |
 | `scroll_handle()` | `Scroll` | For a `List` or a `ScrollView`: `to_start()`, `to_end()`, `to(points)`, `to_row(index)` |
 | `on_key(\|key: Key\| …)` | | Hears a real keyboard |
