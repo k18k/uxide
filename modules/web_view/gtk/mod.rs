@@ -124,6 +124,7 @@ pub(super) fn decide(element: ElementRef, _id: u32, go: bool, reply: Reply<()>) 
 /// The widget of a `WebView`. `wanted` follows signals.
 pub(super) fn page(
     element: ElementRef,
+    first: Option<String>,
     (media, asks): (bool, bool),
     wanted: impl Fn() -> (Option<String>, Option<String>) + 'static,
     tell: Tell,
@@ -147,7 +148,7 @@ pub(super) fn page(
         pages.retain(|_, page| page.view.upgrade().is_some());
         pages.insert(element.id(), own.clone());
     });
-    prepare(web, &view, media);
+    prepare(web, &view, first.as_deref(), media);
     hear(web, &view, &tell);
 
     let address = Rc::new(RefCell::new(String::new()));
@@ -170,16 +171,19 @@ pub(super) fn page(
     view
 }
 
-fn prepare(web: &WebKit, view: &gtk4::Widget, media: bool) {
+fn prepare(web: &WebKit, view: &gtk4::Widget, first: Option<&str>, media: bool) {
     // SAFETY: the view is alive. It owns its settings and the manager, and the manager copies the
-    // script, so the one made here is given back.
+    // scripts, so those made here are given back.
     let settings: glib::Object = unsafe {
         let view: Object = view.as_ptr().cast();
         let manager = (web.webkit_web_view_get_user_content_manager)(view);
         (web.webkit_user_content_manager_register_script_message_handler)(manager, c"uxide".as_ptr(), null());
-        let script = (web.webkit_user_script_new)(c(BRIDGE).as_ptr(), 1, 0, null(), null());
-        (web.webkit_user_content_manager_add_script)(manager, script);
-        (web.webkit_user_script_unref)(script);
+        for script in [Some(BRIDGE), first].into_iter().flatten() {
+            // Only in the page itself and not in its frames, and before its own scripts.
+            let script = (web.webkit_user_script_new)(c(script).as_ptr(), 1, 0, null(), null());
+            (web.webkit_user_content_manager_add_script)(manager, script);
+            (web.webkit_user_script_unref)(script);
+        }
         from_glib_none((web.webkit_web_view_get_settings)(view))
     };
     // What a version does not have stays off.

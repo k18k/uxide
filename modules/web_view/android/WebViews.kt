@@ -31,6 +31,9 @@ class WebPageView(context: Context) : FrameLayout(context) {
     private val questions = HashMap<Int, String>()
     private var asked = 0
     private var failed = false
+    private var hasBefore = false
+    /** The script for the start of a page, where the phone has no exact way for it. */
+    private var late: String? = null
 
     init {
         web.settings.javaScriptEnabled = true
@@ -54,11 +57,25 @@ class WebPageView(context: Context) : FrameLayout(context) {
             // In the page this is `uxide.post("text")`.
             web.addJavascriptInterface(Listener(), "uxide")
         }
+        if (!page.isNull("before") && !hasBefore) {
+            hasBefore = true
+            // It goes into the frames of a page too.
+            val script = "if (window === window.top) " + page.getString("before")
+            if (!start(page.getString("starter"), script)) late = script
+        }
         when {
             // A secure address: without one a page may not use the camera.
             !page.isNull("html") -> web.loadDataWithBaseURL("https://app.localhost/", page.getString("html"), "text/html", "utf-8", null)
             !page.isNull("source") -> web.loadUrl(page.getString("source"))
         }
+    }
+
+    /** The file for it is in the app only if Rust names it. */
+    private fun start(name: String, script: String): Boolean = try {
+        @Suppress("UNCHECKED_CAST")
+        (Class.forName(name).getDeclaredConstructor().newInstance() as (WebView, String) -> Boolean)(web, script)
+    } catch (_: ClassNotFoundException) {
+        false
     }
 
     internal fun decide(id: Int, go: Boolean) {
@@ -108,6 +125,8 @@ class WebPageView(context: Context) : FrameLayout(context) {
 
         override fun onPageStarted(web: WebView, url: String, icon: android.graphics.Bitmap?) {
             failed = false
+            // The first scripts of the page may have run already.
+            late?.let { web.evaluateJavascript(it, null) }
         }
 
         override fun onPageFinished(web: WebView, url: String) {

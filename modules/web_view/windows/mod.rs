@@ -98,6 +98,7 @@ pub(super) fn decide(element: ElementRef, _id: u32, go: bool, reply: Reply<()>) 
 /// The view of a `WebView`. `wanted` follows signals.
 pub(super) fn page(
     element: ElementRef,
+    first: Option<String>,
     (media, asks): (bool, bool),
     wanted: impl Fn() -> (Option<String>, Option<String>) + 'static,
     tell: Tell,
@@ -124,7 +125,10 @@ pub(super) fn page(
     let hear = move |event| own.upgrade().is_some_and(|page| page.hear(event, asks, &told));
     let own = Rc::downgrade(&page);
     let failed = tell.clone();
-    engine::open(page.window, BRIDGE, media, hear, move |made| match (own.upgrade(), made) {
+    let mut scripts = vec![BRIDGE.to_string()];
+    // It would go into the frames of a page too.
+    scripts.extend(first.map(|first| format!("if (window === window.top) {first}")));
+    engine::open(page.window, scripts, media, hear, move |made| match (own.upgrade(), made) {
         (Some(page), Ok(web)) => page.begin(web),
         // The element is gone already.
         (None, Ok(web)) => web.close(),

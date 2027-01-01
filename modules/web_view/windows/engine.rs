@@ -306,11 +306,11 @@ pub(super) enum Event {
     },
 }
 
-/// Makes a page that fills nothing yet. `script` runs in every page before its own ones. `hear`
+/// Makes a page that fills nothing yet. `scripts` run in every page before its own ones. `hear`
 /// answers whether a page may go somewhere.
 pub(super) fn open(
     window: HWND,
-    script: &'static str,
+    scripts: Vec<String>,
     media: bool,
     hear: impl Fn(Event) -> bool + 'static,
     done: impl FnOnce(Result<Web, String>) + 'static,
@@ -327,7 +327,7 @@ pub(super) fn open(
             match web {
                 Ok(web) => {
                     web.prepare(media, hear);
-                    web.clone().add_script(script, move || done(Ok(web)));
+                    web.clone().add_scripts(scripts.into_iter(), move || done(Ok(web)));
                 }
                 Err(reason) => done(Err(reason)),
             }
@@ -412,6 +412,13 @@ impl Web {
                 about.set(5, true);
             });
         }
+    }
+
+    /// One after the other, and `done` once the engine has all of them.
+    fn add_scripts(self, mut scripts: std::vec::IntoIter<String>, done: impl FnOnce() + 'static) {
+        let Some(script) = scripts.next() else { return done() };
+        let done: Box<dyn FnOnce()> = Box::new(done);
+        self.clone().add_script(&script, move || self.add_scripts(scripts, done));
     }
 
     fn add_script(self, script: &str, done: impl FnOnce() + 'static) {

@@ -67,7 +67,9 @@ customElements.define("uxide-web-view", class extends HTMLElement {
     const media = this.wanted.media ? " allow-same-origin" : "";
     this.frame.sandbox = "allow-scripts allow-forms allow-popups allow-modals allow-downloads" + media;
     const start = base ? `<base href="${base.replaceAll('"', "%22")}">` : "";
-    this.frame.srcdoc = `<!doctype html>${start}<script>${uxide.pageScript(this.wanted.asks)}</${"script"}>` + html;
+    // Apart from the other one, which a mistake in it must not stop.
+    const before = this.wanted.before ? `<script>${this.wanted.before.replace(/<\/script/gi, "<\\/script")}</${"script"}>` : "";
+    this.frame.srcdoc = `<!doctype html>${start}<script>${uxide.pageScript(this.wanted.asks)}</${"script"}>${before}` + html;
   }
 
   go(url) {

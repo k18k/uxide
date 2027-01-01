@@ -281,6 +281,7 @@ It has only the properties of every visible element.
 | `source` | text: an address | yes |
 | `html` | text: the page itself, instead of a `source` | yes |
 | `page` | `WebPage`, from `web_page()` | |
+| `before` | text: JavaScript that runs before the scripts of each page | |
 | `media` | `bool`: the page may use camera and microphone | |
 | `on_load` | `\|\| …` | |
 | `on_error` | `\|reason: String\| …` | |

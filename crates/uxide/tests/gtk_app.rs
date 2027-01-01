@@ -308,9 +308,11 @@ mod app {
                 WebView {
                     page: page,
                     grow: 1,
+                    before: "window.word = 'ready'",
                     html: r#"<script>
                         addEventListener("uxide", (event) => uxide.post("heard " + event.detail));
-                        onload = () => uxide.post("ready");
+                        const word = window.word;
+                        onload = () => uxide.post(word);
                     </script><a id=a href="https://example.com/done?id=7">Go</a>"#,
                     on_message: said,
                     on_error: |reason: String| note(format!("no page: {reason}")),

@@ -76,6 +76,7 @@ dev.uxide.LottieView
 dev.uxide.Menus
 dev.uxide.Notifications
 dev.uxide.NowPlaying
+dev.uxide.PageStart
 dev.uxide.Photos
 dev.uxide.Players
 dev.uxide.Pressing

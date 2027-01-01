@@ -27,6 +27,10 @@ trait WebViews {
 
 type Decide = Rc<dyn Fn(&str) -> bool>;
 
+/// A script, and the name of the Kotlin that can run it in time. Only `WebView::before` names that, so an app has it
+/// and its library only with a call of it.
+type Before = (String, &'static str);
+
 /// The name of the native element, also in tests.
 pub(crate) const NAME: &str = "WebView";
 
@@ -69,6 +73,7 @@ pub struct WebView {
     source: Option<Prop<String>>,
     html: Option<Prop<String>>,
     page: Option<WebPage>,
+    before: Option<Before>,
     media: bool,
     on_load: Option<Rc<dyn Fn()>>,
     on_error: Option<Rc<dyn Fn(String)>>,
@@ -105,6 +110,28 @@ impl WebView {
     /// A handle to act on the page; see [`web_page`].
     pub fn page(mut self, page: WebPage) -> Self {
         self.page = Some(page);
+        self
+    }
+
+    /// JavaScript that runs in each page this shows, before the scripts of the page: for settings that it
+    /// asks for at its start. Put what the page should find on `window`.
+    ///
+    /// ```
+    /// # use uxide::prelude::*;
+    /// # #[component]
+    /// # fn Board() -> impl IntoView {
+    /// ux! { WebView { source: "https://example.com/board", before: "window.settings = { theme: 'dark' }", grow: 1 } }
+    /// # }
+    /// # let app = uxide::headless::Headless::mount(Board);
+    /// # assert!(app.native_data("WebView").unwrap()["before"].as_str().unwrap().contains("window.settings"));
+    /// ```
+    ///
+    /// It also runs where a link leads. Look at `location.origin` in it before you hand over a secret. It stays as it
+    /// was when the view was made. In a browser it works for your own pages only: those given as `html` or as an asset.
+    #[inline]
+    pub fn before(mut self, script: impl Into<String>) -> Self {
+        // In braces, so that a `const` in it is not one of the page, the same everywhere.
+        self.before = Some((format!("{{\n{}\n}}", script.into()), "dev.uxide.PageStart"));
         self
     }
 
@@ -152,10 +179,12 @@ impl WebView {
 
 impl IntoView for WebView {
     fn into_view(self) -> Node {
-        let WebView { source, html, page, media, on_load, on_error, on_message, on_navigate, mut frame } = self;
+        let WebView { source, html, page, before, media, on_load, on_error, on_message, on_navigate, mut frame } = self;
         let element = page.map(|page| page.element).or(frame.element_ref).unwrap_or_else(element_ref);
         frame.element_ref = Some(element);
         let (talks, asks) = (on_message.is_some(), on_navigate.is_some());
+        #[cfg(any(uxide_gtk, uxide_windows))]
+        let first = before.as_ref().map(|(script, _)| script.clone());
         #[cfg(any(uxide_gtk, uxide_windows))]
         let wanted = {
             let (source, html) = (source.clone(), html.clone());
@@ -185,6 +214,8 @@ impl IntoView for WebView {
                 json!({
                     "source": source.as_ref().map(Prop::current),
                     "html": html.as_ref().map(Prop::current),
+                    "before": before.as_ref().map(|(script, _)| script),
+                    "starter": before.as_ref().map(|(_, starter)| starter),
                     "media": media,
                     "talks": talks,
                     "asks": asks,
@@ -196,11 +227,11 @@ impl IntoView for WebView {
             });
         #[cfg(uxide_gtk)]
         {
-            native = native.widget(move || gtk::page(element, (media, asks), wanted, hear));
+            native = native.widget(move || gtk::page(element, first, (media, asks), wanted, hear));
         }
         #[cfg(uxide_windows)]
         {
-            native = native.widget(move || windows::page(element, (media, asks), wanted, hear));
+            native = native.widget(move || windows::page(element, first, (media, asks), wanted, hear));
         }
         native.frame = frame;
         native.into_view()

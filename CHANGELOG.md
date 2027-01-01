@@ -13,6 +13,10 @@ New, on iOS and Android:
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://docs.uxide.dev/guide/media.html#frames-of-your-own). The iOS simulator, which has no camera, gives a made-up picture (#218).
 - **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. It knows where the sound can go and where it goes now, and sends it to Bluetooth, a cable, the ear or the loudspeaker (#224). `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
 
+New, on every platform:
+
+- **`WebView` with `before`**: JavaScript that runs in each page before its own scripts, for settings that a page asks for at its start. In a browser only in your own pages. See [the guide](https://docs.uxide.dev/guide/web-view.html#something-for-the-start-of-a-page). (#233)
+
 New, for developers:
 
 - The command says so when another version of `uxide` wrote the project for Xcode, Gradle, Linux or Windows last, and one built from a branch says its commit: `uxide 0.11.0+20a09b0`. Two versions on one computer led to errors of Xcode that had nothing to do with the app. (#220)
