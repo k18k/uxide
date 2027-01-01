@@ -81,6 +81,8 @@ Who decides:
 - **The owner** decides what people see of Uxide: which features there are, what the public API looks like and how it feels to build with it. A new feature starts after their yes. Show them the API when it is new or differs from what the issue says.
 - **Whoever develops** decides the rest without asking: how it is built, in which order, and when a pull request is merged, which is only after every check is green. Fixing a bug needs no permission.
 
+Until version 1.0 the API may change freely. When there is a better shape, change it and take the old one out: no second way beside it, no deprecated names, no code for old versions. Say in `CHANGELOG.md` what people have to change.
+
 The [principles](ROADMAP.md#principles) say what fits into Uxide and what does not.
 
 Code, comments and docs are in plain English. Comments explain why, not what.
