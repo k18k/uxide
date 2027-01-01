@@ -33,7 +33,7 @@ A program can also make the SVG itself. The crates that draw charts, such as `pl
 # let view =
 uxpdf! {
     Row { gap: 30, align: Align::Center,
-        QrCode { data: "https://k18k.github.io/uxide/uxpdf/", width: 80 }
+        QrCode { data: "https://docs.uxide.dev/uxpdf/", width: 80 }
         View { align: Align::Center, gap: 4, BarCode { data: "UX-2026-0042", height: 40 } Text { font_size: 8, letter_spacing: 1, "UX-2026-0042" } }
     }
 }

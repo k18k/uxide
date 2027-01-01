@@ -1,4 +1,4 @@
-//! The app of the tutorial: https://k18k.github.io/uxide/tutorial/index.html
+//! The app of the tutorial: https://docs.uxide.dev/tutorial/index.html
 
 use serde::{Deserialize, Serialize};
 use uxide::prelude::*;

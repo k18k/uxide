@@ -368,9 +368,7 @@ impl Release {
 pub fn run(platforms: &[&str], back: bool) -> Result<(), String> {
     let project = Project::find()?;
     if project.packages().is_none() {
-        return Err(
-            "this app has no patchable components, see https://k18k.github.io/uxide/guide/patches.html".to_string()
-        );
+        return Err("this app has no patchable components, see https://docs.uxide.dev/guide/patches.html".to_string());
     }
     let all = [Platform::Ios, Platform::Android];
     let mut wanted = Vec::new();

@@ -118,3 +118,12 @@ jobs:
             *) title="Uxide $VERSION" latest=true ;;
           esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --latest="$latest" --notes-file notes.md
+
+  # The playground shows the version that people install.
+  playground:
+    needs: [check, github-release]
+    if: ${{ !cancelled() && needs.github-release.result == 'success' && needs.check.outputs.project == 'uxide' }}
+    permissions:
+      contents: read
+      packages: write # to publish the image
+    uses: ./.github/workflows/playground-image.yml

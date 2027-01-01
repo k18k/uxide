@@ -6,7 +6,7 @@
 //! bound to it, so changing the signal updates that one native view directly.
 //! There is no virtual DOM, no re-rendering and no diffing.
 //!
-//! The [guide](https://k18k.github.io/uxide/) explains the framework step by step.
+//! The [guide](https://docs.uxide.dev/) explains the framework step by step.
 //!
 //! ```
 //! use uxide::prelude::*;

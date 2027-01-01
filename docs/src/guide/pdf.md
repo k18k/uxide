@@ -1,10 +1,10 @@
 # PDF documents
 
-This page shows how an app or its server makes a PDF: a receipt to share, a ticket, a monthly report. That is the work of [uxpdf](https://k18k.github.io/uxide/uxpdf/), a crate of its own from the same repository. It needs no browser and no other program, and it works on phones, on servers and in browsers.
+This page shows how an app or its server makes a PDF: a receipt to share, a ticket, a monthly report. That is the work of [uxpdf](https://docs.uxide.dev/uxpdf/), a crate of its own from the same repository. It needs no browser and no other program, and it works on phones, on servers and in browsers.
 
 ![An invoice, a report with a chart and a résumé, made with uxpdf](../images/uxpdf-templates.jpg)
 
-[Try it in the browser](https://k18k.github.io/uxide/uxpdf/playground/): change the code on the left, and the page on the right follows.
+[Try it in the browser](https://docs.uxide.dev/uxpdf/playground/): change the code on the left, and the page on the right follows.
 
 ## In the app
 
@@ -85,4 +85,4 @@ share_file("receipt.pdf", "application/pdf", file);
 
 ## What else it can do
 
-Tables that repeat their heading on every page, page numbers, a list of contents, themes, charts, QR codes, passwords, archives (PDF/A) and electronic invoices. There are [templates](https://k18k.github.io/uxide/uxpdf/templates.html) for an invoice, a report, a letter, a ticket, a certificate and a résumé. It does not read HTML or change files that exist: the page [Compared with others](https://k18k.github.io/uxide/uxpdf/compared.html) says when another tool is the better choice.
+Tables that repeat their heading on every page, page numbers, a list of contents, themes, charts, QR codes, passwords, archives (PDF/A) and electronic invoices. There are [templates](https://docs.uxide.dev/uxpdf/templates.html) for an invoice, a report, a letter, a ticket, a certificate and a résumé. It does not read HTML or change files that exist: the page [Compared with others](https://docs.uxide.dev/uxpdf/compared.html) says when another tool is the better choice.

@@ -796,7 +796,7 @@ pub fn build(as_bundle: bool, test_key: bool, architectures: Option<&str>) -> Re
     check_signing(&project)?;
     if as_bundle && !is_signed {
         return Err("Google Play takes only signed bundles: name your key under [android.signing] in uxide.toml, \
-                    see https://k18k.github.io/uxide/guide/ship.html#android"
+                    see https://docs.uxide.dev/guide/ship.html#android"
             .to_string());
     }
     let sdk = sdk()?;
@@ -835,7 +835,7 @@ pub fn build(as_bundle: bool, test_key: bool, architectures: Option<&str>) -> Re
             "A phone that has the app with another key refuses it. Do not remove that app to get around this: its"
         );
         println!("data goes with it. Another `id` puts both beside each other, see");
-        println!("https://k18k.github.io/uxide/guide/ship.html#try-a-release-build-on-a-phone");
+        println!("https://docs.uxide.dev/guide/ship.html#try-a-release-build-on-a-phone");
         return Ok(());
     }
     let name = if is_signed { "app-release.apk" } else { "app-release-unsigned.apk" };
@@ -846,7 +846,7 @@ pub fn build(as_bundle: bool, test_key: bool, architectures: Option<&str>) -> Re
         println!("To try it on a phone: `uxide build android --test-key`");
         println!(
             "To publish it: name your key under [android.signing] in uxide.toml, see \
-             https://k18k.github.io/uxide/guide/ship.html#android"
+             https://docs.uxide.dev/guide/ship.html#android"
         );
     }
     println!("For Google Play make a bundle: `uxide build android --bundle`.");

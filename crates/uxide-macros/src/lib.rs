@@ -989,14 +989,14 @@ fn name_signals(function: &mut ItemFn) {
 /// `#[component(ios, android)]` is a component for these targets only, and
 /// `#[component(not(web))]` one for all but that. Using it on another one is an error of
 /// the compiler, unless `else` says what is there instead: `ux! { Scanner {} else { Text { "…" } } }`,
-/// or `else {}` for nothing. See the [guide](https://k18k.github.io/uxide/guide/targets.html).
+/// or `else {}` for nothing. See the [guide](https://docs.uxide.dev/guide/targets.html).
 ///
 /// # Patches
 ///
 /// With the feature `patchable`, `#[component(patchable)]` makes a component that a patch can
 /// replace in an app that is in the stores already, and `#[component(native)]` one that
 /// always stays as it was built, also where a patchable one uses it. See the
-/// [guide](https://k18k.github.io/uxide/guide/patches.html).
+/// [guide](https://docs.uxide.dev/guide/patches.html).
 #[proc_macro_attribute]
 pub fn component(attribute: TokenStream, item: TokenStream) -> TokenStream {
     let targets = match targets::Targets::of(&attribute.clone().into()) {

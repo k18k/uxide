@@ -2,7 +2,7 @@
 //! documentation. Tests of Uxide compare that page with the code.
 
 const QUICK: &str = include_str!("../../docs/src/reference/quick.md");
-const DOCS: &str = "https://k18k.github.io/uxide/";
+const DOCS: &str = "https://docs.uxide.dev/";
 
 /// An example of each element. Each compiles where it is put in, without a line
 /// anywhere else.
@@ -64,7 +64,7 @@ pub const SNIPPETS: &[(&str, &str)] = &[
     (
         "Image",
         r#"Image {
-    source: "https://k18k.github.io/uxide/images/uxide-logo-color-on-light.svg",
+    source: "https://docs.uxide.dev/images/uxide-logo-color-on-light.svg",
     height: 60,
     alt: "The logo of Uxide",
 }"#,

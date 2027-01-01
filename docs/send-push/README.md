@@ -1,6 +1,6 @@
 # Sending messages to apps
 
-The part of a server that sends notifications to apps made with Uxide: through Apple to iPhones, through Firebase to Android and with Web Push to browsers. It is for reading, trying and copying into a server of your own, and is not published as a crate. The [guide](https://k18k.github.io/uxide/guide/push.html) has the steps before it.
+The part of a server that sends notifications to apps made with Uxide: through Apple to iPhones, through Firebase to Android and with Web Push to browsers. It is for reading, trying and copying into a server of your own, and is not published as a crate. The [guide](https://docs.uxide.dev/guide/push.html) has the steps before it.
 
 `src/lib.rs` makes the requests and sends nothing, so it fits every HTTP client that knows HTTP/2. `src/main.rs` sends them with `curl`:
 

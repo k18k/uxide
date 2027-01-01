@@ -265,7 +265,7 @@ From `uxide new`:
 
 From `uxide patch`, and from `uxide build` for an app with [patches](../guide/patches.md).
 
-- `` this app has no patchable components, see https://k18k.github.io/uxide/guide/patches.html ``: `uxide` in `Cargo.toml` lacks the feature `patchable`.
+- `` this app has no patchable components, see https://docs.uxide.dev/guide/patches.html ``: `uxide` in `Cargo.toml` lacks the feature `patchable`.
 - `` the app has the feature `patchable` of `uxide` and no component with `#[component(patchable)]`: mark one, or take the feature out of Cargo.toml ``: The app would carry an interpreter for nothing.
 - `` the package `…` does not compile (see above) ``: The patchable components are compiled for `wasm32-wasip1` too. A crate with threads or C code may not work there.
 - `` the app has to compile for this computer too, as for `cargo test` (see above) ``: The command asks the app itself for its components and their properties.
@@ -287,7 +287,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `could not list simulators (…). Is Xcode installed?`: The command line tools alone are not enough. `uxide doctor` says how to choose Xcode.
 - `warning: a change will take longer to load: …`: `--hot` could not write down how the app is compiled, so Cargo does it after every change. The reason stands behind it, such as a full disk.
 - `Could not reload: …. Waiting for the next change.`: `--hot` goes on with the old code. Save again, or restart the command.
-- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#ios``: For `uxide build ios --archive`.
+- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://docs.uxide.dev/guide/ship.html#ios``: For `uxide build ios --archive`.
 - `a value under [ios.entitlements] has a variable that only Xcode knows: connect an iPhone to this Mac once, so that Xcode can sign the archive itself`: Without a registered device `uxide` writes the entitlements into the archive, and knows only `$(AppIdentifierPrefix)`, `$(TeamIdentifierPrefix)`, `$(PRODUCT_BUNDLE_IDENTIFIER)` and `$(CFBundleIdentifier)`. You can also write the value itself.
 - ``there is no archive yet: run `uxide build … --archive` first``: `uxide submit` uploads what that command made.
 - ``the archive is version … (…), but uxide.toml says … (…): run `uxide build … --archive` again``: `uxide.toml` was changed after the build.
@@ -295,14 +295,14 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `a key of App Store Connect needs all of UXIDE_APPLE_KEY, UXIDE_APPLE_KEY_ID and UXIDE_APPLE_ISSUER`: Only some of the three variables are set.
 - `UXIDE_APPLE_KEY names …, which is not a file`: It is the path of the `.p8` file.
 - `The app asks the user for something: say why with … under [ios.info] in uxide.toml.`: The App Store refuses an app without these texts.
-- `The app uses … (…). The App Store wants the reason: say it with … under [ios.privacy.reasons] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#what-apple-wants-to-know`: Code of yours or of a dependency uses a part of the system that Apple asks about.
+- `The app uses … (…). The App Store wants the reason: say it with … under [ios.privacy.reasons] in uxide.toml, see https://docs.uxide.dev/guide/ship.html#what-apple-wants-to-know`: Code of yours or of a dependency uses a part of the system that Apple asks about.
 
 ## The command: macOS
 
 - `an app for the Mac can only be built on a Mac`: Leave `mac` out of `app.platforms` on other computers.
 - `an app for the Mac can only be tested on a Mac`: `cargo test` runs the same tests on any computer.
 - `the app has sent no picture`: The window of the test was not there yet, or the app has ended.
-- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://k18k.github.io/uxide/guide/mac.html``: For `uxide build mac --archive`.
+- ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://docs.uxide.dev/guide/mac.html``: For `uxide build mac --archive`.
 - ``Apple did not accept the app (see above); `xcrun notarytool log` has the reasons``: The app is built and signed, but other Macs would refuse to open it.
 - ``the Keychain of a Mac wants a signed app: set `team` under [ios] in uxide.toml``: From `Secrets`, in an app that nobody has signed.
 
@@ -317,7 +317,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `` `…` is not connected. Connected:… ``: The serial is another one.
 - `could not start the emulator: …`: Start it once in Android Studio to see why.
 - `the emulator did not finish starting in four minutes`: Start it in Android Studio, then run the command again.
-- `Google Play takes only signed bundles: name your key under [android.signing] in uxide.toml, see https://k18k.github.io/uxide/guide/ship.html#android`: For `uxide build android --bundle`.
+- `Google Play takes only signed bundles: name your key under [android.signing] in uxide.toml, see https://docs.uxide.dev/guide/ship.html#android`: For `uxide build android --bundle`.
 - `` `--test-key` is for an APK that you try on a phone, and `--bundle` for Google Play ``: Choose one of them.
 - `a key needs both UXIDE_KEYSTORE and UXIDE_KEY_ALIAS, or [android.signing] in uxide.toml`: One of the two is not set, and `uxide.toml` does not name it either.
 - `the keystore … is not there`: The path under `[android.signing]` starts at `uxide.toml`.
@@ -339,7 +339,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `openssl does not take the key: …`: The `private_key` in the file of the account is damaged.
 - `could not run curl: …`: `curl` is missing.
 - `` this can be `uxide submit ios`, `mac` or `android` ``: The web is not submitted; see [Hosting a web app](../guide/hosting.md).
-- ``No messages of a server on Android without `google_services`: https://k18k.github.io/uxide/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
+- ``No messages of a server on Android without `google_services`: https://docs.uxide.dev/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
 
 ## The command: web
 
@@ -367,11 +367,11 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `there is no home folder`: Uxide Preview is built in `~/.cache/uxide`. Set `HOME`, or `XDG_CACHE_HOME` for another place.
 - `could not open …: …`: The folder in which Uxide Preview is built. The system says why.
 - `wasm-opt failed, so the code stays as it is: …`: The build is complete, only larger.
-- ``No messages of a server on Android without `google_services`: https://k18k.github.io/uxide/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
+- ``No messages of a server on Android without `google_services`: https://docs.uxide.dev/guide/push.html#android``: The app calls `register` and has no Firebase project, so on Android it gets an error instead of a token. Name its `google-services.json` with `google_services` under `[android]`. The build goes on.
 
 ## The command: tests, format, versions
 
-- ``this app has no tests for a device. They go into a module with `#[uxide::tests]`, see https://k18k.github.io/uxide/guide/testing.html``: Tests with `#[test]` run with `cargo test` only.
+- ``this app has no tests for a device. They go into a module with `#[uxide::tests]`, see https://docs.uxide.dev/guide/testing.html``: Tests with `#[test]` run with `cargo test` only.
 - `tests failed on: …`: The failed tests are above, with a picture of the screen.
 - ``tests in a browser need Chrome, Chromium, Edge or Brave. If you have one elsewhere, name it in `CHROME`.``: The variable holds the path of the program.
 - `nothing was heard of the app for … seconds: it has crashed or hangs`: Run the app with `uxide run` to see its messages.

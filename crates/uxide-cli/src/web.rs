@@ -164,7 +164,7 @@ fn generate(
             None => println!(
                 "The app registers for messages of a server, but has no key for them, so in a browser it gets an error \
                  instead of a token: set `push_key` under [web] in uxide.toml, see \
-                 https://k18k.github.io/uxide/guide/push.html#web"
+                 https://docs.uxide.dev/guide/push.html#web"
             ),
         }
     }

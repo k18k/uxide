@@ -66,9 +66,9 @@ The Xcode, Gradle and web projects are generated in `target/uxide/` on every run
 | `cargo test` | Runs the tests. No device needed. Do this first. |
 | `uxide build web` | Release build. Also `ios` and `android`; signed for the stores with `ios --archive` and `android --bundle`. `uxide submit` uploads them: only when asked to. |
 | `uxide run web --watch` | Runs and rebuilds after each change. **Does not end by itself**, so start it in the background. |
-| `uxide run mac`, `uxide build mac` | An app for macOS, only on a Mac with Xcode: `--watch`, `--hot`; `build` makes a `.dmg`, `--archive` one for the App Store. `mac` is a target of its own beside `ios`; its Swift comes from `ios/` and `mac/`. See the [guide](https://k18k.github.io/uxide/guide/mac.html) |
-| `uxide run gtk`, `uxide build gtk` | An app for Linux with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://k18k.github.io/uxide/guide/gtk.html) |
-| `uxide run windows`, `uxide build windows` | An app with WinUI 3, only on Windows 11: `--watch`, `--hot`. `build` makes a folder with the `.exe` and a `.zip`, and with `--msi` an installer too. See the [guide](https://k18k.github.io/uxide/guide/windows.html) |
+| `uxide run mac`, `uxide build mac` | An app for macOS, only on a Mac with Xcode: `--watch`, `--hot`; `build` makes a `.dmg`, `--archive` one for the App Store. `mac` is a target of its own beside `ios`; its Swift comes from `ios/` and `mac/`. See the [guide](https://docs.uxide.dev/guide/mac.html) |
+| `uxide run gtk`, `uxide build gtk` | An app for Linux with GTK 4, only on Linux; needs `libgtk-4-dev libsoup-3.0-dev`, and Clang to ship it. `build` makes `.deb`, `.rpm` and a package for pacman, with `--arch x86_64,aarch64,armv7` or `all`. See the [guide](https://docs.uxide.dev/guide/gtk.html) |
+| `uxide run windows`, `uxide build windows` | An app with WinUI 3, only on Windows 11: `--watch`, `--hot`. `build` makes a folder with the `.exe` and a `.zip`, and with `--msi` an installer too. See the [guide](https://docs.uxide.dev/guide/windows.html) |
 | `uxide doctor` | Says what is missing for the platforms of the app |
 | `uxide clean` | Deletes old builds when the disk is full; `--all` everything that can be built again. Better than `cargo clean`, which also deletes the names for crash reports |
 | `uxide run … --env NAME=value` | `env("NAME")` returns it in the running app, `None` in a released one |
@@ -487,7 +487,7 @@ assert_eq!(app.dialogs(), ["Not added: Sign in first"]);
 - Never put a check into single procedures: write a middleware that makes another type of context, and take that.
 - Every call is a `POST /rpc/posts.add` with JSON. Do not add methods or addresses.
 - For released apps: a new argument has to be an `Option`, and a field that an answer has must stay. For anything else add a new procedure.
-- The [guide](https://k18k.github.io/uxide/guide/server.html) has the limits, a middleware that sees the answer, and how it fits into axum, and [another page](https://k18k.github.io/uxide/guide/sessions.html) signing in and out.
+- The [guide](https://docs.uxide.dev/guide/server.html) has the limits, a middleware that sees the answer, and how it fits into axum, and [another page](https://docs.uxide.dev/guide/sessions.html) signing in and out.
 
 ## Async code
 
@@ -525,7 +525,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 
 - `storage` is not encrypted. Tokens go into `Secrets::set(key, value).run()`, `Secrets::get(key).then(|token| …)`, on every platform.
 - `data_dir()` and `cache_dir()` give crates that keep files a folder; `None` on the web.
-- For a PDF (invoice, receipt, report, ticket) use the crate `uxpdf`: a function with `#[pdf]` and `uxpdf! { … }`, in a file of its own, then `share_file("receipt.pdf", "application/pdf", Receipt(order).bytes()?)`. See the [guide](https://k18k.github.io/uxide/guide/pdf.html).
+- For a PDF (invoice, receipt, report, ticket) use the crate `uxpdf`: a function with `#[pdf]` and `uxpdf! { … }`, in a file of its own, then `share_file("receipt.pdf", "application/pdf", Receipt(order).bytes()?)`. See the [guide](https://docs.uxide.dev/guide/pdf.html).
 - `pick_photo(|file| …)`, `take_photo`, `pick_file` give a `PickedFile`: use `file.url` as an `Image` source, and send it with `Request::post(url).send_form(Form::new().text("title", "Lunch").file("photo", file), |answer| …)`. iOS needs `NSCameraUsageDescription` for the camera.
 - `Notifications::ask()`, then `Notifications::show(id, title, text, seconds, link)`. `Notifications::badge(count)` sets the number on the icon of the app, 0 takes it away; also in `#[uxide::wake]`.
 - Messages from a server: `Notifications::on_token(|token| …)` in the root component sends every token to your server (`token` is serde: `service`, `token`), `Notifications::register().await` in a tap asks the user and gives `Result<PushToken, String>`, `on_message(|message| true)` hears of one while the app is in front and says whether it is shown, `unregister()` when the user signs out. A tap opens the `link` in the message by itself. It needs `google_services = "google-services.json"` under `[android]`, `push_key` under `[web]`, and a `team` for iOS; see the guide page `push`. Tests: `app.reply_native("Push.register", PushToken::new(PushService::Firebase, "abc"))`, `app.receive_push(&message)`.
@@ -538,7 +538,7 @@ In tests, `answer_dialog`, `respond` and `advance` let the code go on. Other thr
 - `sign_in(OAuth::new(authorize_url, client_id).redirect("myapp://signed-in").scopes(["profile"])).await` opens the provider in the system's browser (PKCE and state are done); then `code.exchange(token_url).await` gives `Tokens` to keep in `Secrets`, with `is_fresh()` and `renew(…)`. `sign_in_at(address, redirect)` opens an address that a library has made and gives back the last one. `uxide::sign_in::AppleSignIn` on iOS. Tests: `app.sign_in("myapp://signed-in?code=abc")`.
 - `on_screen(|screen| track(screen.name()))` in the root component hears of every screen the user sees, for analytics; `screen.route()` is `/orders/{id}`.
 - `load_flags(url)` in the root component, then `flag("name", true)`, `flag_value("size", 20)`, `update_required()` and `open_store()`; `app_info().version`; `on_crash_report(|report| …)` hands over the last crash as `report.json`.
-- Patches for released apps, only if the user wants them: the feature `patchable` of `uxide`, `#[component(patchable)]` on what may change, `#[component(native)]` on what a patchable component uses and must stay native. Their properties are values with serde, `Signal`s of them or `Rc<dyn Fn(…)>`; context and `global_signal` do not cross. `uxide patch keys` once, `[patchable]` with `url` and `keys`, commit `patches.lock` after `uxide build`, then `uxide patch ios android`. Read https://k18k.github.io/uxide/guide/patches.html first.
+- Patches for released apps, only if the user wants them: the feature `patchable` of `uxide`, `#[component(patchable)]` on what may change, `#[component(native)]` on what a patchable component uses and must stay native. Their properties are values with serde, `Signal`s of them or `Rc<dyn Fn(…)>`; context and `global_signal` do not cross. `uxide patch keys` once, `[patchable]` with `url` and `keys`, commit `patches.lock` after `uxide build`, then `uxide patch ios android`. Read https://docs.uxide.dev/guide/patches.html first.
 - `[values]` in `uxide.toml` holds what the app reads with `app_value!("server")` (checked by the compiler, no secrets); `[variant.staging]` changes `id`, `name`, `icon`, `values` and other keys for `uxide run ios --variant staging`.
 - `[splash]` in `uxide.toml` sets the splash screen (`image`, `background`, `dark_background`); `keep_splash_while(move || matches!(data.get(), Load::Loading))` in the first screen keeps it until the data is there.
 - `assets = "assets"` in `uxide.toml` ships a folder: `Image { source: asset("images/empty.png") }`, `read_asset("defaults.json", |file| …)`.
@@ -641,11 +641,11 @@ fn sign_in(open: Signal<bool>) {
 # assert_eq!(app.native_calls().len(), 1);
 ```
 
-`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://k18k.github.io/uxide/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
+`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://docs.uxide.dev/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
 
 When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything serde writes, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 
-Before you use an element or a module on a platform for the first time, look it up in [What works where](https://k18k.github.io/uxide/reference/support.html) ([as Markdown](https://k18k.github.io/uxide/reference/support.md)). It has every element, module and command for iOS, Android, the web, Linux and macOS, says which gaps will stay and what to use instead, and how well each was tried. Tell the user when something they rely on was never tried there.
+Before you use an element or a module on a platform for the first time, look it up in [What works where](https://docs.uxide.dev/reference/support.html) ([as Markdown](https://docs.uxide.dev/reference/support.md)). It has every element, module and command for iOS, Android, the web, Linux and macOS, says which gaps will stay and what to use instead, and how well each was tried. Tell the user when something they rely on was never tried there.
 
 ## Before you say it works
 
@@ -653,4 +653,4 @@ Before you use an element or a module on a platform for the first time, look it 
 2. `uxide build web` passes. `cargo test` does not compile the platform backends, and this one needs only Rust. With Chrome installed, `uxide test web` says more.
 3. Say which platforms you ran the app on, and which you did not.
 
-More: the [documentation](https://k18k.github.io/uxide/), with [every key of `uxide.toml`](https://k18k.github.io/uxide/reference/config.html) and the [Rust API](https://k18k.github.io/uxide/api/uxide/index.html), [what works where](https://k18k.github.io/uxide/reference/support.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.
+More: the [documentation](https://docs.uxide.dev/), with [every key of `uxide.toml`](https://docs.uxide.dev/reference/config.html) and the [Rust API](https://docs.uxide.dev/api/uxide/index.html), [what works where](https://docs.uxide.dev/reference/support.html), [ROADMAP](https://github.com/k18k/uxide/blob/main/ROADMAP.md) for what is missing, [examples](https://github.com/k18k/uxide/tree/main/examples) for complete apps.

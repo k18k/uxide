@@ -2,7 +2,7 @@
 
 A page to change an example of Uxide and see it run, without installing anything. The server compiles the code to WebAssembly, and the app runs in the visitor's browser: when *Run* or Ctrl+S is pressed, and 5 seconds after the last change. Before that, `uxide fmt` lays the code out.
 
-It runs at **[uxide-playground.mwdentry.stream](https://uxide-playground.mwdentry.stream/)**.
+It runs at **[playground.uxide.dev](https://playground.uxide.dev/)**.
 
 The editor is [Monaco](https://github.com/microsoft/monaco-editor), the one of VS Code, with suggestions, hints and mistakes from rust-analyzer. The server itself uses only the standard library.
 
@@ -57,7 +57,7 @@ It is compiled on the server and runs in browsers. What keeps that safe:
 - **The app runs in a frame with an origin of its own**, also when its address is opened alone (`Content-Security-Policy: sandbox`). It has no access to the page around it or to cookies. `storage` keeps nothing there for the same reason.
 - **Limits:** 64 KB of code, 24 builds and 600 questions to rust-analyzer a minute for each address, 10 people in the queue, the last 400 apps. Memory and processors are limited by the container.
 
-An app can still show anything, such as a false sign-in form. That is why the domain should be one that nobody trusts with a password.
+An app can still show anything, such as a false sign-in form. That is why the domain should be one that nobody trusts with a password: on uxide.dev, where ours runs, nobody signs in anywhere. It [updates itself](../hosting/README.md) after each release.
 
 ## Changing it
 
