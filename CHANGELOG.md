@@ -16,6 +16,10 @@ An iOS app with a function for messages (`#[uxide::wake]`) has the Rust code onc
 Fixed:
 
 - iOS: `push`, `pop` and sheets while nobody sees the app, as after a call that was answered behind the lock. They waited in the middle of their animation, and what came after them was lost.
+- `data_dir()` and `cache_dir()` work on every thread. They panicked outside of the main one, where a library that opens its database in the background calls them. (#214)
+- `go` shows an error in a debug build when the app has no `routes`, or none for this address, and a link that nothing opens is a line in the log. Until now both did nothing, without a word. (#229)
+- iOS: `CameraVideo` gives upright pictures in landscape too. Not tried on a phone yet. (#217)
+- Fewer messages in every build that nobody can do anything about. (#227)
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
 
 To change in your own Kotlin modules: `call.activity` fails when a message has started the app without a screen. Use the new `call.context` for what needs none.

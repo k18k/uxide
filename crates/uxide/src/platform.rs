@@ -294,7 +294,8 @@ pub enum Folder {
 
 /// The folder where the app may keep files of its own with `std::fs`, for
 /// crates that ask for one: a database, a downloaded model, a log. It exists,
-/// is part of the phone's backup and goes away with the app.
+/// is part of the phone's backup and goes away with the app. Any thread may ask;
+/// in a test with `Headless` only that of the test, since each test has its own.
 ///
 /// `None` on the web, where there are no files: use `storage` there.
 ///
@@ -318,7 +319,11 @@ pub fn cache_dir() -> Option<PathBuf> {
 }
 
 fn made(kind: Folder) -> Option<PathBuf> {
-    let folder = platform().folder(kind)?;
+    // A library asks for them on a thread of its own too, where there is no backend.
+    let folder = match try_platform() {
+        Some(platform) => platform.folder(kind),
+        None => folder_of_app(kind),
+    }?;
     // On iOS the first one does not exist in a new app.
     std::fs::create_dir_all(&folder).ok()?;
     Some(folder)
@@ -483,6 +488,26 @@ pub(crate) fn not_encrypted(url: &str) -> Option<String> {
     })
 }
 
+/// The folder on a thread without a backend: it is the same on all of them.
+fn folder_of_app(kind: Folder) -> Option<PathBuf> {
+    #[cfg(target_os = "ios")]
+    return crate::ios::folder(kind);
+    #[cfg(target_os = "android")]
+    return crate::android::folder(kind);
+    #[cfg(uxide_gtk)]
+    return Some(crate::gtk::storage::folder(kind));
+    #[cfg(uxide_windows)]
+    return Some(crate::windows::storage::folder(kind));
+    #[cfg(not(any(target_os = "ios", target_os = "android", uxide_gtk, uxide_windows)))]
+    {
+        // Each test has its own, and another thread does not know of which test it is.
+        let name = if kind == Folder::Data { "data_dir" } else { "cache_dir" };
+        panic!(
+            "`{name}()` was called on a thread that belongs to no app: in a test, ask for the folder on the thread of the test and hand the path over"
+        )
+    }
+}
+
 /// Installs the backend. Called by a backend before it mounts the app.
 pub fn set_platform(platform: Rc<dyn Platform>) {
     let same = PLATFORM.with_borrow(|current| current.as_ref().is_some_and(|current| Rc::ptr_eq(current, &platform)));
@@ -535,7 +560,7 @@ pub(crate) fn try_platform() -> Option<Rc<dyn Platform>> {
 pub fn platform() -> Rc<dyn Platform> {
     PLATFORM
         .with_borrow(|platform| Option::clone(platform))
-        .expect("no platform yet: this can only be called while the app is running")
+        .expect("no platform on this thread: this can only be called on the main thread, while the app is running")
 }
 
 /// Remembers what a panic says, wherever it happens.

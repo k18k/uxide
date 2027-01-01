@@ -77,7 +77,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
 - **`Lottie`**, Windows: Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place.
-- **`VideoFrames`**, iOS: The simulator has no camera: `CameraVideo` was not tried on an iPhone yet.
+- **`VideoFrames`**, iOS: The simulator has no camera. The picture of `CameraVideo` was seen on an iPhone that is held upright, not yet on one that is turned.
 - **`VideoFrames`**, Web: Browsers have WebRTC and `Canvas` for it.
 - **`VideoFrames`**, Linux: Nobody has asked for it yet.
 - **`VideoFrames`**, Windows: Nobody has asked for it yet.

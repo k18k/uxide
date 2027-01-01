@@ -288,6 +288,11 @@ fn ask(name: &str, text: Option<&str>) -> Option<String> {
     )
 }
 
+/// On any thread.
+pub(crate) fn folder(kind: Folder) -> Option<PathBuf> {
+    ask(if kind == Folder::Data { "dataFolder" } else { "cacheFolder" }, None).map(PathBuf::from)
+}
+
 /// The width of a text, how far it goes above its line, and the height of a line.
 pub(crate) fn measure_text(text: &str, size: f64, weight: crate::Weight, font: Option<&str>) -> (f64, f64, f64) {
     let label = serde_json::json!({ "text": text, "size": size, "weight": weight.number(), "font": font });
@@ -1173,7 +1178,7 @@ impl Platform for Android {
     }
 
     fn folder(&self, kind: Folder) -> Option<PathBuf> {
-        ask(if kind == Folder::Data { "dataFolder" } else { "cacheFolder" }, None).map(PathBuf::from)
+        folder(kind)
     }
 
     fn storage_get(&self, key: &str) -> Option<String> {

@@ -113,7 +113,7 @@ In a browser this protects against stolen files, but not against a foreign scrip
 
 ## A folder for your own files
 
-Some crates keep files themselves and ask for a folder: a database, a downloaded model, a log. `data_dir()` gives them one that exists, is backed up and goes away with the app; `cache_dir()` one the system may empty when space is short. Since 0.1.2.
+Some crates keep files themselves and ask for a folder: a database, a downloaded model, a log. `data_dir()` gives them one that exists, is backed up and goes away with the app; `cache_dir()` one the system may empty when space is short. Since 0.1.2. Any thread may ask, since 0.11. In a test with `Headless` only the thread of the test may, because each test has folders of its own.
 
 ```rust
 use uxide::prelude::*;

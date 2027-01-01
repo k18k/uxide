@@ -7,6 +7,8 @@ import UIKit
 final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
     private var session: AVCaptureSession?
     private let frames = DispatchQueue(label: "uxide.camera", qos: .userInitiated)
+    /// Counts on the queue of the frames.
+    private var taken = 0
 
     override init() {
         super.init()
@@ -69,13 +71,31 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         // Other apps beside this one, as on an iPad, do not end it where iOS allows that.
         if session.isMultitaskingCameraAccessSupported { session.isMultitaskingCameraAccessEnabled = true }
         session.commitConfiguration()
-        if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
-            connection.videoRotationAngle = 90
-        }
         self.session = session
+        turn()
         // It takes a moment, which must not hold up the screen. Behind others it waits for its turn.
         goOn()
         call.reply(String?.none)
+    }
+
+    /// Turns the pictures so that they stand upright on the screen as it is held now. Without an angle they lie
+    /// as the sensor does, which is on its side in a phone that is held upright.
+    private func turn() {
+        guard let session, let input = session.inputs.first as? AVCaptureDeviceInput,
+              let connection = session.outputs.first?.connection(with: .video) else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let isFront = input.device.position == .front
+        let angle: CGFloat
+        switch scenes.first?.interfaceOrientation {
+        // The two cameras look in opposite directions, so sideways they are turned in opposite ones.
+        case .landscapeRight: angle = isFront ? 180 : 0
+        case .landscapeLeft: angle = isFront ? 0 : 180
+        case .portraitUpsideDown: angle = 270
+        default: angle = 90
+        }
+        if connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) {
+            connection.videoRotationAngle = angle
+        }
     }
 
     private func end() {
@@ -90,6 +110,9 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     func captureOutput(_: AVCaptureOutput, didOutput sample: CMSampleBuffer, from _: AVCaptureConnection) {
+        // iOS does not tell when the screen has turned, only when the phone has, which comes before it.
+        taken += 1
+        if taken % 10 == 0 { DispatchQueue.main.async { self.turn() } }
         guard let picture = CMSampleBufferGetImageBuffer(sample) else { return }
         CVPixelBufferLockBaseAddress(picture, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }

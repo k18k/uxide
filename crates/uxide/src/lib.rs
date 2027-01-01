@@ -1904,6 +1904,27 @@ mod tests {
     }
 
     #[test]
+    fn going_to_a_route_that_nothing_opens_says_why() {
+        #[derive(Route)]
+        enum Other {
+            #[route("/elsewhere")]
+            Elsewhere,
+        }
+        let app = Headless::mount(|| ux! { Button { on_click: || go(Page::Orders), "Orders" } });
+        app.click("Orders");
+        assert_eq!(app.errors(), ["Nothing can open `/orders`: call `routes(…)` in the root component."]);
+        assert!(!app.open_link("shop://orders"));
+        assert_eq!(app.errors().len(), 1);
+        drop(app);
+
+        let app = Headless::mount(Shop);
+        go(Page::Orders);
+        assert!(app.errors().is_empty());
+        go(Other::Elsewhere);
+        assert!(app.errors()[0].starts_with("The app has no route for `/elsewhere`"));
+    }
+
+    #[test]
     fn going_to_the_address_under_the_open_screens_closes_them() {
         let app = Headless::mount(Shop);
         app.open_link("/orders/7");
@@ -3293,6 +3314,14 @@ mod tests {
         assert_ne!(data_dir().as_ref(), Some(&data));
         drop((app, other));
         assert!(!data.exists());
+    }
+
+    #[test]
+    #[cfg(not(any(uxide_gtk, uxide_windows)))]
+    fn a_folder_on_another_thread_of_a_test_says_what_to_do() {
+        let _app = Headless::mount(|| "");
+        let panic = std::thread::spawn(data_dir).join().unwrap_err();
+        assert!(panic.downcast_ref::<String>().unwrap().contains("hand the path over"));
     }
 
     #[test]

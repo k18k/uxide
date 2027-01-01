@@ -223,6 +223,30 @@ fn Page() -> impl IntoView {
 
 The code itself stays on the main thread, because signals live there. What should run elsewhere goes into `tokio::spawn` or `background`. In a browser there is no tokio runtime with threads: there, crates use the browser's own, and `spawn` runs their futures.
 
+### `reqwest` on Android
+
+Since 0.13, `reqwest` asks the system whether a certificate is right. On Android that needs Java code, which is not in the app, so the first `https` address panics with "Expect rustls-platform-verifier to be initialized". `http://localhost` works, so it shows only with a real server. Bring a list of authorities along instead:
+
+```toml
+[target.'cfg(target_os = "android")'.dependencies]
+webpki-root-certs = "1"
+```
+
+```rust,ignore (needs the crates reqwest and webpki-root-certs)
+fn client() -> reqwest::Result<reqwest::Client> {
+    let client = reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    let client = {
+        let authorities = webpki_root_certs::TLS_SERVER_ROOT_CERTS.iter();
+        let authorities = authorities.map(|authority| reqwest::Certificate::from_der(authority));
+        client.tls_certs_only(authorities.collect::<reqwest::Result<Vec<_>>>()?)
+    };
+    client.build()
+}
+```
+
+Such a client does not know the authorities that a company has installed on its phones, and a new list comes only with a new version of the app. Uxide's own [`Request`](data.md) uses the system and needs none of this.
+
 ## Back to the main thread
 
 An SDK with threads of its own can hand values over at any time. `main_thread()` gives a handle that goes to any thread:

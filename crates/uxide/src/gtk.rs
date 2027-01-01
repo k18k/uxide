@@ -56,7 +56,7 @@ pub(crate) mod net;
 mod paint;
 mod pictures;
 mod screens;
-mod storage;
+pub(crate) mod storage;
 
 pub(crate) use elements::{
     build_button, build_canvas, build_icon, build_image, build_keyed, build_native, build_spinner, build_switch,

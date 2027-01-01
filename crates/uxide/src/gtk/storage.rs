@@ -23,7 +23,7 @@ fn name() -> String {
     program.and_then(|path| Some(path.file_stem()?.to_string_lossy().into_owned())).unwrap_or("uxide".into())
 }
 
-pub(super) fn folder(kind: Folder) -> PathBuf {
+pub(crate) fn folder(kind: Folder) -> PathBuf {
     match kind {
         Folder::Data => glib::user_data_dir(),
         Folder::Cache => glib::user_cache_dir(),

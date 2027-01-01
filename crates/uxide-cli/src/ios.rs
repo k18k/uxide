@@ -647,6 +647,9 @@ fn is_noise(line: &str) -> bool {
         "IDESchemeActionsInvocationRecord",
         "/SDKExplicitPrecompiledModules/",
         "Run script build phase 'Build Rust'",
+        "Run script build phase 'Embed Shared'",
+        // Named by the app and by Uxide, or by two libraries.
+        "ignoring duplicate libraries",
     ];
     noise.iter().any(|noise| line.contains(noise))
 }
