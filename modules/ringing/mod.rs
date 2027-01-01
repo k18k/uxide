@@ -83,7 +83,7 @@ pub struct Ring {
     pub id: String,
     /// Who calls.
     pub name: String,
-    /// What it is, such as "Snug video call".
+    /// What it is, such as "Video call".
     pub text: String,
     pub is_video: bool,
     /// The app carries the sound itself, with [`CallSound`](crate::call_sound::CallSound). Then an answered call
