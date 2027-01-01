@@ -15,9 +15,8 @@ mod gtk;
 #[cfg(uxide_windows)]
 mod windows;
 
-/// Notifications, also when the app is closed. The app plans them itself with
-/// [`show`](Self::show), or a server sends them after
-/// [`register`](Self::register).
+/// Notifications, also when the app is closed. The app shows its own with a
+/// [`Notification`], or a server sends them after [`register`](Self::register).
 ///
 /// The permission Android needs for it is added by itself.
 #[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications", gtk = gtk, windows = windows, mac)]
@@ -25,12 +24,14 @@ pub trait Notifications {
     /// Asks the user, unless they have answered before. Returns whether the
     /// app may show notifications.
     fn ask() -> bool;
-    /// Shows a notification in `seconds`, or at once for 0. One with the same
-    /// `id` is replaced. A tap opens the app at `link`, an address like
-    /// `/orders/7` (see [`crate::routes`]).
-    fn show(id: String, title: String, text: String, seconds: u32, link: Option<String>);
     /// Removes a notification that is shown or still to come.
     fn cancel(id: String);
+}
+
+/// The native half of [`Notification::show`], for one without buttons.
+#[native_module(ios = "UxideNotifications", android = "dev.uxide.Notifications", gtk = gtk, windows = windows, mac)]
+pub trait Notifying {
+    fn show(id: String, title: String, text: String, seconds: u32, link: Option<String>);
 }
 
 /// The native half of [`Notifications::badge`].
@@ -96,9 +97,9 @@ pub trait Pressing {
 /// [`Wake::Show`].
 ///
 /// ```
-/// use uxide::notifications::Notification;
+/// use uxide::prelude::*;
 /// # let app = uxide::headless::Headless::mount(|| "");
-/// # uxide::Notifications::on_button(async |_| ());
+/// # Notifications::on_button(async |_| ());
 ///
 /// Notification::new("chat-7", "Ada", "Are you there?")
 ///     .link("/chats/7")
@@ -216,7 +217,7 @@ impl Notification {
 
     #[inline]
     fn show_plain(self) {
-        Notifications::show(self.id, self.title, self.text, self.seconds, self.link).or(|| ()).run();
+        Notifying::show(self.id, self.title, self.text, self.seconds, self.link).or(|| ()).run();
     }
 
     fn json(&self) -> Value {
@@ -681,8 +682,7 @@ mod tests {
     fn a_notification_without_buttons_is_the_plain_one() {
         let app = Headless::mount(|| "");
         Notification::new("a", "Your order", "In an hour").after(60).show();
-        let plain =
-            r#"Notifications.show({"id":"a","link":null,"seconds":60,"text":"In an hour","title":"Your order"})"#;
+        let plain = r#"Notifying.show({"id":"a","link":null,"seconds":60,"text":"In an hour","title":"Your order"})"#;
         assert_eq!(app.native_calls(), [plain]);
     }
 

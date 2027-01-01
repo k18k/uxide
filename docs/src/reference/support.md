@@ -114,7 +114,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
 | [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
 | [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
-| [`Notifications` that the app plans](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
+| [`Notification`, shown by the app itself](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
 | [Buttons in a notification, `Notification` and `Notifications::on_button`](../guide/files.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [The number on the icon of the app, `Notifications::badge`](../guide/files.md#notifications) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, not tried | 0.11 |
 | [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
@@ -174,9 +174,9 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`calls`**, Linux: WebRTC for GTK is a large library that few systems have.
 - **`calls`**, Windows: The library for WebRTC was not tried on Windows.
 - **`calls`**, macOS: The library for WebRTC was not tried on a Mac.
-- **`Notifications` that the app plans**, Web: A page that is closed cannot show one by itself. Send a message from a server.
-- **`Notifications` that the app plans**, Linux: One for later comes only if the app still runs then.
-- **`Notifications` that the app plans**, Windows: One for later comes only if the app still runs then.
+- **`Notification`, shown by the app itself**, Web: A page that is closed cannot show one by itself. Send a message from a server.
+- **`Notification`, shown by the app itself**, Linux: One for later comes only if the app still runs then.
+- **`Notification`, shown by the app itself**, Windows: One for later comes only if the app still runs then.
 - **Buttons in a notification, `Notification` and `Notifications::on_button`**, Web: A page cannot show one by itself, and only some browsers have buttons for those of a server.
 - **Buttons in a notification, `Notification` and `Notifications::on_button`**, Linux: The notification comes without buttons.
 - **Buttons in a notification, `Notification` and `Notifications::on_button`**, Windows: The notification comes without buttons.

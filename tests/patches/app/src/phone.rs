@@ -38,7 +38,7 @@ pub fn Phone() -> impl IntoView {
                 "Database"
             }
             Button {
-                on_click: move || Notifications::show("tea", "Tea", "It is ready", 60, None).run(),
+                on_click: move || Notification::new("tea", "Tea", "It is ready").after(60).show(),
                 "Remind"
             }
             Button { on_click: move || pick_file(read), "File" }

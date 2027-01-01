@@ -135,8 +135,10 @@ use uxide::prelude::*;
 fn remind(order: u32) {
     Notifications::ask().or(|| false).then(move |allowed| {
         if allowed {
-            let link = Some(format!("/orders/{order}"));
-            Notifications::show(format!("order-{order}"), "Your order", "It arrives in an hour.", 3600, link).or(|| ()).run();
+            Notification::new(format!("order-{order}"), "Your order", "It arrives in an hour.")
+                .link(format!("/orders/{order}"))
+                .after(3600)
+                .show();
         }
     });
 }
@@ -145,7 +147,7 @@ fn remind(order: u32) {
 # assert_eq!(app.native_calls().len(), 2);
 ```
 
-`show(id, title, text, seconds, link)` works also when the app is closed by then. A tap opens the app at `link`, one of its [addresses](navigation.md#addresses). `cancel(id)` removes it.
+It comes also when the app is closed by then; without `after` it comes at once. A tap opens the app at `link`, one of its [addresses](navigation.md#addresses). The first text is the id: a later one with the same id takes its place, and `Notifications::cancel(id)` removes it. Since 0.11; before, it was `Notifications::show` with five arguments.
 
 `Notifications::badge(count)` sets the number on the icon of the app, and 0 takes it away. In an effect it follows a signal: `effect(move || Notifications::badge(unread.get()))`. Since 0.11.
 
@@ -160,7 +162,6 @@ fn remind(order: u32) {
 A `Notification` can have buttons, and one of them can ask for a text. A press does not open the app: it runs the function that `Notifications::on_button` got, also while the app is closed, and takes the notification away. Since 0.11, on iOS and Android.
 
 ```rust,ignore (needs the parts of an app around it)
-use uxide::notifications::Notification;
 use uxide::prelude::*;
 
 fn tell(chat: &Chat) {
@@ -188,7 +189,7 @@ fn main() {
 
 - `pressed` has the `id` of the notification, the `button`, the `text` of the user and the `link`.
 - There may be no screen when it runs, so it works with `data_dir`, `Secrets` and your own requests. It has some ten seconds.
-- `.after(3600)` shows it in an hour. Android shows three buttons, and iOS shows them after a long press.
+- Android shows three buttons, and iOS shows them after a long press.
 - On Linux, Windows and the Mac the notification comes without buttons. In a browser nothing comes.
 - In a test the user is `app.press_notification("7", "answer", "On my way")`.
 

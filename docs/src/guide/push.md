@@ -85,7 +85,7 @@ Your code does not run here for a message that comes while the app is behind or 
 Since 0.11, on iOS and Android. A server may not know what a message says, because it is encrypted, or may not want to tell Apple and Google. Then it sends only where to look, and the app says what the user gets to see:
 
 ```rust,ignore (needs a phone and a server)
-use uxide::notifications::{Notification, PushMessage, Wake};
+use uxide::notifications::{PushMessage, Wake};
 use uxide::prelude::*;
 
 #[uxide::wake]

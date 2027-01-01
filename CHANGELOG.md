@@ -28,6 +28,8 @@ Fixed:
 - Fewer messages in every build that nobody can do anything about. (#227)
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
 
+To change in your app: `Notifications::show` with its five arguments is gone. Write `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; `Notification` is in the prelude. In a test, `native_calls()` names it `Notifying.show`.
+
 To change in your own Kotlin modules: `call.activity` fails when a message has started the app without a screen. Use the new `call.context` for what needs none.
 
 ## 0.10.1 (2026-12-31)
