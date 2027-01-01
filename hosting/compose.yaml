@@ -1,4 +1,4 @@
-# The documentation behind tunnels of Entrypoint. The keys come from `.env` next to this file, and only the
+# The documentation and uxide.dev behind tunnels of Entrypoint. The keys come from `.env` next to this file, and only the
 # tunnels have them. See README.md.
 x-tunnel: &tunnel
   image: ghcr.io/k18k/entrypoint-connector:0.2.1
@@ -36,6 +36,12 @@ services:
     command: ["tunnel", "--upstream", "http://docs:8080", "--health", "/health"]
     environment:
       ENTRYPOINT_CONNECT: ${DOCS_CONNECT}
+
+  website-tunnel:
+    <<: *tunnel
+    command: ["tunnel", "--upstream", "http://docs:8082", "--health", "/health"]
+    environment:
+      ENTRYPOINT_CONNECT: ${WEBSITE_CONNECT}
 
   # The old address of the playground, which only leads to the new one.
   old-playground-tunnel:

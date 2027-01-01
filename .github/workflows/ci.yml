@@ -36,6 +36,7 @@ jobs:
       - run: python3 demo/make-steps.py gallery
       # Every element and module has a row in the table of what works where.
       - run: python3 scripts/support.py --check
+      - run: python3 scripts/website.py
       - run: cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings
