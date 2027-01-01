@@ -24,6 +24,8 @@ pub struct Generics {
     /// The names of the types alone.
     pub types: Vec<String>,
     pub names: TokenStream,
+    /// The same without `<` and `>`.
+    pub inner: TokenStream,
     pub wheres: TokenStream,
 }
 
@@ -81,6 +83,8 @@ pub struct Rules {
     pub is_password: bool,
     pub same_as: Option<Ident>,
     pub own: Vec<Rule>,
+    /// Those that only a server runs.
+    pub server: Vec<Rule>,
     pub each: Option<Box<Rules>>,
 }
 
@@ -101,6 +105,7 @@ pub struct Container {
     pub any: Generics,
     /// Rules about all of it.
     pub own: Vec<Rule>,
+    pub server: Vec<Rule>,
     pub is_loose: bool,
     pub has_default: bool,
     pub is_untagged: bool,
@@ -229,7 +234,13 @@ fn generics(tokens: &mut Tokens) -> Result<Generics> {
     }
     tokens.next();
     let parse = |text: String| text.parse().unwrap_or_default();
-    Ok(Generics { params: parse(params), types, names: parse(format!("<{names}>")), wheres: TokenStream::new() })
+    Ok(Generics {
+        params: parse(params),
+        types,
+        names: parse(format!("<{names}>")),
+        inner: parse(names),
+        wheres: TokenStream::new(),
+    })
 }
 
 fn wheres(tokens: &mut Tokens, generics: &mut Generics) {
@@ -333,7 +344,8 @@ fn fields(stream: TokenStream, is_named: bool, case: Option<Case>) -> Result<Vec
         all.push(field);
     }
     for field in &all {
-        let others = field.rules.own.iter().flat_map(|rule| &rule.others).chain(&field.rules.same_as);
+        let rules = field.rules.own.iter().chain(&field.rules.server);
+        let others = rules.flat_map(|rule| &rule.others).chain(&field.rules.same_as);
         for other in others {
             if !all.iter().any(|field| field.own == other.to_string()) {
                 return fail(other.span(), format!("there is no field `{other}`"));
@@ -415,6 +427,7 @@ impl Rules {
                 return Ok(());
             }
             "rule" => return item.rule(of_field).map(|rule| self.own.push(rule)),
+            "server" => return item.rule(of_field).map(|rule| self.server.push(rule)),
             "each" if of_field => {
                 let mut rules = Rules::default();
                 let inner = item.inside()?;
@@ -465,8 +478,9 @@ fn container(items: Vec<Item>) -> Result<Container> {
                 all.whole = Some(value.collect());
             }
             "rule" => all.own.push(item.rule(false)?),
+            "server" => all.server.push(item.rule(false)?),
             _ => {
-                let known = ["rename_all", "loose", "default", "tag", "untagged", "in", "rule"];
+                let known = ["rename_all", "loose", "default", "tag", "untagged", "in", "rule", "server"];
                 return item.unknown("a struct or an enum", &known);
             }
         }

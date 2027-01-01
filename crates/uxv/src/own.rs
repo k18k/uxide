@@ -5,9 +5,10 @@ use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::Place;
 use crate::errors::{Check, Errors, Issue};
+use crate::serve::{Serving, serve_items};
 use crate::types::Key;
-use crate::{Json, Place};
 
 /// What a rule may return.
 #[diagnostic::on_unimplemented(
@@ -182,16 +183,20 @@ pub fn of_all<W, F: Rule<V, (), W, How>, V, How>(
 /// What can stand somewhere in a `W`. `#[derive(Uxv)]` writes it: a struct is a whole of its own and can stand
 /// anywhere, and one with `#[uxv(in = Order)]` only in an `Order`.
 ///
-/// A type with an `impl Uxv` of your own needs one line: `impl<W> uxv::Part<W> for Color {}`.
+/// A type with an `impl Uxv` of your own needs one line: `uxv::plain!(Color);`.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot stand in `{W}`",
     label = "`{Self}` is in here, and its rules read something else",
     note = "`#[uxv(in = TheWhole)]` says what a struct is a part of. Everything between the two needs it as well",
-    note = "a type with an `impl Uxv` of your own needs one line: `impl<W> uxv::Part<W> for {Self} {{}}`"
+    note = "a type with an `impl Uxv` of your own needs one line: `uxv::plain!({Self});`"
 )]
 pub trait Part<W> {
     /// Runs the rules in it that read the whole.
     fn walk(&self, _whole: &W, _at: &mut Check) {}
+
+    /// Collects the rules in it that only a server runs.
+    #[doc(hidden)]
+    fn serve<'a>(&'a self, _whole: &'a W, _at: &mut Serving<'a>) {}
 }
 
 /// Around data that stands in nothing. A struct with `#[uxv(in = …)]` leaves out the rules that read the whole then.
@@ -203,36 +208,16 @@ pub trait Data: crate::Uxv + Part<Alone> {}
 
 impl<T: crate::Uxv + Part<Alone>> Data for T {}
 
-macro_rules! plain {
-    ($($kind:ty),*) => {$(impl<W> Part<W> for $kind {})*};
-}
-plain!(
-    bool,
-    char,
-    String,
-    (),
-    Json<'static>,
-    std::borrow::Cow<'static, str>,
-    u8,
-    u16,
-    u32,
-    u64,
-    u128,
-    usize,
-    i8,
-    i16,
-    i32,
-    i64,
-    i128,
-    isize,
-    f32,
-    f64
-);
-
 impl<W, T: Part<W>> Part<W> for Option<T> {
     fn walk(&self, whole: &W, at: &mut Check) {
         if let Some(value) = self {
             value.walk(whole, at);
+        }
+    }
+
+    fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+        if let Some(value) = self {
+            value.serve(whole, at);
         }
     }
 }
@@ -242,6 +227,10 @@ macro_rules! boxes {
         impl<W, T: Part<W>> Part<W> for $place<T> {
             fn walk(&self, whole: &W, at: &mut Check) {
                 (**self).walk(whole, at);
+            }
+
+            fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+                (**self).serve(whole, at);
             }
         }
     )*};
@@ -260,6 +249,10 @@ macro_rules! lists {
             fn walk(&self, whole: &W, at: &mut Check) {
                 walk_items(self, whole, at);
             }
+
+            fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+                serve_items(self, whole, at);
+            }
         }
     )*};
 }
@@ -269,6 +262,10 @@ impl<W, T: Part<W>, const COUNT: usize> Part<W> for [T; COUNT] {
     fn walk(&self, whole: &W, at: &mut Check) {
         walk_items(self, whole, at);
     }
+
+    fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+        serve_items(self, whole, at);
+    }
 }
 
 macro_rules! maps {
@@ -277,6 +274,12 @@ macro_rules! maps {
             fn walk(&self, whole: &W, at: &mut Check) {
                 for (key, value) in self {
                     at.key(key.write_key().into_owned(), |at| value.walk(whole, at));
+                }
+            }
+
+            fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+                for (key, value) in self {
+                    at.key(key.write_key().into_owned(), |at| value.serve(whole, at));
                 }
             }
         }
@@ -289,6 +292,10 @@ macro_rules! tuples {
         impl<W, $($name: Part<W>),+> Part<W> for ($($name,)+) {
             fn walk(&self, whole: &W, at: &mut Check) {
                 $(at.item($place, |at| self.$place.walk(whole, at));)+
+            }
+
+            fn serve<'a>(&'a self, whole: &'a W, at: &mut Serving<'a>) {
+                $(at.item($place, |at| self.$place.serve(whole, at));)+
             }
         }
     )*};

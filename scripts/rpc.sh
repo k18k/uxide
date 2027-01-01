@@ -24,7 +24,7 @@ if [ $# -gt 0 ]; then
 fi
 
 # A text in every piece of code that is for the server, and some of the framework.
-marks=(MARK-query MARK-subscription MARK-function MARK-middleware MARK-crate "Sign in first" "Every call is a POST")
+marks=(MARK-query MARK-subscription MARK-function MARK-rule MARK-middleware MARK-crate "Sign in first" "Every call is a POST")
 crates='^(only_server|hyper|tokio) '
 
 has() { LC_ALL=C grep -qaF -- "$1" "$2"; }
@@ -53,7 +53,7 @@ for target in ${TARGETS:-wasm32-unknown-unknown aarch64-linux-android aarch64-ap
         cargo rustc -q --locked --lib --crate-type "$kind" --target "$target" $([ $profile = debug ] || echo --release)
         app=target/$target/$profile/$file
         # The call is there, so this is the right file.
-        for part in /rpc/ numbers unlock; do has "$part" "$app" || fail "the app lacks $part"; done
+        for part in /rpc/ numbers unlock rename; do has "$part" "$app" || fail "the app lacks $part"; done
         for mark in "${marks[@]}"; do ! has "$mark" "$app" || fail "the app for $target has code of the server: $mark"; done
     done
 done

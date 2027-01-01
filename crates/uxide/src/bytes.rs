@@ -67,7 +67,7 @@ impl<'de> Deserialize<'de> for Bytes {
     }
 }
 
-impl<W> uxv::Part<W> for Bytes {}
+uxv::plain!(Bytes);
 
 impl uxv::Uxv for Bytes {
     fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Self> {

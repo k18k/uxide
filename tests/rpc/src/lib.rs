@@ -11,6 +11,7 @@ const STEP: u32 = 2;
 fn App() -> impl IntoView {
     let found = query(|| api::unlock("a word".into()));
     let write = mutation(api::write);
+    let rename = mutation(api::rename);
     ux! {
         ScrollView {
             padding: 16,
@@ -29,6 +30,7 @@ fn App() -> impl IntoView {
                 }),
                 "Write"
             }
+            Button { on_click: move || rename.run(api::Name { name: "Ada".into() }).then(|_| ()), "Rename" }
             Numbers {}
         }
     }
