@@ -96,6 +96,11 @@ pub trait Uxv: Sized {
         out
     }
 
+    /// The same as any JSON, to put it into [`json!`](json!) or to look into it.
+    fn to_value(&self) -> Json<'static> {
+        made::value_of(self)
+    }
+
     /// Runs the rules for a value that your program has made itself. [`from_json`](Self::from_json) has done it.
     fn check(&self) -> Result<(), Errors>
     where

@@ -423,3 +423,29 @@ fn somebody_who_sends_many_mistakes_gets_a_hundred_of_them() {
     assert_eq!(wrong::<Vec<bool>>(&text).len(), 100);
     assert_eq!(wrong::<BTreeMap<String, u8>>(r#"{ "a": 1, "a": 2 }"#), ["has the same key twice"]);
 }
+
+#[test]
+fn json_is_written_as_it_looks_and_read_by_its_keys() {
+    #[derive(Uxv)]
+    struct Point {
+        x: f64,
+    }
+    let (key, none) = ("made", None::<u8>);
+    let json = uxv::json!({
+        "list": [null, [], {}, [1, [2]], "text".len() + 1, Some("a"), none],
+        (key): Point { x: 1.0 }.to_value(),
+        "text": format!("{key}!"),
+        "never": f64::NAN,
+        "nested": { "a": { "b": -1.5, "c": [true, false,], }, },
+    });
+    let text = concat!(
+        r#"{"list":[null,[],{},[1,[2]],5,"a",null],"made":{"x":1.0},"text":"made!","never":null,"#,
+        r#""nested":{"a":{"b":-1.5,"c":[true,false]}}}"#
+    );
+    assert_eq!(json.to_string(), text);
+    assert_eq!(Json::parse(text).unwrap(), json);
+    assert!(json["nested"]["a"]["b"] == -1.5 && json["nested"]["a"]["c"][0] == true && json["list"][3][1][0] == 2u64);
+    assert!(json["text"] == "made!" && json["text"] != "made" && json["list"][4] != "5");
+    assert!(json["no"][7]["way"].is_null());
+    assert_eq!((uxv::json!([]).to_string(), uxv::json!("a").to_string()), ("[]".into(), r#""a""#.into()));
+}

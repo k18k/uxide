@@ -2,19 +2,21 @@
 
 use std::borrow::Cow;
 use std::fmt;
+use std::ops::Index;
 
 use crate::errors::{Errors, Issue};
 
-/// Any JSON, for data whose shape nobody knows before.
+/// Any JSON, for data whose shape nobody knows before. [`json!`](crate::json!) writes it.
 ///
 /// ```
 /// use uxv::Json;
 ///
 /// let json = Json::parse(r#"{ "name": "Ada", "tags": ["a", "b"], "age": 36 }"#)?;
-/// assert_eq!(json.get("name").and_then(Json::as_text), Some("Ada"));
-/// assert_eq!(json.get("tags").and_then(|tags| tags.at(1)).and_then(Json::as_text), Some("b"));
+/// assert_eq!(json["name"].as_text(), Some("Ada"));
+/// assert!(json["tags"][1] == "b" && json["age"] == 36);
+/// // What is not there is `null`, however deep. `get` and `at` tell the two apart.
+/// assert!(json["address"]["city"].is_null() && json.get("address").is_none());
 /// assert_eq!(json.to_string(), r#"{"name":"Ada","tags":["a","b"],"age":36}"#);
-/// assert_eq!(Json::object().with("tags", json.get("tags").unwrap().items().len()).to_string(), r#"{"tags":2}"#);
 /// # Ok::<(), uxv::Errors>(())
 /// ```
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -70,6 +72,10 @@ impl<'a> Json<'a> {
     /// An object without anything in it, for [`with`](Self::with).
     pub fn object() -> Self {
         Json::Object(Vec::new())
+    }
+
+    pub fn is_null(&self) -> bool {
+        matches!(self, Json::Null)
     }
 
     pub fn as_text(&self) -> Option<&str> {
@@ -152,6 +158,74 @@ impl fmt::Display for Json<'_> {
     }
 }
 
+static NULL: Json<'static> = Json::Null;
+
+/// `null` if there is no such key.
+impl<'a> Index<&str> for Json<'a> {
+    type Output = Json<'a>;
+
+    fn index(&self, key: &str) -> &Json<'a> {
+        self.get(key).unwrap_or(&NULL)
+    }
+}
+
+/// `null` if there is no such item.
+impl<'a> Index<usize> for Json<'a> {
+    type Output = Json<'a>;
+
+    fn index(&self, index: usize) -> &Json<'a> {
+        self.at(index).unwrap_or(&NULL)
+    }
+}
+
+impl PartialEq<str> for Json<'_> {
+    fn eq(&self, text: &str) -> bool {
+        self.as_text() == Some(text)
+    }
+}
+
+impl PartialEq<&str> for Json<'_> {
+    fn eq(&self, text: &&str) -> bool {
+        self.as_text() == Some(text)
+    }
+}
+
+impl PartialEq<bool> for Json<'_> {
+    fn eq(&self, is: &bool) -> bool {
+        self.as_bool() == Some(*is)
+    }
+}
+
+impl<'a, T: Into<Json<'a>>> From<Option<T>> for Json<'a> {
+    fn from(value: Option<T>) -> Self {
+        value.map_or(Json::Null, Into::into)
+    }
+}
+
+impl<'a> From<&'a String> for Json<'a> {
+    fn from(text: &'a String) -> Self {
+        Json::Text(text.as_str().into())
+    }
+}
+
+impl<'a> From<Cow<'a, str>> for Json<'a> {
+    fn from(text: Cow<'a, str>) -> Self {
+        Json::Text(text)
+    }
+}
+
+impl From<()> for Json<'_> {
+    fn from((): ()) -> Self {
+        Json::Null
+    }
+}
+
+impl<'a, T: Into<Json<'a>>, const COUNT: usize> From<[T; COUNT]> for Json<'a> {
+    fn from(items: [T; COUNT]) -> Self {
+        Json::List(items.into_iter().map(Into::into).collect())
+    }
+}
+
 impl From<bool> for Json<'_> {
     fn from(is: bool) -> Self {
         Json::Bool(is)
@@ -178,6 +252,12 @@ impl<'a, T: Into<Json<'a>>> From<Vec<T>> for Json<'a> {
 
 macro_rules! from_numbers {
     ($($number:ty),*) => {$(
+        impl PartialEq<$number> for Json<'_> {
+            fn eq(&self, number: &$number) -> bool {
+                self.as_number() == Some(*number)
+            }
+        }
+
         impl From<$number> for Json<'_> {
             fn from(number: $number) -> Self {
                 Json::Number(number.to_string().into())
@@ -186,6 +266,88 @@ macro_rules! from_numbers {
     )*};
 }
 from_numbers!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize);
+
+macro_rules! from_floats {
+    ($($number:ty),*) => {$(
+        impl PartialEq<$number> for Json<'_> {
+            fn eq(&self, number: &$number) -> bool {
+                self.as_number() == Some(*number)
+            }
+        }
+
+        /// JSON has no infinity and nothing that is not a number: these become `null`.
+        impl From<$number> for Json<'_> {
+            fn from(number: $number) -> Self {
+                if number.is_finite() { Json::Number(format!("{number:?}").into()) } else { Json::Null }
+            }
+        }
+    )*};
+}
+from_floats!(f32, f64);
+
+/// Writes [`Json`] as it looks, with values of the program in it:
+///
+/// ```
+/// use uxv::json;
+///
+/// let (name, tags) = ("Ada", vec!["a", "b"]);
+/// let json = json!({ "name": name, "tags": tags, "address": { "city": null }, "sizes": [1, 2.5, -3], "is_new": true });
+/// assert_eq!(
+///     json.to_string(),
+///     r#"{"name":"Ada","tags":["a","b"],"address":{"city":null},"sizes":[1,2.5,-3],"is_new":true}"#
+/// );
+/// ```
+///
+/// A value is anything with an `Into<Json>`: texts, numbers, `bool`, and lists and `Option`s of them. For data with
+/// `#[derive(Uxv)]` write `data.to_value()`. A key is a text or `(an expression)`.
+#[macro_export]
+macro_rules! json {
+    (null) => { $crate::Json::Null };
+    ([ $($items:tt)* ]) => { $crate::Json::List($crate::__json!(@list [] $($items)*)) };
+    ({ $($entries:tt)* }) => {{
+        #[allow(unused_mut)]
+        let mut entries = ::std::vec::Vec::new();
+        $crate::__json!(@object entries $($entries)*);
+        $crate::Json::Object(entries)
+    }};
+    ($value:expr) => { $crate::Json::from($value) };
+}
+
+/// Takes one value after the other. What looks like JSON goes back to `json!`, and the rest is an expression.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __json {
+    (@list [$($done:expr,)*]) => { ::std::vec![$($done),*] };
+    (@list [$($done:expr,)*] null $(, $($rest:tt)*)?) => {
+        $crate::__json!(@list [$($done,)* $crate::json!(null),] $($($rest)*)?)
+    };
+    (@list [$($done:expr,)*] [$($inside:tt)*] $(, $($rest:tt)*)?) => {
+        $crate::__json!(@list [$($done,)* $crate::json!([$($inside)*]),] $($($rest)*)?)
+    };
+    (@list [$($done:expr,)*] {$($inside:tt)*} $(, $($rest:tt)*)?) => {
+        $crate::__json!(@list [$($done,)* $crate::json!({$($inside)*}),] $($($rest)*)?)
+    };
+    (@list [$($done:expr,)*] $value:expr $(, $($rest:tt)*)?) => {
+        $crate::__json!(@list [$($done,)* $crate::json!($value),] $($($rest)*)?)
+    };
+    (@object $entries:ident) => {};
+    (@object $entries:ident $key:tt : null $(, $($rest:tt)*)?) => {
+        $entries.push(($key.into(), $crate::json!(null)));
+        $crate::__json!(@object $entries $($($rest)*)?);
+    };
+    (@object $entries:ident $key:tt : [$($inside:tt)*] $(, $($rest:tt)*)?) => {
+        $entries.push(($key.into(), $crate::json!([$($inside)*])));
+        $crate::__json!(@object $entries $($($rest)*)?);
+    };
+    (@object $entries:ident $key:tt : {$($inside:tt)*} $(, $($rest:tt)*)?) => {
+        $entries.push(($key.into(), $crate::json!({$($inside)*})));
+        $crate::__json!(@object $entries $($($rest)*)?);
+    };
+    (@object $entries:ident $key:tt : $value:expr $(, $($rest:tt)*)?) => {
+        $entries.push(($key.into(), $crate::json!($value)));
+        $crate::__json!(@object $entries $($($rest)*)?);
+    };
+}
 
 /// Writes a text in quotes.
 pub fn write_text(text: &str, out: &mut String) {
