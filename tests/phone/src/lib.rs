@@ -285,7 +285,7 @@ fn Reminder() -> impl IntoView {
         spawn(async move {
             let is_allowed = Notifications::ask().await;
             if is_allowed {
-                Notifications::show("check", "Uxide check", "Tap me", 10, Some("/".to_string())).await;
+                Notification::new("check", "Uxide check", "Tap me").after(10).link("/").show();
             }
             let result = if is_allowed { "planned" } else { "not allowed" };
             results.update(|all| drop(all.insert(CHECKS[10].0.to_string(), result.to_string())));

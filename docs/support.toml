@@ -401,9 +401,9 @@ mac = "no"
 notes = { gtk = "WebRTC for GTK is a large library that few systems have.", windows = "The library for WebRTC was not tried on Windows.", mac = "The library for WebRTC was not tried on a Mac." }
 
 [[group.row]]
-name = "`Notifications` that the app plans"
+name = "`Notification`, shown by the app itself"
 module = "notifications"
-traits = ["notifications/Notifications"]
+traits = ["notifications/Notifications", "notifications/Notifying"]
 since = "0.1"
 docs = "../guide/files.md"
 web = "impossible"
