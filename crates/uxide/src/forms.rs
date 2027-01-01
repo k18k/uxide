@@ -1037,7 +1037,14 @@ mod tests {
                     on_submit: move |_| sent.update(|count| *count += 1),
                     if step.get() == 1 {
                         Field { of: SignUp::EMAIL, label: "Your address" }
-                        Button { on_click: move || if form.check([SignUp::EMAIL]) { step.set(2) }, "Next" }
+                        Button {
+                            on_click: move || {
+                                if form.check([SignUp::EMAIL]) {
+                                    step.set(2)
+                                }
+                            },
+                            "Next"
+                        }
                     } else {
                         Field { of: SignUp::PASSWORD }
                         Field { of: SignUp::AGAIN }

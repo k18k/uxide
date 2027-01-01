@@ -1136,6 +1136,7 @@ dependencies = [
  "serde_json",
  "soup3",
  "uxide-macros",
+ "uxv",
  "wasm-bindgen",
  "wasmi",
  "web-sys",
@@ -1163,6 +1164,17 @@ dependencies = [
  "serde",
  "uxide",
 ]
+
+[[package]]
+name = "uxv"
+version = "0.1.0"
+dependencies = [
+ "uxv-macros",
+]
+
+[[package]]
+name = "uxv-macros"
+version = "0.1.0"
 
 [[package]]
 name = "version-compare"
