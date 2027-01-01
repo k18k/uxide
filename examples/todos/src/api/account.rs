@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
 use uxide::rpc;
+use uxv::Uxv;
 
 #[rpc::server]
 use super::context::{App, Session};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct User {
     pub name: String,
 }

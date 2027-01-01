@@ -11,13 +11,13 @@ Uxide has no session system. What follows is code to copy into your project and 
 #     use uxide::rpc;
 #     pub mod account {
 // api/account.rs
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::rpc;
 
 #[rpc::server]
 use super::context::{App, Session, check, new_token};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct User {
     pub name: String,
 }
@@ -107,7 +107,7 @@ pub fn new_token() -> String {
 # assert_eq!(ask(sign_in("ada@example.com".into(), "x".into()).into()).status, 403);
 # let token: String = ask(sign_in("ada@example.com".into(), "correct horse".into()).into()).json().unwrap();
 # let token = format!("Bearer {token}");
-# assert_eq!(ask(me().header("Authorization", &token).into()).json(), Ok(User { name: "Ada".into() }));
+# assert_eq!(<User as uxv::Uxv>::from_json(&ask(me().header("Authorization", &token).into()).text()), Ok(User { name: "Ada".into() }));
 # assert_eq!(ask(sign_out().header("Authorization", &token).into()).status, 200);
 # assert_eq!(ask(me().header("Authorization", &token).into()).status, 401);
 ```
@@ -125,11 +125,11 @@ The token lives in [`Secrets`](files.md#secrets), which are the Keychain and the
 # mod api {
 #     use uxide::rpc;
 #     pub mod account {
-#         use serde::{Deserialize, Serialize};
+#         use uxv::Uxv;
 #         use uxide::rpc;
 #         #[rpc::server]
 #         use super::context::{App, Session};
-#         #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#         #[derive(Debug, Clone, PartialEq, Uxv)]
 #         pub struct User { pub name: String }
 #         #[rpc::mutation]
 #         pub async fn sign_in(app: App, email: String, password: String) -> rpc::Result<String> { Ok("token".into()) }

@@ -110,7 +110,7 @@ For [`#[rpc::query]`](../guide/server.md) and what belongs to it.
 - `` conflicting implementations of trait `Context` ``: Two middlewares make the same type, or one makes the root. Each type comes from one place.
 - `` conflicting implementations of trait `From<…>` for type `uxide::rpc::Error<…>` ``: An error with `derive(rpc::Error)` implements `std::error::Error` too. Leave that out; a `Display` is fine.
 - `` conflicting implementations of trait `Mounted` ``: The procedure is in the router twice.
-- `` `…` cannot be the error of a procedure ``, with `` this has no `derive(rpc::Error)` ``: `` write `#[derive(Serialize, Deserialize, rpc::Error)]` at `…` ``.
+- `` `…` cannot be the error of a procedure ``, with `` this has no `derive(rpc::Error)` ``: `` write `#[derive(Uxv, rpc::Error)]` at `…` ``.
 - `non-inline modules in proc macro input are unstable`: `#[rpc::server] mod …;` needs Rust 1.99. See [Procedures](../guide/server.md#procedures) for older ones.
 - `` a procedure is an `async fn` ``, `a procedure has no generics: app and server need one type`, `` a procedure has no `self` ``: What the function has to look like.
 - `` a procedure returns an `rpc::Result<…>`: `rpc::Result<()>` for nothing ``: It returns nothing. For something else, `` this returns `…` and not an `rpc::Result` ``: `` write `rpc::Result<…>` ``, `` `rpc::Result<Todo>`, or `rpc::Result<Todo, AddError>` with an error of its own ``.
@@ -548,7 +548,8 @@ Requests:
 - `Loading ended without a result`: The async code of a `query_async` was dropped before its end.
 - `The connection was lost`: A download or an upload was interrupted.
 - `The file is not there any more`: The system has deleted the file to upload. Let the user choose it again.
-- `` `…` is wrong: … ``: From the server: an argument of a procedure has the wrong type, or is missing.
+- `… is missing`, `… is not of the type …` and others, with status 422: From the server: an argument of a procedure breaks a [rule](../guide/server.md#the-input-is-checked).
+- `The body has to be an object with the arguments`: The request was not made by the app.
 - `There is no /rpc/…`: The server has no such procedure. It is older or newer than the app.
 - `The body is not JSON: …`, `The body has to be application/json`, `Every call is a POST to /rpc/ and the name of a procedure`: The request was not made by the app.
 

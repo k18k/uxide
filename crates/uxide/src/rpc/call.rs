@@ -5,9 +5,8 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use uxv::made::Entries;
+use uxv::{Check, Errors, Json, Uxv};
 
 use super::error::{Error, OwnError};
 use crate::context::Context;
@@ -21,7 +20,7 @@ pub trait Procedure: 'static {
     /// The arguments without the context, as a tuple.
     type Input;
     /// The answer, or one message of a subscription.
-    type Output: Serialize + DeserializeOwned + 'static;
+    type Output: Uxv + 'static;
     type Error: OwnError;
     #[doc(hidden)]
     type Kind;
@@ -113,10 +112,10 @@ pub mod kind {
     impl AnswersOnce for Mutation {}
 }
 
-/// An argument as JSON, for the code that the macros write.
+/// An argument as JSON, for the code that the macros write. Nothing if it is left out.
 #[doc(hidden)]
-pub fn value<T: Serialize>(argument: &T) -> Value {
-    serde_json::to_value(argument).unwrap_or(Value::Null)
+pub fn value<T: Uxv>(argument: &T) -> Option<String> {
+    (!argument.is_missing()).then(|| argument.to_json())
 }
 
 /// A call on its way to the server, from calling a procedure: `api::todos::add(title)`.
@@ -126,17 +125,24 @@ pub fn value<T: Serialize>(argument: &T) -> Value {
 /// [`http`](crate::http).
 #[must_use = "nothing is sent without `.await`, `send`, or `query`, `mutation` and `subscription`"]
 pub struct Call<P> {
-    input: Map<String, Value>,
+    /// The whole body: an object with an entry for each argument.
+    input: String,
     headers: Vec<(String, String)>,
     procedure: PhantomData<fn() -> P>,
 }
 
 impl<P> Call<P> {
     #[doc(hidden)]
-    pub fn new(input: Vec<(&str, Value)>) -> Self {
-        // What is not there is `None` on the other side too.
-        let input = input.into_iter().filter(|(_, value)| !value.is_null());
-        let input = input.map(|(name, value)| (name.to_string(), value)).collect();
+    pub fn new(arguments: Vec<(&str, Option<String>)>) -> Self {
+        let mut input = String::new();
+        Entries::write(&mut input, |entries| {
+            for (name, value) in arguments {
+                // What is not there is `None` on the other side too.
+                if let Some(value) = value {
+                    entries.entry(name, |out| out.push_str(&value));
+                }
+            }
+        });
         Call { input, headers: Vec::new(), procedure: PhantomData }
     }
 
@@ -157,11 +163,11 @@ impl<P: Mounted> Call<P> {
     /// What a query keeps the answer under, for [`set_query_data`](crate::set_query_data) and
     /// [`query_data`](crate::query_data): the name with the input.
     pub fn key(&self) -> String {
-        format!("{}{}", key_of::<P>(), value(&self.input))
+        format!("{}{}", key_of::<P>(), self.input)
     }
 
     pub(crate) fn request(self) -> Request {
-        let mut request = Request::post(format!("/rpc/{}", P::NAME)).json(&self.input);
+        let mut request = Request::post(format!("/rpc/{}", P::NAME)).body("application/json", self.input);
         request.headers.extend(self.headers);
         request
     }
@@ -199,7 +205,7 @@ impl<P: Mounted> From<Call<P>> for Request {
 /// ```
 /// # mod api {
 /// #     use uxide::rpc;
-/// #     #[derive(serde::Serialize, serde::Deserialize, rpc::Error)]
+/// #     #[derive(uxv::Uxv, rpc::Error)]
 /// #     pub enum PostError { TitleTaken, TooLong { most: usize } }
 /// #     #[rpc::root]
 /// #     #[derive(Clone)]
@@ -219,6 +225,7 @@ impl<P: Mounted> From<Call<P>> for Request {
 ///         Ok(id) => alert("Added", &id),
 ///         Err(Failed::Refused(PostError::TitleTaken)) => alert("Not added", "This title is taken"),
 ///         Err(Failed::Refused(PostError::TooLong { most })) => alert("Not added", &format!("At most {most} letters")),
+///         Err(Failed::Invalid(errors)) => alert("Not added", &errors), // a rule of the input
 ///         Err(Failed::Other(message)) => alert("Not added", &message), // no connection, or a `Refusal`
 ///     }
 /// }
@@ -233,6 +240,9 @@ impl<P: Mounted> From<Call<P>> for Request {
 pub enum Failed<E> {
     /// The procedure's own error.
     Refused(E),
+    /// The input breaks its rules, so the procedure did not run: everything that is wrong, each with the way to it,
+    /// which begins with the name of the argument.
+    Invalid(Errors),
     /// No connection, a `Refusal` of the server, or an error that this version of
     /// the app does not know yet.
     Other(String),
@@ -244,6 +254,7 @@ impl<E: OwnError> fmt::Display for Failed<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Failed::Refused(error) => f.write_str(error.text().as_deref().unwrap_or(REFUSED)),
+            Failed::Invalid(errors) => errors.fmt(f),
             Failed::Other(message) => f.write_str(message),
         }
     }
@@ -262,33 +273,63 @@ impl<E: OwnError> From<Failed<E>> for String {
 #[derive(Clone)]
 struct Reason {
     message: String,
-    refused: Option<Value>,
+    refused: Option<Json<'static>>,
+    issues: Option<Errors>,
 }
 
 impl Reason {
+    fn other(message: String) -> Self {
+        Reason { message, refused: None, issues: None }
+    }
+
     fn failed<E: OwnError>(self) -> Failed<E> {
+        if let Some(issues) = self.issues {
+            return Failed::Invalid(issues);
+        }
         // An error that was added after this app was built is not a broken answer.
-        let known = self.refused.and_then(|refused| serde_json::from_value(refused).ok());
+        let known = self.refused.and_then(|refused| told(refused).ok());
         known.map_or(Failed::Other(self.message), Failed::Refused)
     }
 }
 
-fn read<T: DeserializeOwned>(result: std::result::Result<Response, String>) -> std::result::Result<T, Reason> {
-    let other = |message| Reason { message, refused: None };
-    let response = result.map_err(other)?;
-    if (200..300).contains(&response.status) {
-        return response.json().map_err(other);
+/// Reads what the server says. It has checked that, and may be newer than this app: what is unknown here, or breaks a
+/// rule of this version, is no reason to show nothing.
+fn told<T: Uxv>(json: Json<'_>) -> std::result::Result<T, Errors> {
+    let mut at = Check::default();
+    match T::read(json, &mut at) {
+        Some(value) => Ok(value),
+        None => at.end(None),
     }
-    let (message, refused) = refusal(&response);
-    Err(Reason { message, refused })
+}
+
+/// The same for a text.
+pub(crate) fn told_as_text<T: Uxv>(text: &str) -> std::result::Result<T, Errors> {
+    told(Json::parse(text)?)
+}
+
+fn read<T: Uxv>(result: std::result::Result<Response, String>) -> std::result::Result<T, Reason> {
+    let response = result.map_err(Reason::other)?;
+    if (200..300).contains(&response.status) {
+        return told_as_text(&response.text()).map_err(|error| Reason::other(format!("Unexpected answer: {error}")));
+    }
+    Err(reason(&response))
 }
 
 /// The message of a server that refuses, and the error of the procedure.
-pub(crate) fn refusal(response: &Response) -> (String, Option<Value>) {
-    let mut body = response.json::<Value>().unwrap_or_default();
-    let said = body["error"].as_str().map(str::to_string);
-    let message = said.unwrap_or_else(|| format!("The server answered {}", response.status));
-    (message, body.get_mut("refused").map(Value::take))
+fn reason(response: &Response) -> Reason {
+    let text = response.text();
+    let body = Json::parse(&text).unwrap_or(Json::Null);
+    let said = body.get("error").and_then(Json::as_text).map(str::to_string);
+    Reason {
+        message: said.unwrap_or_else(|| format!("The server answered {}", response.status)),
+        refused: body.get("refused").map(|refused| refused.clone().into_owned()),
+        issues: body.get("issues").and_then(|issues| Errors::from_value(issues.clone()).ok()),
+    }
+}
+
+/// Only the message.
+pub(crate) fn refusal(response: &Response) -> String {
+    reason(response).message
 }
 
 // ---------------------------------------------------------------------------

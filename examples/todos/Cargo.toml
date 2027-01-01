@@ -8,7 +8,7 @@ publish = false
 
 [dependencies]
 uxide = { path = "../.." }
-serde = { version = "1", features = ["derive"] }
+uxv = { path = "../../crates/uxv" }
 
 # What only the server needs. It stays out of the apps, also out of those for Linux and Windows, which the
 # last name in the list stands for.

@@ -144,13 +144,17 @@ pub fn procedure(kind: Kind, limits: Limits, function: ItemFn) -> syn::Result<To
                 limits
             }
 
-            fn serve(__context: #context, __given: #rpc::Given) -> #rpc::Working<'static, #rpc::Finished> {
+            fn serve(__context: #context, mut __given: #rpc::Given) -> #rpc::Working<'static, #rpc::Finished> {
                 #(#inside)*
                 #sig #block
 
                 ::std::boxed::Box::pin(async move {
-                    #(let #values = __given.read::<#types>(#texts)?;)*
-                    ::core::mem::drop(__given);
+                    #(let #values = __given.read::<#types>(#texts);)*
+                    let __all = (|| ::core::option::Option::Some((#(#values?,)*)))();
+                    let (#(#values,)*) = match __given.end(__all) {
+                        ::core::result::Result::Ok(all) => all,
+                        ::core::result::Result::Err(wrong) => return ::core::result::Result::Ok(wrong),
+                    };
                     #rpc::#finish(#name(__context, #(#values),*).await)
                 })
             }

@@ -50,27 +50,27 @@ mod api {
     }
 
     pub mod notes {
-        use serde::{Deserialize, Serialize};
+        use uxv::Uxv;
 
         use crate::rpc;
 
         #[rpc::server]
         use super::context::{App, Session};
 
-        #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+        #[derive(Debug, Clone, PartialEq, Uxv)]
         pub struct Note {
             pub id: u32,
             pub text: String,
         }
 
         // Neither `Debug` nor `Clone`: nothing asks for them.
-        #[derive(Serialize, Deserialize, rpc::Error)]
+        #[derive(Uxv, rpc::Error)]
         pub enum AddError {
             Empty,
             TooLong { most: usize },
         }
 
-        #[derive(Debug, Serialize, Deserialize, rpc::Error)]
+        #[derive(Debug, Uxv, rpc::Error)]
         pub struct Locked {
             pub by: String,
         }
@@ -303,10 +303,14 @@ fn anything_but_a_post_to_a_procedure_is_refused() {
 #[test]
 fn a_wrong_input_is_refused_with_a_reason() {
     let to = "/rpc/notes.remove";
-    assert_eq!(ask(Request::post(to)).0, 400);
-    assert_eq!(ask(Request::post(to).json(&"no")).0, 400);
-    let wrong = ask(Request::post(to).json(&serde_json::json!({ "id": "x" })));
-    assert!(wrong.0 == 400 && wrong.1.contains("`id` is wrong"), "{wrong:?}");
+    let wrong = |path: &str, code: &str, limit: &str| {
+        let error = format!(r#"{{"error":"{}","issues":[{{"path":["id"],"code":"{code}"{limit}}}]}}"#, path);
+        (422, error)
+    };
+    assert_eq!(ask(Request::post(to)), wrong("id is missing", "required", ""));
+    let text = Request::post(to).body("application/json", r#"{ "id": "x" }"#);
+    assert_eq!(ask(text), wrong("id is not of the type integer", "type", r#","limit":"integer""#));
+    assert_eq!(ask(Request::post(to).body("application/json", "\"no\"")).0, 400);
     assert_eq!(ask(Request::post(to).body("application/json; charset=utf-8", "{")).0, 400);
     assert_eq!(ask(api::notes::remove(2)), (404, r#"{"error":"No such note"}"#.into()));
 }
@@ -588,12 +592,12 @@ fn an_app_from_last_month_and_a_new_server_understand_each_other() {
         use crate::rpc;
 
         pub mod notes {
-            use serde::{Deserialize, Serialize};
+            use uxv::Uxv;
 
             use super::App;
             use crate::rpc;
 
-            #[derive(Serialize, Deserialize)]
+            #[derive(Uxv)]
             pub struct Note {
                 pub id: u32,
                 pub text: String,
@@ -615,10 +619,10 @@ fn an_app_from_last_month_and_a_new_server_understand_each_other() {
     // The old app sends `tags`, which nobody reads any more, and gets a field it does not know.
     let service = later::router(later::App);
     let answer = wait_for(service.answer(api::notes::write(1, "x".into(), vec!["a".into()]).into()));
-    assert_eq!(answer.json::<Note>(), Ok(note(1, "x")));
+    assert_eq!(super::call::told_as_text::<Note>(&answer.text()), Ok(note(1, "x")));
     // The new app and a server that is still the old one.
     let request = later::notes::write(2, "y".into(), Some("red".into())).header("Authorization", "Bearer me");
-    assert_eq!(ask(request).0, 400, "`tags` is missing: an argument that is not optional has to stay");
+    assert_eq!(ask(request).0, 422, "`tags` is missing: an argument that is not optional has to stay");
 }
 
 #[test]
@@ -938,4 +942,77 @@ fn a_service_answers_on_many_threads() {
         })
         .collect();
     assert!(asking.into_iter().all(|thread| thread.join().unwrap() == 200));
+}
+
+/// The rules of the input run on the server, by themselves and before the procedure, and the app gets all mistakes.
+#[test]
+fn the_server_checks_the_rules_and_the_app_hears_what_is_wrong_where() {
+    mod shop {
+        use uxv::Uxv;
+
+        use crate::rpc;
+
+        #[derive(Clone, Uxv)]
+        pub struct Order {
+            #[uxv(email)]
+            pub email: String,
+            #[uxv(min = 1)]
+            pub lines: Vec<Line>,
+        }
+
+        #[derive(Clone, Uxv)]
+        #[uxv(in = Order)]
+        pub struct Line {
+            #[uxv(min = 1, rule = is_new)]
+            pub product: u32,
+        }
+
+        fn is_new(product: &u32, order: &Order, place: &uxv::Place) -> bool {
+            !order.lines[..place.index()].iter().any(|line| line.product == *product)
+        }
+
+        #[rpc::root]
+        #[derive(Clone)]
+        pub struct App;
+
+        #[rpc::mutation]
+        pub async fn order(_app: App, order: Order, #[allow(unused)] note: Option<String>) -> rpc::Result<Order> {
+            assert!(order.lines.len() < 3, "the procedure runs only for an order that is right");
+            Ok(order)
+        }
+
+        /// The data of the server may be older than its rules.
+        #[rpc::query]
+        pub async fn first(_app: App) -> rpc::Result<Order> {
+            Ok(Order { email: "none".into(), lines: vec![] })
+        }
+
+        rpc::router! { order, first }
+    }
+    let service = shop::router(shop::App);
+    let send = |email: &str, products: &[u32]| {
+        let lines = products.iter().map(|product| shop::Line { product: *product }).collect();
+        let order = shop::Order { email: email.into(), lines };
+        let result = signal(None);
+        let app = Headless::mount(move || {
+            let order = order.clone();
+            shop::order(order, None).send(move |answer| result.set(Some(answer.map(|order| order.lines.len()))));
+            ux! { View {} }
+        });
+        app.answer_from(&service);
+        result.get().unwrap()
+    };
+    assert_eq!(send("a@b.pl", &[1, 2]), Ok(2));
+    let Err(Failed::Invalid(errors)) = send("ada", &[1, 2, 1, 0]) else { panic!("the server takes a wrong order") };
+    let said = "order.lines[3].product is less than 1, order.email is not of the form email, \
+                order.lines[2].product is refused by the rule `is_new`";
+    assert_eq!(errors.to_string(), said);
+    // An answer is shown, whatever the rules for the input say.
+    let found = signal(None);
+    let app = Headless::mount(move || {
+        shop::first().send(move |answer| found.set(answer.ok().map(|order| order.email)));
+        ux! { View {} }
+    });
+    app.answer_from(&service);
+    assert_eq!(found.get().as_deref(), Some("none"));
 }

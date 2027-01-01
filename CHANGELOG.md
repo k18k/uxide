@@ -17,6 +17,7 @@ New, on iOS and Android:
 New, on every platform:
 
 - **Forms that come from a struct**: `form::<SignUp>()` and `Form { form: form, on_submit: join, "Join" }` make the fields, their keyboards, their rules and what is said about mistakes out of a struct with `#[derive(Uxv)]`. `Field { of: SignUp::EMAIL }` is for a layout of your own. See [the guide](https://docs.uxide.dev/guide/forms.html). (#240)
+- **A server checks what apps send, by itself.** The types of a procedure take `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv), and their rules run before the procedure does. The app gets all mistakes at once as `Failed::Invalid(errors)`, each with the way to it, such as `order.lines[0].count`. See [the guide](https://docs.uxide.dev/guide/server.html#the-input-is-checked). (#263)
 - **`WebView` with `before`**: JavaScript that runs in each page before its own scripts, for settings that a page asks for at its start. In a browser only in your own pages. See [the guide](https://docs.uxide.dev/guide/web-view.html#something-for-the-start-of-a-page). (#233)
 
 New, for developers:
@@ -37,6 +38,8 @@ Fixed:
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
 
 To change in your app: `Form`, the files and texts for a server, is called `FormData` now, and does the same. `Form` and `Field` are the new elements, so a component of yours with one of these names needs another.
+
+To change in your server: run `cargo add uxv`, and give the types of procedures, subscriptions and their errors `#[derive(Uxv)]` in place of `Serialize, Deserialize`; `#[serde(default)]` is `#[uxv(default)]` there. A `match` on `rpc::Failed` needs an arm for `Invalid`. A wrong input is answered with 422 and not 400, and a field that a struct does not know is a mistake, unless the struct has `#[uxv(loose)]`.
 
 To change in your app: `Notifications::show` with its five arguments is gone. Write `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; `Notification` is in the prelude. In a test, `native_calls()` names it `Notifying.show`.
 

@@ -2,8 +2,7 @@
 
 use std::fmt;
 
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use uxv::{Check, Json, Schemas, Uxv};
 
 /// Why a server does not do what it was asked for. The app gets the message as
 /// the error, so write it for the person who uses the app.
@@ -111,15 +110,20 @@ impl<E: fmt::Debug> fmt::Debug for Error<E> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Never {}
 
-impl Serialize for Never {
-    fn serialize<S: Serializer>(&self, _: S) -> std::result::Result<S::Ok, S::Error> {
+impl<W> uxv::Part<W> for Never {}
+
+impl Uxv for Never {
+    fn read(_: Json<'_>, at: &mut Check) -> Option<Self> {
+        at.issue("type", Some("nothing".into()));
+        None
+    }
+
+    fn write(&self, _: &mut String) {
         match *self {}
     }
-}
 
-impl<'de> Deserialize<'de> for Never {
-    fn deserialize<D: Deserializer<'de>>(_: D) -> std::result::Result<Self, D::Error> {
-        Err(serde::de::Error::custom("this procedure has no error of its own"))
+    fn schema(_: &mut Schemas) -> Json<'static> {
+        false.into()
     }
 }
 
@@ -127,9 +131,9 @@ impl<'de> Deserialize<'de> for Never {
 #[diagnostic::on_unimplemented(
     message = "`{Self}` cannot be the error of a procedure",
     label = "this has no `derive(rpc::Error)`",
-    note = "write `#[derive(Serialize, Deserialize, rpc::Error)]` at `{Self}`"
+    note = "write `#[derive(Uxv, rpc::Error)]` at `{Self}`"
 )]
-pub trait OwnError: Serialize + DeserializeOwned + 'static {
+pub trait OwnError: Uxv + 'static {
     /// What to say where nobody knows the type.
     #[doc(hidden)]
     fn text(&self) -> Option<String>;

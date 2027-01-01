@@ -1,8 +1,8 @@
 //! Every kind of code that is for the server alone, each with a text that is easy to find in a
 //! program: `MARK-…`.
 
-use serde::{Deserialize, Serialize};
 use uxide::rpc;
+use uxv::Uxv;
 
 #[rpc::server]
 pub mod context;
@@ -10,7 +10,7 @@ pub mod context;
 #[rpc::server]
 use context::Session;
 
-#[derive(Debug, Serialize, Deserialize, rpc::Error)]
+#[derive(Debug, Uxv, rpc::Error)]
 pub enum LockError {
     Wrong { tries: u32 },
 }

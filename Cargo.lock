@@ -1277,8 +1277,8 @@ dependencies = [
 name = "todos"
 version = "0.1.0"
 dependencies = [
- "serde",
  "uxide",
+ "uxv",
 ]
 
 [[package]]

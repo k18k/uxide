@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::rpc;
 
 #[rpc::server]
 use super::context::App;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Uxv)]
 pub struct Book {
     pub id: u32,
     pub title: String,
@@ -13,7 +13,7 @@ pub struct Book {
 }
 
 /// An error that the app has something to do about.
-#[derive(Serialize, Deserialize, rpc::Error)]
+#[derive(Uxv, rpc::Error)]
 pub enum AddError {
     NoTitle,
 }
