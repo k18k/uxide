@@ -364,6 +364,11 @@ pub fn on_load(vm: *mut c_void, app_main: fn()) -> i32 {
                 jni_str!("(IIIJLjava/nio/ByteBuffer;ILjava/nio/ByteBuffer;Ljava/nio/ByteBuffer;II)V"),
                 crate::video::android::frame_taken as *mut c_void,
             ),
+            native(
+                jni_str!("nativeScreenTaken"),
+                jni_str!("(IIJLjava/nio/ByteBuffer;I)V"),
+                crate::video::android::screen_taken as *mut c_void,
+            ),
             native(jni_str!("nativeRow"), jni_str!("(JJI)Landroid/view/View;"), native_row as *mut c_void),
             native(jni_str!("nativeDark"), jni_str!("(Z)V"), native_dark as *mut c_void),
             native(jni_str!("nativeSize"), jni_str!("(DD)V"), native_size as *mut c_void),

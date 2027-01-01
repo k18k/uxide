@@ -55,6 +55,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
 | `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
 | [`VideoFrames`](../guide/media.md#frames-of-your-own) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
+| [Frames of the screen, `ScreenVideo`](../guide/media.md#show-the-screen-to-others) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
@@ -82,6 +83,11 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`VideoFrames`**, Linux: Nobody has asked for it yet.
 - **`VideoFrames`**, Windows: Nobody has asked for it yet.
 - **`VideoFrames`**, macOS: Nobody has asked for it yet.
+- **Frames of the screen, `ScreenVideo`**, iOS: Only the app itself. In the simulator the app draws its own screen, since the recorder of iOS gives no frames there, so that recorder has not been seen at work yet.
+- **Frames of the screen, `ScreenVideo`**, Web: Browsers have `getDisplayMedia` and WebRTC for it.
+- **Frames of the screen, `ScreenVideo`**, Linux: Nobody has asked for it yet.
+- **Frames of the screen, `ScreenVideo`**, Windows: Nobody has asked for it yet.
+- **Frames of the screen, `ScreenVideo`**, macOS: Nobody has asked for it yet.
 
 ## Modules
 

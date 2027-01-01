@@ -160,6 +160,19 @@ mac = "no"
 notes = { ios = "The simulator gives a made-up picture. That of a real camera was seen on an iPhone that is held upright, not yet on one that is turned.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
+name = "Frames of the screen, `ScreenVideo`"
+module = "video"
+traits = ["video/Screen"]
+since = "0.11"
+docs = "../guide/media.md#show-the-screen-to-others"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { ios = "Only the app itself. In the simulator the app draws its own screen, since the recorder of iOS gives no frames there, so that recorder has not been seen at work yet.", web = "Browsers have `getDisplayMedia` and WebRTC for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 elements = ["WebView"]
 module = "web_view"
 traits = ["web_view/WebViews"]

@@ -332,6 +332,7 @@ fn all_modules() -> String {
             "Ringing",
             "CallSound",
             "CameraVideo",
+            "ScreenVideo",
             "VideoFrames",
             "AccessTracking",
             "AppleSignIn",

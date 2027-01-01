@@ -4,3 +4,13 @@
 
 [android.permissions]
 "CameraVideo.kt" = ["android.permission.CAMERA"]
+"ScreenVideo.kt" = ["android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"]
+
+[android.manifest]
+"ScreenVideo.kt" = '''
+        <!-- Android wants it while an app shows the screen to others. -->
+        <service
+            android:name="dev.uxide.ScreenService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+'''
