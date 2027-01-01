@@ -8,7 +8,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/k18k/uxide"
-homepage = "https://docs.uxide.dev/"
+homepage = "https://uxide.dev/"
 
 [package]
 name = "uxide"

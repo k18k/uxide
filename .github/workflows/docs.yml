@@ -76,6 +76,7 @@ jobs:
       - run: |
           gh run download "$GITHUB_RUN_ID" --name github-pages --dir "$RUNNER_TEMP/book"
           mkdir hosting/site && tar -xf "$RUNNER_TEMP/book/artifact.tar" -C hosting/site
+          cp -r website hosting/website
           docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" hosting
       - run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin

@@ -8,7 +8,7 @@ GitHub publishes the crates when a version tag is pushed. crates.io trusts the w
 
 ## Prepare
 
-1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`. `README.md` ("Version 0.9") and the first lines of `ROADMAP.md` name the version too.
+1. Set the version in two places: `[workspace.package]` in `Cargo.toml`, and the `uxide-macros` dependency (`=x.y.z`) next to it. Run `cargo check` to update `Cargo.lock`. `README.md` ("Version 0.9") and the first lines of `ROADMAP.md` name the version too, and so do `website/index.html` and `website/llms.txt`: `scripts/website.py` fails until they say the new one. The code in the steps of the website is for the released version, so change there what this version has changed.
 2. In `CHANGELOG.md`, date the entry: `## 0.3.0 (2027-01-31)`. The release fails without it, and its text becomes the GitHub release.
    If a name has changed that apps use, add it to `RENAMED` in `crates/uxide-cli/src/upgrade.rs`, with this version: `uxide upgrade` writes the new one into their code.
 3. In the documentation, what is new says "Since the next version", or "since" inside of a sentence. Write the number there, such as `0.3` for 0.3.0, or `0.3.1`. `index.md` explains these words and keeps them:

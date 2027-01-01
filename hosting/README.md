@@ -2,10 +2,11 @@
 
 | Address | What | Where it comes from |
 |---|---|---|
+| [uxide.dev](https://uxide.dev/) | The website, plain files in [website](../website) | The same image as the documentation |
 | [docs.uxide.dev](https://docs.uxide.dev/) | The documentation | The image `uxide-docs`, made for every change on `main` by [docs.yml](../.github/workflows/docs.yml) |
 | [playground.uxide.dev](https://playground.uxide.dev/) | The [playground](../playground/README.md) | The image `uxide-playground`, made for every release by [release.yml](../.github/workflows/release.yml) |
 
-Both run on one server without a public address, behind tunnels of [Entrypoint](https://github.com/k18k/entrypoint). Every five minutes the server asks for new images and starts those that have changed. So GitHub needs no key to the server, and a push to `main` is all that it takes.
+All of them run on one server without a public address, behind tunnels of [Entrypoint](https://github.com/k18k/entrypoint). Every five minutes the server asks for new images and starts those that have changed. So GitHub needs no key to the server, and a push to `main` is all that it takes.
 
 ## Set up a server
 
@@ -13,6 +14,7 @@ It needs Docker with Compose. Copy `compose.yaml` and `update.sh` into `/opt/uxi
 
 ```
 DOCS_CONNECT=…
+WEBSITE_CONNECT=…
 OLD_PLAYGROUND_CONNECT=…
 ```
 

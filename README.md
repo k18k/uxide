@@ -3,6 +3,8 @@
 [![CI](https://github.com/k18k/uxide/actions/workflows/ci.yml/badge.svg)](https://github.com/k18k/uxide/actions/workflows/ci.yml)
 [![Documentation](https://img.shields.io/badge/docs-docs.uxide.dev-d9480f)](https://docs.uxide.dev/)
 
+[uxide.dev](https://uxide.dev/) builds an app with you in 26 short steps.
+
 Write an app once, in Rust, and run it with each platform's own views: UIKit on iOS, Android views on Android, the DOM in the browser, the controls of the Mac on macOS and GTK 4 on Linux.
 
 | iOS | Android | Web |
