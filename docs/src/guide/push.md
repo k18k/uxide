@@ -78,7 +78,83 @@ assert!(!app.receive_push(&message));
 
 It listens for as long as the component that called it is there. A `PushMessage` has `title`, `text`, `link` and `data`, with whatever else your server has sent, as texts.
 
-Your code does not run for a message that comes while the app is behind or closed. Load what is new when the user [comes back](files.md#in-front-or-in-the-background).
+Your code does not run here for a message that comes while the app is behind or closed. Load what is new when the user [comes back](files.md#in-front-or-in-the-background), or [look at the message first](#while-the-app-is-closed).
+
+## While the app is closed
+
+Since 0.11, on iOS and Android. A server may not know what a message says, because it is encrypted, or may not want to tell Apple and Google. Then it sends only where to look, and the app says what the user gets to see:
+
+```rust,ignore (needs a phone and a server)
+use uxide::notifications::{PushMessage, Wake};
+use uxide::prelude::*;
+
+#[uxide::wake]
+fn wake() {
+    Notifications::on_wake(arrived);
+}
+
+async fn arrived(message: PushMessage) -> Wake {
+    match load_order(&message.data["order"]).await {
+        Ok(order) => Wake::Show {
+            id: order.id,
+            title: order.shop,
+            text: "Your order is here".into(),
+            link: message.link,
+        },
+        // Better what the server has said than nothing.
+        Err(_) => Wake::AsSent,
+    }
+}
+
+#[uxide::main]
+fn main() {
+    wake();
+    uxide::launch(App);
+}
+```
+
+| | |
+|---|---|
+| `Wake::AsSent` | The system shows the message of the server. The same happens without an answer within 18 seconds |
+| `Wake::Show { id, title, text, link }` | This is shown instead. On Android a later one with the same `id` replaces it; on iOS those with the same `id` stand together |
+| `Wake::Quiet` | Nothing. iOS shows it all the same, without a sound: only apps with a permission of Apple may hide a message |
+| `Wake::Ring(…)` | [The phone rings](#calls-that-ring) |
+
+There is no screen and no component when this runs, so it works with `data_dir`, `Secrets` and your own requests, and not with signals of the app. If the app is only behind, it runs in the same process as the app on Android, and beside it on iOS.
+
+- **iOS** starts a small program of its own inside of your app for each message with `"mutable-content": 1` in `aps`. It contains what `#[uxide::wake]` calls and no more, so do not name a component there. It may use some 24 MB of memory. Files of `data_dir` and the `Secrets` belong to both; those of an earlier version of your app are moved at its first start. A database that both write needs the file locks of SQLite, and nobody may hold one when the app goes behind: iOS ends an app that sleeps with one. For the App Store, Xcode makes a second id, `<id of the app>.wake`, and the group `group.<id of the app>` in your account.
+- **Android** starts the app without a screen. Send the message without `notification`, only with `data`, or Firebase shows it itself. With `"priority": "high"` under `android` it comes at once, also when the phone sleeps.
+
+## Calls that ring
+
+`Wake::Ring` makes the phone ring: with a call of the system (CallKit) on iOS, and on Android with a screen over the lock screen, or a banner while somebody uses the phone.
+
+```rust,ignore (needs a phone and a server)
+use uxide::notifications::Wake;
+use uxide::ringing::{Ring, RingEvent, Ringing};
+
+Wake::Ring(Ring {
+    id: "7".into(),
+    name: "Ada".into(),
+    text: "Video call".into(),
+    is_video: true,
+    link: "/calls/7".into(), // opens when the user answers
+    seconds: 30,
+})
+
+// In the function with #[uxide::wake]:
+Ringing::on_event(async |id, event| match event {
+    RingEvent::Rings => stop_when_the_caller_gives_up(id).await,
+    RingEvent::Declined => tell_the_caller(id).await,
+    RingEvent::Answered => {}
+});
+```
+
+`Ringing::stop(id)` ends it: when the caller gives up, or when somebody has answered on another device. An answered call belongs to your app: iOS brings it to the front, on a locked phone once it is unlocked, and opens the `link`. The call of the system ends there, because it would keep the microphone and the camera from a web view. `Ringing::ring(…)` rings from the app itself.
+
+**iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ringing::ring` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `Ringing::ring(ring).await`, which keeps the call on the phone, and then asks your server for that message. It needs no permission of Apple.
+
+On Android 14 and later, Google Play gives `USE_FULL_SCREEN_INTENT` only to apps for calls and alarms: say so in the Play Console. Without it the banner is all there is.
 
 ## iOS
 
@@ -148,8 +224,8 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 
 ## What is missing
 
-- Messages without a notification, which wake the app to do something, and calls that ring.
+- Messages that wake the app to do something without showing anything, on iOS.
 - Buttons, pictures and answers in a notification, except for what the services do by themselves.
 - Setting the number on the icon from the app. Leave `badge` out of your messages, or nobody takes it away.
 
-All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. Messages through Apple and Firebase with a real key, and phones, have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).
+All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. A message that wakes the closed app, and one for a call, have come through Apple to the simulator and through Firebase to an emulator with real keys. The simulator has no screen for calls: that a call rings on an iPhone has not been seen, and phones with Android have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).

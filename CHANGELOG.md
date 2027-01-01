@@ -2,6 +2,19 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+New, on iOS and Android:
+
+- **The app can look at a message of a server before the user sees it**, also while it is closed: `Notifications::on_wake` in a function with `#[uxide::wake]`. For messages that are encrypted, or that only say where to look. See [the guide](https://k18k.github.io/uxide/guide/push.html#while-the-app-is-closed).
+- **Calls that ring**, with CallKit on iOS and over the lock screen on Android: `Wake::Ring` and `Ringing`.
+
+Fixed:
+
+- Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
+
+To change in your own Kotlin modules: `call.activity` fails when a message has started the app without a screen. Use the new `call.context` for what needs none.
+
 ## 0.10.1 (2026-12-31)
 
 - **A change is there in half the time with `--hot`** in the iOS simulator, on Android and on the Mac: 0.8 seconds in an app with a large library, where it was 1.5 on iOS and 2.1 on Android, and 0.2 in a small one. The app is compiled once more at the start, and after that only what differs from it. (#209)

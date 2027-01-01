@@ -400,6 +400,30 @@ mac = "yes never"
 notes = { web = "A page that is closed cannot show one by itself. Send a message from a server.", gtk = "One for later comes only if the app still runs then.", windows = "One for later comes only if the app still runs then." }
 
 [[group.row]]
+name = "Looking at a message before it is shown, `Notifications::on_wake`"
+traits = ["notifications/Waking"]
+since = "0.11"
+docs = "../guide/push.md#while-the-app-is-closed"
+web = "no"
+gtk = "impossible"
+windows = "no"
+mac = "no"
+notes = { ios = "`Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.", web = "The service worker shows what the server has sent.", gtk = "There are no messages from a server.", windows = "There are no messages from a server.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
+name = "Calls that ring, `Ringing`"
+module = "ringing"
+traits = ["ringing/Ringing"]
+since = "0.11"
+docs = "../guide/push.md#calls-that-ring"
+ios = "yes sim"
+web = "no"
+gtk = "no"
+windows = "no"
+mac = "no"
+notes = { ios = "The system takes the call in the simulator, which has no screen for it. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+
+[[group.row]]
 name = "Messages from a server, `Notifications::register`"
 traits = ["notifications/Push"]
 since = "0.3"

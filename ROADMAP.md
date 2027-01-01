@@ -115,7 +115,7 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 - [~] Scanning QR codes and barcodes. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file
 - [x] A database: SQLite with transactions, bytes and migrations, also encrypted with SQLCipher
-- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. Not tried with a real key of Apple and a Firebase project yet. No buttons in them, and none that wake the app without a notification.
+- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. The app can look at them before the user does, also while it is closed, and let the phone ring for a call. Tried with real keys in the simulator and an emulator, not on phones yet. No buttons in them.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, also with the code of the phone, secrets that need them
 - [x] The location, choosing a contact, and calls between two people

@@ -2,6 +2,10 @@
 [ios.entitlements]
 # Xcode writes `production` into what it signs for the App Store and TestFlight.
 "UxidePush.swift" = { "aps-environment" = "development" }
+# The app and the program that iOS starts for a message share files and secrets. The first group for the
+# Keychain is the one that an app has by itself, so what is there already stays readable.
+"UxideWoken.swift" = { "aps-environment" = "development" }
+"UxideWaking.swift" = { "com.apple.security.application-groups" = ["group.$(UXIDE_APP_ID)"], "keychain-access-groups" = ["$(AppIdentifierPrefix)$(UXIDE_APP_ID)"] }
 
 [mac.entitlements]
 "UxidePush.swift" = { "com.apple.developer.aps-environment" = "development" }

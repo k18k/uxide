@@ -17,7 +17,16 @@ import org.json.JSONObject
  * A function that returns `Events` in Rust may reply many times, and gets
  * [onCancel] when nobody listens any more. Any thread will do.
  */
-class Call internal constructor(val activity: Activity, private val id: Long, val arguments: JSONObject) {
+class Call internal constructor(
+    /** Of the app, for what needs no screen. */
+    val context: Context,
+    private val screen: Activity?,
+    private val id: Long,
+    val arguments: JSONObject,
+) {
+    /** The screen of the app. A message of a server can start the app without one; the call fails then. */
+    val activity: Activity get() = screen ?: error("this needs the app on the screen")
+
     private var cancelled: (() -> Unit)? = null
 
     /** Whether nobody listens any more. */
@@ -87,9 +96,9 @@ internal object Modules {
     private val permissions = HashMap<Int, (Boolean) -> Unit>()
     private var lastRequest = 0x4b00
 
-    fun call(activity: Activity, request: String, id: Long) {
+    fun call(context: Context, screen: Activity?, request: String, id: Long) {
         val (name, function, arguments) = request.split("\n", limit = 3)
-        val call = Call(activity, id, JSONObject(arguments))
+        val call = Call(context, screen, id, JSONObject(arguments))
         running[id] = call
         try {
             val module = modules.getOrPut(name) { Class.forName(name).getDeclaredConstructor().newInstance() }

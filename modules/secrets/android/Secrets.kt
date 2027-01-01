@@ -14,7 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Secrets in the app's preferences, encrypted with a key that never leaves the Keystore. */
 class Secrets {
-    private fun preferences(call: Call) = call.activity.getSharedPreferences("uxide.secrets", Context.MODE_PRIVATE)
+    private fun preferences(call: Call) = call.context.getSharedPreferences("uxide.secrets", Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

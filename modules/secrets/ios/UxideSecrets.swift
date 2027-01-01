@@ -9,7 +9,7 @@ final class UxideSecrets: NSObject {
     private func query(_ key: String) -> [CFString: Any] {
         [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "uxide." + (Bundle.main.bundleIdentifier ?? "app"),
+            kSecAttrService: "uxide." + UxideShared.id,
             kSecAttrAccount: key,
         ]
     }

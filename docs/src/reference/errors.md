@@ -38,6 +38,7 @@ Messages of Rust itself, such as `borrow of moved value`, are in [Messages from 
 - ``the trait bound `…: uxide::IntoView` is not satisfied``: What stands in braces is not a view. A signal belongs into a text, `"{count}"`. A closure or an iterator becomes an `if` or a `for` without braces.
 - `` can't compare `…` with `…` ``: The value of a `match` or an `if let`, or the items of a `for` with a `key`, need `#[derive(Clone, PartialEq)]`.
 - `` `#[uxide::main]` goes on the function that starts the app, not on a component: `#[uxide::main] fn main() { uxide::launch(…); }` ``: The function has parameters, returns something or is a `#[component]`. Write one more function that calls `uxide::launch`.
+- `` `#[uxide::wake]` goes on a function without arguments: `fn wake() { … }` ``: See [while the app is closed](../guide/push.md#while-the-app-is-closed).
 - `` `#[uxide::tests]` needs the tests in the same file: `mod tests { … }` ``: It does not work on `mod tests;`. Move the tests into braces.
 
 ## The compiler: patches

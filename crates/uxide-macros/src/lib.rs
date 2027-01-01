@@ -1342,6 +1342,55 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     .into()
 }
 
+/// Marks the function that gets the app ready to be started without a screen: by a message of a server, or
+/// by what the user says to a call that rings. `main` calls it too:
+///
+/// ```ignore
+/// #[uxide::wake]
+/// fn wake() {
+///     Notifications::on_wake(arrived);
+/// }
+///
+/// #[uxide::main]
+/// fn main() {
+///     wake();
+///     uxide::launch(App);
+/// }
+/// ```
+///
+/// On iOS it is all that runs in a small program of its own inside of the app, which contains only what is
+/// called from here. So do not name a component in it.
+#[proc_macro_attribute]
+pub fn wake(_attribute: TokenStream, item: TokenStream) -> TokenStream {
+    let function = parse_macro_input!(item as ItemFn);
+    let name = &function.sig.ident;
+    let (languages, about, ..) = app_config();
+    if !matches!(function.sig.output, syn::ReturnType::Default) || !function.sig.inputs.is_empty() {
+        let message = "`#[uxide::wake]` goes on a function without arguments: `fn wake() { … }`";
+        return syn::Error::new(name.span(), message).into_compile_error().into();
+    }
+    quote! {
+        #function
+
+        #[cfg(target_os = "ios")]
+        #[unsafe(no_mangle)]
+        pub unsafe extern "C" fn uxide_wake(
+            message: *const ::core::ffi::c_char,
+            context: *mut ::core::ffi::c_void,
+            done: extern "C" fn(*mut ::core::ffi::c_void, *const ::core::ffi::c_char),
+        ) {
+            fn ready() {
+                ::uxide::set_languages(&[#(#languages),*]);
+                #about
+                #name();
+            }
+            // SAFETY: Swift passes a text that is valid during the call, and a context for `done`.
+            unsafe { ::uxide::ios::wake(ready, message, context, done) }
+        }
+    }
+    .into()
+}
+
 /// Set by `uxide test` while it builds the app with its tests.
 fn testing() -> Option<String> {
     std::env::var("UXIDE_TESTS").ok()

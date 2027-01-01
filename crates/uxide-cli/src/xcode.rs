@@ -17,6 +17,9 @@ struct Parts {
     embedded: String,
     packages: String,
     products: String,
+    phases: String,
+    dependencies: String,
+    targets: String,
 }
 
 /// Text in quotes, as the format of the file wants it.
@@ -68,6 +71,65 @@ impl Parts {
         }
     }
 
+    /// The program inside of the app that iOS starts for a message of a server. `settings` are those that
+    /// it shares with the app.
+    fn waking(&mut self, settings: &str) {
+        let folder = self.object("isa = PBXFileSystemSynchronizedRootGroup; path = Wake; sourceTree = \"<group>\";");
+        self.files.push_str(&format!("\t\t\t\t{folder},\n"));
+        let product = self.object(
+            "isa = PBXFileReference; explicitFileType = \"wrapper.app-extension\"; includeInIndex = 0; \
+             path = Wake.appex; sourceTree = BUILT_PRODUCTS_DIR;",
+        );
+        self.files.push_str(&format!("\t\t\t\t{product},\n"));
+        let phase = |kind: &str| {
+            format!("isa = {kind}; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0;")
+        };
+        let sources = self.object(&phase("PBXSourcesBuildPhase"));
+        let frameworks = self.object(&phase("PBXFrameworksBuildPhase"));
+        // It is linked before the app, so it cannot wait for the script of that one.
+        let script = self.object(&format!(
+            "{} alwaysOutOfDate = 1; name = \"Build Rust\"; shellPath = /bin/sh; shellScript = {};",
+            phase("PBXShellScriptBuildPhase"),
+            quoted("\"$SRCROOT/build-rust.sh\"")
+        ));
+        let [debug, release] = [("Debug", "debug"), ("Release", "release")].map(|(name, profile)| {
+            self.object(&format!(
+                "isa = XCBuildConfiguration; name = {name}; buildSettings = {{ \
+                 APPLICATION_EXTENSION_API_ONLY = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = UXIDE_WAKE; CODE_SIGN_STYLE = Automatic; DEAD_CODE_STRIPPING = YES; \
+                 CODE_SIGN_ENTITLEMENTS = Wake.entitlements; GENERATE_INFOPLIST_FILE = NO; \
+                 INFOPLIST_FILE = \"Wake-Info.plist\"; PRODUCT_NAME = Wake; SKIP_INSTALL = YES; \
+                 SWIFT_OBJC_BRIDGING_HEADER = \"App/App-Bridging-Header.h\"; SWIFT_VERSION = 5.0; \
+                 LD_EXPORT_SYMBOLS = NO; LD_RUNPATH_SEARCH_PATHS = \"@executable_path/../../Frameworks\"; \
+                 ENABLE_USER_SCRIPT_SANDBOXING = NO; ENABLE_DEBUG_DYLIB = NO; ENABLE_PREVIEWS = NO; DEPLOYMENT_POSTPROCESSING = YES; \
+                 STRIP_STYLE = all; RUST_PROFILE = {profile}; {settings} }};"
+            ))
+        });
+        let list = self.object(&format!(
+            "isa = XCConfigurationList; buildConfigurations = ( {debug}, {release}, ); \
+             defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;"
+        ));
+        let target = self.object(&format!(
+            "isa = PBXNativeTarget; buildConfigurationList = {list}; buildPhases = ( {script}, {sources}, {frameworks}, ); \
+             buildRules = ( ); dependencies = ( ); fileSystemSynchronizedGroups = ( {folder}, ); name = Wake; \
+             productName = Wake; productReference = {product}; productType = \"com.apple.product-type.app-extension\";"
+        ));
+        self.targets.push_str(&format!("\t\t\t\t{target},\n"));
+        let copied = self.object(&format!(
+            "isa = PBXBuildFile; fileRef = {product}; settings = {{ATTRIBUTES = (RemoveHeadersOnCopy, ); }};"
+        ));
+        let embed = self.object(&format!(
+            "isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = \"\"; dstSubfolderSpec = 13; \
+             files = ( {copied}, ); name = \"Embed Wake\"; runOnlyForDeploymentPostprocessing = 0;"
+        ));
+        self.phases.push_str(&format!("\t\t\t\t{embed},\n"));
+        let proxy = self.object(&format!(
+            "isa = PBXContainerItemProxy; containerPortal = A10000000000000000000009; proxyType = 1; \
+             remoteGlobalIDString = {target}; remoteInfo = Wake;"
+        ));
+        let dependency = self.object(&format!("isa = PBXTargetDependency; target = {target}; targetProxy = {proxy};"));
+        self.dependencies.push_str(&format!("\t\t\t\t{dependency},\n"));
+    }
+
     fn file(&mut self, path: &str, kind: &str) -> String {
         let tree = if path.starts_with('/') { "\"<absolute>\"" } else { "\"<group>\"" };
         let file = self.object(&format!(
@@ -79,8 +141,9 @@ impl Parts {
     }
 }
 
-/// The values for the template of the project.
-pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool) -> Values {
+/// The values for the template of the project. `waking` has the settings of the program for messages of a
+/// server, if the app has one.
+pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Option<&str>) -> Values {
     let mut parts = Parts::default();
     if has_assets {
         // A folder as it is, unlike those that Xcode takes apart.
@@ -102,6 +165,9 @@ pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool) -> Values {
     for package in packages {
         parts.package(package);
     }
+    if let Some(settings) = waking {
+        parts.waking(settings);
+    }
     let frameworks: String = ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();
     Values::from([
         ("ios_objects", parts.objects),
@@ -111,6 +177,9 @@ pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool) -> Values {
         ("ios_embedded", parts.embedded),
         ("ios_packages", parts.packages),
         ("ios_products", parts.products),
+        ("ios_phases", parts.phases),
+        ("ios_dependencies", parts.dependencies),
+        ("ios_targets", parts.targets),
         ("ios_frameworks", frameworks),
     ])
 }

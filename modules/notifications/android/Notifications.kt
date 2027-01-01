@@ -16,7 +16,7 @@ class Notifications {
     fun ask(call: Call) = Shown.ask(call) { granted -> call.reply(granted) }
 
     fun show(call: Call) {
-        val context = call.activity.applicationContext
+        val context = call.context
         val id = call.string("id")
         val intent = Intent(context, NotificationReceiver::class.java)
             .putExtra("id", id)
@@ -35,7 +35,7 @@ class Notifications {
     }
 
     fun cancel(call: Call) {
-        val context = call.activity.applicationContext
+        val context = call.context
         val id = call.string("id")
         Planned.stop(context, id)
         context.getSystemService(NotificationManager::class.java).cancel(id, 0)

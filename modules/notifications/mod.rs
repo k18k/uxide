@@ -64,6 +64,41 @@ fn follow_links() {
     });
 }
 
+/// Only for its name: an app that calls it gets what [`Notifications::on_wake`] needs.
+#[native_module(ios = "UxideWaking", android = "dev.uxide.Waking")]
+pub trait Waking {
+    #[inline]
+    fn ready();
+}
+
+/// What happens with a message of a server that came while nobody looked at the app; see
+/// [`Notifications::on_wake`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Wake {
+    /// The system shows it as the server has sent it.
+    AsSent,
+    /// Nobody sees anything. iOS shows it as it was sent, unless Apple has allowed the app to hide messages.
+    Quiet,
+    /// This is shown instead. A later one with the same `id` replaces it.
+    Show { id: String, title: String, text: String, link: Option<String> },
+    /// The phone rings.
+    Ring(crate::ringing::Ring),
+}
+
+impl Wake {
+    fn answer(&self) -> String {
+        match self {
+            Wake::AsSent => String::new(),
+            Wake::Quiet => json!({ "do": "quiet" }).to_string(),
+            Wake::Show { id, title, text, link } => {
+                let link = link.as_deref().unwrap_or_default();
+                json!({ "do": "show", "id": id, "title": title, "text": text, "link": link }).to_string()
+            }
+            Wake::Ring(ring) => ring.answer(),
+        }
+    }
+}
+
 // All of these are `#[inline]`: a debug build for iOS sees from the compiled
 // code whether the app gets messages of a server, and must not find what nobody
 // calls.
@@ -169,6 +204,55 @@ impl Notifications {
                 Push::quiet().or(|| ()).run();
             }
         });
+    }
+
+    /// Runs for every message that comes while the app is behind or closed, and says what the user gets to
+    /// see: for messages that are encrypted, or that only say where to look. Call it in the
+    /// function marked [`#[uxide::wake]`](macro@crate::wake): the app may have no screen then, and no component
+    /// has run.
+    ///
+    /// ```ignore
+    /// #[uxide::wake]
+    /// fn wake() {
+    ///     Notifications::on_wake(async |message| match load(&message.data["order"]).await {
+    ///         Ok(order) => Wake::Show {
+    ///             id: order.id,
+    ///             title: order.shop,
+    ///             text: "Your order is here".into(),
+    ///             link: message.link,
+    ///         },
+    ///         Err(_) => Wake::AsSent,
+    ///     });
+    /// }
+    ///
+    /// #[uxide::main]
+    /// fn main() {
+    ///     wake();
+    ///     uxide::launch(App);
+    /// }
+    /// ```
+    ///
+    /// On iOS it runs in a small program inside of the app, and only for messages with `"mutable-content": 1`
+    /// in `aps`. That program has the files of [`data_dir`](crate::data_dir) and the [`Secrets`](crate::Secrets) of
+    /// the app, but no other modules and no memory to spare: about 24 MB.
+    ///
+    /// It has some 18 seconds. After that the message is shown as it was sent.
+    #[inline]
+    pub fn on_wake(run: impl AsyncFn(PushMessage) -> Wake + 'static) {
+        let run = std::rc::Rc::new(run);
+        crate::wake::hear("push", move |message, done| {
+            let run = run.clone();
+            crate::tasks::start(async move {
+                let answer = match serde_json::from_str(&message) {
+                    Ok(message) => run(message).await,
+                    Err(_) => Wake::AsSent,
+                };
+                done(answer.answer());
+            });
+        });
+        if crate::platform::try_platform().is_some() {
+            Waking::ready().or(|| ()).run();
+        }
     }
 
     /// Gives the token back, as when the user signs out: messages to it do not
@@ -340,6 +424,62 @@ mod tests {
     fn Quiet() -> impl IntoView {
         Notifications::on_message(|_| false);
         ux! { Text { "Chat" } }
+    }
+
+    /// What the native side gets for a message, as when the app has no screen.
+    fn woken(kind: &str, message: Value) -> Value {
+        let (answer, seen) = (signal(None), signal(false));
+        crate::wake::woken(&format!("{kind}\n{message}"), move |said| {
+            answer.set(Some(said));
+            seen.set(true);
+        });
+        assert!(seen.get(), "nobody has answered");
+        serde_json::from_str(&answer.get().unwrap()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_message_that_wakes_the_app_is_shown_in_its_words() {
+        Notifications::on_wake(async |message| match message.data.get("order").map(String::as_str) {
+            Some("7") => Wake::Show {
+                id: "7".into(),
+                title: "Bakery".into(),
+                text: "Your bread is here".into(),
+                link: Some("/orders/7".into()),
+            },
+            Some("8") => Wake::Quiet,
+            _ => Wake::AsSent,
+        });
+        let message = |order: &str| json!({ "title": "News", "text": "", "data": { "order": order } });
+        let shown = json!({
+            "do": "show", "id": "7", "title": "Bakery", "text": "Your bread is here", "link": "/orders/7",
+        });
+        assert_eq!(woken("push", message("7")), shown);
+        assert_eq!(woken("push", message("8")), json!({ "do": "quiet" }));
+        assert_eq!(woken("push", message("9")), Value::Null);
+        assert_eq!(woken("nobody listens", message("7")), Value::Null);
+    }
+
+    #[test]
+    fn a_call_rings_and_the_app_hears_what_becomes_of_it() {
+        use crate::ringing::{Ring, RingEvent, Ringing};
+        let ring = Ring {
+            id: "a".into(),
+            name: "Ada".into(),
+            text: "Video call".into(),
+            is_video: true,
+            link: "/calls/a".into(),
+            seconds: 30,
+        };
+        let sent = ring.clone();
+        Notifications::on_wake(async move |_| Wake::Ring(sent.clone()));
+        assert_eq!(woken("push", json!({})), json!({ "do": "ring", "ring": ring }));
+        let heard = signal(Vec::new());
+        Ringing::on_event(async move |id, event| heard.update(|heard: &mut Vec<_>| heard.push((id, event))));
+        for what in ["rings", "answered", "declined"] {
+            woken("call", json!({ "id": "a", "what": what }));
+        }
+        let events = [RingEvent::Rings, RingEvent::Answered, RingEvent::Declined];
+        assert_eq!(heard.get(), events.map(|event| ("a".to_string(), event)));
     }
 
     #[test]
