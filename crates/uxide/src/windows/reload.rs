@@ -6,7 +6,7 @@
 
 use std::io::BufRead;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use super::{app_window, call_home, keep_size};
 use crate::reactive::hot;
@@ -26,9 +26,9 @@ pub(super) fn resume() -> Option<(i32, i32)> {
     });
     let saved = std::fs::read_to_string(&file).ok()?;
     let _ = std::fs::remove_file(&file);
-    let saved: Value = serde_json::from_str(&saved).ok()?;
-    hot::resume(saved["app"].as_str()?)?;
-    serde_json::from_value(saved["place"].clone()).ok()
+    let saved: Json<'static> = crate::data::told(&saved).ok()?;
+    hot::resume(saved["app"].as_text()?)?;
+    crate::data::told_value(saved["place"].clone()).ok()
 }
 
 /// Leaves the state for the next version, and ends without asking anybody.

@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
+use uxv::Uxv;
 
 const API: &str = "https://openaccess-api.clevelandart.org/api/artworks/?cc0=1&has_image=1\
                    &fields=title,id,creators,creation_date,images,did_you_know,url";
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Artwork {
     id: u64,
     title: String,
@@ -15,22 +15,22 @@ struct Artwork {
     url: String,
 }
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Creator {
     description: String,
 }
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Images {
     web: Picture,
 }
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Picture {
     url: String,
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Page {
     data: Vec<Artwork>,
 }

@@ -1,6 +1,6 @@
 //! A response that goes on, piece by piece.
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use super::take_text;
 use crate::module::{Cancel, Reply};
@@ -10,7 +10,7 @@ use crate::windows::net::{Stops, bytes_of, client, content_of, message, within, 
 /// The server says something at least every 15 seconds.
 const SILENCE: u32 = 45_000;
 
-pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, reply: Reply<Json<'static>>) -> Cancel {
     let task = crate::tasks::start(async move {
         let end = listen(&url, &headers, body, &reply).await;
         reply(end.unwrap_or_else(|error| json!({ "closed": error })));
@@ -19,7 +19,12 @@ pub(super) fn open(url: String, headers: Vec<(String, String)>, body: String, re
     Box::new(move || crate::tasks::stop(task))
 }
 
-async fn listen(url: &str, headers: &[(String, String)], body: String, reply: &Reply<Value>) -> Result<Value, String> {
+async fn listen(
+    url: &str,
+    headers: &[(String, String)],
+    body: String,
+    reply: &Reply<Json<'static>>,
+) -> Result<Json<'static>, String> {
     const PIECE: u32 = 16 * 1024;
     let told = |error: windows_core::Error| words_of(&error);
     let silent = || "the server has said nothing for too long".to_string();

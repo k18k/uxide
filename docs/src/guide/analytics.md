@@ -19,7 +19,7 @@ fn visitor() -> String {
 }
 
 fn track(event: &str, screen: &str) {
-    let body = serde_json::json!({
+    let body = uxv::json!({
         "api_key": "phc_…",
         "distinct_id": visitor(),
         "event": event,

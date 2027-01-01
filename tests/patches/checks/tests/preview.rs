@@ -7,7 +7,7 @@ use uxide_preview::App;
 const PLACE: &str = "http://192.168.1.2:4747/0123456789abcdef/";
 
 fn about(version: usize) -> String {
-    serde_json::json!({
+    uxv::json!({
         "version": version,
         "uxide": "0.0.0",
         "app": { "name": "Whole", "id": "com.example.whole", "version": "1.0.0", "build": 1,
@@ -27,7 +27,7 @@ fn a_scanned_app_opens_loads_new_code_and_can_be_left() {
     let app = Headless::mount(App);
     assert_eq!(app.title().as_deref(), Some("Uxide Preview"));
     app.click("Scan the code");
-    app.reply_native("Scanner.scanOnly", serde_json::json!({ "text": PLACE, "kind": "qr" }));
+    app.reply_native("Scanner.scanOnly", uxv::json!({ "text": PLACE, "kind": "qr" }));
     give(&app, 1, &checks::whole("whole", ""));
     assert_eq!(app.title().as_deref(), Some("All orders"), "{:?}", app.dialogs());
     assert!(app.select_tab("Settings"));
@@ -44,7 +44,7 @@ fn a_scanned_app_opens_loads_new_code_and_can_be_left() {
     app.advance(2_000);
     assert!(app.pending_requests().contains(&format!("{PLACE}changed?after=2")), "{:?}", app.pending_requests());
 
-    app.reply_native("Handle.show", serde_json::json!(null));
+    app.reply_native("Handle.show", uxv::json!(null));
     assert!(app.answer_dialog(true), "it asks first");
     assert_eq!(app.title().as_deref(), Some("Uxide Preview"));
     assert!(app.texts().contains(&"Whole".to_string()), "it is in the list: {:?}", app.texts());

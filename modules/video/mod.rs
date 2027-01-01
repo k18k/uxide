@@ -10,8 +10,8 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::context::Context;
 use crate::module::ElementRef;
@@ -459,7 +459,7 @@ fn taken_rgb(source: &Source, [width, height]: [u32; 2], microseconds: i64, byte
 
 #[native_module(ios = "UxideCameraVideo", android = "dev.uxide.CameraVideo")]
 trait Camera {
-    fn start(front: bool) -> Result<Value, String>;
+    fn start(front: bool) -> Result<Json<'static>, String>;
     fn stop() -> ();
 }
 
@@ -499,7 +499,7 @@ impl CameraVideo {
     ///     }
     /// }
     /// # let app = uxide::headless::Headless::mount(Mirror);
-    /// # app.reply_native("Camera.start", serde_json::Value::Null);
+    /// # app.reply_native("Camera.start", uxv::Json::Null);
     /// # assert_eq!(app.natives(), ["VideoFrames"]);
     /// ```
     ///
@@ -525,7 +525,7 @@ impl CameraVideo {
 
 #[native_module(ios = "UxideScreenVideo", android = "dev.uxide.ScreenVideo")]
 trait Screen {
-    fn start() -> Result<Value, String>;
+    fn start() -> Result<Json<'static>, String>;
     fn stop() -> ();
     /// Comes when the system or the user has ended it.
     fn ended() -> Events<()>;
@@ -593,11 +593,11 @@ impl ScreenVideo {
     /// }
     /// # let app = uxide::headless::Headless::mount(Share);
     /// # app.click("Show my screen");
-    /// # app.reply_native("Screen.start", serde_json::Value::Null);
+    /// # app.reply_native("Screen.start", uxv::Json::Null);
     /// # app.click("Stop");
     /// # app.click("Show my screen");
-    /// # app.reply_native("Screen.start", serde_json::Value::Null);
-    /// # app.reply_native("Screen.ended", serde_json::Value::Null);
+    /// # app.reply_native("Screen.start", uxv::Json::Null);
+    /// # app.reply_native("Screen.ended", uxv::Json::Null);
     /// # app.click("Show my screen");
     /// ```
     ///
@@ -963,27 +963,27 @@ mod tests {
         });
         let stops = || app.native_calls().iter().filter(|call| call.starts_with("Camera.stop")).count();
         app.click("Front");
-        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.reply_native("Camera.start", uxv::Json::Null);
         app.click("Back");
-        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.reply_native("Camera.start", uxv::Json::Null);
         assert_eq!(stops(), 0);
         app.click("Off");
         assert_eq!(stops(), 1);
 
         // Let go while the next one still starts: that one is not stopped.
         app.click("Front");
-        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.reply_native("Camera.start", uxv::Json::Null);
         app.click("Back");
         app.click("Off");
         assert_eq!(stops(), 1);
-        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.reply_native("Camera.start", uxv::Json::Null);
         assert_eq!(stops(), 1);
         app.click("Off");
         assert_eq!(stops(), 2);
 
         // And when it does not start, nothing is left running.
         app.click("Front");
-        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.reply_native("Camera.start", uxv::Json::Null);
         app.click("Back");
         app.click("Off");
         app.fail_native("Camera.start", "no");

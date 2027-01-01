@@ -458,7 +458,7 @@ impl Platform for State {
         let id = self.native_log.borrow().len() as u64;
         if call.module == "Formats" {
             let text = crate::format::plain(&argument(&call, "what"));
-            (call.reply)(&serde_json::json!({ "Ok": text }).to_string());
+            (call.reply)(&uxv::json!({ "Ok": text }).to_string());
             return Box::new(|| {});
         }
         if let Some(name) = call.module.strip_prefix("Access").filter(|_| call.function == "access") {
@@ -469,7 +469,7 @@ impl Platform for State {
             if asks {
                 self.access.borrow_mut().insert(name.to_string(), answer);
             }
-            (call.reply)(&serde_json::json!({ "Ok": answer }).to_string());
+            (call.reply)(&uxv::json!({ "Ok": answer }).to_string());
             return Box::new(|| {});
         }
         self.native_log.borrow_mut().push(format!("{}.{}({})", call.module, call.function, call.arguments));
@@ -500,13 +500,13 @@ struct SystemCall {
 }
 
 fn say_of_call(id: &str, what: &str) {
-    crate::wake::woken(&format!("call\n{}", serde_json::json!({ "id": id, "what": what })), |_| ());
+    crate::wake::woken(&format!("call\n{}", uxv::json!({ "id": id, "what": what })), |_| ());
 }
 
 impl State {
     /// What iOS does with the calls of [`Ringing`](crate::ringing::Ringing).
     fn hear_of_call(&self, call: &NativeCall) {
-        let text = |value: serde_json::Value| value.as_str().unwrap_or_default().to_string();
+        let text = |value: uxv::Json<'static>| value.as_text().unwrap_or_default().to_string();
         let id = text(argument(call, "id"));
         match call.function {
             "ring" | "call" => {
@@ -728,8 +728,8 @@ impl Headless {
 
     /// Answers the oldest open call of a function, given as `Module.function`.
     /// For events, every reply is one more value. Returns whether there was one.
-    pub fn reply_native(&self, function: &str, value: impl serde::Serialize) -> bool {
-        self.finish_native(function, &serde_json::json!({ "Ok": value }))
+    pub fn reply_native(&self, function: &str, value: impl uxv::ToJson) -> bool {
+        self.finish_native(function, &uxv::json!({ "Ok": value }))
     }
 
     /// Ends the page that [`sign_in`](crate::sign_in()) opened at this address,
@@ -737,7 +737,7 @@ impl Headless {
     /// has one, but not for [`sign_in_at`](crate::sign_in_at). An empty address means that the user closed the page.
     pub fn sign_in(&self, url: &str) -> bool {
         if url.is_empty() {
-            return self.reply_native("SignIn.open", serde_json::Value::Null);
+            return self.reply_native("SignIn.open", uxv::Json::Null);
         }
         let is_plain = {
             let open = self.state.native.borrow();
@@ -747,7 +747,7 @@ impl Headless {
         let sign = if url.contains('?') { '&' } else { '?' };
         let url = if is_plain || url.contains("state=") { url.to_string() } else { format!("{url}{sign}state=test") };
         let redirect = url.split('?').next().unwrap_or_default();
-        let answer = serde_json::json!({ "url": url, "redirect": redirect, "state": "test", "verifier": "test" });
+        let answer = uxv::json!({ "url": url, "redirect": redirect, "state": "test", "verifier": "test" });
         self.reply_native("SignIn.open", answer)
     }
 
@@ -763,7 +763,7 @@ impl Headless {
             let listening = open.iter().filter(|(_, call)| (call.module, call.function) == ("Push", "messages"));
             listening.map(|(_, call)| call.reply.clone()).collect()
         };
-        let message = serde_json::json!({ "Ok": message }).to_string();
+        let message = uxv::json!({ "Ok": message }).to_string();
         for reply in listening {
             self.fire(|| reply(&message));
         }
@@ -773,7 +773,7 @@ impl Headless {
     /// The user presses a button of a [`Notification`](crate::notifications::Notification), after writing `text` if
     /// it is one for that. Returns whether [`Notifications::on_button`](crate::Notifications::on_button) listens.
     pub fn press_notification(&self, id: &str, button: &str, text: &str) -> bool {
-        let pressed = serde_json::json!({ "id": id, "button": button, "text": text });
+        let pressed = uxv::json!({ "id": id, "button": button, "text": text });
         self.fire(|| crate::wake::woken(&format!("button\n{pressed}"), |_| ()));
         crate::wake::hears("button")
     }
@@ -896,7 +896,7 @@ impl Headless {
     /// The oldest call of a database that waits, with what SQLite says to it.
     #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
     #[allow(clippy::type_complexity)]
-    fn next_from_database(&self) -> Option<(Rc<dyn Fn(&str)>, serde_json::Value)> {
+    fn next_from_database(&self) -> Option<(Rc<dyn Fn(&str)>, uxv::Json<'static>)> {
         let databases = self.state.databases.borrow().clone()?;
         let call = {
             let mut open = self.state.native.borrow_mut();
@@ -908,34 +908,34 @@ impl Headless {
             let index = open.iter().position(|(_, call)| is_one(call))?;
             open.remove(index).1
         };
-        let name = (call.module != "Database", argument(&call, "file").as_str().unwrap_or_default().to_string());
+        let name = (call.module != "Database", argument(&call, "file").as_text().unwrap_or_default().to_string());
         let answer = match (self.state.database_error.take(), call.function) {
             (Some(error), _) => Err(error),
             (None, "run") => {
                 let steps = argument(&call, "steps");
-                let steps: Vec<_> = steps.as_array().into_iter().flatten().map(crate::Sql::from_call).collect();
+                let steps: Vec<_> = steps.items().iter().map(crate::Sql::from_call).collect();
                 run_in(&databases, &name, &steps)
             }
-            .map(|rows| serde_json::json!(rows.into_iter().map(|rows| rows.0).collect::<Vec<_>>())),
+            .map(|rows| uxv::json!(rows.into_iter().map(|rows| rows.0).collect::<Vec<_>>())),
             (None, "delete") => {
                 databases.borrow_mut().remove(&name);
-                Ok(serde_json::Value::Null)
+                Ok(uxv::Json::Null)
             }
             (None, _) => Ok(false.into()),
         };
         let answer = match answer {
-            Ok(value) => serde_json::json!({ "Ok": value }),
-            Err(error) => serde_json::json!({ "Err": error }),
+            Ok(value) => uxv::json!({ "Ok": value }),
+            Err(error) => uxv::json!({ "Err": error }),
         };
         Some((call.reply, answer))
     }
 
     /// Lets the oldest open call of a function fail with `message`.
     pub fn fail_native(&self, function: &str, message: &str) -> bool {
-        self.finish_native(function, &serde_json::json!({ "Err": message }))
+        self.finish_native(function, &uxv::json!({ "Err": message }))
     }
 
-    fn finish_native(&self, function: &str, answer: &serde_json::Value) -> bool {
+    fn finish_native(&self, function: &str, answer: &uxv::Json<'_>) -> bool {
         let reply = {
             let mut open = self.state.native.borrow_mut();
             let Some(index) =
@@ -1139,7 +1139,7 @@ impl Headless {
     /// one that is not disabled.
     pub fn click(&self, label: &str) -> bool {
         self.click_button(label).unwrap_or_else(|| {
-            let pick = |name: &str, data: &serde_json::Value| {
+            let pick = |name: &str, data: &uxv::Json<'_>| {
                 (name != "Select").then(|| crate::controls::picks(name, data, label)).flatten()
             };
             self.tap(label)
@@ -1155,7 +1155,7 @@ impl Headless {
     fn control(
         &self,
         wanted: Option<&str>,
-        event: impl Fn(&str, &serde_json::Value) -> Option<serde_json::Value>,
+        event: impl Fn(&str, &uxv::Json<'_>) -> Option<uxv::Json<'static>>,
     ) -> bool {
         let mut found = None;
         self.visit(&mut |node| {
@@ -1163,7 +1163,7 @@ impl Headless {
             if let Some(Mounted::Native { name, data: Some(data), on_event: Some(report) }) = named
                 && found.is_none()
             {
-                let data = serde_json::from_str(&data.get()).unwrap_or_default();
+                let data = crate::data::any(&data.get());
                 found = event(name, &data).map(|event| (report.clone(), event.to_string()));
             }
         });
@@ -1191,7 +1191,7 @@ impl Headless {
     fn tick(&self, text: &str) -> bool {
         self.control(None, |name, data| {
             let is_it = name == "Checkbox" && data["title"] == text && data["disabled"] != true;
-            is_it.then(|| serde_json::json!({ "checked": data["checked"] != true }))
+            is_it.then(|| uxv::json!({ "checked": data["checked"] != true }))
         })
     }
 
@@ -1213,7 +1213,7 @@ impl Headless {
     /// one that is not disabled.
     pub fn slide(&self, label: &str, value: f64) -> bool {
         self.control(Some(label), |name, data| {
-            (name == "Slider" && data["disabled"] != true).then(|| serde_json::json!({ "released": value }))
+            (name == "Slider" && data["disabled"] != true).then(|| uxv::json!({ "released": value }))
         })
     }
 
@@ -1815,9 +1815,9 @@ impl Headless {
         for (id, [url, headers, body], reply) in open {
             let mut events = Vec::new();
             if !self.state.streams.borrow().contains_key(&id) {
-                let mut request = Request::post(url.as_str().unwrap_or_default());
-                request.body = body.as_str().map(Into::into);
-                request.headers = serde_json::from_value(headers).unwrap_or_default();
+                let mut request = Request::post(url.as_text().unwrap_or_default());
+                request.body = body.as_text().map(Into::into);
+                request.headers = crate::data::told_value(headers).unwrap_or_default();
                 let crate::rpc::Reply { response, stream } = wait_for(service.reply(request));
                 events.push(crate::streams::as_event(&response, stream.is_some()));
                 if let Some(stream) = stream {
@@ -1828,15 +1828,15 @@ impl Headless {
                 let mut context = std::task::Context::from_waker(std::task::Waker::noop());
                 while let std::task::Poll::Ready(part) = stream.poll_next(&mut context) {
                     let Some(part) = part else {
-                        events.push(serde_json::json!({ "closed": "ended by the server" }));
+                        events.push(uxv::json!({ "closed": "ended by the server" }));
                         break;
                     };
-                    events.push(serde_json::json!({ "text": String::from_utf8_lossy(&part) }));
+                    events.push(uxv::json!({ "text": String::from_utf8_lossy(&part).into_owned() }));
                 }
             }
             for event in events {
                 has_told = true;
-                self.fire(|| reply(&serde_json::json!({ "Ok": event }).to_string()));
+                self.fire(|| reply(&uxv::json!({ "Ok": event }).to_string()));
             }
         }
         has_told
@@ -1846,7 +1846,7 @@ impl Headless {
     /// [`Headless::advance`], and gets what it has missed from the next
     /// [`answer_from`](Headless::answer_from).
     pub fn stream_lose(&self, url: &str) -> bool {
-        self.send_event("Streams", url, |_| serde_json::json!({ "closed": "lost" }))
+        self.send_event("Streams", url, |_| uxv::json!({ "closed": "lost" }))
     }
 
     /// Like [`respond`](Headless::respond), with headers:
@@ -1869,41 +1869,41 @@ impl Headless {
     /// size of the text, but does not exist.
     fn respond_to_transfer(&self, url: &str, result: Result<(u16, &str), &str>) -> bool {
         let event = |call: &NativeCall| match result {
-            Err(error) => serde_json::json!({ "error": error }),
+            Err(error) => uxv::json!({ "error": error }),
             Ok((status, body)) if call.function == "download" && (200..300).contains(&status) => {
                 let name = argument(call, "name");
-                let url = format!("file:///downloads/{}", name.as_str().unwrap_or_default());
-                serde_json::json!({ "file": { "url": url, "name": name, "mime": "", "size": body.len() } })
+                let url = format!("file:///downloads/{}", name.as_text().unwrap_or_default());
+                uxv::json!({ "file": { "url": url, "name": name, "mime": "", "size": body.len() } })
             }
-            Ok((status, body)) => serde_json::json!({ "status": status, "body": body }),
+            Ok((status, body)) => uxv::json!({ "status": status, "body": body }),
         };
         self.send_event("Transfers", url, event)
     }
 
     /// Says how much of an upload or a download of `url` is done.
     pub fn progress(&self, url: &str, bytes: u64, total: Option<u64>) -> bool {
-        self.send_event("Transfers", url, |_| serde_json::json!({ "bytes": bytes, "total": total }))
+        self.send_event("Transfers", url, |_| uxv::json!({ "bytes": bytes, "total": total }))
     }
 
     /// Lets the server of a [`crate::socket`] accept the connection.
     pub fn socket_open(&self, url: &str) -> bool {
-        self.send_event("Sockets", url, |_| serde_json::json!({ "open": true }))
+        self.send_event("Sockets", url, |_| uxv::json!({ "open": true }))
     }
 
     /// Sends a message to the app through a socket.
     pub fn socket_receive(&self, url: &str, text: &str) -> bool {
-        self.send_event("Sockets", url, |_| serde_json::json!({ "text": text }))
+        self.send_event("Sockets", url, |_| uxv::json!({ "text": text }))
     }
 
     /// Sends a binary message to the app through a socket.
     pub fn socket_receive_bytes(&self, url: &str, bytes: &[u8]) -> bool {
-        self.send_event("Sockets", url, |_| serde_json::json!({ "bytes": crate::Bytes::from(bytes) }))
+        self.send_event("Sockets", url, |_| uxv::json!({ "bytes": crate::Bytes::from(bytes) }))
     }
 
     /// Cuts the connection of a socket. The app connects again after a while,
     /// see [`Headless::advance`].
     pub fn socket_lose(&self, url: &str) -> bool {
-        self.send_event("Sockets", url, |_| serde_json::json!({ "closed": "lost" }))
+        self.send_event("Sockets", url, |_| uxv::json!({ "closed": "lost" }))
     }
 
     /// The texts that the app has sent through its sockets to `url`, oldest first.
@@ -1917,27 +1917,27 @@ impl Headless {
     }
 
     /// One argument of the calls of a function for the sockets to `url`.
-    fn sent<T: serde::de::DeserializeOwned>(&self, function: &'static str, url: &str, argument: &str) -> Vec<T> {
+    fn sent<T: uxv::Uxv>(&self, function: &'static str, url: &str, argument: &str) -> Vec<T> {
         let log = self.state.native_log.borrow();
         let calls = |function: &'static str| {
             log.iter().filter_map(move |line| {
                 let arguments = line.strip_prefix(function)?.strip_suffix(')')?;
-                serde_json::from_str::<serde_json::Value>(arguments).ok()
+                crate::data::told::<uxv::Json<'static>>(arguments).ok()
             })
         };
         let ids: Vec<_> =
             calls("Sockets.connect(").filter(|call| call["url"] == url).map(|call| call["id"].clone()).collect();
         calls(function)
             .filter(|call| ids.contains(&call["id"]))
-            .filter_map(|call| serde_json::from_value(call[argument].clone()).ok())
+            .filter_map(|call| crate::data::told_value(call[argument].clone()).ok())
             .collect()
     }
 
     /// Sends one value to the oldest open call of a module that has this `url`.
-    fn send_event(&self, module: &str, url: &str, event: impl Fn(&NativeCall) -> serde_json::Value) -> bool {
+    fn send_event(&self, module: &str, url: &str, event: impl Fn(&NativeCall) -> uxv::Json<'static>) -> bool {
         let found = self.state.native.borrow().iter().find_map(|(_, call)| {
             (call.module == module && call.events && argument(call, "url") == url)
-                .then(|| (call.reply.clone(), serde_json::json!({ "Ok": event(call) }).to_string()))
+                .then(|| (call.reply.clone(), uxv::json!({ "Ok": event(call) }).to_string()))
         });
         let Some((reply, answer)) = found else {
             return false;
@@ -2027,14 +2027,14 @@ impl Headless {
     }
 
     /// The `data` of the first custom native element with this name.
-    pub fn native_data(&self, name: &str) -> Option<serde_json::Value> {
+    pub fn native_data(&self, name: &str) -> Option<uxv::Json<'static>> {
         let mut found = None;
         self.visit(&mut |node| {
             if let Mounted::Native { name: own, data: Some(data), .. } = node
                 && found.is_none()
                 && own == name
             {
-                found = serde_json::from_str(&data.get()).ok();
+                found = crate::data::told(&data.get()).ok();
             }
         });
         found
@@ -2042,7 +2042,7 @@ impl Headless {
 
     /// Reports something the way the first custom native element with this name
     /// does. Returns whether there is one with `on_event`.
-    pub fn native_event(&self, name: &str, event: impl serde::Serialize) -> bool {
+    pub fn native_event(&self, name: &str, event: impl uxv::ToJson) -> bool {
         let mut found = None;
         self.visit(&mut |node| {
             if let Mounted::Native { name: own, on_event: Some(report), .. } = node
@@ -2055,20 +2055,20 @@ impl Headless {
         let Some(report) = found else {
             return false;
         };
-        let event = serde_json::to_string(&event).expect("the event can be written as JSON");
+        let event = crate::data::text_of(&event);
         self.fire(|| report(&event));
         true
     }
 
     /// Sends a text from the page in the first `WebView`, as `uxide.post` does.
     pub fn web_message(&self, text: &str) -> bool {
-        self.native_event(crate::web_view::NAME, serde_json::json!({ "message": text }))
+        self.native_event(crate::web_view::NAME, uxv::json!({ "message": text }))
     }
 
     /// Lets the page in the first `WebView` go to an address. Returns what its
     /// `on_navigate` decided, and `None` without a `WebView`.
     pub fn web_navigate(&self, url: &str) -> Option<bool> {
-        let event = serde_json::json!({ "navigate": { "id": 0, "url": url } });
+        let event = uxv::json!({ "navigate": { "id": 0, "url": url } });
         let asked = self.native_event(crate::web_view::NAME, event);
         let answer = self.state.native_log.borrow().last().cloned().unwrap_or_default();
         asked.then(|| !answer.contains("\"go\":false"))
@@ -2204,7 +2204,7 @@ impl TestDatabase {
     ///
     /// If SQLite refuses it, or the columns are of other types.
     #[track_caller]
-    pub fn read<T: serde::de::DeserializeOwned>(&self, sql: impl Into<crate::Sql>) -> Vec<T> {
+    pub fn read<T: uxv::Uxv>(&self, sql: impl Into<crate::Sql>) -> Vec<T> {
         match self.run(sql).read() {
             Ok(rows) => rows,
             Err(error) => panic!("{}: {error}", self.name.1),
@@ -2212,8 +2212,8 @@ impl TestDatabase {
     }
 }
 
-fn argument(call: &NativeCall, name: &str) -> serde_json::Value {
-    serde_json::from_str::<serde_json::Value>(&call.arguments)
+fn argument(call: &NativeCall, name: &str) -> uxv::Json<'static> {
+    crate::data::told::<uxv::Json<'static>>(&call.arguments)
         .map(|arguments| arguments[name].clone())
         .unwrap_or_default()
 }

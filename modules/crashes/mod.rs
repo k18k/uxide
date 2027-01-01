@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 use std::thread::ThreadId;
 
-use serde_json::{Map, Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::release::{AppInfo, app_info, platform_name};
 use crate::{storage, timestamp};
@@ -41,16 +41,16 @@ pub struct CrashReport {
 
 impl CrashReport {
     fn read(json: &str) -> Option<CrashReport> {
-        let report: Value = serde_json::from_str(json).ok()?;
-        let text = |name: &str| report[name].as_str().unwrap_or_default().to_string();
+        let report: Json<'static> = crate::data::told(json).ok()?;
+        let text = |name: &str| report[name].as_text().unwrap_or_default().to_string();
         Some(CrashReport {
             message: text("message"),
             ended: report["ended"] == true,
             screen: text("screen"),
             version: text("version"),
-            build: report["build"].as_u64().and_then(|build| build.try_into().ok()).unwrap_or_default(),
+            build: report["build"].as_number::<u64>().and_then(|build| build.try_into().ok()).unwrap_or_default(),
             platform: text("platform"),
-            time: report["time"].as_f64().unwrap_or_default(),
+            time: report["time"].as_number::<f64>().unwrap_or_default(),
             json: json.to_string(),
         })
     }
@@ -99,7 +99,7 @@ pub fn on_crash_report(handle: impl FnOnce(CrashReport) + 'static) {
     if let Some(file) = &file
         && cfg!(any(target_os = "ios", target_os = "android"))
     {
-        let about = Value::Object(about()).to_string();
+        let about = about().to_string();
         Crashes::watch(file.display().to_string(), about).or(|| ()).run();
     }
     let watch = Watch { file, main: std::thread::current().id() };
@@ -111,13 +111,11 @@ pub fn on_crash_report(handle: impl FnOnce(CrashReport) + 'static) {
 }
 
 /// What is known without a crash.
-fn about() -> Map<String, Value> {
+fn about() -> Json<'static> {
     let AppInfo { version, build, .. } = app_info();
-    let about = json!({
+    json!({
         "platform": platform_name(), "version": version, "build": build, "arch": std::env::consts::ARCH,
-    });
-    let Value::Object(about) = about else { return Map::new() };
-    about
+    })
 }
 
 /// Writes down a panic, wherever it happens. Called while the thread is still
@@ -133,19 +131,19 @@ pub(crate) fn panicked(message: &str) {
     if !is_main && platform_name() == "headless" {
         return;
     }
-    report.insert("message".into(), message.into());
+    report = report.with("message", message);
     // Another thread ends alone.
-    report.insert("ended".into(), is_main.into());
-    report.insert("screen".into(), crate::router::last_address().into());
+    report = report.with("ended", is_main);
+    report = report.with("screen", crate::router::last_address());
     let now = std::time::SystemTime::now;
     if !cfg!(target_arch = "wasm32")
         && let Ok(time) = now().duration_since(std::time::UNIX_EPOCH)
     {
-        report.insert("time".into(), (time.as_millis() as f64).into());
+        report = report.with("time", time.as_millis() as f64);
     } else if cfg!(target_arch = "wasm32") {
-        report.insert("time".into(), timestamp().into());
+        report = report.with("time", timestamp());
     }
-    report.insert("addresses".into(), addresses().into());
+    report = report.with("addresses", addresses());
     write(watch, &report);
 }
 
@@ -159,14 +157,13 @@ pub(crate) fn survived() {
         Some(file) => std::fs::read_to_string(file).ok(),
         None => storage::get(CRASH),
     };
-    if let Some(Value::Object(mut report)) = written.and_then(|written| serde_json::from_str(&written).ok()) {
-        report.insert("ended".into(), false.into());
-        write(watch, &report);
+    if let Some(report @ Json::Object(_)) = written.map(|written| crate::data::any(&written)) {
+        write(watch, &report.with("ended", false));
     }
 }
 
-fn write(watch: &Watch, report: &Map<String, Value>) {
-    let report = serde_json::to_string(report).unwrap_or_default();
+fn write(watch: &Watch, report: &Json<'_>) {
+    let report = report.to_string();
     match &watch.file {
         Some(file) => {
             let _ = std::fs::write(file, report);

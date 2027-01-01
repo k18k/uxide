@@ -275,11 +275,12 @@ pub fn install(platform: &str, device: Option<&str>) -> Result<(), String> {
     }
 }
 
-/// `serde` is what the app reads the description of a project with.
+/// `uxv` is what the app reads the description of a project with.
 fn manifest(uxide: &str) -> String {
+    let uxv = crate::new::uxv();
     format!(
         "[package]\nname = \"uxide-preview\"\nversion = \"0.1.0\"\nedition = \"2024\"\npublish = false\n\n[dependencies]\n\
-         uxide = {uxide}\nserde = {{ version = \"1\", features = [\"derive\"] }}\n\n[workspace]\n\n\
+         uxide = {uxide}\nuxv = {uxv}\n\n[workspace]\n\n\
          # The interpreter is slow without.\n[profile.dev]\nopt-level = 1\n[profile.dev.package.\"*\"]\nopt-level = 3\n"
     )
 }

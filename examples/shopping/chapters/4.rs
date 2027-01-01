@@ -1,7 +1,7 @@
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
+use uxv::Uxv;
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Item {
     id: u32,
     name: String,

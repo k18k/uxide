@@ -1,19 +1,19 @@
 //! A tour: most of the framework in one small app.
 //! Edit this file to change what it shows.
 
-use serde::Deserialize;
 use uxide::prelude::*;
+use uxv::Uxv;
 
 const API: &str = "https://jsonplaceholder.typicode.com";
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Post {
     id: u32,
     title: String,
     body: String,
 }
 
-#[derive(Clone, PartialEq, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Comment {
     name: String,
     body: String,

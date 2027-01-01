@@ -26,8 +26,6 @@
 //!
 //! No permission is needed: the app sees only what the user has chosen.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
 use uxide_macros::native_module;
 
 /// What the user has chosen.
@@ -36,23 +34,6 @@ pub struct Picked {
     pub name: String,
     /// The phone number or the e-mail address, as it is written in the contacts.
     pub value: String,
-}
-
-impl Serialize for Picked {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.collect_map([("name", &self.name), ("value", &self.value)])
-    }
-}
-
-impl<'de> Deserialize<'de> for Picked {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = |name: &str| value[name].as_str().map(str::to_string);
-        match (text("name"), text("value")) {
-            (Some(name), Some(value)) => Ok(Picked { name, value }),
-            _ => Err(serde::de::Error::custom("expected a name and a value")),
-        }
-    }
 }
 
 /// The contacts of the phone. Browsers have none, so an app for the web too

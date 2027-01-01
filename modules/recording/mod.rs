@@ -3,8 +3,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::files::PickedFile;
 use crate::tasks::{Reply, reply};
@@ -18,7 +18,7 @@ mod windows;
 trait Recorder {
     fn start() -> Result<(), String>;
     /// With `keep` it answers with the file.
-    fn stop(keep: bool) -> Result<Value, String>;
+    fn stop(keep: bool) -> Result<Json<'static>, String>;
 }
 
 struct Running(Cell<bool>);
@@ -98,7 +98,7 @@ impl Recording {
 /// # app.click("Record");
 /// # app.reply_native("Recorder.start", ());
 /// # app.click("Stop");
-/// # app.reply_native("Recorder.stop", serde_json::json!({ "url": "file:///a.m4a", "name": "recording.m4a", "mime": "audio/mp4", "size": 9 }));
+/// # app.reply_native("Recorder.stop", uxv::json!({ "url": "file:///a.m4a", "name": "recording.m4a", "mime": "audio/mp4", "size": 9 }));
 /// # assert_eq!(file.get().unwrap().name, "recording.m4a");
 /// ```
 ///

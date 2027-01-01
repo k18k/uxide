@@ -63,7 +63,7 @@ fn Lesson() -> impl IntoView {
 }
 
 let app = uxide::headless::Headless::mount(Lesson);
-app.reply_native("Players.open", serde_json::json!({ "state": "playing", "position": 10, "duration": 60 }));
+app.reply_native("Players.open", uxv::json!({ "state": "playing", "position": 10, "duration": 60 }));
 assert_eq!(app.texts(), ["50 seconds left"]);
 ```
 
@@ -242,7 +242,7 @@ fn Call(friend: VideoFeed) -> impl IntoView {
     }
 }
 # let app = uxide::headless::Headless::mount(|| ux! { Call { friend: VideoFeed::new() } });
-# app.reply_native("Camera.start", serde_json::Value::Null);
+# app.reply_native("Camera.start", uxv::Json::Null);
 # assert_eq!(app.natives().len(), 2);
 ```
 
@@ -281,7 +281,7 @@ fn Share() -> impl IntoView {
 }
 # let app = uxide::headless::Headless::mount(Share);
 # app.click("Show my screen");
-# app.reply_native("Screen.start", serde_json::Value::Null);
+# app.reply_native("Screen.start", uxv::Json::Null);
 # app.click("Stop");
 # app.click("Show my screen");
 ```
@@ -313,7 +313,7 @@ fn Paid(orders: Signal<bool>) -> impl IntoView {
 let orders = signal(false);
 let app = uxide::headless::Headless::mount(move || ux! { Paid { orders: orders } });
 // A test has no player, so it says itself what happens.
-app.native_event("Lottie", serde_json::json!({ "ended": true }));
+app.native_event("Lottie", uxv::json!({ "ended": true }));
 assert!(orders.get());
 ```
 

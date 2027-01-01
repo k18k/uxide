@@ -9,5 +9,5 @@ description = "Compiles and tests the app that `uxide preview install` puts on a
 path = "../../../crates/uxide-cli/templates/preview/src/lib.rs"
 
 [dependencies]
-serde.workspace = true
+uxv.workspace = true
 uxide = { workspace = true, features = ["preview"] }

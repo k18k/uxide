@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::Interface;
 
 use crate::module::Reply;
@@ -59,7 +59,7 @@ async fn begin() -> Result<(MediaCapture, PathBuf), String> {
     }
 }
 
-pub(super) fn stop(keep: bool, reply: Reply<Result<Value, String>>) {
+pub(super) fn stop(keep: bool, reply: Reply<Result<Json<'static>, String>>) {
     let Some((capture, file)) = RUNNING.take() else {
         return reply(Err("The recording has ended already".to_string()));
     };
@@ -69,7 +69,7 @@ pub(super) fn stop(keep: bool, reply: Reply<Result<Value, String>>) {
         let _ = capture.cast::<IClosable>().and_then(|capture| capture.Close());
         if !keep {
             let _ = std::fs::remove_file(file);
-            return reply(Ok(Value::Null));
+            return reply(Ok(Json::Null));
         }
         let size = std::fs::metadata(&file).map(|about| about.len()).map_err(|error| error.to_string());
         reply(stopped.map_err(|error| words_of(&error)).and(size).map(

@@ -62,6 +62,7 @@ mod bytes;
 pub mod canvas;
 pub mod context;
 mod covers;
+mod data;
 mod forms;
 mod frames;
 mod gradient;
@@ -743,7 +744,7 @@ mod tests {
         assert!(app.submit("Name"));
     }
 
-    #[derive(Clone, PartialEq, serde::Deserialize)]
+    #[derive(Clone, PartialEq, uxv::Uxv)]
     struct Post {
         id: u32,
         title: String,
@@ -1003,9 +1004,9 @@ mod tests {
         assert_eq!(app.text_writes(), [2]);
     }
 
-    #[derive(serde::Serialize)]
-    struct NewPost<'a> {
-        title: &'a str,
+    #[derive(uxv::Uxv)]
+    struct NewPost {
+        title: String,
     }
 
     #[test]
@@ -1018,7 +1019,7 @@ mod tests {
                         on_click: move || {
                             Request::post("https://example.test/posts")
                                 .header("Authorization", "Bearer token")
-                                .json(&NewPost { title: "Hello" })
+                                .json(&NewPost { title: "Hello".into() })
                                 .send_json(move |result| saved.set(Some(result)));
                         },
                         "Save"
@@ -1080,7 +1081,7 @@ mod tests {
             let name = signal(String::new());
             // A type from outside the standard library and the framework
             // stands in for a type the app defines.
-            let draft = signal(serde_json::json!(0));
+            let draft = signal(uxv::json!(0));
             ux! {
                 View {
                     Text { "{label}: {count}" }
@@ -1090,7 +1091,7 @@ mod tests {
                     Button {
                         on_click: move || {
                             count.update(|n| *n += 1);
-                            draft.update(|draft| *draft = serde_json::json!(draft.as_i64().unwrap_or(0) + 10));
+                            draft.update(|draft| *draft = uxv::json!(draft.as_number::<i64>().unwrap_or(0) + 10));
                         },
                         "Add"
                     }
@@ -1156,7 +1157,7 @@ mod tests {
 
     /// A type of the app that can be written, and a signal that has no name.
     fn basket(word: &'static str) -> impl FnOnce() -> Node {
-        #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+        #[derive(Clone, Debug, uxv::Uxv)]
         struct Item {
             name: String,
             count: u32,
@@ -1188,7 +1189,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hot_reload_keeps_a_type_of_the_app_that_serde_can_write() {
+    fn a_hot_reload_keeps_a_type_of_the_app_that_can_be_written() {
         let mut app = Headless::mount(basket("Items"));
         app.click("Add");
         app.reload(basket("Pieces"));
@@ -1406,7 +1407,7 @@ mod tests {
         http::set_base_url("https://api.test");
         http::set_header("Authorization", Some("Bearer t0ken"));
         let app = Headless::mount(|| {
-            let add = mutation(|title: &String| Request::post("/posts").json(&NewPost { title }));
+            let add = mutation(|title: &String| Request::post("/posts").json(&NewPost { title: title.clone() }));
             ux! {
                 Stack {
                     PostTitles { label: "A" }
@@ -2102,7 +2103,7 @@ mod tests {
             }
         });
         app.click("Print");
-        assert_eq!(app.native_calls(), [r#"Printer.print({"copies":2,"text":"Hi"})"#]);
+        assert_eq!(app.native_calls(), [r#"Printer.print({"text":"Hi","copies":2})"#]);
         assert!(app.reply_native("Printer.print", 3));
         assert_eq!(app.texts(), ["3 pages"]);
         app.click("Print");
@@ -2183,7 +2184,7 @@ mod tests {
 
         app.click("Choose");
         let url = format!("file://{}", path.display()).replace(' ', "%20");
-        let answer = serde_json::json!({ "url": url, "name": "a \"b\".jpg", "mime": "image/jpeg", "size": 9 });
+        let answer = uxv::json!({ "url": url, "name": "a \"b\".jpg", "mime": "image/jpeg", "size": 9 });
         app.reply_native("Files.pickPhoto", answer);
         assert_eq!(app.images(), [url]);
         app.click("Send");
@@ -2510,9 +2511,9 @@ mod tests {
                 }
             }
         });
-        assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2])));
+        assert_eq!(app.native_data("Chart"), Some(uxv::json!([1, 2])));
         app.click("Add");
-        assert_eq!(app.native_data("Chart"), Some(serde_json::json!([1, 2, 3])));
+        assert_eq!(app.native_data("Chart"), Some(uxv::json!([1, 2, 3])));
     }
 
     #[test]
@@ -3655,7 +3656,7 @@ mod tests {
             ux! { View { Button { on_click: save, "Save" } Text { text: move || format!("{:?}", saved.get()) } } }
         });
         app.click("Save");
-        assert_eq!(app.native_calls(), [r#"Exports.save({"data":"eCx5","mime":"text/csv","name":"a-b.csv"})"#]);
+        assert_eq!(app.native_calls(), [r#"Exports.save({"name":"a-b.csv","mime":"text/csv","data":"eCx5"})"#]);
         app.reply_native("Exports.save", true);
         assert_eq!(app.texts(), ["Some(Ok(true))"]);
     }
@@ -3695,7 +3696,7 @@ mod tests {
             let pad = Native::new("Pad").on_event(move |(x, name): (f64, String)| last.set(format!("{name} {x}")));
             ux! { View { { pad } Text { text: last } } }
         });
-        assert!(app.native_event("Pad", (1.5, "tap")));
+        assert!(app.native_event("Pad", uxv::json!([1.5, "tap"])));
         assert_eq!(app.texts(), ["tap 1.5"]);
         assert!(!app.native_event("Other", 1));
         app.native_event("Pad", "nonsense");

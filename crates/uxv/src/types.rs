@@ -19,7 +19,7 @@ fn other<T>(at: &mut Check, wanted: &'static str) -> Option<T> {
     None
 }
 
-impl Uxv for Json<'static> {
+impl Uxv for Json<'_> {
     fn read(json: Json<'_>, _at: &mut Check) -> Option<Self> {
         Some(json.into_owned())
     }
@@ -146,7 +146,7 @@ impl Uxv for String {
     }
 }
 
-impl Uxv for Cow<'static, str> {
+impl Uxv for Cow<'_, str> {
     fn read(json: Json<'_>, at: &mut Check) -> Option<Self> {
         String::read(json, at).map(Cow::Owned)
     }

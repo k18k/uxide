@@ -134,10 +134,10 @@ fn Board(dark: bool) -> impl IntoView {
     }
 }
 # let app = uxide::headless::Headless::mount(|| ux! { Board { dark: true } });
-# assert!(app.native_data("WebView").unwrap()["before"].as_str().unwrap().contains("'dark'"));
+# assert!(app.native_data("WebView").unwrap()["before"].as_text().unwrap().contains("'dark'"));
 ```
 
-- Put it on `window`: a `const` of the script is not seen by the page. Write a text from a user with `serde_json::to_string`, so that a quote in it ends nothing.
+- Put it on `window`: a `const` of the script is not seen by the page. Write a text from a user with `uxv::json!(text).to_string()`, so that a quote in it ends nothing.
 - It runs again in every page that a link leads to, also one of somebody else. If it hands over a secret, look first: `if (location.origin === "https://example.com") …`. The frames inside of a page do not get it.
 - It stays as it was when the view was made. For what changes later use `post` or `run`.
 - On Android an app that uses it gets the library [androidx.webkit](https://developer.android.com/jetpack/androidx/releases/webkit), under the Apache License 2.0. On a phone whose web view is too old for it, the first scripts of the page may run before.

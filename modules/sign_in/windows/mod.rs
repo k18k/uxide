@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::module::Reply;
 use crate::platform::platform;
@@ -19,7 +19,7 @@ use crate::windows::bindings::{
 };
 use crate::windows::{dialogs, from_afar, links};
 
-type Answer = Reply<Result<Value, String>>;
+type Answer = Reply<Result<Json<'static>, String>>;
 
 /// One that waits for the browser. The server and the dialog go with it.
 struct Waiting {
@@ -39,7 +39,7 @@ thread_local! {
     static WAITING: RefCell<Option<(Waiting, Answer)>> = const { RefCell::new(None) };
 }
 
-fn end(answer: Result<Value, String>) {
+fn end(answer: Result<Json<'static>, String>) {
     let Some((waiting, reply)) = WAITING.take() else { return };
     drop(waiting);
     crate::windows::come_to_front();
@@ -155,7 +155,7 @@ fn answer(mut browser: TcpStream, path: &str) -> Option<String> {
 
 pub(super) fn open(url: String, redirect: String, _fresh: bool, plain: bool, reply: Answer) {
     // The one before is given up.
-    end(Ok(Value::Null));
+    end(Ok(Json::Null));
     match begin(&url, redirect, plain) {
         Ok((address, waiting)) => {
             WAITING.set(Some((waiting, reply)));
@@ -194,7 +194,7 @@ fn begin(url: &str, mut redirect: String, plain: bool) -> Result<(String, Waitin
     );
     let address = if plain { url.to_string() } else { format!("{url}{more}") };
     // Nobody can see that the user has closed the page, so they say it here.
-    let dialog = dialogs::wait(None, || end(Ok(Value::Null)));
+    let dialog = dialogs::wait(None, || end(Ok(Json::Null)));
     Ok((address, Waiting { dialog, _server: server }))
 }
 

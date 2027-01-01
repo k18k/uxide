@@ -3,7 +3,7 @@
 //! ```
 //! use uxide::prelude::*;
 //!
-//! #[derive(Clone, PartialEq, serde::Deserialize)]
+//! #[derive(Clone, PartialEq, uxv::Uxv)]
 //! struct Post { id: u32, title: String }
 //!
 //! #[component]
@@ -37,8 +37,6 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::rc::Rc;
-
-use serde::de::DeserializeOwned;
 
 use crate::platform::{Load, Request, after, every, now};
 use crate::reactive::{Signal, effect, global_signal, signal};
@@ -244,10 +242,7 @@ impl<T> Query<T> {
 
 /// Fetches `request()` and caches the decoded answer under `key`.
 #[track_caller]
-pub fn query<T: DeserializeOwned + 'static>(
-    key: impl Into<String>,
-    request: impl Fn() -> Request + 'static,
-) -> Query<T> {
+pub fn query<T: uxv::Uxv + 'static>(key: impl Into<String>, request: impl Fn() -> Request + 'static) -> Query<T> {
     let key = key.into();
     query_with(move || key.clone(), QueryOptions::default(), request)
 }
@@ -255,7 +250,7 @@ pub fn query<T: DeserializeOwned + 'static>(
 /// Like [`query`], with [`QueryOptions`]: a stale time, a refresh interval,
 /// retries.
 #[track_caller]
-pub fn query_options<T: DeserializeOwned + 'static>(
+pub fn query_options<T: uxv::Uxv + 'static>(
     key: impl Into<String>,
     options: QueryOptions,
     request: impl Fn() -> Request + 'static,
@@ -267,7 +262,7 @@ pub fn query_options<T: DeserializeOwned + 'static>(
 /// Like [`query_options`], with a key computed from signals: when it changes,
 /// the query switches to the other key's data, fetching it if needed.
 #[track_caller]
-pub fn query_with<T: DeserializeOwned + 'static>(
+pub fn query_with<T: uxv::Uxv + 'static>(
     key: impl Fn() -> String + 'static,
     options: QueryOptions,
     request: impl Fn() -> Request + 'static,
@@ -494,11 +489,11 @@ impl<I: 'static> Mutation<I> {
 
     /// Sends the change. Ignored while a previous one is still on its way.
     pub fn run(&self, input: I) {
-        self.run_then::<serde::de::IgnoredAny>(input, |_| {});
+        self.run_then::<uxv::Json<'static>>(input, |_| {});
     }
 
     /// Sends the change and calls `done` with the decoded answer on success.
-    pub fn run_then<R: DeserializeOwned + 'static>(&self, input: I, done: impl FnOnce(R) + 'static) {
+    pub fn run_then<R: uxv::Uxv + 'static>(&self, input: I, done: impl FnOnce(R) + 'static) {
         if self.pending.get_untracked() {
             return;
         }

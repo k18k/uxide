@@ -23,8 +23,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::dates::{Date, Time};
 use crate::{language, locale};
@@ -35,7 +35,7 @@ mod icu;
 #[native_module(ios = "UxideFormats", android = "dev.uxide.Formats", web = "UxideFormats", gtk = icu, windows = icu, mac)]
 trait Formats {
     /// Answers at once, on every platform.
-    fn write(what: Value) -> String;
+    fn write(what: Json<'static>) -> String;
 }
 
 /// Anything that can be written as a number.
@@ -56,13 +56,12 @@ macro_rules! numbers {
 
 numbers!(i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64);
 
-fn write(what: Value) -> String {
+fn write(what: Json<'static>) -> String {
     let language = language();
     let own = locale();
     // The region of the user, if it is about the language of the app.
     let fits = own.split(['-', '_']).next().is_some_and(|main| language.split('-').next() == Some(main));
-    let mut what = what;
-    what["locale"] = json!(if fits { own.replace('_', "-") } else { language });
+    let what = what.with("locale", if fits { own.replace('_', "-") } else { language.to_string() });
     let written = Rc::new(RefCell::new(String::new()));
     let target = written.clone();
     Formats::write(what).then(move |text| {
@@ -178,9 +177,9 @@ fn grouped(value: f64, least: usize, most: usize) -> String {
 }
 
 /// What a test writes, without a system to ask.
-pub(crate) fn plain(what: &Value) -> String {
-    let value = what["value"].as_f64().unwrap_or_default();
-    let symbol = what["currency"].as_str().map(|code| match code {
+pub(crate) fn plain(what: &Json<'_>) -> String {
+    let value = what["value"].as_number::<f64>().unwrap_or_default();
+    let symbol = what["currency"].as_text().map(|code| match code {
         "EUR" => "€".to_string(),
         "USD" => "$".to_string(),
         "GBP" => "£".to_string(),
@@ -192,7 +191,7 @@ pub(crate) fn plain(what: &Value) -> String {
         (Some(symbol), None) => format!("{symbol}{text}"),
         (None, _) => text,
     };
-    match what["kind"].as_str().unwrap_or_default() {
+    match what["kind"].as_text().unwrap_or_default() {
         "percent" => format!("{}%", grouped(value * 100.0, 0, 0)),
         "currency" => {
             let places = if what["currency"] == "JPY" { 0 } else { 2 };
@@ -206,17 +205,17 @@ pub(crate) fn plain(what: &Value) -> String {
             let small = value / size;
             with_symbol(format!("{}{letter}", grouped(small, 0, usize::from(small.abs() < 100.0))))
         }
-        "ago" => english_ago(value, what["unit"].as_str().unwrap_or_default()),
+        "ago" => english_ago(value, what["unit"].as_text().unwrap_or_default()),
         "date" => {
-            let date: Date = serde_json::from_value(what["date"].clone()).unwrap_or_else(|_| Date::at(0.0));
-            english(date, what["fields"].as_str().unwrap_or_default())
+            let date: Date = crate::data::told_value(what["date"].clone()).unwrap_or_else(|_| Date::at(0.0));
+            english(date, what["fields"].as_text().unwrap_or_default())
         }
         "time" => {
-            let time: Time = serde_json::from_value(what["time"].clone()).unwrap_or(Time { hour: 0, minute: 0 });
+            let time: Time = crate::data::told_value(what["time"].clone()).unwrap_or(Time { hour: 0, minute: 0 });
             let half = if time.hour < 12 { "AM" } else { "PM" };
             format!("{}:{:02} {half}", (time.hour + 11) % 12 + 1, time.minute)
         }
-        _ => match what["places"].as_u64() {
+        _ => match what["places"].as_number::<u64>() {
             Some(places) => grouped(value, places as usize, places as usize),
             None => grouped(value, 0, 3),
         },

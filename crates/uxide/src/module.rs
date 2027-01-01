@@ -33,17 +33,16 @@
 //! ```
 //!
 //! Every platform answers with the same text: `{"Ok": value}` or
-//! `{"Err": "message"}`, as serde writes a `Result`.
+//! `{"Err": "message"}`, like a `Result` of Rust.
 
 use std::cell::Cell;
 use std::marker::PhantomData;
 use std::rc::Rc;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-use serde_json::{Map, Value};
+use uxv::Json;
 
 use crate::context::Context;
+use crate::data::{by_hand, told_value};
 use crate::platform::{guard, platform};
 use crate::reactive::on_cleanup;
 
@@ -157,22 +156,33 @@ impl ElementRef {
     }
 }
 
-impl Serialize for ElementRef {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        // The native side recognizes it by this name.
-        serializer.collect_map([("$element", self.0)])
-    }
-}
+// The native side recognizes it by this name.
+by_hand!(ElementRef, |json| json["$element"].as_number().map(ElementRef), |own| uxv::json!({ "$element": own.0 }));
 
 /// The arguments of a call, by name.
 #[doc(hidden)]
-#[derive(Default)]
-pub struct Arguments(Map<String, Value>);
+pub struct Arguments(String);
+
+impl Default for Arguments {
+    fn default() -> Self {
+        Arguments("{".into())
+    }
+}
 
 impl Arguments {
-    pub fn with(mut self, name: &str, value: &impl Serialize) -> Self {
-        self.0.insert(name.to_string(), serde_json::to_value(value).unwrap_or(Value::Null));
+    pub fn with(mut self, name: &str, value: &impl uxv::ToJson) -> Self {
+        if self.0.len() > 1 {
+            self.0.push(',');
+        }
+        uxv::made::write_text(name, &mut self.0);
+        self.0.push(':');
+        value.append_to(&mut self.0);
         self
+    }
+
+    fn end(mut self) -> String {
+        self.0.push('}');
+        self.0
     }
 }
 
@@ -191,14 +201,25 @@ type Decode<T> = fn(&str) -> Result<T, String>;
 /// Reads the answer of a function that cannot fail: a failure is an error of
 /// the module.
 #[doc(hidden)]
-pub fn decode_value<T: DeserializeOwned>(answer: &str) -> Result<T, String> {
+pub fn decode_value<T: uxv::Uxv>(answer: &str) -> Result<T, String> {
     decode_result(answer).and_then(|result| result)
 }
 
 /// Reads the answer of a function that returns a `Result`.
 #[doc(hidden)]
-pub fn decode_result<T: DeserializeOwned>(answer: &str) -> Result<Result<T, String>, String> {
-    serde_json::from_str(answer).map_err(|error| format!("unexpected answer ({error}): {answer}"))
+pub fn decode_result<T: uxv::Uxv>(answer: &str) -> Result<Result<T, String>, String> {
+    let unexpected = |why: &dyn std::fmt::Display| format!("unexpected answer ({why}): {answer}");
+    let json = Json::parse(answer).map_err(|error| unexpected(&error))?;
+    if let Json::Object(entries) = json
+        && let Ok([(name, value)]) = <[_; 1]>::try_from(entries)
+    {
+        match &*name {
+            "Ok" => return told_value(value).map(Ok).map_err(|error| unexpected(&error)),
+            "Err" => return told_value(value).map(Err).map_err(|error| unexpected(&error)),
+            _ => {}
+        }
+    }
+    Err(unexpected(&"neither `Ok` nor `Err`"))
 }
 
 struct Prepared<T> {
@@ -250,7 +271,7 @@ impl<T: 'static> Prepared<T> {
             kotlin: target.kotlin,
             js: target.js,
             function: target.function,
-            arguments: Value::Object(arguments.0).to_string(),
+            arguments: arguments.end(),
             events,
             reply: Rc::new(reply),
         })

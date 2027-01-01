@@ -1,8 +1,5 @@
 //! Bytes on their way between Rust and native code, which speak JSON.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
-
 /// Bytes for native code and from it: a picture in a [`Database`](crate::Database),
 /// a message of a [`socket_bytes`](crate::socket_bytes), or an argument and the
 /// answer of a module of your own, where Swift, Kotlin and JavaScript see them
@@ -12,9 +9,9 @@ use serde_json::Value;
 /// use uxide::prelude::*;
 ///
 /// let step = Sql::new("INSERT INTO pictures (data) VALUES (?)").bind(Bytes(vec![137, 80, 78, 71]));
-/// # let text = serde_json::to_string(&Bytes(vec![137, 80, 78, 71])).unwrap();
+/// # let text = uxv::Uxv::to_json(&Bytes(vec![137, 80, 78, 71]));
 /// # assert_eq!(text, "\"iVBORw==\"");
-/// # assert_eq!(serde_json::from_str::<Bytes>(&text).unwrap().0, [137, 80, 78, 71]);
+/// # assert_eq!(<Bytes as uxv::Uxv>::from_json(&text).unwrap().0, [137, 80, 78, 71]);
 /// # drop(step);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
@@ -47,23 +44,9 @@ impl AsRef<[u8]> for Bytes {
     }
 }
 
-impl From<Bytes> for Value {
+impl From<Bytes> for uxv::Json<'static> {
     fn from(bytes: Bytes) -> Self {
-        serde_json::json!({ MARK: base64(&bytes.0) })
-    }
-}
-
-impl Serialize for Bytes {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&base64(&self.0))
-    }
-}
-
-impl<'de> Deserialize<'de> for Bytes {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let value = Value::deserialize(deserializer)?;
-        let text = value.as_str().or_else(|| value[MARK].as_str());
-        text.and_then(from_base64).map(Bytes).ok_or_else(|| serde::de::Error::custom("expected bytes in base64"))
+        uxv::json!({ MARK: base64(&bytes.0) })
     }
 }
 
@@ -71,7 +54,7 @@ uxv::plain!(Bytes);
 
 impl uxv::Uxv for Bytes {
     fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Self> {
-        let bytes = json.as_text().and_then(from_base64).map(Bytes);
+        let bytes = json.as_text().or(json[MARK].as_text()).and_then(from_base64).map(Bytes);
         if bytes.is_none() {
             at.issue("type", Some("bytes in base64".into()));
         }

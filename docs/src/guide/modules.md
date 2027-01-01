@@ -35,7 +35,7 @@ assert_eq!(app.texts(), ["Welcome"]);
 
 The list in `#[native_module(...)]` says which platforms you wrote the code for: `ios`, `android`, `web`, `gtk`, `windows` and `mac`. With `ios, mac` the Mac takes the Swift code of `ios/`; a file with the same name in `mac/` takes its place.
 
-Arguments can be anything serde writes, and the answer anything it reads:
+Arguments and answers can be numbers, texts, lists and types with `#[derive(Uxv)]`:
 
 | The function returns | What you get |
 |---|---|

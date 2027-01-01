@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::Interface;
 use windows_time::TimeSpan;
 
@@ -29,15 +29,15 @@ thread_local! {
 
 /// What a socket tells from a thread of Windows.
 enum News {
-    Message(Value),
+    Message(Json<'static>),
     Closed(String),
 }
 
-fn lost(why: &str) -> Value {
+fn lost(why: &str) -> Json<'static> {
     json!({ "closed": if why.is_empty() { "the connection was lost" } else { why } })
 }
 
-fn prepare(id: u32, reply: &Reply<Value>) -> windows_core::Result<MessageWebSocket> {
+fn prepare(id: u32, reply: &Reply<Json<'static>>) -> windows_core::Result<MessageWebSocket> {
     let socket = MessageWebSocket::new()?;
     let settings = socket.Control()?;
     // Windows gives up at 64 KB otherwise. This is without a limit, as elsewhere.
@@ -80,7 +80,7 @@ fn prepare(id: u32, reply: &Reply<Value>) -> windows_core::Result<MessageWebSock
     Ok(socket)
 }
 
-pub(super) fn connect(id: u32, url: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn connect(id: u32, url: String, reply: Reply<Json<'static>>) -> Cancel {
     let task = crate::tasks::start(async move {
         let opened = async {
             let socket = prepare(id, &reply)?;

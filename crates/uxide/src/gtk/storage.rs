@@ -39,7 +39,7 @@ fn with<T>(read: impl FnOnce(&mut BTreeMap<String, String>) -> T) -> T {
     VALUES.with_borrow_mut(|values| {
         read(values.get_or_insert_with(|| {
             let Ok(text) = std::fs::read(file()) else { return BTreeMap::new() };
-            serde_json::from_slice(&text).unwrap_or_else(|error| {
+            crate::data::told_bytes(&text).unwrap_or_else(|error| {
                 // Kept beside the new one, for whoever can still read something in it.
                 eprintln!("uxide: {} cannot be read and is put aside: {error}", file().display());
                 let _ = std::fs::rename(file(), file().with_extension("broken.json"));
@@ -60,7 +60,7 @@ pub(super) fn set(key: &str, value: Option<&str>) {
             Some(value) => values.insert(key.to_string(), value.to_string()),
             None => values.remove(key),
         };
-        let text = serde_json::to_vec(values).map_err(|error| error.to_string())?;
+        let text = uxv::Uxv::to_json(values).into_bytes();
         std::fs::create_dir_all(folder(Folder::Data)).map_err(|error| error.to_string())?;
         // Into another file first, so that a crash or a full disk leaves the old one whole.
         glib::file_set_contents(file(), &text).map_err(|error| error.to_string())

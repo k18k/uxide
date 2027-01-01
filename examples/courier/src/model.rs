@@ -1,12 +1,12 @@
 //! What a request is, and how it becomes one that can be sent.
 
-use serde::{Deserialize, Serialize};
 use uxide::prelude::*;
+use uxv::Uxv;
 
 pub const METHODS: [&str; 7] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
 /// A name with a value: a parameter, a header or a variable.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Uxv)]
 pub struct Pair {
     pub name: String,
     pub value: String,
@@ -20,7 +20,7 @@ impl Pair {
     }
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Uxv)]
 pub enum BodyKind {
     #[default]
     None,
@@ -29,7 +29,7 @@ pub enum BodyKind {
     Text,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Uxv)]
 pub enum AuthKind {
     #[default]
     None,
@@ -39,7 +39,7 @@ pub enum AuthKind {
 
 /// A request as the user writes it, with variables like `{{server}}` in it. What signs in is not
 /// a part of it: that goes into the keyring of the computer.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Uxv)]
 pub struct Draft {
     pub id: u64,
     pub name: String,
@@ -98,8 +98,8 @@ impl Draft {
             AuthKind::Basic => {
                 let both = format!("{}:{}", fill(&self.user)?, fill(secret)?);
                 // `Bytes` are written as Base64.
-                let coded = serde_json::to_value(Bytes(both.into_bytes())).unwrap_or_default();
-                request = request.header("Authorization", &format!("Basic {}", coded.as_str().unwrap_or_default()));
+                let coded = Bytes(both.into_bytes()).to_value();
+                request = request.header("Authorization", &format!("Basic {}", coded.as_text().unwrap_or_default()));
             }
         }
         let kind = match self.body_kind {

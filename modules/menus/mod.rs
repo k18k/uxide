@@ -30,7 +30,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::context::handler;
 use crate::module::{Cancel, ElementRef, NativeCall, element_ref};
@@ -173,8 +173,8 @@ impl Menu {
             arguments: json!({ "view": self.element.get(), "tap": on_tap, "items": items }).to_string(),
             events: true,
             reply: Rc::new(move |answer| {
-                let answer: Value = serde_json::from_str(answer).unwrap_or_default();
-                if let (Some(menu), Some(position)) = (menu.upgrade(), answer["Ok"].as_u64()) {
+                let answer: Json<'static> = crate::data::any(answer);
+                if let (Some(menu), Some(position)) = (menu.upgrade(), answer["Ok"].as_number::<u64>()) {
                     menu.choose(position as usize);
                 }
             }),

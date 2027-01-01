@@ -27,7 +27,7 @@ fn Reminder() -> impl IntoView {
 
 The closure runs only if the user chose something.
 
-A `Date` has `year`, `month` and `day`, a `Time` has `hour` and `minute`. Both can be compared and sorted, and serde and `{…}` write them as `2026-12-25` and `08:30`. They have no time zone: a birthday is the same day everywhere.
+A `Date` has `year`, `month` and `day`, a `Time` has `hour` and `minute`. Both can be compared and sorted, and `{…}` and JSON write them as `2026-12-25` and `08:30`. They have no time zone: a birthday is the same day everywhere.
 
 | | |
 |---|---|

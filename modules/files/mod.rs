@@ -2,8 +2,8 @@
 
 use std::hash::BuildHasher;
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::context::Context;
 use crate::platform::{HttpDone, Request, guard, platform};
@@ -15,7 +15,7 @@ pub(crate) mod windows;
 
 #[native_module(ios = "UxideFiles", android = "dev.uxide.Files", web = "UxideFiles", gtk = gtk, windows = windows, mac)]
 trait Files {
-    fn pick_file() -> Option<Value>;
+    fn pick_file() -> Option<Json<'static>>;
 }
 
 /// A photo or a file the user chose. It is a copy that lives as long as the
@@ -32,13 +32,13 @@ pub struct PickedFile {
 }
 
 impl PickedFile {
-    pub(crate) fn from_answer(answer: &Value) -> PickedFile {
-        let text = |name: &str| answer[name].as_str().unwrap_or_default().to_string();
+    pub(crate) fn from_answer(answer: &Json<'_>) -> PickedFile {
+        let text = |name: &str| answer[name].as_text().unwrap_or_default().to_string();
         PickedFile {
             url: text("url"),
             name: text("name"),
             mime: text("mime"),
-            size: answer["size"].as_f64().unwrap_or_default() as u64,
+            size: answer["size"].as_number::<f64>().unwrap_or_default() as u64,
         }
     }
 
@@ -69,9 +69,10 @@ pub(crate) fn path_of(url: &str) -> std::path::PathBuf {
     }
 }
 
-pub(crate) fn receive(done: impl FnOnce(PickedFile) + 'static) -> impl FnOnce(Option<Value>) {
+pub(crate) fn receive(done: impl FnOnce(PickedFile) + 'static) -> impl FnOnce(Option<Json<'static>>) {
     move |answer| {
-        if let Some(answer) = answer {
+        // No file is `null`, which is any JSON too.
+        if let Some(answer) = answer.filter(|answer| !answer.is_null()) {
             done(PickedFile::from_answer(&answer));
         }
     }

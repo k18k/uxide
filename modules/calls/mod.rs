@@ -30,9 +30,8 @@
 
 use std::rc::Rc;
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::{Value, json};
 use uxide_macros::{component, ux};
+use uxv::{Json, json};
 
 use crate::reactive::{Signal, signal};
 use crate::view::IntoView;
@@ -60,7 +59,7 @@ impl IceServer {
     }
 
     /// As a browser wants it.
-    fn value(&self) -> Value {
+    fn value(&self) -> Json<'static> {
         match &self.login {
             Some((name, password)) => json!({ "urls": self.url, "username": name, "credential": password }),
             None => json!({ "urls": self.url }),
@@ -71,35 +70,9 @@ impl IceServer {
 /// A message for the other side of the call. The app carries it there, by
 /// whatever way the two already talk; what is in it does not matter to the app.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CallSignal(Value);
+pub struct CallSignal(Json<'static>);
 
-impl Serialize for CallSignal {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(serializer)
-    }
-}
-
-uxv::plain!(CallSignal);
-
-impl uxv::Uxv for CallSignal {
-    fn read(json: uxv::Json<'_>, _: &mut uxv::Check) -> Option<Self> {
-        serde_json::from_str(&json.to_string()).ok().map(CallSignal)
-    }
-
-    fn write(&self, out: &mut String) {
-        out.push_str(&self.0.to_string());
-    }
-
-    fn schema(_: &mut uxv::Schemas) -> uxv::Json<'static> {
-        true.into()
-    }
-}
-
-impl<'de> Deserialize<'de> for CallSignal {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Value::deserialize(deserializer).map(CallSignal)
-    }
-}
+crate::data::by_hand!(CallSignal, |json| Some(CallSignal(json.clone().into_owned())), |own| own.0.clone());
 
 impl CallSignal {
     /// Whether somebody calls. Answer with [`Call::answer`], or refuse with
@@ -149,19 +122,19 @@ pub enum Ended {
 }
 
 impl Ended {
-    fn value(&self) -> Value {
+    fn value(&self) -> Json<'static> {
         match self {
             Ended::Failed(reason) => json!({ "Failed": reason }),
             simple => json!(format!("{simple:?}")),
         }
     }
 
-    fn from_value(value: &Value) -> Option<Ended> {
-        Some(match value.as_str() {
+    fn from_value(value: &Json<'_>) -> Option<Ended> {
+        Some(match value.as_text() {
             Some("HungUp") => Ended::HungUp,
             Some("ByOther") => Ended::ByOther,
             Some("Lost") => Ended::Lost,
-            _ => Ended::Failed(value["Failed"].as_str()?.to_string()),
+            _ => Ended::Failed(value["Failed"].as_text()?.to_string()),
         })
     }
 }
@@ -190,12 +163,12 @@ impl PageEvent {
     }
 
     fn from_text(text: &str) -> Option<PageEvent> {
-        let value: Value = serde_json::from_str(text).ok()?;
+        let value: Json<'static> = crate::data::told(text).ok()?;
         if value == "Ready" {
             return Some(PageEvent::Ready);
         }
-        let (name, value) = value.as_object()?.iter().next()?;
-        match name.as_str() {
+        let (name, value) = value.entries().first()?;
+        match &**name {
             "Signal" => Some(PageEvent::Signal(CallSignal(value.clone()))),
             "Connected" => {
                 let has = |device: &str| value[device] == true;
@@ -242,7 +215,7 @@ impl Call {
         self.state.get()
     }
 
-    fn servers(&self) -> Vec<Value> {
+    fn servers(&self) -> Vec<Json<'static>> {
         self.servers.get_untracked().iter().map(IceServer::value).collect()
     }
 
@@ -289,7 +262,7 @@ impl Call {
         }
     }
 
-    fn tell(&self, message: Value) {
+    fn tell(&self, message: Json<'static>) {
         let message = message.to_string();
         if self.ready.get_untracked() { self.page.post(&message) } else { self.waiting.update(|all| all.push(message)) }
     }

@@ -5,7 +5,7 @@
 
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::context::{handler, handler_with};
 use crate::module::ElementRef;
@@ -33,7 +33,7 @@ use crate::view::{Appear, Frame, IntoView, Native, Node, Prop, frame_methods, fr
 /// }
 /// # let done = signal(false);
 /// # let app = uxide::headless::Headless::mount(move || ux! { Paid { done: done } });
-/// # app.native_event("Lottie", serde_json::json!({ "ended": true }));
+/// # app.native_event("Lottie", uxv::json!({ "ended": true }));
 /// # assert!(done.get());
 /// ```
 ///
@@ -245,7 +245,7 @@ impl IntoView for Lottie {
                     "moves": ignore_reduced_motion,
                 })
             })
-            .on_event(move |event: Value| match (event["error"].as_str(), &on_error) {
+            .on_event(move |event: Json<'static>| match (event["error"].as_text(), &on_error) {
                 (Some(reason), Some(run)) => run(reason.to_string()),
                 (Some(reason), None) => {
                     let source = untrack(|| shown.current());

@@ -6,6 +6,7 @@ This page shows how people sign in with an account they have somewhere else, suc
 
 ```rust
 use uxide::prelude::*;
+use uxv::Uxv;
 use uxide::sign_in::SignInError;
 
 const TOKENS: &str = "https://id.example.com/token";
@@ -26,7 +27,7 @@ fn Welcome(status: Signal<String>) -> impl IntoView {
                 };
                 match code.exchange(TOKENS).await {
                     Ok(tokens) => {
-                        Secrets::set("session", serde_json::to_string(&tokens).unwrap_or_default()).await;
+                        Secrets::set("session", tokens.to_json()).await;
                         status.set("Welcome".to_string());
                     }
                     Err(reason) => status.set(reason),
@@ -70,6 +71,7 @@ Some libraries speak OAuth themselves, and some ways to sign in are not OAuth at
 
 ```rust
 use uxide::prelude::*;
+use uxv::Uxv;
 
 async fn enter(address: String) -> Result<String, String> {
     Ok(sign_in_at(address, "notes://signed-in").await?)
@@ -88,16 +90,17 @@ Into [`Secrets`](files.md#secrets), never into `storage`. An access token ends a
 
 ```rust
 use uxide::prelude::*;
+use uxv::Uxv;
 use uxide::sign_in::Tokens;
 
 /// The token for the next request, or `None` if the user has to sign in.
 async fn token() -> Option<String> {
     let kept = Secrets::get("session").await?;
-    let mut tokens: Tokens = serde_json::from_str(&kept).ok()?;
+    let mut tokens: Tokens = Tokens::from_json(&kept).ok()?;
     if !tokens.is_fresh() {
         tokens = tokens.renew("https://id.example.com/token", "notes-app").await.ok()?;
         // Many providers take a refresh token only once, so keep the new one.
-        Secrets::set("session", serde_json::to_string(&tokens).ok()?).await;
+        Secrets::set("session", tokens.to_json()).await;
     }
     Some(tokens.access)
 }
@@ -133,6 +136,7 @@ Apple [wants a login that keeps the user's data private](https://developer.apple
 
 ```rust
 use uxide::prelude::*;
+use uxv::Uxv;
 use uxide::sign_in::AppleSignIn;
 
 async fn with_apple(nonce: String, status: Signal<String>) {

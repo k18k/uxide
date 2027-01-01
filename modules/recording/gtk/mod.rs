@@ -8,7 +8,7 @@ use std::time::Duration;
 use uxide::gtk::gtk4;
 
 use gtk4::{gio, glib, prelude::*};
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::gtk::gstreamer::{Pipeline, quoted};
 use crate::module::Reply;
@@ -69,14 +69,14 @@ pub(super) fn start(reply: Reply<Result<(), String>>) {
     });
 }
 
-pub(super) fn stop(keep: bool, reply: Reply<Result<Value, String>>) {
+pub(super) fn stop(keep: bool, reply: Reply<Result<Json<'static>, String>>) {
     let Some((pipeline, file)) = RUNNING.take() else {
         return reply(Err("The recording has ended already".to_string()));
     };
     if !keep {
         drop(pipeline);
         let _ = std::fs::remove_file(file);
-        return reply(Ok(Value::Null));
+        return reply(Ok(Json::Null));
     }
     pipeline.finish();
     let pipeline = Rc::new(pipeline);

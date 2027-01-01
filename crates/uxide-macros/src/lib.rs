@@ -825,7 +825,7 @@ pub fn route(input: TokenStream) -> TokenStream {
 ///
 /// The list says which platforms have the code. Calling the module on another
 /// one does not compile without a fallback: `.or(|| value)` or
-/// `.otherwise(|| action())`. A function can return any type serde can read, a
+/// `.otherwise(|| action())`. A function can return any type with `#[derive(Uxv)]`, a
 /// `Result<T, String>` when it may fail, or `Events<T>` for many values over
 /// time.
 #[proc_macro_attribute]

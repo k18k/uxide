@@ -11,9 +11,6 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Once;
 
-use serde::Serialize;
-use serde::de::DeserializeOwned;
-
 use crate::context::Context;
 use crate::module::{Cancel, NativeCall};
 use crate::patches::inside::News;
@@ -57,8 +54,8 @@ impl Response {
         String::from_utf8_lossy(&self.body).into_owned()
     }
 
-    pub fn json<T: DeserializeOwned>(&self) -> Result<T, String> {
-        serde_json::from_slice(&self.body).map_err(|error| format!("Unexpected answer: {error}"))
+    pub fn json<T: uxv::Uxv>(&self) -> Result<T, String> {
+        crate::data::told_bytes(&self.body).map_err(|error| format!("Unexpected answer: {error}"))
     }
 }
 
@@ -112,8 +109,8 @@ impl Request {
     }
 
     /// Sends `value` as the JSON body.
-    pub fn json(mut self, value: &impl Serialize) -> Self {
-        self.body = serde_json::to_vec(value).ok();
+    pub fn json(mut self, value: &impl uxv::ToJson) -> Self {
+        self.body = Some(crate::data::text_of(value).into_bytes());
         self.header("Content-Type", "application/json")
     }
 
@@ -218,7 +215,7 @@ impl Request {
     }
 
     /// Sends the request and decodes a successful JSON answer into `T`.
-    pub fn send_json<T: DeserializeOwned>(self, done: impl FnOnce(Result<T, String>) + 'static) {
+    pub fn send_json<T: uxv::Uxv>(self, done: impl FnOnce(Result<T, String>) + 'static) {
         self.send(move |result| done(result.and_then(decode)));
     }
 }
@@ -249,7 +246,7 @@ pub(crate) fn origin(url: &str) -> String {
 }
 
 /// Turns an answer into `T`, treating statuses outside 200..300 as errors.
-fn decode<T: DeserializeOwned>(response: Response) -> Result<T, String> {
+fn decode<T: uxv::Uxv>(response: Response) -> Result<T, String> {
     if (200..300).contains(&response.status) {
         response.json()
     } else {
@@ -824,15 +821,13 @@ pub mod storage {
 
     /// Reads a value saved with [`set_json`]. `None` when nothing is saved
     /// under `key`, or when what is saved has another shape.
-    pub fn get_json<T: serde::de::DeserializeOwned>(key: &str) -> Option<T> {
-        serde_json::from_str(&get(key)?).ok()
+    pub fn get_json<T: uxv::Uxv>(key: &str) -> Option<T> {
+        crate::data::told(&get(key)?).ok()
     }
 
     /// Saves any value that can be written as JSON: a list, a struct of yours.
-    pub fn set_json(key: &str, value: &impl serde::Serialize) {
-        if let Ok(json) = serde_json::to_string(value) {
-            set(key, &json);
-        }
+    pub fn set_json(key: &str, value: &impl uxv::ToJson) {
+        set(key, &crate::data::text_of(value));
     }
 }
 
@@ -915,7 +910,7 @@ impl<T: Clone + 'static> Resource<T> {
 
 /// Fetches `url` and decodes the JSON answer into `T`.
 #[track_caller]
-pub fn fetch_json<T: DeserializeOwned + 'static>(url: impl Into<String>) -> Resource<T> {
+pub fn fetch_json<T: uxv::Uxv + 'static>(url: impl Into<String>) -> Resource<T> {
     let url = url.into();
     fetch_json_with(move || url.clone())
 }
@@ -923,7 +918,7 @@ pub fn fetch_json<T: DeserializeOwned + 'static>(url: impl Into<String>) -> Reso
 /// Like [`fetch_json`], with the address computed from signals: when they
 /// change, the data is fetched again.
 #[track_caller]
-pub fn fetch_json_with<T: DeserializeOwned + 'static>(url: impl Fn() -> String + 'static) -> Resource<T> {
+pub fn fetch_json_with<T: uxv::Uxv + 'static>(url: impl Fn() -> String + 'static) -> Resource<T> {
     let state = signal(Load::Loading);
     let reloads = signal(0u32);
     effect(move || {

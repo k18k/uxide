@@ -9,10 +9,10 @@ If the messages come only from the server, and the server is in Rust, a [subscri
 `socket` opens a connection that stays open while the screen is shown, and runs the closure with every message:
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Uxv)]
 struct Line {
     name: String,
     text: String,

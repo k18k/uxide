@@ -53,7 +53,7 @@ impl Database {
     /// #     load(records);
     /// #     ux! { View { for (id, text) in records.get() { Text { "{id} {text}" } } } }
     /// # });
-    /// # app.reply_native("EncryptedDatabase.run", [vec![(1, "Aspirin")]]);
+    /// # app.reply_native("EncryptedDatabase.run", uxv::json!([[[1, "Aspirin"]]]));
     /// # assert_eq!(app.texts(), ["1 Aspirin"]);
     /// ```
     ///

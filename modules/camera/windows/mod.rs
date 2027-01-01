@@ -4,7 +4,7 @@ use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use serde_json::Value;
+use uxv::Json;
 use windows_core::Interface;
 
 use crate::module::Reply;
@@ -138,9 +138,9 @@ fn shutter() -> Button {
     button
 }
 
-type Answer = Rc<Cell<Option<Reply<Option<Value>>>>>;
+type Answer = Rc<Cell<Option<Reply<Option<Json<'static>>>>>>;
 
-pub(super) fn take_photo(reply: Reply<Option<Value>>) {
+pub(super) fn take_photo(reply: Reply<Option<Json<'static>>>) {
     crate::tasks::start(async move {
         // As on the other platforms: without a camera the user chooses a photo.
         let Ok(camera) = Camera::open(None).await else { return crate::photos::windows::pick_photo(reply) };

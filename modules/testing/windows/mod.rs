@@ -1,7 +1,7 @@
 //! `uxide test` does not run apps for Windows yet, and the command says so before it builds one. An
 //! app that is asked all the same says it too.
 
-use serde_json::Value;
+use uxv::Json;
 
 use crate::module::Reply;
 
@@ -19,7 +19,7 @@ pub(super) fn ready(_reply: Reply<()>) {
     refuse();
 }
 
-pub(super) fn look(_reply: Reply<Vec<Value>>) {
+pub(super) fn look(_reply: Reply<Vec<Json<'static>>>) {
     refuse();
 }
 

@@ -7,9 +7,8 @@ use std::fmt::Debug;
 use std::marker::PhantomData;
 use std::panic::Location;
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::platform::{Request, env, platform};
 use crate::reactive::{Keep, Signal, name_signal, named_signals, on_cleanup, signal, signals_by_element, untrack};
@@ -380,7 +379,7 @@ fn panel(touched: Vec<ElementInfo>) -> Node {
 // ---------------------------------------------------------------------------
 
 /// Everything, for the page that `uxide run --inspect` shows.
-fn report(picked: &[u64]) -> Value {
+fn report(picked: &[u64]) -> Json<'static> {
     let signals = signals().into_iter().map(|info| {
         json!({
             "name": info.name, "component": info.component, "value": short(&info.value), "place": info.place,
@@ -421,11 +420,11 @@ pub(crate) fn connect() {
         let (picked, is_waiting) = (picked.clone(), is_waiting.clone());
         let body = report(&picked.borrow());
         // As a text, so that a browser sends it without asking first.
-        let request = Request { body: serde_json::to_vec(&body).ok(), ..Request::post(address.clone()) };
+        let request = Request { body: Some(body.to_string().into_bytes()), ..Request::post(address.clone()) };
         let answered = move |answer: Result<crate::Response, String>| {
             is_waiting.set(false);
-            let order: Value = answer.ok().and_then(|answer| answer.json().ok()).unwrap_or_default();
-            if let Some(id) = order["mark"].as_u64() {
+            let order: Json<'static> = answer.ok().and_then(|answer| answer.json().ok()).unwrap_or_default();
+            if let Some(id) = order["mark"].as_number::<u64>() {
                 Inspecting::mark(id).run();
             }
             if order["pick"] == true {
@@ -477,14 +476,9 @@ pub trait Keepable<T> {
     fn keep(&self) -> Option<Keep<T>>;
 }
 
-// Not for every lifetime: the compiler would choose this for `&'static str` too, and then refuse it.
-impl<T: Serialize + Deserialize<'static>> Keepable<T> for Probe<T> {
+impl<T: uxv::made::Saved> Keepable<T> for Probe<T> {
     fn keep(&self) -> Option<Keep<T>> {
-        let read = |written: Value| {
-            // A few bytes for each reload while somebody develops, so that a text may point into it.
-            serde_json::from_str(Box::leak(written.to_string().into_boxed_str())).ok()
-        };
-        Some((|value| serde_json::to_value(value).ok(), read))
+        Some((|value| Some(value.save()), T::saved))
     }
 }
 

@@ -110,17 +110,18 @@ pub const UXIDE: &str = env!("CARGO_PKG_VERSION");
 pub const WHOLE: &str = "__app";
 
 /// What an app that is looked at in another one would know by itself.
-#[derive(Debug, Clone, Default, serde::Deserialize)]
+#[derive(Debug, Clone, Default, uxv::Uxv)]
+#[uxv(loose)]
 pub struct Preview {
     pub name: String,
     pub id: String,
     pub version: String,
     pub build: u32,
-    #[serde(default)]
+    #[uxv(default)]
     pub variant: Option<String>,
     /// The address of the folder `assets`, with a `/` at its end.
     pub assets: String,
-    #[serde(default)]
+    #[uxv(default)]
     pub env: HashMap<String, String>,
 }
 

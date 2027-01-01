@@ -9,14 +9,14 @@ use uxide::gtk::gtk4;
 
 use gtk4::glib;
 use gtk4::prelude::*;
-use serde_json::{Value, json};
 use soup::prelude::*;
+use uxv::{Json, json};
 
 use crate::module::Reply;
 use crate::platform::{guard, platform};
 use crate::router::encode;
 
-type Answer = Reply<Result<Value, String>>;
+type Answer = Reply<Result<Json<'static>, String>>;
 
 /// One that waits for the browser. The server and the window go with it.
 struct Waiting {
@@ -39,7 +39,7 @@ thread_local! {
     static WAITING: RefCell<Option<(Waiting, Answer)>> = const { RefCell::new(None) };
 }
 
-fn end(answer: Result<Value, String>) {
+fn end(answer: Result<Json<'static>, String>) {
     let Some((waiting, reply)) = WAITING.take() else { return };
     drop(waiting);
     crate::gtk::app_window().iter().for_each(gtk4::prelude::GtkWindowExt::present);
@@ -91,7 +91,7 @@ fn listen(redirect: &str, came: impl Fn(String) + 'static) -> Result<(soup::Serv
 
 pub(super) fn open(url: String, redirect: String, _fresh: bool, plain: bool, reply: Answer) {
     // The one before is given up.
-    end(Ok(Value::Null));
+    end(Ok(Json::Null));
     match begin(&url, redirect, plain) {
         Ok((address, waiting)) => {
             waiting.window.present();
@@ -136,7 +136,7 @@ fn begin(url: &str, mut redirect: String, plain: bool) -> Result<(String, Waitin
 
     // Nobody can see that the user has closed the page, so they say it here.
     let cancel = gtk4::Button::with_label(&crate::reactive::untrack(crate::language::words).cancel);
-    cancel.connect_clicked(|_| guard(|| end(Ok(Value::Null))));
+    cancel.connect_clicked(|_| guard(|| end(Ok(Json::Null))));
     let content = gtk4::Box::new(gtk4::Orientation::Vertical, 24);
     for side in [
         gtk4::Box::set_margin_top,
@@ -151,7 +151,7 @@ fn begin(url: &str, mut redirect: String, plain: bool) -> Result<(String, Waitin
     let window = gtk4::Window::builder().modal(true).resizable(false).child(&content).build();
     window.set_transient_for(crate::gtk::app_window().as_ref());
     window.connect_close_request(|_| {
-        guard(|| end(Ok(Value::Null)));
+        guard(|| end(Ok(Json::Null)));
         glib::Propagation::Stop
     });
     Ok((address, Waiting { window, server }))

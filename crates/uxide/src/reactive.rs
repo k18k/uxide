@@ -16,7 +16,7 @@ use std::panic::Location;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde_json::Value;
+use uxv::Json;
 
 use crate::inspect;
 
@@ -39,7 +39,7 @@ struct SignalSlot {
     name: Option<Name>,
     /// The value from before a hot reload, until [`name_signal`] knows how to read it.
     #[cfg(debug_assertions)]
-    waiting: Option<Value>,
+    waiting: Option<Json<'static>>,
 }
 
 /// A signal's name in the code, and how to write its value.
@@ -54,10 +54,10 @@ struct Name {
 type Show = Rc<dyn Fn(&dyn Any) -> Option<String>>;
 
 /// Writes the value of a signal as JSON, if its type can be written and read again.
-type Write = Rc<dyn Fn(&dyn Any) -> Option<Value>>;
+type Write = Rc<dyn Fn(&dyn Any) -> Option<Json<'static>>>;
 
 /// How to write a value as JSON, and how to read it again.
-pub(crate) type Keep<T> = (fn(&T) -> Option<Value>, fn(Value) -> Option<T>);
+pub(crate) type Keep<T> = (fn(&T) -> Option<Json<'static>>, fn(Json<'static>) -> Option<T>);
 
 /// Identifies a signal across hot reloads: the source file that created it
 /// and its position among the signals created from that file. Line numbers
@@ -73,7 +73,7 @@ struct Kept {
     /// `None` in a browser, where the new code starts with an empty memory.
     value: Option<Rc<dyn Any>>,
     /// For a type whose shape the new code may have changed.
-    written: Option<Value>,
+    written: Option<Json<'static>>,
     type_name: String,
 }
 
@@ -307,7 +307,7 @@ pub mod hot {
     use std::collections::HashMap;
 
     #[cfg(any(test, target_arch = "wasm32", uxide_windows))]
-    use serde_json::{Value, json};
+    use uxv::{Json, json};
 
     use super::{Kept, Origin, RUNTIME, plain, survives_reload};
 
@@ -361,15 +361,16 @@ pub mod hot {
         let signals = written(|_| true)
             .into_iter()
             .filter_map(|(origin, kept)| Some(json!([origin.file, origin.position, kept.type_name, kept.written?])));
-        let signals: Vec<Value> = signals.collect();
+        let signals: Vec<Json<'static>> = signals.collect();
         json!({ "signals": signals, "trail": crate::router::trail() }).to_string()
     }
 
     /// Like [`begin`], with what [`save`] has written before the page was loaded again.
     #[cfg(any(test, target_arch = "wasm32", uxide_windows))]
     pub(crate) fn resume(saved: &str) -> Option<()> {
-        let saved: Value = serde_json::from_str(saved).ok()?;
-        let signals: Vec<(String, usize, String, Value)> = serde_json::from_value(saved["signals"].clone()).ok()?;
+        let saved: Json<'static> = crate::data::told(saved).ok()?;
+        let signals: Vec<(String, usize, String, Json<'static>)> =
+            crate::data::told_value(saved["signals"].clone()).ok()?;
         let kept = signals.into_iter().map(|(file, position, type_name, written)| {
             (Origin { file, position }, Kept { value: None, written: Some(written), type_name })
         });
@@ -398,26 +399,27 @@ mod plain {
     use std::any::Any;
     use std::cell::RefCell;
 
-    use serde_json::Value;
+    use uxv::Json;
+    use uxv::made::Saved;
 
     macro_rules! each {
         ($run:ident) => {
-            $run!(bool, char, String, i8, i16, i32, i64, u8, u16, u32, u64, isize, usize, f32, f64)
+            $run!(bool, char, String, i8, i16, i32, i64, u8, u16, u32, u64, isize, usize, f32, f64, &'static str)
         };
     }
 
     /// `value` is the cell of a signal.
-    pub fn write(value: &dyn Any) -> Option<Value> {
+    pub fn write(value: &dyn Any) -> Option<Json<'static>> {
         macro_rules! try_each {
             ($($plain:ty),*) => { $(
                 if let Some(cell) = value.downcast_ref::<RefCell<$plain>>() {
-                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                    return Some(cell.try_borrow().ok()?.save());
                 }
                 if let Some(cell) = value.downcast_ref::<RefCell<Option<$plain>>>() {
-                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                    return Some(cell.try_borrow().ok()?.save());
                 }
                 if let Some(cell) = value.downcast_ref::<RefCell<Vec<$plain>>>() {
-                    return serde_json::to_value(&*cell.try_borrow().ok()?).ok();
+                    return Some(cell.try_borrow().ok()?.save());
                 }
             )* };
         }
@@ -427,12 +429,12 @@ mod plain {
         None
     }
 
-    pub fn read<T: 'static>(written: &Value) -> Option<T> {
-        fn find<T: 'static, P: serde::de::DeserializeOwned + 'static>(written: &Value) -> Option<T> {
+    pub fn read<T: 'static>(written: &Json<'_>) -> Option<T> {
+        fn find<T: 'static, P: Saved + 'static>(written: &Json<'_>) -> Option<T> {
             if std::any::TypeId::of::<T>() != std::any::TypeId::of::<P>() {
                 return None;
             }
-            let mut value = serde_json::from_value::<P>(written.clone()).ok();
+            let mut value = P::saved(written.clone().into_owned());
             (&mut value as &mut dyn Any).downcast_mut::<Option<T>>()?.take()
         }
         macro_rules! try_each {

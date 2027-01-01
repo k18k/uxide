@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::ptr::null_mut;
 use std::rc::{Rc, Weak};
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::{Interface, PCWSTR, w};
 
 use crate::module::{ElementRef, Reply};
@@ -27,7 +27,7 @@ use engine::{Event, Web};
 /// What a page gets, so that it is the same as on the other platforms.
 const BRIDGE: &str = "window.uxide = { post(text) { chrome.webview.postMessage(String(text)); } };";
 
-pub(super) type Tell = Rc<dyn Fn(Value)>;
+pub(super) type Tell = Rc<dyn Fn(Json<'static>)>;
 
 /// Where a page is, in dots of the screen. Two of these are the same only if nothing has moved.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -73,7 +73,7 @@ pub(super) fn run(element: ElementRef, script: String, reply: Reply<()>) {
 }
 
 pub(super) fn post(element: ElementRef, text: String, reply: Reply<()>) {
-    let text = Value::String(text);
+    let text = Json::from(text);
     run(element, format!("dispatchEvent(new CustomEvent('uxide', {{ detail: {text} }}))"), reply);
 }
 

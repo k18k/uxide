@@ -1,7 +1,7 @@
 //! Choosing a photo.
 
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::Json;
 
 use crate::files::{PickedFile, receive};
 
@@ -13,7 +13,7 @@ pub(crate) mod windows;
 
 #[native_module(ios = "UxidePhotos", android = "dev.uxide.Photos", web = "UxidePhotos", gtk = gtk, windows = windows, mac)]
 trait Files {
-    fn pick_photo() -> Option<Value>;
+    fn pick_photo() -> Option<Json<'static>>;
 }
 
 /// Lets the user choose a photo; `done` runs if they do. No permission is

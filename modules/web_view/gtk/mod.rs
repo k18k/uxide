@@ -11,7 +11,7 @@ use uxide::gtk::gtk4;
 use glib::translate::{ToGlibPtr as _, from_glib_none};
 use gtk4::glib;
 use gtk4::prelude::*;
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::gtk::library::library;
 use crate::module::{ElementRef, Reply};
@@ -60,7 +60,7 @@ thread_local! {
     static PAGES: RefCell<HashMap<u64, Rc<Page>>> = RefCell::default();
 }
 
-pub(super) type Tell = Rc<dyn Fn(Value)>;
+pub(super) type Tell = Rc<dyn Fn(Json<'static>)>;
 
 fn c(text: &str) -> CString {
     // Nothing after a zero could arrive.
@@ -97,7 +97,7 @@ pub(super) fn run(element: ElementRef, script: String, reply: Reply<()>) {
 }
 
 pub(super) fn post(element: ElementRef, text: String, reply: Reply<()>) {
-    let text = Value::String(text);
+    let text = Json::from(text);
     run(element, format!("dispatchEvent(new CustomEvent('uxide', {{ detail: {text} }}))"), reply);
 }
 

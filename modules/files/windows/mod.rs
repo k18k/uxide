@@ -4,7 +4,7 @@ use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::ptr::null_mut;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::{Interface, PCWSTR, PWSTR, w};
 
 use crate::module::Reply;
@@ -120,7 +120,7 @@ pub(crate) fn mime_of(path: &Path) -> String {
 
 /// Tells about a file what an app wants to know. The answer has the shape that the other
 /// platforms send.
-pub(crate) fn describe(path: Option<PathBuf>, reply: Reply<Option<Value>>) {
+pub(crate) fn describe(path: Option<PathBuf>, reply: Reply<Option<Json<'static>>>) {
     let Some(path) = path else { return reply(None) };
     crate::tasks::start(async move {
         let about = background(move || {
@@ -139,6 +139,6 @@ pub(crate) fn describe(path: Option<PathBuf>, reply: Reply<Option<Value>>) {
     });
 }
 
-pub(super) fn pick_file(reply: Reply<Option<Value>>) {
+pub(super) fn pick_file(reply: Reply<Option<Json<'static>>>) {
     choose(Wanted::File, move |path| describe(path, reply));
 }

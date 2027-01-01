@@ -430,10 +430,10 @@ fn json_is_written_as_it_looks_and_read_by_its_keys() {
     struct Point {
         x: f64,
     }
-    let (key, none) = ("made", None::<u8>);
+    let (key, none, point, own, words) = ("made", None::<u8>, Point { x: 1.0 }, String::from("b"), ["a", "b"]);
     let json = uxv::json!({
         "list": [null, [], {}, [1, [2]], "text".len() + 1, Some("a"), none],
-        (key): Point { x: 1.0 }.to_value(),
+        (key): point,
         "text": format!("{key}!"),
         "never": f64::NAN,
         "nested": { "a": { "b": -1.5, "c": [true, false,], }, },
@@ -447,5 +447,10 @@ fn json_is_written_as_it_looks_and_read_by_its_keys() {
     assert!(json["nested"]["a"]["b"] == -1.5 && json["nested"]["a"]["c"][0] == true && json["list"][3][1][0] == 2u64);
     assert!(json["text"] == "made!" && json["text"] != "made" && json["list"][4] != "5");
     assert!(json["no"][7]["way"].is_null());
+    // It only looks at the values.
+    let (reference, slice) = (&point, &words[..]);
+    let json = uxv::json!([reference, &reference, own, &own, own.as_str(), slice, &slice[0], Some(&own), vec![&*own]]);
+    assert_eq!(json.to_string(), r#"[{"x":1.0},{"x":1.0},"b","b","b",["a","b"],"a","b",["b"]]"#);
+    assert_eq!((point.x, own.as_str()), (1.0, "b"));
     assert_eq!((uxv::json!([]).to_string(), uxv::json!("a").to_string()), ("[]".into(), r#""a""#.into()));
 }

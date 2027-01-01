@@ -40,7 +40,17 @@ Fixed:
 
 To change in your app: `Form`, the files and texts for a server, is called `FormData` now, and does the same. `Form` and `Field` are the new elements, so a component of yours with one of these names needs another.
 
-To change in your server: run `cargo add uxv`, and give the types of procedures, subscriptions and their errors `#[derive(Uxv)]` in place of `Serialize, Deserialize`; `#[serde(default)]` is `#[uxv(default)]` there. A `match` on `rpc::Failed` needs an arm for `Invalid`. A wrong input is answered with 422 and not 400, and a field that a struct does not know is a mistake, unless the struct has `#[uxv(loose)]`.
+To change for data: **Uxide reads and writes JSON with [uxv](https://docs.rs/uxv) and no longer with serde**, in requests, queries, `storage`, the database, native modules, procedures and jobs. Six crates fewer are in an app, and it is some 4 percent smaller. Run `cargo add uxv`, then:
+
+- `#[derive(Uxv)]` in place of `Serialize, Deserialize`, and `#[uxv(…)]` in place of `#[serde(…)]`: `rename`, `rename_all`, `default`, `alias`, `skip`, `flatten`, `tag`, `untagged` and `other` are there with the same meaning. A type of another library that has only serde takes `#[uxv(text)]` or `#[uxv(with = a_module)]`.
+- `uxv::json!` in place of `serde_json::json!`, and `json["name"].as_text()` in place of `as_str()`.
+- In tests, `app.native_calls()` has the arguments in the order in which the function declares them, and no longer by the alphabet.
+- `Sql::insert` names the columns in the order of the struct.
+- Properties of [patchable components](https://docs.uxide.dev/guide/patches.html) still need serde.
+
+Data that is stored on a device stays readable.
+
+To change in your server: give the types of procedures, subscriptions and their errors `#[derive(Uxv)]` in place of `Serialize, Deserialize`; `#[serde(default)]` is `#[uxv(default)]` there. A `match` on `rpc::Failed` needs an arm for `Invalid`. A wrong input is answered with 422 and not 400, and a field that a struct does not know is a mistake, unless the struct has `#[uxv(loose)]`.
 
 To change in your app: `Notifications::show` with its five arguments is gone. Write `Notification::new(id, title, text).link("/orders/7").after(3600).show()`; `Notification` is in the prelude. In a test, `native_calls()` names it `Notifying.show`.
 

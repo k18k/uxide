@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 use windows_core::Interface;
 use windows_time::TimeSpan;
 
@@ -34,7 +34,7 @@ struct Film {
     /// A place that is asked for, until the film is far enough to go there.
     wanted: Cell<Option<f64>>,
     told: RefCell<(&'static str, f64)>,
-    reply: Reply<Value>,
+    reply: Reply<Json<'static>>,
 }
 
 #[derive(Default)]
@@ -113,7 +113,7 @@ fn close(player: &MediaPlayer) {
     let _ = player.cast::<IClosable>().and_then(|player| player.Close());
 }
 
-pub(super) fn open(id: u64, url: String, reply: Reply<Value>) -> Cancel {
+pub(super) fn open(id: u64, url: String, reply: Reply<Json<'static>>) -> Cancel {
     let news = Rc::new(News::default());
     let heard = news.clone();
     let made = prepare(&url, move |error| match error {

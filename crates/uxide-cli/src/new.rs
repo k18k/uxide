@@ -444,7 +444,7 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
     };
 
     let manifest = format!(
-        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{}\n[dependencies]\nuxide = {}\n# For forms and for what goes to a server of yours: #[derive(Uxv)].\nuxv = {}\n# For the data of other servers: #[derive(Deserialize)].\nserde = {{ version = \"1\", features = [\"derive\"] }}\n{}\n\
+        "[package]\nname = \"{package}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{}\n[dependencies]\nuxide = {}\n# For data, forms and what goes to a server: #[derive(Uxv)].\nuxv = {}\n{}\n\
          # A workspace of its own, even when created inside another project.\n[workspace]\n",
         wanted.and_then(|template| template.rust).map_or(String::new(), |rust| format!("rust-version = \"{rust}\"\n")),
         dependency(&[]),

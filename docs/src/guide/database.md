@@ -28,7 +28,7 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 #     add_note("Milk".into(), notes);
 #     ux! { View { for (id, text) in notes.get() { Text { "{id} {text}" } } } }
 # });
-# app.reply_native("Database.run", [vec![], vec![], vec![(1, "Milk")]]);
+# app.reply_native("Database.run", uxv::json!([[], [], [[1, "Milk"]]]));
 # assert_eq!(app.texts(), ["1 Milk"]);
 ```
 
@@ -43,10 +43,10 @@ fn add_note(text: String, notes: Signal<Vec<(i64, String)>>) {
 `Sql::insert` and `Sql::insert_or_replace` take anything with `Serialize` that has named fields: their names are the names of the columns. `read` gives the struct back. Since 0.6.
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Uxv, Clone, Debug, PartialEq)]
 struct Note {
     id: String,
     text: Option<String>,
@@ -140,7 +140,7 @@ async fn add_record(text: String) -> Result<Vec<(i64, String)>, String> {
 #     ux! { View { for (id, text) in records.get() { Text { "{id} {text}" } } } }
 # });
 # app.reply_native("EncryptedDatabase.run", [vec![(1,)]]);
-# app.reply_native("EncryptedDatabase.run", [vec![], vec![(1, "Aspirin")]]);
+# app.reply_native("EncryptedDatabase.run", uxv::json!([[], [[1, "Aspirin"]]]));
 # assert_eq!(app.texts(), ["1 Aspirin"]);
 ```
 

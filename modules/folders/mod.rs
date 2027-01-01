@@ -38,7 +38,6 @@
 //!
 //! A browser does not have it: say with `.or(…)` what happens there.
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use uxide_macros::native_module;
 
 use crate::bytes::Bytes;
@@ -100,17 +99,7 @@ impl UserFolder {
     }
 }
 
-impl Serialize for UserFolder {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&self.0)
-    }
-}
-
-impl<'de> Deserialize<'de> for UserFolder {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        String::deserialize(deserializer).map(UserFolder)
-    }
-}
+crate::data::by_hand!(UserFolder, |json| json.as_text().map(|url| UserFolder(url.into())), |own| &own.0);
 
 /// One file of [`Folders::files`].
 #[derive(Debug, Clone, PartialEq)]
@@ -122,18 +111,15 @@ pub struct FolderFile {
     pub changed: f64,
 }
 
-impl Serialize for FolderFile {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        (&self.name, self.size, self.changed).serialize(serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for FolderFile {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (name, size, changed) = Deserialize::deserialize(deserializer)?;
-        Ok(FolderFile { name, size, changed })
-    }
-}
+crate::data::by_hand!(
+    FolderFile,
+    |json| Some(FolderFile {
+        name: json[0].as_text()?.into(),
+        size: json[1].as_number()?,
+        changed: json[2].as_number()?,
+    }),
+    |own| uxv::json!([&own.name, own.size, own.changed])
+);
 
 #[cfg(test)]
 mod tests {

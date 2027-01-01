@@ -26,10 +26,10 @@ This page lists the small things an app asks of the device, such as sharing a te
 `storage` keeps small values between starts of the app:
 
 ```rust
-use serde::{Deserialize, Serialize};
+use uxv::Uxv;
 use uxide::prelude::*;
 
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Uxv)]
 struct Settings {
     units: String,
 }

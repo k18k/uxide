@@ -33,7 +33,7 @@
 
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::context::handler_with;
 use crate::module::ElementRef;
@@ -81,7 +81,7 @@ type Checked = Now<(String, bool, bool)>;
 /// The colors that Android needs to draw a control. iOS and browsers have the
 /// theme at hand.
 #[cfg(target_os = "android")]
-pub(crate) fn colors() -> Value {
+pub(crate) fn colors() -> Json<'static> {
     use crate::Color;
     let color = |color| crate::android::argb(color) as i64;
     json!({
@@ -96,8 +96,8 @@ pub(crate) fn colors() -> Value {
 }
 
 #[cfg(not(target_os = "android"))]
-pub(crate) fn colors() -> Value {
-    Value::Null
+pub(crate) fn colors() -> Json<'static> {
+    Json::Null
 }
 
 fn is(disabled: Option<&Prop<bool>>) -> bool {
@@ -254,9 +254,9 @@ impl IntoView for Slider {
                 })
             })
             // `value` while the finger moves, and `released` when it lets go.
-            .on_event(move |event: Value| {
-                let released = event["released"].as_f64();
-                let Some(moved) = released.or(event["value"].as_f64()) else { return };
+            .on_event(move |event: Json<'static>| {
+                let released = event["released"].as_number::<f64>();
+                let Some(moved) = released.or(event["value"].as_number::<f64>()) else { return };
                 let moved = on_step(moved, low.current(), high.current(), step);
                 if let Some(value) = value
                     && value.get_untracked() != moved
@@ -431,8 +431,8 @@ macro_rules! choice_element {
                             "disabled": is(disabled.as_ref()), "colors": colors(),
                         })
                     })
-                    .on_event(move |event: Value| {
-                        let picked = event["picked"].as_u64().map(|picked| picked as usize);
+                    .on_event(move |event: Json<'static>| {
+                        let picked = event["picked"].as_number::<u64>().map(|picked| picked as usize);
                         let options = options.current();
                         if let (Some(value), Some((picked, _))) = (value, picked.and_then(|picked| options.get(picked)))
                             && value.with_untracked(|value| value != picked)
@@ -638,7 +638,7 @@ impl IntoView for Checkbox {
                     "disabled": is(disabled.as_ref()), "colors": colors(),
                 })
             })
-            .on_event(move |event: Value| {
+            .on_event(move |event: Json<'static>| {
                 if let (Some(value), Some(checked)) = (value, event["checked"].as_bool()) {
                     value.set(checked);
                 }
@@ -721,11 +721,11 @@ impl IntoView for ProgressBar {
 
 /// For `Headless`: the event with which a control answers when the user picks
 /// this text.
-pub(crate) fn picks(name: &str, data: &Value, text: &str) -> Option<Value> {
+pub(crate) fn picks(name: &str, data: &Json<'_>, text: &str) -> Option<Json<'static>> {
     if data["disabled"] == true || !["Select", "Segments", "RadioGroup"].contains(&name) {
         return None;
     }
-    let titles = data["titles"].as_array()?;
+    let titles = data["titles"].items();
     titles.iter().position(|title| title == text).map(|picked| json!({ "picked": picked }))
 }
 
@@ -757,7 +757,7 @@ mod tests {
                 }
             }
         });
-        app.native_event("Slider", serde_json::json!({ "value": 3.4 }));
+        app.native_event("Slider", uxv::json!({ "value": 3.4 }));
         assert_eq!((value.get(), released.get()), (3.0, vec![]));
         assert!(app.slide("Volume", 5.0));
         assert_eq!((value.get(), released.get()), (5.0, vec![5.0]));
@@ -770,7 +770,7 @@ mod tests {
         let app = Headless::mount(move || {
             ux! { Select { value: picked, options: move || all.get(), placeholder: "None", label: "Letter" } }
         });
-        assert_eq!(app.native_data("Select").unwrap()["picked"], serde_json::Value::Null);
+        assert_eq!(app.native_data("Select").unwrap()["picked"], uxv::Json::Null);
         assert!(!app.choose("b"));
         all.set(vec!["a".to_string(), "b".to_string()]);
         assert_eq!(app.native_data("Select").unwrap()["picked"], 1);

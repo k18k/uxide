@@ -5,7 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::language::Words;
 use crate::module::{Cancel, NativeCall};
@@ -27,7 +27,7 @@ pub enum News {
         may_be_unencrypted: bool,
     },
     /// The file of `load_flags`.
-    Flags(Value),
+    Flags(Json<'static>),
     /// Cached answers whose keys begin like this are out of date.
     Stale(String),
     /// Nothing cached counts any more.
@@ -117,23 +117,23 @@ impl News {
             }
             News::Flags(all) => ("flags", all.clone()),
             News::Stale(prefix) => ("stale", json!(prefix)),
-            News::Cleared => ("cleared", Value::Null),
+            News::Cleared => ("cleared", Json::Null),
             News::Words(words) => ("words", json!(words)),
             News::Languages(all) => ("languages", json!(all)),
-            News::Permissions => ("permissions", Value::Null),
+            News::Permissions => ("permissions", Json::Null),
             News::LessMotion(less) => ("less_motion", json!(less)),
             #[cfg(feature = "patchable")]
             News::PatchReady(is_ready) => ("patch_ready", json!(is_ready)),
             #[cfg(feature = "patchable")]
-            News::ApplyPatch => ("apply_patch", Value::Null),
+            News::ApplyPatch => ("apply_patch", Json::Null),
         };
         json!([kind, about]).to_string()
     }
 
     pub fn read(text: &str) -> Option<News> {
-        let (kind, about): (String, Value) = serde_json::from_str(text).ok()?;
-        fn as_it_was<T: serde::de::DeserializeOwned>(about: Value) -> Option<T> {
-            serde_json::from_value(about).ok()
+        let (kind, about): (String, Json<'static>) = crate::data::told(text).ok()?;
+        fn as_it_was<T: uxv::Uxv>(about: Json<'static>) -> Option<T> {
+            crate::data::told_value(about).ok()
         }
         Some(match kind.as_str() {
             "requests" => {

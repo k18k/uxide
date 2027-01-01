@@ -43,7 +43,7 @@ app.respond("https://example.com/app.json", Ok((200, r#"{ "flags": { "new-checko
 assert_eq!(app.texts(), ["The old checkout"]);
 ```
 
-- `flag(name, default)` is for things that are on or off, `flag_value(name, default)` for numbers, texts and anything serde reads. Both follow the file.
+- `flag(name, default)` is for things that are on or off, `flag_value(name, default)` for numbers, texts and anything with `#[derive(Uxv)]`. Both follow the file.
 - The last file is kept, so it also counts without a connection and right after the next start. The app looks again when the user comes back after ten minutes.
 - An address of your own can answer differently for some users, for example for the first ten percent.
 

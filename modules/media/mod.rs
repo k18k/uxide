@@ -17,15 +17,15 @@
 //!     }
 //! }
 //! # let app = uxide::headless::Headless::mount(Episode);
-//! # app.reply_native("Players.open", serde_json::json!({ "state": "playing", "position": 12.4, "duration": 60 }));
+//! # app.reply_native("Players.open", uxv::json!({ "state": "playing", "position": 12.4, "duration": 60 }));
 //! # assert_eq!(app.texts(), ["12 s"]);
 //! ```
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::{Value, json};
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 use crate::context::Context;
 use crate::module::{Cancel, ElementRef};
@@ -42,7 +42,7 @@ mod windows;
 trait Players {
     /// Loads a film or a sound, and reports `{"state", "position", "duration"}`
     /// or `{"error"}` until it is cancelled, which also stops it.
-    fn open(id: u64, url: String) -> Events<Value>;
+    fn open(id: u64, url: String) -> Events<Json<'static>>;
     /// `what` is play, pause, seek, volume, rate, repeat or full.
     fn act(id: u64, what: String, value: f64);
     fn sound(url: String);
@@ -183,23 +183,23 @@ impl Player {
         closed.into_iter().flatten().for_each(|(_, cancel)| cancel());
     }
 
-    fn hear(&self, event: &Value) {
+    fn hear(&self, event: &Json<'_>) {
         if !self.state.is_alive() {
             return;
         }
-        let state = match (event["error"].as_str(), event["state"].as_str()) {
+        let state = match (event["error"].as_text(), event["state"].as_text()) {
             (Some(reason), _) => PlayerState::Failed(reason.to_string()),
             (_, Some("playing")) => PlayerState::Playing,
             (_, Some("paused")) => PlayerState::Paused,
             (_, Some("ended")) => PlayerState::Ended,
             _ => PlayerState::Loading,
         };
-        if let Some(position) = event["position"].as_f64()
+        if let Some(position) = event["position"].as_number::<f64>()
             && self.position.get_untracked() != position
         {
             self.position.set(position);
         }
-        let duration = event["duration"].as_f64().filter(|duration| *duration > 0.0);
+        let duration = event["duration"].as_number::<f64>().filter(|duration| *duration > 0.0);
         if duration.is_some() && self.duration.get_untracked() != duration {
             self.duration.set(duration);
         }
@@ -336,7 +336,7 @@ impl Player {
     /// }
     /// # let app = uxide::headless::Headless::mount(Album);
     /// # app.click("Play");
-    /// # app.reply_native("NowPlaying.button", serde_json::json!(null));
+    /// # app.reply_native("NowPlaying.button", uxv::json!(null));
     /// # assert_eq!(app.errors(), Vec::<String>::new());
     /// ```
     pub fn on_next(&self, run: impl Fn() + 'static) {
@@ -409,7 +409,7 @@ pub fn play_sound(source: impl Into<String>) {
 /// }
 /// # let done = signal(false);
 /// # let app = uxide::headless::Headless::mount(move || ux! { Lesson { done: done } });
-/// # app.reply_native("Players.open", serde_json::json!({ "state": "ended" }));
+/// # app.reply_native("Players.open", uxv::json!({ "state": "ended" }));
 /// # assert!(done.get());
 /// ```
 #[derive(Default)]

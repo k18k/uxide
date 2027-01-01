@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use serde_json::{Value, json};
+use uxv::{Json, json};
 
 use crate::context::handler_with;
 use crate::module::NativeCall;
@@ -201,7 +201,7 @@ fn listen(wanted: Wanted) {
 }
 
 /// Calls the native half. In a test there is none, see `Headless::press_key`.
-fn native(function: &'static str, arguments: &Value, events: bool, reply: impl Fn(&str) + 'static) {
+fn native(function: &'static str, arguments: &Json<'_>, events: bool, reply: impl Fn(&str) + 'static) {
     if cfg!(any(target_os = "ios", target_os = "android", target_arch = "wasm32")) {
         let _goes_on = crate::patches::inside::native_call(NativeCall {
             module: "Keys",
@@ -225,10 +225,10 @@ fn start() {
         Key::from_name(name).is_some_and(|key| pressed(Press { key, ctrl, shift, alt }, in_field))
     });
     native("listen", &json!({}), true, |event| {
-        let event: Value = serde_json::from_str(event).unwrap_or_default();
+        let event: Json<'static> = crate::data::any(event);
         let event = &event["Ok"];
         let held = |name: &str| event[name] == true;
-        let Some(key) = event["key"].as_str().and_then(Key::from_name) else { return };
+        let Some(key) = event["key"].as_text().and_then(Key::from_name) else { return };
         let press = Press { key, ctrl: held("ctrl"), shift: held("shift"), alt: held("alt") };
         // The native half waits for this before it goes on.
         if pressed(press, held("field")) {

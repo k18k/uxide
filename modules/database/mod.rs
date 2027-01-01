@@ -1,10 +1,7 @@
 //! A database on the phone: SQLite, which iOS and Android have built in.
 
-use serde::de::DeserializeOwned;
-use serde::ser::SerializeStruct;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
 use uxide_macros::native_module;
+use uxv::{Json, json};
 
 #[cfg(doc)]
 use crate::bytes::Bytes;
@@ -25,7 +22,7 @@ pub use encrypted::EncryptedDatabase;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sql {
     text: String,
-    values: Vec<Value>,
+    values: Vec<Json<'static>>,
 }
 
 impl Sql {
@@ -38,57 +35,62 @@ impl Sql {
     ///
     /// ```
     /// # use uxide::Sql;
-    /// #[derive(serde::Serialize)]
+    /// #[derive(uxv::Uxv)]
     /// struct Note { id: String, text: Option<String>, done: bool }
     ///
     /// let note = Note { id: "a".into(), text: None, done: true };
-    /// let by_hand = Sql::new(r#"INSERT INTO "notes" ("done", "id", "text") VALUES (?, ?, ?)"#);
-    /// assert_eq!(Sql::insert("notes", &note), by_hand.bind(true).bind("a").bind(None::<String>));
+    /// let by_hand = Sql::new(r#"INSERT INTO "notes" ("id", "text", "done") VALUES (?, ?, ?)"#);
+    /// assert_eq!(Sql::insert("notes", &note), by_hand.bind("a").bind(None::<String>).bind(true));
     /// ```
     ///
     /// # Panics
     ///
     /// If `entry` has no named fields.
     #[track_caller]
-    pub fn insert(table: &str, entry: &impl Serialize) -> Self {
+    pub fn insert(table: &str, entry: &impl uxv::Uxv) -> Self {
         Self::write_entry("INSERT", table, entry)
     }
 
     /// Like [`insert`](Self::insert), and takes the place of a row with the same key.
     #[track_caller]
-    pub fn insert_or_replace(table: &str, entry: &impl Serialize) -> Self {
+    pub fn insert_or_replace(table: &str, entry: &impl uxv::Uxv) -> Self {
         Self::write_entry("INSERT OR REPLACE", table, entry)
     }
 
     /// For `Headless`, which gets the calls as a phone does.
     #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm")))]
-    pub(crate) fn from_call(step: &Value) -> Self {
-        let values = step["values"].as_array().cloned().unwrap_or_default();
-        Sql { text: step["sql"].as_str().unwrap_or_default().to_string(), values }
+    pub(crate) fn from_call(step: &Json<'_>) -> Self {
+        crate::data::told_value(step.clone()).unwrap_or_else(|_| Sql::new(""))
     }
 
     #[track_caller]
-    fn write_entry(how: &str, table: &str, entry: &impl Serialize) -> Self {
-        let fields = match serde_json::to_value(entry) {
-            Ok(Value::Object(fields)) if !fields.is_empty() => fields,
-            Ok(_) => panic!("only a struct with named fields can be a row of `{table}`"),
-            Err(error) => panic!("this cannot be a row of `{table}`: {error}"),
+    fn write_entry<T: uxv::Uxv>(how: &str, table: &str, entry: &T) -> Self {
+        let Json::Object(mut given) = entry.to_value() else {
+            panic!("only a struct with named fields can be a row of `{table}`");
         };
+        // JSON leaves out a `None`, and a column without a value would get its default in place of NULL.
+        let mut fields = Vec::new();
+        for name in read::fields::<T>() {
+            let place = given.iter().position(|(own, _)| *own == name);
+            fields.push((name, place.map_or(Json::Null, |place| given.remove(place).1)));
+        }
+        fields.extend(given);
+        assert!(!fields.is_empty(), "only a struct with named fields can be a row of `{table}`");
         let quoted = |name: &str| format!("\"{}\"", name.replace('"', "\"\""));
-        let names: Vec<_> = fields.keys().map(|name| quoted(name)).collect();
+        let names: Vec<_> = fields.iter().map(|(name, _)| quoted(name)).collect();
         let marks = vec!["?"; fields.len()].join(", ");
         let text = format!("{how} INTO {} ({}) VALUES ({marks})", quoted(table), names.join(", "));
-        fields.into_values().fold(Sql::new(text), Sql::bind)
+        fields.into_iter().fold(Sql::new(text), |sql, (_, value)| sql.bind(value))
     }
 
     /// The value for the next `?`: a number, a text, [`Bytes`], a `bool`
     /// (stored as 0 or 1) or an `Option` of them. Read a column with bytes as
     /// `Bytes` too.
-    pub fn bind(mut self, value: impl Into<Value>) -> Self {
+    pub fn bind(mut self, value: impl Into<Json<'static>>) -> Self {
         self.values.push(match value.into() {
-            Value::Bool(value) => i64::from(value).into(),
-            Value::Object(bytes) if bytes.len() == 1 && bytes.contains_key(MARK) => Value::Object(bytes),
-            value @ (Value::Array(_) | Value::Object(_)) => value.to_string().into(),
+            Json::Bool(value) => i64::from(value).into(),
+            bytes @ Json::Object(_) if bytes.entries().len() == 1 && bytes.get(MARK).is_some() => bytes,
+            value @ (Json::List(_) | Json::Object(_)) => value.to_string().into(),
             value => value,
         });
         self
@@ -101,18 +103,19 @@ impl From<&str> for Sql {
     }
 }
 
-impl Serialize for Sql {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut statement = serializer.serialize_struct("Sql", 2)?;
-        statement.serialize_field("sql", &self.text)?;
-        statement.serialize_field("values", &self.values)?;
-        statement.end()
-    }
+crate::data::by_hand!(
+    Sql,
+    |step| Some(Sql { text: step["sql"].as_text()?.into(), values: owned(&step["values"]) }),
+    |own| json!({ "sql": &own.text, "values": own.values.clone() })
+);
+
+fn owned(list: &Json<'_>) -> Vec<Json<'static>> {
+    list.items().iter().cloned().map(Json::into_owned).collect()
 }
 
 /// The rows a statement returned; none for one that only changes something.
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Rows(pub Vec<Vec<Value>>);
+pub struct Rows(pub Vec<Vec<Json<'static>>>);
 
 impl Rows {
     /// The rows as tuples or structs, with a type for each column. The fields of a struct take the
@@ -121,14 +124,14 @@ impl Rows {
     ///
     /// ```
     /// # use uxide::Rows;
-    /// #[derive(serde::Deserialize, Debug, PartialEq)]
+    /// #[derive(uxv::Uxv, Debug, PartialEq)]
     /// struct Note { id: String, text: Option<String>, done: bool }
     ///
     /// // What "SELECT id, text, done FROM notes" gives: a `bool` is 0 or 1 in SQLite.
     /// let rows = Rows(vec![vec!["a".into(), "Milk".into(), 1.into()]]);
     /// assert_eq!(rows.read(), Ok(vec![Note { id: "a".into(), text: Some("Milk".into()), done: true }]));
     /// ```
-    pub fn read<T: DeserializeOwned>(&self) -> Result<Vec<T>, String> {
+    pub fn read<T: uxv::Uxv>(&self) -> Result<Vec<T>, String> {
         self.0
             .iter()
             .map(|row| read::row(row))
@@ -137,11 +140,11 @@ impl Rows {
     }
 }
 
-impl<'de> Deserialize<'de> for Rows {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        Vec::deserialize(deserializer).map(Rows)
-    }
-}
+crate::data::by_hand!(
+    Rows,
+    |rows| matches!(rows, Json::List(_)).then(|| Rows(rows.items().iter().map(owned).collect())),
+    |own| own.0.clone()
+);
 
 #[cfg(uxide_gtk)]
 mod gtk;
@@ -173,7 +176,7 @@ mod windows;
 /// #     load(notes);
 /// #     ux! { View { for (id, text) in notes.get() { Text { "{id} {text}" } } } }
 /// # });
-/// # app.reply_native("Database.run", [vec![], vec![(1, "Milk")]]);
+/// # app.reply_native("Database.run", uxv::json!([[], [[1, "Milk"]]]));
 /// # assert_eq!(app.texts(), ["1 Milk"]);
 /// ```
 #[native_module(ios = "UxideDatabase", android = "dev.uxide.Database", gtk = gtk, windows = windows, mac)]
@@ -234,7 +237,7 @@ async fn migrate<M>(
 ) -> Result<(), String> {
     let missing = || Err("There is no database here".to_string());
     let answer = run(vec![Sql::new("PRAGMA user_version")]).or(missing).await?;
-    let done = answer.first().and_then(|rows| rows.0.first()?.first()?.as_u64()).unwrap_or(0) as usize;
+    let done = answer.first().and_then(|rows| rows.0.first()?.first()?.as_number::<u64>()).unwrap_or(0) as usize;
     if done > changes.len() {
         return Err(format!("`{file}` is from a newer version of the app"));
     }
@@ -253,14 +256,14 @@ mod tests {
 
     #[test]
     fn a_struct_goes_into_a_table_and_comes_back() {
-        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        #[derive(uxv::Uxv, Debug, PartialEq, Clone)]
         enum Kind {
             Plain,
             Due { day: u32 },
         }
-        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        #[derive(uxv::Uxv, Debug, PartialEq, Clone)]
         struct Id(i64);
-        #[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone)]
+        #[derive(uxv::Uxv, Debug, PartialEq, Clone)]
         struct Note {
             id: Id,
             order: Option<bool>,
@@ -320,9 +323,9 @@ mod tests {
     #[test]
     fn bytes_go_into_a_database_and_come_back() {
         let step = Sql::new("INSERT INTO pictures VALUES (?, ?)").bind(1).bind(Bytes(vec![0, 255]));
-        let sent = serde_json::to_value(&step).unwrap();
-        assert_eq!(sent["values"], serde_json::json!([1, { "$bytes": "AP8=" }]));
-        let rows = Rows(vec![vec![1.into(), Bytes(vec![0, 255]).into()], vec![2.into(), serde_json::Value::Null]]);
+        let sent = uxv::Uxv::to_value(&step);
+        assert_eq!(sent["values"], uxv::json!([1, { "$bytes": "AP8=" }]));
+        let rows = Rows(vec![vec![1.into(), Bytes(vec![0, 255]).into()], vec![2.into(), uxv::Json::Null]]);
         assert_eq!(rows.read::<(u32, Option<Bytes>)>().unwrap(), [(1, Some(Bytes(vec![0, 255]))), (2, None)]);
     }
 }
