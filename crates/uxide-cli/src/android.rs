@@ -186,6 +186,7 @@ fn asked_for(compiled: &[Vec<u8>]) -> impl Iterator<Item = &'static str> {
 /// With `hot` the framework is a library of its own, which holds all modules.
 fn generate(project: &Project, sdk: &Path, abis: &[Abi], hot: bool) -> Result<PathBuf, String> {
     let folder = project.generated("android");
+    project.sign("android")?;
     let compiled = compiled(&folder, abis);
     let used = used_modules(&compiled, hot);
     let config = &project.config;
