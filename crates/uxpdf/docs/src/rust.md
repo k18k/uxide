@@ -2,7 +2,7 @@
 
 ```bash
 cargo add uxpdf
-cargo add serde --features derive
+cargo add uxv
 ```
 
 A function with `#[pdf]` returns a `Pdf`:

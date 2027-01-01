@@ -1,7 +1,7 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     name: String,
     title: String,
@@ -13,7 +13,7 @@ struct Input {
     languages: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Job {
     role: String,
     company: String,

@@ -36,10 +36,7 @@ pub mod wasm;
 use std::path::{Path, PathBuf};
 
 pub use font::Font;
-#[cfg(feature = "json")]
 pub use input::Json;
-#[cfg(feature = "yaml")]
-pub use input::Yaml;
 pub use input::{FromInput, Generator, Make};
 pub use numbers::Numbers;
 pub use run::run;
@@ -59,10 +56,7 @@ use view::{Edges, Element};
 
 /// What a document needs: `use uxpdf::prelude::*;`
 pub mod prelude {
-    #[cfg(feature = "json")]
     pub use crate::Json;
-    #[cfg(feature = "yaml")]
-    pub use crate::Yaml;
     pub use crate::{
         Align, Children, Color, Column, Fit, Font, IntoPdfView, Justify, Numbers, PageSize, Pdf, PdfView, Place,
         TableLook, Theme, component, pdf, uxpdf,

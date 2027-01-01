@@ -9,7 +9,7 @@ This page shows how an app or its server makes a PDF: a receipt to share, a tick
 ## In the app
 
 ```bash
-cargo add uxpdf --no-default-features
+cargo add uxpdf
 ```
 
 Put each document into a file of its own, since uxpdf has a `Text`, a `Color` and others with the same names as Uxide:

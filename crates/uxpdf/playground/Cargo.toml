@@ -8,11 +8,8 @@ license.workspace = true
 description = "Runs documents of uxpdf without a compiler, for the page to try it and for the pictures of the documentation."
 
 [dependencies]
-uxpdf = { path = "..", features = ["yaml"] }
+uxpdf = { path = ".." }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"
-serde_json = "1"
 syn = { version = "3", features = ["full"] }
-
-[dev-dependencies]
-serde = { version = "1", features = ["derive"] }
+uxv = { path = "../../uxv" }

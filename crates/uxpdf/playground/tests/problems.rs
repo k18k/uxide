@@ -27,11 +27,16 @@ fn a_mistake_has_its_line_and_what_was_meant() {
 
 #[test]
 fn data_that_does_not_fit_is_told_like_in_a_project() {
-    let code = "#[derive(Deserialize)] struct Input { days: Vec<Day> }\n#[derive(Deserialize)] struct Day { total: f64 }\n\
+    let code = "#[derive(Uxv)] struct Input { days: Vec<Day> }\n#[derive(Uxv)] struct Day { total: f64 }\n\
                 #[pdf] fn A(input: Json<Input>) { uxpdf! { for day in &input.days { \"{day.total:.1}\" } } }";
     assert!(uxpdf_playground::make(code, r#"{"days": [{"total": 2}]}"#).is_ok());
-    assert_eq!(problem(code, r#"{"days": [{}]}"#).0, "cannot read the input: missing field `days[0].total`");
-    assert!(problem(code, "{").0.starts_with("cannot read the input: JSON: EOF"));
+    assert_eq!(problem(code, r#"{"days": [{}]}"#).0, "cannot read the input: days[0].total is missing");
+    assert!(problem(code, "{").0.starts_with("cannot read the input: is not JSON: expected a key"));
+    let strange = problem(code, r#"{"days": [], "dayz": 1}"#).0;
+    assert_eq!(strange, "cannot read the input: dayz is not known here");
+    let with_rule =
+        "#[derive(Uxv)] struct A { #[uxv(min = 1)] a: String } #[pdf] fn B(input: Json<A>) { uxpdf! { \"a\" } }";
+    assert!(problem(with_rule, r#"{"a": "b"}"#).0.starts_with("the playground does not know this in"));
 }
 
 #[test]

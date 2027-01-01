@@ -1,7 +1,7 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     number: String,
     issued: String,
@@ -14,11 +14,11 @@ struct Input {
     currency: String,
     note: Option<String>,
     /// `{"accent": "#0B7285"}` makes it look like your company.
-    #[serde(default)]
+    #[uxv(default)]
     theme: Theme,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Company {
     name: String,
     address: Vec<String>,
@@ -26,7 +26,7 @@ struct Company {
     account: Option<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Position {
     name: String,
     details: Option<String>,

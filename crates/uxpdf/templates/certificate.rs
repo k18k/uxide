@@ -1,7 +1,7 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     course: String,
     hours: u32,
@@ -10,7 +10,7 @@ struct Input {
     people: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Person {
     name: String,
     role: String,

@@ -431,7 +431,6 @@ fn a_theme_changes_every_color_that_names_it() {
     assert!(Color::parse("red-ish").is_err());
 }
 
-#[cfg(feature = "json")]
 #[test]
 fn a_theme_can_come_with_the_data() {
     use crate::FromInput;
@@ -439,8 +438,19 @@ fn a_theme_can_come_with_the_data() {
         Json::<Theme>::from_input(br##"{"accent": "#112233", "font_size": 9, "table": "grid"}"##.to_vec()).unwrap();
     assert_eq!((theme.font_size, theme.table), (9.0, TableLook::Grid));
     let wrong = |text: &str| Json::<Theme>::from_input(text.into()).err().unwrap().to_string();
-    assert!(wrong(r#"{"accent": "blue-ish"}"#).contains("is not a color"));
-    assert!(wrong(r##"{"acent": "#fff"}"##).contains("a theme has no `acent`"));
+    assert_eq!(wrong(r#"{"accent": "blue-ish"}"#), "cannot read the input: accent is not of the form #D9480F");
+    assert_eq!(wrong(r##"{"acent": "#fff"}"##), "cannot read the input: acent is not known here");
+}
+
+#[test]
+fn a_theme_can_be_written_and_read_again() {
+    use uxv::Uxv;
+    let theme = Theme::new(Color::BLUE).line(Color::ACCENT.tint(0.25)).font_size(9).table(TableLook::Grid);
+    let text = theme.to_json();
+    assert!(text.contains(r##""accent":"#1864AB""##) && text.contains(r#""line":"accent 0.25""#), "{text}");
+    let back = Theme::from_json(&text).unwrap();
+    assert_eq!((back.line, back.accent, back.table), (theme.line, theme.accent, theme.table));
+    assert_eq!(back.to_json(), text);
 }
 
 #[test]
@@ -493,11 +503,10 @@ fn a_function_becomes_a_document_with_a_name() {
     assert_eq!(error.to_string(), "cannot read the input: it is not text in UTF-8");
 }
 
-#[cfg(feature = "json")]
 #[test]
 fn json_that_does_not_fit_says_where() {
     use crate::FromInput;
-    #[derive(serde::Deserialize, Debug)]
+    #[derive(uxv::Uxv, Debug)]
     #[allow(dead_code)]
     struct Input {
         month: String,
@@ -505,17 +514,9 @@ fn json_that_does_not_fit_says_where() {
     let read = |text: &str| Json::<Input>::from_input(text.into());
     assert_eq!(read("\u{feff}{\"month\": \"May\"}").unwrap().month, "May");
     let error = read("{\"mont\": 1}").unwrap_err().to_string();
-    assert_eq!(error, "cannot read the input: JSON: missing field `month` at line 1 column 11");
-}
-
-#[cfg(feature = "yaml")]
-#[test]
-fn yaml_is_read_too() {
-    use crate::FromInput;
-    let days = Yaml::<Vec<String>>::from_input(b"- Monday\n- Tuesday\n".to_vec()).unwrap();
-    assert_eq!(*days, ["Monday", "Tuesday"]);
-    let error = Yaml::<Vec<u32>>::from_input(b"- Monday\n".to_vec()).unwrap_err().to_string();
-    assert!(error.starts_with("cannot read the input: YAML: "), "{error}");
+    assert_eq!(error, "cannot read the input: month is missing, mont is not known here");
+    let error = read("{").unwrap_err().to_string();
+    assert_eq!(error, "cannot read the input: is not JSON: expected a key in quotes at line 1, column 2");
 }
 
 /// Pictures often come from the people who use a program.

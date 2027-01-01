@@ -1,7 +1,7 @@
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     event: String,
     place: String,
@@ -12,7 +12,7 @@ struct Input {
     guests: Vec<Guest>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Guest {
     name: String,
     seat: String,

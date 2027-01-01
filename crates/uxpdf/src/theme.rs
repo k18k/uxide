@@ -64,8 +64,14 @@ impl Color {
         Color { base: self.base, share: self.share * share }
     }
 
-    /// A color out of data: `#D9480F`, `#d40`, or the name of one of the theme, such as `accent`.
+    /// A color out of data: `#D9480F`, `#d40`, or the name of one of the theme, such as `accent`. `accent 0.1` is a
+    /// tint of it.
     pub fn parse(text: &str) -> Result<Color, Error> {
+        if let Some((name, share)) = text.trim().split_once(' ') {
+            let share = share.trim().parse().ok().filter(|share| (0.0..=1.0).contains(share));
+            let share: f64 = share.ok_or_else(|| Color::unknown(text))?;
+            return Color::parse(name).map(|color| color.tint(share)).map_err(|_| Color::unknown(text));
+        }
         let named = match text.trim() {
             "text" => Some(Color::TEXT),
             "muted" => Some(Color::MUTED),
@@ -86,7 +92,11 @@ impl Color {
             };
             u32::from_str_radix(&digits, 16).ok().map(Color::hex)
         };
-        named.or_else(hex).ok_or_else(|| Error::Input(format!("`{text}` is not a color: write `#D9480F`")))
+        named.or_else(hex).ok_or_else(|| Color::unknown(text))
+    }
+
+    fn unknown(text: &str) -> Error {
+        Error::Input(format!("`{text}` is not a color: write `#D9480F`"))
     }
 
     pub(crate) fn seen(self, theme: &Theme) -> [f64; 3] {
@@ -111,7 +121,8 @@ impl Color {
 }
 
 /// How a [`Table`](crate::Table) looks without colors of its own.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, uxv::Uxv)]
+#[uxv(rename_all = "lowercase")]
 pub enum TableLook {
     /// A line below each row.
     Lines,
@@ -125,9 +136,8 @@ pub enum TableLook {
 
 /// The look of a document: `#[pdf(theme = Theme::new(Color::hex(0x1864AB)))]`.
 ///
-/// Elements use its colors by name, such as `Color::ACCENT`. With the feature
-/// `json` or `yaml` a theme can come with the data:
-/// `{"accent": "#1864AB", "font_size": 10}`.
+/// Elements use its colors by name, such as `Color::ACCENT`. A theme
+/// can come with the data too: `{"accent": "#1864AB", "font_size": 10}`.
 #[derive(Clone)]
 pub struct Theme {
     pub(crate) text: Color,
@@ -221,60 +231,90 @@ impl Theme {
     }
 }
 
-#[cfg(any(feature = "json", feature = "yaml"))]
-mod data {
-    use super::{Color, TableLook, Theme};
-    use serde::de::{Deserialize, Deserializer, Error, MapAccess, Visitor};
-
-    impl<'de> Deserialize<'de> for Color {
-        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Color, D::Error> {
-            let text = String::deserialize(deserializer)?;
-            Color::parse(&text).map_err(|_| D::Error::custom(format!("`{text}` is not a color: write `#D9480F`")))
-        }
+/// As in [`Color::parse`].
+impl uxv::Uxv for Color {
+    fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Color> {
+        let text = String::read(json, at)?;
+        Color::parse(&text).map_err(|_| at.issue("format", Some("#D9480F".into()))).ok()
     }
 
-    struct Fields;
-
-    impl<'de> Visitor<'de> for Fields {
-        type Value = Theme;
-
-        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("a theme, such as {\"accent\": \"#1864AB\"}")
-        }
-
-        fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<Theme, M::Error> {
-            let mut theme = Theme::default();
-            while let Some(name) = map.next_key::<String>()? {
-                theme = match name.as_str() {
-                    "text" => theme.text(map.next_value()?),
-                    "muted" => theme.muted(map.next_value()?),
-                    "accent" => theme.accent(map.next_value()?),
-                    "on_accent" => theme.on_accent(map.next_value()?),
-                    "line" => theme.line(map.next_value()?),
-                    "surface" => theme.surface(map.next_value()?),
-                    "heading_color" => theme.heading_color(map.next_value()?),
-                    "font_size" => theme.font_size(map.next_value::<f64>()?),
-                    "line_height" => theme.line_height(map.next_value::<f64>()?),
-                    "table" => {
-                        let look = map.next_value::<String>()?;
-                        theme.table(match look.as_str() {
-                            "lines" => TableLook::Lines,
-                            "stripes" => TableLook::Stripes,
-                            "grid" => TableLook::Grid,
-                            "plain" => TableLook::Plain,
-                            _ => return Err(M::Error::custom("a table is `lines`, `stripes`, `grid` or `plain`")),
-                        })
-                    }
-                    _ => return Err(M::Error::custom(format!("a theme has no `{name}`"))),
-                };
+    fn write(&self, out: &mut String) {
+        let name = match self.base {
+            Base::Fixed(parts) => {
+                let [red, green, blue] = parts.map(|part| (part * 255.0).round() as u8);
+                format!("#{red:02X}{green:02X}{blue:02X}")
             }
-            Ok(theme)
-        }
+            Base::Text => "text".into(),
+            Base::Muted => "muted".into(),
+            Base::Accent => "accent".into(),
+            Base::OnAccent => "on_accent".into(),
+            Base::Line => "line".into(),
+            Base::Surface => "surface".into(),
+        };
+        if self.share == 1.0 { name } else { format!("{name} {}", self.share) }.write(out);
     }
 
-    impl<'de> Deserialize<'de> for Theme {
-        fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Theme, D::Error> {
-            deserializer.deserialize_map(Fields)
-        }
+    fn schema(_: &mut uxv::Schemas) -> uxv::Json<'static> {
+        uxv::of_type("string").with("examples", vec!["#D9480F", "accent"])
+    }
+}
+
+/// Its colors, sizes and tables. Fonts do not come with data, and are not written.
+impl uxv::Uxv for Theme {
+    fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Theme> {
+        let data = data::Theme::read(json, at)?;
+        let usual = Theme::default();
+        Some(Theme {
+            text: data.text.unwrap_or(usual.text),
+            muted: data.muted.unwrap_or(usual.muted),
+            accent: data.accent.unwrap_or(usual.accent),
+            on_accent: data.on_accent,
+            line: data.line.unwrap_or(usual.line),
+            surface: data.surface.unwrap_or(usual.surface),
+            heading_color: data.heading_color.unwrap_or(usual.heading_color),
+            font_size: data.font_size.unwrap_or(usual.font_size),
+            line_height: data.line_height.unwrap_or(usual.line_height),
+            table: data.table.unwrap_or(usual.table),
+            ..usual
+        })
+    }
+
+    fn write(&self, out: &mut String) {
+        let data = data::Theme {
+            text: Some(self.text),
+            muted: Some(self.muted),
+            accent: Some(self.accent),
+            on_accent: self.on_accent,
+            line: Some(self.line),
+            surface: Some(self.surface),
+            heading_color: Some(self.heading_color),
+            font_size: Some(self.font_size),
+            line_height: Some(self.line_height),
+            table: Some(self.table),
+        };
+        data.write(out);
+    }
+
+    fn schema(schemas: &mut uxv::Schemas) -> uxv::Json<'static> {
+        data::Theme::schema(schemas)
+    }
+}
+
+mod data {
+    use super::{Color, TableLook};
+
+    /// What of a theme can stand in data.
+    #[derive(uxv::Uxv)]
+    pub struct Theme {
+        pub text: Option<Color>,
+        pub muted: Option<Color>,
+        pub accent: Option<Color>,
+        pub on_accent: Option<Color>,
+        pub line: Option<Color>,
+        pub surface: Option<Color>,
+        pub heading_color: Option<Color>,
+        pub font_size: Option<f64>,
+        pub line_height: Option<f64>,
+        pub table: Option<TableLook>,
     }
 }

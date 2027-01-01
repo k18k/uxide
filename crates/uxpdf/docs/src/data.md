@@ -4,26 +4,25 @@ The parameter of a function with `#[pdf]` says what the document takes:
 
 | Parameter | Input |
 |---|---|
-| `input: Json<Input>` | JSON, for a type with `#[derive(Deserialize)]` |
-| `input: Yaml<Input>` | YAML, with the feature `yaml`, which needs Rust 1.89 |
+| `input: Json<Input>` | JSON, for a type with `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv) |
 | `input: String`, `input: Vec<u8>` | The text or the bytes as they are |
 | none | Nothing |
 
 ```rust
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
     name: String,
     /// It can be missing.
     note: Option<String>,
     /// It can be missing too, and is an empty list then.
-    #[serde(default)]
+    #[uxv(default)]
     items: Vec<Item>,
 }
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Item {
     name: String,
     price: f64,
@@ -41,11 +40,13 @@ fn Offer(input: Json<Input>) {
 
 The options of `#[pdf(…)]` can use the input, as `title` does here.
 
-Data that does not fit is an error with the place, and no half document:
+Data that does not fit is an error, and no half document. It says everything that is wrong, each with its place:
 
 ```text
-error: cannot read the input: JSON: missing field `price` at line 1 column 52
+error: cannot read the input: items[0].price is missing, notes is not known here
 ```
+
+A key that the struct does not have is a mistake too, since it is often a slip. `#[uxv(loose)]` on the struct leaves such keys out. A field can have rules, such as `#[uxv(min = 1)]` for a text that must not be empty: see [what uxv knows](https://docs.rs/uxv).
 
 ## Another format
 

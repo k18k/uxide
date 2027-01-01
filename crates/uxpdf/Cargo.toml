@@ -12,59 +12,37 @@ categories = ["text-processing", "command-line-utilities", "wasm"]
 keywords = ["pdf", "report", "invoice", "document", "wasm"]
 include = ["/src", "/fonts", "/templates", "/docs/src", "/README.md", "/CHANGELOG.md", "/LICENSE-*"]
 
-[package.metadata.docs.rs]
-all-features = true
-
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
 name = "uxpdf"
 path = "src/main.rs"
-required-features = ["json"]
-
-[features]
-default = ["json"]
-# `Json<T>` as the input of a document.
-json = ["dep:serde", "dep:serde_json"]
-# `Yaml<T>` as the input of a document.
-yaml = ["dep:serde", "dep:serde-saphyr"]
 
 [dependencies]
 uxpdf-macros = { path = "../uxpdf-macros", version = "=0.1.0" }
-serde = { version = "1", optional = true }
-serde_json = { version = "1", optional = true }
-serde-saphyr = { version = "3.2", optional = true, default-features = false, features = ["deserialize"] }
-
-[dev-dependencies]
-serde = { version = "1", features = ["derive"] }
+uxv = { path = "../uxv", version = "0.1.0" }
 
 [[example]]
 name = "invoice"
 path = "templates/invoice.rs"
-required-features = ["json"]
 
 [[example]]
 name = "monthly_report"
 path = "templates/monthly_report.rs"
-required-features = ["json"]
 
 [[example]]
 name = "letter"
 path = "templates/letter.rs"
-required-features = ["json"]
 
 [[example]]
 name = "ticket"
 path = "templates/ticket.rs"
-required-features = ["json"]
 
 [[example]]
 name = "certificate"
 path = "templates/certificate.rs"
-required-features = ["json"]
 
 [[example]]
 name = "resume"
 path = "templates/resume.rs"
-required-features = ["json"]

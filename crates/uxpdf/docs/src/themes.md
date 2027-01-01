@@ -49,12 +49,12 @@ Put it into a function or a crate of your own, and all documents look alike.
 A document for several companies takes its theme from the input. Any field can be missing:
 
 ```rust
-use serde::Deserialize;
 use uxpdf::prelude::*;
+use uxv::Uxv;
 
-#[derive(Deserialize)]
+#[derive(Uxv)]
 struct Input {
-    #[serde(default)]
+    #[uxv(default)]
     theme: Theme, // {"theme": {"accent": "#5F3DC4", "font_size": 10, "table": "grid"}}
 }
 
