@@ -10,6 +10,8 @@ What Uxide has, what is partly there and what is missing. State of December 2026
 4. **Batteries included, nothing in the way.** What most apps need works out of the box, the same on every platform. Every default can be replaced, and native elements and modules are for what is rare.
 5. **An app ships what it uses.** Native code, permissions and frameworks for something the app never calls stay out of its build. So every module that Uxide offers can be in the one crate `uxide`, and none is a crate of its own.
 6. **Developer comfort decides** every API question.
+7. **A finished product.** A developer adds only Rust code. What Uxide offers is complete: nobody has to write the missing half in Swift or Kotlin, or on a server.
+8. **Code and a guide, never a service.** Where a feature needs something outside of the app, such as Firebase, a domain or a key, Uxide has the code for it and a guide for setting it up. The account is the developer's own: Uxide runs no service and shares none.
 
 ## What it is for
 
@@ -31,6 +33,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 - **A renderer of our own.** Text input, accessibility, scrolling and the look of each platform come with its native views.
 - **Replacing native code outside the stores.** iOS does not load machine code that was not signed with the app, and Google Play forbids it. Components that an interpreter runs are another matter: [patches](https://k18k.github.io/uxide/guide/patches.html) replace them. The [preview app](https://k18k.github.io/uxide/guide/preview.html) stands on the same ground.
 - **Server-side rendering and tools for search engines.** See [what it is for](#what-it-is-for).
+- **An element for maps.** Android has none of its own, so it would stand on a service of somebody else. A [`Native`](https://k18k.github.io/uxide/guide/native.html) element shows the map of your choice. (#243)
 - **PDF in the framework.** It is a crate of its own, [uxpdf](https://k18k.github.io/uxide/uxpdf/), which works [in an app](https://k18k.github.io/uxide/guide/pdf.html) and without Uxide.
 
 ## Status
