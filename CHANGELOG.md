@@ -11,7 +11,7 @@ New, on iOS and Android:
 - **The number on the icon of the app**: `Notifications::badge(count)`, also in `#[uxide::wake]`, so that it is right while the app is closed. On the Mac and in browsers too. See [the guide](https://docs.uxide.dev/guide/files.html#notifications). (#230)
 - **Calls that ring**, with CallKit on iOS and over the lock screen on Android: `Wake::Ring` and `Ringing`. With `own_sound` an answered call stays one of the system on iOS and works on a locked phone.
 - **Frames of your own**: `CameraVideo` gives the frames of a camera to Rust, and the element `VideoFrames` shows those that Rust brings, for video calls. See [the guide](https://docs.uxide.dev/guide/media.html#frames-of-your-own).
-- **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
+- **The sound of a call that the app makes itself**: `CallSound` prepares the phone for WebRTC and keeps the call alive behind other apps. It knows where the sound can go and where it goes now, and sends it to Bluetooth, a cable, the ear or the loudspeaker (#224). `uxide::android::java()` gives such a library what it needs of Java, and `dependencies` takes `.jar` files.
 
 New, for developers:
 

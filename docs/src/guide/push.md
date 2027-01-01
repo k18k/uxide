@@ -162,7 +162,35 @@ Ringing::on_event(async |id, event| match event {
 
 ### The call itself
 
-Uxide carries no sound and no picture: a library such as WebRTC does, in Rust or in your own native code. What it needs of the phone is `CallSound::start("Ola").await`, before it opens the microphone. The echo goes, the call goes on while the app is behind or the screen is off, and `speaker(true)` lets the room hear it. It ends when nothing holds it any more.
+Uxide carries no sound and no picture: a library such as WebRTC does, in Rust or in your own native code. What it needs of the phone is `CallSound::start("Ola").await`, before it opens the microphone. The echo goes, the call goes on while the app is behind or the screen is off, and `CallSound::speaker(true)` lets the room hear it. It ends when nothing holds it any more.
+
+For a list of places instead of one button:
+
+```rust
+use uxide::call_sound::{CallSound, Output, OutputKind};
+use uxide::prelude::*;
+
+#[component]
+fn Places() -> impl IntoView {
+    let name = |output: &Output| match output.kind {
+        OutputKind::Ear => "Phone".to_string(),
+        OutputKind::Speaker => "Speaker".to_string(),
+        _ => output.name.clone(),
+    };
+    ux! {
+        View {
+            for output in CallSound::outputs() {
+                Button { text: name(&output), on_click: move || CallSound::choose(&output) }
+            }
+        }
+    }
+}
+# let _ = Places;
+```
+
+- `CallSound::outputs()` is where the sound can go now: the ear, the loudspeaker, headphones with a cable, each Bluetooth device, a car. `CallSound::output()` is the one in use. Both are reactive: when somebody takes the headphones out, the button in your app is right again.
+- An `Output` has a `kind` and a `name`, such as "Ada's AirPods". The ear and the loudspeaker have no name, since your app has its own words for them.
+- A tablet has no ear, and beside a cable iOS offers none either.
 
 On Android, a library in Rust that calls Java gets the machine and the `Context` from `uxide::android::java()`, and `dependencies` in `uxide.toml` takes a `.jar` or `.aar` of your app beside the names of Gradle.
 

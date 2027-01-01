@@ -11,11 +11,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 
 class CallSound {
@@ -46,21 +49,121 @@ class CallSound {
     fun speaker(call: Call) {
         val sound = call.context.getSystemService(AudioManager::class.java)
         val on = call.bool("on")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val speaker = sound.availableCommunicationDevices.find { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-            if (on && speaker != null) sound.setCommunicationDevice(speaker) else sound.clearCommunicationDevice()
-        } else {
-            @Suppress("DEPRECATION")
-            sound.isSpeakerphoneOn = on
-        }
+        if (on) choose(sound, "speaker")
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.clearCommunicationDevice()
+        else old(sound, null)
         call.reply()
+        changed(sound)
+    }
+
+    fun choose(call: Call) {
+        val sound = call.context.getSystemService(AudioManager::class.java)
+        choose(sound, call.string("id"))
+        call.reply()
+        changed(sound)
+    }
+
+    private fun choose(sound: AudioManager, id: String) {
+        val device = devices(sound).find { id(it) == id } ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.setCommunicationDevice(device) else old(sound, device)
+    }
+
+    /** Before Android 12 there were only two switches, and a cable comes before the ear by itself. */
+    @Suppress("DEPRECATION")
+    private fun old(sound: AudioManager, device: AudioDeviceInfo?) {
+        val isBluetooth = device != null && kind(device) == "Bluetooth"
+        sound.isSpeakerphoneOn = device != null && kind(device) == "Speaker"
+        if (isBluetooth) sound.startBluetoothSco() else sound.stopBluetoothSco()
+        sound.isBluetoothScoOn = isBluetooth
+    }
+
+    private val listeners = LinkedHashSet<Call>()
+    private var stopWatching: (() -> Unit)? = null
+
+    fun outputs(call: Call) {
+        val context = call.context
+        val sound = context.getSystemService(AudioManager::class.java)
+        if (listeners.isEmpty()) watch(context, sound)
+        listeners += call
+        call.onCancel {
+            listeners -= call
+            if (listeners.isEmpty()) {
+                stopWatching?.invoke()
+                stopWatching = null
+            }
+        }
+        call.reply(known(sound))
+    }
+
+    private fun watch(context: Context, sound: AudioManager) {
+        val devices = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = changed(sound)
+            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = changed(sound)
+        }
+        sound.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
+        var stop = { sound.unregisterAudioDeviceCallback(devices) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val chosen = AudioManager.OnCommunicationDeviceChangedListener { changed(sound) }
+            sound.addOnCommunicationDeviceChangedListener(context.mainExecutor, chosen)
+            val before = stop
+            stop = {
+                before()
+                sound.removeOnCommunicationDeviceChangedListener(chosen)
+            }
+        }
+        stopWatching = stop
+    }
+
+    private fun changed(sound: AudioManager) {
+        val known = known(sound)
+        for (call in listeners.toList()) call.reply(known)
+    }
+
+    private fun devices(sound: AudioManager): List<AudioDeviceInfo> {
+        val all = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.availableCommunicationDevices
+        else sound.getDevices(AudioManager.GET_DEVICES_OUTPUTS).toList()
+        return all.filter { kind(it) != null }.distinctBy(::id)
+    }
+
+    private fun known(sound: AudioManager): Map<String, Any> {
+        val all = devices(sound)
+        @Suppress("DEPRECATION")
+        val now = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.communicationDevice else {
+            val kinds = when {
+                sound.isSpeakerphoneOn -> listOf("Speaker")
+                sound.isBluetoothScoOn -> listOf("Bluetooth")
+                else -> listOf("Wired", "Ear", "Speaker")
+            }
+            kinds.firstNotNullOfOrNull { wanted -> all.find { kind(it) == wanted } }
+        }
+        val written = all.map {
+            val isOwn = kind(it) == "Ear" || kind(it) == "Speaker"
+            // The own ones are called like the phone.
+            mapOf("id" to id(it), "kind" to kind(it), "name" to if (isOwn) "" else it.productName.toString())
+        }
+        return mapOf("all" to written, "now" to (now?.let(::id) ?: ""))
+    }
+
+    private fun id(device: AudioDeviceInfo) = when (val kind = kind(device)) {
+        "Ear", "Speaker" -> kind.lowercase()
+        else -> device.id.toString()
+    }
+
+    private fun kind(device: AudioDeviceInfo) = when (device.type) {
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Ear"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Speaker"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_DEVICE -> "Wired"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID -> "Bluetooth"
+        // Such as the one for music of the same headphones.
+        else -> null
     }
 
     fun stop(call: Call) {
         val context = call.context
         val sound = context.getSystemService(AudioManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) sound.clearCommunicationDevice()
-        else @Suppress("DEPRECATION") run { sound.isSpeakerphoneOn = false }
+        else old(sound, null)
         sound.mode = AudioManager.MODE_NORMAL
         focus?.let { sound.abandonAudioFocusRequest(it) }
         focus = null

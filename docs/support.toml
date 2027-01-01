@@ -460,7 +460,7 @@ web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "Choosing another place than the loudspeaker needs a phone, and was not tried yet.", android = "An emulator has only a loudspeaker: the ear and headphones were not tried yet.", web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Calls that ring, `Ringing`"
