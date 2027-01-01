@@ -138,6 +138,7 @@ Wake::Ring(Ring {
     name: "Ada".into(),
     text: "Video call".into(),
     is_video: true,
+    own_sound: true, // the app has `CallSound`, and not a web view
     link: "/calls/7".into(), // opens when the user answers
     seconds: 30,
 })
@@ -146,11 +147,17 @@ Wake::Ring(Ring {
 Ringing::on_event(async |id, event| match event {
     RingEvent::Rings => stop_when_the_caller_gives_up(id).await,
     RingEvent::Declined => tell_the_caller(id).await,
+    RingEvent::Ended => hang_up(id).await,
+    RingEvent::Muted(on) => mute(on),
     RingEvent::Answered => {}
 });
 ```
 
-`Ringing::stop(id)` ends it: when the caller gives up, or when somebody has answered on another device. An answered call belongs to your app: iOS brings it to the front, on a locked phone once it is unlocked, and opens the `link`. The call of the system ends there, because it would keep the microphone and the camera from a web view. `Ringing::ring(…)` rings from the app itself.
+`Ringing::stop(id)` ends it: when the caller gives up, or when somebody has answered on another device. An answered call opens the `link` in your app.
+
+- With `own_sound`, for an app that [carries the sound itself](#the-call-itself), iOS keeps the call as one of its own. It works on a locked phone: the app starts behind the lock, opens the `link`, and `CallSound::start` waits until the system has turned the sound on. Hanging up and muting on the lock screen come as `RingEvent::Ended` and `RingEvent::Muted`. At the end call `Ringing::stop(id)`, and `Ringing::mute(id, on)` after a tap on a button of yours.
+- Without it, iOS brings the app to the front, on a locked phone once it is unlocked. The call of the system ends there, because it would keep the microphone and the camera from a web view.
+ `Ringing::ring(…)` rings from the app itself.
 
 **iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ringing::ring` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `Ringing::ring(ring).await`, which keeps the call on the phone, and then asks your server for that message. It needs no permission of Apple.
 

@@ -39,6 +39,33 @@ enum UxideLinks {
     static var isHeard: Bool { get }
 }
 
+/// A module with a call of the system, for the one with its sound.
+@objc protocol UxideHoldsCall {
+    /// Runs it once the system has turned the sound on, or says `false` if there is no such call.
+    static func whenHeard(_ run: @escaping () -> Void) -> Bool
+}
+
+/// Starts the Rust app, once: usually when its screen appears, and before that when it has something to do
+/// while nobody sees it.
+enum UxideFirstScreen {
+    private static var hasRun = false
+    private static var made: UnsafeMutableRawPointer?
+
+    static func prepare() {
+        // With hot reload the code comes from elsewhere.
+        guard !hasRun, ProcessInfo.processInfo.environment["UXIDE_HOT"] == nil else { return }
+        hasRun = true
+        made = uxide_main()
+        UxideLinks.start()
+    }
+
+    static func take() -> UnsafeMutableRawPointer? {
+        hasRun = true
+        defer { made = nil }
+        return made ?? uxide_main()
+    }
+}
+
 final class UxideAppDelegate: UIResponder, UIApplicationDelegate {
     #if targetEnvironment(macCatalyst)
     /// The menus of the system, and the shortcuts of the app where people look for them.

@@ -59,11 +59,11 @@ use objc2_ui_kit::{
     UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
     UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
     UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIBarButtonItem, UIBezierPath, UIButton,
-    UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction, UIContextualActionStyle, UIControl,
-    UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont, UIFontDescriptor,
-    UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute, UIFontMetrics,
-    UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIApplicationState, UIBarButtonItem,
+    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
+    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
+    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
+    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
     UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
     UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
@@ -1559,6 +1559,12 @@ fn receive_events() {
     observe("UxideOpenLink", |link| {
         crate::router::open_link(&link);
     });
+    if let Some(mtm) = MainThreadMarker::new()
+        && UIApplication::sharedApplication(mtm).applicationState() == UIApplicationState::Background
+    {
+        // A call was answered on a locked phone.
+        set_app_state(AppState::Background);
+    }
     observe("UIApplicationDidBecomeActiveNotification", |_| set_app_state(AppState::Active));
     observe("UIApplicationWillResignActiveNotification", |_| set_app_state(AppState::Covered));
     observe("UIApplicationDidEnterBackgroundNotification", |_| set_app_state(AppState::Background));

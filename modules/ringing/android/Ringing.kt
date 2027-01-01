@@ -44,6 +44,9 @@ class Ringing {
         call.reply()
     }
 
+    /** Android has no screen of its own for an answered call. */
+    fun mute(call: Call) = call.reply()
+
     companion object {
         private const val CHANNEL = "uxide.calls"
         /** The screens of calls that ring, by their ids. */

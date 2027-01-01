@@ -14,17 +14,25 @@ final class UxideCallSound: NSObject {
         AVAudioApplication.requestRecordPermission { granted in
             DispatchQueue.main.async {
                 guard granted else { return call.fail("The app may not use the microphone") }
-                do {
-                    let session = AVAudioSession.sharedInstance()
-                    try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
-                    try session.setPreferredSampleRate(48_000)
-                    try session.setActive(true)
-                    self.isSpeaker = false
-                    call.reply(String?.none)
-                } catch {
-                    call.fail(error.localizedDescription)
-                }
+                // The system turns on the sound of a call that it knows of.
+                let isHeld = Self.calls?.whenHeard { self.begin(call) } ?? false
+                if !isHeld { self.begin(call) }
             }
+        }
+    }
+
+    private static var calls: UxideHoldsCall.Type? { NSClassFromString("UxideRinging") as? UxideHoldsCall.Type }
+
+    private func begin(_ call: UxideCall) {
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+            try session.setPreferredSampleRate(48_000)
+            try session.setActive(true)
+            isSpeaker = false
+            call.reply(String?.none)
+        } catch {
+            call.fail(error.localizedDescription)
         }
     }
 
@@ -39,7 +47,8 @@ final class UxideCallSound: NSObject {
         try? session.overrideOutputAudioPort(.none)
         // Players of this app are heard as before, and without one the music of others goes on.
         let isHeard = (NSClassFromString("UxidePlayers") as? UxidePlaysSound.Type)?.isHeard == true
-        if !isHeard { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
+        let isHeld = Self.calls?.whenHeard {} ?? false
+        if !isHeard && !isHeld { try? session.setActive(false, options: .notifyOthersOnDeactivation) }
         try? session.setCategory(.playback, mode: .default)
         call.reply()
     }

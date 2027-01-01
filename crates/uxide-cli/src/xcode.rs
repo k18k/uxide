@@ -72,8 +72,8 @@ impl Parts {
     }
 
     /// The program inside of the app that iOS starts for a message of a server. `settings` are those that
-    /// it shares with the app.
-    fn waking(&mut self, settings: &str) {
+    /// it shares with the app, and `shared` those of a release whose code is in one place for both.
+    fn waking(&mut self, settings: &str, shared: &str) {
         let folder = self.object("isa = PBXFileSystemSynchronizedRootGroup; path = Wake; sourceTree = \"<group>\";");
         self.files.push_str(&format!("\t\t\t\t{folder},\n"));
         let product = self.object(
@@ -93,6 +93,7 @@ impl Parts {
             quoted("\"$SRCROOT/build-rust.sh\"")
         ));
         let [debug, release] = [("Debug", "debug"), ("Release", "release")].map(|(name, profile)| {
+            let code = if profile == "release" { shared } else { "" };
             self.object(&format!(
                 "isa = XCBuildConfiguration; name = {name}; buildSettings = {{ \
                  APPLICATION_EXTENSION_API_ONLY = YES; SWIFT_ACTIVE_COMPILATION_CONDITIONS = UXIDE_WAKE; CODE_SIGN_STYLE = Automatic; DEAD_CODE_STRIPPING = YES; \
@@ -101,7 +102,7 @@ impl Parts {
                  SWIFT_OBJC_BRIDGING_HEADER = \"App/App-Bridging-Header.h\"; SWIFT_VERSION = 5.0; \
                  LD_EXPORT_SYMBOLS = NO; LD_RUNPATH_SEARCH_PATHS = \"@executable_path/../../Frameworks\"; \
                  ENABLE_USER_SCRIPT_SANDBOXING = NO; ENABLE_DEBUG_DYLIB = NO; ENABLE_PREVIEWS = NO; DEPLOYMENT_POSTPROCESSING = YES; \
-                 STRIP_STYLE = all; RUST_PROFILE = {profile}; {settings} }};"
+                 STRIP_STYLE = all; RUST_PROFILE = {profile}; {settings}{code} }};"
             ))
         });
         let list = self.object(&format!(
@@ -122,6 +123,14 @@ impl Parts {
              files = ( {copied}, ); name = \"Embed Wake\"; runOnlyForDeploymentPostprocessing = 0;"
         ));
         self.phases.push_str(&format!("\t\t\t\t{embed},\n"));
+        if !shared.is_empty() {
+            let embed = self.object(&format!(
+                "{} alwaysOutOfDate = 1; name = \"Embed Shared\"; shellPath = /bin/sh; shellScript = {};",
+                phase("PBXShellScriptBuildPhase"),
+                quoted("\"$SRCROOT/build-rust.sh\" embed")
+            ));
+            self.phases.push_str(&format!("\t\t\t\t{embed},\n"));
+        }
         let proxy = self.object(&format!(
             "isa = PBXContainerItemProxy; containerPortal = A10000000000000000000009; proxyType = 1; \
              remoteGlobalIDString = {target}; remoteInfo = Wake;"
@@ -142,8 +151,8 @@ impl Parts {
 }
 
 /// The values for the template of the project. `waking` has the settings of the program for messages of a
-/// server, if the app has one.
-pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Option<&str>) -> Values {
+/// server, if the app has one, and those of a release that shares its code with it.
+pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Option<(&str, &str)>) -> Values {
     let mut parts = Parts::default();
     if has_assets {
         // A folder as it is, unlike those that Xcode takes apart.
@@ -165,8 +174,8 @@ pub fn parts(ios: &Ios, packages: &[SwiftPackage], has_assets: bool, waking: Opt
     for package in packages {
         parts.package(package);
     }
-    if let Some(settings) = waking {
-        parts.waking(settings);
+    if let Some((settings, shared)) = waking {
+        parts.waking(settings, shared);
     }
     let frameworks: String = ios.frameworks.iter().map(|name| format!(" -framework {name}")).collect();
     Values::from([

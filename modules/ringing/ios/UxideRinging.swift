@@ -1,15 +1,16 @@
 // For: UxideRinging
 // The native half of ../mod.rs.
+import AVFoundation
 import CallKit
 import PushKit
 import UIKit
 
 /// Calls that ring as those of the system.
 @objc(UxideRinging)
-final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, CXProviderDelegate {
+final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRegistryDelegate, CXProviderDelegate {
     private struct Ring: Codable {
         let id, name, text, link: String
-        let is_video: Bool
+        let is_video, own_sound: Bool
         let seconds: Int
     }
 
@@ -33,6 +34,9 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
     }()
     /// The calls that the system knows of.
     private static var calls: [UUID: (ring: Ring, isAnswered: Bool)] = [:]
+    /// Whether the system has given the sound to a call, and who waits for that.
+    private static var isHeard = false
+    private static var waiting: [() -> Void] = []
     private static var token: String?
     private static var listeners: [UxideCall] = []
 
@@ -53,6 +57,15 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
     @objc func stop(_ call: UxideCall) {
         let id = call.string("id")
         for (uuid, one) in Self.calls where one.ring.id == id { Self.end(uuid, .remoteEnded) }
+        call.reply()
+    }
+
+    @objc func mute(_ call: UxideCall) {
+        let id = call.string("id")
+        for (uuid, one) in Self.calls where one.ring.id == id && one.isAnswered {
+            let action = CXSetMutedCallAction(call: uuid, muted: call.bool("on"))
+            CXCallController().request(CXTransaction(action: action)) { _ in }
+        }
         call.reply()
     }
 
@@ -87,8 +100,8 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: ring.name)
         update.localizedCallerName = ring.name
-        // For a voice call iOS would keep its own screen and leave the app behind, but the app has the call.
-        update.hasVideo = true
+        // For a voice call iOS keeps its own screen and leaves the app behind, which is wrong if the app needs its own.
+        update.hasVideo = ring.is_video || !ring.own_sound
         update.supportsHolding = false
         update.supportsGrouping = false
         update.supportsUngrouping = false
@@ -146,12 +159,25 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
 
     // MARK: What the user says to it
 
-    func providerDidReset(_ provider: CXProvider) { Self.calls = [:] }
+    func providerDidReset(_ provider: CXProvider) {
+        let held = Self.calls.values.filter { $0.isAnswered && $0.ring.own_sound }
+        Self.calls = [:]
+        for one in held { Self.say(one.ring.id, "ended") }
+    }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         let uuid = action.callUUID
-        guard Self.calls[uuid] != nil else { return action.fail() }
+        guard let ring = Self.calls[uuid]?.ring else { return action.fail() }
         Self.calls[uuid]?.isAnswered = true
+        if ring.own_sound {
+            // The system turns the sound on after this, and wants to know before what kind it is.
+            try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+            action.fulfill()
+            Self.say(ring.id, "answered")
+            // The phone may be locked, and then the app has no screen yet.
+            UxideFirstScreen.prepare()
+            return UxideLinks.open(ring.link)
+        }
         action.fulfill()
         // iOS brings the app to the front now, on a locked phone after the user has unlocked it.
         Self.handOver(uuid, tries: 120)
@@ -178,7 +204,40 @@ final class UxideRinging: NSObject, UxideStartsWithApp, PKPushRegistryDelegate, 
     func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         action.fulfill()
         // Also after "Answer", as long as the call is not in the app yet.
-        guard let ring = Self.calls.removeValue(forKey: action.callUUID)?.ring else { return }
-        Self.say(ring.id, "declined")
+        guard let one = Self.calls.removeValue(forKey: action.callUUID) else { return }
+        Self.say(one.ring.id, one.isAnswered && one.ring.own_sound ? "ended" : "declined")
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
+        action.fulfill()
+        guard let ring = Self.calls[action.callUUID]?.ring else { return }
+        Self.say(ring.id, action.isMuted ? "muted" : "unmuted")
+    }
+
+    // MARK: The sound of a call that the app carries itself
+
+    func provider(_ provider: CXProvider, didActivate session: AVAudioSession) {
+        Self.isHeard = true
+        Self.goOn()
+    }
+
+    func provider(_ provider: CXProvider, didDeactivate session: AVAudioSession) { Self.isHeard = false }
+
+    static func whenHeard(_ run: @escaping () -> Void) -> Bool {
+        guard calls.values.contains(where: { $0.isAnswered && $0.ring.own_sound }) else { return false }
+        if isHeard {
+            run()
+        } else {
+            waiting.append(run)
+            // The simulator never says it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { goOn() }
+        }
+        return true
+    }
+
+    private static func goOn() {
+        let all = waiting
+        waiting = []
+        for run in all { run() }
     }
 }
