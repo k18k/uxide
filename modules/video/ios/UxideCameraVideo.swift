@@ -9,6 +9,9 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private let frames = DispatchQueue(label: "uxide.camera", qos: .userInitiated)
     /// Counts on the queue of the frames.
     private var taken = 0
+    #if targetEnvironment(simulator)
+    private var made: MadeUpCamera?
+    #endif
 
     override init() {
         super.init()
@@ -22,6 +25,9 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     @objc private func goOn() {
+        #if targetEnvironment(simulator)
+        DispatchQueue.main.async { if UIApplication.shared.applicationState == .active { self.made?.run() } }
+        #endif
         DispatchQueue.main.async {
             guard let session = self.session, UIApplication.shared.applicationState == .active else { return }
             self.frames.async { if !session.isRunning { session.startRunning() } }
@@ -49,6 +55,11 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private func open(_ call: UxideCall) {
         end()
         let isFront = call.bool("front")
+        #if targetEnvironment(simulator)
+        made = MadeUpCamera(isFront: isFront, queue: frames)
+        goOn()
+        return call.reply(String?.none)
+        #else
         let session = AVCaptureSession()
         // Some iPads have only one.
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: isFront ? .front : .back)
@@ -76,6 +87,7 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
         // It takes a moment, which must not hold up the screen. Behind others it waits for its turn.
         goOn()
         call.reply(String?.none)
+        #endif
     }
 
     /// Turns the pictures so that they stand upright on the screen as it is held now. Without an angle they lie
@@ -99,6 +111,10 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     }
 
     private func end() {
+        #if targetEnvironment(simulator)
+        made?.stop()
+        made = nil
+        #endif
         guard let session else { return }
         self.session = nil
         frames.async { session.stopRunning() }
@@ -125,3 +141,77 @@ final class UxideCameraVideo: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             uv.assumingMemoryBound(to: UInt8.self), CVPixelBufferGetBytesPerRowOfPlane(picture, 1))
     }
 }
+
+#if targetEnvironment(simulator)
+/// A simulator has no camera. This gives frames of the same size and as often, so that what comes after the camera can
+/// be tried: a bar that moves down, and a white corner at the top left, which shows how the picture is turned and
+/// mirrored. The front camera is blue and the back one green. Like a real one it gives nothing while nobody sees the app.
+private final class MadeUpCamera {
+    private let isFront: Bool
+    private let queue: DispatchQueue
+    private var timer: DispatchSourceTimer?
+    private var hidden: NSObjectProtocol?
+    private var count = 0
+
+    init(isFront: Bool, queue: DispatchQueue) {
+        (self.isFront, self.queue) = (isFront, queue)
+        hidden = NotificationCenter.default.addObserver(
+            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.stop() }
+    }
+
+    deinit {
+        timer?.cancel()
+        hidden.map(NotificationCenter.default.removeObserver)
+    }
+
+    func run() {
+        guard timer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 1.0 / 30)
+        timer.setEventHandler { [weak self] in self?.give() }
+        timer.resume()
+        self.timer = timer
+    }
+
+    func stop() {
+        timer?.cancel()
+        timer = nil
+    }
+
+    /// The size follows the screen, as that of a camera does. Asked on the main thread.
+    private func isWide() -> Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first?.interfaceOrientation.isLandscape == true
+    }
+
+    private var wide = false
+
+    private func give() {
+        if count % 10 == 0 {
+            DispatchQueue.main.async {
+                let wide = self.isWide()
+                self.queue.async { self.wide = wide }
+            }
+        }
+        let (width, height) = wide ? (1280, 720) : (720, 1280)
+        // Whole rows at once: without optimization, a loop over each pixel would be too slow.
+        var y = [UInt8](repeating: 90, count: width * height)
+        let bar = count * 8 % (height - 80)
+        y.withUnsafeMutableBytes { all in
+            guard let start = all.baseAddress else { return }
+            memset(start + bar * width, 180, 80 * width)
+            for row in 0..<160 { memset(start + row * width, 235, 160) }
+        }
+        // Both colors of a pixel in one number: blue has much of the first one, green little of either.
+        let color: UInt16 = isFront ? 190 | 100 << 8 : 80 | 80 << 8
+        let uv = [UInt16](repeating: color, count: width * height / 4)
+        uv.withUnsafeBytes { uv in
+            uxide_video_taken(
+                UInt32(width), UInt32(height), Int64(CACurrentMediaTime() * 1_000_000), y, width,
+                uv.bindMemory(to: UInt8.self).baseAddress, width)
+        }
+        count += 1
+    }
+}
+#endif

@@ -4,6 +4,7 @@
 // Elsewhere nobody asks for the frames.
 #![cfg_attr(not(any(target_os = "ios", target_os = "android")), allow(dead_code))]
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -224,15 +225,33 @@ trait Camera {
     fn stop() -> ();
 }
 
-struct Running;
+thread_local! {
+    /// Starts that have no answer yet.
+    static STARTING: Cell<u32> = const { Cell::new(0) };
+}
+
+/// A camera that runs, known by its feed.
+struct Running(VideoFeed);
 
 impl Drop for Running {
     fn drop(&mut self) {
-        *open(&CAMERA) = None;
-        // The platform may be gone when the app closes.
-        if crate::platform::try_platform().is_some() {
-            Camera::stop().or(|| ()).run();
+        let mut camera = open(&CAMERA);
+        // Another one may have taken its place, such as the one on the back: that one goes on.
+        if camera.as_ref().is_none_or(|(feed, _)| *feed != self.0) {
+            return;
         }
+        *camera = None;
+        drop(camera);
+        if STARTING.get() == 0 {
+            stop();
+        }
+    }
+}
+
+fn stop() {
+    // The platform may be gone when the app closes.
+    if crate::platform::try_platform().is_some() {
+        Camera::stop().or(|| ()).run();
     }
 }
 
@@ -278,9 +297,15 @@ impl CameraVideo {
         let feed = VideoFeed::new();
         reply(move |done| {
             let missing = || Err("The camera gives frames on iOS and Android".into());
+            STARTING.set(STARTING.get() + 1);
             Camera::start(front).or(missing).then(move |answer| {
+                STARTING.set(STARTING.get() - 1);
+                // The one before was let go meanwhile, and has left the end to this one.
+                if answer.is_err() && STARTING.get() == 0 && open(&CAMERA).is_none() {
+                    stop();
+                }
                 done(answer.map(|_| {
-                    let running = Rc::new(Running);
+                    let running = Rc::new(Running(feed.clone()));
                     *open(&CAMERA) = Some((feed.clone(), Some(Arc::new(run))));
                     Self { feed, _running: running }
                 }));
@@ -575,6 +600,56 @@ mod tests {
         let feed = VideoFeed::new();
         feed.show(VideoFrame { y: vec![0; 3], ..frame(4, 2) });
         assert_eq!(feed.latest(), None);
+    }
+
+    #[test]
+    fn a_camera_that_takes_the_place_of_another_goes_on() {
+        use crate::headless::Headless;
+        use crate::prelude::*;
+        let app = Headless::mount(|| {
+            let camera = signal(None);
+            let start = move |front: bool| async move {
+                // In two steps: an old one ends when the new one is there.
+                let started = super::CameraVideo::start(front, |_| {}).await;
+                if let Ok(started) = started {
+                    camera.set(Some(started));
+                }
+            };
+            ux! {
+                View {
+                    Button { on_click: move || spawn(start(true)), "Front" }
+                    Button { on_click: move || spawn(start(false)), "Back" }
+                    Button { on_click: move || camera.set(None), "Off" }
+                }
+            }
+        });
+        let stops = || app.native_calls().iter().filter(|call| call.starts_with("Camera.stop")).count();
+        app.click("Front");
+        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.click("Back");
+        app.reply_native("Camera.start", serde_json::Value::Null);
+        assert_eq!(stops(), 0);
+        app.click("Off");
+        assert_eq!(stops(), 1);
+
+        // Let go while the next one still starts: that one is not stopped.
+        app.click("Front");
+        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.click("Back");
+        app.click("Off");
+        assert_eq!(stops(), 1);
+        app.reply_native("Camera.start", serde_json::Value::Null);
+        assert_eq!(stops(), 1);
+        app.click("Off");
+        assert_eq!(stops(), 2);
+
+        // And when it does not start, nothing is left running.
+        app.click("Front");
+        app.reply_native("Camera.start", serde_json::Value::Null);
+        app.click("Back");
+        app.click("Off");
+        app.fail_native("Camera.start", "no");
+        assert_eq!(stops(), 3);
     }
 
     #[test]
