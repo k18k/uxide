@@ -1,0 +1,17 @@
+[package]
+name = "uxv-macros"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "The `#[derive(Uxv)]` of uxv."
+readme = "README.md"
+categories = ["encoding"]
+keywords = ["json", "validation", "macro"]
+
+[lib]
+proc-macro = true
+# Its examples need uxv: see there.
+doctest = false

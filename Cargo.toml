@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/uxide-macros", "crates/uxide-cli", "crates/uxpdf", "crates/uxpdf-macros", "crates/uxpdf/playground", "examples/*"]
+members = ["crates/uxide-macros", "crates/uxide-cli", "crates/uxpdf", "crates/uxpdf-macros", "crates/uxv", "crates/uxv-macros", "crates/uxpdf/playground", "examples/*"]
 
 [workspace.package]
 version = "0.10.1"

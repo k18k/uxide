@@ -41,6 +41,7 @@ step cargo test --manifest-path tests/patches/Cargo.toml --workspace --locked
 step cargo clippy -p uxpdf --all-targets --all-features --locked -- -D warnings
 step cargo clippy -p uxpdf --no-default-features --target wasm32-unknown-unknown --locked -- -D warnings
 step cargo test -p uxpdf --all-features --locked
+step cargo test -p uxv --locked
 # Its playground as a module, and the pictures in its documentation.
 step cargo clippy -p uxpdf-playground --target wasm32-unknown-unknown --locked -- -D warnings
 step cargo run -q -p uxpdf-playground --locked -- book crates/uxpdf/docs/src target/uxpdf-docs/src
@@ -60,7 +61,7 @@ step python3 scripts/website.py
 # The recording demo and examples/gallery hold the same app.
 step python3 demo/make-steps.py gallery
 export RUSTDOCFLAGS="-D warnings"
-step cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros --no-deps --locked
+step cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros -p uxv -p uxv-macros --no-deps --locked
 
 # The apps that `uxide new --template` creates.
 step scripts/templates.sh

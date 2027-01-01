@@ -1,0 +1,198 @@
+# uxv
+
+One struct says what your data looks like. From it come reading and writing JSON, the rules, and a JSON Schema.
+
+```rust
+use uxv::Uxv;
+
+#[derive(Uxv)]
+struct SignUp {
+    #[uxv(email)]
+    email: String,
+    #[uxv(min = 8)]
+    password: String,
+    #[uxv(same_as = password)]
+    again: String,
+    #[uxv(min = 18)]
+    age: Option<u8>,
+    #[uxv(rule = accepted)]
+    terms: bool,
+}
+
+fn accepted(terms: &bool) -> bool {
+    *terms
+}
+
+let text = r#"{ "email": "ada@gmail", "password": "secret", "again": "secret", "terms": true, "debug": 1 }"#;
+let errors = SignUp::from_json(text).err().unwrap();
+assert_eq!(
+    errors.to_string(),
+    "email is not of the form email, password has fewer than 8 characters, debug is not known here"
+);
+```
+
+- **Reading checks.** There is no second step that somebody forgets.
+- **Every mistake at once**, each with its place and a code, so that you can say it in any language.
+- **Strict.** A key that the struct does not have is a mistake, unless the struct says `loose`.
+- **No libraries of others**, not even for the macro. It takes a moment to compile.
+
+It is made by the people of [Uxide](https://uxide.dev/), and needs nothing of it.
+
+## Reading and writing
+
+```rust
+use uxv::Uxv;
+
+#[derive(Debug, PartialEq, Uxv)]
+struct Point {
+    x: i32,
+    y: Option<i32>,
+}
+
+let point = Point::from_json(r#"{ "x": 1 }"#)?;
+assert_eq!(point, Point { x: 1, y: None });
+assert_eq!(point.to_json(), r#"{"x":1}"#);
+assert_eq!(vec![1, 2].to_json(), "[1,2]");
+# Ok::<(), uxv::Errors>(())
+```
+
+| Function | What it does |
+|---|---|
+| `T::from_json(text)` | Reads and checks. `Err` has [everything that is wrong](#mistakes) |
+| `T::from_value(json)` | The same for a `Json`, which may come from another format |
+| `value.to_json()` | Writes it |
+| `value.check()` | Runs the rules for a value that your program has made itself |
+| `T::json_schema()` | What it looks like, for other programs |
+
+It works for numbers, `bool`, `char`, `String`, `Cow<'static, str>`, `Option`, `Box`, `Rc`, `Arc`, `Vec`, arrays, tuples, sets and maps, and for your structs and enums. `Json` is any JSON, for data whose shape you do not know.
+
+- **A missing field and `null`** are both `None`, and `None` is not written. To tell them apart use `Option<Option<T>>`: missing is `None`, and `null` is `Some(None)`.
+- **Nothing is converted.** `"400"` is no number and `1.0` no whole one.
+- **Numbers keep every digit**, also those of `u128` and `f64`. Infinity and NaN are written as `null`, since JSON does not have them.
+- **An empty text is a text.** A field that must not be empty says `min = 1`.
+
+## Rules
+
+| Attribute | The value |
+|---|---|
+| `min = 1`, `max = 80` | has at least or at most so many characters or items, or is a number in between |
+| `email` | is an address with a dot in its domain: `ada@gmail` is nearly always a slip |
+| `url` | is a whole one, with `http://` or `https://` |
+| `uuid`, `date`, `date_time` | looks like `123e4567-…`, `2024-02-29`, `2024-02-29T10:00:00Z` |
+| `same_as = password` | is the same as another field |
+| `rule = a_function` | makes your function say `true` |
+| `each(min = 1, max = 20)` | is a list whose every item follows these rules |
+
+They hold for what is in an `Option` too, and say nothing about `None`. There are no regular expressions: write a function.
+
+**A rule may look at other fields.** It gets them by name, and runs as soon as those can be read, also while others are wrong:
+
+```rust
+use uxv::Uxv;
+
+#[derive(Uxv)]
+struct Trip {
+    title: String,
+    from: u32,
+    #[uxv(rule = later(from))]
+    to: u32,
+}
+
+fn later(to: &u32, from: &u32) -> bool {
+    to > from
+}
+
+let errors = Trip::from_json(r#"{ "from": 5, "to": 4 }"#).err().unwrap();
+assert_eq!(errors.to_string(), "title is missing, to is refused by the rule `later`");
+```
+
+## Names and defaults
+
+| On a field | |
+|---|---|
+| `rename = "type"` | Its name in JSON |
+| `alias = "kind"` | One more that is read |
+| `default`, `default = 5` | What it is when it is missing |
+| `null` | Writes `null` for `None` |
+| `skip` | Is not in JSON. It gets its default |
+| `flatten` | The fields of this struct, or the entries of this map, stand among the others |
+| `text` | A type of another library that is a text in JSON, by its `Display` and `FromStr`: dates, addresses |
+| `with = a_module` | Any other, with `read`, `write` and `schema` in that module |
+| `label = "E-mail"` | Its `title` in the schema |
+| `password` | Its format in the schema |
+
+| On a struct or an enum | |
+|---|---|
+| `loose` | Keys that it does not have are left out, for answers of servers that are not yours: they get new fields at any time |
+| `rename_all = "camelCase"` | Also `snake_case`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `lowercase`, `UPPERCASE` |
+| `default` | Missing fields come from `Default` of the struct |
+
+## Enums
+
+```rust
+use uxv::Uxv;
+
+#[derive(Debug, PartialEq, Uxv)]
+enum State {
+    New,
+    Sent { to: String },
+}
+
+assert_eq!(State::from_json(r#""New""#)?, State::New);
+assert_eq!(State::Sent { to: "Ada".into() }.to_json(), r#"{"Sent":{"to":"Ada"}}"#);
+
+#[derive(Debug, PartialEq, Uxv)]
+#[uxv(tag = "kind")]
+enum Event {
+    Opened,
+    Paid { amount: u32 },
+    /// Whatever a newer server sends.
+    #[uxv(other)]
+    Unknown,
+}
+
+assert_eq!(Event::from_json(r#"{ "kind": "Paid", "amount": 3 }"#)?, Event::Paid { amount: 3 });
+assert_eq!(Event::from_json(r#"{ "kind": "Refunded", "why": "broken" }"#)?, Event::Unknown);
+# Ok::<(), uxv::Errors>(())
+```
+
+With `#[uxv(untagged)]` nothing says which variant it is. The first one that fits is taken, and if none does, you see what the closest one lacks. Prefer a tag: it is faster, and its mistakes are clearer. Variants take `rename` and `alias` too.
+
+## Mistakes
+
+`Errors` is a list of `Issue`, each with a `path`, a `code` and sometimes a `limit`. `message()` is a sentence in English. For other languages look at the code:
+
+```rust
+use uxv::{Issue, Uxv};
+
+#[derive(Uxv)]
+struct User {
+    #[uxv(min = 3)]
+    name: String,
+}
+
+fn in_polish(issue: &Issue) -> String {
+    let limit = issue.limit.as_deref().unwrap_or_default();
+    match &*issue.code {
+        "required" => "To pole jest wymagane".into(),
+        "minLength" => format!("Co najmniej {limit} znaki"),
+        _ => "Coś się nie zgadza".into(),
+    }
+}
+
+let errors = User::from_json(r#"{ "name": "A" }"#).err().unwrap();
+let words: Vec<String> = errors.of("name").map(in_polish).collect();
+assert_eq!(words, ["Co najmniej 3 znaki"]);
+```
+
+`Errors` is JSON as well, so a server can answer with it, and the app knows which field each belongs to. After 100 mistakes no more are collected.
+
+## Beside serde
+
+serde reads many formats, and nearly every library has its types ready for it. uxv is for JSON, and puts the rules into the same place as the fields. Both can stand on one struct.
+
+Its tests read and write random data with both, which has to be the same. On an M-series Mac, with a program made to be small, reading structs takes about twice as long as with `serde_json`, since uxv looks at everything before it gives up: some 300 MB in a second. Writing is as fast.
+
+## License
+
+[MIT](https://github.com/k18k/uxide/blob/main/LICENSE-MIT) or [Apache 2.0](https://github.com/k18k/uxide/blob/main/LICENSE-APACHE), as you like.

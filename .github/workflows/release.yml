@@ -1,7 +1,7 @@
 # Publishes a version when its tag is pushed; docs/src/contributing/releasing.md
 # has the steps. crates.io trusts this file by its name and the environment
 # `release`, so there is no token to store. Renaming either breaks publishing.
-# `v0.3.0` is a version of Uxide and `v0.3.0-uxpdf` one of uxpdf: the environment
+# `v0.3.0` is a version of Uxide, `v0.3.0-uxpdf` one of uxpdf and `v0.3.0-uxv` one of uxv: the environment
 # and the rules of the repository protect tags that begin with `v`.
 name: Release
 
@@ -35,6 +35,7 @@ jobs:
         run: |
           case "$GITHUB_REF_NAME" in
             *-uxpdf) project=uxpdf changelog=crates/uxpdf/CHANGELOG.md end=-uxpdf ;;
+            *-uxv) project=uxv changelog=crates/uxv/CHANGELOG.md end=-uxv ;;
             *) project=uxide changelog=CHANGELOG.md end= ;;
           esac
           version="$(cargo metadata --no-deps --format-version 1 | jq -r --arg name "$project" '.packages[] | select(.name == $name).version')"
@@ -51,11 +52,17 @@ jobs:
           crates=""
           case "$PROJECT" in
             uxpdf) all="uxpdf-macros uxpdf" ;;
+            uxv) all="uxv-macros uxv" ;;
             *) all="uxide-macros uxide uxide-cli" ;;
           esac
           for crate in $all; do
             version="$(cargo metadata --no-deps --format-version 1 | jq -r --arg name "$crate" '.packages[] | select(.name == $name).version')"
-            status="$(curl -sS -o entry -w '%{http_code}' "https://index.crates.io/${crate:0:2}/${crate:2:2}/$crate")"
+            # Names with three letters are in a folder of their own.
+            case "$crate" in
+              ???) place="3/${crate:0:1}" ;;
+              *) place="${crate:0:2}/${crate:2:2}" ;;
+            esac
+            status="$(curl -sS -o entry -w '%{http_code}' "https://index.crates.io/$place/$crate")"
             case "$status" in
               200) grep -qF "\"vers\":\"$version\"" entry || crates="$crates -p $crate" ;;
               404) crates="$crates -p $crate" ;;
@@ -115,6 +122,7 @@ jobs:
           # The latest release of the repository is always one of Uxide.
           case "$PROJECT" in
             uxpdf) title="uxpdf $VERSION" latest=false ;;
+            uxv) title="uxv $VERSION" latest=false ;;
             *) title="Uxide $VERSION" latest=true ;;
           esac
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --latest="$latest" --notes-file notes.md
