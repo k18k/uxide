@@ -90,6 +90,13 @@ class Testing {
         call.reply()
     }
 
+    fun pressCall(call: Call) {
+        // By name, since an app without calls does not have it.
+        val calls = runCatching { Class.forName("dev.uxide.Ringing") }.getOrNull()
+        val press = calls?.getMethod("press", Context::class.java, String::class.java)
+        call.reply(press?.invoke(null, call.context, call.string("what")) ?: false)
+    }
+
     fun touch(call: Call) = call.reply()
     fun failed(call: Call) = call.reply()
 }

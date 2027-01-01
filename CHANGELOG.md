@@ -19,12 +19,14 @@ New, on every platform:
 
 New, for developers:
 
+- **Tests answer a call**: `app.answer_call()`, `app.end_call()` and `app.mute_call(true)`, with `cargo test`, in the iOS simulator and, for a call that rings, on Android. See [the guide](https://docs.uxide.dev/guide/testing.html). (#219)
 - The command says so when another version of `uxide` wrote the project for Xcode, Gradle, Linux or Windows last, and one built from a branch says its commit: `uxide 0.11.0+20a09b0`. Two versions on one computer led to errors of Xcode that had nothing to do with the app. (#220)
 
 An iOS app with a function for messages (`#[uxide::wake]`) has the Rust code once, in a framework that the app and its program for messages share, in a release and while you try it on an iPhone. Otherwise both would have all of it: a release of 47 MB instead of 80 in an app with large libraries. It does not work with `xcframeworks`, and there both keep their own.
 
 Fixed:
 
+- Android: an app that rings but shows no notifications of its own got an error instead of a call, since the icon was missing. (#216)
 - iOS: `push`, `pop` and sheets while nobody sees the app, as after a call that was answered behind the lock. They waited in the middle of their animation, and what came after them was lost.
 - `data_dir()` and `cache_dir()` work on every thread. They panicked outside of the main one, where a library that opens its database in the background calls them. (#214)
 - `go` shows an error in a debug build when the app has no `routes`, or none for this address, and a link that nothing opens is a line in the log. Until now both did nothing, without a word. (#229)

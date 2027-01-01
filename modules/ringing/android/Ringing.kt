@@ -101,10 +101,24 @@ class Ringing {
                 builder.addAction(Notification.Action.Builder(null, "✕", decline).build())
                 builder.addAction(Notification.Action.Builder(null, "✓", screen("answer")).build())
             }
+            builder.addExtras(Bundle().apply { putString(CHANNEL, ring.toString()) })
             // The sound begins again until somebody does something.
             val notification = builder.build().apply { this.flags = this.flags or Notification.FLAG_INSISTENT }
             manager(context).notify(id, 1, notification)
             tell(context, id, "rings") {}
+        }
+
+        /** What a test does to the call that rings. Says whether there is one. */
+        @JvmStatic
+        fun press(context: Context, what: String): Boolean {
+            val shown = manager(context).activeNotifications.firstOrNull { it.notification.channelId == CHANNEL } ?: return false
+            val ring = JSONObject(shown.notification.extras.getString(CHANNEL) ?: return false)
+            when (what) {
+                "answer" -> context.startActivity(RingingActivity.intent(context, ring).setAction(what))
+                "end" -> say(context, ring.getString("id"), false) {}
+                else -> return false
+            }
+            return true
         }
 
         internal fun stop(context: Context, id: String) {

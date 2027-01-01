@@ -57,6 +57,12 @@ final class UxideTesting: NSObject {
         #endif
     }
 
+    @objc func pressCall(_ call: UxideCall) {
+        // By name, since an app without calls does not have it.
+        let calls = NSClassFromString("UxideRinging") as? UxidePressesCalls.Type
+        call.reply(calls?.press(call.string("what")) ?? false)
+    }
+
     @objc func look(_ call: UxideCall) {
         views = []
         var seen: [Seen] = []

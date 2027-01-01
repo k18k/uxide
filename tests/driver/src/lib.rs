@@ -1,8 +1,15 @@
 //! Every step of a `Driver`, on the views that it has to find: `cargo test`, and
 //! `uxide test` on a platform.
 
+use std::cell::RefCell;
+
 use uxide::prelude::*;
 use uxide::ringing::{Ring, Ringing};
+
+thread_local! {
+    /// What has become of the calls. Each test of `cargo test` has a thread of its own.
+    static CALLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
 
 const TEA: &str = "https://example.com/tea";
 
@@ -84,6 +91,12 @@ fn Shop() -> impl IntoView {
             Button { on_click: || push("Details", Details), "Details" }
             Button { on_click: || go(Page::Details), "By address" }
             Button { on_click: async move || sent.set(ring().await), "Ring" }
+            Button {
+                on_click: || Ring::new("3", "Ada").own_sound().link("/details").ring(),
+                "Somebody calls"
+            }
+            Button { on_click: || Ring::new("4", "Ola").call(), "Call Ola" }
+            Button { on_click: move || sent.set(CALLS.with_borrow(|calls| calls.join(" "))), "Calls so far" }
             Button { on_click: || sheet(Terms), "Terms" }
             Button { on_click: || sheet(Way), "Another way" }
             View { height: 2000 }
@@ -187,7 +200,7 @@ fn More() -> impl IntoView {
 
 #[uxide::wake]
 fn wake() {
-    Ringing::on_event(async |_, _| {});
+    Ringing::on_event(async |id, event| CALLS.with_borrow_mut(|calls| calls.push(format!("{id}{event:?}"))));
 }
 
 #[uxide::main]
@@ -285,6 +298,39 @@ mod tests {
         app.see("Sent: it rang").await;
         app.tap("By address").await;
         app.see("All about it").await;
+    }
+
+    async fn it_answers_a_call_and_hangs_up(app: Driver) {
+        if cfg!(any(target_family = "wasm", target_abi = "macabi")) {
+            // These have no calls of the system.
+            return;
+        }
+        app.tap("Somebody calls").await;
+        app.answer_call().await;
+        app.see("All about it").await;
+        app.back().await;
+        if cfg!(target_os = "android") {
+            app.tap("Calls so far").await;
+            app.see("Sent: 3Rings 3Answered").await;
+            return;
+        }
+        app.mute_call(true).await;
+        app.end_call().await;
+        app.tap("Call Ola").await;
+        app.mute_call(false).await;
+        app.end_call().await;
+        app.tap("Calls so far").await;
+        app.see("Sent: 3Rings 3Answered 3Muted(true) 3Ended 4Muted(false) 4Ended").await;
+    }
+
+    async fn it_declines_a_call(app: Driver) {
+        if cfg!(any(target_family = "wasm", target_abi = "macabi")) {
+            return;
+        }
+        app.tap("Somebody calls").await;
+        app.end_call().await;
+        app.tap("Calls so far").await;
+        app.see("Sent: 3Rings 3Declined").await;
     }
 
     async fn it_works_in_a_sheet(app: Driver) {

@@ -45,6 +45,12 @@ enum UxideLinks {
     static func whenHeard(_ run: @escaping () -> Void) -> Bool
 }
 
+/// The same module, for a test in the simulator.
+@objc protocol UxidePressesCalls {
+    /// What the user would do on the screen of the system, or `false` if there is no such call.
+    static func press(_ what: String) -> Bool
+}
+
 /// Starts the Rust app, once: usually when its screen appears, and before that when it has something to do
 /// while nobody sees it.
 enum UxideFirstScreen {

@@ -158,6 +158,14 @@ Ringing::on_event(async |id, event| match event {
 
 **iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ring::new(…).ring()` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `ring()` on it, which keeps the call on the phone before the next line runs, and then asks your server for that message. It needs no permission of Apple.
 
+In [tests](testing.md) `app.answer_call()`, `app.end_call()` and `app.mute_call(true)` do what the user would do, in the iOS simulator too, which has no screen for calls:
+
+```rust,ignore (a part of a test)
+app.tap("Somebody calls").await; // the app calls `Ring::new(…).ring()`
+app.answer_call().await;
+app.see("In a call with Ada").await;
+```
+
 ### Calls that the user starts
 
 On iOS the system wants to know of these too. Then the call is on the lock screen with its buttons, and when the phone itself is called meanwhile, it asks whether to end yours.
