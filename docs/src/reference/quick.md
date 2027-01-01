@@ -375,7 +375,7 @@ All of these come with `use uxide::prelude::*;`. The [Rust API](api.md) has the 
 | `fetch_json(url)`, `fetch_json_with(\|\| url)` | `Resource<T>` | Loads without a cache: `get()` is a `Load<T>`, `reload()` |
 | `Request::get(url)`, `post`, `put`, `delete`, `new(method, url)` | `Request` | `.header(…)`, `.json(&value)`, `.body(…)`, then `.await`, `.fetch::<T>()`, `.send(…)`, `.send_json(…)`, `.send_form(form, …)`, `.download(…)`, `.upload(…)` |
 | `Response` | | `status`, `body`, `header(name)`, `text()`, `json::<T>()` |
-| `Form::new()` | `Form` | `.text(name, value)`, `.file(name, file)` |
+| `FormData::new()` | `FormData` | `.text(name, value)`, `.file(name, file)` |
 | `http::set_base_url(url)`, `http::set_header(name, value)` | | For every request to your server |
 | `socket(url, \|message: T\| …)` | `Socket` | A WebSocket with JSON: `send(&value)`, `is_open()` |
 | `socket_text(url, …)`, `socket_bytes(url, …)` | `Socket` | With texts or bytes: `send_text`, `send_bytes` |

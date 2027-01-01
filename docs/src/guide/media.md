@@ -134,7 +134,7 @@ They stay when you `load` something else. An iPhone has room for one button on e
 
 ## Record
 
-`record_audio()` asks for the microphone and starts. `stop()` gives a [`PickedFile`](files.md): play it, or send it in a `Form`.
+`record_audio()` asks for the microphone and starts. `stop()` gives a [`PickedFile`](files.md): play it, or send it in a `FormData`.
 
 ```rust
 use uxide::prelude::*;
@@ -159,7 +159,7 @@ fn Memo() -> impl IntoView {
                     let Some(recording) = running.get() else { return };
                     running.set(None);
                     match recording.stop().await {
-                        Ok(memo) => Request::post("https://example.com/memos").send_form(Form::new().file("memo", memo), |_| {}),
+                        Ok(memo) => Request::post("https://example.com/memos").send_form(FormData::new().file("memo", memo), |_| {}),
                         Err(reason) => failed(reason),
                     }
                 },

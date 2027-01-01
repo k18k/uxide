@@ -21,7 +21,7 @@ fn Receipt() -> impl IntoView {
                 Image { source: file.url.clone(), height: 200, alt: "The receipt" }
                 Button {
                     on_click: move || {
-                        let form = Form::new().text("title", "Lunch").file("photo", file.clone());
+                        let form = FormData::new().text("title", "Lunch").file("photo", file.clone());
                         Request::post("/receipts").send_form(form, move |answer| {
                             status.set(if answer.is_ok() { "Sent" } else { "Not sent" }.to_string());
                         });

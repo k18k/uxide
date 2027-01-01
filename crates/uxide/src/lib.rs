@@ -62,6 +62,7 @@ mod bytes;
 pub mod canvas;
 pub mod context;
 mod covers;
+mod forms;
 mod frames;
 mod gradient;
 #[cfg(uxide_gtk)]
@@ -254,9 +255,10 @@ pub use crashes::{CrashReport, on_crash_report};
 pub use database::{Database, EncryptedDatabase, Rows, Sql};
 pub use dates::{Date, NotADate, Time, pick_date, pick_time};
 pub use exports::{save_file, share_file};
-pub use files::{Form, PickedFile, pick_file};
+pub use files::{FormData, PickedFile, pick_file};
 pub use folders::{FolderFile, Folders, UserFolder};
 pub use format::DateStyle;
+pub use forms::{Field, Form, FormOf, form, set_form_words};
 pub use frames::{next_frame, on_frame};
 pub use gradient::{Fill, Gradient, Stop};
 pub use handles::{Focus, Scroll, ScrollTo, focus_handle, scroll_handle};
@@ -338,25 +340,26 @@ pub mod advice {
 pub mod prelude {
     pub use crate::{
         Access, Align, AppInfo, AppState, Appear, Biometrics, Button, Bytes, Canvas, Checkbox, Children, Color,
-        ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Fill,
-        FolderFile, Folders, Form, Gradient, GuardedSecrets, Handler, Icon, IconButton, Image, IntoProp, IntoView, Job,
-        Justify, Key, Keyboard, Layers, List, Load, Lottie, MenuItem, Mode, Native, Notification, Notifications, OAuth,
-        Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point, ProgressBar, Prop,
-        QueryOptions, RadioGroup, Request, Resource, Response, ReturnKey, Route, Row, ScrollView, Secrets, Segments,
-        Select, Sending, Separators, Shape, Sheet, Signal, Size, Slider, Span, Spinner, Split, Sql, Stack, Switch, Tab,
-        Tabs, Text, TextInput, Theme, Time, UserFolder, Video, View, WebPage, WebView, Weight, Words, after, alert,
-        answer, app_active, app_info, app_state, app_value, ask_for_review, asset, background, background_job, batch,
-        before_close, cache_dir, close_window, component, confirm, copy_to_clipboard, cover, data_dir, dismiss, effect,
-        element_ref, env, every, fetch_json, fetch_json_with, flag, flag_value, focus_handle, format, go, haptic,
-        header_action, hide_keyboard, http, icons, invalidate, keep_screen_on, keep_splash_while, keyboard_visible,
-        language, load_flags, locale, lock_orientation, main_thread, memo, mutation, mutation_async, native_module,
-        next_frame, on_crash_report, on_frame, on_key, on_return, on_screen, open_app_settings, open_inspector,
-        open_store, open_url, pick_date, pick_file, pick_photo, pick_time, play_sound, player, pop, pop_to_root,
-        provide_context, push, query, query_async, query_data, query_options, query_with, read_asset, record_audio,
-        reduced_motion, replace, right_to_left, routes, rpc, save_file, scroll_handle, set_query_data, set_theme,
-        set_theme_mode, set_title, share, share_file, sheet, shortcut, shortcut_label, sign_in, sign_in_at, signal,
-        sleep, socket, socket_bytes, socket_text, spawn, storage, stored, t, take_photo, text_scale, theme_mode,
-        timestamp, try_use_context, update_required, use_context, ux, web_page, wide, window_size, window_title,
+        ContentType, CrashReport, Database, Date, DateStyle, Dialog, Dismissed, Drag, ElementRef, Events, Field, Fill,
+        FolderFile, Folders, Form, FormData, Gradient, GuardedSecrets, Handler, Icon, IconButton, Image, IntoProp,
+        IntoView, Job, Justify, Key, Keyboard, Layers, List, Load, Lottie, MenuItem, Mode, Native, Notification,
+        Notifications, OAuth, Orientation, Permission, PickedFile, Pinch, Player, PlayerState, Plural, Point,
+        ProgressBar, Prop, QueryOptions, RadioGroup, Request, Resource, Response, ReturnKey, Route, Row, ScrollView,
+        Secrets, Segments, Select, Sending, Separators, Shape, Sheet, Signal, Size, Slider, Span, Spinner, Split, Sql,
+        Stack, Switch, Tab, Tabs, Text, TextInput, Theme, Time, UserFolder, Video, View, WebPage, WebView, Weight,
+        Words, after, alert, answer, app_active, app_info, app_state, app_value, ask_for_review, asset, background,
+        background_job, batch, before_close, cache_dir, close_window, component, confirm, copy_to_clipboard, cover,
+        data_dir, dismiss, effect, element_ref, env, every, fetch_json, fetch_json_with, flag, flag_value,
+        focus_handle, form, format, go, haptic, header_action, hide_keyboard, http, icons, invalidate, keep_screen_on,
+        keep_splash_while, keyboard_visible, language, load_flags, locale, lock_orientation, main_thread, memo,
+        mutation, mutation_async, native_module, next_frame, on_crash_report, on_frame, on_key, on_return, on_screen,
+        open_app_settings, open_inspector, open_store, open_url, pick_date, pick_file, pick_photo, pick_time,
+        play_sound, player, pop, pop_to_root, provide_context, push, query, query_async, query_data, query_options,
+        query_with, read_asset, record_audio, reduced_motion, replace, right_to_left, routes, rpc, save_file,
+        scroll_handle, set_form_words, set_query_data, set_theme, set_theme_mode, set_title, share, share_file, sheet,
+        shortcut, shortcut_label, sign_in, sign_in_at, signal, sleep, socket, socket_bytes, socket_text, spawn,
+        storage, stored, t, take_photo, text_scale, theme_mode, timestamp, try_use_context, update_required,
+        use_context, ux, web_page, wide, window_size, window_title,
     };
 }
 
@@ -2163,7 +2166,7 @@ mod tests {
                         Image { source: file.url.clone(), alt: "Your photo" }
                         Button {
                             on_click: move || {
-                                let form = Form::new().text("title", "Lunch").file("photo", file.clone());
+                                let form = FormData::new().text("title", "Lunch").file("photo", file.clone());
                                 Request::post("https://example.com/photos").send_form(form, |_| {});
                             },
                             "Send"

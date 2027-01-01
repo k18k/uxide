@@ -587,7 +587,7 @@ use_effect(move || storage::set("count", &count.get().to_string()));
 use uxide::prelude::*;
 
 #[component]
-fn Form(fields: usize) -> impl IntoView {
+fn Inputs(fields: usize) -> impl IntoView {
     // Signals in a loop: fine here, not allowed for hooks.
     let answers: Vec<_> = (1..=fields).map(|number| (number, signal(String::new()))).collect();
     let count = signal(0);
@@ -601,7 +601,7 @@ fn Form(fields: usize) -> impl IntoView {
         }
     }
 }
-# let app = uxide::headless::Headless::mount(|| ux! { Form { fields: 3_usize } });
+# let app = uxide::headless::Headless::mount(|| ux! { Inputs { fields: 3_usize } });
 # assert!(app.type_text("Answer 3", "yes"));
 # assert_eq!(app.stored("count").as_deref(), Some("0"));
 ```
