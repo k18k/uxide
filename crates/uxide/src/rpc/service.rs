@@ -11,7 +11,7 @@ use std::task::Poll;
 use std::time::Duration;
 
 use uxv::made::{Alone, Entries, Object};
-use uxv::{Check, Data, Json, Uxv};
+use uxv::{Check, Data, Errors, Json, Uxv};
 
 use super::alarm::Alarm;
 use super::call::{Mounted, Procedure};
@@ -187,10 +187,11 @@ pub fn passed(answer: impl Into<Response>) -> Response {
 pub struct Given {
     arguments: Object<'static>,
     at: Check,
+    root: Arc<dyn Any + Send + Sync>,
 }
 
 impl Given {
-    fn new(request: &Request) -> Result<Given, Refusal> {
+    fn new(request: &Request, root: Arc<dyn Any + Send + Sync>) -> Result<Given, Refusal> {
         let not_json = |error: &dyn std::fmt::Display| Refusal::new(400, format!("The body is not JSON: {error}"));
         let text =
             std::str::from_utf8(request.body.as_deref().unwrap_or_default()).map_err(|error| not_json(&error))?;
@@ -202,7 +203,12 @@ impl Given {
         let Some(arguments) = Object::open(body, &mut at) else {
             return Err(Refusal::new(400, "The body has to be an object with the arguments"));
         };
-        Ok(Given { arguments, at })
+        Ok(Given { arguments, at, root })
+    }
+
+    /// What every request begins with, for the rules of the input.
+    pub fn root(&self) -> Arc<dyn Any + Send + Sync> {
+        self.root.clone()
     }
 
     /// Reads and checks an argument. What is wrong comes at the end, with all the others.
@@ -216,10 +222,13 @@ impl Given {
 
     /// The arguments, or the answer that says what is wrong with them.
     pub fn end<T>(self, all: Option<T>) -> Result<T, Outcome> {
-        self.at
-            .end(all)
-            .map_err(|errors| Outcome::Whole(said(422, &errors.to_string(), Some(("issues", errors.to_json())))))
+        self.at.end(all).map_err(|errors| wrong(&errors))
     }
+}
+
+/// The answer to an input that breaks its rules.
+pub(super) fn wrong(errors: &Errors) -> Outcome {
+    Outcome::Whole(said(422, &errors.to_string(), Some(("issues", errors.to_json()))))
 }
 
 /// What a procedure has returned, on its way to the app.
@@ -267,6 +276,7 @@ pub fn fed<T: 'static, E: OwnError>(result: super::Result<Feed<T>, E>) -> Finish
 pub struct Limits {
     pub max_body: Option<usize>,
     pub time_limit: Option<Duration>,
+    pub max_rules: Option<usize>,
 }
 
 /// The body of a procedure, which only a server has.
@@ -289,12 +299,13 @@ type Run = Arc<dyn Fn(Arc<Request>, Aside) -> Working<'static, Response> + Send 
 const STREAM: &str = "text/event-stream";
 
 fn run<P: Serve>(root: RootOf<P>) -> Run {
+    let shared: Arc<dyn Any + Send + Sync> = Arc::new(root.clone());
     Arc::new(move |request, aside| {
-        let given = request.clone();
+        let (given, shared) = (request.clone(), shared.clone());
         let end: End<P::Context> = Box::new(move |context| {
             Box::pin(async move {
                 // Not before the middlewares: who may not ask, hears nothing about the input.
-                let outcome = match Given::new(&given) {
+                let outcome = match Given::new(&given, shared) {
                     Ok(input) => P::serve(context, input).await,
                     Err(refusal) => Err(refusal),
                 };
@@ -347,6 +358,9 @@ fn path(url: &str) -> &str {
 /// | Open subscriptions of one person | 20 | [`max_streams`](Service::max_streams) |
 /// | Open subscriptions of all | 10,000 | [`max_streams`](Service::max_streams) |
 /// | The time until an open one has to pass the middlewares again | 5 minutes | [`stream_time`](Service::stream_time) |
+///
+/// The [rules](https://docs.uxide.dev/guide/server.html#rules-that-ask-the-server) of one input may ask the server 1000
+/// times. For more: `#[rpc::mutation(max_rules = 5000)]`.
 ///
 /// A procedure that panics is answered with 500, and the others go on.
 #[derive(Clone)]

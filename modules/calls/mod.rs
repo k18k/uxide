@@ -79,7 +79,7 @@ impl Serialize for CallSignal {
     }
 }
 
-impl<W> uxv::Part<W> for CallSignal {}
+uxv::plain!(CallSignal);
 
 impl uxv::Uxv for CallSignal {
     fn read(json: uxv::Json<'_>, _: &mut uxv::Check) -> Option<Self> {

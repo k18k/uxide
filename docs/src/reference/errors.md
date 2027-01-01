@@ -110,6 +110,8 @@ For [`#[rpc::query]`](../guide/server.md) and what belongs to it.
 - `` conflicting implementations of trait `Context` ``: Two middlewares make the same type, or one makes the root. Each type comes from one place.
 - `` conflicting implementations of trait `From<…>` for type `uxide::rpc::Error<…>` ``: An error with `derive(rpc::Error)` implements `std::error::Error` too. Leave that out; a `Display` is fine.
 - `` conflicting implementations of trait `Mounted` ``: The procedure is in the router twice.
+- ``a rule of the server needs `&…`, and this procedure has only `…` ``: The input has a rule with `server = …` that asks for a context which this procedure does not have. Take that context as the first argument. See [Rules that ask the server](../guide/server.md#rules-that-ask-the-server).
+- ``cannot find type `…` in this scope``, with ``a function named `…` exists``, at `server = …`: The function has no `#[rpc::server]`, or cannot be a rule: that is an `async fn` whose arguments are all references, the last one a context, and that returns `bool` or a `Result<(), …>`.
 - `` `…` cannot be the error of a procedure ``, with `` this has no `derive(rpc::Error)` ``: `` write `#[derive(Uxv, rpc::Error)]` at `…` ``.
 - `non-inline modules in proc macro input are unstable`: `#[rpc::server] mod …;` needs Rust 1.99. See [Procedures](../guide/server.md#procedures) for older ones.
 - `` a procedure is an `async fn` ``, `a procedure has no generics: app and server need one type`, `` a procedure has no `self` ``: What the function has to look like.
@@ -118,7 +120,7 @@ For [`#[rpc::query]`](../guide/server.md) and what belongs to it.
 - `` a procedure gets its context as a value, like `app: App` ``: It is borrowed.
 - `` expected a plain name, like `id: u32` ``: An argument is a pattern.
 - `` this travels between the app and the server: write … ``: An argument is borrowed or not a type of its own, such as `&str`. The message says what to write: `` `String` ``, `` a `Vec` ``, ``the type without `&` `` or `the type itself`.
-- `` a procedure takes `max_body = 10 << 20` and `time_limit = Duration::from_secs(60)` ``: Another word stands in the brackets of `#[rpc::query(…)]`.
+- `` a procedure takes `max_body = 10 << 20`, `time_limit = Duration::from_secs(60)` and `max_rules = 5000` ``: Another word stands in the brackets of `#[rpc::query(…)]`.
 - `` a subscription returns a feed and not `…` ``: `` write `rpc::Result<rpc::Feed<…>>` ``, `` `Topic::feed` gives one: `Ok(app.news.feed())` ``.
 - `` this needs a procedure with `#[rpc::query]` ``, `` this needs a procedure with `#[rpc::mutation]` ``, `` this needs a procedure with `#[rpc::subscription]` ``: `query` got a mutation, for example. `` this procedure is a `…` `` says what it is.
 - `` `Call<…>` is not a future ``, or `a subscription has no single answer`: `` listen to it with `subscription(…, |message| …)` `` in place of `.await`.

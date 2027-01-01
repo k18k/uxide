@@ -1016,3 +1016,226 @@ fn the_server_checks_the_rules_and_the_app_hears_what_is_wrong_where() {
     app.answer_from(&service);
     assert_eq!(found.get().as_deref(), Some("none"));
 }
+
+/// Waits once, as for a database.
+async fn later() {
+    let mut is_first = true;
+    std::future::poll_fn(|context| {
+        if std::mem::take(&mut is_first) {
+            context.waker().wake_by_ref();
+            return std::task::Poll::Pending;
+        }
+        std::task::Poll::Ready(())
+    })
+    .await;
+}
+
+/// Rules that ask the server, in a list and in types that contain each other, with everything that such a rule can get.
+#[test]
+fn rules_ask_the_server_before_the_procedure_runs() {
+    mod shop {
+        use uxv::Uxv;
+
+        use crate::rpc;
+
+        #[derive(Clone, Uxv)]
+        pub struct Order {
+            #[uxv(email, server = is_new)]
+            pub email: String,
+            #[uxv(min = 1)]
+            pub lines: Vec<Line>,
+            #[uxv(server = is_yours)]
+            pub coupon: Option<String>,
+            pub thread: Option<Thread>,
+        }
+
+        #[derive(Clone, Uxv)]
+        #[uxv(in = Order)]
+        pub struct Line {
+            pub product: u32,
+            #[uxv(min = 1, server = is_in_stock(product), server = is_not_too_much)]
+            pub count: u32,
+        }
+
+        /// A thread has answers, and an answer a thread.
+        #[derive(Clone, Uxv)]
+        pub struct Thread {
+            #[uxv(server = is_polite)]
+            pub text: String,
+            pub answers: Vec<Answer>,
+        }
+
+        #[derive(Clone, Uxv)]
+        #[uxv(in = Thread)]
+        pub struct Answer {
+            #[uxv(server = is_another)]
+            pub text: String,
+            pub threads: Vec<Thread>,
+        }
+
+        #[derive(Uxv, rpc::Error)]
+        pub enum StockError {
+            SoldOut,
+            Left { count: u32 },
+        }
+
+        impl std::fmt::Display for StockError {
+            fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                match self {
+                    StockError::SoldOut => f.write_str("This is sold out"),
+                    StockError::Left { count } => write!(f, "Only {count} are left"),
+                }
+            }
+        }
+
+        /// With a field beside it, the whole and the place.
+        #[rpc::server]
+        async fn is_in_stock(
+            count: &u32,
+            product: &u32,
+            order: &Order,
+            place: &uxv::Place,
+            app: &App,
+        ) -> Result<(), StockError> {
+            app.asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            assert_eq!(order.lines[place.index()].product, *product);
+            super::later().await;
+            match app.stock.get(*product as usize) {
+                None | Some(0) => Err(StockError::SoldOut),
+                Some(left) if left < count => Err(StockError::Left { count: *left }),
+                Some(_) => Ok(()),
+            }
+        }
+
+        /// The database can fail, and that is no mistake of the user.
+        #[rpc::server]
+        async fn is_not_too_much(count: &u32, _: &App) -> rpc::Result<bool> {
+            if *count == 99 {
+                "the secret of a rule".parse::<u32>()?;
+            }
+            Ok(*count < 50)
+        }
+
+        #[rpc::server]
+        async fn is_new(email: &str, _: &App) -> Result<(), String> {
+            if email == "ada@b.pl" { Err("Somebody has this address".into()) } else { Ok(()) }
+        }
+
+        #[rpc::server]
+        async fn is_yours(coupon: &str, session: &Session) -> bool {
+            coupon.starts_with(&session.user)
+        }
+
+        #[rpc::server]
+        async fn is_polite(text: &String, _: &App) -> bool {
+            text != "!"
+        }
+
+        #[rpc::server]
+        async fn is_another(text: &str, thread: &Thread, _: &App) -> bool {
+            text != thread.text
+        }
+
+        #[rpc::root]
+        #[derive(Clone)]
+        pub struct App {
+            pub stock: Vec<u32>,
+            pub asked: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        }
+
+        /// Threads cannot share it, which matters only to a rule that asks for it.
+        pub struct Alone(pub std::cell::Cell<u32>);
+
+        pub struct Session {
+            pub user: String,
+        }
+
+        #[rpc::middleware]
+        async fn session(_: App) -> rpc::Result<Session> {
+            Ok(Session { user: "ada".into() })
+        }
+
+        #[rpc::middleware]
+        async fn alone(_: App) -> rpc::Result<Alone> {
+            Ok(Alone(std::cell::Cell::new(1)))
+        }
+
+        #[rpc::mutation]
+        pub async fn order(_session: Session, order: Order) -> rpc::Result<u32> {
+            Ok(order.lines.len() as u32)
+        }
+
+        #[rpc::mutation(max_rules = 3)]
+        pub async fn thread(alone: Alone, thread: Thread) -> rpc::Result<u32> {
+            Ok(alone.0.get() + thread.answers.len() as u32)
+        }
+
+        /// A part alone: nobody asks the rules that read the order.
+        #[rpc::mutation]
+        pub async fn line(_app: App, line: Line) -> rpc::Result<u32> {
+            Ok(line.count)
+        }
+
+        rpc::router! { order, thread, line }
+    }
+    let app = shop::App { stock: vec![0, 5, 60, 100], asked: Arc::default() };
+    let asked = app.asked.clone();
+    let service = shop::router(app);
+    let ask = |request: Request| {
+        let response = wait_for(service.answer(request));
+        (response.status, response.text())
+    };
+    let order = |email: &str, lines: &[(u32, u32)], coupon: Option<&str>| shop::Order {
+        email: email.into(),
+        lines: lines.iter().map(|(product, count)| shop::Line { product: *product, count: *count }).collect(),
+        coupon: coupon.map(Into::into),
+        thread: None,
+    };
+    let errors = |answer: (u16, String)| {
+        assert_eq!(answer.0, 422, "{answer:?}");
+        uxv::Json::parse(&answer.1).unwrap().get("error").and_then(uxv::Json::as_text).unwrap().to_string()
+    };
+    assert_eq!(ask(shop::order(order("bo@b.pl", &[(1, 5)], Some("ada-10"))).into()), (200, "1".into()));
+    assert_eq!(asked.swap(0, std::sync::atomic::Ordering::Relaxed), 1);
+
+    // All mistakes at once, each in its place and with the words of the rule.
+    let wrong = shop::order(order("ada@b.pl", &[(1, 1), (1, 7), (0, 1), (2, 55)], Some("bo-10")));
+    let said = errors(ask(wrong.into()));
+    for part in [
+        "order.email: Somebody has this address",
+        "order.lines[1].count: Only 5 are left",
+        "order.lines[2].count: This is sold out",
+        "order.lines[3].count is refused by the rule `is_not_too_much`",
+        "order.coupon is refused by the rule `is_yours`",
+    ] {
+        assert!(said.contains(part), "{part} is not in {said}");
+    }
+    assert_eq!(said.matches("order.").count(), 5, "{said}");
+
+    // Nobody asks the server about something that is wrong without it.
+    asked.store(0, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(errors(ask(shop::order(order("ada", &[(0, 1)], None)).into())), "order.email is not of the form email");
+    assert_eq!(asked.load(std::sync::atomic::Ordering::Relaxed), 0);
+
+    // A rule that fails says nothing about the input, and nothing internal.
+    let failed = ask(shop::order(order("bo@b.pl", &[(3, 99)], None)).into());
+    assert_eq!(failed, (500, r#"{"error":"Something went wrong on the server"}"#.into()));
+
+    let thread = |text: &str, answers: &[&str]| shop::Thread {
+        text: text.into(),
+        answers: answers
+            .iter()
+            .map(|text| shop::Answer {
+                text: text.to_string(),
+                threads: vec![shop::Thread { text: "!".into(), answers: vec![] }],
+            })
+            .collect(),
+    };
+    let said = errors(ask(shop::thread(thread("a", &["a"])).into()));
+    for part in ["thread.answers[0].text is refused by the rule `is_another`", "thread.answers[0].threads[0].text is"] {
+        assert!(said.contains(part), "{said}");
+    }
+    assert_eq!(errors(ask(shop::thread(thread("a", &["b", "c"])).into())), "This is too much at once: over 3 checks");
+    assert_eq!(ask(shop::line(shop::Line { product: 0, count: 9 }).into()).0, 200);
+    assert!(errors(ask(shop::line(shop::Line { product: 0, count: 50 }).into())).contains("is_not_too_much"));
+}

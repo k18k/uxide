@@ -24,6 +24,24 @@ pub async fn unlock(app: context::App, word: String) -> rpc::Result<u32, LockErr
     Ok(7)
 }
 
+/// Its rule needs the server, and the type is in the app.
+#[derive(Debug, Clone, Uxv)]
+pub struct Name {
+    #[uxv(min = 1, server = is_free)]
+    pub name: String,
+}
+
+#[rpc::server]
+async fn is_free(name: &str, app: &context::App) -> Result<(), String> {
+    if name == app.word { Err(marked("MARK-rule".into())) } else { Ok(()) }
+}
+
+#[rpc::mutation]
+pub async fn rename(app: context::App, name: Name) -> rpc::Result<String> {
+    drop(app);
+    Ok(name.name)
+}
+
 #[rpc::mutation(max_body = "MARK-limit".len() * 100)]
 pub async fn write(session: Session, text: String) -> rpc::Result<String> {
     Ok(marked(format!("{} {text}", session.user)))
@@ -41,4 +59,4 @@ fn marked(text: String) -> String {
     format!("{text} {}", std::hint::black_box("MARK-function"))
 }
 
-rpc::router! { unlock, write, numbers }
+rpc::router! { unlock, rename, write, numbers }

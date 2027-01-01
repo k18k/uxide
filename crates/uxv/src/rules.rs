@@ -122,7 +122,9 @@ impl<T: Textual> Textual for Option<T> {
 /// A rule for every item, with `#[uxv(each(…))]`.
 pub trait Items {
     type Item;
-    fn each(&self, run: impl FnMut(usize, &Self::Item));
+    fn each<'a>(&'a self, run: impl FnMut(usize, &'a Self::Item))
+    where
+        Self::Item: 'a;
 }
 
 macro_rules! items {
@@ -130,7 +132,10 @@ macro_rules! items {
         impl<$($name),+> Items for $many<$($name),+> {
             type Item = T;
 
-            fn each(&self, mut run: impl FnMut(usize, &T)) {
+            fn each<'a>(&'a self, mut run: impl FnMut(usize, &'a T))
+            where
+                T: 'a,
+            {
                 self.iter().enumerate().for_each(|(index, item)| run(index, item));
             }
         }
@@ -141,7 +146,10 @@ items!(Vec<T>, VecDeque<T>, BTreeSet<T>, HashSet<T, S>);
 impl<T: Items> Items for Option<T> {
     type Item = T::Item;
 
-    fn each(&self, run: impl FnMut(usize, &T::Item)) {
+    fn each<'a>(&'a self, run: impl FnMut(usize, &'a T::Item))
+    where
+        T::Item: 'a,
+    {
         if let Some(items) = self {
             items.each(run);
         }

@@ -210,7 +210,7 @@ With `for`, the functions in `rule = …` of this struct run only once all of th
 
 `#[derive(Uxv)]` gives each field a constant, `Order::CUSTOMERS`, and from there a way into the data that the compiler checks: `Order::CUSTOMERS.item(1).then(Customer::LINES).item(0)`.
 
-A type with an `impl Uxv` of your own needs one line more, so that it can stand in others: `impl<W> uxv::Part<W> for Color {}`. A function that reads any data takes `T: uxv::Data`.
+A type with an `impl Uxv` of your own needs one line more, so that it can stand in others: `uxv::plain!(Color);`. A function that reads any data takes `T: uxv::Data`.
 
 ## Names and defaults
 

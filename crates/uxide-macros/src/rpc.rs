@@ -23,11 +23,12 @@ pub enum Kind {
     Subscription,
 }
 
-/// `max_body = 10 << 20, time_limit = Duration::from_secs(60)`.
+/// `max_rules = 5000, max_body = 10 << 20, time_limit = Duration::from_secs(60)`.
 #[derive(Default)]
 pub struct Limits {
     max_body: Option<Expr>,
     time_limit: Option<Expr>,
+    max_rules: Option<Expr>,
 }
 
 impl Parse for Limits {
@@ -38,8 +39,10 @@ impl Parse for Limits {
             let place = match name.to_string().as_str() {
                 "max_body" => &mut limits.max_body,
                 "time_limit" => &mut limits.time_limit,
+                "max_rules" => &mut limits.max_rules,
                 _ => {
-                    let message = "a procedure takes `max_body = 10 << 20` and `time_limit = Duration::from_secs(60)`";
+                    let message = "a procedure takes `max_body = 10 << 20`, `time_limit = Duration::from_secs(60)` \
+                                   and `max_rules = 5000`";
                     return Err(Error::new(name.span(), message));
                 }
             };
@@ -131,8 +134,32 @@ pub fn procedure(kind: Kind, limits: Limits, function: ItemFn) -> syn::Result<To
     let inside = attrs.iter().filter(|own| !is_about(own, &["doc", "cfg", "deprecated"]));
     let max_body = limits.max_body.map(|most| quote!(limits.max_body = ::core::option::Option::Some(#most);));
     let time_limit = limits.time_limit.map(|time| quote!(limits.time_limit = ::core::option::Option::Some(#time);));
+    let max_rules = limits.max_rules.map(|most| quote!(limits.max_rules = ::core::option::Option::Some(#most);));
     let values: Vec<Ident> = (0..names.len()).map(|index| format_ident!("__input_{index}")).collect();
+    // At the type of the argument, for the error when a rule in it needs what this procedure has not.
+    let asked = types.iter().map(|own| quote_spanned!(own.span()=> #rpc::uxv::made::asked::<#context, #own>();));
+    let ask = (!types.is_empty()).then(|| {
+        quote! {
+            let __root = __given.root();
+        }
+    });
+    let run = (!types.is_empty()).then(|| {
+        quote! {
+            let mut __rules = #rpc::Rules::new(&*__root, (&&#rpc::Shared(&__context)).shared(), <#name as #rpc::Serve>::limits());
+            #(__rules.add(#texts, &#values);)*
+            if let ::core::option::Option::Some(wrong) = __rules.run().await? {
+                return ::core::result::Result::Ok(wrong);
+            }
+        }
+    });
     let served = on_server(&quote! {
+        const _: () = {
+            #[allow(dead_code)]
+            fn asked() {
+                #(#asked)*
+            }
+        };
+
         impl #rpc::Serve for #name {
             type Context = #context;
 
@@ -141,6 +168,7 @@ pub fn procedure(kind: Kind, limits: Limits, function: ItemFn) -> syn::Result<To
                 let mut limits = #rpc::Limits::default();
                 #max_body
                 #time_limit
+                #max_rules
                 limits
             }
 
@@ -149,12 +177,16 @@ pub fn procedure(kind: Kind, limits: Limits, function: ItemFn) -> syn::Result<To
                 #sig #block
 
                 ::std::boxed::Box::pin(async move {
+                    #[allow(unused_imports)]
+                    use #rpc::{IsNotShared as _, IsShared as _};
+                    #ask
                     #(let #values = __given.read::<#types>(#texts);)*
                     let __all = (|| ::core::option::Option::Some((#(#values?,)*)))();
                     let (#(#values,)*) = match __given.end(__all) {
                         ::core::result::Result::Ok(all) => all,
                         ::core::result::Result::Err(wrong) => return ::core::result::Result::Ok(wrong),
                     };
+                    #run
                     #rpc::#finish(#name(__context, #(#values),*).await)
                 })
             }
@@ -245,6 +277,9 @@ pub fn middleware(function: &ItemFn) -> syn::Result<TokenStream> {
     Ok(on_server(&quote! {
         #function
 
+        impl #rpc::uxv::made::Gives<#made> for #made {}
+        impl #rpc::uxv::made::Gives<<#parent as #rpc::Context>::Root> for #made {}
+
         impl #rpc::Context for #made {
             type Root = <#parent as #rpc::Context>::Root;
 
@@ -282,6 +317,8 @@ pub fn root(item: &Item) -> syn::Result<TokenStream> {
     Ok(on_server(&quote! {
         #item
 
+        impl #rpc::uxv::made::Gives<#name> for #name {}
+
         impl #rpc::Context for #name {
             #root
 
@@ -303,7 +340,137 @@ pub fn server(attribute: &TokenStream, item: &TokenStream) -> syn::Result<TokenS
             "`#[rpc::server]` takes nothing: what follows is for the server alone",
         ));
     }
-    Ok(on_server(item))
+    let served = on_server(item);
+    let rule = syn::parse2::<ItemFn>(item.clone()).ok().and_then(|function| rule(&function));
+    Ok(quote!(#served #rule))
+}
+
+/// The type of a reference without a life of its own.
+fn referenced(input: &FnArg) -> Option<&Type> {
+    let FnArg::Typed(input) = input else { return None };
+    match &*input.ty {
+        Type::Reference(own) if own.mutability.is_none() && own.lifetime.is_none() => Some(&*own.elem),
+        _ => None,
+    }
+}
+
+fn ends_with(own: &Type, name: &str) -> bool {
+    matches!(own, Type::Path(path) if path.path.segments.last().is_some_and(|last| last.ident == name))
+}
+
+/// What a rule may answer with, as it is written: `bool`, `Result<()>`, `Result<bool>`.
+fn is_verdict(returned: &ReturnType) -> bool {
+    let ReturnType::Type(_, own) = returned else { return false };
+    let is_unit = |own: &Type| matches!(own, Type::Tuple(tuple) if tuple.elems.is_empty());
+    ends_with(own, "bool") || inside(own, "Result").is_some_and(|own| is_unit(own) || ends_with(own, "bool"))
+}
+
+/// A type with the name of the function, for `#[uxv(server = name)]`. An app has the type too, since the struct with
+/// the rule is in it, but nothing of the function. For a function that cannot be a rule there is none.
+fn rule(function: &ItemFn) -> Option<TokenStream> {
+    let sig = &function.sig;
+    let inputs: Vec<&Type> = sig.inputs.iter().map(referenced).collect::<Option<_>>()?;
+    let [value, others @ .., context] = &inputs[..] else { return None };
+    let is_rule = sig.asyncness.is_some() && sig.generics.params.is_empty() && is_verdict(&sig.output);
+    // Something from the heap of another, like `&str`, is no context.
+    if !is_rule || !matches!(context, Type::Path(path) if !path.path.is_ident("str")) {
+        return None;
+    }
+    let (name, vis, rpc) = (&sig.ident, &function.vis, quote!(::uxide::rpc));
+    let made = quote!(#rpc::uxv::made);
+    let conditions: Vec<&Attribute> = function.attrs.iter().filter(|own| is_about(own, &["cfg"])).collect();
+    // How many of them are fields that the rule names, only the struct says.
+    let ways = (0..=others.len()).filter_map(|count| {
+        let (fields, rest) = others.split_at(count);
+        let (whole, place) = match rest {
+            [] => (None, false),
+            [own] if ends_with(own, "Place") => (None, true),
+            [own] => (Some(*own), false),
+            [own, place] if ends_with(place, "Place") => (Some(*own), true),
+            _ => return None,
+        };
+        let types: Vec<Ident> = (0..count).map(|at| format_ident!("__F{at}")).collect();
+        let hows: Vec<Ident> = (0..count).map(|at| format_ident!("__H{at}")).collect();
+        let given: Vec<Ident> = (0..count).map(|at| format_ident!("__field_{at}")).collect();
+        let free = whole.is_none().then(|| quote!(__W: 'a,));
+        let of = whole.map_or_else(|| quote!(__W), |own| quote!(#own));
+        let needs = whole.is_some();
+        let take = whole.map(|_| quote!(let __whole = __whole?;));
+        let pass = whole.map(|_| quote!(__whole,));
+        let place = place.then(|| quote!(&__place,));
+        Some(quote! {
+            #(#conditions)*
+            impl<'a, __V, #free #(#types,)* __H, #(#hows),*>
+                #made::ServerRule<'a, __V, (#(&'a #types,)*), #of, (__H, #(#hows,)*)> for #name
+            where
+                __V: #made::Reach<#value, __H>,
+                #(#types: #made::Reach<#fields, #hows>,)*
+            {
+                const NEEDS_WHOLE: bool = #needs;
+
+                #[allow(unused_variables)]
+                fn start(
+                    __value: &'a __V,
+                    (#(#given,)*): (#(&'a #types,)*),
+                    __whole: ::core::option::Option<&'a #of>,
+                    __place: #rpc::uxv::Place,
+                    __contexts: #made::Contexts<'a>,
+                ) -> ::core::option::Option<#made::Work<'a>> {
+                    let __value = #made::Reach::<#value, __H>::reach(__value)?;
+                    #(let #given = #made::Reach::<#fields, #hows>::reach(#given)?;)*
+                    #take
+                    let __context: &'a #context = __contexts.find();
+                    ::core::option::Option::Some(::std::boxed::Box::pin(async move {
+                        #[allow(unused_imports)]
+                        use #rpc::{SaysText as _, SaysOwn as _, SaysFailed as _};
+                        let __said = #name(__value, #(#given,)* #pass #place __context).await;
+                        (&&&#rpc::Said(::core::cell::Cell::new(::core::option::Option::Some(__said)))).verdict()
+                    }))
+                }
+            }
+        })
+    });
+    let served = on_server(&quote! {
+        #(#conditions)*
+        impl #made::OnServer for #name {
+            type Context = #context;
+        }
+
+        // The compiler calls a function unused if only a type that nobody makes calls it.
+        #(#conditions)*
+        const _: #name = #name {};
+        #(#ways)*
+    });
+    Some(quote! {
+        #(#conditions)*
+        #[doc(hidden)]
+        #[allow(non_camel_case_types, dead_code)]
+        #vis struct #name {}
+
+        #served
+
+        ::uxide::__in_app! {
+            #(#conditions)*
+            impl #made::OnServer for #name {
+                type Context = ();
+            }
+
+            #(#conditions)*
+            impl<'a, V, Others, W> #made::ServerRule<'a, V, Others, W, ()> for #name {
+                const NEEDS_WHOLE: bool = false;
+
+                fn start(
+                    _: &'a V,
+                    _: Others,
+                    _: ::core::option::Option<&'a W>,
+                    _: #rpc::uxv::Place,
+                    _: #made::Contexts<'a>,
+                ) -> ::core::option::Option<#made::Work<'a>> {
+                    ::core::option::Option::None
+                }
+            }
+        }
+    })
 }
 
 /// A procedure, or a router with more of them.

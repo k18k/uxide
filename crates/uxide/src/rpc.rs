@@ -165,6 +165,8 @@ mod alarm;
 #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 mod feeds;
 #[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
+mod rules;
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
 mod service;
 #[cfg(all(test, not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))))]
 mod tests;
@@ -188,8 +190,15 @@ pub use service::{
     passed, plain,
 };
 
+/// For the code that the macros write.
+#[doc(hidden)]
+pub use uxv;
+
 pub use crate::platform::{Request, Response};
 pub use crate::streams::{Subscription, subscription};
+#[doc(hidden)]
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
+pub use rules::{IsNotShared, IsShared, Rules, Said, SaysFailed, SaysOwn, SaysText, Shared};
 pub use uxide_macros::{
     RpcError as Error, rpc_middleware as middleware, rpc_mutation as mutation, rpc_query as query, rpc_root as root,
     rpc_router as router, rpc_server as server, rpc_subscription as subscription,
@@ -207,9 +216,23 @@ macro_rules! __on_server {
     ($($code:tt)*) => { $($code)* };
 }
 
+#[cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __in_app {
+    ($($code:tt)*) => {};
+}
+
 #[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))]
 #[doc(hidden)]
 #[macro_export]
 macro_rules! __on_server {
     ($($code:tt)*) => {};
+}
+
+#[cfg(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __in_app {
+    ($($code:tt)*) => { $($code)* };
 }

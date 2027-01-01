@@ -137,7 +137,7 @@ impl FromStr for Time {
 
 macro_rules! stored_as_text {
     ($kind:ty, $format:literal) => {
-        impl<W> uxv::Part<W> for $kind {}
+        uxv::plain!($kind);
 
         impl uxv::Uxv for $kind {
             fn read(json: uxv::Json<'_>, at: &mut uxv::Check) -> Option<Self> {

@@ -231,7 +231,7 @@ impl Theme {
     }
 }
 
-impl<W> uxv::Part<W> for Color {}
+uxv::plain!(Color);
 
 /// As in [`Color::parse`].
 impl uxv::Uxv for Color {
@@ -261,7 +261,7 @@ impl uxv::Uxv for Color {
     }
 }
 
-impl<W> uxv::Part<W> for Theme {}
+uxv::plain!(Theme);
 
 /// Its colors, sizes and tables. Fonts do not come with data, and are not written.
 impl uxv::Uxv for Theme {

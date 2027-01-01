@@ -10,6 +10,7 @@ mod object;
 mod own;
 mod rules;
 mod schema;
+mod serve;
 mod types;
 
 pub use errors::{Check, Errors, Issue, Step};
@@ -30,6 +31,7 @@ pub mod made {
     pub use crate::own::{Alone, late, of_all, rule};
     pub use crate::rules::*;
     pub use crate::schema::{Shape, any_of, described, holds, limit, one_of, tuple, value_of};
+    pub use crate::serve::*;
     pub use crate::types::{read_text, write_as_text};
 }
 

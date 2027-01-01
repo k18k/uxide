@@ -361,7 +361,62 @@ A procedure with `order: Order` runs only for an order that is right, so it chec
 
 - **What nobody knows is refused**, such as a misspelled field. `#[uxv(loose)]` at a struct ignores it.
 - **An app reads answers as they come**: it ignores new fields and runs no rules, so that a newer server does not break it.
-- **The rules see only the data.** What needs the database belongs into the procedure.
+
+### Rules that ask the server
+
+Whether a product is in stock only the server knows. Such a rule is a function with `#[rpc::server]`, and stands at the field like the others:
+
+```rust
+mod api {
+    use uxide::rpc;
+    use uxv::Uxv;
+
+    #[derive(Uxv)]
+    pub struct Order {
+        pub lines: Vec<Line>,
+    }
+
+    #[derive(Uxv)]
+    #[uxv(in = Order)]
+    pub struct Line {
+        pub product: usize,
+        #[uxv(min = 1, server = is_in_stock(product))]
+        pub count: u32,
+    }
+
+    #[rpc::server]
+    async fn is_in_stock(count: &u32, product: &usize, app: &App) -> Result<(), String> {
+        let left = app.stock.get(*product).copied().unwrap_or(0);
+        if *count <= left { Ok(()) } else { Err(format!("Only {left} are left")) }
+    }
+
+    #[rpc::root]
+    #[derive(Clone)]
+    pub struct App {
+        pub stock: Vec<u32>,
+    }
+
+    #[rpc::mutation]
+    pub async fn buy(_app: App, order: Order) -> rpc::Result<usize> {
+        Ok(order.lines.len()) // everything is in stock
+    }
+
+    rpc::router! { buy }
+}
+# use api::*;
+# let server = router(App { stock: vec![5] });
+# let order = Order { lines: vec![Line { product: 0, count: 9 }] };
+# let answer = uxide::headless::wait_for(server.answer(buy(order).into()));
+# assert!(answer.text().contains("order.lines[0].count: Only 5 are left"), "{}", answer.text());
+```
+
+- **It takes what it needs**, in this order: the value, the fields that it names, the whole such as `&Order`, `&uxv::Place`, and always a context at the end. That is the one with `#[rpc::root]`, or the context of the procedure, such as `&Session`.
+- **A procedure that lacks the context does not compile**: "a rule of the server needs `&Session`, and this procedure has only `App`".
+- **Nothing of it is in the app.** Import it without `#[rpc::server]` if it is in another module: the app knows its name.
+- **It answers** with `bool`, or with `Result<(), E>`. `E` is a text for the user, your own error with `#[derive(Uxv, rpc::Error)]`, whose name becomes the code of the mistake, or a `uxv::Issue`. With an `rpc::Result<bool>`, `?` works for a database that fails: the app then hears that something went wrong, and nothing about the input.
+- **It runs by itself** before the procedure, after all other rules and only if they have found nothing. All answers come at once.
+- **One after another, and at most 1000 for one input.** For more write `#[rpc::mutation(max_rules = 5000)]`. For a long list, one rule at the list that asks the database once is faster than one at each item.
+- Between the rule and the procedure somebody else can buy the last one. What must not happen twice is still for the transaction in the procedure.
 
 ## Apps that are not updated
 

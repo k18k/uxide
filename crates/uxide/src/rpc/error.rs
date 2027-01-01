@@ -110,7 +110,7 @@ impl<E: fmt::Debug> fmt::Debug for Error<E> {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Never {}
 
-impl<W> uxv::Part<W> for Never {}
+uxv::plain!(Never);
 
 impl Uxv for Never {
     fn read(_: Json<'_>, at: &mut Check) -> Option<Self> {

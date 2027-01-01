@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use crate::{Json, Part, Place, Schemas, Uxv};
+use crate::{Json, Place, Schemas, Uxv};
 
 /// One step on the way to a value: the key of an object, or the place in a list.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -11,8 +11,6 @@ pub enum Step {
     Key(Cow<'static, str>),
     At(usize),
 }
-
-impl<W> Part<W> for Step {}
 
 impl Uxv for Step {
     fn read(json: Json<'_>, at: &mut Check) -> Option<Self> {
@@ -61,11 +59,19 @@ pub struct Issue {
     pub code: Cow<'static, str>,
     /// What belongs to the code, such as the smallest number that is allowed.
     pub limit: Option<Cow<'static, str>>,
+    /// What to say about it to the person who has made the mistake, from a rule that knows more than others.
+    pub text: Option<Cow<'static, str>>,
 }
 
 impl Issue {
     pub fn new(code: impl Into<Cow<'static, str>>, limit: Option<Cow<'static, str>>) -> Self {
-        Issue { path: Vec::new(), code: code.into(), limit }
+        Issue { path: Vec::new(), code: code.into(), limit, text: None }
+    }
+
+    /// Adds what to say about it: `Issue::new("sold_out", None).text("Only 3 of these are left")`.
+    pub fn text(mut self, text: impl Into<Cow<'static, str>>) -> Self {
+        self.text = Some(text.into());
+        self
     }
 
     /// The same in a field.
@@ -76,6 +82,9 @@ impl Issue {
 
     /// A sentence in English, without the place.
     pub fn message(&self) -> String {
+        if let Some(text) = &self.text {
+            return text.to_string();
+        }
         let limit = self.limit.as_deref().unwrap_or_default();
         match &*self.code {
             "syntax" => format!("is not JSON: expected {limit}"),
@@ -109,7 +118,7 @@ impl fmt::Display for Issue {
             }
         }
         if !self.path.is_empty() {
-            formatter.write_str(" ")?;
+            formatter.write_str(if self.text.is_some() { ": " } else { " " })?;
         }
         formatter.write_str(&self.message())
     }
@@ -163,7 +172,7 @@ impl Check {
     /// Something is wrong with the value here. After 100 of them no more are kept.
     pub fn issue(&mut self, code: impl Into<Cow<'static, str>>, limit: Option<Cow<'static, str>>) {
         if self.issues.len() < MOST {
-            self.issues.push(Issue { path: self.place.steps.clone(), code: code.into(), limit });
+            self.issues.push(Issue { path: self.place.steps.clone(), ..Issue::new(code, limit) });
         }
     }
 
@@ -211,6 +220,17 @@ impl Check {
     pub(crate) fn inside(&mut self, mut issue: Issue) {
         issue.path.splice(..0, self.place.steps.iter().cloned());
         self.add(vec![issue]);
+    }
+
+    /// Runs something as if it were at this place.
+    pub(crate) fn stand(&mut self, path: Vec<Step>, run: impl FnOnce(&mut Self)) {
+        let before = std::mem::replace(&mut self.place.steps, path);
+        run(self);
+        self.place.steps = before;
+    }
+
+    pub(crate) fn is_full(&self) -> bool {
+        self.issues.len() >= MOST
     }
 
     pub(crate) fn depth(&self) -> usize {
