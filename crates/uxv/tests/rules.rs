@@ -562,3 +562,105 @@ fn a_part_of_a_generic_whole_and_of_several_wholes() {
     );
     assert_eq!(said::<Offer>(r#"{ "on_sale": [1], "best": { "product": 3 } }"#), ["best.product: is_there"]);
 }
+
+/// A part without its whole: its own rules run, and those that read the whole do not.
+#[test]
+fn a_part_can_be_checked_alone() {
+    #[derive(Uxv)]
+    struct Order {
+        country: String,
+        address: Address,
+    }
+    #[derive(Uxv)]
+    #[uxv(in = Order, rule = is_somewhere, rule = is_in_the_country)]
+    struct Address {
+        #[uxv(min = 1)]
+        city: String,
+        #[uxv(rule = has_digits, rule = fits)]
+        postcode: String,
+        people: Vec<Person>,
+    }
+    #[derive(Uxv)]
+    #[uxv(in = Order)]
+    struct Person {
+        #[uxv(min = 1, rule = fits)]
+        name: String,
+        /// A whole of its own, whose rules run everywhere.
+        pair: Pair,
+    }
+    #[derive(Uxv)]
+    struct Pair {
+        #[uxv(rule = differs)]
+        a: u8,
+        b: u8,
+    }
+    fn has_digits(text: &str) -> bool {
+        text.contains(|letter: char| letter.is_ascii_digit())
+    }
+    fn fits(_: &str, order: &Order) -> bool {
+        order.country == "PL"
+    }
+    fn is_somewhere(address: &Address) -> bool {
+        address.city != "Nowhere"
+    }
+    fn is_in_the_country(_: &Address, order: &Order) -> bool {
+        order.country == "PL"
+    }
+    fn differs(a: &u8, pair: &Pair) -> bool {
+        *a != pair.b
+    }
+    let address = |city: &str, postcode: &str, a: u8| {
+        format!(
+            r#"{{ "city": "{city}", "postcode": "{postcode}", "people": [{{ "name": "Ada", "pair": {{ "a": {a}, "b": 2 }} }}] }}"#
+        )
+    };
+    let good = address("Oslo", "0150", 1);
+    assert!(said::<Address>(&good).is_empty());
+    assert_eq!(
+        said::<Order>(&format!(r#"{{ "country": "NO", "address": {good} }}"#)),
+        ["address.people[0].name: fits", "address.postcode: fits"]
+    );
+    assert_eq!(said::<Address>(&address("", "x", 1)), ["city: minLength", "postcode: has_digits"]);
+    assert_eq!(said::<Address>(&address("Oslo", "1", 2)), ["people[0].pair.a: differs"]);
+    let alone = Address::from_json(&address("Nowhere", "1", 1)).err().unwrap();
+    assert_eq!((alone.0.len(), alone.0[0].code.as_ref()), (1, "is_somewhere"));
+    // In a list, in a map, and made by the program.
+    assert_eq!(
+        said::<Vec<Option<Address>>>(&format!("[null, {}]", address("Oslo", "x", 1))),
+        ["[1].postcode: has_digits"]
+    );
+    assert!(Address { city: "Oslo".into(), postcode: "1".into(), people: vec![] }.check().is_ok());
+}
+
+/// Generic structs that hold parts, wholes and each other.
+#[test]
+fn a_generic_struct_holds_whatever_fits() {
+    #[derive(Uxv)]
+    struct Envelope<T> {
+        #[uxv(min = 1)]
+        to: String,
+        content: T,
+        more: Vec<Envelope<T>>,
+    }
+    #[derive(Uxv)]
+    struct Order {
+        max: u32,
+        lines: Vec<Line>,
+    }
+    #[derive(Uxv)]
+    #[uxv(in = Order)]
+    struct Line {
+        #[uxv(rule = is_enough)]
+        count: u32,
+    }
+    fn is_enough(count: &u32, order: &Order) -> bool {
+        *count <= order.max
+    }
+    let order = r#"{ "max": 1, "lines": [{ "count": 2 }] }"#;
+    let text =
+        format!(r#"{{ "to": "", "content": {order}, "more": [{{ "to": "a", "content": {order}, "more": [] }}] }}"#);
+    assert_eq!(
+        said::<Envelope<Order>>(&text),
+        ["to: minLength", "content.lines[0].count: is_enough", "more[0].content.lines[0].count: is_enough"]
+    );
+}

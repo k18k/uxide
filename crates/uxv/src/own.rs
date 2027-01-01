@@ -167,9 +167,15 @@ pub fn late<W, F: Rule<V, Others, W, How>, V, Others, How>(
 }
 
 /// Runs a rule of a struct, for which all of its fields have to be right.
-pub fn of_all<W, F: Rule<V, (), W, How>, V, How>(rule: F, name: &'static str, value: &V, whole: &W, at: &mut Check) {
-    if at.is_right() {
-        rule.run(name, value, (), Some(whole), at);
+pub fn of_all<W, F: Rule<V, (), W, How>, V, How>(
+    rule: F,
+    name: &'static str,
+    value: &V,
+    whole: Option<&W>,
+    at: &mut Check,
+) {
+    if (whole.is_some() || !F::NEEDS_WHOLE) && at.is_right() {
+        rule.run(name, value, (), whole, at);
     }
 }
 
@@ -188,10 +194,14 @@ pub trait Part<W> {
     fn walk(&self, _whole: &W, _at: &mut Check) {}
 }
 
-/// Data that is a whole of its own, and no part of something else. What reads any data takes `T: uxv::Data`.
-pub trait Data: crate::Uxv + Part<Self> {}
+/// Around data that stands in nothing. A struct with `#[uxv(in = …)]` leaves out the rules that read the whole then.
+pub struct Alone;
 
-impl<T: crate::Uxv + Part<T>> Data for T {}
+/// What can be read and checked: every type with `#[derive(Uxv)]`, and those that hold one. What reads any data takes
+/// `T: uxv::Data`.
+pub trait Data: crate::Uxv + Part<Alone> {}
+
+impl<T: crate::Uxv + Part<Alone>> Data for T {}
 
 macro_rules! plain {
     ($($kind:ty),*) => {$(impl<W> Part<W> for $kind {})*};
