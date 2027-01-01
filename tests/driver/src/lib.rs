@@ -94,17 +94,12 @@ fn Shop() -> impl IntoView {
 
 /// A call comes in while the app is used, and the caller gives up.
 async fn ring() -> String {
-    let call = Ring {
-        id: "1".into(),
-        name: "Ada".into(),
-        text: "A call".into(),
-        is_video: false,
-        own_sound: true,
-        link: "/details".into(),
-        seconds: 5,
-    };
-    Ringing::ring(call).or(|| ()).await;
-    Ringing::stop("1").or(|| ()).await;
+    Ring::new("1", "Ada").text("A call").own_sound().link("/details").seconds(5).ring();
+    Ringing::stop("1");
+    // One that the user starts.
+    Ring::new("2", "Ola").video().call();
+    Ringing::connected("2");
+    Ringing::stop("2");
     "it rang".into()
 }
 

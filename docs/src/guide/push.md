@@ -132,15 +132,13 @@ There is no screen and no component when this runs, so it works with `data_dir`,
 use uxide::notifications::Wake;
 use uxide::ringing::{Ring, RingEvent, Ringing};
 
-Wake::Ring(Ring {
-    id: "7".into(),
-    name: "Ada".into(),
-    text: "Video call".into(),
-    is_video: true,
-    own_sound: true, // the app has `CallSound`, and not a web view
-    link: "/calls/7".into(), // opens when the user answers
-    seconds: 30,
-})
+Wake::Ring(
+    Ring::new("7", "Ada")
+        .text("Video call")
+        .video()
+        .own_sound() // the app has `CallSound`, and not a web view
+        .link("/calls/7"), // opens when the user answers
+)
 
 // In the function with #[uxide::wake]:
 Ringing::on_event(async |id, event| match event {
@@ -156,9 +154,41 @@ Ringing::on_event(async |id, event| match event {
 
 - With `own_sound`, for an app that [carries the sound itself](#the-call-itself), iOS keeps the call as one of its own. It works on a locked phone: the app starts behind the lock, opens the `link`, and `CallSound::start` waits until the system has turned the sound on. Hanging up and muting on the lock screen come as `RingEvent::Ended` and `RingEvent::Muted`. At the end call `Ringing::stop(id)`, and `Ringing::mute(id, on)` after a tap on a button of yours.
 - Without it, iOS brings the app to the front, on a locked phone once it is unlocked. The call of the system ends there, because it would keep the microphone and the camera from a web view.
- `Ringing::ring(…)` rings from the app itself.
+- The phone rings for 30 seconds, or as long as `.seconds(…)` says. `Ring::new(…).ring()` rings from the app itself.
 
-**iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ringing::ring` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `Ringing::ring(ring).await`, which keeps the call on the phone, and then asks your server for that message. It needs no permission of Apple.
+**iOS starts a closed app for a call only with a message of its own kind.** Its token comes to `Ringing::on_token`, and the message goes to the topic `<id of the app>.voip` with `apns-push-type: voip`. If your server knows about the call, it sends that one right away, after an app with `Ring::new(…).ring()` has kept who calls. If it does not, because everything is encrypted, the code in `on_wake` calls `ring()` on it, which keeps the call on the phone before the next line runs, and then asks your server for that message. It needs no permission of Apple.
+
+### Calls that the user starts
+
+On iOS the system wants to know of these too. Then the call is on the lock screen with its buttons, and when the phone itself is called meanwhile, it asks whether to end yours.
+
+```rust
+use uxide::prelude::*;
+use uxide::ringing::{Ring, Ringing};
+
+#[component]
+fn Friend() -> impl IntoView {
+    let call = || {
+        Ring::new("7", "Ada").video().link("/calls/7").call();
+        // Now `CallSound::start("Ada")`, and tell the server.
+    };
+    ux! {
+        View {
+            Button { on_click: call, "Call Ada" }
+            Button { on_click: || Ringing::stop("7"), "Hang up" }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Friend);
+# app.click("Call Ada");
+```
+
+- `Ringing::connected("7")` when the other side answers: the system counts the time from then on.
+- `Ringing::stop("7")` at the end, whoever ends it.
+- Hanging up and muting on the lock screen come to `Ringing::on_event` as `RingEvent::Ended` and `RingEvent::Muted`, and `Ended` comes also when iOS does not allow the call. `Ringing::mute("7", on)` after a tap on a button of yours.
+- Call it before `CallSound::start`, which waits until the system has turned the sound on. It is for apps with [`CallSound`](#the-call-itself): a web view would get no microphone.
+- On Android the notification of `CallSound` shows the call, and these lines do nothing more.
+- The iOS simulator has no screen for calls and would end each at once, so there the call is only in your app.
 
 ### The call itself
 

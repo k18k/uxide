@@ -36,6 +36,11 @@ class Ringing {
         call.reply()
     }
 
+    /** Android has no screen of its own for a call that the user starts. The notification is from `CallSound`. */
+    fun call(call: Call) = call.reply()
+
+    fun connected(call: Call) = call.reply()
+
     /** Only iOS has one of its own for calls. */
     fun tokens(call: Call) = Unit
 

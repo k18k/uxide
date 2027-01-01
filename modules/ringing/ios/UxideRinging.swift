@@ -34,6 +34,8 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
     }()
     /// The calls that the system knows of.
     private static var calls: [UUID: (ring: Ring, isAnswered: Bool)] = [:]
+    /// Calls that the user has started in the simulator, without the system.
+    private static var onlyInApp: Set<String> = []
     /// Whether the system has given the sound to a call, and who waits for that.
     private static var isHeard = false
     private static var waiting: [() -> Void] = []
@@ -54,14 +56,52 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         call.reply()
     }
 
+    /// The user calls somebody.
+    @objc func call(_ call: UxideCall) {
+        guard let ring = try? call.decode(Asked.self).ring else { return call.fail("a call without its name") }
+        call.reply()
+        #if targetEnvironment(simulator)
+        // It has no screen for a call, and ends each one at once. Nobody could try an app that hangs up then.
+        Self.onlyInApp.insert(ring.id)
+        #else
+        Self.start(ring)
+        #endif
+    }
+
+    private static func start(_ ring: Ring) {
+        guard !calls.values.contains(where: { $0.ring.id == ring.id }) else { return }
+        let uuid = UUID()
+        // Like one that was answered: `CallSound` waits for the system, and hanging up ends it.
+        calls[uuid] = (ring, true)
+        let start = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: ring.name))
+        start.isVideo = ring.is_video
+        CXCallController().request(CXTransaction(action: start)) { problem in
+            guard let problem else { return }
+            NSLog("iOS does not allow the call: %@", problem.localizedDescription)
+            DispatchQueue.main.async {
+                if calls.removeValue(forKey: uuid) != nil { say(ring.id, "ended") }
+            }
+        }
+    }
+
+    @objc func connected(_ call: UxideCall) {
+        let id = call.string("id")
+        for (uuid, one) in Self.calls where one.ring.id == id {
+            Self.provider.reportOutgoingCall(with: uuid, connectedAt: nil)
+        }
+        call.reply()
+    }
+
     @objc func stop(_ call: UxideCall) {
         let id = call.string("id")
+        Self.onlyInApp.remove(id)
         for (uuid, one) in Self.calls where one.ring.id == id { Self.end(uuid, .remoteEnded) }
         call.reply()
     }
 
     @objc func mute(_ call: UxideCall) {
         let id = call.string("id")
+        if Self.onlyInApp.contains(id) { Self.say(id, call.bool("on") ? "muted" : "unmuted") }
         for (uuid, one) in Self.calls where one.ring.id == id && one.isAnswered {
             let action = CXSetMutedCallAction(call: uuid, muted: call.bool("on"))
             CXCallController().request(CXTransaction(action: action)) { _ in }
@@ -97,16 +137,7 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         if let (uuid, _) = calls.first(where: { $0.value.ring.id == ring.id }) { return again(uuid, done) }
         let uuid = UUID()
         calls[uuid] = (ring, false)
-        let update = CXCallUpdate()
-        update.remoteHandle = CXHandle(type: .generic, value: ring.name)
-        update.localizedCallerName = ring.name
-        // For a voice call iOS keeps its own screen and leaves the app behind, which is wrong if the app needs its own.
-        update.hasVideo = ring.is_video || !ring.own_sound
-        update.supportsHolding = false
-        update.supportsGrouping = false
-        update.supportsUngrouping = false
-        update.supportsDTMF = false
-        provider.reportNewIncomingCall(with: uuid, update: update) { problem in
+        provider.reportNewIncomingCall(with: uuid, update: update(ring)) { problem in
             DispatchQueue.main.async {
                 // Do Not Disturb, or a blocked caller.
                 if problem != nil { calls[uuid] = nil }
@@ -117,6 +148,20 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(ring.seconds)) {
             if calls[uuid]?.isAnswered == false { end(uuid, .unanswered) }
         }
+    }
+
+    /// What the screens of the system show of a call.
+    private static func update(_ ring: Ring) -> CXCallUpdate {
+        let update = CXCallUpdate()
+        update.remoteHandle = CXHandle(type: .generic, value: ring.name)
+        update.localizedCallerName = ring.name
+        // For a voice call iOS keeps its own screen and leaves the app behind, which is wrong if the app needs its own.
+        update.hasVideo = ring.is_video || !ring.own_sound
+        update.supportsHolding = false
+        update.supportsGrouping = false
+        update.supportsUngrouping = false
+        update.supportsDTMF = false
+        return update
     }
 
     /// The same call once more, from a second message or from the app itself. iOS wants to hear of a call for each
@@ -171,6 +216,15 @@ final class UxideRinging: NSObject, UxideStartsWithApp, UxideHoldsCall, PKPushRe
         let held = Self.calls.values.filter { $0.isAnswered && $0.ring.own_sound }
         Self.calls = [:]
         for one in held { Self.say(one.ring.id, "ended") }
+    }
+
+    func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
+        guard let ring = Self.calls[action.callUUID]?.ring else { return action.fail() }
+        // The system turns the sound on after this, and wants to know before what kind it is.
+        try? AVAudioSession.sharedInstance().setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetoothHFP])
+        action.fulfill()
+        provider.reportCall(with: action.callUUID, updated: Self.update(ring))
+        provider.reportOutgoingCall(with: action.callUUID, startedConnectingAt: nil)
     }
 
     func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {

@@ -82,6 +82,9 @@ final class UxideRinging: NSObject {
     }
 
     @objc func stop(_ call: UxideCall) { call.reply() }
+    // The user starts no call from here.
+    @objc func call(_ call: UxideCall) { call.reply() }
+    @objc func connected(_ call: UxideCall) { call.reply() }
 }
 
 /// The number on the icon comes with the message that is being looked at.
