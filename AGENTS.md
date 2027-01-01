@@ -22,6 +22,7 @@ Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps w
 | `crates/uxide-cli/src/` | The `uxide` command |
 | `crates/uxide-cli/templates/` | The Xcode, Gradle and web projects it generates |
 | `crates/uxpdf/`, `crates/uxpdf-macros/` | PDF documents as components: a project of its own that does not use `uxide`, with its own version. Its documentation is the mdBook in `crates/uxpdf/docs/`; its code blocks run as doctests, and `playground/` in it, which runs documents without a compiler, draws their pictures. A new element or property goes into `view.rs`, `playground/src/views.rs`, `playground/src/page.html` and the book |
+| `crates/uxv/`, `crates/uxv-macros/` | One struct for JSON, its rules and its JSON Schema: a project of its own with its own version, without any dependency, also in the macro. Its documentation is its `README.md`, whose code blocks run as doctests. `tests/like_serde.rs` compares it with `serde_json` on random data |
 | `modules/` | Everything with native code, a folder for each module: `camera`, `database`, `sockets` and others are a part of `uxide` (`uxide::camera`) and go into an app only if it calls them. A new module is a folder here, never a crate. See [its README](modules/README.md) |
 | `Cargo.toml` | The package `uxide` and the workspace. The package is here so that it can contain `modules/` |
 | `docs/support.toml` | What works where, for every element, module and command. `scripts/support.py` makes [the page](docs/src/reference/support.md) of it and fails when an element or a module has no row |

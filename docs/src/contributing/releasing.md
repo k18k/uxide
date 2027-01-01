@@ -75,6 +75,10 @@ If publishing stops halfway, run the failed jobs again: crates that are already 
 git tag v0.1.1-uxpdf && git push origin v0.1.1-uxpdf
 ```
 
+## uxv
+
+The same with `uxv` and `uxv-macros`, `crates/uxv/CHANGELOG.md` and a tag that ends in `-uxv`.
+
 ## The first release of a crate
 
 crates.io can trust a workflow only for a crate that exists, so a new crate is published once by hand.

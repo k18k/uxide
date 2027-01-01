@@ -1,0 +1,620 @@
+//! Writes the code. It is put together as text, and what comes from the app goes in as it was, so that the compiler
+//! shows a mistake where it is.
+
+use proc_macro::{Group, TokenStream, TokenTree};
+
+use crate::input::{Body, Container, Default, Field, Input, Rules, Shape, Variant, Way};
+use crate::{Problem, Result};
+
+/// What goes into the text later, under a name.
+#[derive(std::default::Default)]
+struct Parts(Vec<TokenStream>);
+
+const PART: &str = "__uxv_part_";
+
+impl Parts {
+    fn put(&mut self, tokens: TokenStream) -> String {
+        self.0.push(tokens);
+        format!("{PART}{}", self.0.len() - 1)
+    }
+
+    fn fill(&self, code: TokenStream) -> TokenStream {
+        code.into_iter()
+            .flat_map(|token| match token {
+                TokenTree::Ident(ident) => match ident.to_string().strip_prefix(PART).map(str::parse::<usize>) {
+                    Some(Ok(place)) => self.0[place].clone(),
+                    _ => TokenTree::Ident(ident).into(),
+                },
+                TokenTree::Group(group) => {
+                    let mut filled = Group::new(group.delimiter(), self.fill(group.stream()));
+                    filled.set_span(group.span());
+                    TokenTree::Group(filled).into()
+                }
+                other => TokenStream::from(other),
+            })
+            .collect()
+    }
+}
+
+pub fn all(input: Input) -> Result<TokenStream> {
+    let mut parts = Parts::default();
+    let name = input.name.to_string();
+    let span = input.name.span();
+    let words = words(&input.docs, &mut parts);
+    let made = match &input.body {
+        Body::Struct(shape) => of_struct(shape, &input.attributes, &words, &mut parts),
+        Body::Enum(variants) => of_enum(variants, &input.attributes, &words, &mut parts),
+    };
+    let generics = input.generics;
+    let (params, names, wheres) = (parts.put(generics.params), parts.put(generics.names), parts.put(generics.wheres));
+    let Made { uxv, fields } = made;
+    let fields = fields.map_or(String::new(), |fields| {
+        format!("#[automatically_derived] impl {params} ::uxv::made::Fields for {name} {names} {wheres} {{ {fields} }}")
+    });
+    let code = format!(
+        "#[automatically_derived] #[allow(clippy::all, unused)] impl {params} ::uxv::Uxv for {name} {names} {wheres} {{ {uxv} }} {fields}"
+    );
+    let code = code.parse().map_err(|error| Problem(span, format!("uxv has written code that is none: {error}")))?;
+    Ok(parts.fill(code))
+}
+
+struct Made {
+    uxv: String,
+    /// For those that have names, which can stand among those of another struct.
+    fields: Option<String>,
+}
+
+const READ: &str = "fn read(json: ::uxv::Json<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self>";
+const WRITE: &str = "fn write(&self, out: &mut ::std::string::String)";
+const SCHEMA: &str = "fn schema(schemas: &mut ::uxv::Schemas) -> ::uxv::Json<'static>";
+const CHECK: &str = "fn check_in(&self, at: &mut ::uxv::Check)";
+const SOME: &str = "::core::option::Option::Some";
+const NONE: &str = "::core::option::Option::None";
+
+fn words(docs: &[TokenTree], parts: &mut Parts) -> String {
+    let lines: Vec<String> = docs.iter().map(|line| parts.put(line.clone().into())).collect();
+    format!("&[{}]", lines.join(", "))
+}
+
+fn of_struct(shape: &Shape, attributes: &Container, words: &str, parts: &mut Parts) -> Made {
+    let of_self: fn(&Field) -> String = |field| format!("(&self.{})", field.own);
+    match shape {
+        Shape::Unit => Made {
+            uxv: format!(
+                "{READ} {{ <() as ::uxv::Uxv>::read(json, at).map(|_| Self) }}
+                {WRITE} {{ out.push_str(\"null\"); }}
+                {SCHEMA} {{ <() as ::uxv::Uxv>::schema(schemas) }}"
+            ),
+            fields: None,
+        },
+        Shape::Named(fields) => {
+            let code = Named::new(fields, attributes.has_default, parts);
+            let close = if attributes.is_loose { "" } else { "object.close(at);" };
+            let default = match attributes.has_default {
+                true => "let __default: Self = ::core::default::Default::default();",
+                false => "",
+            };
+            Made {
+                uxv: format!(
+                    "{READ} {{
+                        let mut object = ::uxv::made::Object::open(json, at)?;
+                        let value = <Self as ::uxv::made::Fields>::read_fields(&mut object, at);
+                        {close}
+                        value
+                    }}
+                    {WRITE} {{
+                        ::uxv::made::Entries::write(out, |entries| ::uxv::made::Fields::write_fields(self, entries));
+                    }}
+                    {SCHEMA} {{
+                        schemas.named::<Self>(|schemas| {{
+                            let mut shape = ::uxv::made::Shape::default();
+                            <Self as ::uxv::made::Fields>::shape(&mut shape, schemas);
+                            ::uxv::made::described(shape.end({loose}), {words})
+                        }})
+                    }}
+                    {CHECK} {{ {check} }}",
+                    loose = attributes.is_loose,
+                    check = code.check(fields, of_self, parts),
+                ),
+                fields: Some(format!(
+                    "fn read_fields(object: &mut ::uxv::made::Object<'_>, at: &mut ::uxv::Check) -> ::core::option::Option<Self> {{
+                        {default}
+                        {read}
+                        {SOME}(Self {{ {all} }})
+                    }}
+                    fn write_fields(&self, entries: &mut ::uxv::made::Entries<'_>) {{ {write} }}
+                    fn shape(shape: &mut ::uxv::made::Shape, schemas: &mut ::uxv::Schemas) {{ {shape} }}",
+                    read = code.read,
+                    all = code.all,
+                    write = write_named(fields, of_self, parts),
+                    shape = code.shape,
+                )),
+            }
+        }
+        Shape::Tuple(fields) => {
+            let content = tuple(fields, parts);
+            // One field alone is the value itself, with what may be missing in it.
+            let like_it = match &fields[..] {
+                [field] if matches!(field.way, Way::Usual) => {
+                    let kind = parts.put(field.kind.clone());
+                    format!(
+                        "fn null() -> ::core::option::Option<Self> {{ <{kind} as ::uxv::Uxv>::null().map(Self) }}
+                        fn missing() -> ::core::option::Option<Self> {{ <{kind} as ::uxv::Uxv>::missing().map(Self) }}
+                        fn is_missing(&self) -> bool {{ ::uxv::Uxv::is_missing(&self.0) }}"
+                    )
+                }
+                _ => String::new(),
+            };
+            Made {
+                uxv: format!(
+                    "{READ} {{ {read} {SOME}(Self({all})) }}
+                    {WRITE} {{ {write} }}
+                    {SCHEMA} {{ schemas.named::<Self>(|schemas| ::uxv::made::described({schema}, {words})) }}
+                    {CHECK} {{ {check} }}
+                    {like_it}",
+                    read = content.read,
+                    all = content.all,
+                    write = write_tuple(fields, of_self, parts),
+                    schema = content.schema,
+                    check = check_tuple(fields, of_self, parts),
+                ),
+                fields: None,
+            }
+        }
+    }
+}
+
+/// How a field is read from `json`.
+fn read_one(field: &Field, parts: &mut Parts) -> String {
+    let kind = parts.put(field.kind.clone());
+    match &field.way {
+        Way::Text => format!("::uxv::made::read_text::<{kind}>(json, at)"),
+        Way::With(path) => format!("{}::read(json, at)", parts.put(path.clone())),
+        _ => format!("<{kind} as ::uxv::Uxv>::read(json, at)"),
+    }
+}
+
+fn write_one(field: &Field, value: &str, parts: &mut Parts) -> String {
+    match &field.way {
+        Way::Text => format!("::uxv::made::write_as_text({value}, out)"),
+        Way::With(path) => format!("{}::write({value}, out)", parts.put(path.clone())),
+        _ => format!("::uxv::Uxv::write({value}, out)"),
+    }
+}
+
+fn schema_one(field: &Field, parts: &mut Parts) -> String {
+    let kind = parts.put(field.kind.clone());
+    let mut schema = match &field.way {
+        Way::Text => "::uxv::of_type(\"string\")".to_string(),
+        Way::With(path) => format!("{}::schema(schemas)", parts.put(path.clone())),
+        _ => format!("<{kind} as ::uxv::Uxv>::schema(schemas)"),
+    };
+    if let Some(label) = &field.label {
+        schema.push_str(&format!(".with(\"title\", {})", parts.put(label.clone())));
+    }
+    schema.push_str(&keywords(&field.rules, &kind, parts));
+    if let (Some(Default::Value(value)), Way::Usual) = (&field.default, &field.way) {
+        let value = parts.put(value.clone());
+        schema.push_str(&format!(".with(\"default\", ::uxv::made::value_of::<{kind}>(&({value})))"));
+    }
+    format!("::uxv::made::described({schema}, {})", words(&field.docs, parts))
+}
+
+/// The rules that JSON Schema has words for.
+fn keywords(rules: &Rules, kind: &str, parts: &mut Parts) -> String {
+    let mut all = String::new();
+    for (limit, place) in [(&rules.min, 0), (&rules.max, 1)] {
+        if let Some(limit) = limit {
+            let limit = parts.put(limit.clone());
+            all.push_str(&format!(
+                ".with(::uxv::made::codes::<{kind}>().{place}, ::uxv::made::limit::<{kind}>({limit}))"
+            ));
+        }
+    }
+    match rules.form {
+        Some("url") => all.push_str(".with(\"format\", \"uri\")"),
+        Some(form) => all.push_str(&format!(".with(\"format\", \"{form}\")")),
+        None if rules.is_password => all.push_str(".with(\"format\", \"password\")"),
+        None => {}
+    }
+    if let Some(each) = &rules.each {
+        let inner = keywords(each, &format!("<{kind} as ::uxv::made::Items>::Item"), parts);
+        if !inner.is_empty() {
+            all = format!("{all}.with_items(|items| items{inner})");
+        }
+    }
+    all
+}
+
+/// The checks of a field whose value is `__v`.
+fn checks(rules: &Rules, fields: &[Field], parts: &mut Parts) -> String {
+    let mut all = String::new();
+    for (limit, name) in [(&rules.min, "min"), (&rules.max, "max")] {
+        if let Some(limit) = limit {
+            all.push_str(&format!("::uxv::made::{name}(__v, {}, at);", parts.put(limit.clone())));
+        }
+    }
+    if let Some(form) = rules.form {
+        all.push_str(&format!("::uxv::made::form(__v, {form:?}, at);"));
+    }
+    let place = |other: &proc_macro::Ident| fields.iter().position(|field| field.own == other.to_string()).unwrap_or(0);
+    if let Some(other) = &rules.same_as {
+        let (at, name) = (place(other), &fields[place(other)].names[0]);
+        all.push_str(&format!("if let {SOME}(__o) = __r{at} {{ ::uxv::made::same(__v, __o, {name:?}, at); }}"));
+    }
+    for rule in &rules.own {
+        let path = parts.put(rule.path.clone());
+        let others: Vec<usize> = rule.others.iter().map(place).collect();
+        let list = |write: &dyn Fn(&usize) -> String| others.iter().map(write).collect::<String>();
+        let (found, looked) = (list(&|at| format!("{SOME}(__o{at}), ")), list(&|at| format!("__r{at}, ")));
+        let given = list(&|at| format!(", __o{at}"));
+        let call = format!("if !{path}(__v{given}) {{ at.issue({:?}, {NONE}); }}", rule.name);
+        all.push_str(&match others.is_empty() {
+            true => call,
+            false => format!("if let ({found}) = ({looked}) {{ {call} }}"),
+        });
+    }
+    if let Some(each) = &rules.each {
+        let inner = checks(each, fields, parts);
+        all.push_str(&format!("::uxv::made::Items::each(__v, |__i, __v| at.item(__i, |at| {{ {inner} }}));"));
+    }
+    all
+}
+
+/// Runs the rules of all fields, where `__r0` and so on are those that there are.
+fn rules(fields: &[Field], place: impl Fn(usize, &Field, &str) -> String, parts: &mut Parts) -> String {
+    let all: Vec<(usize, String)> =
+        fields.iter().enumerate().map(|(at, field)| (at, checks(&field.rules, fields, parts))).collect();
+    all.into_iter()
+        .filter(|(_, code)| !code.is_empty())
+        .map(|(at, code)| format!("if let {SOME}(__v) = __r{at} {{ {} }}", place(at, &fields[at], &code)))
+        .collect()
+}
+
+fn in_field(_: usize, field: &Field, code: &str) -> String {
+    format!("at.key({:?}, |at| {{ {code} }});", field.names[0])
+}
+
+struct Named {
+    /// Gives `__f0` and so on, and runs their rules.
+    read: String,
+    /// What stands in the braces of the new value.
+    all: String,
+    shape: String,
+}
+
+impl Named {
+    /// Reads from `object`.
+    fn new(fields: &[Field], has_default: bool, parts: &mut Parts) -> Named {
+        let mut read = String::new();
+        // What is flattened gets what the others have left.
+        let (rest, own): (Vec<_>, Vec<_>) =
+            fields.iter().enumerate().partition(|(_, field)| matches!(field.way, Way::Flatten));
+        for (at, field) in own.into_iter().chain(rest) {
+            let kind = parts.put(field.kind.clone());
+            let missing = match &field.default {
+                Some(Default::OfType) => format!("{SOME}(::core::default::Default::default())"),
+                Some(Default::Value(value)) => format!("{SOME}({})", parts.put(value.clone())),
+                None if has_default => format!("{SOME}(__default.{})", field.own),
+                None if matches!(field.way, Way::Skip) => format!("{SOME}(::core::default::Default::default())"),
+                None if matches!(field.way, Way::Usual) => format!("<{kind} as ::uxv::Uxv>::missing()"),
+                None => NONE.to_string(),
+            };
+            let value = match field.way {
+                Way::Skip => missing,
+                Way::Flatten => format!("<{kind} as ::uxv::made::Fields>::read_fields(object, at)"),
+                _ => {
+                    let one = read_one(field, parts);
+                    format!("object.field(&{:?}, at, || {missing}, |json, at| {one})", field.names)
+                }
+            };
+            read.push_str(&format!("let __f{at}: ::core::option::Option<{kind}> = {value};"));
+        }
+        for at in 0..fields.len() {
+            read.push_str(&format!("let __r{at} = __f{at}.as_ref();"));
+        }
+        read.push_str(&rules(fields, in_field, parts));
+        let all = fields.iter().enumerate().map(|(at, field)| format!("{}: __f{at}?, ", field.own)).collect();
+        let mut shape = String::new();
+        for field in fields {
+            let kind = parts.put(field.kind.clone());
+            match field.way {
+                Way::Skip => {}
+                Way::Flatten => shape.push_str(&format!("<{kind} as ::uxv::made::Fields>::shape(shape, schemas);")),
+                _ => {
+                    let needed = match (&field.default, &field.way) {
+                        (None, Way::Usual) if !has_default => format!("<{kind} as ::uxv::Uxv>::missing().is_none()"),
+                        (None, _) => (!has_default).to_string(),
+                        _ => "false".to_string(),
+                    };
+                    let schema = schema_one(field, parts);
+                    shape.push_str(&format!("shape.field({:?}, {schema}, {needed});", field.names[0]));
+                }
+            }
+        }
+        Named { read, all, shape }
+    }
+
+    fn check(&self, fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
+        let mut code = String::new();
+        for (at, field) in fields.iter().enumerate() {
+            let value = value(field);
+            code.push_str(&format!("let __r{at} = {SOME}({value});"));
+            match field.way {
+                Way::Usual => {
+                    code.push_str(&format!("at.key({:?}, |at| ::uxv::Uxv::check_in({value}, at));", field.names[0]))
+                }
+                Way::Flatten => code.push_str(&format!("::uxv::Uxv::check_in({value}, at);")),
+                _ => {}
+            }
+        }
+        code + &rules(fields, in_field, parts)
+    }
+}
+
+/// Writes into `entries`.
+fn write_named(fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
+    let write = |field: &Field| {
+        let (name, value) = (&field.names[0], value(field));
+        match field.way {
+            Way::Skip => String::new(),
+            Way::Flatten => format!("::uxv::made::Fields::write_fields({value}, entries);"),
+            Way::Usual if !field.writes_null => format!("entries.field({name:?}, {value});"),
+            _ => format!("entries.entry({name:?}, |out| {});", write_one(field, &value, parts)),
+        }
+    };
+    fields.iter().map(write).collect()
+}
+
+struct Tuple {
+    read: String,
+    all: String,
+    schema: String,
+}
+
+/// Reads from `json`. One field is the value itself, and more of them are a list.
+fn tuple(fields: &[Field], parts: &mut Parts) -> Tuple {
+    let (mut read, mut schemas) = (String::new(), Vec::new());
+    if let [field] = fields {
+        let (kind, one) = (parts.put(field.kind.clone()), read_one(field, parts));
+        read = format!("let __f0: ::core::option::Option<{kind}> = {one};");
+        schemas.push(schema_one(field, parts));
+    } else {
+        let names: Vec<String> = (0..fields.len()).map(|at| format!("__j{at}")).collect();
+        read.push_str(&format!("let [{}] = ::uxv::made::exactly::<{}>(json, at)?;", names.join(", "), fields.len()));
+        for (at, field) in fields.iter().enumerate() {
+            let (kind, one) = (parts.put(field.kind.clone()), read_one(field, parts));
+            read.push_str(&format!(
+                "let __f{at}: ::core::option::Option<{kind}> = {{ let json = __j{at}; at.item({at}, |at| {one}) }};"
+            ));
+            schemas.push(schema_one(field, parts));
+        }
+    }
+    for at in 0..fields.len() {
+        read.push_str(&format!("let __r{at} = __f{at}.as_ref();"));
+    }
+    read.push_str(&rules(fields, in_place(fields.len()), parts));
+    let schema = match &schemas[..] {
+        [one] => one.clone(),
+        all => format!("::uxv::made::tuple(::std::vec![{}])", all.join(", ")),
+    };
+    Tuple { read, all: (0..fields.len()).map(|at| format!("__f{at}?, ")).collect(), schema }
+}
+
+fn in_place(count: usize) -> impl Fn(usize, &Field, &str) -> String {
+    move |at, _, code| if count == 1 { code.to_string() } else { format!("at.item({at}, |at| {{ {code} }});") }
+}
+
+fn write_tuple(fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
+    let mut all: Vec<String> = fields.iter().map(|field| write_one(field, &value(field), parts)).collect();
+    if all.len() == 1 {
+        return all.remove(0);
+    }
+    let all: Vec<String> = all.iter().map(|one| format!("&|out| {one}")).collect();
+    format!("::uxv::made::write_list(out, &[{}])", all.join(", "))
+}
+
+fn check_tuple(fields: &[Field], value: impl Fn(&Field) -> String, parts: &mut Parts) -> String {
+    let place = in_place(fields.len());
+    let mut code = String::new();
+    for (at, field) in fields.iter().enumerate() {
+        let value = value(field);
+        code.push_str(&format!("let __r{at} = {SOME}({value});"));
+        if matches!(field.way, Way::Usual) {
+            code.push_str(&place(at, field, &format!("::uxv::Uxv::check_in({value}, at);")));
+        }
+    }
+    code + &rules(fields, place, parts)
+}
+
+/// The name that a field of a variant has in the code.
+fn bound(field: &Field) -> String {
+    format!("__b_{}", field.own.trim_start_matches("r#"))
+}
+
+/// `Self::Name { a: __b_a }` to take a variant apart.
+fn pattern(variant: &Variant) -> String {
+    let name = &variant.ident;
+    match &variant.shape {
+        Shape::Unit => format!("Self::{name}"),
+        Shape::Tuple(fields) => {
+            format!("Self::{name}({})", fields.iter().map(|field| bound(field) + ", ").collect::<String>())
+        }
+        Shape::Named(fields) => {
+            let all: String = fields.iter().map(|field| format!("{}: {}, ", field.own, bound(field))).collect();
+            format!("Self::{name} {{ {all} }}")
+        }
+    }
+}
+
+fn of_enum(variants: &[Variant], attributes: &Container, words: &str, parts: &mut Parts) -> Made {
+    let (mut read, mut write, mut check) = (String::new(), String::new(), String::new());
+    let (mut schemas, mut units) = (Vec::new(), Vec::new());
+    let tag = attributes.tag.as_deref();
+    let close = if attributes.is_loose { "" } else { "object.close(at);" };
+    let value: fn(&Field) -> String = bound;
+    for variant in variants {
+        let (ident, name, pattern) = (&variant.ident, &variant.names[0], pattern(variant));
+        let names = variant.names.iter().map(|name| format!("{name:?}")).collect::<Vec<_>>().join(" | ");
+        // From an object that is open: reads, closes and gives the value.
+        let from_object = |fields: &[Field], parts: &mut Parts| {
+            let code = Named::new(fields, false, parts);
+            let read = format!(
+                "{{
+                    let value = (|object: &mut ::uxv::made::Object<'_>, at: &mut ::uxv::Check| -> ::core::option::Option<Self> {{
+                        {} {SOME}(Self::{ident} {{ {} }})
+                    }})(&mut object, at);
+                    {close}
+                    value
+                }}",
+                code.read, code.all
+            );
+            (read, code.shape.clone(), code.check(fields, value, parts))
+        };
+        let (content, written, checked, schema);
+        match (&variant.shape, tag) {
+            (Shape::Unit, Some(_)) => {
+                content = format!("{{ {close} {SOME}(Self::{ident}) }}");
+                written = String::new();
+                checked = String::new();
+                schema = String::new();
+            }
+            (Shape::Unit, None) => {
+                content = format!("<() as ::uxv::Uxv>::read(json, at).map(|_| Self::{ident})");
+                written = "out.push_str(\"null\")".to_string();
+                checked = String::new();
+                schema = "::uxv::of_type(\"null\")".to_string();
+            }
+            (Shape::Tuple(fields), Some(_)) => {
+                let kind = parts.put(fields[0].kind.clone());
+                content = format!(
+                    "{{
+                        let value = <{kind} as ::uxv::made::Fields>::read_fields(&mut object, at).map(Self::{ident});
+                        {close}
+                        value
+                    }}"
+                );
+                written = format!("::uxv::made::Fields::write_fields({}, entries);", bound(&fields[0]));
+                checked = check_tuple(fields, value, parts);
+                schema = format!("<{kind} as ::uxv::made::Fields>::shape(shape, schemas);");
+            }
+            (Shape::Tuple(fields), None) => {
+                let code = tuple(fields, parts);
+                content = format!("{{ {} {SOME}(Self::{ident}({})) }}", code.read, code.all);
+                written = write_tuple(fields, value, parts);
+                checked = check_tuple(fields, value, parts);
+                schema = code.schema;
+            }
+            (Shape::Named(fields), Some(_)) => {
+                (content, schema, checked) = from_object(fields, parts);
+                written = write_named(fields, value, parts);
+            }
+            (Shape::Named(fields), None) => {
+                let (inner, shape, code) = from_object(fields, parts);
+                content = format!("{{ let mut object = ::uxv::made::Object::open(json, at)?; {inner} }}");
+                checked = code;
+                let inner = write_named(fields, value, parts);
+                written = format!("::uxv::made::Entries::write(out, |entries| {{ {inner} }})");
+                schema = format!(
+                    "{{
+                        let mut own = ::uxv::made::Shape::default();
+                        let shape = &mut own;
+                        {shape}
+                        own.end({})
+                    }}",
+                    attributes.is_loose
+                );
+            }
+        }
+        if attributes.is_untagged {
+            read.push_str(&format!(
+                "|json: ::uxv::Json<'_>, at: &mut ::uxv::Check| -> ::core::option::Option<Self> {{ {content} }}, "
+            ));
+            write.push_str(&format!("{pattern} => {{ {written}; }}"));
+            check.push_str(&format!("{pattern} => {{ {checked} }}"));
+            schemas.push(schema);
+        } else if let Some(tag) = tag {
+            if variant.is_other {
+                read.push_str(&format!("_ => {SOME}(Self::{ident}), "));
+            } else {
+                read.push_str(&format!("{names} => {content}, "));
+            }
+            write.push_str(&format!(
+                "{pattern} => ::uxv::made::Entries::write(out, |entries| {{
+                    entries.entry({tag:?}, |out| ::uxv::made::write_text({name:?}, out));
+                    {written}
+                }}), "
+            ));
+            check.push_str(&format!("{pattern} => {{ {checked} }}"));
+            let (title, loose) = (
+                if variant.is_other { NONE.to_string() } else { format!("{SOME}({name:?})") },
+                attributes.is_loose || variant.is_other,
+            );
+            schemas.push(format!(
+                "{{
+                    let mut own = ::uxv::made::Shape::tagged({tag:?}, {title});
+                    let shape = &mut own;
+                    {schema}
+                    own.end({loose})
+                }}"
+            ));
+        } else if matches!(variant.shape, Shape::Unit) {
+            if variant.is_other {
+                read.push_str(&format!("_ => {SOME}(Self::{ident}), "));
+                schemas.push("::uxv::of_type(\"string\")".to_string());
+            } else {
+                read.push_str(&format!(
+                    "({names}, {NONE}) => {SOME}(Self::{ident}),
+                    ({names}, {SOME}(_)) => {{ ::uxv::made::wrong_content(at, {name:?}, true); {NONE} }}, "
+                ));
+                units.push(format!("{name:?}"));
+            }
+            write.push_str(&format!("{pattern} => ::uxv::made::write_text({name:?}, out), "));
+            check.push_str(&format!("{pattern} => {{}}"));
+        } else {
+            read.push_str(&format!(
+                "({names}, {SOME}(json)) => at.key({name:?}, |at| {content}),
+                ({names}, {NONE}) => {{ ::uxv::made::wrong_content(at, {name:?}, false); {NONE} }}, "
+            ));
+            write.push_str(&format!(
+                "{pattern} => ::uxv::made::Entries::write(out, |entries| entries.entry({name:?}, |out| {{ {written} }})), "
+            ));
+            check.push_str(&format!("{pattern} => at.key({name:?}, |at| {{ {checked} }}), "));
+            schemas.push(format!("::uxv::made::holds({name:?}, {schema})"));
+        }
+    }
+    let has_other = variants.iter().any(|variant| variant.is_other);
+    let names: Vec<String> = variants.iter().map(|variant| format!("{:?}", variant.names[0])).collect();
+    let none = |tag: &str| match has_other {
+        true => String::new(),
+        false => format!("_ => {{ ::uxv::made::no_such_variant(at, {tag}, &[{}]); {NONE} }}", names.join(", ")),
+    };
+    let read = if attributes.is_untagged {
+        format!("::uxv::made::first_that_fits(json, at, &[{read}])")
+    } else if let Some(tag) = tag {
+        let none = none(&format!("{SOME}({tag:?})"));
+        format!("let (name, mut object) = ::uxv::made::tagged(json, {tag:?}, at)?; match &*name {{ {read} {none} }}")
+    } else {
+        let none = none(NONE);
+        format!("let (name, content) = ::uxv::made::variant(json, at)?; match (&*name, content) {{ {read} {none} }}")
+    };
+    if !units.is_empty() {
+        schemas.insert(0, format!("::uxv::made::one_of(&[{}])", units.join(", ")));
+    }
+    // An enum without variants has no value to look at.
+    let on_self = if variants.is_empty() { "*self" } else { "self" };
+    Made {
+        uxv: format!(
+            "{READ} {{ {read} }}
+            {WRITE} {{ match {on_self} {{ {write} }} }}
+            {SCHEMA} {{
+                schemas.named::<Self>(|schemas| {{
+                    ::uxv::made::described(::uxv::made::any_of(::std::vec![{}]), {words})
+                }})
+            }}
+            {CHECK} {{ match {on_self} {{ {check} }} }}",
+            schemas.join(", ")
+        ),
+        fields: None,
+    }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "uxv"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "One struct for JSON, its rules and its JSON Schema. Reading checks, and every mistake comes at once, with its place."
+readme = "README.md"
+categories = ["encoding", "parser-implementations"]
+keywords = ["json", "validation", "schema", "derive"]
+include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-*"]
+
+[dependencies]
+uxv-macros = { path = "../uxv-macros", version = "=0.1.0" }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
