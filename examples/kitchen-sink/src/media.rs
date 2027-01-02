@@ -24,6 +24,7 @@ pub const ROWS: &[&str] = &[
 pub fn Films() -> impl IntoView {
     let film = player(asset("film.mp4"));
     let song = player(asset("film.mp4"));
+    let tones = player(asset("film.mp4"));
     let (kept, photo) = (signal(false), signal(None::<PickedFile>));
     let keep = move || {
         song.set_repeat(true);
@@ -46,8 +47,15 @@ pub fn Films() -> impl IntoView {
         }
         Card {
             row: ROWS[2],
-            how: "A sound without a picture. Turn the volume with the buttons of the device.",
-            Button { on_click: || play_sound(asset("film.mp4")), "Play the sound" }
+            how: "The first button makes a short sound. The second one plays four tones, and stops them.",
+            Row {
+                gap: 12,
+                Button { on_click: || play_sound(asset("ping.m4a")), "Ping" }
+                Button {
+                    on_click: move || tones.toggle(),
+                    text: move || if tones.is_playing() { "Stop the tones" } else { "Play the tones" },
+                }
+            }
         }
         Card {
             row: ROWS[3],

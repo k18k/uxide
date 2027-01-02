@@ -1219,8 +1219,9 @@ pub struct FontFile<'a> {
 }
 
 impl Project {
-    /// Makes `to` hold the files of `app.assets`, and nothing else. The icon and
-    /// the fonts are left out: they ship in a form of their own.
+    /// Makes `to` hold the files of `app.assets`, and nothing else. The fonts are
+    /// left out: they ship in a form of their own. So does the icon, but an app can
+    /// show that as a picture too, and would find nothing without a word.
     pub fn copy_assets(&self, to: &Path) -> Result<(), String> {
         let Some(folder) = &self.config.app.assets else {
             return remove_folder(to);
@@ -1229,8 +1230,7 @@ impl Project {
         if !from.is_dir() {
             return Err(format!("uxide.toml: there is no folder {} for `app.assets`", from.display()));
         }
-        let mut left_out: Vec<PathBuf> = self.config.fonts.iter().map(|font| self.dir.join(&font.file)).collect();
-        left_out.extend(self.config.app.icon.iter().map(|icon| self.dir.join(icon)));
+        let left_out: Vec<PathBuf> = self.config.fonts.iter().map(|font| self.dir.join(&font.file)).collect();
         mirror(&from, to, &left_out)
     }
 

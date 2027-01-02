@@ -1,7 +1,7 @@
 //! What only a device in the hand can answer.
 
 use uxide::location::{Accuracy, Location};
-use uxide::permissions::{Access, open_app_settings};
+use uxide::permissions::Access;
 use uxide::prelude::*;
 
 use crate::checks::{Absent, Card, Said};
@@ -96,7 +96,7 @@ pub fn Phone() -> impl IntoView {
         }
         Card {
             row: ROWS[7],
-            how: "The next screen stays wide, however you hold the phone. This one turns again.",
+            how: "The next screen stays wide, however you hold the phone. This one turns again. In a browser only a page that fills the screen can do it.",
             Button { on_click: || push("Wide", Wide), "Open it" }
         }
         Card {
@@ -148,8 +148,13 @@ fn Permissions() -> impl IntoView {
                 Button { on_click: move || permission.ask(|_| {}), label: format!("Ask for: {name}"), "Ask" }
             }
         }
-        Button { on_click: open_app_settings, "Settings of this app" }
+        AppSettings {} else { Text { color: Color::SecondaryText, "There are no settings for one app here." } }
     }
+}
+
+#[component(ios, android, mac)]
+pub fn AppSettings() -> impl IntoView {
+    ux! { Button { on_click: uxide::permissions::open_app_settings, "Settings of this app" } }
 }
 
 #[component(ios, android, mac)]

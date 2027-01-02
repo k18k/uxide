@@ -8,6 +8,10 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 - `uxide test`: a text with `spans` is one text in a browser too, and one that is `selectable` is no longer taken for a field on iOS.
 - `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".
 - A new example, [Kitchen sink](https://github.com/k18k/uxide/tree/main/examples/kitchen-sink): everything that Uxide can do in one app, to try on a device, with a report at the end. Also [in a browser](https://kitchen-sink.uxide.dev/).
+- Web: in an app with a menu, `open_url` and `sign_in` did nothing: a function of the menus had taken the place of `window.open`. The same could happen with a function in a file of your own in `modules/`.
+- **A picture that is the icon too** can be shown with `asset("icon.png")`. Uxide left the icon out of the assets, so there was nothing to show, and no error. An app whose icon is in its folder of assets gets larger by that file: put it beside the folder if you do not show it.
+- `Split` has a wider handle with a grip on phones and tablets, and the pointer in a browser says that the line moves.
+- Web: `haptic()` is long enough to be felt on phones whose motor starts slowly.
 - iOS and macOS: `player("")`, for a recording that is still to be made, no longer shows an error at the start.
 - macOS: an app that calls `Notifications::register` can be built without a `team`. It runs without that right, and the command says so.
 - `uxide test mac` waits for the end of a transition and of the splash screen before it clicks, and `uxide test android` finds a field by its `label`.

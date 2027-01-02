@@ -1334,6 +1334,22 @@ fn motion_name(motion: Appear) -> &'static str {
     }
 }
 
+/// Whether the user points with a finger and not with a mouse.
+pub(crate) fn is_for_fingers() -> bool {
+    let query = web_sys::window().and_then(|window| window.match_media("(pointer: coarse)").ok()?);
+    query.is_some_and(|query| query.matches())
+}
+
+/// The pointer over `element` says that it can be dragged to make something larger.
+pub(crate) fn show_resizing(element: crate::ElementRef, is_vertical: bool) {
+    let kept = web_sys::window().map(|window| property(&property(&window, "uxide"), "elements"));
+    let kept = kept.and_then(|kept| kept.dyn_into::<js_sys::Map>().ok());
+    let element = kept.map(|kept| kept.get(&JsValue::from_f64(element.id() as f64)));
+    if let Some(element) = element.and_then(|element| element.dyn_into::<HtmlElement>().ok()) {
+        style(&element, "cursor", if is_vertical { "row-resize" } else { "col-resize" });
+    }
+}
+
 fn less_motion() -> Option<web_sys::MediaQueryList> {
     web_sys::window()?.match_media("(prefers-reduced-motion: reduce)").ok()?
 }
@@ -2501,13 +2517,14 @@ impl Platform for Web {
     }
 
     fn haptic(&self) {
-        // `navigator.vibrate(10)`, on the devices that can.
+        // `navigator.vibrate(30)`, on the devices that can. With 10 the motor of many phones
+        // has hardly begun to turn: somebody felt only every second one.
         let Some(window) = web_sys::window() else {
             return;
         };
         let navigator = property(&window, "navigator");
         if let Ok(vibrate) = property(&navigator, "vibrate").dyn_into::<js_sys::Function>() {
-            let _ = vibrate.call1(&navigator, &JsValue::from_f64(10.0));
+            let _ = vibrate.call1(&navigator, &JsValue::from_f64(30.0));
         }
     }
 

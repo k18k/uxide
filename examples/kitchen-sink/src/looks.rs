@@ -144,8 +144,8 @@ pub fn Looks() -> impl IntoView {
                 size: split,
                 min: 70,
                 height: 90,
-                View { padding: 8, background: Color::Accent.alpha(0.15), Text { "Left" } }
-                View { padding: 8, background: Color::Success.alpha(0.15), Text { "Right" } }
+                View { padding: 8, grow: 1, background: Color::Accent.alpha(0.15), Text { "Left" } }
+                View { padding: 8, grow: 1, background: Color::Success.alpha(0.15), Text { "Right" } }
             }
         }
         Card {

@@ -396,6 +396,14 @@ pub mod modules {
         }
 
         #[test]
+        fn a_function_of_a_module_does_not_take_the_place_of_one_of_the_browser() {
+            let code = include_str!("../templates/web/uxide.js");
+            let first = code.lines().find(|line| !line.is_empty() && !line.starts_with("//"));
+            assert_eq!(first, Some("\"use strict\";"));
+            assert!(code.find("{{web_modules}}").is_some(), "the modules are in another script, which needs it too");
+        }
+
+        #[test]
         fn a_file_that_calls_one_with_a_library_waits_together_with_it() {
             let own = own();
             let light = without_library(&own.android, &own.android_dependencies);

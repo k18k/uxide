@@ -39,9 +39,9 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 | | iOS | Android | Web | Linux | Windows | macOS | Since |
 |---|---|---|---|---|---|---|---|
-| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Text`](../guide/elements.md) | ✓ Yes, device | ◐ Partly, device | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
-| ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Text`](../guide/elements.md) | ✓ Yes, device | ◐ Partly, device | ✓ Yes, device | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | ↳ `on_click` of a `Span`: links in a text | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.12 |
 | ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Button`](../guide/elements.md#buttons) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -52,22 +52,22 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Checkbox`, `Slider`, `Select`, `Segments`, `RadioGroup`, `ProgressBar`](../guide/controls.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [`Form`, `Field`](../guide/forms.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.11 |
-| `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| `Spinner` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
-| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
-| `Icon` | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Canvas`](../guide/canvas.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, device | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
+| `Icon` | ✓ Yes, device | ✓ Yes, device | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Canvas`](../guide/canvas.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`List`](../guide/conditions.md#long-lists) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
-| ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
-| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
+| [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
+| ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
+| `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
 | [`VideoFrames`](../guide/media.md#frames-of-your-own) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Frames of the screen, `ScreenVideo`](../guide/media.md#show-the-screen-to-others) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
 </div>
 
@@ -75,10 +75,12 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 - **`View`, `Row`, `ScrollView`, `Layers`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`View`, `Row`, `ScrollView`, `Layers`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
+- **`View`, `Row`, `ScrollView`, `Layers`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`Text`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`Text`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
+- **`Text`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`spans`: parts with looks of their own**, Android: Since 0.6. In 0.5 it is one text with one look.
-- **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look.
+- **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look. Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`on_click` of a `Span`: links in a text**, Windows: The part is shown and does nothing: WinUI has links in a text, and Uxide does not use them yet. Put a `Button` beside the text.
 - **`selectable` with a "…" after several lines**, Android: Android draws the "…" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign.
 - **`Button`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
@@ -90,19 +92,27 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`font`**, Web: Since 0.6.
 - **`max_lines`**, Linux: The field grows without end; give it a `height`.
 - **`max_lines`**, Windows: The field grows without end; give it a `height`.
+- **`Spinner`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
+- **`Split`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **Moving pictures: APNG**, Android: Android has no decoder for APNG and shows the first picture. Use GIF or WebP.
+- **Moving pictures: APNG**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **Moving pictures: APNG**, Linux: The library of GTK for pictures shows the first one. Use GIF.
 - **Moving pictures: APNG**, Windows: WinUI shows the first picture. Use GIF.
 - **`Icon`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`Icon`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
+- **`Icon`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`Canvas`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`Canvas`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
+- **`Canvas`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`List`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
 - **`Separators::Inset`**, Linux: The lines look like the usual ones, and the terminal says so.
 - **`Tabs`, `Tab`, `Stack`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`Tabs`, `Tab`, `Stack`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
+- **`Video`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **Picture in picture**, Android: Only on devices that have such windows.
+- **Picture in picture**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
+- **`Lottie`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
 - **`Lottie`**, Windows: Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place.
 - **`VideoFrames`**, iOS: The camera of an iPhone 11, held upright, was seen in a call with what became 0.11, on January 1, 2027. Nobody has turned the phone yet. The simulator gives a made-up picture.
@@ -115,6 +125,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Frames of the screen, `ScreenVideo`**, Linux: Nobody has asked for it yet.
 - **Frames of the screen, `ScreenVideo`**, Windows: Nobody has asked for it yet.
 - **Frames of the screen, `ScreenVideo`**, macOS: Nobody has asked for it yet.
+- **`Native`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 
 ## Modules
 
@@ -132,19 +143,19 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`GuardedSecrets`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.1.2 |
 | [`Biometrics`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
 | ↳ `unlock_with_code`, `has_code` | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.9 |
-| [`Permission`](../guide/permissions.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
+| [`Permission`](../guide/permissions.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
 | [`Database`](../guide/database.md) | ✓ Yes, device | ✓ Yes, device | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.3 |
 | [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
-| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
-| [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
+| [`pick_photo`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
+| [`take_photo`](../guide/files.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1 |
 | [`share`, `share_file`, `save_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
-| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
+| [`player`, `play_sound`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
+| ↳ `keep_playing` and the buttons on the lock screen | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | [`record_audio`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
 | [`Scanner`: QR codes and barcodes](../guide/media.md#scanning-codes) | ✓ Yes, tests | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.2 |
-| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
+| [`location`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.1.1 |
 | [`contacts`](../guide/location.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | ✓ Yes, not tried | 0.1.1 |
 | [`calls`](../guide/location.md#voice-and-video-calls) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | – Not planned | 0.1.1 |
 | [`Notification`, shown by the app itself](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
@@ -159,7 +170,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 | [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
-| [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.2 |
+| [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.2 |
 | [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
 | [`rpc::subscription`](../guide/server.md#subscriptions) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
@@ -186,6 +197,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`unlock_with_code`, `has_code`**, Web: A page cannot ask for the code of a phone. Both are `false`.
 - **`unlock_with_code`, `has_code`**, Linux: Linux has no way for an app to ask. Both are `false`.
 - **`Permission`**, iOS: Notifications, the camera and the microphone on an iPhone 11, with what became 0.11, on January 1, 2027.
+- **`Permission`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`Permission`**, Linux: Nobody is asked: a program may do what its user may.
 - **`Permission`**, Windows: Nobody is asked: Windows has one setting for all programs, and this reads it.
 - **`Database`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
@@ -197,13 +209,18 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`Database::encrypted`**, macOS: SQLCipher is not built for this target.
 - **`Folders`: a folder of the user**, iOS: The dialog of the system and iCloud were not tried.
 - **`Folders`: a folder of the user**, Web: Only browsers based on Chromium have it. `pick_file` and `save_file` work in all.
+- **`pick_photo`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`take_photo`**, iOS: The simulator has no camera.
+- **`take_photo`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`share`, `share_file`, `save_file`**, iOS: Files since 0.1.1.
 - **`share`, `share_file`, `save_file`**, Linux: Linux has no sheet for sharing: `share` offers to copy the text, and `share_file` asks where to save.
+- **`player`, `play_sound`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
+- **`keep_playing` and the buttons on the lock screen**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`keep_playing` and the buttons on the lock screen**, Linux: In the menu of the desktop, over MPRIS.
 - **`Scanner`: QR codes and barcodes**, iOS: Tried with pictures of codes, not with a camera.
 - **`Scanner`: QR codes and barcodes**, Android: Tried with pictures of codes, not with a camera.
 - **`Scanner`: QR codes and barcodes**, Web: Browsers based on Chromium, on Android and on a Mac. Others answer with a reason.
+- **`location`**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 - **`location`**, Linux: Through GeoClue, tried with a made-up place.
 - **`contacts`**, Web: Only Chrome on Android lets a page ask for a contact, and nobody has built it.
 - **`contacts`**, Linux: Each desktop keeps contacts in a program of its own.
@@ -255,6 +272,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`ask_for_review`**, Linux: There is no store that an app could ask.
 - **`ask_for_review`**, Windows: Only an app from the Microsoft Store can ask, and Uxide makes no package for it.
 - **`keep_screen_on`**, Web: Only on pages with HTTPS.
+- **`lock_orientation`**, Web: Only a page that fills the whole screen may turn it, and not in Safari. Else nothing happens.
 - **`lock_orientation`**, Linux: The screen of a computer does not turn. The call does nothing.
 - **`lock_orientation`**, Windows: The screen of a computer does not turn. The call does nothing.
 - **`lock_orientation`**, macOS: The screen of a computer does not turn. The call does nothing.
@@ -289,7 +307,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`reduced_motion`](../guide/motion.md#less-motion) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | 0.9 |
 | [`set_theme`, dark mode](../guide/theme.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [Languages, from right to left too](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`#[native_module]` of your own](../guide/modules.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`#[native_module]` of your own](../guide/modules.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, device | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 
 </div>
 
@@ -309,6 +327,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`window_title`, `before_close`**, iOS: An app on a phone has no window. The calls do nothing.
 - **`window_title`, `before_close`**, Android: An app on a phone has no window. The calls do nothing.
 - **`window_title`, `before_close`**, Web: The calls do nothing. The title of the tab is that of the screen.
+- **`#[native_module]` of your own**, Web: Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.
 
 ## The command
 

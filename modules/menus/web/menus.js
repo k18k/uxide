@@ -13,7 +13,7 @@
 ` }));
 
   /** Opens it at a place in the window, or under `view`. */
-  function open(view, items, at, pick) {
+  function unfold(view, items, at, pick) {
     const menu = Object.assign(document.createElement("div"), { className: "uxide-menu", role: "menu", popover: "auto" });
     const hasChecks = items.some((item) => item.checked);
     items.forEach((item, index) => {
@@ -54,7 +54,7 @@
       const ended = new AbortController();
       const { signal } = ended;
       call.onCancel(() => ended.abort());
-      const show = (at) => items.length && open(view, items, at, call.reply);
+      const show = (at) => items.length && unfold(view, items, at, call.reply);
       if (tap) {
         if (!view.matches("button, a")) Object.assign(view, { role: "button", tabIndex: 0 });
         view.ariaHasPopup = "menu";
