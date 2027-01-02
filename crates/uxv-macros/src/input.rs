@@ -546,6 +546,10 @@ impl Item {
                     token => return fail(token.span(), "here stand names of other fields"),
                 }
             }
+            if others.len() > 5 {
+                let text = "a rule can name five other fields. One that needs more stands above the struct and gets all of it: `#[uxv(rule = a_function)]`";
+                return fail(others[5].span(), text);
+            }
             path.pop();
         }
         // `name::<T>` is called `name`.

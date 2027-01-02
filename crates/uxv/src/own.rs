@@ -76,7 +76,7 @@ pub trait Function<V: ?Sized, Others, W, How> {
 }
 
 macro_rules! functions {
-    ($( [$($name:ident $how:ident $($target:ident)?),*] )*) => {$(
+    ($( [$($name:ident $how:ident $($target:ident)?),* $(,)?] )*) => {$(
         functions!(@one Plain, false, [$($name $how $($target)?),*], [], []);
         functions!(@one Where, false, [$($name $how $($target)?),*], [], [&Place]);
         functions!(@one Whole, true, [$($name $how $($target)?),*], [&W], []);
@@ -108,13 +108,21 @@ macro_rules! functions {
         $rule($value, $($name,)* $($whole,)? $($at.place())?)
     };
 }
-functions! {
-    []
-    [A Same] [A Target Deref]
-    [A Same, B Same] [A Same, B Target Deref] [A Target Deref, B Same] [A Target Deref, B Target Deref]
-    [A Same, B Same, C Same] [A Target Deref, B Target Deref, C Target Deref]
-    [A Same, B Same, C Same, D Same]
+/// Each named field as it is or as what it points to, in every mixture: a rule takes `&str`, `&u32` and `&[Line]`
+/// beside each other.
+macro_rules! mixtures {
+    ([$($done:tt)*]) => { functions! { [$($done)*] } };
+    ([$($done:tt)*] $name:ident $($rest:ident)*) => {
+        mixtures!([$($done)* $name Same,] $($rest)*);
+        mixtures!([$($done)* $name Target Deref,] $($rest)*);
+    };
 }
+mixtures!([]);
+mixtures!([] A);
+mixtures!([] A B);
+mixtures!([] A B C);
+mixtures!([] A B C D);
+mixtures!([] A B C D E);
 
 macro_rules! fits {
     ($how:ident, [$($bound:ident)?], $value:ty, $seen:ty, |$from:ident| $to:expr) => {

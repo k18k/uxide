@@ -664,3 +664,25 @@ fn a_generic_struct_holds_whatever_fits() {
         ["to: minLength", "content.lines[0].count: is_enough", "more[0].content.lines[0].count: is_enough"]
     );
 }
+
+/// Any mixture of what a field is and what it points to, and up to five of them.
+#[test]
+fn a_rule_takes_texts_lists_and_numbers_beside_each_other() {
+    #[derive(Uxv)]
+    struct All {
+        a: String,
+        b: u32,
+        c: Vec<u32>,
+        d: Option<String>,
+        e: String,
+        #[uxv(rule = fits(a, b, c, d, e))]
+        f: String,
+    }
+
+    fn fits(f: &str, a: &str, b: &u32, c: &[u32], d: &Option<String>, e: &str) -> bool {
+        f.len() == a.len() + c.len() + e.len() + *b as usize + d.iter().count()
+    }
+
+    assert_eq!(said::<All>(r#"{ "a": "1", "b": 1, "c": [1], "d": "1", "e": "1", "f": "12345" }"#), [""; 0]);
+    assert_eq!(said::<All>(r#"{ "a": "1", "b": 1, "c": [1], "e": "1", "f": "12345" }"#), ["f: fits"]);
+}
