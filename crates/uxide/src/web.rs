@@ -128,6 +128,9 @@ body { background: var(--background); color: var(--text);
   .uxide-app *:not(.uxide-spinner) { animation-duration: 0s !important; }
 }
 .uxide-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.uxide-link { color: inherit; text-decoration: none; cursor: pointer; pointer-events: auto; border-radius: 3px;
+  -webkit-tap-highlight-color: transparent; }
+.uxide-link:active { opacity: 0.55; }
 .uxide-button { font: inherit; color: var(--accent); background: none; border: 0;
   padding: 12px; cursor: pointer; }
 .uxide-button:disabled { opacity: 0.35; cursor: default; }
@@ -545,11 +548,21 @@ pub(crate) fn build_spans(text: &crate::Text) -> HtmlElement {
     let native = text_view(text);
     if let Some(spans) = &text.spans {
         let (target, max_scale) = (native.clone(), text.max_scale);
+        // Owns what listens to the links that are there now, for as long as the text is there.
+        let links = Rc::new(RefCell::new(None));
+        on_cleanup({
+            let links = links.clone();
+            move || drop(links.take())
+        });
         spans.bind(move |spans| {
             target.set_text_content(None);
-            for span in &spans {
-                let _ = target.append_child(&build_span(span, max_scale));
-            }
+            links.replace(None);
+            let ((), scope) = Scope::run(|| {
+                for span in &spans {
+                    let _ = target.append_child(&build_span(span, max_scale));
+                }
+            });
+            links.replace(Some(scope));
             text_length_changed(&target, &target.text_content().unwrap_or_default());
         });
     }
@@ -558,7 +571,10 @@ pub(crate) fn build_spans(text: &crate::Text) -> HtmlElement {
 
 /// A part of a text with a look of its own.
 fn build_span(span: &crate::Span, max_scale: Option<f64>) -> HtmlElement {
-    let native = element("span", "");
+    let native = match &span.on_click {
+        Some(on_click) => link(span.address.as_deref(), on_click.clone()),
+        None => element("span", ""),
+    };
     native.set_text_content(Some(&span.text));
     if let Some(color) = span.color {
         style(&native, "color", &css_color(color));
@@ -583,6 +599,41 @@ fn build_span(span: &crate::Span, max_scale: Option<f64>) -> HtmlElement {
     if let Some(size) = span.font_size {
         style(&native, "font-size", &text_length(size, max_scale));
     }
+    native
+}
+
+/// A part of a text that somebody can tap, and reach with the keyboard.
+fn link(address: Option<&str>, on_click: Rc<dyn Fn()>) -> HtmlElement {
+    let native = element("a", "uxide-link");
+    match address {
+        Some(address) => {
+            let _ = native.set_attribute("href", address);
+        }
+        // Without an address a browser does not take it for a link.
+        None => {
+            let _ = native.set_attribute("role", "link");
+            native.set_tab_index(0);
+            let on_click = on_click.clone();
+            listen(&native, "keydown", move |event| {
+                if property(&event, "key").as_string().as_deref() == Some("Enter") {
+                    event.prevent_default();
+                    event.stop_propagation();
+                    on_click();
+                }
+            });
+        }
+    }
+    let has_address = address.is_some();
+    listen(&native, "click", move |event| {
+        // Not one on the row around it, too.
+        event.stop_propagation();
+        // With such a key the browser opens the address in another tab by itself.
+        let other_tab = ["ctrlKey", "metaKey", "shiftKey"].iter().any(|key| property(&event, key).is_truthy());
+        if !(has_address && other_tab) {
+            event.prevent_default();
+            on_click();
+        }
+    });
     native
 }
 

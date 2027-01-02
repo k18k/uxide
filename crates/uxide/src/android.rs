@@ -1604,6 +1604,14 @@ pub(crate) fn build_spans(text: &crate::Text) -> View {
     let native = text_view(text);
     if let Some(spans) = text.spans.clone() {
         let (target, weight, font, max_scale) = (native.clone(), text.weight, text.font.clone(), text.max_scale);
+        let tapped = spans.clone();
+        let tapped = on_event(move |_, number| {
+            let on_click = tapped.current().into_iter().nth(number as usize).and_then(|span| span.on_click);
+            if let Some(on_click) = on_click {
+                on_click();
+            }
+        });
+        listen(&native, "link", tapped);
         // Again too when the theme changes, for its colors and its font.
         effect(move || {
             let theme = theme();
@@ -1625,6 +1633,7 @@ pub(crate) fn build_spans(text: &crate::Text) -> View {
                     "italic": span.italic,
                     "underline": span.underline,
                     "strike": span.strike,
+                    "link": span.on_click.is_some(),
                 })
             };
             let parts = uxv::Json::from(spans.current().iter().map(part).collect::<Vec<_>>());

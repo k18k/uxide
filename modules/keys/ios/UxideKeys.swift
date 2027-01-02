@@ -147,6 +147,9 @@ private final class KeyCatcher: UIView {
     ]
 
     override var canBecomeFirstResponder: Bool { true }
+    /// Without one of its own iOS shows the keyboard for it when a menu opens.
+    private let nothing = UIView()
+    override var inputView: UIView? { nothing }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         let left = presses.filter { !hear($0) }

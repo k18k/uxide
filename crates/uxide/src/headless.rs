@@ -154,7 +154,8 @@ enum Mounted {
     Region(Rc<RefCell<Region>>),
     /// The rows of a `for` with a `key`.
     Rows(Rc<RefCell<KeyedRows<Mounted>>>),
-    Text(Bound<String>),
+    /// With its `spans`, of which each can be a link.
+    Text(Bound<String>, Option<Prop<Vec<crate::Span>>>),
     Button {
         label: Bound<String>,
         disabled: Bound<bool>,
@@ -1091,7 +1092,7 @@ impl Headless {
     pub fn texts(&self) -> Vec<String> {
         let mut texts = Vec::new();
         self.visit(&mut |node| {
-            if let Mounted::Text(bound) = node {
+            if let Mounted::Text(bound, _) = node {
                 texts.push(bound.get());
             }
         });
@@ -1103,7 +1104,7 @@ impl Headless {
     pub fn text_writes(&self) -> Vec<usize> {
         let mut writes = Vec::new();
         self.visit(&mut |node| {
-            if let Mounted::Text(bound) = node {
+            if let Mounted::Text(bound, _) = node {
                 writes.push(bound.writes.get());
             }
         });
@@ -1139,6 +1140,9 @@ impl Headless {
     /// one that is not disabled.
     pub fn click(&self, label: &str) -> bool {
         self.click_button(label).unwrap_or_else(|| {
+            if self.click_span(label) {
+                return true;
+            }
             let pick = |name: &str, data: &uxv::Json<'_>| {
                 (name != "Select").then(|| crate::controls::picks(name, data, label)).flatten()
             };
@@ -1149,6 +1153,22 @@ impl Headless {
                 || self.select_tab(label)
                 || self.click_row(label)
         })
+    }
+
+    /// Taps the part of a text that is a link with these words.
+    fn click_span(&self, words: &str) -> bool {
+        let mut handler = None;
+        self.visit(&mut |node| {
+            if let Mounted::Text(_, Some(spans)) = node
+                && handler.is_none()
+            {
+                handler =
+                    spans.current().into_iter().find(|span| span.text.trim() == words).and_then(|span| span.on_click);
+            }
+        });
+        let Some(handler) = handler else { return false };
+        self.fire(|| handler());
+        true
     }
 
     /// The event of the first control for which `event` has one, sent to it.
@@ -2120,7 +2140,7 @@ impl Mounted {
             }
             Mounted::Tab { content, .. } => content.visit(visitor),
             Mounted::Named { node, .. } => node.visit(visitor),
-            Mounted::Text(_)
+            Mounted::Text(_, _)
             | Mounted::Button { .. }
             | Mounted::Input { .. }
             | Mounted::Switch(_)
@@ -2145,7 +2165,7 @@ impl Mounted {
         let mut found = false;
         self.visit(&mut |node| {
             found |= match node {
-                Mounted::Text(text) => !text.get().is_empty(),
+                Mounted::Text(text, _) => !text.get().is_empty(),
                 Mounted::Button { label, .. } => !label.get().is_empty(),
                 Mounted::Image { alt, .. } => !alt.is_empty(),
                 Mounted::Named { label, .. } => label.is_some(),
@@ -2158,7 +2178,7 @@ impl Mounted {
     fn shows(&self, text: &str) -> bool {
         let mut found = false;
         self.visit(&mut |node| {
-            if let Mounted::Text(bound) = node {
+            if let Mounted::Text(bound, _) = node {
                 found |= bound.get() == text;
             }
         });
@@ -2298,7 +2318,7 @@ fn mount_element(node: &Node) -> Mounted {
             });
             Mounted::Canvas { shapes, on_hold: canvas.on_hold.clone() }
         }
-        Node::Text(text) => Mounted::Text(Bound::new(&text.content)),
+        Node::Text(text) => Mounted::Text(Bound::new(&text.content), text.spans.clone()),
         Node::Button(button) => Mounted::Button {
             label: Bound::new(&button.label),
             disabled: Bound::new(&button.disabled),

@@ -634,6 +634,17 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
     let spans = text.spans.clone();
     let (size, weight, line_height) = (text.font_size, text.weight, text.line_height);
     let (own_font, max_scale, max_lines) = (text.font.clone(), text.max_scale, text.max_lines);
+    let is_selectable = text.selectable;
+    if let Some(spans) = text.spans.clone() {
+        native.connect_activate_link(move |_, address| {
+            let mut all = spans.current().into_iter().enumerate();
+            let tapped = all.find(|(number, span)| span.on_click.is_some() && address_of(*number, span) == address);
+            if let Some(on_click) = tapped.and_then(|(_, span)| span.on_click) {
+                guard(|| on_click());
+            }
+            glib::Propagation::Stop
+        });
+    }
     let target = native.clone();
     effect(move || {
         let look = pango::AttrList::new();
@@ -658,7 +669,13 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
             for span in &mut spans {
                 span.text = one_paragraph(std::mem::take(&mut span.text), max_lines);
             }
-            target.set_text(&spans.iter().map(|span| span.text.as_str()).collect::<String>());
+            let has_links = spans.iter().any(|span| span.on_click.is_some());
+            target.set_can_target(is_selectable || has_links);
+            if has_links {
+                target.set_markup(&spans.iter().enumerate().map(with_link).collect::<String>());
+            } else {
+                target.set_text(&spans.iter().map(|span| span.text.as_str()).collect::<String>());
+            }
             let mut start = 0;
             for span in &spans {
                 let end = start + span.text.len() as u32;
@@ -673,6 +690,20 @@ fn build_text(text: &crate::Text) -> gtk4::Widget {
         text.content.bind(move |content| target.set_text(&one_paragraph(content, max_lines)));
     }
     native.upcast()
+}
+
+/// What GTK calls a part that can be tapped. It offers to copy that, so an address stays one.
+fn address_of(number: usize, span: &crate::Span) -> String {
+    span.address.clone().unwrap_or_else(|| format!("uxide-part:{number}"))
+}
+
+/// A part in the language of Pango, in which it can be a link.
+fn with_link((number, span): (usize, &crate::Span)) -> String {
+    let words = glib::markup_escape_text(&span.text);
+    if span.on_click.is_none() {
+        return words.into();
+    }
+    format!("<a href=\"{}\">{words}</a>", glib::markup_escape_text(&address_of(number, span)))
 }
 
 /// Adds something to the look of a part of the text, counted in bytes.
@@ -708,8 +739,10 @@ fn look_of_span(look: &pango::AttrList, span: &crate::Span, scale: f64, part: st
     if span.italic {
         look_at(look, &part, pango::AttrInt::new_style(pango::Style::Italic));
     }
-    if span.underline {
-        look_at(look, &part, pango::AttrInt::new_underline(pango::Underline::Single));
+    // GTK draws a line below a link, unless somebody says otherwise.
+    if span.underline || span.on_click.is_some() {
+        let line = if span.underline { pango::Underline::Single } else { pango::Underline::None };
+        look_at(look, &part, pango::AttrInt::new_underline(line));
     }
     if span.strike {
         look_at(look, &part, pango::AttrInt::new_strikethrough(true));

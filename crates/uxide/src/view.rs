@@ -1407,8 +1407,9 @@ pub struct Text {
     pub frame: Frame,
 }
 
-/// A part of a text with a look of its own, for [`Text::spans`].
-#[derive(Debug, Clone, PartialEq, Default)]
+/// A part of a text with a look of its own, for [`Text::spans`]. With an [`on_click`](Self::on_click)
+/// it is a link.
+#[derive(Clone, Default)]
 pub struct Span {
     pub text: String,
     pub color: Option<Color>,
@@ -1420,12 +1421,77 @@ pub struct Span {
     pub font: Option<String>,
     /// In points, before the text size the user chose.
     pub font_size: Option<f64>,
+    /// What a tap on this part does.
+    pub on_click: Option<Rc<dyn Fn()>>,
+    /// Where it leads, if that is an address: a browser shows it and can open it in another tab.
+    pub address: Option<String>,
+}
+
+impl fmt::Debug for Span {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Span { text, color, background, weight, italic, underline, strike, font, font_size, on_click, address } =
+            self;
+        f.debug_struct("Span")
+            .field("text", text)
+            .field("color", color)
+            .field("background", background)
+            .field("weight", weight)
+            .field("italic", italic)
+            .field("underline", underline)
+            .field("strike", strike)
+            .field("font", font)
+            .field("font_size", font_size)
+            .field("on_click", &on_click.is_some())
+            .field("address", address)
+            .finish()
+    }
+}
+
+/// Two parts are equal when they look the same and run the same closure: one that is made anew can have
+/// other values in it.
+impl PartialEq for Span {
+    fn eq(&self, other: &Self) -> bool {
+        let same_click = match (&self.on_click, &other.on_click) {
+            (None, None) => true,
+            (Some(one), Some(other)) => Rc::ptr_eq(one, other),
+            _ => false,
+        };
+        same_click
+            && self.text == other.text
+            && self.color == other.color
+            && self.background == other.background
+            && self.weight == other.weight
+            && self.italic == other.italic
+            && self.underline == other.underline
+            && self.strike == other.strike
+            && self.font == other.font
+            && self.font_size == other.font_size
+            && self.address == other.address
+    }
 }
 
 impl Span {
     /// A part that looks like the text around it, until it is told otherwise.
     pub fn new(text: impl Into<String>) -> Self {
         Span { text: text.into(), ..Self::default() }
+    }
+
+    /// A link to an address, in the color of links: a tap opens it as
+    /// [`open_url`](crate::open_url) does.
+    pub fn link(text: impl Into<String>, address: impl Into<String>) -> Self {
+        let address = address.into();
+        let opened = address.clone();
+        Span {
+            address: Some(address),
+            ..Span::new(text).color(Color::Accent).on_click(move || crate::open_url(&opened))
+        }
+    }
+
+    /// Makes this part a link that runs `on_click`. It looks as you say, so give it a color or a line
+    /// below it. A tap beside it still belongs to what is around the text.
+    pub fn on_click(mut self, on_click: impl Fn() + 'static) -> Self {
+        self.on_click = Some(Rc::new(on_click));
+        self
     }
 
     pub fn color(mut self, color: Color) -> Self {
