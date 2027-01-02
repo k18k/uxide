@@ -31,14 +31,16 @@ elements = ["View", "Row", "ScrollView", "Layers"]
 since = "0.1"
 docs = "../guide/elements.md"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["Text"]
 since = "0.1"
 docs = "../guide/elements.md"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 [[group.row.parts]]
 name = "`spans`: parts with looks of their own"
 since = "0.5"
@@ -59,7 +61,8 @@ elements = ["Button"]
 since = "0.1"
 docs = "../guide/elements.md#buttons"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["IconButton"]
@@ -72,7 +75,8 @@ elements = ["TextInput"]
 since = "0.1"
 docs = "../guide/elements.md#text-fields-and-switches"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 [[group.row.parts]]
 name = "`font`"
 since = "0.5"
@@ -127,14 +131,16 @@ notes = { android = "Android has no decoder for APNG and shows the first picture
 elements = ["Icon"]
 since = "0.1"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["Canvas"]
 since = "0.1.2"
 docs = "../guide/canvas.md"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["List"]
@@ -153,7 +159,8 @@ elements = ["Tabs", "Tab", "Stack"]
 since = "0.1"
 docs = "../guide/navigation.md"
 ios = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
+android = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["Video"]
@@ -319,8 +326,9 @@ traits = ["database/Database"]
 since = "0.1.1"
 docs = "../guide/database.md"
 ios = "yes device"
+android = "yes device"
 web = "no"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", web = "A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`." }
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.", web = "A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`." }
 
 [[group.row]]
 name = "`Database::encrypted`"
@@ -708,8 +716,9 @@ name = "`data_dir`, `cache_dir`"
 since = "0.1.2"
 docs = "../guide/files.md#a-folder-for-your-own-files"
 ios = "yes device"
+android = "yes device"
 web = "impossible"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", web = "Both are `None`: `std::fs` does not work in a browser. Use `storage`." }
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.", web = "Both are `None`: `std::fs` does not work in a browser. Use `storage`." }
 
 [[group.row]]
 name = "`copy_to_clipboard`, `open_url`"

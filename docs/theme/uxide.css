@@ -54,6 +54,27 @@
 .uxide-support table { font-size: 0.85em; margin-inline: 0; }
 .uxide-support table td, .uxide-support table th { padding: 4px 8px; }
 
+/* The colors of its cells; uxide.js gives the classes. The words say the same, for those who see no colors. */
+.uxide-support td[data-state] { background: var(--cell); color: var(--words); }
+.uxide-support td[data-state="yes"] { --cell: #cdeedb; --words: #0d4a2b; }
+.uxide-support td[data-state="yes"][data-tried="tests"] { --cell: #e9f7ee; --words: #1f5238; }
+.uxide-support td[data-state="yes"][data-tried="not tried"] { --cell: #f3f5f2; --words: #4b5a4b; }
+.uxide-support td[data-state="yes"][data-tried="device"] { --cell: #1a7f4b; --words: #fff; font-weight: 600; }
+.uxide-support td[data-state="partly"] { --cell: #ffe6b0; --words: #5c3d00; }
+.uxide-support td[data-state="partly"][data-tried="device"] { --cell: #9a5b00; --words: #fff; font-weight: 600; }
+.uxide-support td[data-state="planned"] { --cell: #cfe3ff; --words: #0b3b80; }
+.uxide-support td[data-state="no"] { --cell: #e4e4e8; --words: #44444f; }
+.uxide-support td[data-state="impossible"] { --cell: #f6d9d9; --words: #7a1f1f; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="yes"] { --cell: #1d4a33; --words: #c4f0d6; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="yes"][data-tried="tests"] { --cell: #1b3327; --words: #b4d8c3; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="yes"][data-tried="not tried"] { --cell: #262b28; --words: #a9b5ad; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="yes"][data-tried="device"] { --cell: #2fa866; --words: #04140b; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="partly"] { --cell: #54400f; --words: #ffe0a0; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="partly"][data-tried="device"] { --cell: #d99a2b; --words: #1f1400; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="planned"] { --cell: #1d3a66; --words: #cfe2ff; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="no"] { --cell: #34353b; --words: #c3c4cc; }
+:is(.coal, .navy, .ayu) .uxide-support td[data-state="impossible"] { --cell: #4d2326; --words: #ffcfcf; }
+
 /* Chrome on Android lays blue over what one touches; here it dims instead. */
 html { -webkit-tap-highlight-color: transparent; }
 a:active, button:active { opacity: 0.6; }
