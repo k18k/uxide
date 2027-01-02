@@ -34,16 +34,24 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
           echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      # What the crates of others compile to. Ours are compiled each time, and are taken out below.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # What Uxide and the crates of others compile to.
+      - id: compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
             ~/.cargo/registry/cache
             target/debug
+            target/release
             target/aarch64-linux-android
-          key: kitchen-apk-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: kitchen-apk-rust-${{ steps.rust.outputs.version }}-
+          key: kitchen-apk-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml', 'crates/uxide/**', 'crates/uxide-macros/**', 'crates/uxide-cli/**', 'crates/uxv/**', 'crates/uxv-macros/**', 'modules/**') }}
+          restore-keys: |
+            kitchen-apk-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-
+            kitchen-apk-rust-${{ steps.rust.outputs.version }}-
+      # Cargo goes by the time of a file, and a checkout makes all of them new. With the same key nothing of Uxide has
+      # changed, so its files get an old time and are not compiled again. With another key they stay new.
+      - if: steps.compiled.outputs.cache-hit == 'true'
+        run: find Cargo.toml crates modules -type f -exec touch -d 2020-01-01 {} +
       # Gradle itself, the libraries of Android, and the results of its steps.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -52,28 +60,30 @@ jobs:
             ~/.gradle/wrapper
           key: kitchen-apk-gradle-${{ hashFiles('crates/uxide-cli/templates/android/**', 'modules/*/module.toml', 'modules/*/android/**', 'examples/kitchen-sink/uxide.toml', 'examples/kitchen-sink/android/**') }}
           restore-keys: kitchen-apk-gradle-
-      # A phone takes a new version only with the key of the one that it has. This one is for trying, not for a store,
-      # and is made again when nobody has built for a week.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.android/debug.keystore
-          key: kitchen-apk-test-key-1
-      - run: |
-          mkdir -p ~/.gradle ~/.android
-          echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
-          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+      - run: mkdir -p ~/.gradle && echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
       - run: cargo build -q -p uxide-cli --locked
-      # For the processor that nearly every phone has: a third of the time and of the size.
-      - run: ../../target/debug/uxide build android --test-key --arch arm64-v8a
+      # A phone takes a new version only with the key of the one that it has, so those of `main` have one of their own. A
+      # pull request does not get it: its app is signed for trying, with another key each time.
+      # Only for the processor that nearly every phone has: a third of the time and of the size.
+      - run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            printf '%s' "$KEYSTORE" | base64 --decode > "$UXIDE_KEYSTORE"
+            ../../target/debug/uxide build android --arch arm64-v8a
+          else
+            ../../target/debug/uxide build android --arch arm64-v8a --test-key
+          fi
+          mv ../../target/uxide/kitchen-sink/android/app/build/outputs/apk/release/app-release*.apk "$GITHUB_WORKSPACE/kitchen-sink-${GITHUB_SHA::7}.apk"
         working-directory: examples/kitchen-sink
-      - run: mv target/uxide/kitchen-sink/android/app/build/outputs/apk/release/app-release-test.apk "kitchen-sink-${GITHUB_SHA::7}.apk"
+        env:
+          KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.KITCHEN_SINK_KEYSTORE || '' }}
+          UXIDE_KEYSTORE: ${{ runner.temp }}/kitchen-sink.jks
+          UXIDE_KEY_ALIAS: kitchen-sink
+          UXIDE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.KITCHEN_SINK_KEYSTORE_PASSWORD || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: kitchen-sink-*.apk
           archive: false # not in a .zip, so that a phone can open it at once
           if-no-files-found: error
-      # Before the caches are kept: nobody needs the code of this repository from there.
-      - run: cargo clean -q -p uxide -p uxide-macros -p uxide-cli -p uxv -p uxv-macros -p kitchen-sink && cargo clean -q --release --target aarch64-linux-android -p uxide -p uxide-macros -p uxv -p uxv-macros -p kitchen-sink
 
   image:
     if: github.ref == 'refs/heads/main'
@@ -92,7 +102,8 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --target x86_64-unknown-linux-musl && rustup default stable
           echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - id: compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry/index
@@ -101,8 +112,13 @@ jobs:
             target/release
             target/wasm32-unknown-unknown
             target/x86_64-unknown-linux-musl
-          key: kitchen-image-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: kitchen-image-rust-${{ steps.rust.outputs.version }}-
+          key: kitchen-image-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml', 'crates/uxide/**', 'crates/uxide-macros/**', 'crates/uxide-cli/**', 'crates/uxv/**', 'crates/uxv-macros/**', 'modules/**') }}
+          restore-keys: |
+            kitchen-image-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-
+            kitchen-image-rust-${{ steps.rust.outputs.version }}-
+      # As above.
+      - if: steps.compiled.outputs.cache-hit == 'true'
+        run: find Cargo.toml crates modules -type f -exec touch -d 2020-01-01 {} +
       - run: cargo build -q -p uxide-cli --locked
       - run: ../../target/debug/uxide build web
         working-directory: examples/kitchen-sink

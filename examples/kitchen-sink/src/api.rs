@@ -55,8 +55,18 @@ pub async fn me(session: Session) -> rpc::Result<String> {
     Ok(session.user)
 }
 
+/// A text for one time, which Apple puts into its answer. A server that keeps accounts would remember it, and look
+/// for it there: an answer that somebody has used before does not have it.
+#[rpc::mutation]
+pub async fn nonce(_app: App) -> rpc::Result<String> {
+    use std::io::Read;
+    let mut bytes = [0; 16];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
 rpc::router! {
-    hello, book, me,
+    hello, book, me, nonce,
     taps: { all, tap, changed },
     calls: { send, heard },
 }

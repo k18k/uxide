@@ -29,6 +29,10 @@ NSPhotoLibraryUsageDescription = "Tries to choose a photo."
 NSFaceIDUsageDescription = "Tries Face ID."
 UIBackgroundModes = ["audio"]
 
+# For signing in with Apple, with the `team` of a paid account under [ios]. Xcode signs nothing with this for others.
+# [ios.entitlements]
+# "com.apple.developer.applesignin" = ["Default"]
+
 [web]
 title = "Kitchen sink of Uxide"
 max_width = 760

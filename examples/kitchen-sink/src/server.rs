@@ -59,7 +59,7 @@ pub fn Server() -> impl IntoView {
         Card { row: ROWS[7], how: "The same page, opened by an address that the app has made itself.", Address {} }
         Card {
             row: ROWS[8],
-            how: "The sheet of Apple opens. Needs the team of a paid account.",
+            how: "The sheet of Apple opens. Needs the team of a paid account, and two lines in uxide.toml that wait there.",
             Apple {} else { Absent {} }
         }
         Card { row: ROWS[9], how: "A small web page in the app. Each of them hears what the other one says.", Web {} }
@@ -257,7 +257,11 @@ fn Address() -> impl IntoView {
 fn Apple() -> impl IntoView {
     let said = signal(String::new());
     let enter = async move || {
-        said.set(match uxide::sign_in::AppleSignIn::ask("kitchen").await {
+        let nonce = match api::nonce().await {
+            Ok(nonce) => nonce,
+            Err(error) => return said.set(error.to_string()),
+        };
+        said.set(match uxide::sign_in::AppleSignIn::ask(nonce).await {
             // Who it is stays here.
             Ok(Some(_)) => "Signed in".into(),
             Ok(None) => "Closed".into(),
