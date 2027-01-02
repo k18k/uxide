@@ -19,11 +19,18 @@ There is no C#, no .NET, no Visual Studio and no project file. `uxide doctor` sa
 - The installer of Rust offers the Build Tools of Visual Studio, because the usual kind of Rust for Windows, `msvc`, links with them. The other kind comes with its own linker: `rustup default stable-gnu`. Uxide works with both.
 - The Windows App Runtime has the libraries of WinUI. Many computers have it already, because other apps bring it. If it is missing, the app asks whether it may install it.
 
-To make `uxide check` compile for Windows too, and to build an app to ship, add it to the platforms in `uxide.toml`:
+The app has to say that it is for Windows too, in [the list of its platforms](targets.md#the-platforms-of-an-app):
 
-```toml
-[app]
-platforms = ["ios", "android", "web", "windows"]
+```rust
+# use uxide::prelude::*;
+# #[component]
+# fn App() -> impl IntoView {
+#     ux! { Text { "Hello" } }
+# }
+#[uxide::main(ios, android, web, windows)]
+fn main() {
+    uxide::launch(App);
+}
 ```
 
 On a Mac or on Linux `uxide check` says that Windows was not checked and goes on with the others. The part for Windows is not compiled there.

@@ -189,7 +189,7 @@ impl uxide::Runtime for Tokio {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::set_runtime(Tokio(tokio::runtime::Runtime::new().unwrap()));
     uxide::launch(App);

@@ -46,9 +46,10 @@ use std::task::{Context as Polling, Poll, Wake, Waker};
 use std::thread::ThreadId;
 
 use crate::context::Context;
-use crate::module::{Call, WorksHere};
+use crate::module::Call;
 use crate::platform::{Dialog, Request, Response, after, guard, take_panic_message, try_platform};
 use crate::reactive::{self, Scope, untrack};
+use crate::targets::WorksHere;
 
 type Work = Pin<Box<dyn Future<Output = ()>>>;
 
@@ -192,7 +193,7 @@ pub fn main_thread() -> MainThread {
 ///     }
 /// }
 ///
-/// #[uxide::main]
+/// #[uxide::main(ios, android, web)]
 /// fn main() {
 ///     uxide::set_runtime(Tokio(tokio::runtime::Runtime::new().unwrap()));
 ///     uxide::launch(App);
@@ -689,7 +690,7 @@ pub(crate) fn reply<T: 'static>(start: impl FnOnce(Box<dyn FnOnce(T)>)) -> Reply
     Reply(answer(|done| start(Box::new(done))))
 }
 
-impl<M: WorksHere, T: 'static> IntoFuture for Call<M, T> {
+impl<M: WorksHere<List>, T: 'static, List> IntoFuture for Call<M, T, List> {
     type Output = T;
     type IntoFuture = Reply<T>;
 

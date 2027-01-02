@@ -201,7 +201,7 @@ fn Report() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, gtk, windows, mac)]
 fn main() {
     notices::wake();
     // From `uxide run` the server of this computer, and the public one otherwise.

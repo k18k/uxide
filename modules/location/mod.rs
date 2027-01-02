@@ -89,7 +89,7 @@ impl Place {
 /// let place = uxide::location::current().await?;
 /// # Ok(()) }
 /// ```
-pub fn current() -> Call<Location, Result<Place, String>> {
+pub fn current<List>() -> Call<Location, Result<Place, String>, List> {
     Location::current(Accuracy::Block)
 }
 

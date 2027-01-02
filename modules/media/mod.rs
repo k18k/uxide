@@ -66,9 +66,7 @@ trait SmallWindow {
 /// Only what shows controls calls this, so that an app without them has neither
 /// the code nor the entry in the manifest.
 fn offer_small_window() {
-    #[cfg(target_os = "android")]
-    SmallWindow::offer().run();
-    #[cfg(target_os = "wasi")]
+    #[cfg(any(target_os = "android", target_os = "wasi"))]
     SmallWindow::offer().or(|| ()).run();
 }
 

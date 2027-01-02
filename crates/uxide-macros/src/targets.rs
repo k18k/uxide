@@ -1,7 +1,7 @@
 //! What a component or a module is for.
 
-use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use proc_macro2::{Group, TokenStream, TokenTree};
+use quote::{format_ident, quote, quote_spanned};
 use syn::parse::Parser;
 use syn::punctuated::Punctuated;
 use syn::spanned::Spanned;
@@ -89,6 +89,65 @@ impl Targets {
         quote!(::uxide::__on_target! { [#(#names)*] { #here } { #others } })
     }
 
+    /// The traits of a list that does not have the targets that are missing here.
+    fn others(&self) -> Vec<Ident> {
+        let others = ALL.into_iter().filter(|name| !self.0.contains(name));
+        others.map(|name| format_ident!("without_{name}")).collect()
+    }
+
+    /// Says to the compiler where `thing`, a module or the mark of a component, works: in an app and in a component
+    /// that leave out the others.
+    pub fn covered_by(&self, thing: &Ident) -> TokenStream {
+        let others = self.others();
+        if others.is_empty() {
+            return quote! {
+                impl ::uxide::targets::WorksHere<()> for #thing {}
+                impl<List> ::uxide::targets::Covers<List> for #thing {}
+            };
+        }
+        let leaves_out = quote!(#(::uxide::targets::#others)+*);
+        quote! {
+            impl<List: #leaves_out> ::uxide::targets::WorksHere<List> for #thing
+            where
+                ::uxide::targets::TheApp: ::uxide::targets::IsFor<List>
+            {}
+            impl<List: #leaves_out> ::uxide::targets::Covers<List> for #thing {}
+        }
+    }
+
+    /// The list `name` with these targets, as the compiler compares them.
+    fn list(&self, name: &Ident) -> TokenStream {
+        let others = self.others();
+        quote!(#(impl ::uxide::targets::#others for #name {})*)
+    }
+
+    /// What `#[uxide::main(ios, android)]` says to the compiler.
+    pub fn of_app(attribute: TokenStream) -> syn::Result<TokenStream> {
+        let names = Punctuated::<Ident, Token![,]>::parse_terminated.parse2(attribute)?;
+        if names.is_empty() {
+            let message = "say which platforms the app is for: `#[uxide::main(ios, android, web)]`. There are `gtk`, `mac` \
+                           and `windows` too. The compiler asks for a fallback where something does not work on all of them";
+            return Err(Error::new(proc_macro2::Span::call_site(), message));
+        }
+        let targets = Targets::new(names.iter().map(known).collect::<syn::Result<_>>()?);
+        // The app that a hot reload takes from has said it already.
+        let list = if std::env::var_os("UXIDE_BASE").is_some() {
+            TokenStream::new()
+        } else {
+            let list = targets.list(&format_ident!("__UxideApp"));
+            quote! {
+                #[doc(hidden)]
+                pub enum __UxideApp {}
+                impl ::uxide::targets::IsFor<__UxideApp> for ::uxide::targets::TheApp {}
+                #list
+            }
+        };
+        let message = "the app is not for this platform: add it to `#[uxide::main(…)]`";
+        let refuse = targets.choose(&TokenStream::new(), &quote!(::core::compile_error!(#message);));
+        // A package for patches is for the phones among them.
+        Ok(quote!(#list #[cfg(not(target_os = "wasi"))] const _: () = { #refuse };))
+    }
+
     /// A component for these targets. On another one it has its name and its properties, and what it
     /// returns is no view. Its body is left out there.
     pub fn component(&self, item: TokenStream) -> syn::Result<TokenStream> {
@@ -108,7 +167,7 @@ impl Targets {
                 (native_component(&targets, &item, &described.sig)?, Some((targets, described.sig)))
             }
         };
-        let here = quote!(#[::uxide::component] #function);
+        let here = self.limited(function.clone());
         let others = stand_in(&function)?;
         let chosen = self.choose(&here, &others);
         let Some((targets, described)) = native else { return Ok(chosen) };
@@ -117,6 +176,98 @@ impl Targets {
             targets.into_iter().map(|target| native_file(target, &name, at)).collect::<syn::Result<Vec<_>>>()?;
         Ok(quote!(#chosen #(#halves)*))
     }
+}
+
+impl Targets {
+    /// The component where it is there: what it returns says what it is for, and what it uses has to work only there.
+    fn limited(&self, mut function: ItemFn) -> TokenStream {
+        let mark = format_ident!("__{}Targets", function.sig.ident);
+        let (covers, list) = (self.covered_by(&mark), self.list(&format_ident!("__Here")));
+        let visibility = function.vis.clone();
+        if let syn::ReturnType::Type(_, returned) = &mut function.sig.output {
+            **returned = syn::parse_quote!(::uxide::targets::ForTargets<#mark, #returned>);
+        }
+        let mut statements = std::mem::take(&mut function.block.stmts);
+        let last = match statements.pop() {
+            Some(syn::Stmt::Expr(last, None)) => quote!(#last),
+            Some(syn::Stmt::Macro(last)) if last.semi_token.is_none() => quote!(#last),
+            other => {
+                statements.extend(other);
+                quote!(())
+            }
+        };
+        let (before, last) = (inside_of(quote!(#(#statements)*)), inside_of(last));
+        function.block = syn::parse_quote!({
+            #[derive(Clone, Copy)]
+            #[allow(dead_code)]
+            struct __Here;
+            #list
+            #[allow(unused_imports)]
+            use ::uxide::targets::Within as _;
+            #before
+            ::uxide::targets::ForTargets::new(#last)
+        });
+        quote! {
+            #[doc(hidden)]
+            #[allow(non_camel_case_types)]
+            #visibility enum #mark {}
+            #covers
+            #[::uxide::component]
+            #function
+        }
+    }
+}
+
+/// The word that tells `ux!` that it is inside of a component for some targets.
+pub const WITHIN: &str = "__within";
+
+/// The code of a component for some targets, in which a call has to work only on those: `.__within(__Here)` stands before
+/// whatever starts one. It goes by the names of the methods, and does nothing for other types that have them. Only behind
+/// a call, `Secrets::get(…).run()`: a variable, such as a handler, would be moved.
+fn inside_of(code: TokenStream) -> TokenStream {
+    let mut made = TokenStream::new();
+    let mut tokens = code.into_iter().peekable();
+    // What came before: `ux` and `!`, or a dot.
+    let (mut is_ux, mut is_dot) = (false, false);
+    // Whether the dot stands behind `(…)`.
+    let (mut was_group, mut is_behind_call) = (false, false);
+    while let Some(token) = tokens.next() {
+        match token {
+            TokenTree::Group(group) => {
+                let inner = inside_of(group.stream());
+                let inner = if is_ux { quote!(__within __Here; #inner) } else { inner };
+                let mut new = Group::new(group.delimiter(), inner);
+                new.set_span(group.span());
+                made.extend([TokenTree::Group(new)]);
+                (is_ux, is_dot, was_group) = (false, false, true);
+            }
+            TokenTree::Ident(name) => {
+                let starts = match (&name.to_string()[..], tokens.peek()) {
+                    ("await", _) => true,
+                    ("run", Some(TokenTree::Group(arguments))) => is_behind_call && arguments.stream().is_empty(),
+                    ("then" | "each", Some(TokenTree::Group(_))) => is_behind_call,
+                    _ => false,
+                };
+                if is_dot && starts {
+                    made.extend(quote_spanned!(name.span()=> __within(__Here).));
+                }
+                is_ux = name == "ux";
+                (is_dot, was_group) = (false, false);
+                made.extend([TokenTree::Ident(name)]);
+            }
+            TokenTree::Punct(sign) => {
+                is_ux = is_ux && sign.as_char() == '!';
+                is_dot = sign.as_char() == '.' && !is_dot;
+                (is_behind_call, was_group) = (is_dot && was_group, false);
+                made.extend([TokenTree::Punct(sign)]);
+            }
+            literal => {
+                (is_ux, is_dot, was_group) = (false, false, false);
+                made.extend([literal]);
+            }
+        }
+    }
+    made
 }
 
 /// `pub fn name(…) -> …;` as the function of a trait, which has no `pub`.

@@ -17,7 +17,7 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }

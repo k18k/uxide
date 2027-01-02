@@ -3,7 +3,6 @@ name = "Todos"
 id = "dev.uxide.todos"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android"]
 icon = "assets/icon.png"
 
 [ios.info]

@@ -143,7 +143,7 @@ fn App() -> impl IntoView {
     ux! { Stack { title: "Shopping", ShoppingList {} } }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, gtk, windows, mac)]
 fn main() {
     uxide::launch(App);
 }

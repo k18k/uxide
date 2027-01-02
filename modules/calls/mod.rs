@@ -1,6 +1,8 @@
 //! Voice and video calls between two people, over WebRTC.
 //!
 //! ```
+//! # #[uxide::main(ios, android, web)]
+//! # fn start() {}
 //! use uxide::calls::{Call, CallPicture, IceServer, Media};
 //! use uxide::prelude::*;
 //!

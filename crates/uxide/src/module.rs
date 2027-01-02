@@ -45,6 +45,7 @@ use crate::context::Context;
 use crate::data::{by_hand, told_value};
 use crate::platform::{guard, platform};
 use crate::reactive::on_cleanup;
+use crate::targets::{Covers, WorksHere};
 
 /// Whether a module has code for where this runs. A package learns that only then.
 #[doc(hidden)]
@@ -58,20 +59,11 @@ pub fn is_here(compiled: bool, phones: &[&str]) -> bool {
     }
 }
 
-/// A module that has code for the platform being compiled. Implemented by
-/// `#[native_module]` from its list of platforms.
-#[diagnostic::on_unimplemented(
-    message = "`{Self}` does not work on the platform this is compiled for",
-    label = "needs a fallback here",
-    note = "say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events",
-    note = "if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml"
-)]
-pub trait WorksHere {}
-
 /// Stands for a module whose call has a fallback, so it works everywhere.
 pub struct Anywhere;
 
-impl WorksHere for Anywhere {}
+impl WorksHere<()> for Anywhere {}
+impl<List> Covers<List> for Anywhere {}
 
 /// Stops native code that is still running for a call.
 pub type Cancel = Box<dyn FnOnce()>;
@@ -117,6 +109,8 @@ pub struct ElementRef(u64);
 /// A name for one built-in element, to hand to a native module:
 ///
 /// ```
+/// # #[uxide::main(ios, android, web)]
+/// # fn start() {}
 /// use uxide::prelude::*;
 ///
 /// #[native_module(ios, android, web)]
@@ -287,13 +281,17 @@ enum Fallback<T> {
 /// A call of a native function that has not started yet: [`Call::then`] or
 /// [`Call::run`] starts it.
 #[must_use = "a native call starts with `.then(|answer| ...)` or `.run()`"]
-pub struct Call<M, T> {
+///
+/// `List` is for the compiler alone: with it, it finds the platforms of the app and compares them with those
+/// of the module. A function of your own that returns a call takes it too:
+/// `fn token<List>() -> Call<Secrets, Option<String>, List>`.
+pub struct Call<M, T, List = ()> {
     prepared: Prepared<T>,
     fallback: Fallback<T>,
-    module: PhantomData<M>,
+    module: PhantomData<(M, List)>,
 }
 
-impl<M, T: 'static> Call<M, T> {
+impl<M, T: 'static, List> Call<M, T, List> {
     #[doc(hidden)]
     pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
         Call { prepared: Prepared::new(target, arguments, decode), fallback: Fallback::None, module: PhantomData }
@@ -308,7 +306,10 @@ impl<M, T: 'static> Call<M, T> {
         });
         Call { prepared: Prepared::direct(target, start), fallback: Fallback::None, module: PhantomData }
     }
+}
 
+// With a fallback the platforms of the app do not matter, so no list is looked for.
+impl<M, T: 'static> Call<M, T> {
     fn with(self, fallback: Fallback<T>) -> Call<Anywhere, T> {
         Call { prepared: self.prepared, fallback, module: PhantomData }
     }
@@ -323,13 +324,22 @@ impl<M, T: 'static> Call<M, T> {
     pub fn otherwise(self, action: impl FnOnce() + 'static) -> Call<Anywhere, T> {
         self.with(Fallback::Action(Box::new(action)))
     }
+
+    /// See [`Within`](crate::targets::Within).
+    #[doc(hidden)]
+    pub fn __within<List>(self, _here: List) -> Call<Anywhere, T>
+    where
+        M: Covers<List>,
+    {
+        Call { prepared: self.prepared, fallback: self.fallback, module: PhantomData }
+    }
 }
 
-impl<M, T: 'static> Call<M, T> {
+impl<M, T: 'static, List> Call<M, T, List> {
     /// Starts the call; `done` runs on the main thread with the answer.
     pub fn then(self, done: impl FnOnce(T) + 'static)
     where
-        M: WorksHere,
+        M: WorksHere<List>,
     {
         let context = Context::current();
         if !self.prepared.available() {
@@ -355,7 +365,7 @@ impl<M, T: 'static> Call<M, T> {
     /// Starts the call without waiting for its answer.
     pub fn run(self)
     where
-        M: WorksHere,
+        M: WorksHere<List>,
     {
         self.then(|_| {});
     }
@@ -364,12 +374,12 @@ impl<M, T: 'static> Call<M, T> {
 /// Values that native code sends over time: positions, messages, changes of
 /// the connection. [`Events::each`] starts listening.
 #[must_use = "listening starts with `.each(|value| ...)`"]
-pub struct Events<T, M = Anywhere> {
+pub struct Events<T, M = Anywhere, List = ()> {
     prepared: Prepared<T>,
-    module: PhantomData<M>,
+    module: PhantomData<(M, List)>,
 }
 
-impl<T: 'static, M> Events<T, M> {
+impl<T: 'static, M, List> Events<T, M, List> {
     #[doc(hidden)]
     pub fn new(target: Target, arguments: Arguments, decode: Decode<T>) -> Self {
         Events { prepared: Prepared::new(target, arguments, decode), module: PhantomData }
@@ -380,14 +390,25 @@ impl<T: 'static, M> Events<T, M> {
     pub fn direct(target: Target, start: impl FnOnce(Reply<T>) -> Cancel + 'static) -> Self {
         Events { prepared: Prepared::direct(target, Box::new(start)), module: PhantomData }
     }
+}
 
+impl<T: 'static, M> Events<T, M> {
     /// Accepts that no values come on a platform without this module.
     pub fn or_nothing(self) -> Events<T, Anywhere> {
         Events { prepared: self.prepared, module: PhantomData }
     }
+
+    /// See [`Within`](crate::targets::Within).
+    #[doc(hidden)]
+    pub fn __within<List>(self, _here: List) -> Events<T, Anywhere>
+    where
+        M: Covers<List>,
+    {
+        Events { prepared: self.prepared, module: PhantomData }
+    }
 }
 
-impl<T: 'static, M: WorksHere> Events<T, M> {
+impl<T: 'static, M: WorksHere<List>, List> Events<T, M, List> {
     /// Runs `receive` for every value until the returned function is called.
     pub(crate) fn listen(self, receive: impl Fn(T) + 'static) -> Cancel {
         if !self.prepared.available() {
@@ -398,12 +419,12 @@ impl<T: 'static, M: WorksHere> Events<T, M> {
     }
 }
 
-impl<T: 'static, M> Events<T, M> {
+impl<T: 'static, M, List> Events<T, M, List> {
     /// Runs `receive` for every value, on the main thread, for as long as
     /// the screen (or `if` branch) that called this is shown.
     pub fn each(self, receive: impl Fn(T) + 'static)
     where
-        M: WorksHere,
+        M: WorksHere<List>,
     {
         if !self.prepared.available() {
             return;

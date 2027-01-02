@@ -852,7 +852,7 @@ async fn secrets() {
 
 // Around it
 
-#[uxide::main]
+#[uxide::main(mac)]
 fn main() {
     uxide::launch(App);
     if env("SHOW").is_some() {

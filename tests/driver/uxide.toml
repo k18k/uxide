@@ -4,4 +4,3 @@ name = "Uxide steps"
 id = "dev.uxide.steps"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android", "web", "mac"]

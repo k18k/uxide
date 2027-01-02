@@ -66,7 +66,7 @@ An assistant that can run commands finds most mistakes without a device:
 | `uxide test web` | What real views do, in a browser without a window. It needs Chrome or a relative of it |
 | `uxide fmt` | Nothing, but it formats the inside of `ux!` too |
 
-`uxide check` compiles for all `platforms` in `uxide.toml`. `uxide run` with `--watch` or `--hot` does not end by itself, so the agent has to start it in the background. While `uxide run web --inspect` runs, the agent can read the elements and signals of the app as JSON from the address of the [inspector](inspector.md) with `/state` at its end.
+`uxide check` compiles for every platform in `#[uxide::main(…)]`. A missing fallback is an error of `cargo test` too. `uxide run` with `--watch` or `--hot` does not end by itself, so the agent has to start it in the background. While `uxide run web --inspect` runs, the agent can read the elements and signals of the app as JSON from the address of the [inspector](inspector.md) with `/state` at its end.
 
 A test does not see how a screen looks. Look at it yourself, or let the agent make a picture with `screenshot` in a [test on real views](testing.md#the-same-test-on-real-views).
 

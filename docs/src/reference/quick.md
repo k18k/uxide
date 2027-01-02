@@ -529,7 +529,7 @@ A native call starts with `.then(|answer| …)`, `.run()` or `.await`. Where a p
 | `#[derive(Route)]` with `#[route("/orders/{id}")]` | Addresses of screens |
 | `#[native_module(ios, android, web)]` | A trait whose functions are written in Swift, Kotlin or JavaScript |
 | `#[rpc::query]`, `rpc::router!` and others | [A server of your own](#a-server-of-your-own) |
-| `#[uxide::main]` | The function that calls `uxide::launch(App)` |
+| `#[uxide::main(ios, android, web)]` | The function that calls `uxide::launch(App)`, and what the app is for. Also `gtk`, `mac`, `windows` |
 | `#[uxide::tests]` | The module with tests for a `Driver` |
 
 ### Types to name in your code
@@ -622,7 +622,6 @@ Paths are relative to `uxide.toml`.
 | `version` | text | `"1.0.0"` |
 | `build` | whole number | `1` |
 | `icon` | path of a square image | a gray icon |
-| `platforms` | list of `"ios"`, `"android"`, `"web"`, `"gtk"`, `"mac"` | the first three |
 | `scheme` | text like `notes` | none |
 | `domains` | list of texts like `example.com` | none |
 | `languages` | list of codes like `pl` | none |

@@ -168,7 +168,7 @@ pub fn run() -> Result<(), String> {
                 Ok(_) => report.good("uxide.toml, with its icon"),
                 Err(error) => report.bad(&error),
             }
-            project.config.app.platforms.clone()
+            project.entry.platforms.clone()
         }
         Err(error) => {
             report.note(&format!(

@@ -3,7 +3,6 @@ name = "Courier"
 id = "com.example.courier"
 version = "1.0.0"
 build = 1
-platforms = ["gtk", "windows", "mac"]
 
 [mac]
 category = "public.app-category.developer-tools"

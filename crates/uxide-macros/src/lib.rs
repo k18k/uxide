@@ -572,6 +572,8 @@ fn missing_name(element: &Element) -> Option<Ident> {
 }
 
 thread_local! {
+    /// Whether the `ux!` that is being written is in a component for some targets, see `targets::inside_of`.
+    static WITHIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Of every element whose `else` is being written: the code that tells whether it fits here.
     static INSTEAD_OF: std::cell::RefCell<Vec<TokenStream2>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -598,7 +600,11 @@ fn expand(element: &Element) -> TokenStream2 {
     let Some(otherwise) = &element.otherwise else {
         let around = INSTEAD_OF.with_borrow(Clone::clone);
         if around.is_empty() {
-            return built;
+            return match (BUILT_IN.contains(&name.to_string().as_str()), WITHIN.get()) {
+                (true, _) => built,
+                (_, false) => quote_spanned!(name.span()=> ::uxide::targets::everywhere(#built)),
+                (_, true) => quote_spanned!(name.span()=> ::uxide::targets::within(__Here, #built)),
+            };
         }
         // It has to fit only where it is shown. The type of a branch is checked everywhere, so
         // this asks for the target by itself.
@@ -767,6 +773,10 @@ fn expand_alone(element: &Element) -> TokenStream2 {
 #[proc_macro]
 pub fn ux(input: TokenStream) -> TokenStream {
     MISTAKES.take();
+    let is_within = matches!(input.clone().into_iter().next(), Some(proc_macro::TokenTree::Ident(word)) if word.to_string() == targets::WITHIN);
+    WITHIN.set(is_within);
+    // `__within __Here;`
+    let input: TokenStream = input.into_iter().skip(if is_within { 3 } else { 0 }).collect();
     let items = parse_macro_input!(input with parse_items);
     let mistakes = MISTAKES.take();
     if let Some(first) = mistakes.first()
@@ -1244,19 +1254,23 @@ pub fn t(input: TokenStream) -> TokenStream {
 /// `uxide::launch` with the root component:
 ///
 /// ```ignore
-/// #[uxide::main]
+/// #[uxide::main(ios, android, web)]
 /// fn main() {
 ///     uxide::launch(App);
 /// }
 /// ```
+///
+/// The list has the platforms that the app is for, among `ios`, `android`, `web`, `gtk`, `mac` and `windows`. Where
+/// something does not work on all of them, the compiler asks what happens there, whichever one it compiles for.
 ///
 /// On iOS this exports the `uxide_main` symbol that the Xcode project
 /// calls; on Android, the `JNI_OnLoad` that connects the app to its
 /// activity; on the web it becomes the function that runs when the page loads; for
 /// `gtk` and `windows`, the one that the program of the generated project calls.
 #[proc_macro_attribute]
-pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
+pub fn main(attribute: TokenStream, item: TokenStream) -> TokenStream {
     let function = parse_macro_input!(item as ItemFn);
+    let platforms = targets::Targets::of_app(attribute.into()).unwrap_or_else(syn::Error::into_compile_error);
     let name = &function.sig.ident;
     let is_component =
         |attribute: &syn::Attribute| attribute.path().segments.last().is_some_and(|last| last.ident == "component");
@@ -1293,6 +1307,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
     });
     quote! {
         #base
+        #platforms
 
         #[allow(dead_code)]
         #function
@@ -1359,7 +1374,7 @@ pub fn main(_attribute: TokenStream, item: TokenStream) -> TokenStream {
 ///     Notifications::on_wake(arrived);
 /// }
 ///
-/// #[uxide::main]
+/// #[uxide::main(ios, android, web)]
 /// fn main() {
 ///     wake();
 ///     uxide::launch(App);

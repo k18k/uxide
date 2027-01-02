@@ -38,7 +38,7 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     // `uxide run` takes the server on your computer, see [run.env] in uxide.toml.
     // The app you ship takes the one under [values].

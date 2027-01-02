@@ -345,7 +345,7 @@ fn Editor(shelf: Shelf) -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, gtk, windows, mac)]
 fn start() {
     uxide::launch(App);
 }

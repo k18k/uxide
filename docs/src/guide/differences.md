@@ -812,7 +812,7 @@ fn App() -> impl IntoView {
     ux! { Text { "Hello" } }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }

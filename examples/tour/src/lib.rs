@@ -377,7 +377,7 @@ fn StepSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView {
 #[component(gtk, windows)]
 fn PlainSlider(value: Signal<f64>, min: f64, max: f64) -> impl IntoView;
 
-#[uxide::main]
+#[uxide::main(ios, android, web, gtk, windows, mac)]
 fn main() {
     uxide::launch(App);
 }

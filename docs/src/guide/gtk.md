@@ -24,11 +24,18 @@ uxide run gtk --hot     # loads the change into the running app, which keeps its
 
 GTK 4.6 or later is enough, which Ubuntu has since 22.04.
 
-To make `uxide check` compile for Linux too, and to build an app to ship, add it to the platforms in `uxide.toml`:
+The app has to say that it is for Linux too, in [the list of its platforms](targets.md#the-platforms-of-an-app):
 
-```toml
-[app]
-platforms = ["ios", "android", "web", "gtk"]
+```rust
+# use uxide::prelude::*;
+# #[component]
+# fn App() -> impl IntoView {
+#     ux! { Text { "Hello" } }
+# }
+#[uxide::main(ios, android, web, gtk)]
+fn main() {
+    uxide::launch(App);
+}
 ```
 
 An app that has its [server](server.md#on-the-network) in the same crate keeps the feature `server` in a table of its own in `Cargo.toml`, as that page shows. A server and an app are separate builds.

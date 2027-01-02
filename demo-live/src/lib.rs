@@ -65,7 +65,7 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android)]
 fn main() {
     http::set_base_url(&env("API_URL").unwrap_or("http://127.0.0.1:8080".into()));
     s18::wake();

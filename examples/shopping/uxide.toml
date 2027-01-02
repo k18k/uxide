@@ -3,7 +3,6 @@ name = "Shopping"
 id = "com.example.shopping"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android", "web", "gtk", "windows", "mac"]
 
 [web]
 # Designed for a phone; centered in a wider window.

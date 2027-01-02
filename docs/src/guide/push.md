@@ -7,6 +7,8 @@ The server sends through the service of each system, which are Apple's, Google's
 An app that only [plans notifications by itself](files.md#notifications) needs nothing of this page.
 
 ```rust
+# #[uxide::main(ios, android, web)]
+# fn start() {}
 use uxide::notifications::{PushMessage, PushService, PushToken};
 use uxide::prelude::*;
 
@@ -103,7 +105,7 @@ async fn arrived(message: PushMessage) -> Wake {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     wake();
     uxide::launch(App);

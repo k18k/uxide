@@ -91,7 +91,7 @@ mod app {
         (format!("{:?}", std::thread::current().id()), number * 2)
     }
 
-    #[uxide::main]
+    #[uxide::main(gtk)]
     fn start() {
         // From `uxide.toml` in an app.
         uxide::set_app("Counter", "dev.uxide.Counter", "1.0.0", 1, "");

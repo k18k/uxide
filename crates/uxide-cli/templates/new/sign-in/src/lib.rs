@@ -40,7 +40,7 @@ fn Home() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     // The address is under [values] in uxide.toml. For a server on your own
     // computer: uxide run web --env API_URL=http://localhost:8080

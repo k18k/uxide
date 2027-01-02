@@ -36,6 +36,8 @@ pub trait Secrets {
 /// face or fingerprint, unlike [`Secrets`], which the app can read at any time.
 ///
 /// ```
+/// # #[uxide::main(ios, android)]
+/// # fn start() {}
 /// use uxide::prelude::*;
 ///
 /// fn open_notes(key: Signal<Option<String>>) {

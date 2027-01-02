@@ -17,7 +17,7 @@ This page lists every command of `uxide` and its options. Run it inside your app
 | `uxide symbolicate <file>` | Names the functions and lines of a [crash report](../guide/after-release.md#crash-reports) |
 | `uxide clean` | Deletes old builds to make [space on the disk](#space-on-the-disk). `--all` deletes everything that can be built again |
 | `uxide upgrade`, `uxide upgrade <version>` | Takes the [newest version](#a-newer-version) of Uxide, or this one |
-| `uxide check` | Compiles for every platform in `app.platforms`, without building |
+| `uxide check` | Compiles for every platform in `#[uxide::main(…)]`, without building |
 | `uxide fmt` | Formats Rust like `cargo fmt`, and the inside of `ux!` too. `--check` only says what is not formatted; `--stdin` is for [editors](../guide/editor.md#formatting) |
 | `uxide open ios`, `uxide open mac`, `uxide open android` | Opens the generated project in Xcode or Android Studio |
 | `uxide --version` | Prints the version |

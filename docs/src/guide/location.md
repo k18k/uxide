@@ -76,6 +76,8 @@ Browsers have no contacts. In an app for the web too the compiler asks for a [fa
 Between two people, over WebRTC, on all three platforms:
 
 ```rust
+# #[uxide::main(ios, android, web)]
+# fn start() {}
 use uxide::calls::{Call, CallPicture, IceServer, Media};
 use uxide::prelude::*;
 

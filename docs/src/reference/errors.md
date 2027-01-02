@@ -72,7 +72,11 @@ For the components of the page [Patches](../guide/patches.md).
 
 ## The compiler: platforms and native modules
 
-- `` `…` does not work on the platform this is compiled for ``: A native module has no code for this platform. `needs a fallback here` marks the place: Two notes say what to do: ``say what happens without it: add `.or(|| value)` or `.otherwise(|| action())` before this, or `.or_nothing()` for events``, and ``if the app is not meant for this platform, leave it out of `app.platforms` in uxide.toml``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
+- `` this does not work on `…`, and the app is for it ``: A module or a component does not have one of the platforms in `#[uxide::main(…)]`, which need not be the one that you compile for. `needs a fallback here` marks the place: ``say what happens there: `.or(|| value)` or `.otherwise(|| action())` before this, `.or_nothing()` for events, or `else { … }` behind a component``. Or ``if the app is not meant for it, take it out of `#[uxide::main(…)]`, and inside of a component for some targets out of its `#[component(…)]` ``. See [Platforms without the module](../guide/modules.md#platforms-without-the-module).
+- `this does not work on every platform, and only an app says which ones it is for`: The crate has no `#[uxide::main(…)]`, so it is a library for any app. ``a library is for any app: add `.or(|| value)`, `.otherwise(|| action())`, or `.or_nothing()` for events, or return the call to the app``.
+- `` `Call<…>` is not a future ``, in a library: The same for a call with `.await`.
+- ``say which platforms the app is for: `#[uxide::main(ios, android, web)]`. There are `gtk`, `mac` and `windows` too. The compiler asks for a fallback where something does not work on all of them``: The list is missing. An app from before 0.12 had it in `uxide.toml`; `uxide upgrade` moves it.
+- ``the app is not for this platform: add it to `#[uxide::main(…)]` ``: It is compiled for a platform that is not in the list.
 - `` list the platforms this module has code for: `#[native_module(ios, android)]` ``: The attribute is empty.
 - `` `…` is not a target: there are `ios`, `android`, `web`, `gtk`, `mac` and `windows` ``, `not a target`, or ``write the targets like `ios, android`, or `not(web)` ``: What stands in `#[component(…)]` is the list of [targets](../guide/targets.md) that the component is for.
 - ``` `…` is not for this target either: give it an `else` too ```: What stands behind an `else` is not for this [target](../guide/targets.md) itself.
@@ -177,7 +181,7 @@ Everything that stops the `uxide` command starts with `error:`. [`uxide doctor`]
 - ``no `uxide.toml` found next to a Cargo.toml here. Create an app with `uxide new <name>`.``: The project is not an app of Uxide, or the file has another name.
 - `several apps in this workspace (…); run the command inside one of them`: Go into the folder of one app first.
 - `` the package `…` has no library: its code must be in `src/lib.rs` ``: An app is a library. Move `src/main.rs` to `src/lib.rs` and mark its `main` with `#[uxide::main]`.
-- ``this app is not for …: add "…" to `app.platforms` in uxide.toml``: The list of platforms leaves this one out.
+- ``this app is not for …: …:… says `#[uxide::main(…)]`. Add `…` there``: The list leaves this one out. Nothing was compiled.
 - ``The app has `uxide` …, but this command is …. Install the same version: `cargo install uxide-cli --version …`, or let `uxide upgrade` raise both.``: It follows after another error, which may come only from the difference.
 - `This command is …, but the app uses uxide …: …`: The same as a warning, and from `uxide doctor`. The command to run follows.
 - ``the package `…` has a wrong [package.metadata.uxide]: …``: A dependency with native code describes itself wrongly. Tell its author.
@@ -246,7 +250,10 @@ From `uxide new`:
 - `` uxide.toml: `…` in [values] must be a text, a number, `true` or `false` ``: No lists, tables or dates.
 - `` uxide.toml: `… = "…"` is not a color like `#1a73e8` ``: Six digits after the `#`; names of colors do not work.
 - ``uxide.toml: `splash.size = …` must be between 16 and 192``: Android shows nothing larger.
-- ``uxide.toml: `app.platforms` is empty; name at least one of ios, android, web``: Or leave the key out: then it is all three.
+- ``…: say which platforms the app is for, such as `#[uxide::main(ios, android, web)]`. There are `gtk`, `mac` and `windows` too``, or ``…: `…` is not a platform: there are `ios`, `android`, `web`, `gtk`, `mac` and `windows` ``: The list in the code is missing or has another name in it. The message begins with the file and the line.
+- ``… and line … say something else about the platforms of the app``: There are two `#[uxide::main(…)]` with different lists.
+- ``there is no `#[uxide::main(ios, android, web)]` in …: it stands before the function that calls `uxide::launch`, and says which platforms the app is for``: The command looks for it in the files beside `src/lib.rs` and below. Write it there as it is, not in a macro.
+- ``unknown field `platforms` ``: The platforms stand in the code since 0.12. `uxide upgrade` moves them.
 - ``uxide.toml: `app.name` is empty``: It is what people see under the icon.
 - `` uxide.toml: there is no folder … for `app.assets` ``: Make the folder or correct the path, which starts at `uxide.toml`.
 - `uxide.toml: the font … must be a .ttf or .otf file`: Convert a `.woff` first.
@@ -306,7 +313,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 
 ## The command: macOS
 
-- `an app for the Mac can only be built on a Mac`: Leave `mac` out of `app.platforms` on other computers.
+- `an app for the Mac can only be built on a Mac`: The other platforms can be checked there all the same.
 - `an app for the Mac can only be tested on a Mac`: `cargo test` runs the same tests on any computer.
 - `the app has sent no picture`: The window of the test was not there yet, or the app has ended.
 - ``the App Store takes only signed apps: set `team` under [ios] in uxide.toml, see https://docs.uxide.dev/guide/mac.html``: For `uxide build mac --archive`.
@@ -410,7 +417,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `neither HOME nor XDG_CACHE_HOME is set`: The libraries for `uxide build gtk` are kept in `~/.cache/uxide`, so one of the two has to be there.
 - `no files in it`, `no loader for programs in the libraries`, `the program is not one for Linux`, `` `gzip` takes nothing ``, `` `gzip` was not written to ``: These should not happen. Please [tell us](https://github.com/k18k/uxide/issues).
 - ``… for developers is missing. Ubuntu and Debian: `sudo apt install pkg-config libgtk-4-dev libsoup-3.0-dev`. Fedora: `sudo dnf install gtk4-devel libsoup3-devel`. Arch: `sudo pacman -S gtk4 libsoup3` ``: What an app for Linux is linked with. The command for your system is in the message.
-- `iOS apps can only be built on a Mac`: Leave `ios` out of `app.platforms` on other computers, or build it in [GitHub Actions](../guide/ci.md).
+- `iOS apps can only be built on a Mac`: Build it in [GitHub Actions](../guide/ci.md).
 - ``Xcode does not work: install it from the App Store, open it once, and choose it with `sudo xcode-select -s /Applications/Xcode.app` (…)``: The command line tools alone are not enough.
 - `No iOS simulator: get one …`: In Xcode, under Settings > Components.
 - `Java was not found: …`: Where to get it follows.

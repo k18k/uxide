@@ -53,7 +53,7 @@ So:
 my-app/
   Cargo.toml
   uxide.toml        name, id, version, icon, fonts, platform settings
-  src/lib.rs        the app; #[uxide::main] starts it
+  src/lib.rs        the app; #[uxide::main(ios, android, web)] starts it and says what it is for
   assets/icon.png
 ```
 
@@ -147,7 +147,7 @@ let app = uxide::headless::Headless::mount(Screen);
 assert_eq!(app.texts(), ["Basket", "Total: 2"]);
 ```
 
-A component for some targets has them in its attribute, and `else` says what is there on the others. Without `else` the compiler refuses it there:
+A component for some targets has them in its attribute, and `else` says what is there on the others. Without `else` the compiler refuses it in an app that is for one of them. Inside of it only its own targets count, so a module for phones needs no fallback there:
 
 ```rust
 use uxide::prelude::*;
@@ -648,7 +648,7 @@ fn App() -> impl IntoView {
     ux! { Button { on_click: move || count.update(|n| *n += 1), "Clicked {count} times" } }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() { uxide::launch(App); }
 
 #[uxide::tests] // one such module per app, in place of #[cfg(test)]
@@ -683,7 +683,7 @@ fn sign_in(open: Signal<bool>) {
 # assert_eq!(app.native_calls().len(), 1);
 ```
 
-`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed only for the platforms in `app.platforms` of `uxide.toml`; run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://docs.uxide.dev/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
+`.otherwise(|| ...)` runs something else instead, `Events<T>` uses `.or_nothing().each(|value| ...)`. Fallbacks are needed for every platform in `#[uxide::main(…)]`, whichever one you compile for; a library crate always needs them, or returns `Call<Module, T, List>`. Run `uxide check` to compile for all of them. The Swift, Kotlin and JavaScript side is described at https://docs.uxide.dev/guide/modules.html. In tests, answer with `app.reply_native("Scanner.scan", true)`.
 
 When an element is missing, use `Native` with code for each platform. `.value(signal)` ties a number to it, `.data_with(move || points.get())` sends anything with `Uxv`, `.on_event(|event: MyEvent| …)` gets anything it reports. Start from `StepSlider` in [examples/tour](https://github.com/k18k/uxide/blob/main/examples/tour/src/lib.rs), or from `Rating` in [examples/gallery](https://github.com/k18k/uxide/tree/main/examples/gallery), which is written in Swift, Kotlin and JavaScript.
 

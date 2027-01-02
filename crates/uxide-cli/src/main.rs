@@ -6,6 +6,7 @@ mod ci;
 mod clean;
 mod doctor;
 mod elf;
+mod entry;
 mod firebase;
 mod fmt;
 mod gtk;
@@ -174,7 +175,7 @@ Usage: uxide <command>
         changed.
 
   check
-        Compile the app for every platform in `app.platforms`, without
+        Compile the app for every platform in `#[uxide::main(…)]`, without
         building it. The quickest way to see that all of them work.
 
   fmt [--check] [<file>…]
@@ -333,6 +334,14 @@ fn run(arguments: &[String]) -> Result<(), String> {
 
     let options = Together { watch, hot, open, phone, inspect, port, device: device.as_deref(), env: env.clone() };
 
+    // Before anything is compiled, the server too.
+    if let ["run" | "test" | "build" | "open", platforms @ ..] = words.as_slice() {
+        let wanted: Vec<_> = platforms.iter().filter_map(|name| project::Platform::named(name)).collect();
+        if !wanted.is_empty() {
+            let project = project::Project::find()?;
+            wanted.into_iter().try_for_each(|platform| project.require(platform))?;
+        }
+    }
     if matches!(words.first(), Some(&("run" | "test" | "build"))) && std::env::var_os(FOLLOW).is_none() {
         clean::warn();
     }
@@ -341,7 +350,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     {
         let all: Vec<&str>;
         let platforms = if platforms == ["all"] {
-            all = project::Project::find()?.config.app.platforms.iter().map(|platform| platform.name()).collect();
+            all = project::Project::find()?.entry.platforms.iter().map(|platform| platform.name()).collect();
             &all[..]
         } else {
             platforms
@@ -452,7 +461,7 @@ fn stay(stays: bool) {
 fn check() -> Result<(), String> {
     let project = project::Project::find()?;
     let mut failed = Vec::new();
-    for platform in &project.config.app.platforms {
+    for platform in &project.entry.platforms {
         if *platform == project::Platform::Gtk
             && let Err(reason) = gtk::libraries()
         {

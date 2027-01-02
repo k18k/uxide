@@ -27,12 +27,12 @@ pub fn Phone() -> impl IntoView {
             Button { on_click: move || say(format!("asked: {}", ask_for_review())), "Rate" }
             Button { on_click: open_store, "Store" }
             Button {
-                on_click: move || Contacts::pick_phone().then(move |picked| say(format!("contact: {}", picked.is_some()))),
+                on_click: move || Contacts::pick_phone().or(|| None).then(move |picked| say(format!("contact: {}", picked.is_some()))),
                 "Contact"
             }
             Button {
                 on_click: async move || {
-                    let rows = Database::run("shop.db", vec![Sql::new("SELECT 1")]).await;
+                    let rows = Database::run("shop.db", vec![Sql::new("SELECT 1")]).or(|| Err("none".into())).await;
                     say(format!("rows: {:?}", rows.map(|rows| rows.len())));
                 },
                 "Database"

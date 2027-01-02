@@ -80,7 +80,7 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, gtk, windows, mac)]
 fn main() {
     uxide::launch(App);
 }

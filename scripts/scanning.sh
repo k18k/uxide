@@ -15,7 +15,7 @@ cat > "$app/src/lib.rs" <<'RUST'
 use uxide::prelude::*;
 use uxide::scanning::Scanner;
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(|| ux! { Button { on_click: || Scanner::scan("").run(), "Scan" } });
 }

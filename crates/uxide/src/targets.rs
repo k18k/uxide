@@ -52,6 +52,78 @@
 //! ```
 //!
 //! Only what is for the target is compiled and gets into the app.
+//!
+//! # The platforms of the app
+//!
+//! `#[uxide::main(ios, android, web)]` says what the app is for, and the compiler compares the modules and the
+//! components in it with that list, whichever platform it compiles for. Nothing happens in a browser here:
+//!
+//! ```compile_fail,E0277
+//! use uxide::contacts::Contacts;
+//!
+//! #[uxide::main(android, web)]
+//! # fn start() {}
+//! fn invite() {
+//!     Contacts::pick_phone().then(|_picked| {});
+//! }
+//! ```
+//!
+//! This is complete, and so would the one above be in an app for `android` alone:
+//!
+//! ```
+//! # use uxide::contacts::Contacts;
+//! #[uxide::main(android, web)]
+//! # fn start() {}
+//! fn invite() {
+//!     Contacts::pick_phone().or(|| None).then(|_picked| {});
+//! }
+//! ```
+//!
+//! ```
+//! # use uxide::contacts::Contacts;
+//! #[uxide::main(android)]
+//! # fn start() {}
+//! fn invite() {
+//!     Contacts::pick_phone().then(|_picked| {});
+//! }
+//! ```
+//!
+//! A component for some targets needs an `else` in the same way:
+//!
+//! ```compile_fail,E0277
+//! use uxide::prelude::*;
+//!
+//! #[uxide::main(android, web)]
+//! # fn start() {}
+//! #[component(android)]
+//! fn Shake() -> impl IntoView {
+//!     ux! { Text { "Shake to undo" } }
+//! }
+//!
+//! #[component]
+//! fn Help() -> impl IntoView {
+//!     ux! { View { Shake {} } }
+//! }
+//! ```
+//!
+//! Inside of it only its own targets count:
+//!
+//! ```
+//! use uxide::contacts::Contacts;
+//! use uxide::prelude::*;
+//!
+//! #[uxide::main(android, web)]
+//! # fn start() {}
+//! #[component(android)]
+//! fn Invite() -> impl IntoView {
+//!     ux! { Button { on_click: async move || { Contacts::pick_phone().await; }, "Invite a friend" } }
+//! }
+//!
+//! #[component]
+//! fn Help() -> impl IntoView {
+//!     ux! { View { Invite {} else {} } }
+//! }
+//! ```
 
 use std::marker::PhantomData;
 
@@ -90,6 +162,163 @@ impl<Component> Fits for NotForThisTarget<Component> {
     fn shown(self) -> Node {
         Node::Fragment(Vec::new())
     }
+}
+
+/// Stands for the app that this is compiled for. `#[uxide::main(ios, android)]` gives it a list, `List`, with the
+/// platforms that the app is *not* for. There is one such list in an app, so the compiler finds it wherever
+/// something has to work on all of its platforms, also while it compiles for only one of them.
+#[doc(hidden)]
+pub enum TheApp {}
+
+/// The tests of Uxide itself are an app for phones.
+#[cfg(test)]
+mod tests {
+    use super::{IsFor, TheApp, without_gtk, without_mac, without_web, without_windows};
+
+    pub enum Phones {}
+    impl IsFor<Phones> for TheApp {}
+    impl without_web for Phones {}
+    impl without_gtk for Phones {}
+    impl without_mac for Phones {}
+    impl without_windows for Phones {}
+}
+
+#[diagnostic::on_unimplemented(
+    message = "this does not work on every platform, and only an app says which ones it is for",
+    label = "needs a fallback here",
+    note = "a library is for any app: add `.or(|| value)`, `.otherwise(|| action())`, or `.or_nothing()` for events, or return the call to the app",
+    note = "an app has its platforms in `#[uxide::main(ios, android, web)]`"
+)]
+#[doc(hidden)]
+pub trait IsFor<List> {}
+
+/// A list of platforms does not have this one: a trait for each, so that each has its name in the message.
+macro_rules! left_out {
+    ($($name:ident $text:literal)*) => { $(
+        #[diagnostic::on_unimplemented(
+            message = $text,
+            label = "needs a fallback here",
+            note = "say what happens there: `.or(|| value)` or `.otherwise(|| action())` before this, `.or_nothing()` for events, or `else {{ … }}` behind a component",
+            note = "if the app is not meant for it, take it out of `#[uxide::main(…)]`, and inside of a component for some targets out of its `#[component(…)]`"
+        )]
+        #[doc(hidden)]
+        #[allow(non_camel_case_types)]
+        pub trait $name {}
+    )* };
+}
+
+left_out! {
+    without_ios "this does not work on `ios`, and the app is for it"
+    without_android "this does not work on `android`, and the app is for it"
+    without_web "this does not work on `web`, and the app is for it"
+    without_gtk "this does not work on `gtk`, and the app is for it"
+    without_mac "this does not work on `mac`, and the app is for it"
+    without_windows "this does not work on `windows`, and the app is for it"
+}
+
+/// A module or a component that works on every platform of the list. The macros write it.
+#[doc(hidden)]
+pub trait Covers<List> {}
+
+/// The same for the list of the app.
+#[doc(hidden)]
+pub trait WorksHere<List> {}
+
+/// Inside of a component for some targets, its macro writes this before whatever starts a call, so that only the targets
+/// of the component count. Here for everything else that has a method with such a name.
+#[doc(hidden)]
+pub trait Within: Sized {
+    fn __within<List>(self, _here: List) -> Self {
+        self
+    }
+}
+
+impl<T> Within for T {}
+
+/// What a component for some targets returns, where it is there. Not a view by itself: `ux!` asks first
+/// whether it fits.
+pub struct ForTargets<Component, V>(V, PhantomData<Component>);
+
+impl<Component, V> ForTargets<Component, V> {
+    #[doc(hidden)]
+    pub fn new(view: V) -> Self {
+        ForTargets(view, PhantomData)
+    }
+}
+
+impl<Component, V: IntoView> Fits for ForTargets<Component, V> {
+    const HERE: bool = true;
+
+    fn shown(self) -> Node {
+        self.0.into_view()
+    }
+}
+
+/// What `ux!` can show without an `else`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be shown on the target this is compiled for",
+    label = "not a view here",
+    note = "a component that is for other targets needs something in its place: `Name {{ … }} else {{ … }}`, or `else {{}}` for nothing",
+    note = "or the component that uses it is for these targets only: `#[component(ios, android)]`"
+)]
+#[doc(hidden)]
+pub trait Shows<List> {
+    type Plain: IntoView;
+    fn plain(self) -> Self::Plain;
+}
+
+impl<V: IntoView> Shows<()> for V {
+    type Plain = V;
+
+    fn plain(self) -> V {
+        self
+    }
+}
+
+impl<List, Component: WorksHere<List>, V: IntoView> Shows<List> for ForTargets<Component, V> {
+    type Plain = V;
+
+    fn plain(self) -> V {
+        self.0
+    }
+}
+
+#[doc(hidden)]
+pub fn everywhere<List, S: Shows<List>>(shown: S) -> S::Plain {
+    shown.plain()
+}
+
+/// The same inside of a component for some targets.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be shown on the target this is compiled for",
+    label = "not a view here",
+    note = "a component that is for other targets needs something in its place: `Name {{ … }} else {{ … }}`, or `else {{}}` for nothing"
+)]
+#[doc(hidden)]
+pub trait ShowsWithin<List> {
+    type Plain: IntoView;
+    fn plain(self) -> Self::Plain;
+}
+
+impl<List, V: IntoView> ShowsWithin<List> for V {
+    type Plain = V;
+
+    fn plain(self) -> V {
+        self
+    }
+}
+
+impl<List, Component: Covers<List>, V: IntoView> ShowsWithin<List> for ForTargets<Component, V> {
+    type Plain = V;
+
+    fn plain(self) -> V {
+        self.0
+    }
+}
+
+#[doc(hidden)]
+pub fn within<List, S: ShowsWithin<List>>(_here: List, shown: S) -> S::Plain {
+    shown.plain()
 }
 
 #[doc(hidden)]

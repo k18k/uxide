@@ -248,7 +248,7 @@ fn wake() {
     Ringing::on_event(async |id, event| CALLS.with_borrow_mut(|calls| calls.push(format!("{id}{event:?}"))));
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, mac)]
 fn main() {
     wake();
     uxide::launch(App);

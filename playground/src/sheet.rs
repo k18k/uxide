@@ -140,7 +140,7 @@ pub fn all_snippets() -> String {
     format!(
         "use uxide::prelude::*;\n\n{screens}#[component]\nfn Alone() -> impl IntoView {{\n    ux! {{ Tabs {{ {tab} }} }}\n}}\n\n\
          #[component]\nfn App() -> impl IntoView {{\n    ux! {{\n        ScrollView {{\n{}\n        }}\n    }}\n}}\n\n\
-         #[uxide::main]\nfn main() {{\n    let _ = (Root0, Root1, Alone);\n    uxide::launch(App);\n}}\n",
+         #[uxide::main(web)]\nfn main() {{\n    let _ = (Root0, Root1, Alone);\n    uxide::launch(App);\n}}\n",
         inside(false).join("\n")
     )
 }

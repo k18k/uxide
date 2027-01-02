@@ -3,7 +3,6 @@ name = "Compare U"
 id = "dev.uxide.compare.uxide"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android"]
 orientation = "portrait"
 languages = ["en"]
 icon = "assets/icon.png"

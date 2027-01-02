@@ -5,7 +5,6 @@ name = "Uxide Preview"
 id = "dev.uxide.preview"
 version = "0.1.0"
 build = 1
-platforms = ["ios", "android"]
 
 [ios]
 

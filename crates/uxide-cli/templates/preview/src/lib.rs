@@ -233,7 +233,7 @@ fn Shown(base: Base, leave: Rc<dyn Fn()>) -> impl IntoView {
     base.mount(WHOLE, Gift::default())
 }
 
-#[uxide::main]
+#[uxide::main(ios, android)]
 fn main() {
     uxide::launch(App);
 }
