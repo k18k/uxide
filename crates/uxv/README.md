@@ -218,7 +218,7 @@ For a large example, see [an invoice by the European standard](https://github.co
 
 | On a field | |
 |---|---|
-| `rename = "type"` | Its name in JSON |
+| `rename = "type"` | Its name in JSON, [if that is not yours to choose](#json-of-others) |
 | `alias = "kind"` | One more that is read |
 | `default`, `default = 5` | What it is when it is missing |
 | `null` | Writes `null` for `None` |
@@ -232,8 +232,31 @@ For a large example, see [an invoice by the European standard](https://github.co
 | On a struct or an enum | |
 |---|---|
 | `loose` | Keys that it does not have are left out, for answers of servers that are not yours: they get new fields at any time |
-| `rename_all = "camelCase"` | Also `snake_case`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `lowercase`, `UPPERCASE` |
+| `rename_all = "camelCase"` | Also `snake_case`, `kebab-case`, `PascalCase`, `SCREAMING_SNAKE_CASE`, `lowercase`, `UPPERCASE`. On a struct it is about the fields, on an enum about the variants. For [JSON of others](#json-of-others) |
+| `rename_all_fields = "camelCase"` | On an enum: the same for the fields in its variants |
 | `default` | Missing fields come from `Default` of the struct |
+
+### JSON of others
+
+`rename`, `rename_all` and `rename_all_fields` are for JSON that somebody else has designed: the API of another company, a file format, a server that is not in Rust. There, `last_digits` may have to be `lastDigits`.
+
+Where both sides are yours and use the same struct, leave them out. The names fit by themselves, and there is one name less to keep in mind for each field.
+
+```rust
+use uxv::Uxv;
+
+/// As another company sends it.
+#[derive(Debug, PartialEq, Uxv)]
+#[uxv(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+enum Payment {
+    BankTransfer { account_holder: String },
+    Card { last_digits: String },
+}
+
+let payment = Payment::from_json(r#"{ "type": "bankTransfer", "accountHolder": "Ada" }"#)?;
+assert_eq!(payment, Payment::BankTransfer { account_holder: "Ada".into() });
+# Ok::<(), uxv::Errors>(())
+```
 
 ## Enums
 

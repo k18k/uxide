@@ -99,6 +99,8 @@ pub struct Rule {
 #[derive(Default)]
 pub struct Container {
     pub case: Option<Case>,
+    /// For the fields in the variants of an enum.
+    pub case_inside: Option<Case>,
     /// What it is a part of.
     pub whole: Option<TokenStream>,
     /// What stands in `in = for<T> Order<T>`.
@@ -139,6 +141,12 @@ pub fn read(stream: TokenStream) -> Result<Input> {
             let body = Body::Struct(shape(&mut tokens, attributes.case, &mut generics)?);
             if attributes.tag.is_some() || attributes.is_untagged {
                 return fail(name.span(), "`tag` and `untagged` are for an enum");
+            }
+            if attributes.case_inside.is_some() {
+                return fail(
+                    name.span(),
+                    "`rename_all_fields` is for an enum. On a struct, `rename_all` is about its fields",
+                );
             }
             body
         }
@@ -285,8 +293,8 @@ fn variants(group: Group, container: &Container) -> Result<Vec<Variant>> {
     while tokens.peek().is_some() {
         let (items, _) = attributes(&mut tokens)?;
         let ident = ident(&mut tokens)?;
-        // `rename_all` is about the variants here, and not about what is in them.
-        let shape = shape(&mut tokens, None, &mut Generics::default())?;
+        // `rename_all` is about the variants here, and `rename_all_fields` about what is in them.
+        let shape = shape(&mut tokens, container.case_inside, &mut Generics::default())?;
         until_comma(&mut tokens, |_| false);
         tokens.next();
         let plain = plain(&ident);
@@ -454,16 +462,17 @@ fn container(items: Vec<Item>) -> Result<Container> {
     let mut all = Container::default();
     for item in items {
         match item.name.as_str() {
-            "rename_all" => {
+            "rename_all" | "rename_all_fields" => {
                 let name = item.text()?;
                 let case = Case::ALL.iter().find(|(own, _)| *own == name);
                 let Some((_, case)) = case else {
                     return fail(
                         item.span,
-                        format!("`rename_all` takes one of {}", list(&Case::ALL.map(|(name, _)| name))),
+                        format!("`{}` takes one of {}", item.name, list(&Case::ALL.map(|(name, _)| name))),
                     );
                 };
-                all.case = Some(*case);
+                let place = if item.name == "rename_all" { &mut all.case } else { &mut all.case_inside };
+                *place = Some(*case);
             }
             "loose" => all.is_loose = true,
             "default" => all.has_default = true,
@@ -480,7 +489,8 @@ fn container(items: Vec<Item>) -> Result<Container> {
             "rule" => all.own.push(item.rule(false)?),
             "server" => all.server.push(item.rule(false)?),
             _ => {
-                let known = ["rename_all", "loose", "default", "tag", "untagged", "in", "rule", "server"];
+                let known =
+                    ["rename_all", "rename_all_fields", "loose", "default", "tag", "untagged", "in", "rule", "server"];
                 return item.unknown("a struct or an enum", &known);
             }
         }
