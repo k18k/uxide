@@ -52,6 +52,13 @@ for name in ("index.html", "llms.txt"):
         if version not in (released, "1.0", "2.0"):
             problems.append(f"{name} says version {version}, and the released one is {released}")
 
+styles = "".join(re.findall(r"<style[^>]*>(.*?)</style>", page, re.S))
+moves = set(re.findall(r"@keyframes ([\w-]+)", styles))
+for value in re.findall(r"animation:([^;}!]+)", styles):
+    for name in re.findall(r"(?:^|,)\s*([a-z][\w-]*)", re.sub(r"\([^)]*\)", "", value)):
+        if name != "none" and name not in moves:
+            problems.append(f"index.html moves something with `{name}`, and has no @keyframes of that name")
+
 ids = set(re.findall(r'\bid="([^"]+)"', page))
 for file in ("index.html", "404.html"):
     for link in re.findall(r'(?:href="(?=#)|(?:href|src|content)="(?=/|https://uxide\.dev/))([^"]+)"', (SITE / file).read_text()):
