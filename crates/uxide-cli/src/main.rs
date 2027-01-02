@@ -351,8 +351,8 @@ fn run(arguments: &[String]) -> Result<(), String> {
             return test::run(platforms, only.as_deref(), device.as_deref());
         }
         let _ = project::ENV.set(env);
-        let _server = if with_server { server::start(&project::Project::find()?, watch || hot, phone)? } else { None };
-        return run_together(platforms, &options);
+        let server = if with_server { server::start(&project::Project::find()?, watch || hot, phone)? } else { None };
+        return run_together(platforms, &options).map(|()| stay(server.is_some()));
     }
 
     let inspect = inspect && words.first() == Some(&"run");

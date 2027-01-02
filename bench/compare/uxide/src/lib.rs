@@ -120,7 +120,7 @@ fn People() -> impl IntoView {
 }
 
 #[component]
-fn Form() -> impl IntoView {
+fn Fields() -> impl IntoView {
     let (name, email, note) = (signal(String::new()), signal(String::new()), signal(String::new()));
     let news = signal(false);
     let saved = signal(String::new());
@@ -211,7 +211,7 @@ fn App() -> impl IntoView {
         Tabs {
             selected: tab,
             Tab { title: "Orders", icon: icons::USER, People {} }
-            Tab { title: "Form", icon: icons::EDIT, Form {} }
+            Tab { title: "Form", icon: icons::EDIT, Fields {} }
             Tab { title: "Chart", icon: icons::HEART, Chart {} }
         }
     }
