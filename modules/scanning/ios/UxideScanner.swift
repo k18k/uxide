@@ -51,7 +51,7 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
         let camera = AVCaptureDevice.default(for: .video)
         let input = camera.flatMap { try? AVCaptureDeviceInput(device: $0) }
         #if !targetEnvironment(simulator)
-        guard let input, session.canAddInput(input) else { return nil }
+        if input.map(session.canAddInput) != true { return nil }
         #endif
         self.call = call
         self.camera = camera
