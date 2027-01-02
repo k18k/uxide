@@ -71,6 +71,8 @@ It works for numbers, `bool`, `char`, `String`, `Cow<'static, str>`, `Option`, `
 - **Numbers keep every digit**, also those of `u128` and `f64`. Infinity and NaN are written as `null`, since JSON does not have them.
 - **An empty text is a text.** A field that must not be empty says `min = 1`.
 
+**What strangers send cannot bring your program down by its depth.** Lists and objects may lie in each other 128 levels deep, and what goes deeper is a mistake like any other. A struct can contain itself, in a `Vec` or a `Box`.
+
 ## Rules
 
 | Attribute | The value |

@@ -13,8 +13,9 @@ cd "$folder/app"
 cargo add -q uxide --path "$root"
 cat >src/lib.rs <<'CODE'
 use uxide::prelude::*;
+use uxv::Uxv;
 
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Uxv)]
 struct Tea(u32);
 
 #[component]

@@ -67,6 +67,9 @@ macro_rules! templates {
     };
 }
 
+/// The version of uxv for a new project.
+const UXV: &str = "0.2";
+
 const TEMPLATES: [(&str, &str, &str); 6] =
     templates! { "invoice" "monthly_report" "letter" "ticket" "certificate" "resume" };
 
@@ -86,7 +89,7 @@ fn new(path: &Path, template: &str) -> Result<(), String> {
     let version = env!("CARGO_PKG_VERSION");
     let manifest = format!(
         "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n\
-         uxpdf = \"{version}\"\nuxv = \"0.1\"\n\n\
+         uxpdf = \"{version}\"\nuxv = \"{UXV}\"\n\n\
          # A project of its own, also inside of another one.\n[workspace]\n"
     );
     write(&path.join("Cargo.toml"), manifest)?;
@@ -223,6 +226,14 @@ fn section(code: &[u8], name: &str) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Or what it creates does not compile: both have to use the same uxv.
+    #[test]
+    fn a_new_project_takes_the_uxv_that_this_version_uses() {
+        let own = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml")).unwrap();
+        let used = own.lines().find(|line| line.starts_with("uxv = ")).unwrap();
+        assert!(used.contains(&format!("version = \"{UXV}.")), "{used}");
+    }
 
     #[test]
     fn the_names_of_the_documents_are_read_from_the_module() {

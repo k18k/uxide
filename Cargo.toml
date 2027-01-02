@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/uxide-macros", "crates/uxide-cli", "crates/uxpdf", "crates/uxpdf-macros", "crates/uxv", "crates/uxv-macros", "crates/uxpdf/playground", "examples/*"]
 
 [workspace.package]
-version = "0.10.1"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -78,10 +78,10 @@ path = "crates/uxide/tests/windows_app.rs"
 harness = false
 
 [dependencies]
-uxide-macros = { path = "crates/uxide-macros", version = "=0.10.1" }
+uxide-macros = { path = "crates/uxide-macros", version = "=0.11.0" }
 # Only for what Uxide says to its patches, in a format of its own.
 serde = { version = "1", features = ["derive"], optional = true }
-uxv = { path = "crates/uxv", version = "0.1.0" }
+uxv = { path = "crates/uxv", version = "0.2.0" }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

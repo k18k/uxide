@@ -1138,7 +1138,7 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "uxide"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "block2",
  "gtk4",
@@ -1167,7 +1167,7 @@ dependencies = [
 
 [[package]]
 name = "uxide-macros"
-version = "0.10.1"
+version = "0.11.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1176,14 +1176,14 @@ dependencies = [
 
 [[package]]
 name = "uxv"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "uxv-macros",
 ]
 
 [[package]]
 name = "uxv-macros"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "version-compare"

@@ -282,9 +282,11 @@ pub fn dependency(features: &[&str]) -> String {
     }
 }
 
+const UXV: &str = "0.2";
+
 /// The same for `uxv`, which has a version of its own.
 pub fn uxv() -> String {
-    checkout().map_or("\"0.1\"".to_string(), |path| format!("{{ path = {:?} }}", format!("{path}/crates/uxv")))
+    checkout().map_or(format!("\"{UXV}\""), |path| format!("{{ path = {:?} }}", format!("{path}/crates/uxv")))
 }
 
 /// The folder of Uxide, for a command that was built in it.
@@ -491,7 +493,15 @@ pub fn run(folder: &str, wanted: Option<&str>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{run, run_module};
+    use super::{UXV, run, run_module};
+
+    /// Or what it creates does not compile: both have to use the same uxv.
+    #[test]
+    fn a_new_app_takes_the_uxv_that_this_version_uses() {
+        let own = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml")).unwrap();
+        let used = own.lines().find(|line| line.starts_with("uxv = ")).unwrap();
+        assert!(used.contains(&format!("version = \"{UXV}.")), "{used}");
+    }
 
     #[test]
     fn a_new_module_has_the_name_of_its_crate_everywhere() {

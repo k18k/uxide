@@ -76,7 +76,7 @@ assert_eq!(app.web_navigate("https://example.com/done?code=42"), Some(false));
 |---|---|
 | `source` | The address of a page, also one from `asset`; follows signals |
 | `html` | The page itself |
-| `before` | JavaScript that runs in each page before its own scripts. Since the next version |
+| `before` | JavaScript that runs in each page before its own scripts. Since 0.11 |
 | `on_load`, `on_error` | A page is there, or cannot be loaded |
 | `on_navigate` | Whether the page may go to an address |
 | `on_message` | A text from the page |

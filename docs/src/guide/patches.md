@@ -16,7 +16,7 @@ A web app needs none of this, because a page always loads its newest version. Th
 ```toml
 [dependencies]
 uxide = { version = "0.4.1", features = ["patchable"] }
-uxv = "0.1"
+uxv = "0.2"
 ```
 
 ```rust,ignore (needs the feature patchable)

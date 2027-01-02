@@ -94,7 +94,7 @@
      "name": "Is Uxide ready for production?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Not for everyone. It is at version 0.10, and the API may change until 1.0. It covers a typical app with lists, forms, tabs and a server, and it has run in simulators, emulators and browsers, but not yet on physical phones."
+      "text": "Not for everyone. It is at version 0.11, and the API may change until 1.0. It covers a typical app with lists, forms, tabs and a server, and it has run in simulators, emulators and browsers, but not yet on physical phones."
      }
     },
     {
@@ -523,7 +523,7 @@ code{font:.9em var(--mono)}
 <a class="btn p" href="https://docs.uxide.dev/start.html">Get started</a>
 <a class="btn" href="https://playground.uxide.dev">Open playground</a>
 </div>
-<p class="note">Version 0.10. Before 1.0 the API may change. <a href="#tour">Take the tour</a> or <a href="#start">skip to the commands</a>.</p>
+<p class="note">Version 0.11. Before 1.0 the API may change. <a href="#tour">Take the tour</a> or <a href="#start">skip to the commands</a>.</p>
 <div class="demo">
 <div class="hwin"><div class="wbar" aria-hidden="true"><i></i><i></i><i></i><span>counter.rs</span></div>
 <pre class="hcode" tabindex="0" aria-label="Counter component source code"><span class="l" style="--i:0"><span class="c">#[component]</span></span><span class="l" style="--i:1"><span class="k">fn</span> Counter() -&gt; <span class="k">impl</span> IntoView {</span><span class="l" style="--i:2">    <span class="k">let</span> count = signal(0);</span><span class="l" style="--i:3">    ux! {</span><span class="l" style="--i:4">        View {</span><span class="l" style="--i:5">            Text { <span class="s">"Count: {count}"</span> }</span><span class="l" style="--i:6">            Button {</span><span class="l" style="--i:7">                on_click: <span class="k">move</span> || count.update(|n| *n += 1),</span><span class="l" style="--i:8">                <span class="s">"Add"</span></span><span class="l" style="--i:9">            }</span><span class="l" style="--i:10">        }</span><span class="l" style="--i:11">    }</span><span class="l" style="--i:12">}</span></pre></div>
@@ -534,7 +534,7 @@ code{font:.9em var(--mono)}
 <section id="tour" aria-labelledby="tour-h">
 <p class="cm">// tour</p>
 <h2 id="tour-h">Build a todo app, one step at a time.</h2>
-<p class="mut" style="margin:0 0 20px">Twenty-six screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide.</p>
+<p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide.</p>
 
 <div class="tour">
 <div class="rail">
@@ -569,7 +569,7 @@ code{font:.9em var(--mono)}
 <div class="grp">
 <div class="rw r1"><span>Buy milk</span><i></i></div>
 <div class="rw r2"><span>Call Ada</span><i></i></div>
-<div class="rw r3"><span>Ship 0.10</span><i></i></div>
+<div class="rw r3"><span>Ship 0.11</span><i></i></div>
 <div class="rw r4"><span>Water plants</span><i></i></div>
 </div>
 <div class="cnt"></div>
@@ -588,8 +588,8 @@ code{font:.9em var(--mono)}
 <div class="tap"></div>
 </div></div></div>
 <div class="gal">
-<figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.10</p><q class="say"><u></u><u></u><u></u></q></div></figure>
-<figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.10</p><b>+</b><q class="say"><u></u><u></u><u></u></q></div></figure>
+<figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.11</p><q class="say"><u></u><u></u><u></u></q></div></figure>
+<figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.11</p><b>+</b><q class="say"><u></u><u></u><u></u></q></div></figure>
 <figure class="pw web"><figcaption>Web</figcaption><div><div class="tb"><s></s><s></s><s></s><span>localhost:8080</span></div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
 <figure class="pw mac"><figcaption>macOS</figcaption><div><div class="sp"><aside><div class="tb"><s></s><s></s><s></s></div><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
 <figure class="pw gtk"><figcaption>Linux · GTK 4</figcaption><div><div class="tb"><span>Todos</span><s></s></div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><p>Buy milk</p><p>Call Ada</p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
@@ -792,8 +792,40 @@ fn Todos() -&gt; impl IntoView {
 }</pre>
 </article>
 
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list r1 r2 r3 count|list r1 r2 r3 count rpc-add|list r1 r2 r3 count rpc-list" data-term="$ uxide run ios --hot">
+<h3><span>09</span> Say once what is right</h3>
+<p>One struct has the data and its rules. The server checks every call with it, and <code>Form</code> makes the field and its messages out of it. What the server refuses stands there too.</p>
+<p class="f">src/api/todos.rs</p>
+<pre class="code"><mark>use uxv::Uxv;
+</mark><mark>
+</mark><mark>#[derive(Uxv)]
+</mark><mark>pub struct NewTodo {
+</mark><mark>    #[uxv(min = 1, max = 80)]
+</mark><mark>    pub title: String,
+</mark><mark>}
+</mark>
+#[rpc::mutation]
+<del>pub async fn add(app: App, title: String)
+</del><mark>pub async fn add(app: App, new: NewTodo)
+</mark>    -&gt; rpc::Result&lt;Todo&gt; {
+<del>    Ok(app.db.insert(title).await?)
+</del><mark>    Ok(app.db.insert(new.title).await?)
+</mark>}
+
+// src/lib.rs
+<mark>let form = form::&lt;NewTodo&gt;();
+</mark><mark>
+</mark><mark>Form {
+</mark><mark>    form: form,
+</mark><mark>    on_submit: api::todos::add,
+</mark><mark>    on_done: |_| invalidate(api::todos::list),
+</mark><mark>    "Add"
+</mark><mark>}
+</mark></pre>
+</article>
+
 <article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list r1 r2 r3 count|list r1 r2 r3 count rpc-push|list r1 r2 r3 r4 count rpc-push" data-term="$ uxide run ios --hot">
-<h3><span>09</span> Make it live</h3>
+<h3><span>10</span> Make it live</h3>
 <p>A subscription pushes from the server to every open app. A todo added on your laptop shows up on the phone by itself. It works on every platform, the web included.</p>
 <p class="f">src/api/todos.rs</p>
 <pre class="code"><mark>#[rpc::subscription]
@@ -803,10 +835,10 @@ fn Todos() -&gt; impl IntoView {
 </mark><mark>}
 </mark>
 #[rpc::mutation]
-pub async fn add(app: App, title: String)
+pub async fn add(app: App, new: NewTodo)
     -&gt; rpc::Result&lt;Todo&gt; {
-<del>    Ok(app.db.insert(title).await?)
-</del><mark>    let todo = app.db.insert(title).await?;
+<del>    Ok(app.db.insert(new.title).await?)
+</del><mark>    let todo = app.db.insert(new.title).await?;
 </mark><mark>    app.todos.send(todo.clone());
 </mark><mark>    Ok(todo)
 </mark>}
@@ -821,7 +853,7 @@ pub async fn add(app: App, title: String)
 </article>
 
 <article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 open|list r1 r2 r3 open tap-row|list r1 r2 r3 open detail" data-term="$ uxide run ios --hot">
-<h3><span>10</span> Open a second screen</h3>
+<h3><span>11</span> Open a second screen</h3>
 <p>Navigation is built in. <code>push</code> opens a screen on top, with the system's back button. Tabs and sheets work the same way.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">#[component]
@@ -845,7 +877,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs" data-term="$ uxide run ios --hot">
-<h3><span>11</span> Add tabs</h3>
+<h3><span>12</span> Add tabs</h3>
 <p>Tabs are one element. On a phone they are the system&#39;s tab bar. On a wide window they become a sidebar.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">#[component]
@@ -868,7 +900,7 @@ fn App() -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="detail pbtn|detail pbtn tap-photo|detail pbtn perm-cam|detail pbtn perm-cam tap-ok|detail pbtn flash photo|detail pbtn photo" data-term="$ uxide run ios --hot">
-<h3><span>12</span> Use the camera</h3>
+<h3><span>13</span> Use the camera</h3>
 <p>The camera is built in: <code>take_photo</code>. iOS asks with the text you set in <code>uxide.toml</code>. Your app contains the native code of a part only if it calls it.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">#[component]
@@ -898,7 +930,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs|scan|scan hit|list r1 r2 r3 tf4 tabs" data-term="$ uxide run ios --hot">
-<h3><span>13</span> Scan a code</h3>
+<h3><span>14</span> Scan a code</h3>
 <p>A scanner for QR codes and barcodes is built in. It fills the screen with the camera and answers with the first code it reads.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>use uxide::scanning::Scanner;
@@ -920,7 +952,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs|list r1 r2 r3 contacts tabs|list r1 r2 r3 contacts tap-ct tabs|list r1 r2 r3 tf3 tabs" data-term="$ uxide run ios --hot">
-<h3><span>14</span> Pick a contact</h3>
+<h3><span>15</span> Pick a contact</h3>
 <p>The system&#39;s own contact list opens. No permission is needed, because the app sees only the contact the user picks.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>use uxide::contacts::Contacts;
@@ -941,7 +973,7 @@ Button {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="lock tabs|lock tap-unlock tabs|lock faceid tabs|list r1 r2 r3 count tabs" data-term="$ uxide run ios --hot">
-<h3><span>15</span> Lock it with Face ID</h3>
+<h3><span>16</span> Lock it with Face ID</h3>
 <p>Face ID and fingerprints are one call. The first text says why. The second is the button for another way in.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">#[component]
@@ -962,7 +994,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count perm-ntf tabs|list r1 r2 r3 count perm-ntf tap-ok tabs|list r1 r2 r3 count tabs|list r1 r2 r3 count notify tabs" data-term="$ uxide run ios --hot">
-<h3><span>16</span> Remind the user</h3>
+<h3><span>17</span> Remind the user</h3>
 <p>Notifications are built in too. Ask for permission, then show one in an hour. <code>.or</code> says what happens on a platform without notifications.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>fn remind(id: u32) {
@@ -986,7 +1018,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count tabs|list tabs|list r1 r2 r3 count tabs" data-term="$ uxide run ios --hot">
-<h3><span>17</span> Keep records offline</h3>
+<h3><span>18</span> Keep records offline</h3>
 <p>For records the app keeps and searches without a network there is SQLite on the device. The statements of one run are one transaction.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>const FILE: &amp;str = "todos.db";
@@ -1015,7 +1047,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count tabs|list r1 r2 r3 count accent tabs|list r1 r2 r3 count accent dark tabs" data-term="$ uxide run ios --hot">
-<h3><span>18</span> Set the theme</h3>
+<h3><span>19</span> Set the theme</h3>
 <p>Every color has a value for light mode and one for dark mode. A role you do not set keeps the platform's own color.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>set_theme(
@@ -1027,7 +1059,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot">
-<h3><span>19</span> Need more? Describe native code</h3>
+<h3><span>20</span> Need more? Describe native code</h3>
 <p>When Uxide does not have something, you write it yourself. Declare it as a trait and list the platforms you will write it for.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>#[native_module(ios, android)]
@@ -1039,7 +1071,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Native code" data-view="code" data-file="ios/Speech.swift" data-term="$ uxide run ios --hot">
-<h3><span>20</span> Write it in Swift</h3>
+<h3><span>21</span> Write it in Swift</h3>
 <p>One file next to <code>src/</code>, in the language of the platform. Uxide copies it into the generated Xcode project.</p>
 <p class="f">ios/Speech.swift</p>
 <pre class="code"><mark>import AVFoundation
@@ -1058,7 +1090,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Native code" data-view="code" data-file="android/modules/Speech.kt" data-term="$ uxide run ios --hot|$ uxide run android --hot">
-<h3><span>21</span> Write it in Kotlin</h3>
+<h3><span>22</span> Write it in Kotlin</h3>
 <p>The same function for Android. <code>call.activity</code> is the Android activity, so any Android API is within reach.</p>
 <p class="f">android/modules/Speech.kt</p>
 <pre class="code"><mark>package modules
@@ -1082,7 +1114,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 read tabs|list r1 r2 r3 read tap-read tabs|list r1 r2 r3 read speak tabs" data-term="$ uxide run ios --hot">
-<h3><span>22</span> Call it from Rust</h3>
+<h3><span>23</span> Call it from Rust</h3>
 <p>Back in the component it is a normal call. The web has no <code>Speech</code>, so the compiler asks for a fallback, and <code>.or</code> gives one.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">            Button {
@@ -1096,7 +1128,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 read tabs|list r1 r2 r3 read tabs tap-read|list r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
-<h3><span>23</span> Fall back in Rust</h3>
+<h3><span>24</span> Fall back in Rust</h3>
 <p>The web and the desktop have no <code>Speech</code>. Say in Rust what they do instead: here they show the todo in a dialog. One closure covers every platform you wrote no native code for.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code">            Button {
@@ -1114,13 +1146,13 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </article>
 
 <article class="step" data-ch="Every platform" data-view="term" data-term="$ uxide run ios --hot|+$ uxide run --preview|@">
-<h3><span>24</span> See it on your own phone</h3>
+<h3><span>25</span> See it on your own phone</h3>
 <p>Scan the code with the Uxide Preview app, which <code>uxide preview install</code> puts on the phone once. A saved change follows a few seconds later.</p>
 <pre>$ uxide run --preview</pre>
 </article>
 
 <article class="step" data-ch="Every platform" data-view="code" data-file="uxide.toml" data-term="$ uxide run --preview|+$ uxide check">
-<h3><span>25</span> Add platforms</h3>
+<h3><span>26</span> Add platforms</h3>
 <p>A new platform is one word in <code>uxide.toml</code>. For a simple app that is the whole change. <code>uxide check</code> compiles for each platform on the list.</p>
 <p class="f">uxide.toml</p>
 <pre class="code">[app]
@@ -1139,7 +1171,7 @@ platforms = [
 </article>
 
 <article class="step" data-ch="Every platform" data-view="gallery" data-file="six platforms" data-term="+$ uxide run ios --hot|+$ uxide run android --hot|+$ uxide run web --watch|+$ uxide run mac|+$ uxide run gtk|+$ uxide run windows">
-<h3><span>26</span> Run it everywhere</h3>
+<h3><span>27</span> Run it everywhere</h3>
 <p>The same code, with each system's own views. <code>Speech</code> talks on iOS and Android. On the web and the desktop your Rust fallback shows the dialog.</p>
 <pre>$ uxide run ios --hot
 $ uxide run android --hot
@@ -1172,7 +1204,7 @@ $ uxide run windows</pre>
 <h2 id="box-h">Most of an app is already in the box.</h2>
 <p class="mut" style="margin:0 0 18px">Your app contains only the parts it uses.</p>
 <ul class="box">
-<li><a href="https://docs.uxide.dev/guide/navigation.html">navigation, tabs, sheets</a></li><li><a href="https://docs.uxide.dev/guide/data.html">queries with a cache</a></li><li><a href="https://docs.uxide.dev/guide/server.html">RPC server</a></li><li><a href="https://docs.uxide.dev/guide/server.html">live subscriptions</a></li><li><a href="https://docs.uxide.dev/guide/theme.html">themes and dark mode</a></li><li><a href="https://docs.uxide.dev/guide/scrolling.html">long lists</a></li><li><a href="https://docs.uxide.dev/guide/device.html">storage</a></li><li><a href="https://docs.uxide.dev/guide/database.html">SQLite database</a></li><li><a href="https://docs.uxide.dev/guide/files.html">notifications</a></li><li><a href="https://docs.uxide.dev/guide/files.html">camera and photos</a></li><li><a href="https://docs.uxide.dev/guide/files.html">files</a></li><li><a href="https://docs.uxide.dev/guide/files.html">secrets</a></li><li><a href="https://docs.uxide.dev/guide/permissions.html">Face ID and fingerprints</a></li><li><a href="https://docs.uxide.dev/guide/location.html">location</a></li><li><a href="https://docs.uxide.dev/guide/location.html">contacts</a></li><li><a href="https://docs.uxide.dev/guide/media.html">QR and barcode scanner</a></li><li><a href="https://docs.uxide.dev/guide/media.html">video</a></li><li><a href="https://docs.uxide.dev/guide/web-view.html">web view</a></li><li><a href="https://docs.uxide.dev/guide/network.html">sockets</a></li><li><a href="https://docs.uxide.dev/guide/media.html">Lottie</a></li><li><a href="https://docs.uxide.dev/guide/sign-in.html">sign-in</a></li><li><a href="https://docs.uxide.dev/guide/pdf.html">PDF documents</a></li><li><a href="https://docs.uxide.dev/guide/testing.html">tests without a device</a></li><li><a href="https://docs.uxide.dev/guide/hot-reload.html">hot reload</a></li><li><a href="https://docs.uxide.dev/guide/preview.html">preview on your phone</a></li><li><a href="https://docs.uxide.dev/guide/inspector.html">inspector</a></li>
+<li><a href="https://docs.uxide.dev/guide/navigation.html">navigation, tabs, sheets</a></li><li><a href="https://docs.uxide.dev/guide/data.html">queries with a cache</a></li><li><a href="https://docs.uxide.dev/guide/server.html">RPC server</a></li><li><a href="https://docs.uxide.dev/guide/server.html#the-input-is-checked">checked input</a></li><li><a href="https://docs.uxide.dev/guide/forms.html">forms from a struct</a></li><li><a href="https://docs.uxide.dev/guide/server.html">live subscriptions</a></li><li><a href="https://docs.uxide.dev/guide/theme.html">themes and dark mode</a></li><li><a href="https://docs.uxide.dev/guide/scrolling.html">long lists</a></li><li><a href="https://docs.uxide.dev/guide/device.html">storage</a></li><li><a href="https://docs.uxide.dev/guide/database.html">SQLite database</a></li><li><a href="https://docs.uxide.dev/guide/files.html">notifications</a></li><li><a href="https://docs.uxide.dev/guide/files.html">camera and photos</a></li><li><a href="https://docs.uxide.dev/guide/files.html">files</a></li><li><a href="https://docs.uxide.dev/guide/files.html">secrets</a></li><li><a href="https://docs.uxide.dev/guide/permissions.html">Face ID and fingerprints</a></li><li><a href="https://docs.uxide.dev/guide/location.html">location</a></li><li><a href="https://docs.uxide.dev/guide/location.html">contacts</a></li><li><a href="https://docs.uxide.dev/guide/media.html">QR and barcode scanner</a></li><li><a href="https://docs.uxide.dev/guide/media.html">video</a></li><li><a href="https://docs.uxide.dev/guide/web-view.html">web view</a></li><li><a href="https://docs.uxide.dev/guide/network.html">sockets</a></li><li><a href="https://docs.uxide.dev/guide/media.html">Lottie</a></li><li><a href="https://docs.uxide.dev/guide/sign-in.html">sign-in</a></li><li><a href="https://docs.uxide.dev/guide/pdf.html">PDF documents</a></li><li><a href="https://docs.uxide.dev/guide/testing.html">tests without a device</a></li><li><a href="https://docs.uxide.dev/guide/hot-reload.html">hot reload</a></li><li><a href="https://docs.uxide.dev/guide/preview.html">preview on your phone</a></li><li><a href="https://docs.uxide.dev/guide/inspector.html">inspector</a></li>
 </ul>
 <p class="mut" style="margin:18px 0 0;font-size:15px">Not every part works on every platform yet. <a href="https://docs.uxide.dev/reference/support.html">The docs list what works where</a>.</p>
 </section>
@@ -1186,7 +1218,7 @@ $ uxide run windows</pre>
 </details>
 <details>
 <summary><h3>Is Uxide ready for production?</h3></summary>
-<p>Not for everyone. It is at version 0.10, and the API may change until 1.0. It covers a typical app with lists, forms, tabs and a server, and it has run in simulators, emulators and browsers, but not yet on physical phones.</p>
+<p>Not for everyone. It is at version 0.11, and the API may change until 1.0. It covers a typical app with lists, forms, tabs and a server, and it has run in simulators, emulators and browsers, but not yet on physical phones.</p>
 </details>
 <details>
 <summary><h3>How is it different from React Native, Flutter, Dioxus and Leptos?</h3></summary>
@@ -1213,7 +1245,7 @@ $ uxide run windows</pre>
 <section class="sec" aria-labelledby="help-h">
 <p class="cm">// early days</p>
 <h2 id="help-h">Found a bug? Tell us.</h2>
-<p class="mut" style="margin:0 0 18px">Uxide is at version 0.10 and under active development. It has run in simulators, emulators and browsers, not yet on physical phones, and no app built with it is in the stores yet. If something breaks or is missing, please open an issue: while the work is this active, a reported bug has a good chance of a quick fix. Pull requests are welcome too.</p>
+<p class="mut" style="margin:0 0 18px">Uxide is at version 0.11 and under active development. It has run in simulators, emulators and browsers, not yet on physical phones, and no app built with it is in the stores yet. If something breaks or is missing, please open an issue: while the work is this active, a reported bug has a good chance of a quick fix. Pull requests are welcome too.</p>
 <div class="cta" style="margin:0">
 <a class="btn" href="https://github.com/k18k/uxide/issues">Open an issue</a>
 <a class="btn" href="https://github.com/k18k/uxide/blob/main/CONTRIBUTING.md">How to contribute</a>

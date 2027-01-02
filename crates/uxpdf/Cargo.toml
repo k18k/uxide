@@ -1,6 +1,6 @@
 [package]
 name = "uxpdf"
-version = "0.1.1"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 uxpdf-macros = { path = "../uxpdf-macros", version = "=0.1.0" }
-uxv = { path = "../uxv", version = "0.1.0" }
+uxv = { path = "../uxv", version = "0.2.0" }
 
 [[example]]
 name = "invoice"
