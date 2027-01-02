@@ -1,0 +1,145 @@
+name: Kitchen sink
+
+# kitchen-sink.uxide.dev, whose image the server takes by itself (see hosting/README.md), and an APK to try on a phone.
+on:
+  push:
+    branches: [main]
+    paths: [crates/uxide/**, crates/uxide-macros/**, crates/uxide-cli/**, crates/uxv/**, crates/uxv-macros/**, modules/**, examples/kitchen-sink/**, hosting/kitchen-sink/**, Cargo.lock, .github/workflows/kitchen-sink.yml]
+  # Only for what the app itself is made of: others wait for CI alone.
+  pull_request:
+    paths: [examples/kitchen-sink/**, hosting/kitchen-sink/**, .github/workflows/kitchen-sink.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An older push must not end after a newer one.
+concurrency:
+  group: kitchen-sink-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # An app to download from the page of the run: https://github.com/k18k/uxide/actions/workflows/kitchen-sink.yml
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: rust
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-linux-android && rustup default stable
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      # What Uxide and the crates of others compile to.
+      - id: compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/debug
+            target/release
+            target/aarch64-linux-android
+          key: kitchen-apk-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml', 'crates/uxide/**', 'crates/uxide-macros/**', 'crates/uxide-cli/**', 'crates/uxv/**', 'crates/uxv-macros/**', 'modules/**') }}
+          restore-keys: |
+            kitchen-apk-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-
+            kitchen-apk-rust-${{ steps.rust.outputs.version }}-
+      # Cargo goes by the time of a file, and a checkout makes all of them new. With the same key nothing of Uxide has
+      # changed, so its files get an old time and are not compiled again. With another key they stay new.
+      - if: steps.compiled.outputs.cache-hit == 'true'
+        run: find Cargo.toml crates modules -type f -exec touch -d 2020-01-01 {} +
+      # Gradle itself, the libraries of Android, and the results of its steps.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: kitchen-apk-gradle-${{ hashFiles('crates/uxide-cli/templates/android/**', 'modules/*/module.toml', 'modules/*/android/**', 'examples/kitchen-sink/uxide.toml', 'examples/kitchen-sink/android/**') }}
+          restore-keys: kitchen-apk-gradle-
+      - run: mkdir -p ~/.gradle && echo "org.gradle.caching=true" >> ~/.gradle/gradle.properties
+      - run: cargo build -q -p uxide-cli --locked
+      # A phone takes a new version only with the key of the one that it has, so those of `main` have one of their own. A
+      # pull request does not get it: its app is signed for trying, with another key each time.
+      # Only for the processor that nearly every phone has: a third of the time and of the size.
+      - run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            printf '%s' "$KEYSTORE" | base64 --decode > "$UXIDE_KEYSTORE"
+            ../../target/debug/uxide build android --arch arm64-v8a
+          else
+            ../../target/debug/uxide build android --arch arm64-v8a --test-key
+          fi
+          mv ../../target/uxide/kitchen-sink/android/app/build/outputs/apk/release/app-release*.apk "$GITHUB_WORKSPACE/kitchen-sink-${GITHUB_SHA::7}.apk"
+        working-directory: examples/kitchen-sink
+        env:
+          KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.KITCHEN_SINK_KEYSTORE || '' }}
+          UXIDE_KEYSTORE: ${{ runner.temp }}/kitchen-sink.jks
+          UXIDE_KEY_ALIAS: kitchen-sink
+          UXIDE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.KITCHEN_SINK_KEYSTORE_PASSWORD || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: kitchen-sink-*.apk
+          archive: false # not in a .zip, so that a phone can open it at once
+          if-no-files-found: error
+
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # to publish the image
+    env:
+      IMAGE: ghcr.io/k18k/uxide-kitchen-sink
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --target x86_64-unknown-linux-musl && rustup default stable
+          echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+      - id: compiled
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target/debug
+            target/release
+            target/wasm32-unknown-unknown
+            target/x86_64-unknown-linux-musl
+          key: kitchen-image-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('Cargo.toml', 'crates/uxide/**', 'crates/uxide-macros/**', 'crates/uxide-cli/**', 'crates/uxv/**', 'crates/uxv-macros/**', 'modules/**') }}
+          restore-keys: |
+            kitchen-image-rust-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}-
+            kitchen-image-rust-${{ steps.rust.outputs.version }}-
+      # As above.
+      - if: steps.compiled.outputs.cache-hit == 'true'
+        run: find Cargo.toml crates modules -type f -exec touch -d 2020-01-01 {} +
+      - run: cargo build -q -p uxide-cli --locked
+      - run: ../../target/debug/uxide build web
+        working-directory: examples/kitchen-sink
+      # Without the C library of this computer, which the image does not have.
+      - run: cargo build --release -p kitchen-sink --bin kitchen-sink --target x86_64-unknown-linux-musl --locked
+      - run: |
+          cp -r target/uxide/kitchen-sink/web-release hosting/kitchen-sink/site
+          cp target/x86_64-unknown-linux-musl/release/kitchen-sink hosting/kitchen-sink/
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" hosting/kitchen-sink
+      # That both start and find each other, before anybody gets it.
+      - run: |
+          docker network create inside
+          docker run -d --network inside --name kitchen-server --read-only --cap-drop ALL -e HOST=0.0.0.0 "$IMAGE:latest" kitchen-sink
+          docker run -d --network inside --name kitchen-sink --read-only --cap-drop ALL -p 8080:8080 "$IMAGE:latest"
+          sleep 3
+          curl -sSf localhost:8080/section/3 | grep -q "Kitchen sink"
+          curl -sSf -X POST -H 'Content-Type: application/json' -d '{"name":"CI"}' localhost:8080/rpc/hello | grep "Hello CI"
+          [ "$(curl -sSf localhost:8080/files/download | wc -c)" = 10000000 ]
+          curl -sSf 'localhost:8080/oauth/authorize?redirect_uri=kitchensink%3A%2F%2Fsigned-in&state=a' | grep -q guest
+      - run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # One after the other: the first one creates the package.
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

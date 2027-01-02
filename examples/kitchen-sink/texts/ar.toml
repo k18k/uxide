@@ -1,0 +1,7 @@
+greeting = "صباح الخير يا {name}"
+messages.zero = "لا رسائل"
+messages.one = "رسالة واحدة"
+messages.two = "رسالتان"
+messages.few = "{count} رسائل"
+messages.many = "{count} رسالة"
+messages.other = "{count} رسالة"

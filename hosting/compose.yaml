@@ -31,6 +31,32 @@ services:
     networks: [inside]
     logging: *logging
 
+  # The app of examples/kitchen-sink for browsers, and its server behind it. Nobody else reaches that.
+  kitchen-sink: &kitchen
+    image: ghcr.io/k18k/uxide-kitchen-sink:latest
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      start_period: 20s
+      start_interval: 1s
+    networks: [inside]
+    logging: *logging
+
+  kitchen-server:
+    <<: *kitchen
+    command: ["kitchen-sink"]
+    environment:
+      HOST: 0.0.0.0
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8794/health"]
+      start_period: 20s
+      start_interval: 1s
+
   # Cloudflare knows which address leads to which port, see README.md.
   cloudflared:
     <<: *tunnel

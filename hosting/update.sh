@@ -1,5 +1,5 @@
 #!/bin/sh
-# Takes the newest images of the documentation and of the playground, if there are any. The server asks for
+# Takes the newest images of the sites and of the playground, if there are any. The server asks for
 # them itself, so nobody outside needs a key to it. Run by uxide-update.timer.
 set -eu
 failed=

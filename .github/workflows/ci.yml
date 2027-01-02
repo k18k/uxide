@@ -56,7 +56,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target ${{ matrix.target }} && rustup default stable
-      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping ${{ matrix.target != 'wasm32-unknown-unknown' && '-p folio' || '' }} --lib --target ${{ matrix.target }} --locked -- -D warnings
+      - run: cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p kitchen-sink ${{ matrix.target != 'wasm32-unknown-unknown' && '-p folio' || '' }} --lib --target ${{ matrix.target }} --locked -- -D warnings
 
   # An app for Linux. The job `test` has no GTK, which shows that a server and tests need none.
   gtk:
@@ -80,6 +80,7 @@ jobs:
           persist-credentials: false
       - run: rustup toolchain install stable --profile minimal --component clippy --target x86_64-pc-windows-msvc && rustup default stable
       - run: cargo clippy -p uxide --lib --test windows --test windows_app --target x86_64-pc-windows-msvc --locked -- -D warnings
+      - run: cargo clippy -p kitchen-sink --lib --target x86_64-pc-windows-msvc --locked -- -D warnings
 
   patches:
     runs-on: ubuntu-latest
@@ -123,7 +124,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install 1.88 --profile minimal
-      - run: cargo +1.88 check --workspace --exclude uxpdf-playground --exclude todos --locked
+      - run: cargo +1.88 check --workspace --exclude uxpdf-playground --exclude todos --exclude kitchen-sink --locked
       # The backend for Windows, which the line above does not see.
       - run: rustup target add --toolchain 1.88 x86_64-pc-windows-msvc && cargo +1.88 check -p uxide --lib --target x86_64-pc-windows-msvc --locked
         env:

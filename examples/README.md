@@ -9,6 +9,7 @@ Each folder is a complete app: Rust in `src/lib.rs`, a name and an id in `uxide.
 | [`courier`](courier) | An app for macOS, Linux and Windows: tries the API of a server. Areas to drag, menus on the right button, keys, tokens in the keyring, JSON in colors, a request to stop. `cargo app run mac` or `cargo app run gtk` starts it. |
 | [`folio`](folio) | Notes in Markdown in a folder of the user, for computers and phones: the list, the text and the preview beside each other, or one screen after another. With search, and a question before unsaved words are lost. |
 | [`gallery`](gallery) | Art from the Cleveland Museum of Art: tabs, queries, search, saved works, a settings sheet, and a star rating written in Swift, Kotlin, JavaScript and GTK. |
+| [`kitchen-sink`](kitchen-sink) | Everything that Uxide can do, each thing on a card with two buttons to say whether it works, and a report at the end. With a server for rpc, files, a web socket and signing in. [In a browser](https://kitchen-sink.uxide.dev/). |
 | [`shopping`](shopping) | The app of the [tutorial](https://docs.uxide.dev/tutorial/index.html), with one file for each chapter. |
 | [`todos`](todos) | An app and its server in one crate: the app calls the functions in `src/api/`. With signing in, an error with a type, and new todos that appear by themselves. `uxide run` starts both. |
 | [`tour`](tour) | Most of the framework in one app: posts with comments, a sign-in form, a counter, a long list, and a native slider. |

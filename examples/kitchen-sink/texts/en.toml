@@ -1,0 +1,3 @@
+greeting = "Good morning, {name}"
+messages.one = "{count} message"
+messages.other = "{count} messages"

@@ -13,7 +13,7 @@ step cargo fmt --all --check
 step cargo run -q -p uxide-cli --locked -- fmt --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
-    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier --lib --target "$target" --locked -- -D warnings
+    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier -p kitchen-sink --lib --target "$target" --locked -- -D warnings
     # A browser has no folder of the user.
     [ "$target" = wasm32-unknown-unknown ] || step cargo clippy -p folio --lib --target "$target" --locked -- -D warnings
 done
@@ -34,9 +34,6 @@ step cargo test --manifest-path demo-live/Cargo.toml --locked
 step cargo fmt --manifest-path tests/rpc/Cargo.toml --all --check
 step cargo clippy --manifest-path tests/rpc/Cargo.toml --all-targets --locked -- -D warnings
 step scripts/rpc.sh
-# The list for people with a phone has to work when they take the time.
-step cargo fmt --manifest-path tests/phone/Cargo.toml --check
-step cargo test --manifest-path tests/phone/Cargo.toml --locked
 step cargo fmt --manifest-path tests/patches/Cargo.toml --all --check
 step cargo clippy --manifest-path tests/patches/Cargo.toml --workspace --all-targets --locked -- -D warnings
 step cargo test --manifest-path tests/patches/Cargo.toml --workspace --locked
@@ -89,6 +86,9 @@ fi
 rustup target add x86_64-pc-windows-msvc
 step env RUSTFLAGS="--cfg uxide_windows" CARGO_TARGET_DIR=target/windows \
     cargo clippy -p uxide --lib --test windows --test windows_app --target x86_64-pc-windows-msvc --locked -- -D warnings
+# The app that uses everything has a card for what is missing there.
+step env RUSTFLAGS="--cfg uxide_windows" CARGO_TARGET_DIR=target/windows \
+    cargo clippy -p kitchen-sink --lib --target x86_64-pc-windows-msvc --locked -- -D warnings
 
 # The backend for Linux: Clippy, and clicks in a window. Its crates look for GTK also when
 # they are only checked, so another computer cannot do it.

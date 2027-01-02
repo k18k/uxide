@@ -1,0 +1,51 @@
+# Everything that Uxide can do, in one app: to try on a device, and to look up how it is written.
+[app]
+name = "Kitchen sink"
+id = "dev.uxide.kitchensink"
+version = "1.0.0"
+build = 1
+icon = "assets/icon.png"
+platforms = ["ios", "android", "web", "gtk", "windows", "mac"]
+# For `kitchensink://section/device`, and the way back from signing in.
+scheme = "kitchensink"
+languages = ["en", "pl", "ar"]
+assets = "assets"
+
+# The server at https://kitchen-sink.uxide.dev, for an app that is not started by `uxide run`.
+[values]
+server = "https://kitchen-sink.uxide.dev"
+
+# `uxide run` starts the server of src/main.rs with the app.
+[run.env]
+API_URL = "http://127.0.0.1:8793"
+FILES_URL = "http://127.0.0.1:8794"
+
+[ios.info]
+NSCameraUsageDescription = "Tries the camera, the scanner and calls."
+NSMicrophoneUsageDescription = "Tries a recording and calls."
+NSLocationWhenInUseUsageDescription = "Tries the location."
+NSContactsUsageDescription = "Tries to choose somebody from the contacts."
+NSPhotoLibraryUsageDescription = "Tries to choose a photo."
+NSFaceIDUsageDescription = "Tries Face ID."
+UIBackgroundModes = ["audio"]
+
+# For signing in with Apple, with the `team` of a paid account under [ios]. Xcode signs nothing with this for others.
+# [ios.entitlements]
+# "com.apple.developer.applesignin" = ["Default"]
+
+[web]
+title = "Kitchen sink of Uxide"
+max_width = 760
+
+[mac]
+width = 760
+height = 860
+
+[gtk]
+width = 760
+height = 860
+summary = "Tries everything that Uxide can do"
+
+[windows]
+width = 760
+height = 860

@@ -7,6 +7,10 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 - **Links and mentions in a text**: `Span::new("@ada").on_click(|| …)` and `Span::link("the guide", "https://…")`. A tap beside them still belongs to the row around the text, and screen readers and tests find them. Not on Windows yet. See [the guide](https://docs.uxide.dev/guide/elements.html#links-and-mentions). (#241)
 - `uxide test`: a text with `spans` is one text in a browser too, and one that is `selectable` is no longer taken for a field on iOS.
 - `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".
+- A new example, [Kitchen sink](https://github.com/k18k/uxide/tree/main/examples/kitchen-sink): everything that Uxide can do in one app, to try on a device, with a report at the end. Also [in a browser](https://kitchen-sink.uxide.dev/).
+- iOS and macOS: `player("")`, for a recording that is still to be made, no longer shows an error at the start.
+- macOS: an app that calls `Notifications::register` can be built without a `team`. It runs without that right, and the command says so.
+- `uxide test mac` waits for the end of a transition and of the splash screen before it clicks, and `uxide test android` finds a field by its `label`.
 - iOS: in an app with `on_key` or `shortcut` a menu no longer opens the keyboard, which could cover the `Select` that was tapped.
 - The scanner opens in the iOS simulator too, without a picture, as the camera of the system does there. It was an error before, so nobody could see the screen.
 - Android: an element with a `border_color` that one can see through keeps its `shadow`, and the shadow is not cut off at the edge of the element around it.
