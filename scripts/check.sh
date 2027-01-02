@@ -28,6 +28,9 @@ step cargo fmt --manifest-path tests/mac/Cargo.toml --check
 step cargo fmt --manifest-path tests/driver/Cargo.toml --check
 step cargo test --manifest-path tests/driver/Cargo.toml --locked
 # An app and its server in one project, and nothing of the server in the app.
+step cargo fmt --manifest-path demo-live/Cargo.toml --check
+step cargo clippy --manifest-path demo-live/Cargo.toml --all-targets --locked -- -D warnings
+step cargo test --manifest-path demo-live/Cargo.toml --locked
 step cargo fmt --manifest-path tests/rpc/Cargo.toml --all --check
 step cargo clippy --manifest-path tests/rpc/Cargo.toml --all-targets --locked -- -D warnings
 step scripts/rpc.sh

@@ -65,6 +65,38 @@ for font in re.findall(r"url\(/([^)]+)\)", page):
     if not (SITE / font).is_file():
         problems.append(f"index.html names {font}, which is not there")
 
+# The code of the tour is that of demo-live, which compiles and of which the pictures are. Only what
+# rustfmt decides may differ: where lines break, and braces around one expression. What a step leaves out, or puts into another file, begins with a line `// …`.
+LIVE = ROOT / "demo-live"
+NATIVE = {3: "src/steps/s02.rs", 20: "src/steps/s23.rs", 21: "ios/Speech.swift", 22: "android/modules/Speech.kt", 6: "src/steps/s04.rs"}
+
+
+def bare(code):
+    return re.sub(r"\s+|\bpub\b|[{},]", "", code)
+
+
+def compare(name, code, files):
+    there = bare("".join(file.read_text() for file in files if file.is_file()))
+    for part in re.split(r"^\s*// .*$|\n\s*\n|(?<=;)\n(?=use )", html.unescape(re.sub(r"<[^>]+>", "", code)), flags=re.M):
+        if bare(part) not in there:
+            problems.append(f"{name} has code that demo-live does not have: {' '.join(part.split())[:90]}")
+
+
+steps = re.findall(r'<article class="step"([^>]*)>(.*?)</article>', page, re.S)
+for number, (settings, step) in enumerate(steps, 1):
+    code = re.search(r'<pre class="code"[^>]*>(.*?)</pre>', step, re.S)
+    if code and "uxide.toml" not in settings:
+        own = LIVE / NATIVE.get(number, f"src/steps/s{number:02}.rs")
+        kept = re.sub(r"<del>.*?</del>", "", code[1], flags=re.S)
+        compare(f"step {number}", kept, [own, *sorted(own.with_suffix("").glob("**/*.rs"))])
+    for frame in re.findall(r'data-frames="([^"]+)"', settings):
+        for picture in {frame.split()[0] for frame in frame.split("|")}:
+            for system in ("ios", "android"):
+                if not (SITE / f"shots/{system}/{picture}.webp").is_file():
+                    problems.append(f"step {number} shows shots/{system}/{picture}.webp, which is not there")
+hero = one(r'<pre class="hcode"[^>]*>(.*?)</pre>')
+compare("the counter", hero.replace("&", "&amp;"), [LIVE / "src/steps/counter.rs"])
+
 # Browsers keep the script for a year, so its address has to change with it.
 script = hashlib.sha256((SITE / "tour.js").read_bytes()).hexdigest()[:8]
 if f'src="/tour.js?{script}"' not in page:

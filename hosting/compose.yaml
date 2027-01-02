@@ -2,7 +2,8 @@
 # only the tunnels have them. See README.md.
 x-tunnel: &tunnel
   restart: unless-stopped
-  depends_on: [docs]
+  # Not `depends_on`: Compose would start the tunnel again with every new version of the site, and a tunnel takes half a
+  # minute to stop. Nobody could reach the site in that time.
   # Longer than it takes to let the last answers through.
   stop_grace_period: 40s
   cap_drop: [ALL]

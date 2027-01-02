@@ -1,0 +1,18 @@
+# The app of the tour on uxide.dev: see README.md.
+[package]
+name = "todos"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+uxide = { path = ".." }
+uxv = { path = "../crates/uxv" }
+
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
+uxide = { path = "..", features = ["server"] }
+
+[workspace]

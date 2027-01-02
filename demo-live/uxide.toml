@@ -1,0 +1,14 @@
+[app]
+name = "Todos"
+id = "dev.uxide.todos"
+version = "1.0.0"
+build = 1
+platforms = ["ios", "android"]
+icon = "assets/icon.png"
+
+[ios.info]
+NSCameraUsageDescription = "Photos for your todos"
+NSFaceIDUsageDescription = "Only you can open your todos"
+
+[run.env]
+API_URL = "http://127.0.0.1:8080"

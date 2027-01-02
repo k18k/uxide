@@ -139,6 +139,18 @@
     if (on && stage.classList.contains('ready')) finish();
   }
 
+  // The pictures of both phones for `08-1`, made by demo-live/shots.sh.
+  function address(frame) {
+    var name = frame.split(' ')[0];
+    return ['/shots/ios/' + name + '.webp', '/shots/android/' + name + '.webp'];
+  }
+  function picture(frame) {
+    var at = address(frame);
+    iphone.querySelector('img').src = at[0];
+    droid.querySelector('img').src = at[1];
+    stage.dataset.screen = frame;
+  }
+
   function show(i) {
     if (i === cur) return;
     cur = i; gen++;
@@ -205,15 +217,18 @@
     }
     lastCh = step.dataset.ch;
 
+    // So that the phones do not wait for the network between two pictures.
+    frames.forEach(function (f) { address(f).forEach(function (src) { new Image().src = src; }); });
+
     function play() {
       frames.forEach(function (f, k) {
         if (calm.matches && k < frames.length - 1) return;
-        later(300 + k * 850, function () { stage.dataset.screen = f; });
+        later(300 + k * 1100, function () { picture(f); });
       });
-      later(frames.length ? 300 + (frames.length - 1) * 850 + 500 : 0, finish);
+      later(frames.length ? 300 + (frames.length - 1) * 1100 + 500 : 0, finish);
     }
     // How long this screen will play, for the bar.
-    var termTime = 0, frameTime = frames.length && !calm.matches ? 300 + (frames.length - 1) * 850 + 500 : 0;
+    var termTime = 0, frameTime = frames.length && !calm.matches ? 300 + (frames.length - 1) * 1100 + 500 : 0;
     fresh.forEach(function (l) { termTime += /^[>@]/.test(l) ? 260 : l.length * 26 + 260; });
     function runTerminal() { terminal(fresh, 0, play); }
 

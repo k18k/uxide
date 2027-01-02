@@ -38,6 +38,8 @@ jobs:
       # Every element and module has a row in the table of what works where.
       - run: python3 scripts/support.py --check
       - run: python3 scripts/website.py
+      # The app whose code and pictures uxide.dev shows.
+      - run: cargo test --manifest-path demo-live/Cargo.toml --locked
       - run: cargo doc -p uxide -p uxide-macros -p uxpdf -p uxpdf-macros -p uxv -p uxv-macros --no-deps --locked
         env:
           RUSTDOCFLAGS: -D warnings

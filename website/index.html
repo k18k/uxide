@@ -25,7 +25,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/outfit-v15.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
-<script src="/tour.js?5a29f4df" defer></script>
+<script src="/tour.js?5678692e" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -162,7 +162,6 @@ pre{margin:0;font:12px/1.6 var(--mono);overflow-x:auto;tab-size:4}
 mark{display:block;background:var(--hl);color:inherit}
 .k{color:var(--k)}.s{color:var(--s)}.c{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 24px;padding:14px 0}
 header nav{display:flex;flex-wrap:wrap;gap:0 22px;font:14px var(--mono)}
 header nav a{padding:12px 0}
@@ -170,7 +169,6 @@ header nav a{padding:12px 0}
 .hero{padding:28px 0 44px}
 .hero h1{margin:0;font-size:30px;line-height:1.15;letter-spacing:-.02em}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 16px}
-
 .tour{position:relative}
 .stage{display:none;position:sticky;top:0;z-index:2;height:430px;height:clamp(360px,58svh,480px);margin:0 calc(var(--pad)*-1);flex-direction:column;overflow:hidden;background:#1C1917;color:#E7E5E4}
 .js .stage{display:flex}
@@ -209,6 +207,7 @@ header nav a{padding:12px 0}
 .tree li.n::after{content:"U";color:#3FB950}.tree li.m::after{content:"M";color:#E3B341}.tree li.m{color:#E3B341}
 @keyframes pop{from{opacity:0;transform:translateX(-14px)}}
 .trmh{display:flex;gap:14px;padding:4px 14px 0;background:#0C0A09;border-top:1px solid #292524;font:9.5px var(--mono);letter-spacing:.1em;color:#A8A29E}
+.trmh em{display:none;margin-left:auto;font-style:normal;letter-spacing:0;color:#FDBA74}.stage:not([data-screen=""]) .trmh em,[data-view=gallery] .trmh em{display:block}.trmh em::before{content:"Real screenshots"}[data-view=gallery] .trmh em::before{content:"Drawn, real ones later"}
 .trmh b{color:#E7E5E4;box-shadow:0 2px 0 #F2642B;padding-bottom:3px}
 .trm{flex:0 0 31px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:6px 14px;background:#0C0A09;color:#A8A29E;font:11px/1.75 var(--mono);white-space:nowrap;transition:flex .5s}
 .trm div{min-height:1.75em}.trm .n{color:#FAFAF9}.trm .o{color:#86EFAC}.trm .p{color:#F2642B}
@@ -221,46 +220,12 @@ header nav a{padding:12px 0}
 .ph{position:relative;height:100%;max-height:330px;border:5px solid #0C0A09;border-radius:28px;outline:1px solid #57534E;background:#0C0A09;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .ph::before{content:"";position:absolute;z-index:3;top:5px;left:50%;width:36px;height:10px;margin-left:-18px;border-radius:9px;background:#0C0A09}
 .ph::after{content:"";position:absolute;z-index:3;bottom:4px;left:50%;width:44px;height:3px;margin-left:-22px;border-radius:3px;background:#1C1917}
+.scr img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .scr{position:relative;height:100%;overflow:hidden;border-radius:23px;background:#FFFFFF;color:#000000;font:11px/1.35 -apple-system,system-ui,sans-serif;--ac:#007AFF;transition:background .5s,color .5s}
 .nv{padding:26px 10px 12px;font-size:11.5px;font-weight:600;text-align:center}
-.fr{margin:0 8px;text-align:center}.lb,.er{display:none;text-align:left;font-size:8.5px;color:#8E8E93}.er{margin-top:3px;color:#FF3B30}.er::before{content:"Fill this in"}
-[data-screen~=form] .lb{display:block;margin-bottom:3px}[data-screen~=err] .er{display:block}
 .fld{height:25px;padding:4px 6px;box-sizing:border-box;border:1px solid #E5E5EA;border-radius:5px;text-align:left;overflow:hidden;white-space:nowrap}
-.fld::before{content:"New todo";color:#C4C4C7}[data-screen~=form] .fld::before{content:""}
-[data-screen~=tf] .fld::before{content:"Buy milk";color:inherit}[data-screen~=tf2] .fld::before{content:"Call Ada";color:inherit}
-.fr b,.pb,.lk b{display:block;padding:7px 0;color:var(--ac);font-weight:400;text-align:center;transition:color .5s}.fr .xb{display:none;white-space:nowrap}
-[data-screen~=scanbtn] .xb{display:block}[data-screen~=scanbtn] .xb::before{content:"Scan"}[data-screen~=ctbtn] .xb{display:block}[data-screen~=ctbtn] .xb::before{content:"Choose from contacts"}
-.grp{margin:0 8px}
-.rw{display:none;justify-content:space-between;padding:4px 0}[data-screen~=open] .rw,[data-screen~=read] .rw{padding:7px 6px}
-.rw i{font-style:normal;color:var(--ac)}
-[data-screen~=r1] .r1,[data-screen~=r2] .r2,[data-screen~=r3] .r3,[data-screen~=r4] .r4{display:flex;animation:rowin .35s both}
+.fld::before{content:"New todo";color:#C4C4C7}
 @keyframes rowin{from{opacity:0;transform:translateY(-8px)}}
-[data-screen~=open] .rw i::after{content:"Open"}[data-screen~=read] .rw i::after{content:"Read"}
-.cnt,.spin,.det,.ntf,.fl,.tap,.pho,.pb{display:none}
-[data-screen~=count] .cnt{display:block;margin:4px 8px;animation:rowin .4s both}
-.cnt::after{content:"2 to do"}[data-screen~=r3] .cnt::after{content:"3 to do"}[data-screen~=r4] .cnt::after{content:"4 to do"}
-[data-screen~=load] .spin{display:block;width:16px;height:16px;margin:12px auto;border:2px solid #C7C7CC;border-top-color:#6B6B70;border-radius:50%;animation:rot .7s linear infinite}
-@keyframes rot{to{transform:rotate(360deg)}}
-[data-screen~=detail] .det{display:block;position:absolute;inset:0;background:#FFFFFF;animation:push .4s cubic-bezier(.2,.8,.2,1) both}
-@keyframes push{from{transform:translateX(100%)}}
-.bk{position:absolute;top:22px;left:8px;width:20px;height:20px;border-radius:50%;box-shadow:0 0 5px rgba(0,0,0,.18);font-size:0;text-align:center}.bk::before{content:"\2039";font-size:17px;line-height:17px}
-[data-screen~=pbtn] .pb{display:block}
-[data-screen~=photo] .pho{display:block;margin:6px 0;height:84px;background:linear-gradient(160deg,#FED7AA 0 38%,#FDBA74 38% 62%,#EA580C 62%);animation:rowin .4s both}
-[data-screen~=flash] .fl{display:block;position:absolute;inset:0;background:#FFFFFF;animation:flash .6s both}
-@keyframes flash{from{opacity:1}to{opacity:0}}
-[data-screen~=notify] .ntf{display:flex;gap:6px;position:absolute;z-index:2;inset:18px 6px auto;padding:7px;border-radius:12px;background:rgba(250,250,250,.96);color:#000000;font-size:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:drop .5s cubic-bezier(.2,.8,.2,1) both}
-.ntf em{flex:none;width:18px;height:18px;border-radius:5px;background:#D9480F}
-@keyframes drop{from{transform:translateY(-140%)}}
-.tap{position:absolute;z-index:4;width:26px;height:26px;border-radius:50%;background:rgba(10,100,214,.35);border:2px solid rgba(10,100,214,.6)}
-[data-screen~=tap-add] .tap{display:block;top:76px;left:58px;animation:tap .7s both}
-[data-screen~=form][data-screen~=tap-add] .tap{top:93px}
-[data-screen~=tap-row] .tap{display:block;top:119px;right:8px;animation:tap .7s both}
-[data-screen~=tap-read] .tap{display:block;top:119px;right:8px;animation:tap .7s both}
-[data-screen~=tap-photo] .tap{display:block;top:53px;left:58px;animation:tap .7s both}
-@keyframes tap{from{opacity:0;transform:scale(2)}40%{opacity:1;transform:scale(.8)}to{opacity:.9;transform:scale(1)}}
-[data-screen~=accent] .scr{--ac:#C2410C;font-family:Inter,system-ui,sans-serif}
-[data-screen~=dark] .scr{background:#000000;color:#FFFFFF;--ac:#FB923C}
-[data-screen~=dark] .fld{border-color:#38383A}
 .gal{display:none;position:absolute;inset:0;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px 8px;padding:10px;background:#1C1917}
 [data-view=gallery] .gal{display:grid}[data-view=gallery] .ed{display:none}
 .w{margin:0;display:flex;flex-direction:column;min-height:0;visibility:hidden;font:9px/1.3 system-ui,sans-serif}
@@ -366,47 +331,16 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .wire span::after{content:"POST /rpc/todos.list"}[data-screen~=speak] .wire span::after{content:"\201C Buy milk\201D"}
 [data-screen~=rpc-add] .wire span::after{content:"POST /rpc/todos.add"}
 [data-screen~=rpc-push] .wire span::after{content:"todos.added \2192  app"}
-.tbr,.kb,.lk,.scn,.cts,.al,.fid{display:none}
-[data-screen~=tabs] .tbr{display:flex;position:absolute;inset:auto 0 0;inset:auto 34px 12px;height:28px;padding:0 3px;justify-content:space-around;align-items:center;border-radius:99px;background:#FFFFFF;box-shadow:0 0 7px rgba(0,0,0,.2);font-size:7px;color:#1C1C1E;text-align:center}
+.tbr{display:none}
 .tbr span{flex:1;padding:3px 0;border-radius:99px}.tbr span::before{content:"\2630";display:block;font-size:8px;line-height:9px}
-.tbr .on{color:var(--ac);background:#EBEBED}[data-screen~=dark] .tbr{background:#1C1C1E;color:#FFFFFF}[data-screen~=dark] .tbr .on{background:#0C0C0D}
-[data-screen~=kb] .kb{display:block;position:absolute;z-index:2;inset:auto 0 0;height:96px;padding:6px 3px;background:#D1D4DB;animation:kb .3s both}
-@keyframes kb{from{transform:translateY(100%)}}
-.kb i{display:block;height:20px;margin-bottom:5px;border-radius:3px;background:repeating-linear-gradient(90deg,#FFFFFF 0 11.2px,transparent 11.2px 13.6px)}
-.kb i:nth-child(2){margin-inline:7px}.kb i:nth-child(3){margin-inline:20px}
-[data-screen~=lock] .lk{display:block;position:absolute;z-index:1;inset:0 0 44px;background:#FFFFFF}
-[data-screen~=scan] .scn{display:block;position:absolute;z-index:2;inset:0;background:#0B0B0C;color:#FFFFFF;text-align:center;animation:edin .3s both}
-.scn span{display:block;padding-top:34px;font-size:10px}
-.vf{position:relative;width:86px;height:86px;margin:34px auto 0;padding:12px;border:2px solid #FFFFFF;border-radius:10px;background:conic-gradient(#FFFFFF 25%,#0B0B0C 0 50%,#FFFFFF 0 75%,#0B0B0C 0) 50%/14px 14px content-box;transition:border-color .2s}
-.vf i{position:absolute;left:4px;right:4px;top:6px;height:2px;background:#F2642B;box-shadow:0 0 8px #F2642B;animation:sweep 1.1s ease-in-out infinite alternate}
-@keyframes sweep{to{top:76px}}
-[data-screen~=hit] .vf{border-color:#3FB950;box-shadow:0 0 0 4px rgba(63,185,80,.35)}[data-screen~=hit] .vf i{display:none}
-[data-screen~=contacts] .cts{display:block;position:absolute;z-index:2;inset:70px 0 0;padding:10px;border-radius:14px 14px 0 0;background:#FFFFFF;box-shadow:0 -8px 30px rgba(0,0,0,.25);animation:kb .4s cubic-bezier(.2,.8,.2,1) both}
-.cts strong{display:block;margin-bottom:6px;text-align:center}.cts p{margin:0;padding:7px 2px;border-top:1px solid #E5E5EA}
-.al{position:absolute;z-index:3;left:12px;right:12px;top:92px;border-radius:12px;background:rgba(246,246,248,.98);color:#000000;text-align:center;font-size:9px;box-shadow:0 0 0 400px rgba(0,0,0,.28)}
-[data-screen~=perm-cam] .alc,[data-screen~=perm-ntf] .aln{display:block;animation:al .25s both}
-@keyframes al{from{opacity:0;transform:scale(1.12)}}
-.al strong{display:block;padding:12px 10px 3px;font-size:10px;line-height:1.25}.al p{margin:0;padding:0 10px 10px}
-.al div{display:flex;border-top:1px solid #C6C6C8}.al span{flex:1;padding:8px 0;color:#0A64D6}.al span+span{border-left:1px solid #C6C6C8;font-weight:600}
-[data-screen~=faceid] .fid{display:grid;place-items:center;position:absolute;z-index:3;inset:0;background:rgba(0,0,0,.35);animation:edin .25s both}
-.fid div{display:grid;justify-items:center;gap:6px;width:84px;padding:14px 0 10px;border-radius:16px;background:rgba(30,30,32,.92);color:#FFFFFF;font-size:9.5px}
-.fid svg{width:38px;color:#30D158}
-[data-screen~=tf3b] .fld::before{content:"Ship 0.11";color:inherit}[data-screen~=tf3] .fld::before{content:"Call Ada Lovelace";color:inherit}[data-screen~=tf4] .fld::before{content:"Buy stamps";color:inherit}
-[data-screen~=tap-ok] .tap{display:block;top:158px;right:24px;animation:tap .7s both}
-[data-screen~=tap-ct] .tap{display:block;top:100px;left:30px;animation:tap .7s both}
-[data-screen~=tap-unlock] .tap{display:block;top:53px;left:58px;animation:tap .7s both}
+.tbr .on{color:var(--ac);background:#EBEBED}
 .dev.b{transform:translate(-26px,150%) scale(.6)}
 .dev.b::before{content:none}
 .stage:not([data-screen=""]) .dev.b{transform:translate(-26px,64px) scale(.6)}
 .stage.big:not([data-screen=""]) .dev.b{transform:translate(var(--bx2,0),var(--by,0)) scale(var(--z,1.1))}
+.dev .ph::after{content:none}
 .b .ph{border-radius:22px}.b .ph::before{top:7px;width:9px;height:9px;margin-left:-4px;border-radius:50%}.b .ph::after{width:34px;margin-left:-17px;background:#79747E}
 .b .scr{border-radius:17px;font-family:Roboto,system-ui,sans-serif}
-.b .nv{padding-top:22px;font-size:11px}.b .bk{top:22px;width:auto;border-radius:0;box-shadow:none;font-size:10px;color:var(--ac)}.b .bk::before{font-size:10px}
-.b .fld{border-width:0 0 1px;border-color:#757575;border-radius:0}
-.b .al{border-radius:18px;background:#ECE6F0;text-align:left}.b .al div{justify-content:flex-end;border-top:0}.b .al span{flex:none;padding:8px 10px;color:#6750A4}.b .al span+span{border-left:0}
-.b .tbr{inset:auto 0 0;height:34px;padding-bottom:6px;border-top:1px solid #E5E5EA;border-radius:0;background:#FFFFFF;box-shadow:none;color:#757575}.b .tbr .on{background:none}.b .ntf{border-radius:16px}
-.b .fid div{font-size:0}.b .fid div::after{content:"Touch the sensor";font-size:9px}.b .fid svg{color:#D0BCFF}
-[data-screen~=dark] .b .tbr{border-color:#38383A;background:#000000;color:#8E8E93}
 .pw>div{position:relative}
 .pw q{quotes:none}.pw q::before,.pw q::after{content:none}
 .dl{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);min-width:58%;padding:.7em .8em .5em;border-radius:.7em;background:#FFFFFF;box-shadow:0 .5em 1.8em rgba(0,0,0,.4),0 0 0 .07em rgba(0,0,0,.14)}
@@ -448,7 +382,6 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .stage:not([data-screen=""]) .dev,.stage.big:not([data-screen=""]) .dev{transform:none}
 .gal{z-index:1;padding:28px;gap:18px 28px}.w{zoom:1.7}
 .trm{font-size:13px;flex-basis:66px}[data-view=gallery] .trm{flex-basis:184px}
-
 .hero{display:grid;grid-template-columns:minmax(0,1fr) 520px;column-gap:72px;align-items:center;max-width:none;padding:56px 0 96px}
 .hero h1{font-size:76px}.lead{font-size:20px}
 .hero>h1,.hero>.lead,.hero>.cta,.hero>.note{grid-column:1}
@@ -458,13 +391,11 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .chap{padding:0 56px 56px}.chap b{font-size:120px}
 .cap .n{font-size:80px}.cap h3{font-size:30px}.nav button{white-space:nowrap}.nav .p{max-width:none}
 }
-
 .sec{padding:52px 0 0}
 .panel{padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .cmds{margin:16px 0;padding:14px;border-radius:8px;background:var(--term);color:#FAFAF9;white-space:pre}
 .cmds i{font-style:normal;color:#A8A29E}
 .box{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 18px;font:14px var(--mono)}
-
 footer{display:flex;flex-direction:column;gap:6px;margin-top:52px;padding:22px 0 40px;border-top:1px solid var(--line);font:14px var(--mono)}
 footer a{padding:9px 0}
 @keyframes edin{from{opacity:0;transform:translateY(6px)}}
@@ -522,7 +453,7 @@ code{font:.9em var(--mono)}
 <section id="tour" aria-labelledby="tour-h">
 <p class="cm">// tour</p>
 <h2 id="tour-h">Build a todo app, one step at a time.</h2>
-<p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide.</p>
+<p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide. The phones show real screenshots of this code, from the iOS simulator and the Android emulator: it is <a href="https://github.com/k18k/uxide/tree/main/demo-live">an app that you can run</a>.</p>
 
 <div class="tour">
 <div class="rail">
@@ -550,30 +481,7 @@ code{font:.9em var(--mono)}
 <li>Cargo.toml</li>
 <li data-path="uxide.toml">uxide.toml</li>
 </ul></div>
-<div class="dev"><div class="ph"><div class="scr">
-<div class="nv">Todos</div>
-<div class="fr"><div class="lb">Title</div><div class="fld"></div><div class="er"></div><b>Add</b><b class="xb"></b></div>
-<div class="spin"></div>
-<div class="grp">
-<div class="rw r1"><span>Buy milk</span><i></i></div>
-<div class="rw r2"><span>Call Ada</span><i></i></div>
-<div class="rw r3"><span>Ship 0.11</span><i></i></div>
-<div class="rw r4"><span>Water plants</span><i></i></div>
-</div>
-<div class="cnt"></div>
-<div class="det"><div class="bk">Back</div><div class="nv">Todo</div><b class="pb">Add a photo</b><div class="pho"></div></div>
-<div class="ntf"><em></em><div><strong>Todos</strong><br>Still open: Buy milk</div></div>
-<div class="tbr"><span class="on">Todos</span><span>Settings</span></div>
-<div class="kb"><i></i><i></i><i></i></div>
-<div class="lk"><div class="nv">Todos</div><b>Unlock</b></div>
-<div class="scn"><span>Point at a code</span><div class="vf"><i></i></div></div>
-<div class="cts"><strong>Contacts</strong><p>Ada Lovelace</p><p>Alan Turing</p><p>Grace Hopper</p></div>
-<div class="al alc"><strong>&ldquo;Todos&rdquo; Would Like to Access the Camera</strong><p>Photos for todos</p><div><span>Don&rsquo;t Allow</span><span>OK</span></div></div>
-<div class="al aln"><strong>&ldquo;Todos&rdquo; Would Like to Send You Notifications</strong><p>Alerts, sounds and badges</p><div><span>Don&rsquo;t Allow</span><span>Allow</span></div></div>
-<div class="fid"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v2M15 9v2M12 9v4h-1M9 16c1.8 1.2 4.2 1.2 6 0"/></svg>Face ID</div></div>
-<div class="fl"></div>
-<div class="tap"></div>
-</div></div></div>
+<div class="dev"><div class="ph"><div class="scr"><img alt="" width="360" height="782"></div></div></div>
 <div class="gal">
 <figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
 <figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
@@ -584,7 +492,7 @@ code{font:.9em var(--mono)}
 </div>
 <div class="wire"><u></u><b></b><span></span></div>
 </div>
-<div class="trmh"><b>TERMINAL</b><span>PROBLEMS</span><span>OUTPUT</span></div>
+<div class="trmh"><b>TERMINAL</b><span>PROBLEMS</span><span>OUTPUT</span><em></em></div>
 <div class="trm" id="trm"></div>
 <div class="run"><i id="run"></i></div>
 </div>
@@ -634,7 +542,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-type="none" data-frames="list kb|list kb tf|list tf tap-add|list r1|list r1 kb tf2|list r1 tf2 tap-add|list r1 r2" data-term="$ cd todos|+$ uxide run ios --hot|+$ uxide run android --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-type="none" data-frames="03-1|03-2|03-3|03-4|03-5" data-term="$ cd todos|+$ uxide run ios --hot|+$ uxide run android --hot">
 <h3><span>03</span> Run it</h3>
 <p>The component ran once. The list is tied to the <code>todos</code> signal, so a new todo changes the list and nothing else. On the iPhone these are UIKit views, on Android they are Android views.</p>
 <p class="f">terminal</p>
@@ -651,6 +559,12 @@ fn App() -&gt; impl IntoView {
         Stack {
             title: "Todos",
             View {
+                padding: 16,
+                gap: 12,
+                TextInput {
+                    value: title,
+                    placeholder: "New todo",
+                }
                 Button { on_click: add, "Add" }
 <mark>                for todo in todos.get() {
 </mark><mark>                    Text { "{todo}" }
@@ -661,7 +575,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2|list r1 r2 count" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="04-1" data-term="$ uxide run ios --hot">
 <h3><span>04</span> Change it while it runs</h3>
 <p>Add a value that follows the list with <code>memo</code>, and save. Hot reload puts the change into the running app. The two todos are still there.</p>
 <p class="f">src/lib.rs</p>
@@ -675,7 +589,7 @@ fn App() -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 count|list|list r1 r2 count" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="05-1" data-term="$ uxide run ios --hot">
 <h3><span>05</span> Keep the list</h3>
 <p>Storage is built in. Load the list when the app starts, and save it whenever it changes. Close the app, open it again, and the todos are back.</p>
 <p class="f">src/lib.rs</p>
@@ -735,7 +649,7 @@ mod tests {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-frames="list load rpc-list|list r1 r2 rpc-list|list tf3b r1 r2 tap-add|list r1 r2 r3 rpc-add|list r1 r2 r3 rpc-list" data-term="$ cargo test|+$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-frames="08-1 rpc-list|08-2|08-3|08-4 rpc-add" data-term="$ cargo test|+$ uxide run ios --hot">
 <h3><span>08</span> Call it from the app</h3>
 <p><code>query</code> and <code>mutation</code> call the server like functions, with the same Rust types on both sides. The answer is cached. <code>uxide run</code> starts the app and the server.</p>
 <p class="f">src/lib.rs</p>
@@ -748,14 +662,17 @@ fn Todos() -&gt; impl IntoView {
 </mark><mark>    let add = mutation(api::todos::add);
 </mark>    ux! {
         View {
-            TextInput {
+<mark>            padding: 16,
+</mark><mark>            gap: 12,
+</mark>            TextInput {
                 value: title,
                 placeholder: "New todo",
             }
             Button {
 <del>                on_click: add,
 </del><mark>                on_click: move || {
-</mark><mark>                    add.run(title.get()).then(|_| {
+</mark><mark>                    add.run(title.get()).then(move |_| {
+</mark><mark>                        title.set(String::new());
 </mark><mark>                        invalidate(api::todos::list)
 </mark><mark>                    })
 </mark><mark>                },
@@ -779,7 +696,7 @@ fn Todos() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list form r1 r2 r3|list form r1 r2 r3 tap-add|list form err r1 r2 r3" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="09-1|09-2" data-term="$ uxide run ios --hot">
 <h3><span>09</span> Say once what is right</h3>
 <p>One struct has the data and its rules. The server checks every call with it, and <code>Form</code> makes the field and its messages out of it. What the server refuses stands there too.</p>
 <p class="f">src/api/todos.rs</p>
@@ -811,7 +728,7 @@ fn Todos() -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list form r1 r2 r3|list form r1 r2 r3 rpc-push|list form r1 r2 r3 r4 rpc-push" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="10-1|10-1 rpc-push|10-2 rpc-push" data-term="$ uxide run ios --hot">
 <h3><span>10</span> Make it live</h3>
 <p>A subscription pushes from the server to every open app. A todo added on your laptop shows up on the phone by itself. It works on every platform, the web included.</p>
 <p class="f">src/api/todos.rs</p>
@@ -839,7 +756,7 @@ pub async fn add(app: App, new: NewTodo)
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open|list form r1 r2 r3 open tap-row|list form r1 r2 r3 open detail" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="11-1|11-2" data-term="$ uxide run ios --hot">
 <h3><span>11</span> Open a second screen</h3>
 <p>Navigation is built in. <code>push</code> opens a screen on top, with the system's back button. Tabs and sheets work the same way.</p>
 <p class="f">src/lib.rs</p>
@@ -864,7 +781,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="12-1|12-2|12-1" data-term="$ uxide run ios --hot">
 <h3><span>12</span> Add tabs</h3>
 <p>Tabs are one element. On a phone they are the system&#39;s tab bar. On a wide window they become a sidebar.</p>
 <p class="f">src/lib.rs</p>
@@ -887,7 +804,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="detail pbtn tabs|detail pbtn tap-photo tabs|detail pbtn perm-cam tabs|detail pbtn perm-cam tap-ok tabs|detail pbtn flash photo tabs|detail pbtn photo tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="13-1|13-2" data-term="$ uxide run ios --hot">
 <h3><span>13</span> Use the camera</h3>
 <p>The camera is built in: <code>take_photo</code>. iOS asks with the text you set in <code>uxide.toml</code>. Your app contains the native code of a part only if it calls it.</p>
 <p class="f">src/lib.rs</p>
@@ -917,7 +834,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open scanbtn tabs|scan|scan hit|list form r1 r2 r3 open scanbtn tf4 tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="14-1" data-term="$ uxide run ios --hot">
 <h3><span>14</span> Scan a code</h3>
 <p>A scanner for QR codes and barcodes is built in. It fills the screen with the camera and answers with the first code it reads.</p>
 <p class="f">src/lib.rs</p>
@@ -940,7 +857,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open ctbtn tabs|list form r1 r2 r3 open ctbtn contacts tabs|list form r1 r2 r3 open ctbtn contacts tap-ct tabs|list form r1 r2 r3 open ctbtn tf3 tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="15-1|15-2" data-term="$ uxide run ios --hot">
 <h3><span>15</span> Pick a contact</h3>
 <p>The system&#39;s own contact list opens. No permission is needed, because the app sees only the contact the user picks.</p>
 <p class="f">src/lib.rs</p>
@@ -961,7 +878,7 @@ Button {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="lock tabs|lock tap-unlock tabs|lock faceid tabs|list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="16-1|16-2" data-term="$ uxide run ios --hot">
 <h3><span>16</span> Lock it with Face ID</h3>
 <p>Face ID and fingerprints are one call. The first text says why. The second is the button for another way in.</p>
 <p class="f">src/lib.rs</p>
@@ -982,7 +899,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open perm-ntf tabs|list form r1 r2 r3 open perm-ntf tap-ok tabs|list form r1 r2 r3 open tabs|list form r1 r2 r3 open notify tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="17-1|17-2" data-term="$ uxide run ios --hot">
 <h3><span>17</span> Remind the user</h3>
 <p>Notifications are built in too. Ask for permission, then show one in an hour. <code>.or</code> says what happens on a platform without notifications.</p>
 <p class="f">src/lib.rs</p>
@@ -1004,7 +921,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs|list form tabs|list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="18-1" data-term="$ uxide run ios --hot">
 <h3><span>18</span> Keep records offline</h3>
 <p>For records the app keeps and searches without a network there is SQLite on the device. The statements of one run are one transaction.</p>
 <p class="f">src/lib.rs</p>
@@ -1033,7 +950,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs|list form r1 r2 r3 open accent tabs|list form r1 r2 r3 open accent dark tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="19-1|19-2" data-term="$ uxide run ios --hot">
 <h3><span>19</span> Set the theme</h3>
 <p>Every color has a value for light mode and one for dark mode. A role you do not set keeps the platform's own color.</p>
 <p class="f">src/lib.rs</p>
@@ -1100,7 +1017,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 read tabs|list form r1 r2 r3 read tabs tap-read|list form r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="23-1|23-1 speak" data-term="$ uxide run ios --hot">
 <h3><span>23</span> Call it from Rust</h3>
 <p>Back in the component it is a normal call. The web has no <code>Speech</code>, so the compiler asks for a fallback, and <code>.or</code> gives one.</p>
 <p class="f">src/lib.rs</p>
@@ -1114,7 +1031,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
             }</pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 read tabs|list form r1 r2 r3 read tabs tap-read|list form r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="23-1|23-1 speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
 <h3><span>24</span> Fall back in Rust</h3>
 <p>The web and the desktop have no <code>Speech</code>. Say in Rust what they do instead: here they show the todo in a dialog. One closure covers every platform you wrote no native code for.</p>
 <p class="f">src/lib.rs</p>
@@ -1159,7 +1076,7 @@ platforms = [
 
 <article class="step" data-ch="Every platform" data-view="gallery" data-file="six platforms" data-term="+$ uxide run ios --hot|+$ uxide run android --hot|+$ uxide run web --watch|+$ uxide run mac|+$ uxide run gtk|+$ uxide run windows">
 <h3><span>27</span> Run it everywhere</h3>
-<p>The same code, with each system's own views. <code>Speech</code> talks on iOS and Android. On the web and the desktop your Rust fallback shows the dialog.</p>
+<p>The same code, with each system's own views. <code>Speech</code> talks on iOS and Android. On the web and the desktop your Rust fallback shows the dialog. These windows are drawn by hand; real screenshots follow.</p>
 <pre>$ uxide run ios --hot
 $ uxide run android --hot
 $ uxide run web --watch
