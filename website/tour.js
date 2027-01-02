@@ -12,8 +12,9 @@
   var wins = [].slice.call(stage.querySelectorAll('.pw'));
   var RE = /(\/\/.*$|^# .*$|#\[[^\]]*\]|"[^"]*"|\b(?:fn|let|move|pub|async|use|impl|match|for|in|if|mod|trait|final|class|func|import)\b)/gm;
   var calm = matchMedia('(prefers-reduced-motion: reduce)');
-  var wide = matchMedia('(min-width: 1280px)');
+  var wide = matchMedia('(min-width: 1280px)'), wider = matchMedia('(min-width: 980px)');
   var chap = document.getElementById('chap'), chapters = [], run = document.getElementById('run'), autoBtn = document.getElementById('auto'), auto = false;
+  var note = stage.querySelector('.trmh em');
   var cur = -1, gen = 0, lastFile = '', lastCh = '';
   tour.classList.add('js');
   steps.forEach(function (s) {
@@ -64,7 +65,7 @@
     caret.className = 'caret';
     nodes.forEach(function (n) { n.nodeValue = ''; });
     return function () {
-      var dur = Math.max(700, Math.min(3400, total * 13)), start = performance.now(), shown = 0, i = 0, o = 0;
+      var dur = Math.max(700, Math.min(2400, total * 11)), start = performance.now(), shown = 0, i = 0, o = 0;
       (function tick(now) {
         if (g !== gen) return;
         var add = Math.min(total, Math.floor((now - start) / dur * total)) - shown;
@@ -107,10 +108,14 @@
     if (line === '@') { row.appendChild(qr()); return next(); }
     if (line[0] === '>') { row.className = 'o'; row.textContent = line.slice(1); return next(); }
     row.className = 'n';
-    var text = line.slice(1), n = 0;
+    var text = line.slice(1), g = gen, start = performance.now();
+    if (calm.matches) { row.textContent = text; return next(); }
+    // By the clock, so that it takes as long as the film beside it also on a slow device.
     (function key() {
+      if (g !== gen) return;
+      var n = Math.floor((performance.now() - start) / 26);
       row.textContent = text.slice(0, n);
-      if (n++ < text.length) later(26, key); else next();
+      if (n < text.length) setTimeout(key, 26); else next();
     })();
   }
 
@@ -121,6 +126,12 @@
     void run.offsetWidth;
     if (!calm.matches) run.style.transition = 'width ' + ms + 'ms linear';
     run.style.width = '100%';
+  }
+  // From where the bar is, until the film ends.
+  function stretchBar(ms) {
+    run.style.width = run.offsetWidth / run.parentNode.offsetWidth * 100 + '%';
+    run.style.transition = 'none'; void run.offsetWidth;
+    run.style.transition = 'width ' + ms + 'ms linear'; run.style.width = '100%';
   }
   function finish() {
     var g = gen;
@@ -139,39 +150,87 @@
     if (on && stage.classList.contains('ready')) finish();
   }
 
-  // The pictures of both phones for `08-1`, made by demo-live/shots.sh.
-  function address(frame) {
-    var name = frame.split(' ')[0];
-    return ['/shots/ios/' + name + '.webp', '/shots/android/' + name + '.webp'];
+  // The phones. demo-live/shots.sh has filmed every step: `08.mp4` with its first and its last picture. Between two
+  // films a phone shows the last picture, so it is never empty and always where the step before has left it.
+  var systems = ['ios', 'android'], version = '?' + tour.dataset.shots;
+  function address(k, name) { return '/shots/' + systems[k] + '/' + name + version; }
+  function each(run) { [iphone, droid].forEach(function (phone, k) { run(phone, k, phone.querySelector('img'), phone.querySelector('video')); }); }
+  function shows(step, k) { return step.dataset.film && (!step.dataset.on || step.dataset.on === systems[k]); }
+  // What a phone shows when step i begins.
+  function before(i, k) {
+    while (i-- > 0) if (shows(steps[i], k)) return steps[i].dataset.film + '-last.webp';
+    return '01-first.webp';
   }
-  // What moves is a film, for which the last picture waits. It is loaded in the step that shows it.
-  function films(run) {
-    [iphone, droid].forEach(function (phone, k) { run(phone, phone.querySelector('video'), ['ios', 'android'][k]); });
+  function rest(i) {
+    each(function (phone, k, img, video) {
+      video.onplaying = video.onended = video.ontimeupdate = null;
+      video.pause();
+      phone.classList.remove('runs', 'hot');
+      img.src = address(k, before(i, k));
+    });
   }
-  function load(film) {
-    films(function (phone, video, system) {
-      phone.classList.remove('runs');
-      if (!film) return video.pause();
+  // Loads the films of a step: of the one shown, and quietly of the next.
+  function load(step) {
+    each(function (phone, k, img, video) {
+      if (!shows(step, k)) return;
       video.muted = true;
-      video.src = '/shots/' + system + '/' + film + '.mp4';
+      video.src = address(k, step.dataset.film + '.mp4');
       video.load();
     });
   }
-  function roll(last) {
-    var g = gen;
-    films(function (phone, video) {
-      video.onplaying = function () { if (g === gen) { phone.classList.add('runs'); phone.querySelector('img').src = address(last)[phone === iphone ? 0 : 1]; } };
-      video.onended = function () { if (g === gen) phone.classList.remove('runs'); };
-      var started = video.play();
-      // A browser that saves power does not play: the last picture says the same.
-      if (started) started.catch(function () { if (g === gen) phone.querySelector('img').src = address(last)[phone === iphone ? 0 : 1]; });
+  function fetchAhead(step) {
+    if (step && step.dataset.film && !calm.matches) each(function (phone, k) {
+      if (!shows(step, k)) return;
+      ['.mp4', '-first.webp', '-last.webp'].forEach(function (end) { fetch(address(k, step.dataset.film + end)).catch(function () {}); });
     });
   }
-  function picture(frame) {
-    var at = address(frame);
-    iphone.querySelector('img').src = at[0];
-    droid.querySelector('img').src = at[1];
-    stage.dataset.screen = frame;
+  // The code is saved: the app on both phones changes at once, and somebody uses it. With `length` the films take
+  // as long as that, in milliseconds. Calls `done` when both have ended.
+  function roll(step, length, done) {
+    var g = gen, film = step.dataset.film, left = 0, over = false, longest = 0, says = (step.dataset.says || '').split('|');
+    // On a small screen the phones come to the middle for as long as something happens on them.
+    var grows = !length && !wider.matches && !calm.matches;
+    function end() {
+      if (g !== gen || over) return;
+      over = true; clearTimeout(guard);
+      if (!grows) { later(700, function () { stage.classList.remove('plays'); }); return done(); }
+      later(700, function () { stage.classList.remove('big'); later(400, done); });
+    }
+    if (grows) { middle(); stage.classList.add('big'); }
+    // On a larger one they move apart, so that neither covers the other.
+    stage.classList.add('plays');
+    // A film that does not come must not hold up the tour.
+    var guard = setTimeout(end, 9000);
+    each(function (phone, k, img, video) {
+      if (!shows(step, k)) return;
+      left++;
+      var gone = false;
+      function last() { if (gone || g !== gen) return; gone = true; if (!--left) end(); }
+      img.src = address(k, film + '-first.webp');
+      video.onplaying = function () {
+        if (g !== gen) return;
+        if (length && video.duration) video.playbackRate = Math.max(.5, Math.min(4, video.duration * 1000 / length));
+        if (!length && video.duration > longest) stretchBar((longest = video.duration) * 1000);
+        phone.classList.add('runs');
+        img.src = address(k, film + '-last.webp');
+      };
+      if (!k || step.dataset.on) video.ontimeupdate = function () {
+        var at = Math.min(says.length - 1, Math.floor(video.currentTime / video.duration * says.length));
+        if (g === gen && says[at]) stage.dataset.screen = 'on ' + says[at];
+      };
+      video.onended = last;
+      var started = video.play();
+      // A browser that saves power does not play: then the last picture says it.
+      if (started) started.catch(function () { if (g === gen) { img.src = address(k, film + '-last.webp'); last(); } });
+    });
+    if (!left) end();
+  }
+  // A ring of light around the phones at the moment of a reload.
+  function flash(step) {
+    each(function (phone, k) {
+      if (step.dataset.on && !shows(step, k)) return;
+      phone.classList.remove('hot'); void phone.offsetWidth; phone.classList.add('hot');
+    });
   }
 
   // Where the middle is for both phones when they are large.
@@ -187,17 +246,17 @@
     if (i === cur) return;
     cur = i; gen++;
     var step = steps[i], code = step.querySelector('pre.code'), file = step.dataset.file || '';
-    var frames = (step.dataset.frames || '').split('|').filter(Boolean);
-    var film = !calm.matches && step.dataset.film, seconds = +step.dataset.seconds * 1000;
+    var filmed = !calm.matches && step.dataset.film;
     var lines = (step.dataset.term || '').split('|').filter(Boolean);
     var fresh = lines.filter(function (l) { return /^[+>@]/.test(l); });
 
     stage.dataset.view = step.dataset.view;
-    stage.dataset.screen = '';
-    load(film);
-    // The phones are there from the beginning, before there is an app.
-    if (i < 2 && !calm.matches) picture(frames[0]);
-    stage.classList.remove('big', 'files');
+    // The phones stand there from the first step to the last but one, and make room where there is nothing on them.
+    stage.dataset.screen = step.dataset.phones === 'off' ? '' : 'on';
+    note.dataset.note = step.dataset.note || 'Real screenshots and recordings';
+    rest(calm.matches && step.dataset.film ? i + 1 : i);
+    if (filmed) load(step);
+    stage.classList.remove('big', 'files', 'plays');
     wins.forEach(function (w) { w.classList.remove('on'); });
     // The caption panel: number, chapter, title and text of this step.
     cn.textContent = (i < 9 ? '0' : '') + (i + 1);
@@ -253,27 +312,26 @@
     }
     lastCh = step.dataset.ch;
 
-    // So that the phones do not wait for the network between two pictures.
-    frames.forEach(function (f) { address(f).forEach(function (src) { new Image().src = src; }); });
-
-    var last = frames.length - 1, frameTime = frames.length && !calm.matches ? 300 + (film ? seconds : last * 1100) + 500 : 0;
+    var reloads = lines.some(function (l) { return /^>Changed/.test(l); });
     function play() {
-      if (film) {
-        later(300, function () { picture(frames[0]); roll(frames[last]); });
-      } else {
-        frames.forEach(function (f, k) {
-          if (calm.matches && k < last) return;
-          later(300 + k * 1100, function () { picture(f); });
-        });
-      }
-      later(frameTime, finish);
+      fetchAhead(steps[i + 1]);
+      if (reloads && !calm.matches) flash(step);
+      if (!filmed || i === 0) return later(i === 0 ? 0 : 400, finish);
+      roll(step, 0, finish);
     }
-    // How long this screen will play, for the bar.
-    var termTime = 0;
+    // How long it takes until the film and with it, for the bar.
+    var termTime = 0, frameTime = filmed && i ? 4200 : 400;
     fresh.forEach(function (l) { termTime += /^[>@]/.test(l) ? 260 : l.length * 26 + 260; });
     function runTerminal() { terminal(fresh, 0, play); }
 
-    if (!code) { startBar(350 + hold + termTime + frameTime); return later(350 + hold, runTerminal); }
+    if (!code) {
+      startBar(350 + hold + termTime + frameTime);
+      return later(350 + hold, function () {
+        // Both phones start while the first commands are typed, and take as long.
+        if (i === 0 && filmed) roll(step, termTime, function () {});
+        runTerminal();
+      });
+    }
 
     src.innerHTML = code.innerHTML;
     paint(src);
@@ -294,7 +352,7 @@
     }
     var targets = mode === 'none' ? [] : textNodes(mode === 'all' ? [src] : [].slice.call(src.querySelectorAll('mark')));
     var chars = targets.reduce(function (sum, node) { return sum + node.nodeValue.length; }, 0);
-    var typeTime = chars && !calm.matches ? Math.max(700, Math.min(3400, chars * 13)) : 0;
+    var typeTime = chars && !calm.matches ? Math.max(700, Math.min(2400, chars * 11)) : 0;
     var type = typer(targets, runTerminal), wait = 250;
     if (file !== lastFile && !calm.matches) {
       later(hold, function () {

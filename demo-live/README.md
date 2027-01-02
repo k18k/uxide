@@ -15,12 +15,13 @@ cargo test             # goes through the steps without a device
 ./shots.sh             # the same in the iOS simulator and the Android emulator, and records it
 ```
 
-`shots.sh` makes two phones of its own, "Uxide tour" and "Uxide_tour", and starts them: that is the first film. Then it writes pictures and short films into `website/shots`; `cut.py` says which steps have a film. It takes about four minutes. Run it after a change of a step or of how elements look.
+`shots.sh` makes two phones of its own, "Uxide tour" and "Uxide_tour", and films them: how they start, and every step, with real touches. `cut.py` makes a film of each step, with its first and its last picture, in `website/shots`. Both take about ten minutes. Run them after a change of a step or of how elements look, and look at every film before you publish it.
 
 ## What is not as real as it looks
 
 - In a test the requests get their answers from the test, as with any app: the rows are not from a running server. For step 10 the test asks for the list again where the message of the subscription would do it.
-- The simulator has no camera: iOS shows its own with nothing in front of it, and for the scanner the question of the system. The room on Android is the one of the emulator.
-- The face and the finger of step 16 come from `shots.sh`, and it has allowed the camera on Android. The system names the app "Todos (test)".
-- A start that takes longer than seven seconds is played faster.
+- The code on the page is typed by the page, and the phones change when a film begins. The films are of the finished code of each step, not of the reload itself. "Reloaded (0.2 s)" is what [the documentation](https://docs.uxide.dev/guide/hot-reload.html) says of a small app.
+- The simulator has no camera: iOS shows its own, and the scanner, with nothing in front of them. Android looks at `assets/camera.mp4`, a drawn carton with a real code, and the scanner really reads it.
+- The face and the finger of step 16 come from `shots.sh`. Both systems were asked for the camera before.
+- What takes longer than five and a half seconds is played faster.
 - The windows of the last step are drawn by hand, until there are pictures of all six.

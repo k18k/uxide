@@ -42,17 +42,22 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
 
     private let session = AVCaptureSession()
     private let picture: AVCaptureVideoPreviewLayer
-    private let camera: AVCaptureDevice
+    /// The simulator has none: there the screen is without a picture, as the camera of the system is.
+    private let camera: AVCaptureDevice?
     private var turning: AVCaptureDevice.RotationCoordinator?
     private var call: UxideCall?
 
     init?(_ call: UxideCall, _ wanted: Set<String>) {
-        guard let camera = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: camera),
-              session.canAddInput(input) else { return nil }
+        let camera = AVCaptureDevice.default(for: .video)
+        let input = camera.flatMap { try? AVCaptureDeviceInput(device: $0) }
+        #if !targetEnvironment(simulator)
+        if input.map(session.canAddInput) != true { return nil }
+        #endif
         self.call = call
         self.camera = camera
         picture = AVCaptureVideoPreviewLayer(session: session)
         super.init(nibName: nil, bundle: nil)
+        guard let input else { return }
         session.addInput(input)
         let output = AVCaptureMetadataOutput()
         session.addOutput(output)
@@ -65,10 +70,10 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
+        view.backgroundColor = camera == nil ? .darkGray : .black
         picture.videoGravity = .resizeAspectFill
         view.layer.addSublayer(picture)
-        turning = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: picture)
+        turning = camera.map { AVCaptureDevice.RotationCoordinator(device: $0, previewLayer: picture) }
 
         let hint = UILabel()
         hint.text = call?.string("hint")
@@ -104,7 +109,7 @@ private final class Screen: UIViewController, AVCaptureMetadataOutputObjectsDele
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         // It takes a moment, which must not hold up the screen.
-        DispatchQueue.global(qos: .userInitiated).async { [session] in session.startRunning() }
+        DispatchQueue.global(qos: .userInitiated).async { [session, camera] in if camera != nil { session.startRunning() } }
     }
 
     override func viewDidDisappear(_ animated: Bool) {

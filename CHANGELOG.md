@@ -5,6 +5,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 ## Unreleased
 
 - `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".
+- The scanner opens in the iOS simulator too, without a picture, as the camera of the system does there. It was an error before, so nobody could see the screen.
 
 ## 0.11.0 (2027-01-02)
 

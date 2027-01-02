@@ -11,6 +11,8 @@ uxide=$(cargo metadata --manifest-path ../Cargo.toml --format-version 1 --no-dep
 films=$PWD/target/films shots=$PWD/target/uxide/todos-test/screenshots
 mkdir -p "$films"
 app=dev.uxide.todos.uxidetest
+# The name of the app is in the films.
+export UXIDE_TEST_KEEPS_NAME=1
 now() { python3 -c 'import time; print(time.time())'; }
 
 ios() {
@@ -23,7 +25,8 @@ ios() {
     xcrun simctl spawn "$phone" defaults write -g AppleLanguages -array en-US
     xcrun simctl spawn "$phone" defaults write -g AppleLocale en_US
     xcrun simctl ui "$phone" appearance light
-    xcrun simctl status_bar "$phone" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularBars 4 --wifiBars 3
+    bar() { xcrun simctl status_bar "$phone" override --time 9:41 --batteryState discharging --batteryLevel "$1" --cellularBars 4 --wifiBars 3; }
+    bar 100
     # Built before, so that nothing else happens in the films.
     "$uxide" test ios --device "$phone" --only s13 >"$films/ios.txt" 2>&1
     # It would remember what was answered to its questions.
@@ -45,14 +48,41 @@ ios() {
     # Somebody whose face it knows.
     xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
     xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+    "$uxide" test ios --device "$phone" --only allows_the_camera >>"$films/ios.txt" 2>&1
     touch "$films/now"
     { until [ "$shots/ios/16-2.png" -nt "$films/now" ]; do sleep 0.2; done
       xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit_Sim.pearl.match; } &
     watcher=$!
-    record ios.mov
-    "$uxide" test ios --device "$phone" >>"$films/ios.txt" 2>&1 || { cat "$films/ios.txt"; kill $watcher; return 1; }
+    # The recorder writes a picture when the next one comes, so what changes once would be missing: a battery that
+    # nobody looks at keeps them coming.
+    { while :; do
+          for level in 99 100; do bar $level || exit 0; sleep 0.1; done
+      done; } 2>/dev/null &
+    beat=$!
+    # In parts, as on Android. The recorder can lose a second early in a long film, so step 10 has one of its own.
+    for part in s0 s1 s2 s10; do
+        record "ios-$part.mov"
+        "$uxide" test ios --device "$phone" --only "$part" >>"$films/ios.txt" 2>&1 || { cat "$films/ios.txt"; kill $watcher; return 1; }
+        # It leaves out what was last.
+        sleep 3
+        kill -INT $recorder
+        wait $recorder || true
+    done
+    # Step 5: the app keeps the list of its test, is closed and opened again.
+    "$uxide" test ios --device "$phone" --only s05 >>"$films/ios.txt" 2>&1
+    start() { SIMCTL_CHILD_STEP=5 xcrun simctl launch "$phone" "$app" >/dev/null; }
+    xcrun simctl terminate "$phone" "$app" || true
+    start
+    sleep 3
+    record ios-05.mov
+    sleep 1.2
+    xcrun simctl terminate "$phone" "$app"
+    sleep 1.2
+    start
+    sleep 3
     kill -INT $recorder
     wait $recorder || true
+    kill $beat
     xcrun simctl shutdown "$phone"
 }
 
@@ -69,7 +99,7 @@ android() {
         adb emu screenrecord start --size 720x1616 --bit-rate 6000000 --time-limit 175 "$films/$1" >/dev/null
         now >"$films/$1.start"
     }
-    "$sdk/emulator/emulator" -avd "$phone" -no-snapshot -no-window -camera-back virtualscene >"$films/emulator.txt" 2>&1 &
+    "$sdk/emulator/emulator" -avd "$phone" -no-snapshot -no-window -camera-back "videofile:$PWD/assets/camera.mp4" >"$films/emulator.txt" 2>&1 &
     until adb devices | grep -q '^emulator'; do sleep 0.3; done
     record android-boot.webm
     until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 0.5; done
@@ -124,7 +154,7 @@ print((left + right) // 2, (top + bottom) // 2)' "$1")
             shell "$data/phone_v2 --bind data1:s:'+1 555 010$number'"
         done
     fi
-    "$uxide" test android --only s13 >"$films/android.txt" 2>&1
+    "$uxide" test android --only s11 >"$films/android.txt" 2>&1
     touch "$films/now"
     # Each test begins without permissions, and the camera is to be seen and not the question for it.
     { while sleep 0.3; do adb shell pm grant "$app" android.permission.CAMERA >/dev/null 2>&1 || true; done; } &
@@ -132,9 +162,27 @@ print((left + right) // 2, (top + bottom) // 2)' "$1")
     { until [ "$shots/android/16-2.png" -nt "$films/now" ]; do sleep 0.2; done
       adb emu finger touch 1; sleep 1; adb emu finger remove; } >/dev/null &
     watcher=$!
-    record android.webm
-    "$uxide" test android >>"$films/android.txt" 2>&1 || { cat "$films/android.txt"; kill $grants $watcher; return 1; }
+    # Step 17: what has come stands in the list at the top.
+    { until [ "$shots/android/17-2.png" -nt "$films/now" ]; do sleep 0.2; done
+      sleep 8.5
+      adb shell cmd statusbar expand-notifications; sleep 3; adb shell cmd statusbar collapse; } >/dev/null &
+    for part in s0 s1 s2; do
+        record "android-$part.webm"
+        "$uxide" test android --only "$part" >>"$films/android.txt" 2>&1 || { cat "$films/android.txt"; kill $grants $watcher; return 1; }
+        adb emu screenrecord stop >/dev/null
+    done
     kill $grants
+    "$uxide" test android --only s05 >>"$films/android.txt" 2>&1
+    start() { shell "am start -n $app/dev.uxide.host.MainActivity --es uxide.env '{\"STEP\":\"5\"}'"; }
+    shell am force-stop "$app"
+    start
+    sleep 3
+    record android-05.webm
+    sleep 1.2
+    shell am force-stop "$app"
+    sleep 1.2
+    start
+    sleep 3
     adb emu screenrecord stop >/dev/null
     shell settings put system show_touches 0
     demo exit
@@ -144,9 +192,7 @@ print((left + right) // 2, (top + bottom) // 2)' "$1")
 }
 
 which=${1:-both}
-# Each in a shell of its own, at the same time.
-(set -e; [ "$which" = android ] || ios) & one=$!
-(set -e; [ "$which" = ios ] || android) & other=$!
-wait $one
-wait $other
+# One after the other: beside the emulator the recorder of the simulator loses seconds.
+[ "$which" = android ] || ios
+[ "$which" = ios ] || android
 python3 cut.py "$which"
