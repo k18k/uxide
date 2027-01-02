@@ -406,8 +406,6 @@ pub trait Platform {
     fn local_time(&self, at: Option<f64>) -> String;
     /// Starts a page in a browser again, with the newest version.
     fn reload(&self) {}
-    /// Opens the settings of this app, where the platform has them.
-    fn open_app_settings(&self) {}
     /// Opens `url` in the system's browser or the app that handles it.
     fn open_url(&self, url: &str);
     /// Puts `text` on the system clipboard.

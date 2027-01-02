@@ -123,9 +123,6 @@ impl Platform for Phone {
     fn forget_pictures(&self) {
         deed(Deed::ForgetPictures);
     }
-    fn open_app_settings(&self) {
-        deed(Deed::OpenSettings);
-    }
     fn http(&self, request: Request, done: HttpDone) {
         let id = fresh();
         state().requests.borrow_mut().insert(id, done);

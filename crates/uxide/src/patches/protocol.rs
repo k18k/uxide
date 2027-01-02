@@ -7,7 +7,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Raised with every change of the types here. A base runs only packages with its number.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// The first number that a package gives out.
 #[cfg(target_os = "wasi")]
@@ -346,7 +346,6 @@ pub enum Deed {
     Haptic,
     HideKeyboard,
     ForgetPictures,
-    OpenSettings,
     /// Opens an address of the app's routes.
     Go(String),
 }
@@ -599,6 +598,6 @@ mod tests {
         let code = code.lines().filter(says_something).flat_map(str::bytes).filter(|byte| !byte.is_ascii_whitespace());
         let add = |hash: u64, byte: u8| (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
         let hash = code.fold(0xcbf2_9ce4_8422_2325, add);
-        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (4, "8f2fd09f05acee1a"));
+        assert_eq!((VERSION, format!("{hash:016x}").as_str()), (5, "315bf9bf0d3138e6"));
     }
 }

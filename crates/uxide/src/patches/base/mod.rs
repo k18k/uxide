@@ -870,7 +870,6 @@ impl Base {
                 Deed::Haptic => platform.haptic(),
                 Deed::HideKeyboard => platform.hide_keyboard(),
                 Deed::ForgetPictures => platform.forget_pictures(),
-                Deed::OpenSettings => platform.open_app_settings(),
                 Deed::Go(address) => {
                     crate::router::open_address(&address);
                 }

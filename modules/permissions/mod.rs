@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use uxide_macros::native_module;
 
 use crate::context::Context;
-use crate::platform::platform;
+use crate::module::Call;
 use crate::reactive::{Signal, permanent_signal};
 
 /// Whether the app may use something; see [`Permission::access`].
@@ -53,13 +53,15 @@ type Done = Box<dyn FnOnce(Access)>;
 ///     let start = move || {
 ///         Permission::Microphone.ask(move |granted| status.set(if granted { "Calling" } else { "" }));
 ///     };
+///     // A browser has no such place, so an app for the web says what happens there.
+///     let settings = || open_app_settings().or(|| alert("No microphone", "Allow it in the browser.")).run();
 ///     ux! {
 ///         View {
 ///             Button { on_click: start, "Call" }
 ///             Text { text: status }
 ///             if Permission::Microphone.access() == Access::Denied {
 ///                 Text { "Calls need the microphone." }
-///                 Button { on_click: open_app_settings, "Open Settings" }
+///                 Button { on_click: settings, "Open Settings" }
 ///             }
 ///         }
 ///     }
@@ -159,10 +161,34 @@ pub(crate) fn forget() {
     KNOWN.take();
 }
 
-/// Opens the settings of this app, where a user can allow what they refused.
-/// Browsers have no such place, so nothing happens there.
-pub fn open_app_settings() {
-    platform().open_app_settings();
+/// Opens the settings of this app, where a user can allow what they refused. On a Mac
+/// it is the page that lists what each app may use.
+///
+/// Browsers, Linux and Windows have no such place. An app for one of them does not
+/// compile until it says what happens there:
+///
+/// ```
+/// use uxide::prelude::*;
+///
+/// # let app = uxide::headless::Headless::mount(|| {
+/// ux! {
+///     Button {
+///         on_click: || open_app_settings().or(|| alert("No camera", "Allow it in the browser.")).run(),
+///         "Open Settings"
+///     }
+/// }
+/// # });
+/// # app.click("Open Settings");
+/// # assert_eq!(app.native_calls(), ["AppSettings.open({})"]);
+/// ```
+pub fn open_app_settings() -> Call<AppSettings, ()> {
+    AppSettings::open()
+}
+
+/// The module behind [`open_app_settings`].
+#[native_module(ios = "UxideAppSettings", android = "dev.uxide.AppSettings", mac)]
+pub trait AppSettings {
+    fn open();
 }
 
 macro_rules! permissions {

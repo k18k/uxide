@@ -16,7 +16,10 @@ fn Call(calling: Signal<bool>) -> impl IntoView {
             Button { on_click: move || Permission::Microphone.ask(move |granted| calling.set(granted)), "Call" }
             if Permission::Microphone.access() == Access::Denied {
                 Text { "Calls need the microphone." }
-                Button { on_click: open_app_settings, "Open Settings" }
+                Button {
+                    on_click: || open_app_settings().or(|| alert("No microphone", "Allow it in the browser.")).run(),
+                    "Open Settings"
+                }
             }
         }
     }
@@ -37,7 +40,7 @@ The system asks the user once. Later `ask` answers at once with what they said, 
 | `Unknown` | The system has not answered yet, for a moment after the start |
 | `NotAsked` | `ask` would show the question |
 | `Granted` | Go ahead |
-| `Denied` | Offer `open_app_settings`; when the user comes back, `access()` is up to date |
+| `Denied` | Offer `open_app_settings()`; when the user comes back, `access()` is up to date |
 | `Restricted` | Nobody can allow it, such as on a child's phone |
 
 | `Permission` | Text for iOS, under `[ios.info]` in `uxide.toml` |
@@ -71,7 +74,7 @@ NSCameraUsageDescription = "Skanowanie paragonów"
 
 Android's manifest gets the entries for the permissions your code asks for, and no others. `uxide build ios` says which texts are missing.
 
-Android does not tell a "no" from a question that was never asked, so Uxide remembers that it has asked. Someone who allowed something only once is asked again the next time. Browsers have no page with the settings of an app: `open_app_settings` does nothing there.
+Android does not tell a "no" from a question that was never asked, so Uxide remembers that it has asked. Someone who allowed something only once is asked again the next time. Browsers, Linux and Windows have no page with the settings of an app. In an app for one of them the compiler asks what `open_app_settings` does there: a [fallback](modules.md#platforms-without-the-module), like the `.or(|| alert(…))` above. An app for iOS and Android alone writes `open_app_settings().run()`. On a Mac it opens the page that lists what each app may use.
 
 In tests the user says yes. `app.deny(Permission::Camera)` and `app.grant(…)` change that, before or after the question.
 

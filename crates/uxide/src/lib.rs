@@ -3740,7 +3740,7 @@ mod tests {
                     Text { text: asked }
                     Text { text: || format!("{:?} {:?}", Permission::Camera.access(), Permission::Location.access()) }
                     if Permission::Camera.access() == Access::Denied {
-                        Button { on_click: crate::open_app_settings, "Settings" }
+                        Button { on_click: || crate::open_app_settings().or(|| ()).run(), "Settings" }
                     }
                 }
             }
@@ -3750,10 +3750,9 @@ mod tests {
         app.click("Ask");
         assert_eq!(app.texts(), ["asked false", "Denied NotAsked"]);
         app.click("Settings");
-        assert_eq!(app.opened_urls(), ["app-settings:"]);
+        assert_eq!(app.native_calls(), ["AppSettings.open({})"]);
         app.grant(Permission::Camera);
         assert_eq!(app.texts(), ["asked false", "Granted NotAsked"]);
-        assert!(app.native_calls().is_empty());
     }
 
     #[test]

@@ -4,6 +4,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 ## Unreleased
 
+- **`open_app_settings()` says where it does not work**, like the other calls of a module. In a browser, on Linux and on Windows it did nothing, and nobody heard of it. **Change** `on_click: open_app_settings` to `on_click: || open_app_settings().run()`. In an app for the web, Linux or Windows the compiler asks for a fallback too: `open_app_settings().or(|| alert("No camera", "Allow it in the browser.")).run()`. In tests it is in `app.native_calls()` and no longer in `app.opened_urls()`. On a Mac it opens the page of the system that lists what each app may use.
 - **Links and mentions in a text**: `Span::new("@ada").on_click(|| …)` and `Span::link("the guide", "https://…")`. A tap beside them still belongs to the row around the text, and screen readers and tests find them. Not on Windows yet. See [the guide](https://docs.uxide.dev/guide/elements.html#links-and-mentions). (#241)
 - `uxide test`: a text with `spans` is one text in a browser too, and one that is `selectable` is no longer taken for a field on iOS.
 - `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".

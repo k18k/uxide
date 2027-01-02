@@ -1119,9 +1119,6 @@ object Bridge {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                     ?.setTextColor(if (details.getBoolean("destructive")) Color.rgb(0xFF, 0x3B, 0x30) else palette.accent)
             }
-            "appSettings" -> activity.startActivity(
-                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${activity.packageName}")),
-            )
             "frame" -> android.view.Choreographer.getInstance().postFrameCallback { began ->
                 // The clock of "now" goes on while the phone sleeps, that of frames does not.
                 val age = System.nanoTime() - began

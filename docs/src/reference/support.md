@@ -170,6 +170,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
 | `ask_for_review` | ✓ Yes, simulator | – Not planned | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 | [`keep_screen_on`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.2 |
+| [`open_app_settings`](../guide/permissions.md#on-each-platform) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.1.2 |
 | [`lock_orientation`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.2 |
 | [`socket`](../guide/network.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`rpc::query`, `rpc::mutation`](../guide/server.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.7 |
@@ -272,6 +273,10 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`ask_for_review`**, Linux: There is no store that an app could ask.
 - **`ask_for_review`**, Windows: Only an app from the Microsoft Store can ask, and Uxide makes no package for it.
 - **`keep_screen_on`**, Web: Only on pages with HTTPS.
+- **`open_app_settings`**, Web: A page cannot open the settings of the browser. The call needs `.or(…)`.
+- **`open_app_settings`**, Linux: There is no such page for one program. The call needs `.or(…)`.
+- **`open_app_settings`**, Windows: Windows has one page for all programs, and nobody has built it. The call needs `.or(…)`.
+- **`open_app_settings`**, macOS: It opens the page that lists what each app may use.
 - **`lock_orientation`**, Web: Only a page that fills the whole screen may turn it, and not in Safari. Else nothing happens.
 - **`lock_orientation`**, Linux: The screen of a computer does not turn. The call does nothing.
 - **`lock_orientation`**, Windows: The screen of a computer does not turn. The call does nothing.
