@@ -586,7 +586,7 @@ mod tests {
                                 Span::new("@ada").bold().on_click(move || people.update(|people| *people += 1)),
                                 " or read ".into(),
                                 Span::link("the guide", "https://example.com/guide"),
-                            ]
+                            ],
                         }
                     }
                     Text { "{people} people, {rows} rows" }
@@ -614,7 +614,7 @@ mod tests {
                         spans: move || match version.get() {
                             0 => vec![Span::new("Loading")],
                             now => vec!["I accept ".into(), Span::new("the terms").on_click(move || opened.set(now))],
-                        }
+                        },
                     }
                     Button { on_click: move || version.update(|version| *version += 1), "Next" }
                     Text { "Opened {opened}" }

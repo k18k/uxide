@@ -385,7 +385,7 @@ mod app {
                             Span::new("ada & co").on_click(|| note("mention")),
                             "> or ".into(),
                             Span::link("the guide", "https://example.com/?a=1&b=2").on_click(|| note("guide")),
-                        ]
+                        ],
                     }
                     IconButton { icon: icons::PLUS, label: "Add", on_click: || note("added") }
                     IconButton { icon: icons::PLUS, label: "Off", disabled: true, on_click: || note("off") }
