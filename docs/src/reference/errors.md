@@ -385,6 +385,7 @@ From `uxide patch`, and from `uxide build` for an app with [patches](../guide/pa
 - `the connection to the app is gone`: The app has ended, or the simulator was closed.
 - ``Xcode's test tool has stopped; `--verbose` shows what it says``: The tool that touches the simulator did not start or has crashed.
 - `Xcode's test tool does not answer`: Run the tests again. If it stays, restart the simulator.
+- `the system shows nothing that is called …`: A test wanted to touch a question of the system that did not come, for example because it was answered before.
 - `` run `uxide fmt` ``: `uxide fmt --check` found files that are not formatted. Their names are above.
 - `` could not start rustfmt: …. Add it with `rustup component add rustfmt` ``: `uxide fmt` uses it.
 - `` `…` is not a version like `…` ``: `uxide upgrade` takes a whole one, such as `0.2.0`.
