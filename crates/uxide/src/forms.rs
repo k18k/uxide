@@ -2025,111 +2025,121 @@ mod tests {
         assert!(app.texts().contains(&"Parts".to_string()));
     }
 
-    mod api {
+    /// An app for Linux or Windows has no server in it, so these are not there in its build.
+    #[cfg(not(any(uxide_gtk, uxide_windows)))]
+    mod with_a_server {
         use uxv::Uxv;
 
-        use crate::rpc;
+        use super::{FormOf, says};
+        use crate::headless::Headless;
+        use crate::prelude::*;
 
-        #[rpc::root]
-        #[derive(Clone)]
-        pub struct App;
+        mod api {
+            use uxv::Uxv;
 
-        #[derive(Uxv, rpc::Error, Debug, Clone, PartialEq)]
-        pub enum OrderError {
-            Closed,
-        }
+            use crate::rpc;
 
-        impl std::fmt::Display for OrderError {
-            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                f.write_str("We are closed today")
+            #[rpc::root]
+            #[derive(Clone)]
+            pub struct App;
+
+            #[derive(Uxv, rpc::Error, Debug, Clone, PartialEq)]
+            pub enum OrderError {
+                Closed,
             }
-        }
 
-        #[derive(Uxv, Debug, Clone, PartialEq)]
-        pub struct Placed {
-            pub id: u32,
-        }
-
-        #[rpc::mutation]
-        pub async fn place(app: App, order: super::Wanted) -> rpc::Result<Placed, OrderError> {
-            let _ = app;
-            if order.note == "closed" { Err(OrderError::Closed.into()) } else { Ok(Placed { id: 7 }) }
-        }
-
-        rpc::router! { place }
-    }
-
-    #[derive(Uxv, Clone, Debug, PartialEq)]
-    pub struct Wanted {
-        lines: Vec<WantedLine>,
-        note: String,
-    }
-
-    #[derive(Uxv, Clone, Debug, PartialEq)]
-    pub struct WantedLine {
-        #[uxv(server = in_stock)]
-        count: u32,
-    }
-
-    #[crate::rpc::server]
-    async fn in_stock(count: &u32, _app: &api::App) -> Result<(), String> {
-        if *count <= 3 { Ok(()) } else { Err("Only 3 are left".into()) }
-    }
-
-    fn wanting() -> (Headless, FormOf<Wanted>, Signal<Vec<u32>>) {
-        let (made, done) = (signal(None), signal(Vec::new()));
-        let app = Headless::mount(move || {
-            let form = form::<Wanted>();
-            made.set(Some(form));
-            ux! {
-                Form {
-                    form: form,
-                    on_submit: api::place,
-                    on_done: move |placed| done.update(|all: &mut Vec<_>| all.push(placed.id)),
-                    "Order"
+            impl std::fmt::Display for OrderError {
+                fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                    f.write_str("We are closed today")
                 }
             }
-        });
-        let form: FormOf<Wanted> = made.get().unwrap();
-        form.fill(Wanted { lines: vec![WantedLine { count: 1 }, WantedLine { count: 9 }], note: "".into() });
-        (app, form, done)
-    }
 
-    #[test]
-    fn a_procedure_gets_the_data_and_what_it_refuses_stands_at_its_field() {
-        let (app, form, done) = wanting();
-        app.click("Order");
-        assert!(form.is_running().get() && !app.click("Order"), "the button is off while the data is on its way");
-        // The answer is about the line that was the second one when it went.
-        form.items(Wanted::LINES)[0].remove();
-        app.answer_from(&api::router(api::App));
-        assert!(says(&app, "Only 3 are left") && !form.is_running().get(), "{:?}", app.texts());
-        assert_eq!(app.focused().as_deref(), Some("Count"));
-        form.set(form.items(Wanted::LINES)[0].then(WantedLine::COUNT), 2);
-        assert!(!says(&app, "Only 3 are left"));
-        app.click("Order");
-        app.answer_from(&api::router(api::App));
-        assert_eq!(done.get(), [7]);
-    }
+            #[derive(Uxv, Debug, Clone, PartialEq)]
+            pub struct Placed {
+                pub id: u32,
+            }
 
-    #[test]
-    fn an_answer_about_a_value_that_has_changed_since_shows_nothing() {
-        let (app, form, _) = wanting();
-        app.click("Order");
-        form.set(form.items(Wanted::LINES)[1].then(WantedLine::COUNT), 2);
-        app.answer_from(&api::router(api::App));
-        assert!(!says(&app, "Only 3 are left"), "{:?}", app.texts());
-    }
+            #[rpc::mutation]
+            pub async fn place(app: App, order: super::Wanted) -> rpc::Result<Placed, OrderError> {
+                let _ = app;
+                if order.note == "closed" { Err(OrderError::Closed.into()) } else { Ok(Placed { id: 7 }) }
+            }
 
-    #[test]
-    fn an_error_of_the_procedure_stands_at_the_button() {
-        let (app, form, done) = wanting();
-        form.fill(Wanted { lines: vec![], note: "closed".into() });
-        app.click("Order");
-        app.answer_from(&api::router(api::App));
-        assert!(says(&app, "We are closed today") && done.get().is_empty(), "{:?}", app.texts());
-        app.click("Order");
-        assert!(!says(&app, "We are closed today"));
+            rpc::router! { place }
+        }
+
+        #[derive(Uxv, Clone, Debug, PartialEq)]
+        pub struct Wanted {
+            lines: Vec<WantedLine>,
+            note: String,
+        }
+
+        #[derive(Uxv, Clone, Debug, PartialEq)]
+        pub struct WantedLine {
+            #[uxv(server = in_stock)]
+            count: u32,
+        }
+
+        #[crate::rpc::server]
+        async fn in_stock(count: &u32, _app: &api::App) -> Result<(), String> {
+            if *count <= 3 { Ok(()) } else { Err("Only 3 are left".into()) }
+        }
+
+        fn wanting() -> (Headless, FormOf<Wanted>, Signal<Vec<u32>>) {
+            let (made, done) = (signal(None), signal(Vec::new()));
+            let app = Headless::mount(move || {
+                let form = form::<Wanted>();
+                made.set(Some(form));
+                ux! {
+                    Form {
+                        form: form,
+                        on_submit: api::place,
+                        on_done: move |placed| done.update(|all: &mut Vec<_>| all.push(placed.id)),
+                        "Order"
+                    }
+                }
+            });
+            let form: FormOf<Wanted> = made.get().unwrap();
+            form.fill(Wanted { lines: vec![WantedLine { count: 1 }, WantedLine { count: 9 }], note: "".into() });
+            (app, form, done)
+        }
+
+        #[test]
+        fn a_procedure_gets_the_data_and_what_it_refuses_stands_at_its_field() {
+            let (app, form, done) = wanting();
+            app.click("Order");
+            assert!(form.is_running().get() && !app.click("Order"), "the button is off while the data is on its way");
+            // The answer is about the line that was the second one when it went.
+            form.items(Wanted::LINES)[0].remove();
+            app.answer_from(&api::router(api::App));
+            assert!(says(&app, "Only 3 are left") && !form.is_running().get(), "{:?}", app.texts());
+            assert_eq!(app.focused().as_deref(), Some("Count"));
+            form.set(form.items(Wanted::LINES)[0].then(WantedLine::COUNT), 2);
+            assert!(!says(&app, "Only 3 are left"));
+            app.click("Order");
+            app.answer_from(&api::router(api::App));
+            assert_eq!(done.get(), [7]);
+        }
+
+        #[test]
+        fn an_answer_about_a_value_that_has_changed_since_shows_nothing() {
+            let (app, form, _) = wanting();
+            app.click("Order");
+            form.set(form.items(Wanted::LINES)[1].then(WantedLine::COUNT), 2);
+            app.answer_from(&api::router(api::App));
+            assert!(!says(&app, "Only 3 are left"), "{:?}", app.texts());
+        }
+
+        #[test]
+        fn an_error_of_the_procedure_stands_at_the_button() {
+            let (app, form, done) = wanting();
+            form.fill(Wanted { lines: vec![], note: "closed".into() });
+            app.click("Order");
+            app.answer_from(&api::router(api::App));
+            assert!(says(&app, "We are closed today") && done.get().is_empty(), "{:?}", app.texts());
+            app.click("Order");
+            assert!(!says(&app, "We are closed today"));
+        }
     }
 
     #[test]
