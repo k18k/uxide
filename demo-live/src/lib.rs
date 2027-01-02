@@ -20,10 +20,12 @@ const STEPS: &[(u32, &str)] = &[
     (15, "Pick a contact"),
     (16, "Lock it with Face ID"),
     (17, "Remind the user"),
-    (18, "Keep records offline"),
-    (19, "Set the theme"),
-    (23, "Call it from Rust"),
-    (24, "Fall back in Rust"),
+    (18, "Reach the user from a server"),
+    (19, "Keep records offline"),
+    (20, "Set the theme"),
+    (21, "Make it your own"),
+    (25, "Call it from Rust"),
+    (26, "Fall back in Rust"),
 ];
 
 #[component]
@@ -48,8 +50,10 @@ fn App() -> impl IntoView {
             17 => { {s17::show()} }
             18 => { {s18::show()} }
             19 => { {s19::show()} }
-            23 => { {s23::show()} }
-            24 => { {s24::show()} }
+            20 => { {s20::show()} }
+            21 => { {s21::show()} }
+            25 => { {s25::show()} }
+            26 => { {s26::show()} }
             _ => {
                 ScrollView {
                     for (step, title) in STEPS.iter().copied() {
@@ -64,6 +68,7 @@ fn App() -> impl IntoView {
 #[uxide::main]
 fn main() {
     http::set_base_url(&env("API_URL").unwrap_or("http://127.0.0.1:8080".into()));
+    s18::wake();
     uxide::launch(App);
 }
 
@@ -255,33 +260,59 @@ mod tests {
     }
 
     async fn s18(app: Driver) {
+        with_three(&app, "18 Reach the user from a server").await;
+        picture(&app, "18-1").await;
         if app.headless().is_none() {
-            add(&app, "Buy milk").await;
-            app.see("Buy milk").await;
-            add(&app, "Call Ada").await;
-            app.see("Call Ada").await;
-            picture(&app, "18-1").await;
-            add(&app, "Ship 0.11").await;
-            app.see("Ship 0.11").await;
+            // The user leaves the app. shots.sh sends the message then, as the service of the system would.
+            app.leave_and_tap(&["Ada shared a todo", "Water plants"]).await;
+            app.see("Water plants").await;
             picture(&app, "18-2").await;
         }
     }
 
     async fn s19(app: Driver) {
-        with_three(&app, "19 Set the theme").await;
-        picture(&app, "19-1").await;
-        uxide::prelude::set_theme_mode(uxide::prelude::Mode::Dark);
-        picture(&app, "19-2").await;
-        uxide::prelude::set_theme_mode(uxide::prelude::Mode::Light);
-        picture(&app, "19-3").await;
+        if app.headless().is_none() {
+            add(&app, "Buy milk").await;
+            app.see("Buy milk").await;
+            add(&app, "Call Ada").await;
+            app.see("Call Ada").await;
+            picture(&app, "19-1").await;
+            add(&app, "Ship 0.11").await;
+            app.see("Ship 0.11").await;
+            picture(&app, "19-2").await;
+        }
     }
 
-    async fn s23(app: Driver) {
-        with_three(&app, "23 Call it from Rust").await;
-        picture(&app, "23-1").await;
+    async fn s20(app: Driver) {
+        with_three(&app, "20 Set the theme").await;
+        picture(&app, "20-1").await;
+        uxide::prelude::set_theme_mode(uxide::prelude::Mode::Dark);
+        picture(&app, "20-2").await;
+        uxide::prelude::set_theme_mode(uxide::prelude::Mode::Light);
+        picture(&app, "20-3").await;
+    }
+
+    async fn s21(app: Driver) {
+        open(&app, "21 Make it your own").await;
+        app.respond(LIST, Ok((200, THREE))).await;
+        app.see("0 of 3 done").await;
+        picture(&app, "21-1").await;
+        for (title, number) in [("Buy milk", 2), ("Call Ada", 3), ("Ship 0.11", 4)] {
+            app.tap(title).await;
+            picture(&app, &format!("21-{number}")).await;
+        }
+        app.see("3 of 3 done").await;
+        app.tap("Add").await;
+        app.see("3 of 4 done").await;
+        picture(&app, "21-5").await;
+    }
+
+    async fn s25(app: Driver) {
+        with_three(&app, "25 Call it from Rust").await;
+        picture(&app, "25-1").await;
         if app.headless().is_none() {
             app.tap("Read").await;
-            picture(&app, "23-2").await;
+            picture(&app, "25-2").await;
         }
     }
 }

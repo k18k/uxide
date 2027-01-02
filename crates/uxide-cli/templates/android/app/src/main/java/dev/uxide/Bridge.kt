@@ -1425,8 +1425,8 @@ private class Backdrop(private val shades: Shades?, private val corners: FloatAr
 
     override fun getOutline(outline: Outline) {
         super.getOutline(outline)
-        // It has no color of its own, but still a shadow.
-        if (shades != null) outline.alpha = 1f
+        // Android leaves the shadow out when one can see through the border, and a gradient is no color to it.
+        outline.alpha = if (shades != null) 1f else Color.alpha(color?.defaultColor ?: Color.TRANSPARENT) / 255f
         // The one of Android goes through the middle of the border, so clipping to it would cut that in half.
         val shadow = outline.alpha
         when {

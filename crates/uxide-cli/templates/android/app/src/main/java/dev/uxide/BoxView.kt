@@ -76,8 +76,9 @@ internal class BoxView(context: Context, private val kind: Kind) : ViewGroup(con
     }
 
     init {
-        // Shadows and gliding children reach into the padding.
+        // Shadows and gliding children reach into the padding, and out of a box that is no larger than they are.
         clipToPadding = false
+        clipChildren = false
     }
 
     override fun shouldDelayChildPressedState() = false

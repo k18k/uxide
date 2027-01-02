@@ -231,6 +231,18 @@ impl Driver {
         }
     }
 
+    /// Like `tap_system`, but leaves the app first, so that it is behind when something comes.
+    #[doc(hidden)]
+    #[track_caller]
+    pub fn leave_and_tap(&self, names: &[&str]) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move {
+            if matches!(self.0, Way::Screen) && !TOUCHES_ITSELF {
+                act(at, json!({ "act": "tap_system", "names": names, "leaves": true })).await;
+            }
+        }
+    }
+
     /// Rests a finger on what has this text or label.
     #[track_caller]
     pub fn long_press(&self, name: &str) -> impl Future<Output = ()> {

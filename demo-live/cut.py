@@ -10,12 +10,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 FILMS, SITE = HERE / "target/films", HERE.parent / "website"
 SHOTS = SITE / "shots"
-STEPS = ("03", "04", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "23")
+STEPS = ("03", "04", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "25")
 # These begin before the app is open: `uxide run` starts it.
 OPENING = ("03", "08")
-# After a change of native code the app starts again, as it did for step 19.
-AGAIN = {"ios": "21", "android": "22"}
+# After a change of native code the app starts again, as it did for step 21.
+AGAIN = {"ios": "23", "android": "24"}
 LONGEST = 5.5
+# What moves by itself is to be seen at its own pace.
+LONGER = {"21": 7.5}
+# The steps that are named after the system: `cut.py both 18 21`.
+ONLY = sys.argv[2:]
 RATE, WIDE, HIGH = 10, 72, 160
 
 
@@ -80,7 +84,7 @@ for system in ("ios", "android") if sys.argv[1] == "both" else (sys.argv[1],):
     taken = {}
     for picture in sorted((HERE / "target/uxide/todos-test/screenshots" / system).glob("[0-9][0-9]-[0-9].png")):
         taken.setdefault(picture.stem[:2], []).append((picture.stat().st_mtime, small(picture)[0]))
-    parts = sorted(film.stem.split("-s")[1] for film in FILMS.glob(f"{system}-s*.{ending}"))
+    parts = ONLY or sorted(film.stem.split("-s")[1] for film in FILMS.glob(f"{system}-s*.{ending}") if film.stem[-2:] not in STEPS or film.stem[-3:] == "s10")
     for part in parts:
         film = FILMS / f"{system}-s{part}.{ending}"
         frames, start = small(film), float((FILMS / f"{film.name}.start").read_text())
@@ -88,7 +92,7 @@ for system in ("ios", "android") if sys.argv[1] == "both" else (sys.argv[1],):
         steps = {
             step: [picture for picture in pictures if picture[0] > start]
             for step, pictures in taken.items()
-            if max((name for name in parts if step.startswith(name)), key=len) == part and step != "05"
+            if max((name for name in parts if step.startswith(name)), key=len, default="") == part and step != "05"
         }
 
         late = shifts([picture for step in steps.values() for picture in step], frames, start)
@@ -96,6 +100,9 @@ for system in ("ios", "android") if sys.argv[1] == "both" else (sys.argv[1],):
         def opening(before):
             """When the app opened: the screen of an app is bright, the one with all apps is not."""
             at = round(before * RATE)
+            # Step 21 is dark itself: its first picture is the bright one of the start.
+            while at > 0 and sum(frames[at]) / len(frames[at]) <= 190:
+                at -= 1
             while at > 0 and sum(frames[at]) / len(frames[at]) > 190:
                 at -= 1
             return max(0, at / RATE - (0.5 if system == "ios" else 0))
@@ -106,10 +113,12 @@ for system in ("ios", "android") if sys.argv[1] == "both" else (sys.argv[1],):
             (begin, _), (end, _) = pictures_of[0], pictures_of[-1]
             first, last = begin - start - late[begin] - 0.6, end - start - late[end] + 0.3
             print(f"{system} {step}: {first:.1f} to {last:.1f} s, {late[begin]:+.1f} {late[end]:+.1f}")
-            cut(film, opening(first) if step in OPENING else first, last, LONGEST, to / step)
-            if step == "19":
+            cut(film, opening(first) if step in OPENING else first, last, LONGER.get(step, LONGEST), to / step)
+            if step == "21":
                 cut(film, opening(first), first, LONGEST, to / AGAIN[system])
 
+    if ONLY:
+        continue
     film = FILMS / f"{system}-05.{ending}"
     cut(film, 0, seconds(film), LONGEST, to / "05")
     # It lasts as long as the three commands take that are typed meanwhile.

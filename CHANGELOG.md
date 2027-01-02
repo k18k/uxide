@@ -6,6 +6,7 @@ The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Befo
 
 - `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".
 - The scanner opens in the iOS simulator too, without a picture, as the camera of the system does there. It was an error before, so nobody could see the screen.
+- Android: an element with a `border_color` that one can see through keeps its `shadow`, and the shadow is not cut off at the edge of the element around it.
 
 ## 0.11.0 (2027-01-02)
 

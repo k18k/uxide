@@ -84,6 +84,63 @@
     };
   }
 
+  // For a step that is saved line by line: each marked line has its time in a film of the phones that has a picture
+  // after each reload, and is typed by the clock of that film. So a phone never shows a line that is not there yet.
+  var LINE = .6;
+  function byFilm(step, done) {
+    var marks = [].slice.call(src.querySelectorAll('mark')).map(function (mark) {
+      var nodes = textNodes([mark]), texts = nodes.map(function (n) { return n.nodeValue; });
+      nodes.forEach(function (n) { n.nodeValue = ''; });
+      return { at: mark, nodes: nodes, texts: texts, all: texts.join('').length };
+    });
+    var g = gen, caret = document.createElement('span');
+    caret.className = 'caret';
+    function fill(mark, count) {
+      mark.nodes.forEach(function (node, i) { node.nodeValue = mark.texts[i].slice(0, Math.max(0, count)); count -= mark.texts[i].length; });
+    }
+    return function () {
+      var film = step.dataset.hot, start = performance.now(), saved = 0, lead = iphone.querySelector('video'), over = (marks.length + 1) * LINE;
+      stage.classList.add('plays', 'byline');
+      each(function (phone, k, img, video) {
+        video.muted = true; video.playbackRate = 1; video.src = address(k, film + '.mp4');
+        img.src = address(k, film + '-first.webp');
+        video.onplaying = function () { if (g === gen) phone.classList.add('runs'); };
+        var started = video.play();
+        if (started) started.catch(function () {});
+      });
+      (function tick() {
+        if (g !== gen) return;
+        var clock = (performance.now() - start) / 1000;
+        // The film, unless it does not come.
+        var now = lead.ended ? over : lead.currentTime > 0 || clock < 2 ? lead.currentTime : clock;
+        var line = Math.min(marks.length, Math.floor(now / LINE));
+        while (saved < line) {
+          fill(marks[saved++], 1e9);
+          flash(step);
+          var row = document.createElement('div');
+          row.className = 'o'; row.textContent = 'Reloaded (0.3 s).';
+          trm.appendChild(row);
+        }
+        if (line < marks.length) {
+          var mark = marks[line], y = mark.at.offsetTop;
+          fill(mark, Math.ceil(mark.all * Math.min(1, (now / LINE - line) / .8)));
+          mark.at.appendChild(caret);
+          if (y > ed.scrollTop + ed.clientHeight - 60) ed.scrollTop = y - ed.clientHeight / 2;
+        } else caret.remove();
+        if (now < over - .05) return requestAnimationFrame(tick);
+        each(function (phone, k, img, video) {
+          video.onplaying = null;
+          img.src = address(k, film + '-last.webp');
+          (img.decode ? img.decode() : Promise.resolve()).catch(function () {}).then(function () {
+            if (g !== gen) return;
+            phone.classList.remove('runs');
+            if (!k) { load(step); later(150, done); }
+          });
+        });
+      })();
+    };
+  }
+
   // Draws something that looks like the QR code `uxide run --preview` prints.
   function qr() {
     var c = document.createElement('canvas'), x = c.getContext('2d'), n = 21, s = 4, seed = 7;
@@ -181,7 +238,9 @@
   function fetchAhead(step) {
     if (step && step.dataset.film && !calm.matches) each(function (phone, k) {
       if (!shows(step, k)) return;
-      ['.mp4', '-first.webp', '-last.webp'].forEach(function (end) { fetch(address(k, step.dataset.film + end)).catch(function () {}); });
+      [step.dataset.hot, step.dataset.film].forEach(function (film) {
+        if (film) ['.mp4', '-first.webp', '-last.webp'].forEach(function (end) { fetch(address(k, film + end)).catch(function () {}); });
+      });
     });
   }
   // The code is saved: the app on both phones changes at once, and somebody uses it. With `length` the films take
@@ -256,7 +315,7 @@
     note.dataset.note = step.dataset.note || 'Real screenshots and recordings';
     rest(calm.matches && step.dataset.film ? i + 1 : i);
     if (filmed) load(step);
-    stage.classList.remove('big', 'files', 'plays');
+    stage.classList.remove('big', 'files', 'plays', 'byline');
     wins.forEach(function (w) { w.classList.remove('on'); });
     // The caption panel: number, chapter, title and text of this step.
     cn.textContent = (i < 9 ? '0' : '') + (i + 1);
@@ -266,7 +325,7 @@
     cb.classList.remove('in'); void cb.offsetWidth; cb.classList.add('in');
     [].forEach.call(ticks.children, function (t, j) { t.classList.toggle('d', j <= i); });
     prev.disabled = i === 0;
-    next.textContent = i === steps.length - 1 ? 'Create your app' : 'Next';
+    next.textContent = i === steps.length - 1 ? 'Create app' : 'Next';
     stat.firstChild.textContent = stat.lastChild.textContent = '';
     steps.forEach(function (s, j) { s.classList.toggle('on', j === i); });
 
@@ -353,7 +412,9 @@
     var targets = mode === 'none' ? [] : textNodes(mode === 'all' ? [src] : [].slice.call(src.querySelectorAll('mark')));
     var chars = targets.reduce(function (sum, node) { return sum + node.nodeValue.length; }, 0);
     var typeTime = chars && !calm.matches ? Math.max(700, Math.min(2400, chars * 11)) : 0;
-    var type = typer(targets, runTerminal), wait = 250;
+    var hot = filmed && step.dataset.hot;
+    if (hot) typeTime = (src.querySelectorAll('mark').length + 1) * LINE * 1000;
+    var type = hot ? byFilm(step, runTerminal) : typer(targets, runTerminal), wait = 250;
     if (file !== lastFile && !calm.matches) {
       later(hold, function () {
         stage.classList.add('files');

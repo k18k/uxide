@@ -68,7 +68,7 @@ for font in re.findall(r"url\(/([^)]+)\)", page):
 # The code of the tour is that of demo-live, which compiles and of which the pictures are. Only what
 # rustfmt decides may differ: where lines break, and braces around one expression. What a step leaves out, or puts into another file, begins with a line `// …`.
 LIVE = ROOT / "demo-live"
-NATIVE = {3: "src/steps/s02.rs", 20: "src/steps/s23.rs", 21: "ios/Speech.swift", 22: "android/modules/Speech.kt", 6: "src/steps/s04.rs"}
+NATIVE = {3: "src/steps/s02.rs", 22: "src/steps/s25.rs", 23: "ios/Speech.swift", 24: "android/modules/Speech.kt", 6: "src/steps/s04.rs"}
 
 
 def bare(code):
@@ -89,10 +89,11 @@ for number, (settings, step) in enumerate(steps, 1):
         own = LIVE / NATIVE.get(number, f"src/steps/s{number:02}.rs")
         kept = re.sub(r"<del>.*?</del>", "", code[1], flags=re.S)
         compare(f"step {number}", kept, [own, *sorted(own.with_suffix("").glob("**/*.rs"))])
+    hot = re.search(r'data-hot="([^"]+)"', settings)
     film = re.search(r'data-film="([^"]+)"', settings)
     only = re.search(r'data-on="([^"]+)"', settings)
     for system in ([only[1]] if only else ["ios", "android"]) if film else []:
-        for end in (".mp4", "-first.webp", "-last.webp"):
+        for end in (".mp4", "-first.webp", "-last.webp", *(["-hot.mp4", "-hot-last.webp"] if hot else [])):
             if not (SITE / f"shots/{system}/{film[1]}{end}").is_file():
                 problems.append(f"step {number} shows shots/{system}/{film[1]}{end}, which is not there")
 
