@@ -36,6 +36,8 @@ This page says for every element, module and command of Uxide on which platforms
 
 **Is it there?**
 
+<div class="uxide-support">
+
 | | |
 |---|---|
 | ✓ Yes | It works |
@@ -44,7 +46,11 @@ This page says for every element, module and command of Uxide on which platforms
 | – Not planned | It would be possible, but nobody intends to do it. Help is welcome |
 | ✕ Impossible | The platform has nothing for it, and that will not change |
 
-**How was it tried?** The word after it says so:
+</div>
+
+**How was it tried?** The word after it says so, and the strongest color is a real device:
+
+<div class="uxide-support">
 
 | | |
 |---|---|
@@ -53,7 +59,9 @@ This page says for every element, module and command of Uxide on which platforms
 | tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
-Two apps built with Uxide have been used on an iPhone 11, and the rows that they cannot do without say `device` for iOS, with the version and the day in the notes. Apps have run on an Android phone too, but nobody has written down yet what was used there. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
+</div>
+
+Two apps built with Uxide have been used on an iPhone 11, and one of them on a phone with Android too. The rows that they cannot do without say `device`, with the version and the day in the notes. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
 macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 """

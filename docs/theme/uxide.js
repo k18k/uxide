@@ -23,3 +23,14 @@ for (const button of document.querySelectorAll("button[data-markdown]")) {
     setTimeout(() => (button.textContent = usual), 2000);
   });
 }
+
+// The colors on the page about what works where: each cell tells uxide.css what it says.
+const states = { "✓": "yes", "◐": "partly", "…": "planned", "–": "no", "✕": "impossible" };
+const ways = ["device", "simulator, emulator, browser", "tests", "not tried"];
+for (const cell of document.querySelectorAll(".uxide-support td")) {
+  const text = cell.textContent.trim();
+  const state = /^[✓◐…–✕] /.test(text) ? states[text[0]] : ways.includes(text) ? "yes" : undefined;
+  if (!state) continue;
+  cell.dataset.state = state;
+  cell.dataset.tried = text.split(", ").pop();
+}

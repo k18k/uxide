@@ -4,6 +4,8 @@ This page says for every element, module and command of Uxide on which platforms
 
 **Is it there?**
 
+<div class="uxide-support">
+
 | | |
 |---|---|
 | ✓ Yes | It works |
@@ -12,7 +14,11 @@ This page says for every element, module and command of Uxide on which platforms
 | – Not planned | It would be possible, but nobody intends to do it. Help is welcome |
 | ✕ Impossible | The platform has nothing for it, and that will not change |
 
-**How was it tried?** The word after it says so:
+</div>
+
+**How was it tried?** The word after it says so, and the strongest color is a real device:
+
+<div class="uxide-support">
 
 | | |
 |---|---|
@@ -21,7 +27,9 @@ This page says for every element, module and command of Uxide on which platforms
 | tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
-Two apps built with Uxide have been used on an iPhone 11, and the rows that they cannot do without say `device` for iOS, with the version and the day in the notes. Apps have run on an Android phone too, but nobody has written down yet what was used there. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
+</div>
+
+Two apps built with Uxide have been used on an iPhone 11, and one of them on a phone with Android too. The rows that they cannot do without say `device`, with the version and the day in the notes. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
 macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 
@@ -31,14 +39,14 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 | | iOS | Android | Web | Linux | Windows | macOS | Since |
 |---|---|---|---|---|---|---|---|
-| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Text`](../guide/elements.md) | ✓ Yes, device | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Text`](../guide/elements.md) | ✓ Yes, device | ◐ Partly, device | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | ↳ `on_click` of a `Span`: links in a text | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.12 |
 | ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Button`](../guide/elements.md#buttons) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Button`](../guide/elements.md#buttons) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | `IconButton` | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -48,11 +56,11 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
-| `Icon` | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Canvas`](../guide/canvas.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| `Icon` | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Canvas`](../guide/canvas.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`List`](../guide/conditions.md#long-lists) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, device | ✓ Yes, device | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
 | ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
 | `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
@@ -66,14 +74,18 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 ### Notes on elements
 
 - **`View`, `Row`, `ScrollView`, `Layers`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`View`, `Row`, `ScrollView`, `Layers`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`Text`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Text`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`spans`: parts with looks of their own**, Android: Since 0.6. In 0.5 it is one text with one look.
 - **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look.
 - **`on_click` of a `Span`: links in a text**, Windows: The part is shown and does nothing: WinUI has links in a text, and Uxide does not use them yet. Put a `Button` beside the text.
 - **`selectable` with a "…" after several lines**, Android: Android draws the "…" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign.
 - **`Button`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Button`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`IconButton`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
 - **`TextInput`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`TextInput`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`font`**, Android: Since 0.6.
 - **`font`**, Web: Since 0.6.
 - **`max_lines`**, Linux: The field grows without end; give it a `height`.
@@ -82,10 +94,13 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Moving pictures: APNG**, Linux: The library of GTK for pictures shows the first one. Use GIF.
 - **Moving pictures: APNG**, Windows: WinUI shows the first picture. Use GIF.
 - **`Icon`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Icon`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`Canvas`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Canvas`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`List`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
 - **`Separators::Inset`**, Linux: The lines look like the usual ones, and the terminal says so.
 - **`Tabs`, `Tab`, `Stack`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Tabs`, `Tab`, `Stack`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **Picture in picture**, Android: Only on devices that have such windows.
 - **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
@@ -118,7 +133,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Biometrics`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
 | ↳ `unlock_with_code`, `has_code` | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.9 |
 | [`Permission`](../guide/permissions.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
-| [`Database`](../guide/database.md) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
+| [`Database`](../guide/database.md) | ✓ Yes, device | ✓ Yes, device | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.3 |
 | [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
@@ -174,6 +189,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`Permission`**, Linux: Nobody is asked: a program may do what its user may.
 - **`Permission`**, Windows: Nobody is asked: Windows has one setting for all programs, and this reads it.
 - **`Database`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Database`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`Database`**, Web: A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`.
 - **`Database::encrypted`**, Web: As `Database`.
 - **`Database::encrypted`**, Linux: SQLCipher is not built for this target.
@@ -264,7 +280,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Request`, `query`](../guide/data.md) | ✓ Yes, simulator | ◐ Partly, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Sending::cancel` closes the connection | ✓ Yes, simulator | – Not planned | – Not planned | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.5 |
 | [`storage`](../guide/device.md#storage) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, device | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, device | ✓ Yes, device | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.1 |
 | [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -282,6 +298,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`Sending::cancel` closes the connection**, Android: The request ends by itself, and its answer is thrown away.
 - **`Sending::cancel` closes the connection**, Web: The request ends by itself, and its answer is thrown away.
 - **`data_dir`, `cache_dir`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`data_dir`, `cache_dir`**, Android: Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027.
 - **`data_dir`, `cache_dir`**, Web: Both are `None`: `std::fs` does not work in a browser. Use `storage`.
 - **`haptic`**, Web: Where the browser can. Those from Apple cannot.
 - **`haptic`**, Linux: A computer does not vibrate. The call does nothing.
