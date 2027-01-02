@@ -1,45 +1,57 @@
-//! Step 18: a database on the phone.
+//! Step 18: a message of a server, which a function of the app looks at first. A tap opens the todo.
 
-use uxide::database::{Database, Sql};
+use uxide::notifications::{PushMessage, Wake};
 use uxide::prelude::*;
 
-const FILE: &str = "todos.db";
+use super::s12;
 
-fn add_todo(title: String, todos: Signal<Vec<(i64, String)>>) {
-    let steps =
-        vec![Sql::new("INSERT INTO todos (title) VALUES (?)").bind(title), Sql::new("SELECT id, title FROM todos")];
-    Database::run(FILE, steps).or(|| Err("No database here.".into())).then(move |answer| {
-        match answer.and_then(|a| a[1].read()) {
-            Ok(rows) => todos.set(rows),
-            Err(e) => alert("Not saved", &e),
-        }
-    });
+#[derive(Route)]
+enum Page {
+    #[route("/")]
+    Home,
+    #[route("/todos/{id}")]
+    Todo { id: u32 },
+}
+
+// Runs while the app is closed, too.
+#[uxide::wake]
+pub fn wake() {
+    Notifications::on_wake(arrived);
+}
+
+async fn arrived(message: PushMessage) -> Wake {
+    let id = &message.data["todo"];
+    Wake::Show(Notification::new(format!("todo-{id}"), "Ada shared a todo", message.title).link(format!("/todos/{id}")))
 }
 
 #[component]
 pub fn App() -> impl IntoView {
-    let title = signal(String::new());
-    let todos = signal(Vec::<(i64, String)>::new());
-    let table = "CREATE TABLE IF NOT EXISTS todos (id INTEGER PRIMARY KEY, title TEXT)";
-    Database::run(FILE, vec![Sql::new(table)]).or(|| Ok(vec![])).run();
+    // From Apple or from Google: your server sends with it.
+    Notifications::on_token(|token| {
+        Request::post("/devices").json(&token).send(|_| {});
+    });
+    routes(
+        || Page::Home,
+        |page| match page {
+            Page::Home => {}
+            Page::Todo { id } => push("Todo", move || {
+                ux! {
+                    Shared { id }
+                }
+            }),
+        },
+    );
+    s12::show()
+}
+
+#[component]
+fn Shared(id: u32) -> impl IntoView {
     ux! {
-        Stack {
-            title: "Todos",
-            View {
-                padding: 16,
-                gap: 12,
-                TextInput { value: title, placeholder: "New todo" }
-                Button {
-                    on_click: move || {
-                        add_todo(title.get(), todos);
-                        title.set(String::new());
-                    },
-                    "Add"
-                }
-                for (_, title) in todos.get() {
-                    Text { "{title}" }
-                }
-            }
+        View {
+            padding: 16,
+            gap: 8,
+            Text { font_size: 22, bold: true, "Water plants" }
+            Text { color: Color::SecondaryText, "Todo {id}, shared by Ada" }
         }
     }
 }

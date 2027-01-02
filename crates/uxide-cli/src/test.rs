@@ -360,7 +360,11 @@ impl Android {
     /// Taps the first of the names that is on the screen, whichever app it belongs to.
     fn tap_system(&self, order: &Value) -> Result<(), String> {
         let names: Vec<&str> = order["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-        for _ in 0..20 {
+        let leaves = order["leaves"] == true;
+        if leaves {
+            self.input(&["keyevent", "KEYCODE_HOME"])?;
+        }
+        for _ in 0..if leaves { 60 } else { 20 } {
             // It fails while something moves.
             let _ = output(self.target.adb().args(["shell", "uiautomator", "dump", "/sdcard/uxide-test.xml"]));
             let screen = output(self.target.adb().args(["shell", "cat", "/sdcard/uxide-test.xml"])).unwrap_or_default();

@@ -36,6 +36,16 @@ final class Touch: XCTestCase {
         case "tap_system":
             let names = order["names"] as? [String] ?? []
             let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let leaves = (order["leaves"] as? NSNumber)?.boolValue ?? false
+            if leaves {
+                // What comes stands at the top for a few seconds only.
+                XCUIDevice.shared.press(.home)
+                let banner = system.descendants(matching: .any)["NotificationShortLookView"].firstMatch
+                guard banner.waitForExistence(timeout: 30) else { return "no notification came" }
+                Thread.sleep(forTimeInterval: 1)
+                banner.tap()
+                return ""
+            }
             for _ in 0..<20 {
                 for (screen, name) in [system, app!].flatMap({ screen in names.map { (screen, $0) } }) {
                     let found = screen.descendants(matching: .any).matching(identifier: name).allElementsBoundByIndex
