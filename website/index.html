@@ -25,7 +25,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/outfit-v15.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
-<script src="/tour.js?91881f25" defer></script>
+<script src="/tour.js?f5ff2219" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -207,7 +207,7 @@ header nav a{padding:12px 0}
 .tree li.n::after{content:"U";color:#3FB950}.tree li.m::after{content:"M";color:#E3B341}.tree li.m{color:#E3B341}
 @keyframes pop{from{opacity:0;transform:translateX(-14px)}}
 .trmh{display:flex;gap:14px;padding:4px 14px 0;background:#0C0A09;border-top:1px solid #292524;font:9.5px var(--mono);letter-spacing:.1em;color:#A8A29E}
-.trmh em{display:none;margin-left:auto;font-style:normal;letter-spacing:0;color:#FDBA74}.stage:not([data-screen=""]) .trmh em,[data-view=gallery] .trmh em{display:block}.trmh em::before{content:"Real screenshots and recordings"}[data-view=gallery] .trmh em::before{content:"Drawn, real coming soon"}
+.trmh em{display:none;margin-left:auto;font-style:normal;letter-spacing:0;color:#FDBA74}.stage:not([data-screen=""]) .trmh em,[data-view=gallery] .trmh em{display:block}.trmh em::before{content:attr(data-note)}
 .trmh b{color:#E7E5E4;box-shadow:0 2px 0 #F2642B;padding-bottom:3px}
 .trm{flex:0 0 31px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:6px 14px;background:#0C0A09;color:#A8A29E;font:11px/1.75 var(--mono);white-space:nowrap;transition:flex .5s}
 .trm div{min-height:1.75em}.trm .n{color:#FAFAF9}.trm .o{color:#86EFAC}.trm .p{color:#F2642B}
@@ -339,6 +339,8 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .stage:not([data-screen=""]) .dev.b{transform:translate(-26px,64px) scale(.6)}
 .stage.big:not([data-screen=""]) .dev.b{transform:translate(var(--bx2,0),var(--by,0)) scale(var(--z,1.1))}
 .dev .ph::after{content:none}
+/* Over the name of a chapter too: the phones are always there. */
+.dev{z-index:7}
 .b .ph{border-radius:22px}.b .ph::before{top:7px;width:9px;height:9px;margin-left:-4px;border-radius:50%}.b .ph::after{width:34px;margin-left:-17px;background:#79747E}
 .b .scr{border-radius:17px;font-family:Roboto,system-ui,sans-serif}
 .pw>div{position:relative}
@@ -394,7 +396,20 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 @media (min-width:1280px){
 .tree{position:static;order:-1;flex:none;width:180px;max-width:none;transform:none;box-shadow:none}
 }
-@media (min-width:1600px){.dev{margin:0 14px;zoom:1.15}.dev.b{margin:0 0 0 14px}}
+@media (min-width:1280px) and (min-height:760px){.dev{zoom:1.3}}
+@media (min-width:1600px){.dev{margin:0 18px;zoom:1.3}.dev.b{margin:0 0 0 18px}}
+@media (min-width:1700px) and (min-height:900px){.dev{zoom:1.6}}
+/* The moment of a reload: light runs around both phones. */
+@keyframes hot{0%{box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 0 0 rgba(242,100,43,.95)}35%{box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 26px 7px rgba(242,100,43,.75)}100%{box-shadow:0 12px 30px rgba(0,0,0,.5),0 0 60px 26px rgba(242,100,43,0)}}
+@keyframes sheen{from{transform:translateY(-110%)}to{transform:translateY(110%)}}
+.hot .ph{animation:hot .9s ease-out}
+.hot .scr::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(transparent,rgba(255,138,85,.5) 48%,rgba(255,255,255,.75) 50%,transparent);animation:sheen .6s cubic-bezier(.4,0,.2,1) both}
+/* Under a large phone stands what it is. */
+@media (min-width:980px){
+.dev::after{content:"iOS Simulator";position:absolute;left:0;right:0;top:100%;padding-top:10px;font:8.5px var(--mono);letter-spacing:.04em;text-align:center;color:#A8A29E}
+.dev.b::after{content:"Android Emulator"}
+}
+@media (min-width:980px) and (max-width:1599px){.dev{transition:transform .55s cubic-bezier(.2,.9,.25,1),margin .55s cubic-bezier(.2,.9,.25,1)}.plays:not([data-view=boot]) .dev:not(.b){margin-left:12px}.stage.plays:not([data-view=boot]) .dev.b::after{right:0}.stage:not([data-view=boot]) .dev.b::after{right:84px;content:"Android"}.stage:not([data-view=boot]) .dev:not(.b)::after{content:"iOS"}}
 /* The first step: both phones start, and there is no code yet. */
 [data-view=boot] .trm{flex-basis:84px;justify-content:flex-start}[data-view=boot] .ed{display:none}
 @media (max-width:979px){
@@ -403,7 +418,7 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .stage[data-view=boot]:not([data-screen=""]) .dev.b{margin-left:-158px;transform-origin:158px 50%}
 }
 @media (min-width:980px){
-[data-view=boot] .edw{justify-content:center}[data-view=boot] .dev{margin:0 auto 0 14px;zoom:1.15}[data-view=boot] .dev.b{margin:0 14px 0 auto}
+[data-view=boot] .edw{justify-content:center}[data-view=boot] .dev{margin:0 auto 0 18px;zoom:1.5}[data-view=boot] .dev.b{margin:0 18px 0 auto}
 }
 @media (max-width:979px) and (max-height:800px){.stage[data-view=boot]:not([data-screen=""]) .dev{--s:.8}}
 @media (max-width:979px) and (max-height:720px){.stage[data-view=boot]:not([data-screen=""]) .dev{--s:.55}}
@@ -471,7 +486,7 @@ code{font:.9em var(--mono)}
 <h2 id="tour-h">Build a todo app, one step at a time.</h2>
 <p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide. The phones show real screenshots and recordings of this code, from the iOS simulator and the Android emulator: it is <a href="https://github.com/k18k/uxide/tree/main/demo-live">an app that you can run</a>.</p>
 
-<div class="tour">
+<div class="tour" data-shots="53e71b6d">
 <div class="rail">
 <div class="stage" data-view="term" data-screen="">
 <div class="ide" aria-hidden="true">
@@ -516,7 +531,7 @@ code{font:.9em var(--mono)}
 </div>
 </div>
 
-<article class="step" data-ch="Start" data-view="boot" data-term="+$ cargo install uxide-cli|+$ uxide new todos|+$ cd todos" data-frames="01-1|01-2" data-film="01" data-seconds="7.0">
+<article class="step" data-ch="Start" data-view="boot" data-term="+$ cargo install uxide-cli|+$ uxide new todos|+$ cd todos" data-film="01">
 <h3><span>01</span> Install and create</h3>
 <p>Three commands, with Rust 1.88 or newer. You get one Rust project. The Xcode, Gradle and web projects are generated for you on every run.</p>
 <pre>$ cargo install uxide-cli
@@ -524,7 +539,7 @@ $ uxide new todos
 $ cd todos</pre>
 </article>
 
-<article class="step" data-ch="Start" data-view="code" data-file="src/lib.rs" data-type="all" data-term="$ cargo install uxide-cli|$ uxide new todos|$ cd todos" data-frames="01-2">
+<article class="step" data-ch="Start" data-view="code" data-file="src/lib.rs" data-type="all" data-term="$ cargo install uxide-cli|$ uxide new todos|$ cd todos">
 <h3><span>02</span> Write the app</h3>
 <p>One component. State lives in signals, and <code>ux!</code> describes the views. This is the whole todo list.</p>
 <p class="f">src/lib.rs</p>
@@ -558,7 +573,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-type="none" data-frames="03-1|03-2|03-3|03-4|03-5" data-term="$ cd todos|+$ uxide run ios --hot|+$ uxide run android --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-type="none" data-term="$ cd todos|+$ uxide run ios --hot|+$ uxide run android --hot" data-film="03">
 <h3><span>03</span> Run it</h3>
 <p>The component ran once. The list is tied to the <code>todos</code> signal, so a new todo changes the list and nothing else. On the iPhone these are UIKit views, on Android they are Android views.</p>
 <p class="f">terminal</p>
@@ -591,7 +606,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="04-1" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="04">
 <h3><span>04</span> Change it while it runs</h3>
 <p>Add a value that follows the list with <code>memo</code>, and save. Hot reload puts the change into the running app. The two todos are still there.</p>
 <p class="f">src/lib.rs</p>
@@ -605,7 +620,7 @@ fn App() -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-frames="05-1" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="05">
 <h3><span>05</span> Keep the list</h3>
 <p>Storage is built in. Load the list when the app starts, and save it whenever it changes. Close the app, open it again, and the todos are back.</p>
 <p class="f">src/lib.rs</p>
@@ -622,7 +637,7 @@ fn App() -&gt; impl IntoView {
     // ...</pre>
 </article>
 
-<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|+$ cargo test|>test tests::adds_a_todo ... ok">
+<article class="step" data-ch="State" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|+$ cargo test|>test tests::adds_a_todo ... ok" data-phones="off">
 <h3><span>06</span> Test it without a device</h3>
 <p>A plain <code>cargo test</code> mounts the component, types and clicks. No simulator starts.</p>
 <p class="f">src/lib.rs</p>
@@ -644,7 +659,7 @@ mod tests {
 }</pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-term="$ cargo test">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-term="$ cargo test" data-phones="off">
 <h3><span>07</span> Make it fullstack</h3>
 <p>Add one file and the same project is also the server. A procedure is one <code>async fn</code>. <code>App</code> is your own context type, here with a database. The body never ships in the app.</p>
 <p class="f">src/api/todos.rs</p>
@@ -665,7 +680,7 @@ mod tests {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-frames="08-1 rpc-list|08-2|08-3|08-4 rpc-add" data-term="$ cargo test|+$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-term="$ cargo test|+$ uxide run ios --hot" data-film="08" data-says="rpc-list|rpc-add">
 <h3><span>08</span> Call it from the app</h3>
 <p><code>query</code> and <code>mutation</code> call the server like functions, with the same Rust types on both sides. The answer is cached. <code>uxide run</code> starts the app and the server.</p>
 <p class="f">src/lib.rs</p>
@@ -712,7 +727,7 @@ fn Todos() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="09-1|09-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/api/todos.rs|&gt;Reloaded (0.2 s)." data-film="09">
 <h3><span>09</span> Say once what is right</h3>
 <p>One struct has the data and its rules. The server checks every call with it, and <code>Form</code> makes the field and its messages out of it. What the server refuses stands there too.</p>
 <p class="f">src/api/todos.rs</p>
@@ -744,7 +759,7 @@ fn Todos() -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="10-1|10-1 rpc-push|10-2 rpc-push" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/api/todos.rs|&gt;Reloaded (0.2 s)." data-film="10" data-says="rpc-push">
 <h3><span>10</span> Make it live</h3>
 <p>A subscription pushes from the server to every open app. A todo added on your laptop shows up on the phone by itself. It works on every platform, the web included.</p>
 <p class="f">src/api/todos.rs</p>
@@ -772,7 +787,7 @@ pub async fn add(app: App, new: NewTodo)
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="11-1|11-2" data-film="11" data-seconds="1.6">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="11">
 <h3><span>11</span> Open a second screen</h3>
 <p>Navigation is built in. <code>push</code> opens a screen on top, with the system's back button. Tabs and sheets work the same way.</p>
 <p class="f">src/lib.rs</p>
@@ -797,7 +812,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="12-1|12-2|12-1" data-film="12" data-seconds="3.0">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="12">
 <h3><span>12</span> Add tabs</h3>
 <p>Tabs are one element. On a phone they are the system&#39;s tab bar. On a wide window they become a sidebar.</p>
 <p class="f">src/lib.rs</p>
@@ -820,7 +835,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="13-1|13-2" data-film="13" data-seconds="4.6">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="13" data-note="Real. The iOS Simulator has no camera">
 <h3><span>13</span> Use the camera</h3>
 <p>The camera is built in: <code>take_photo</code>. iOS asks with the text you set in <code>uxide.toml</code>. Your app contains the native code of a part only if it calls it.</p>
 <p class="f">src/lib.rs</p>
@@ -841,7 +856,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </mark><mark>            if let Some(file) = photo.get() {
 </mark><mark>                Image {
 </mark><mark>                    source: file.url.clone(),
-</mark><mark>                    height: 160,
+</mark><mark>                    height: 300,
 </mark><mark>                    alt: "Photo for this todo",
 </mark><mark>                }
 </mark><mark>            }
@@ -850,7 +865,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="14-1|14-2" data-film="14" data-seconds="4.9">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="14" data-note="Real. The iOS Simulator has no camera">
 <h3><span>14</span> Scan a code</h3>
 <p>A scanner for QR codes and barcodes is built in. It fills the screen with the camera and answers with the first code it reads.</p>
 <p class="f">src/lib.rs</p>
@@ -873,7 +888,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="15-1|15-2" data-film="15" data-seconds="3.6">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="15">
 <h3><span>15</span> Pick a contact</h3>
 <p>The system&#39;s own contact list opens. No permission is needed, because the app sees only the contact the user picks.</p>
 <p class="f">src/lib.rs</p>
@@ -894,7 +909,7 @@ Button {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="16-1|16-3" data-film="16" data-seconds="6.2">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="16">
 <h3><span>16</span> Lock it with Face ID</h3>
 <p>Face ID and fingerprints are one call. The first text says why. The second is the button for another way in.</p>
 <p class="f">src/lib.rs</p>
@@ -915,9 +930,9 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="17-1|17-2" data-film="17" data-seconds="3.1">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="17">
 <h3><span>17</span> Remind the user</h3>
-<p>Notifications are built in too. Ask for permission, then show one in an hour. <code>.or</code> says what happens on a platform without notifications.</p>
+<p>Notifications are built in too. Ask for permission, then show one three seconds later. An hour would be <code>3600</code>. <code>.or</code> says what happens on a platform without notifications.</p>
 <p class="f">src/lib.rs</p>
 <pre class="code"><mark>fn remind(id: u32) {
 </mark><mark>    Notifications::ask()
@@ -929,7 +944,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark><mark>                    "Todo",
 </mark><mark>                    "Still open: Buy milk",
 </mark><mark>                )
-</mark><mark>                .after(3600)
+</mark><mark>                .after(3)
 </mark><mark>                .show();
 </mark><mark>            }
 </mark><mark>        });
@@ -937,7 +952,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="18-1" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="18">
 <h3><span>18</span> Keep records offline</h3>
 <p>For records the app keeps and searches without a network there is SQLite on the device. The statements of one run are one transaction.</p>
 <p class="f">src/lib.rs</p>
@@ -966,7 +981,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="19-1|19-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="19">
 <h3><span>19</span> Set the theme</h3>
 <p>Every color has a value for light mode and one for dark mode. A role you do not set keeps the platform's own color.</p>
 <p class="f">src/lib.rs</p>
@@ -978,7 +993,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s).">
 <h3><span>20</span> Need more? Describe native code</h3>
 <p>When Uxide does not have something, you write it yourself. Declare it as a trait and list the platforms you will write it for.</p>
 <p class="f">src/lib.rs</p>
@@ -990,7 +1005,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="ios/Speech.swift" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="ios/Speech.swift" data-term="$ uxide run ios --hot|&gt;Changed: ios/Speech.swift|&gt;This is not the app's own code: restarting the app." data-film="21" data-on="ios">
 <h3><span>21</span> Write it in Swift</h3>
 <p>One file next to <code>src/</code>, in the language of the platform. Uxide copies it into the generated Xcode project.</p>
 <p class="f">ios/Speech.swift</p>
@@ -1009,7 +1024,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="android/modules/Speech.kt" data-term="$ uxide run ios --hot|$ uxide run android --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="android/modules/Speech.kt" data-term="$ uxide run android --hot|&gt;Changed: android/modules/Speech.kt|&gt;This is not the app's own code: restarting the app." data-film="22" data-on="android">
 <h3><span>22</span> Write it in Kotlin</h3>
 <p>The same function for Android. <code>call.activity</code> is the Android activity, so any Android API is within reach.</p>
 <p class="f">android/modules/Speech.kt</p>
@@ -1033,7 +1048,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="23-1|23-1 speak" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|&gt;Changed: src/lib.rs|&gt;Reloaded (0.2 s)." data-film="23" data-says="speak">
 <h3><span>23</span> Call it from Rust</h3>
 <p>Back in the component it is a normal call. The web has no <code>Speech</code>, so the compiler asks for a fallback, and <code>.or</code> gives one.</p>
 <p class="f">src/lib.rs</p>
@@ -1047,7 +1062,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
             }</pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="23-1|23-1 speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
 <h3><span>24</span> Fall back in Rust</h3>
 <p>The web and the desktop have no <code>Speech</code>. Say in Rust what they do instead: here they show the todo in a dialog. One closure covers every platform you wrote no native code for.</p>
 <p class="f">src/lib.rs</p>
@@ -1065,7 +1080,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
             }</pre>
 </article>
 
-<article class="step" data-ch="Every platform" data-view="term" data-term="$ uxide run ios --hot|+$ uxide run --preview|@">
+<article class="step" data-ch="Every platform" data-view="term" data-term="$ uxide run ios --hot|+$ uxide run --preview|@" data-phones="off">
 <h3><span>25</span> See it on your own phone</h3>
 <p>Scan the code with the Uxide Preview app, which <code>uxide preview install</code> puts on the phone once. A saved change follows a few seconds later.</p>
 <pre>$ uxide run --preview</pre>
@@ -1090,7 +1105,7 @@ platforms = [
 </mark>]</pre>
 </article>
 
-<article class="step" data-ch="Every platform" data-view="gallery" data-file="six platforms" data-term="+$ uxide run ios --hot|+$ uxide run android --hot|+$ uxide run web --watch|+$ uxide run mac|+$ uxide run gtk|+$ uxide run windows">
+<article class="step" data-ch="Every platform" data-view="gallery" data-file="six platforms" data-term="+$ uxide run ios --hot|+$ uxide run android --hot|+$ uxide run web --watch|+$ uxide run mac|+$ uxide run gtk|+$ uxide run windows" data-phones="off" data-note="Drawn, real coming soon">
 <h3><span>27</span> Run it everywhere</h3>
 <p>The same code, with each system's own views. <code>Speech</code> talks on iOS and Android. On the web and the desktop your Rust fallback shows the dialog. These windows are drawn by hand; real screenshots follow.</p>
 <pre>$ uxide run ios --hot

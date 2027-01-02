@@ -218,6 +218,19 @@ impl Driver {
         }
     }
 
+    /// Taps what the system shows over the app, such as its question for a permission: the first of these names that
+    /// is there. Does nothing without a screen.
+    #[doc(hidden)]
+    #[track_caller]
+    pub fn tap_system(&self, names: &[&str]) -> impl Future<Output = ()> {
+        let at = Location::caller();
+        async move {
+            if matches!(self.0, Way::Screen) && !TOUCHES_ITSELF {
+                act(at, json!({ "act": "tap_system", "names": names })).await;
+            }
+        }
+    }
+
     /// Rests a finger on what has this text or label.
     #[track_caller]
     pub fn long_press(&self, name: &str) -> impl Future<Output = ()> {

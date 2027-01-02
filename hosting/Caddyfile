@@ -45,12 +45,12 @@
 		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# Their addresses change with their contents.
-	@lasting path /fonts/*.woff2 /tour.js
+	@lasting path /fonts/*.woff2 /tour.js /shots/*
 	header @lasting Cache-Control "public, max-age=31536000, immutable"
 	@pictures path *.png *.svg
 	header @pictures Cache-Control "public, max-age=86400"
 	# For the rest browsers ask whether there is a newer one.
-	@changing not path /fonts/*.woff2 /tour.js *.png *.svg
+	@changing not path /fonts/*.woff2 /tour.js /shots/* *.png *.svg
 	header @changing Cache-Control "no-cache"
 	respond /health 200
 	file_server

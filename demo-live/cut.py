@@ -1,85 +1,122 @@
-"""Makes what uxide.dev shows of what shots.sh has recorded: all pictures, and short films of what moves."""
+"""Makes the films of uxide.dev of what shots.sh has recorded: one for each step that shows something new, with its first
+and its last picture."""
 
+import hashlib
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-FILMS, SITE = HERE / "target/films", HERE.parent / "website/shots"
-# The steps in which the system shows something that moves. For the others a picture says the same.
-MOVING = ("11", "12", "13", "14", "15", "16", "17")
-RATE, WIDE, HIGH = 10, 36, 80
+FILMS, SITE = HERE / "target/films", HERE.parent / "website"
+SHOTS = SITE / "shots"
+STEPS = ("03", "04", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "23")
+# These begin before the app is open: `uxide run` starts it.
+OPENING = ("03", "08")
+# After a change of native code the app starts again, as it did for step 19.
+AGAIN = {"ios": "21", "android": "22"}
+LONGEST = 5.5
+RATE, WIDE, HIGH = 10, 72, 160
 
 
-def run(*command, **more):
-    return subprocess.run(command, check=True, capture_output=True, **more).stdout
+def run(*command):
+    return subprocess.run(command, check=True, capture_output=True).stdout
 
 
-def small(film, *more):
+def small(film):
     """The frames of a film as a few grey dots each, to compare them."""
-    dots = run("ffmpeg", "-v", "error", "-i", str(film), "-vf", f"fps={RATE},scale={WIDE}:{HIGH},format=gray", *more, "-f", "rawvideo", "-")
+    dots = run("ffmpeg", "-v", "error", "-i", str(film), "-vf", f"fps={RATE},scale={WIDE}:{HIGH},format=gray", "-f", "rawvideo", "-")
     size = WIDE * HIGH
     return [dots[at : at + size] for at in range(0, len(dots) - size + 1, size)]
 
 
 def difference(one, other):
     # Without the bar at the top.
-    return sum(abs(a - b) for a, b in zip(one[WIDE * 6 :: 3], other[WIDE * 6 :: 3]))
+    return sum(abs(a - b) for a, b in zip(one[WIDE * 12 :], other[WIDE * 12 :]))
 
 
-def webp(picture, to):
-    run("cwebp", "-quiet", "-q", "82", "-resize", "360", "0", str(picture), "-o", str(to))
-
-
-def encode(source, begin, length, speed, to):
-    change = f"fps=30,trim={begin:.3f}:{begin + length:.3f},setpts=(PTS-STARTPTS)/{speed},scale=360:-2,format=yuv420p"
-    run("ffmpeg", "-v", "error", "-y", "-i", str(source), "-an", "-vf", change, "-c:v", "libx264", "-preset", "veryslow",
-        "-crf", "27", "-movflags", "+faststart", str(to))
+def shifts(pictures, frames, start):
+    """How much later than it says the film began, for each picture by its time. A recorder does not tell, and the one of
+    the simulator loses seconds on the way. So: the shifts with which all pictures are in the film where they should be,
+    with as few changes as possible."""
+    lates = range(-15, 70)
+    worst, change = 10**9, 150_000
+    costs, ways = [0] * len(lates), []
+    for at, dots in pictures:
+        place = round((at - start) * RATE)
+        unlike = {
+            at: difference(frames[at], dots) for at in range(place - lates[-1] - 3, place - lates[0] + 4) if 0 <= at < len(frames)
+        }
+        # Also a little before and after, so that it is the middle of the time in which the phone stood still.
+        here = [max(unlike.get(place - late + near, worst) for near in (-3, 0, 3)) for late in lates]
+        cheapest = min(range(len(lates)), key=costs.__getitem__)
+        ways.append([at if costs[at] <= costs[cheapest] + change else cheapest for at in range(len(lates))])
+        costs = [min(cost, costs[cheapest] + change) + own for cost, own in zip(costs, here)]
+    at, found = min(range(len(lates)), key=costs.__getitem__), {}
+    for (time, _), way in zip(reversed(pictures), reversed(ways)):
+        found[time] = lates[at] / RATE
+        at = way[at]
+    return found
 
 
 def seconds(film):
     return float(run("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(film)))
 
 
+def cut(source, begin, end, longest, to):
+    speed = max(1, (end - begin) / longest)
+    change = f"fps=30,trim={begin:.3f}:{end:.3f},setpts=(PTS-STARTPTS)/{speed},scale=540:-2,format=yuv420p"
+    run("ffmpeg", "-v", "error", "-y", "-i", str(source), "-an", "-vf", change, "-c:v", "libx264", "-preset", "veryslow",
+        "-crf", "26", "-movflags", "+faststart", f"{to}.mp4")
+    still = FILMS / f"{to.parent.name}-still.png"
+    for name, at in (("first", ()), ("last", ("-sseof", "-0.1"))):
+        run("ffmpeg", "-v", "error", "-y", *at, "-i", f"{to}.mp4", "-frames:v", "1", "-update", "1", str(still))
+        run("cwebp", "-quiet", "-q", "84", str(still), "-o", f"{to}-{name}.webp")
+
+
 for system in ("ios", "android") if sys.argv[1] == "both" else (sys.argv[1],):
-    to, end = SITE / system, "mov" if system == "ios" else "webm"
+    to, ending = SHOTS / system, "mov" if system == "ios" else "webm"
     to.mkdir(parents=True, exist_ok=True)
-    pictures = sorted((HERE / "target/uxide/todos-test/screenshots" / system).glob("*.png"))
-    for picture in pictures:
-        webp(picture, to / f"{picture.stem}.webp")
+    taken = {}
+    for picture in sorted((HERE / "target/uxide/todos-test/screenshots" / system).glob("[0-9][0-9]-[0-9].png")):
+        taken.setdefault(picture.stem[:2], []).append((picture.stat().st_mtime, small(picture)[0]))
+    parts = sorted(film.stem.split("-s")[1] for film in FILMS.glob(f"{system}-s*.{ending}"))
+    for part in parts:
+        film = FILMS / f"{system}-s{part}.{ending}"
+        frames, start = small(film), float((FILMS / f"{film.name}.start").read_text())
+        # The pictures of step 5 are of a later run.
+        steps = {
+            step: [picture for picture in pictures if picture[0] > start]
+            for step, pictures in taken.items()
+            if max((name for name in parts if step.startswith(name)), key=len) == part and step != "05"
+        }
 
-    # A recorder does not say when its first frame was. The pictures do: each has to be in the film at its time.
-    whole = FILMS / f"{system}.{end}"
-    frames = small(whole)
-    start = float((FILMS / f"{whole.name}.start").read_text())
-    taken = [(picture.stat().st_mtime - start, small(picture)[0]) for picture in pictures]
+        late = shifts([picture for step in steps.values() for picture in step], frames, start)
 
-    def unlike(late):
-        found = [(round((at - late / RATE) * RATE), dots) for at, dots in taken]
-        found = [difference(frames[at], dots) for at, dots in found if 0 <= at < len(frames)]
-        return sum(found) / len(found) if len(found) > len(taken) * 0.8 else float("inf")
+        def opening(before):
+            """When the app opened: the screen of an app is bright, the one with all apps is not."""
+            at = round(before * RATE)
+            while at > 0 and sum(frames[at]) / len(frames[at]) > 190:
+                at -= 1
+            return max(0, at / RATE - (0.5 if system == "ios" else 0))
 
-    late = min(range(-30, 80), key=unlike) / RATE
-    print(f"{system}: the film began {late:.1f} s late")
-    for step in MOVING:
-        times = [picture.stat().st_mtime - start - late for picture in pictures if picture.stem.startswith(f"{step}-")]
-        begin = max(0, min(times) + 0.2)
-        encode(whole, begin, max(times) - begin, 1, to / f"{step}.mp4")
+        for step, pictures_of in steps.items():
+            if step not in STEPS:
+                continue
+            (begin, _), (end, _) = pictures_of[0], pictures_of[-1]
+            first, last = begin - start - late[begin] - 0.6, end - start - late[end] + 0.3
+            print(f"{system} {step}: {first:.1f} to {last:.1f} s, {late[begin]:+.1f} {late[end]:+.1f}")
+            cut(film, opening(first) if step in OPENING else first, last, LONGEST, to / step)
+            if step == "19":
+                cut(film, opening(first), first, LONGEST, to / AGAIN[system])
 
-    boot = FILMS / f"{system}-boot.{end}"
-    encode(boot, 0, seconds(boot), max(1, seconds(boot) / 7), to / "01.mp4")
-    for name, at in (("01-1", ()), ("01-2", ("-sseof", "-0.2"))):
-        run("ffmpeg", "-v", "error", "-y", *at, "-i", str(boot), "-frames:v", "1", "-update", "1", str(FILMS / "still.png"))
-        webp(FILMS / "still.png", to / f"{name}.webp")
+    film = FILMS / f"{system}-05.{ending}"
+    cut(film, 0, seconds(film), LONGEST, to / "05")
+    # It lasts as long as the three commands take that are typed meanwhile.
+    film = FILMS / f"{system}-boot.{ending}"
+    cut(film, 0, seconds(film), 3.5, to / "01")
 
-# How long the longer of both films takes, for the bar that fills meanwhile.
-page = SITE.parent / "index.html"
-
-
-def length(found):
-    films = [SITE / system / f"{found[1]}.mp4" for system in ("ios", "android")]
-    return f'data-film="{found[1]}" data-seconds="{max(seconds(film) for film in films if film.is_file()):.1f}"'
-
-
-page.write_text(re.sub(r'data-film="(\d\d)" data-seconds="[^"]*"', length, page.read_text()))
+# A browser keeps them for a year, so their address changes with them.
+mark = hashlib.sha256(b"".join(file.read_bytes() for file in sorted(SHOTS.glob("*/*.*")))).hexdigest()[:8]
+page = SITE / "index.html"
+page.write_text(re.sub(r'data-shots="[^"]*"', f'data-shots="{mark}"', page.read_text()))

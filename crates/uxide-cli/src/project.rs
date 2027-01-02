@@ -676,7 +676,10 @@ impl Project {
         let Config { app, ios, android, mac, .. } = &mut self.config;
         let ids = [Some(&mut app.id), ios.id.as_mut(), android.id.as_mut(), mac.id.as_mut()];
         ids.into_iter().flatten().for_each(|id| id.push_str(".uxidetest"));
-        self.config.app.name.push_str(" (test)");
+        // For films and pictures of the app, which have its name in them: `demo-live/shots.sh`.
+        if std::env::var_os("UXIDE_TEST_KEEPS_NAME").is_none() {
+            self.config.app.name.push_str(" (test)");
+        }
         self
     }
 

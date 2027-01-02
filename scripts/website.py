@@ -82,22 +82,24 @@ def compare(name, code, files):
             problems.append(f"{name} has code that demo-live does not have: {' '.join(part.split())[:90]}")
 
 
-steps = re.findall(r'<article class="step"([^>]*)>(.*?)</article>', page, re.S)
+steps = re.findall(r'<article class="step"((?:\s[\w-]+="[^"]*")*)>(.*?)</article>', page, re.S)
 for number, (settings, step) in enumerate(steps, 1):
     code = re.search(r'<pre class="code"[^>]*>(.*?)</pre>', step, re.S)
     if code and "uxide.toml" not in settings:
         own = LIVE / NATIVE.get(number, f"src/steps/s{number:02}.rs")
         kept = re.sub(r"<del>.*?</del>", "", code[1], flags=re.S)
         compare(f"step {number}", kept, [own, *sorted(own.with_suffix("").glob("**/*.rs"))])
-    for frame in re.findall(r'data-frames="([^"]+)"', settings):
-        for picture in {frame.split()[0] for frame in frame.split("|")}:
-            for system in ("ios", "android"):
-                if not (SITE / f"shots/{system}/{picture}.webp").is_file():
-                    problems.append(f"step {number} shows shots/{system}/{picture}.webp, which is not there")
-    for film in re.findall(r'data-film="([^"]+)"', settings):
-        for system in ("ios", "android"):
-            if not (SITE / f"shots/{system}/{film}.mp4").is_file():
-                problems.append(f"step {number} shows shots/{system}/{film}.mp4, which is not there")
+    film = re.search(r'data-film="([^"]+)"', settings)
+    only = re.search(r'data-on="([^"]+)"', settings)
+    for system in ([only[1]] if only else ["ios", "android"]) if film else []:
+        for end in (".mp4", "-first.webp", "-last.webp"):
+            if not (SITE / f"shots/{system}/{film[1]}{end}").is_file():
+                problems.append(f"step {number} shows shots/{system}/{film[1]}{end}, which is not there")
+
+# Browsers keep the films for a year too: demo-live/cut.py writes their mark.
+mark = hashlib.sha256(b"".join(file.read_bytes() for file in sorted((SITE / "shots").glob("*/*.*")))).hexdigest()[:8]
+if f'data-shots="{mark}"' not in page:
+    problems.append(f'the films have changed: write data-shots="{mark}" into index.html')
 hero = one(r'<pre class="hcode"[^>]*>(.*?)</pre>')
 compare("the counter", hero.replace("&", "&amp;"), [LIVE / "src/steps/counter.rs"])
 

@@ -28,7 +28,9 @@ const STEPS: &[(u32, &str)] = &[
 
 #[component]
 fn App() -> impl IntoView {
-    let open = signal(0);
+    // `uxide test` starts the app once for each test, so the app begins with the step that the test is about.
+    let named = [env("STEP"), env("UXIDE_TEST_NAME")].into_iter().flatten();
+    let open = signal(named.filter_map(|name| name.trim_start_matches('s').parse().ok()).next().unwrap_or(0));
     ux! {
         match open.get() {
             3 => { {s02::show()} }
@@ -81,61 +83,78 @@ mod tests {
         // What moves has to come to rest.
         uxide::sleep(900).await;
         app.screenshot(name).await;
+        // The films go a little beyond the picture.
+        uxide::sleep(500).await;
+    }
+
+    /// Without a phone there is the list of the steps first.
+    async fn open(app: &Driver, step: &str) {
+        if app.headless().is_some() {
+            app.tap(step).await;
+        }
     }
 
     /// Opens a step whose app begins with the list of the server.
     async fn with_three(app: &Driver, step: &str) {
-        app.tap(step).await;
+        open(app, step).await;
         app.respond(LIST, Ok((200, THREE))).await;
         app.see("Ship 0.11").await;
     }
 
+    async fn add(app: &Driver, todo: &str) {
+        app.type_into("New todo", todo).await;
+        app.tap("Add").await;
+    }
+
+    /// iOS asks for the camera once. shots.sh lets it ask before the films, which are not about this.
+    async fn allows_the_camera(app: Driver) {
+        if cfg!(target_os = "ios") {
+            app.tap("14 Scan a code").await;
+            app.respond(LIST, Ok((200, THREE))).await;
+            app.tap("Scan").await;
+            app.tap_system(&["Allow"]).await;
+            uxide::sleep(1500).await;
+        }
+    }
+
     async fn s03(app: Driver) {
-        app.tap("3 Run it").await;
+        open(&app, "3 Run it").await;
         picture(&app, "03-1").await;
-        app.type_into("New todo", "Buy milk").await;
+        add(&app, "Buy milk").await;
         picture(&app, "03-2").await;
-        app.tap("Add").await;
+        add(&app, "Call Ada").await;
         picture(&app, "03-3").await;
-        app.type_into("New todo", "Call Ada").await;
-        picture(&app, "03-4").await;
-        app.tap("Add").await;
-        picture(&app, "03-5").await;
     }
 
     async fn s04(app: Driver) {
-        app.tap("4 Change it while it runs").await;
-        for todo in ["Buy milk", "Call Ada"] {
-            app.type_into("New todo", todo).await;
-            app.submit("New todo").await;
-            app.tap("Add").await;
-        }
+        open(&app, "4 Change it while it runs").await;
+        add(&app, "Buy milk").await;
+        add(&app, "Call Ada").await;
         app.see("2 to do").await;
         picture(&app, "04-1").await;
+        add(&app, "Ship 0.11").await;
+        app.see("3 to do").await;
+        picture(&app, "04-2").await;
     }
 
     async fn s05(app: Driver) {
-        app.tap("5 Keep the list").await;
-        for todo in ["Buy milk", "Call Ada"] {
-            app.type_into("New todo", todo).await;
-            app.submit("New todo").await;
-            app.tap("Add").await;
+        open(&app, "5 Keep the list").await;
+        for todo in ["Buy milk", "Call Ada", "Ship 0.11"] {
+            add(&app, todo).await;
         }
-        app.see("2 to do").await;
+        app.see("3 to do").await;
         picture(&app, "05-1").await;
     }
 
     async fn s08(app: Driver) {
-        app.tap("8 Call it from the app").await;
+        open(&app, "8 Call it from the app").await;
         picture(&app, "08-1").await;
         app.respond(LIST, Ok((200, TWO))).await;
         picture(&app, "08-2").await;
-        app.type_into("New todo", "Ship 0.11").await;
-        picture(&app, "08-3").await;
-        app.tap("Add").await;
+        add(&app, "Ship 0.11").await;
         app.respond(ADD, Ok((200, r#"{"id":3,"title":"Ship 0.11"}"#))).await;
         app.respond(LIST, Ok((200, THREE))).await;
-        picture(&app, "08-4").await;
+        picture(&app, "08-3").await;
     }
 
     async fn s09(app: Driver) {
@@ -167,14 +186,19 @@ mod tests {
         picture(&app, "12-1").await;
         app.tap("Settings").await;
         picture(&app, "12-2").await;
+        app.tap("Todos").await;
+        picture(&app, "12-3").await;
     }
 
     async fn s13(app: Driver) {
-        app.tap("13 Use the camera").await;
+        open(&app, "13 Use the camera").await;
         picture(&app, "13-1").await;
         if app.headless().is_none() {
             app.tap("Add a photo").await;
-            uxide::sleep(3000).await;
+            uxide::sleep(1500).await;
+            app.tap_system(&["Take Picture", "Shutter", "Take photo"]).await;
+            app.tap_system(&["Use Photo", "Done"]).await;
+            uxide::sleep(1000).await;
             picture(&app, "13-2").await;
         }
     }
@@ -184,7 +208,7 @@ mod tests {
         picture(&app, "14-1").await;
         if app.headless().is_none() {
             app.tap("Scan").await;
-            uxide::sleep(3000).await;
+            uxide::sleep(2500).await;
             picture(&app, "14-2").await;
         }
     }
@@ -194,17 +218,20 @@ mod tests {
         picture(&app, "15-1").await;
         if app.headless().is_none() {
             app.tap("Choose from contacts").await;
-            uxide::sleep(2000).await;
+            uxide::sleep(1500).await;
+            app.tap_system(&["Anna Haro", "Ada Lovelace"]).await;
+            app.tap_system(&["home", "Done"]).await;
+            uxide::sleep(1000).await;
             picture(&app, "15-2").await;
         }
     }
 
     async fn s16(app: Driver) {
-        app.tap("16 Lock it with Face ID").await;
+        open(&app, "16 Lock it with Face ID").await;
         picture(&app, "16-1").await;
         if app.headless().is_none() {
             app.tap("Unlock").await;
-            uxide::sleep(2000).await;
+            uxide::sleep(1000).await;
             picture(&app, "16-2").await;
             // shots.sh shows a face or a finger once there is this picture.
             app.respond(LIST, Ok((200, THREE))).await;
@@ -214,25 +241,29 @@ mod tests {
     }
 
     async fn s17(app: Driver) {
-        app.tap("17 Remind the user").await;
+        open(&app, "17 Remind the user").await;
         picture(&app, "17-1").await;
         if app.headless().is_none() {
             app.tap("Remind me").await;
-            uxide::sleep(1500).await;
+            uxide::sleep(1000).await;
             picture(&app, "17-2").await;
+            app.tap_system(&["Allow"]).await;
+            // On Android shots.sh pulls down what stands at the top.
+            uxide::sleep(if cfg!(target_os = "ios") { 4200 } else { 9000 }).await;
+            picture(&app, "17-3").await;
         }
     }
 
     async fn s18(app: Driver) {
         if app.headless().is_none() {
-            app.tap("18 Keep records offline").await;
-            for todo in ["Buy milk", "Call Ada", "Ship 0.11"] {
-                app.type_into("New todo", todo).await;
-                app.submit("New todo").await;
-                app.tap("Add").await;
-                app.see(todo).await;
-            }
+            add(&app, "Buy milk").await;
+            app.see("Buy milk").await;
+            add(&app, "Call Ada").await;
+            app.see("Call Ada").await;
             picture(&app, "18-1").await;
+            add(&app, "Ship 0.11").await;
+            app.see("Ship 0.11").await;
+            picture(&app, "18-2").await;
         }
     }
 
@@ -241,10 +272,16 @@ mod tests {
         picture(&app, "19-1").await;
         uxide::prelude::set_theme_mode(uxide::prelude::Mode::Dark);
         picture(&app, "19-2").await;
+        uxide::prelude::set_theme_mode(uxide::prelude::Mode::Light);
+        picture(&app, "19-3").await;
     }
 
     async fn s23(app: Driver) {
         with_three(&app, "23 Call it from Rust").await;
         picture(&app, "23-1").await;
+        if app.headless().is_none() {
+            app.tap("Read").await;
+            picture(&app, "23-2").await;
+        }
     }
 }

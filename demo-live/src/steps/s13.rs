@@ -20,7 +20,7 @@ fn Detail(id: u32) -> impl IntoView {
             if let Some(file) = photo.get() {
                 Image {
                     source: file.url.clone(),
-                    height: 160,
+                    height: 300,
                     alt: "Photo for this todo",
                 }
             }

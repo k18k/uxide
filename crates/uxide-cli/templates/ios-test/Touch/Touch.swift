@@ -33,6 +33,20 @@ final class Touch: XCTestCase {
             app.launch()
         case "tap": place.tap()
         case "press": place.press(forDuration: 0.9)
+        case "tap_system":
+            let names = order["names"] as? [String] ?? []
+            let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            for _ in 0..<20 {
+                for (screen, name) in [system, app!].flatMap({ screen in names.map { (screen, $0) } }) {
+                    let found = screen.descendants(matching: .any).matching(identifier: name).allElementsBoundByIndex
+                    if let element = found.last(where: \.isHittable) {
+                        element.tap()
+                        return ""
+                    }
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+            return "the system shows nothing that is called \(names.joined(separator: " or "))"
         case "type":
             // An empty text deletes what is selected.
             app.typeText(text("text").isEmpty ? XCUIKeyboardKey.delete.rawValue : text("text"))

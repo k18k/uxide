@@ -357,6 +357,21 @@ impl Android {
         Ok(Android { id: project.config.android_id().to_string(), target, pictures, rings, port: Mutex::new(None) })
     }
 
+    /// Taps the first of the names that is on the screen, whichever app it belongs to.
+    fn tap_system(&self, order: &Value) -> Result<(), String> {
+        let names: Vec<&str> = order["names"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        for _ in 0..20 {
+            // It fails while something moves.
+            let _ = output(self.target.adb().args(["shell", "uiautomator", "dump", "/sdcard/uxide-test.xml"]));
+            let screen = output(self.target.adb().args(["shell", "cat", "/sdcard/uxide-test.xml"])).unwrap_or_default();
+            if let Some((x, y)) = names.iter().find_map(|name| middle(&screen, name)) {
+                return self.input(&["tap", &x.to_string(), &y.to_string()]);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+        Err(format!("the system shows nothing that is called {}", names.join(" or ")))
+    }
+
     fn input(&self, arguments: &[&str]) -> Result<(), String> {
         output(self.target.adb().args(["shell", "input"]).args(arguments)).map(|_| ())
     }
@@ -398,6 +413,7 @@ impl Device for Android {
         match order["act"].as_str().unwrap_or_default() {
             "tap" => self.input(&["tap", &x, &y]),
             "press" => self.input(&["swipe", &x, &y, &x, &y, "900"]),
+            "tap_system" => self.tap_system(order),
             "back" => self.input(&["keyevent", "KEYCODE_BACK"]),
             "return" => self.input(&["keyevent", "KEYCODE_ENTER"]),
             "key" => {
@@ -418,6 +434,18 @@ impl Device for Android {
             other => Err(format!("unknown order {other}")),
         }
     }
+}
+
+/// Where the middle of what has this text or description is, in what `uiautomator` writes.
+fn middle(screen: &str, name: &str) -> Option<(u32, u32)> {
+    let node = screen
+        .split("<node ")
+        .filter(|node| ["text", "content-desc"].iter().any(|key| node.contains(&format!(" {key}=\"{name}\""))))
+        .last()?;
+    let bounds = node.split_once("bounds=\"[")?.1.split_once("]\"")?.0.replace("][", ",");
+    let numbers: Vec<u32> = bounds.split(',').filter_map(|number| number.parse().ok()).collect();
+    let [left, top, right, bottom] = numbers[..] else { return None };
+    Some((u32::midpoint(left, right), u32::midpoint(top, bottom)))
 }
 
 /// What Android calls a key.
