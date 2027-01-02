@@ -221,48 +221,46 @@ header nav a{padding:12px 0}
 .ph{position:relative;height:100%;max-height:330px;border:5px solid #0C0A09;border-radius:28px;outline:1px solid #57534E;background:#0C0A09;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .ph::before{content:"";position:absolute;z-index:3;top:5px;left:50%;width:36px;height:10px;margin-left:-18px;border-radius:9px;background:#0C0A09}
 .ph::after{content:"";position:absolute;z-index:3;bottom:4px;left:50%;width:44px;height:3px;margin-left:-22px;border-radius:3px;background:#1C1917}
-.scr{position:relative;height:100%;overflow:hidden;border-radius:23px;background:#F2F2F7;color:#000000;font:11px/1.35 -apple-system,system-ui,sans-serif;--ac:#0A64D6;transition:background .5s,color .5s}
-.nv{padding:24px 10px 6px;font-size:17px;font-weight:700}
-.fr{display:flex;gap:5px;margin:0 8px}
-.fld{flex:1;min-width:0;padding:5px 6px;border-radius:7px;background:#FFFFFF;overflow:hidden;white-space:nowrap}
-.fld::before{content:"New todo";color:#8E8E93}
+.scr{position:relative;height:100%;overflow:hidden;border-radius:23px;background:#FFFFFF;color:#000000;font:11px/1.35 -apple-system,system-ui,sans-serif;--ac:#007AFF;transition:background .5s,color .5s}
+.nv{padding:26px 10px 12px;font-size:11.5px;font-weight:600;text-align:center}
+.fr{margin:0 8px;text-align:center}.lb,.er{display:none;text-align:left;font-size:8.5px;color:#8E8E93}.er{margin-top:3px;color:#FF3B30}.er::before{content:"Fill this in"}
+[data-screen~=form] .lb{display:block;margin-bottom:3px}[data-screen~=err] .er{display:block}
+.fld{height:25px;padding:4px 6px;box-sizing:border-box;border:1px solid #E5E5EA;border-radius:5px;text-align:left;overflow:hidden;white-space:nowrap}
+.fld::before{content:"New todo";color:#C4C4C7}[data-screen~=form] .fld::before{content:""}
 [data-screen~=tf] .fld::before{content:"Buy milk";color:inherit}[data-screen~=tf2] .fld::before{content:"Call Ada";color:inherit}
-.fr b,.pb{padding:5px 8px;border-radius:7px;background:var(--ac);color:#FFFFFF;font-weight:600;transition:background .5s}
-.grp{margin:8px 8px 0;border-radius:9px;background:#FFFFFF;overflow:hidden;transition:background .5s}
-.rw{display:none;justify-content:space-between;padding:6px 8px;border-top:1px solid #E5E5EA}
-.rw i{font-style:normal;font-weight:600;color:var(--ac)}
+.fr b,.pb,.lk b{display:block;padding:7px 0;color:var(--ac);font-weight:400;text-align:center;transition:color .5s}.fr .xb{display:none;white-space:nowrap}
+[data-screen~=scanbtn] .xb{display:block}[data-screen~=scanbtn] .xb::before{content:"Scan"}[data-screen~=ctbtn] .xb{display:block}[data-screen~=ctbtn] .xb::before{content:"Choose from contacts"}
+.grp{margin:0 8px}
+.rw{display:none;justify-content:space-between;padding:4px 0}[data-screen~=open] .rw,[data-screen~=read] .rw{padding:7px 6px}
+.rw i{font-style:normal;color:var(--ac)}
 [data-screen~=r1] .r1,[data-screen~=r2] .r2,[data-screen~=r3] .r3,[data-screen~=r4] .r4{display:flex;animation:rowin .35s both}
 @keyframes rowin{from{opacity:0;transform:translateY(-8px)}}
-[data-screen~=open] .rw i::after{content:"\203A";color:#8E8E93}[data-screen~=read] .rw i::after{content:"Read"}
-.cnt,.spin,.det,.ntf,.fl,.tap,.spk,.pho,.pb{display:none}
-[data-screen~=count] .cnt{display:block;margin:7px 10px;color:#6B6B70;animation:rowin .4s both}
+[data-screen~=open] .rw i::after{content:"Open"}[data-screen~=read] .rw i::after{content:"Read"}
+.cnt,.spin,.det,.ntf,.fl,.tap,.pho,.pb{display:none}
+[data-screen~=count] .cnt{display:block;margin:4px 8px;animation:rowin .4s both}
 .cnt::after{content:"2 to do"}[data-screen~=r3] .cnt::after{content:"3 to do"}[data-screen~=r4] .cnt::after{content:"4 to do"}
 [data-screen~=load] .spin{display:block;width:16px;height:16px;margin:12px auto;border:2px solid #C7C7CC;border-top-color:#6B6B70;border-radius:50%;animation:rot .7s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
-[data-screen~=detail] .det{display:block;position:absolute;inset:0;background:#F2F2F7;animation:push .4s cubic-bezier(.2,.8,.2,1) both}
+[data-screen~=detail] .det{display:block;position:absolute;inset:0;background:#FFFFFF;animation:push .4s cubic-bezier(.2,.8,.2,1) both}
 @keyframes push{from{transform:translateX(100%)}}
-.bk{position:absolute;top:18px;left:8px;font-size:10px;color:var(--ac)}
-.det .nv{padding-top:36px}
-[data-screen~=pbtn] .pb{display:block;margin:2px 8px;text-align:center}
-[data-screen~=photo] .pho{display:block;margin:8px;height:84px;border-radius:9px;background:linear-gradient(160deg,#FED7AA 0 38%,#FDBA74 38% 62%,#EA580C 62%);animation:rowin .4s both}
+.bk{position:absolute;top:22px;left:8px;width:20px;height:20px;border-radius:50%;box-shadow:0 0 5px rgba(0,0,0,.18);font-size:0;text-align:center}.bk::before{content:"\2039";font-size:17px;line-height:17px}
+[data-screen~=pbtn] .pb{display:block}
+[data-screen~=photo] .pho{display:block;margin:6px 0;height:84px;background:linear-gradient(160deg,#FED7AA 0 38%,#FDBA74 38% 62%,#EA580C 62%);animation:rowin .4s both}
 [data-screen~=flash] .fl{display:block;position:absolute;inset:0;background:#FFFFFF;animation:flash .6s both}
 @keyframes flash{from{opacity:1}to{opacity:0}}
 [data-screen~=notify] .ntf{display:flex;gap:6px;position:absolute;z-index:2;inset:18px 6px auto;padding:7px;border-radius:12px;background:rgba(250,250,250,.96);color:#000000;font-size:10px;box-shadow:0 6px 18px rgba(0,0,0,.25);animation:drop .5s cubic-bezier(.2,.8,.2,1) both}
 .ntf em{flex:none;width:18px;height:18px;border-radius:5px;background:#D9480F}
 @keyframes drop{from{transform:translateY(-140%)}}
 .tap{position:absolute;z-index:4;width:26px;height:26px;border-radius:50%;background:rgba(10,100,214,.35);border:2px solid rgba(10,100,214,.6)}
-[data-screen~=tap-add] .tap{display:block;top:51px;right:9px;animation:tap .7s both}
-[data-screen~=tap-row] .tap{display:block;top:84px;left:44px;animation:tap .7s both}
-[data-screen~=tap-read] .tap{display:block;top:84px;right:9px;animation:tap .7s both}
-[data-screen~=tap-photo] .tap{display:block;top:66px;left:55px;animation:tap .7s both}
+[data-screen~=tap-add] .tap{display:block;top:76px;left:58px;animation:tap .7s both}
+[data-screen~=form][data-screen~=tap-add] .tap{top:93px}
+[data-screen~=tap-row] .tap{display:block;top:119px;right:8px;animation:tap .7s both}
+[data-screen~=tap-read] .tap{display:block;top:119px;right:8px;animation:tap .7s both}
+[data-screen~=tap-photo] .tap{display:block;top:53px;left:58px;animation:tap .7s both}
 @keyframes tap{from{opacity:0;transform:scale(2)}40%{opacity:1;transform:scale(.8)}to{opacity:.9;transform:scale(1)}}
-[data-screen~=speak] .spk{display:flex;gap:3px;align-items:center;position:absolute;top:84px;right:44px;height:22px;padding:0 8px;border-radius:11px;background:var(--ac)}
-.spk u{width:3px;height:6px;border-radius:2px;background:#FFFFFF;animation:wave .6s ease-in-out infinite alternate}.spk u:nth-child(2){animation-delay:.2s}.spk u:nth-child(3){animation-delay:.4s}
-@keyframes wave{to{height:14px}}
-[data-screen~=accent] .scr{--ac:#C2410C}
+[data-screen~=accent] .scr{--ac:#C2410C;font-family:Inter,system-ui,sans-serif}
 [data-screen~=dark] .scr{background:#000000;color:#FFFFFF;--ac:#FB923C}
-[data-screen~=dark] .grp,[data-screen~=dark] .fld{background:#1C1C1E}[data-screen~=dark] .rw{border-color:#38383A}
-[data-screen~=dark] .fr b{color:#1C1917}
+[data-screen~=dark] .fld{border-color:#38383A}
 .gal{display:none;position:absolute;inset:0;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:6px 8px;padding:10px;background:#1C1917}
 [data-view=gallery] .gal{display:grid}[data-view=gallery] .ed{display:none}
 .w{margin:0;display:flex;flex-direction:column;min-height:0;visibility:hidden;font:9px/1.3 system-ui,sans-serif}
@@ -332,8 +330,8 @@ html.snap{scroll-snap-type:y mandatory}
 .hcode{padding:14px 14px 118px;font-size:11.5px;line-height:1.75}
 .hcode .l{display:block;animation:edin .45s both;animation-delay:calc(var(--i)*80ms + .3s)}
 .hph{position:absolute;right:-2px;bottom:0;width:150px;height:286px;transform:rotate(5deg);filter:drop-shadow(0 24px 40px rgba(0,0,0,.6))}
-.hcnt{margin:2px 10px 10px;font-size:15px;font-weight:700}
-#hadd{display:block;width:calc(100% - 20px);min-height:44px;margin:0 10px;border:0;border-radius:10px;background:#0A64D6;color:#FFFFFF;font:600 14px system-ui,sans-serif;cursor:pointer}
+.hcnt{margin:0;padding:34px 10px 0;font-size:12px}
+#hadd{display:block;width:100%;min-height:44px;margin:0;border:0;background:none;color:#007AFF;font:12px system-ui,sans-serif;cursor:pointer}
 #hadd:active{transform:scale(.97)}
 h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .panel{border-color:#2E2926;border-radius:18px;background:linear-gradient(180deg,#1C1917,#151210)}
@@ -363,20 +361,20 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 @keyframes chap{0%{transform:translateY(101%)}24%,70%{transform:none}100%{transform:translateY(-101%)}}
 .wire{display:none;position:absolute;z-index:1;left:10px;bottom:12px;align-items:center;gap:7px;padding:6px 11px;border:1px solid #3A3431;border-radius:999px;background:#0C0A09;font:10.5px var(--mono);color:#E7E5E4;white-space:nowrap}
 .wire u{width:7px;height:7px;border-radius:50%;background:#3FB950;animation:blink .7s steps(1) infinite}
-[data-screen~=rpc-list] .wire,[data-screen~=rpc-add] .wire,[data-screen~=rpc-push] .wire{display:flex;animation:rowin .35s both}
-.wire span::after{content:"POST /rpc/todos.list"}
+[data-screen~=rpc-list] .wire,[data-screen~=rpc-add] .wire,[data-screen~=rpc-push] .wire,[data-screen~=speak] .wire{display:flex;animation:rowin .35s both}
+.wire b::after{content:"server"}[data-screen~=speak] .wire b::after{content:"speaker"}
+.wire span::after{content:"POST /rpc/todos.list"}[data-screen~=speak] .wire span::after{content:"\201C Buy milk\201D"}
 [data-screen~=rpc-add] .wire span::after{content:"POST /rpc/todos.add"}
 [data-screen~=rpc-push] .wire span::after{content:"todos.added \2192  app"}
 .tbr,.kb,.lk,.scn,.cts,.al,.fid{display:none}
-[data-screen~=tabs] .tbr{display:flex;position:absolute;inset:auto 0 0;height:36px;padding-bottom:8px;justify-content:space-around;align-items:center;background:rgba(249,249,249,.94);border-top:1px solid #D1D1D6;font-size:8px;color:#8E8E93}
-.tbr span::before{content:"";display:block;width:12px;height:12px;margin:0 auto 2px;border-radius:3px;background:currentColor}
-.tbr .on{color:var(--ac)}
+[data-screen~=tabs] .tbr{display:flex;position:absolute;inset:auto 0 0;inset:auto 34px 12px;height:28px;padding:0 3px;justify-content:space-around;align-items:center;border-radius:99px;background:#FFFFFF;box-shadow:0 0 7px rgba(0,0,0,.2);font-size:7px;color:#1C1C1E;text-align:center}
+.tbr span{flex:1;padding:3px 0;border-radius:99px}.tbr span::before{content:"\2630";display:block;font-size:8px;line-height:9px}
+.tbr .on{color:var(--ac);background:#EBEBED}[data-screen~=dark] .tbr{background:#1C1C1E;color:#FFFFFF}[data-screen~=dark] .tbr .on{background:#0C0C0D}
 [data-screen~=kb] .kb{display:block;position:absolute;z-index:2;inset:auto 0 0;height:96px;padding:6px 3px;background:#D1D4DB;animation:kb .3s both}
 @keyframes kb{from{transform:translateY(100%)}}
 .kb i{display:block;height:20px;margin-bottom:5px;border-radius:3px;background:repeating-linear-gradient(90deg,#FFFFFF 0 11.2px,transparent 11.2px 13.6px)}
 .kb i:nth-child(2){margin-inline:7px}.kb i:nth-child(3){margin-inline:20px}
-[data-screen~=lock] .lk{display:flex;position:absolute;z-index:1;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#F2F2F7}
-.lk svg{width:34px;color:#8E8E93}.lk b{padding:7px 22px;border-radius:9px;background:var(--ac);color:#FFFFFF}
+[data-screen~=lock] .lk{display:block;position:absolute;z-index:1;inset:0 0 44px;background:#FFFFFF}
 [data-screen~=scan] .scn{display:block;position:absolute;z-index:2;inset:0;background:#0B0B0C;color:#FFFFFF;text-align:center;animation:edin .3s both}
 .scn span{display:block;padding-top:34px;font-size:10px}
 .vf{position:relative;width:86px;height:86px;margin:34px auto 0;padding:12px;border:2px solid #FFFFFF;border-radius:10px;background:conic-gradient(#FFFFFF 25%,#0B0B0C 0 50%,#FFFFFF 0 75%,#0B0B0C 0) 50%/14px 14px content-box;transition:border-color .2s}
@@ -393,43 +391,34 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 [data-screen~=faceid] .fid{display:grid;place-items:center;position:absolute;z-index:3;inset:0;background:rgba(0,0,0,.35);animation:edin .25s both}
 .fid div{display:grid;justify-items:center;gap:6px;width:84px;padding:14px 0 10px;border-radius:16px;background:rgba(30,30,32,.92);color:#FFFFFF;font-size:9.5px}
 .fid svg{width:38px;color:#30D158}
-[data-screen~=tf3] .fld::before{content:"Call Ada Lovelace";color:inherit}[data-screen~=tf4] .fld::before{content:"Buy stamps";color:inherit}
+[data-screen~=tf3b] .fld::before{content:"Ship 0.11";color:inherit}[data-screen~=tf3] .fld::before{content:"Call Ada Lovelace";color:inherit}[data-screen~=tf4] .fld::before{content:"Buy stamps";color:inherit}
 [data-screen~=tap-ok] .tap{display:block;top:158px;right:24px;animation:tap .7s both}
 [data-screen~=tap-ct] .tap{display:block;top:100px;left:30px;animation:tap .7s both}
-[data-screen~=tap-unlock] .tap{display:block;top:176px;left:58px;animation:tap .7s both}
+[data-screen~=tap-unlock] .tap{display:block;top:53px;left:58px;animation:tap .7s both}
 .dev.b{transform:translate(-26px,150%) scale(.6)}
 .dev.b::before{content:none}
 .stage:not([data-screen=""]) .dev.b{transform:translate(-26px,64px) scale(.6)}
 .stage.big:not([data-screen=""]) .dev.b{transform:translate(var(--bx2,0),var(--by,0)) scale(var(--z,1.1))}
 .b .ph{border-radius:22px}.b .ph::before{top:7px;width:9px;height:9px;margin-left:-4px;border-radius:50%}.b .ph::after{width:34px;margin-left:-17px;background:#79747E}
-.b .scr{border-radius:17px;background:#FEF7FF;--ac:#6750A4;font-family:Roboto,system-ui,sans-serif}
-.b .nv{font-size:15px;font-weight:400}
-.b .fld{border-radius:4px 4px 0 0;background:#E7E0EC;box-shadow:inset 0 -1px 0 #49454F}
-.b .fr b,.b .pb,.b .lk b{border-radius:99px}
-.b .grp{margin-top:6px;border-radius:0;background:none}.b .rw{padding:8px;border-top:0}
-.b .det,.b .lk{background:#FEF7FF}
+.b .scr{border-radius:17px;font-family:Roboto,system-ui,sans-serif}
+.b .nv{padding-top:22px;font-size:11px}.b .bk{top:22px;width:auto;border-radius:0;box-shadow:none;font-size:10px;color:var(--ac)}.b .bk::before{font-size:10px}
+.b .fld{border-width:0 0 1px;border-color:#757575;border-radius:0}
 .b .al{border-radius:18px;background:#ECE6F0;text-align:left}.b .al div{justify-content:flex-end;border-top:0}.b .al span{flex:none;padding:8px 10px;color:#6750A4}.b .al span+span{border-left:0}
-.b .tbr{background:#F3EDF7;border-top:0}.b .ntf{border-radius:16px}
+.b .tbr{inset:auto 0 0;height:34px;padding-bottom:6px;border-top:1px solid #E5E5EA;border-radius:0;background:#FFFFFF;box-shadow:none;color:#757575}.b .tbr .on{background:none}.b .ntf{border-radius:16px}
 .b .fid div{font-size:0}.b .fid div::after{content:"Touch the sensor";font-size:9px}.b .fid svg{color:#D0BCFF}
-.b .tap{background:rgba(103,80,164,.3);border-color:rgba(103,80,164,.6)}
-[data-screen~=accent] .b .scr{--ac:#C2410C}[data-screen~=dark] .b .scr{background:#141218;--ac:#FB923C}
-[data-screen~=dark] .b .fld{background:#2B2930}
+[data-screen~=dark] .b .tbr{border-color:#38383A;background:#000000;color:#8E8E93}
 .pw>div{position:relative}
 .pw q{quotes:none}.pw q::before,.pw q::after{content:none}
-.say{position:absolute;right:.7em;top:3.3em;display:flex;align-items:center;gap:.22em;height:1.9em;padding:0 .6em;border-radius:99px;background:#0A64D6}
-.pw.and .say{background:#6750A4}
-.say u{width:.24em;height:.5em;border-radius:.2em;background:#FFFFFF;animation:wave2 .6s ease-in-out infinite alternate}.say u:nth-child(2){animation-delay:.2s}.say u:nth-child(3){animation-delay:.4s}
-@keyframes wave2{to{height:1.15em}}
 .dl{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);min-width:58%;padding:.7em .8em .5em;border-radius:.7em;background:#FFFFFF;box-shadow:0 .5em 1.8em rgba(0,0,0,.4),0 0 0 .07em rgba(0,0,0,.14)}
 .dl b{display:block;font-size:1.05em}.dl i{display:block;margin-top:.5em;text-align:right;font-style:normal;font-weight:600;color:#0A64D6}
 .gal{display:none;position:absolute;inset:0;z-index:1;padding:0;container-type:size;background:radial-gradient(closest-side at 50% 62%,rgba(242,100,43,.24),transparent),#161311}
 [data-view=gallery] .gal{display:block}
 .pw{position:absolute;margin:0;visibility:hidden;font:min(2.5cqw,15px)/1.3 system-ui,sans-serif;color:#000000}
 .pw.on{visibility:visible;animation:win .5s cubic-bezier(.2,.9,.25,1) both}
-.pw>div{height:100%;overflow:hidden;border-radius:.7em;background:#F2F2F7;box-shadow:0 1em 3em rgba(0,0,0,.55)}
+.pw>div{height:100%;overflow:hidden;border-radius:.7em;background:#FFFFFF;box-shadow:0 1em 3em rgba(0,0,0,.55)}
 .pw figcaption{position:absolute;z-index:1;left:-.4em;top:-1.2em;padding:.25em .7em;border:1px solid #3A3431;border-radius:99px;background:#0C0A09;font:.85em var(--mono);color:#E7E5E4;white-space:nowrap}
-.pw .nv{padding:.9em .7em .4em;font-size:1.25em}
-.pw p{margin:0 .6em;padding:.45em .6em;background:#FFFFFF;border-top:1px solid #E5E5EA}
+.pw .nv{padding:.5em .7em .4em;font-size:1em}
+.pw p{display:flex;justify-content:space-between;margin:0 .8em;padding:.45em .4em}.pw p i{font-style:normal;color:#007AFF}.pw small{display:block;margin:0 .8em .2em;font-size:.75em;color:#8E8E93}.pw .fld{height:1.7em;margin:0 .6em;border-radius:.4em}.pw .fld::before{content:none}.pw div>b,.pw section>b{display:block;padding:.4em;font-weight:400;text-align:center;color:#007AFF}.pw.and .fld{border-width:0 0 1px;border-color:#757575;border-radius:0}.pw .tbr{display:flex;position:absolute;align-items:center;inset:auto 20% .9em;height:3.2em;padding:0 .3em;border-radius:99px;background:#FFFFFF;box-shadow:0 0 .8em rgba(0,0,0,.2);font-size:.62em;text-align:center}.pw.and .tbr{inset:auto 0 0;height:3.6em;border-top:1px solid #E5E5EA;border-radius:0;box-shadow:none}.pw.and .tbr .on{background:none}
 .pw .tb{display:flex;align-items:center;gap:.35em;padding:.45em .6em;font-size:.85em;color:#44403C}
 .pw .tb s{width:.7em;height:.7em;border-radius:50%;background:#A8A29E}.pw .tb span{flex:1}
 .pw .sp{display:flex;height:100%}.pw aside{width:36%;padding:.5em}
@@ -440,9 +429,8 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .pw.win{right:2%;top:17%;width:50%;height:34%;z-index:2}.pw.win>div{border-radius:.5em;background:#F3F3F3}.pw.win aside u{background:#E5E5E5;box-shadow:inset .2em 0 0 #005FB8}
 .pw.gtk{left:6%;top:44%;width:50%;height:31%;z-index:3}.pw.gtk>div{border-radius:.9em;background:#FAFAFA}.pw.gtk .tb{background:#EBEBEB;font-weight:700;text-align:center}.pw.gtk .tb s{width:1.1em;height:1.1em;background:#D0D0D0}.pw.gtk aside{background:#EBEBEB}.pw.gtk aside u{background:#D8D8D8}
 .pw.web{right:3%;top:53%;width:48%;height:33%;z-index:4}.pw.web>div{background:#FFFFFF}.pw.web .tb{background:#E7E5E4}.pw.web .tb span{flex:1;padding:.2em .7em;border-radius:99px;background:#FFFFFF;font-family:var(--mono)}
-.pw.ios{left:20%;bottom:3%;width:25%;height:50%;z-index:6}.pw.ios>div{border:.35em solid #0C0A09;border-radius:1.8em}.pw.ios .nv{padding-top:1.6em}
-.pw.and{left:50%;bottom:3%;width:25%;height:47%;z-index:5}.pw.and>div{position:relative;border:.35em solid #0C0A09;border-radius:1.4em;background:#FEF7FF}.pw.and .nv{padding-top:1.4em;font-weight:500}.pw.and p{background:none;border-color:#E7E0EC}
-.pw.and b{position:absolute;right:.7em;bottom:.8em;display:grid;place-items:center;width:2.4em;height:2.4em;margin:0;padding:0;border-radius:.8em;background:#EADDFF;color:#21005D;font-size:1.1em}
+.pw.ios{left:20%;bottom:3%;width:25%;height:50%;z-index:6}.pw.ios>div{border:.35em solid #0C0A09;border-radius:1.8em}.pw.ios .nv{padding-top:2em}
+.pw.and{left:50%;bottom:3%;width:25%;height:47%;z-index:5}.pw.and>div{position:relative;border:.35em solid #0C0A09;border-radius:1.4em}.pw.and .nv{padding-top:1.7em}
 @media (min-width:980px){
 .wrap{max-width:1240px}.sec{max-width:700px}
 .js .stage{flex-direction:row;width:100vw;margin:0 0 -100vh calc(50% - 50vw)}
@@ -526,8 +514,8 @@ code{font:.9em var(--mono)}
 <p class="note">Version 0.11. Before 1.0 the API may change. <a href="#tour">Take the tour</a> or <a href="#start">skip to the commands</a>.</p>
 <div class="demo">
 <div class="hwin"><div class="wbar" aria-hidden="true"><i></i><i></i><i></i><span>counter.rs</span></div>
-<pre class="hcode" tabindex="0" aria-label="Counter component source code"><span class="l" style="--i:0"><span class="c">#[component]</span></span><span class="l" style="--i:1"><span class="k">fn</span> Counter() -&gt; <span class="k">impl</span> IntoView {</span><span class="l" style="--i:2">    <span class="k">let</span> count = signal(0);</span><span class="l" style="--i:3">    ux! {</span><span class="l" style="--i:4">        View {</span><span class="l" style="--i:5">            Text { <span class="s">"Count: {count}"</span> }</span><span class="l" style="--i:6">            Button {</span><span class="l" style="--i:7">                on_click: <span class="k">move</span> || count.update(|n| *n += 1),</span><span class="l" style="--i:8">                <span class="s">"Add"</span></span><span class="l" style="--i:9">            }</span><span class="l" style="--i:10">        }</span><span class="l" style="--i:11">    }</span><span class="l" style="--i:12">}</span></pre></div>
-<div class="hph"><div class="ph"><div class="scr"><div class="nv">Counter</div><p class="hcnt" aria-live="polite">Count: <span id="hc">0</span></p><button type="button" id="hadd">Add</button></div></div></div>
+<pre class="hcode" tabindex="0" aria-label="Counter component source code"><span class="l" style="--i:0"><span class="c">#[component]</span></span><span class="l" style="--i:1"><span class="k">fn</span> Counter() -&gt; <span class="k">impl</span> IntoView {</span><span class="l" style="--i:2">    <span class="k">let</span> count = signal(0);</span><span class="l" style="--i:3">    ux! {</span><span class="l" style="--i:4">        View {</span><span class="l" style="--i:5">            padding: 16,</span><span class="l" style="--i:5">            Text { <span class="s">"Count: {count}"</span> }</span><span class="l" style="--i:6">            Button {</span><span class="l" style="--i:7">                on_click: <span class="k">move</span> || count.update(|n| *n += 1),</span><span class="l" style="--i:8">                <span class="s">"Add"</span></span><span class="l" style="--i:9">            }</span><span class="l" style="--i:10">        }</span><span class="l" style="--i:11">    }</span><span class="l" style="--i:12">}</span></pre></div>
+<div class="hph"><div class="ph"><div class="scr"><p class="hcnt" aria-live="polite">Count: <span id="hc">0</span></p><button type="button" id="hadd">Add</button></div></div></div>
 </div>
 </section>
 
@@ -564,7 +552,7 @@ code{font:.9em var(--mono)}
 </ul></div>
 <div class="dev"><div class="ph"><div class="scr">
 <div class="nv">Todos</div>
-<div class="fr"><div class="fld"></div><b>Add</b></div>
+<div class="fr"><div class="lb">Title</div><div class="fld"></div><div class="er"></div><b>Add</b><b class="xb"></b></div>
 <div class="spin"></div>
 <div class="grp">
 <div class="rw r1"><span>Buy milk</span><i></i></div>
@@ -573,12 +561,11 @@ code{font:.9em var(--mono)}
 <div class="rw r4"><span>Water plants</span><i></i></div>
 </div>
 <div class="cnt"></div>
-<div class="spk"><u></u><u></u><u></u></div>
-<div class="det"><div class="bk">&lsaquo; Todos</div><div class="nv">Buy milk</div><b class="pb">Add a photo</b><div class="pho"></div></div>
+<div class="det"><div class="bk">Back</div><div class="nv">Todo</div><b class="pb">Add a photo</b><div class="pho"></div></div>
 <div class="ntf"><em></em><div><strong>Todos</strong><br>Still open: Buy milk</div></div>
 <div class="tbr"><span class="on">Todos</span><span>Settings</span></div>
 <div class="kb"><i></i><i></i><i></i></div>
-<div class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><strong>Todos are locked</strong><b>Unlock</b></div>
+<div class="lk"><div class="nv">Todos</div><b>Unlock</b></div>
 <div class="scn"><span>Point at a code</span><div class="vf"><i></i></div></div>
 <div class="cts"><strong>Contacts</strong><p>Ada Lovelace</p><p>Alan Turing</p><p>Grace Hopper</p></div>
 <div class="al alc"><strong>&ldquo;Todos&rdquo; Would Like to Access the Camera</strong><p>Photos for todos</p><div><span>Don&rsquo;t Allow</span><span>OK</span></div></div>
@@ -588,14 +575,14 @@ code{font:.9em var(--mono)}
 <div class="tap"></div>
 </div></div></div>
 <div class="gal">
-<figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.11</p><q class="say"><u></u><u></u><u></u></q></div></figure>
-<figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><p>Ship 0.11</p><b>+</b><q class="say"><u></u><u></u><u></u></q></div></figure>
-<figure class="pw web"><figcaption>Web</figcaption><div><div class="tb"><s></s><s></s><s></s><span>localhost:8080</span></div><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
-<figure class="pw mac"><figcaption>macOS</figcaption><div><div class="sp"><aside><div class="tb"><s></s><s></s><s></s></div><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><p>Buy milk</p><p>Call Ada</p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
-<figure class="pw gtk"><figcaption>Linux · GTK 4</figcaption><div><div class="tb"><span>Todos</span><s></s></div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><p>Buy milk</p><p>Call Ada</p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
-<figure class="pw win"><figcaption>Windows · WinUI 3</figcaption><div><div class="tb"><span>Todos</span>&minus;&ensp;&#9633;&ensp;&times;</div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><p>Buy milk</p><p>Call Ada</p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
+<figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
+<figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
+<figure class="pw web"><figcaption>Web</figcaption><div><div class="tb"><s></s><s></s><s></s><span>localhost:8080</span></div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
+<figure class="pw mac"><figcaption>macOS</figcaption><div><div class="sp"><aside><div class="tb"><s></s><s></s><s></s></div><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
+<figure class="pw gtk"><figcaption>Linux · GTK 4</figcaption><div><div class="tb"><span>Todos</span><s></s></div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
+<figure class="pw win"><figcaption>Windows · WinUI 3</figcaption><div><div class="tb"><span>Todos</span>&minus;&ensp;&#9633;&ensp;&times;</div><div class="sp"><aside><u>Todos</u><em>Settings</em></aside><section><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p></section></div><q class="dl"><b>Todo</b>Buy milk<i>OK</i></q></div></figure>
 </div>
-<div class="wire"><u></u><b>server</b><span></span></div>
+<div class="wire"><u></u><b></b><span></span></div>
 </div>
 <div class="trmh"><b>TERMINAL</b><span>PROBLEMS</span><span>OUTPUT</span></div>
 <div class="trm" id="trm"></div>
@@ -748,7 +735,7 @@ mod tests {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 count rpc-add|list r1 r2 count load rpc-list|list r1 r2 r3 count rpc-list" data-term="$ cargo test|+$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/lib.rs" data-frames="list load rpc-list|list r1 r2 rpc-list|list tf3b r1 r2 tap-add|list r1 r2 r3 rpc-add|list r1 r2 r3 rpc-list" data-term="$ cargo test|+$ uxide run ios --hot">
 <h3><span>08</span> Call it from the app</h3>
 <p><code>query</code> and <code>mutation</code> call the server like functions, with the same Rust types on both sides. The answer is cached. <code>uxide run</code> starts the app and the server.</p>
 <p class="f">src/lib.rs</p>
@@ -792,7 +779,7 @@ fn Todos() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list r1 r2 r3 count|list r1 r2 r3 count rpc-add|list r1 r2 r3 count rpc-list" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list form r1 r2 r3|list form r1 r2 r3 tap-add|list form err r1 r2 r3" data-term="$ uxide run ios --hot">
 <h3><span>09</span> Say once what is right</h3>
 <p>One struct has the data and its rules. The server checks every call with it, and <code>Form</code> makes the field and its messages out of it. What the server refuses stands there too.</p>
 <p class="f">src/api/todos.rs</p>
@@ -824,7 +811,7 @@ fn Todos() -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list r1 r2 r3 count|list r1 r2 r3 count rpc-push|list r1 r2 r3 r4 count rpc-push" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Fullstack" data-view="code" data-file="src/api/todos.rs" data-frames="list form r1 r2 r3|list form r1 r2 r3 rpc-push|list form r1 r2 r3 r4 rpc-push" data-term="$ uxide run ios --hot">
 <h3><span>10</span> Make it live</h3>
 <p>A subscription pushes from the server to every open app. A todo added on your laptop shows up on the phone by itself. It works on every platform, the web included.</p>
 <p class="f">src/api/todos.rs</p>
@@ -852,7 +839,7 @@ pub async fn add(app: App, new: NewTodo)
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 open|list r1 r2 r3 open tap-row|list r1 r2 r3 open detail" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open|list form r1 r2 r3 open tap-row|list form r1 r2 r3 open detail" data-term="$ uxide run ios --hot">
 <h3><span>11</span> Open a second screen</h3>
 <p>Navigation is built in. <code>push</code> opens a screen on top, with the system's back button. Tabs and sheets work the same way.</p>
 <p class="f">src/lib.rs</p>
@@ -862,6 +849,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
     ux! {
         Row {
             padding: 12,
+            align: Align::Center,
             Text { grow: 1, "{title}" }
             Button {
 <mark>                on_click: move || {
@@ -876,7 +864,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
 <h3><span>12</span> Add tabs</h3>
 <p>Tabs are one element. On a phone they are the system&#39;s tab bar. On a wide window they become a sidebar.</p>
 <p class="f">src/lib.rs</p>
@@ -899,7 +887,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="detail pbtn|detail pbtn tap-photo|detail pbtn perm-cam|detail pbtn perm-cam tap-ok|detail pbtn flash photo|detail pbtn photo" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="detail pbtn tabs|detail pbtn tap-photo tabs|detail pbtn perm-cam tabs|detail pbtn perm-cam tap-ok tabs|detail pbtn flash photo tabs|detail pbtn photo tabs" data-term="$ uxide run ios --hot">
 <h3><span>13</span> Use the camera</h3>
 <p>The camera is built in: <code>take_photo</code>. iOS asks with the text you set in <code>uxide.toml</code>. Your app contains the native code of a part only if it calls it.</p>
 <p class="f">src/lib.rs</p>
@@ -929,15 +917,16 @@ fn Detail(id: u32) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs|scan|scan hit|list r1 r2 r3 tf4 tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open scanbtn tabs|scan|scan hit|list form r1 r2 r3 open scanbtn tf4 tabs" data-term="$ uxide run ios --hot">
 <h3><span>14</span> Scan a code</h3>
 <p>A scanner for QR codes and barcodes is built in. It fills the screen with the camera and answers with the first code it reads.</p>
 <p class="f">src/lib.rs</p>
-<pre class="code"><mark>use uxide::scanning::Scanner;
+<pre class="code"><mark>use uxide::FormOf;
+</mark><mark>use uxide::scanning::Scanner;
 </mark><mark>
-</mark><mark>async fn scan(title: Signal&lt;String&gt;) {
+</mark><mark>async fn scan(form: FormOf&lt;NewTodo&gt;) {
 </mark><mark>    match Scanner::scan("Point at a code").await {
-</mark><mark>        Ok(Some(code)) =&gt; title.set(code.text),
+</mark><mark>        Ok(Some(code)) =&gt; form.set(NewTodo::TITLE, code.text),
 </mark><mark>        Ok(None) =&gt; {} // the user closed it
 </mark><mark>        Err(reason) =&gt; alert("No scanner", &amp;reason),
 </mark><mark>    }
@@ -945,13 +934,13 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </mark>
 // in the component
 <mark>Button {
-</mark><mark>    on_click: move || spawn(scan(title)),
+</mark><mark>    on_click: move || spawn(scan(form)),
 </mark><mark>    "Scan"
 </mark><mark>}
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 tabs|list r1 r2 r3 contacts tabs|list r1 r2 r3 contacts tap-ct tabs|list r1 r2 r3 tf3 tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open ctbtn tabs|list form r1 r2 r3 open ctbtn contacts tabs|list form r1 r2 r3 open ctbtn contacts tap-ct tabs|list form r1 r2 r3 open ctbtn tf3 tabs" data-term="$ uxide run ios --hot">
 <h3><span>15</span> Pick a contact</h3>
 <p>The system&#39;s own contact list opens. No permission is needed, because the app sees only the contact the user picks.</p>
 <p class="f">src/lib.rs</p>
@@ -963,8 +952,8 @@ Button {
 </mark><mark>            .or(|| None)
 </mark><mark>            .then(move |picked| {
 </mark><mark>                if let Some(picked) = picked {
-</mark><mark>                    title.set(format!(
-</mark><mark>                        "Call {}", picked.name));
+</mark><mark>                    let text = format!("Call {}", picked.name);
+</mark><mark>                    form.set(NewTodo::TITLE, text);
 </mark><mark>                }
 </mark><mark>            })
 </mark><mark>    },
@@ -972,7 +961,7 @@ Button {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="lock tabs|lock tap-unlock tabs|lock faceid tabs|list r1 r2 r3 count tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="lock tabs|lock tap-unlock tabs|lock faceid tabs|list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
 <h3><span>16</span> Lock it with Face ID</h3>
 <p>Face ID and fingerprints are one call. The first text says why. The second is the button for another way in.</p>
 <p class="f">src/lib.rs</p>
@@ -993,7 +982,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count perm-ntf tabs|list r1 r2 r3 count perm-ntf tap-ok tabs|list r1 r2 r3 count tabs|list r1 r2 r3 count notify tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open perm-ntf tabs|list form r1 r2 r3 open perm-ntf tap-ok tabs|list form r1 r2 r3 open tabs|list form r1 r2 r3 open notify tabs" data-term="$ uxide run ios --hot">
 <h3><span>17</span> Remind the user</h3>
 <p>Notifications are built in too. Ask for permission, then show one in an hour. <code>.or</code> says what happens on a platform without notifications.</p>
 <p class="f">src/lib.rs</p>
@@ -1002,22 +991,20 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark><mark>        .or(|| false)
 </mark><mark>        .then(move |allowed| {
 </mark><mark>            if allowed {
-</mark><mark>                Notifications::show(
+</mark><mark>                Notification::new(
 </mark><mark>                    format!("todo-{id}"),
 </mark><mark>                    "Todo",
 </mark><mark>                    "Still open: Buy milk",
-</mark><mark>                    3600,
-</mark><mark>                    None,
 </mark><mark>                )
-</mark><mark>                .or(|| ())
-</mark><mark>                .run();
+</mark><mark>                .after(3600)
+</mark><mark>                .show();
 </mark><mark>            }
 </mark><mark>        });
 </mark><mark>}
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count tabs|list tabs|list r1 r2 r3 count tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs|list form tabs|list form r1 r2 r3 open tabs" data-term="$ uxide run ios --hot">
 <h3><span>18</span> Keep records offline</h3>
 <p>For records the app keeps and searches without a network there is SQLite on the device. The statements of one run are one transaction.</p>
 <p class="f">src/lib.rs</p>
@@ -1046,7 +1033,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 count tabs|list r1 r2 r3 count accent tabs|list r1 r2 r3 count accent dark tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 open tabs|list form r1 r2 r3 open accent tabs|list form r1 r2 r3 open accent dark tabs" data-term="$ uxide run ios --hot">
 <h3><span>19</span> Set the theme</h3>
 <p>Every color has a value for light mode and one for dark mode. A role you do not set keeps the platform's own color.</p>
 <p class="f">src/lib.rs</p>
@@ -1113,7 +1100,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 read tabs|list r1 r2 r3 read tap-read tabs|list r1 r2 r3 read speak tabs" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 read tabs|list form r1 r2 r3 read tabs tap-read|list form r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot">
 <h3><span>23</span> Call it from Rust</h3>
 <p>Back in the component it is a normal call. The web has no <code>Speech</code>, so the compiler asks for a fallback, and <code>.or</code> gives one.</p>
 <p class="f">src/lib.rs</p>
@@ -1127,7 +1114,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
             }</pre>
 </article>
 
-<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list r1 r2 r3 read tabs|list r1 r2 r3 read tabs tap-read|list r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
+<article class="step" data-ch="Native code" data-view="code" data-file="src/lib.rs" data-frames="list form r1 r2 r3 read tabs|list form r1 r2 r3 read tabs tap-read|list form r1 r2 r3 read tabs speak" data-term="$ uxide run ios --hot|$ uxide run android --hot|+$ uxide check">
 <h3><span>24</span> Fall back in Rust</h3>
 <p>The web and the desktop have no <code>Speech</code>. Say in Rust what they do instead: here they show the todo in a dialog. One closure covers every platform you wrote no native code for.</p>
 <p class="f">src/lib.rs</p>
