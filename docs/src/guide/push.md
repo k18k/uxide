@@ -305,4 +305,4 @@ cargo run -- token.json "Your order" "It is here" /orders/7
 - Messages that wake the app to do something without showing anything, on iOS.
 - Pictures in a notification, except for what the services do by themselves. Buttons are only in those that the app shows itself, and in `Wake::Show`.
 
-All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. A message that wakes the closed app, and one for a call, have come through Apple to the simulator and through Firebase to an emulator with real keys. The simulator has no screen for calls: that a call rings on an iPhone has not been seen, and phones with Android have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).
+All of this has been tried in the iOS simulator, an Android emulator, Chromium and Firefox. A message that wakes the closed app, and one for a call, have come through Apple to the simulator and through Firebase to an emulator with real keys. On an iPhone 11 a message came, and calls rang and were answered, also while it was locked. Phones with Android have not been tried yet ([#156](https://github.com/k18k/uxide/issues/156)).

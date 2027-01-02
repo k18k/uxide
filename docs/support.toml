@@ -30,11 +30,15 @@ name = "Elements"
 elements = ["View", "Row", "ScrollView", "Layers"]
 since = "0.1"
 docs = "../guide/elements.md"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 
 [[group.row]]
 elements = ["Text"]
 since = "0.1"
 docs = "../guide/elements.md"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 [[group.row.parts]]
 name = "`spans`: parts with looks of their own"
 since = "0.5"
@@ -54,15 +58,21 @@ notes = { android = "Android draws the \"…\" in a text that can be selected on
 elements = ["Button"]
 since = "0.1"
 docs = "../guide/elements.md#buttons"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 
 [[group.row]]
 elements = ["IconButton"]
 since = "0.5"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027." }
 
 [[group.row]]
 elements = ["TextInput"]
 since = "0.1"
 docs = "../guide/elements.md#text-fields-and-switches"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 [[group.row.parts]]
 name = "`font`"
 since = "0.5"
@@ -116,16 +126,22 @@ notes = { android = "Android has no decoder for APNG and shows the first picture
 [[group.row]]
 elements = ["Icon"]
 since = "0.1"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 
 [[group.row]]
 elements = ["Canvas"]
 since = "0.1.2"
 docs = "../guide/canvas.md"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 
 [[group.row]]
 elements = ["List"]
 since = "0.1"
 docs = "../guide/conditions.md#long-lists"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027." }
 [[group.row.parts]]
 name = "`Separators::Inset`"
 since = "0.1.2"
@@ -136,6 +152,8 @@ notes = { gtk = "The lines look like the usual ones, and the terminal says so." 
 elements = ["Tabs", "Tab", "Stack"]
 since = "0.1"
 docs = "../guide/navigation.md"
+ios = "yes device"
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026." }
 
 [[group.row]]
 elements = ["Video"]
@@ -165,12 +183,12 @@ module = "video"
 traits = ["video/Camera"]
 since = "0.11"
 docs = "../guide/media.md#frames-of-your-own"
-ios = "yes sim"
+ios = "yes device"
 web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "The simulator gives a made-up picture. That of a real camera was seen on an iPhone that is held upright, not yet on one that is turned.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "The camera of an iPhone 11, held upright, was seen in a call with what became 0.11, on January 1, 2027. Nobody has turned the phone yet. The simulator gives a made-up picture.", web = "Browsers have WebRTC and `Canvas` for it.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Frames of the screen, `ScreenVideo`"
@@ -246,8 +264,9 @@ module = "secrets"
 traits = ["secrets/Secrets"]
 since = "0.1"
 docs = "../guide/files.md"
+ios = "yes device"
 web = "partly sim"
-notes = { web = "Encrypted, but every script on the page can read them. For a session use a cookie with `HttpOnly`.", mac = "In the Keychain only with a `team` under `[ios]`; without one a debug build keeps them in a plain file." }
+notes = { ios = "Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.", web = "Encrypted, but every script on the page can read them. For a session use a cookie with `HttpOnly`.", mac = "In the Keychain only with a `team` under `[ios]`; without one a debug build keeps them in a plain file." }
 
 [[group.row]]
 name = "`GuardedSecrets`"
@@ -288,9 +307,10 @@ name = "`Permission`"
 module = "permissions"
 since = "0.1.2"
 docs = "../guide/permissions.md"
+ios = "yes device"
 windows = "yes never"
 mac = "yes never"
-notes = { gtk = "Nobody is asked: a program may do what its user may.", windows = "Nobody is asked: Windows has one setting for all programs, and this reads it." }
+notes = { ios = "Notifications, the camera and the microphone on an iPhone 11, with what became 0.11, on January 1, 2027.", gtk = "Nobody is asked: a program may do what its user may.", windows = "Nobody is asked: Windows has one setting for all programs, and this reads it." }
 
 [[group.row]]
 name = "`Database`"
@@ -298,8 +318,9 @@ module = "database"
 traits = ["database/Database"]
 since = "0.1.1"
 docs = "../guide/database.md"
+ios = "yes device"
 web = "no"
-notes = { web = "A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`." }
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", web = "A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`." }
 
 [[group.row]]
 name = "`Database::encrypted`"
@@ -469,11 +490,12 @@ name = "Looking at a message before it is shown, `Notifications::on_wake`"
 traits = ["notifications/Waking"]
 since = "0.11"
 docs = "../guide/push.md#while-the-app-is-closed"
+ios = "yes device"
 web = "no"
 gtk = "impossible"
 windows = "no"
 mac = "no"
-notes = { ios = "`Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.", web = "The service worker shows what the server has sent.", gtk = "There are no messages from a server.", windows = "There are no messages from a server.", mac = "Nobody has asked for it yet." }
+notes = { ios = "Behind a locked iPhone 11 it let the phone ring, with what became 0.11, on January 1, 2027. `Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.", web = "The service worker shows what the server has sent.", gtk = "There are no messages from a server.", windows = "There are no messages from a server.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "The sound of a call that the app makes itself, `CallSound`"
@@ -481,12 +503,12 @@ module = "call_sound"
 traits = ["call_sound/Sound"]
 since = "0.11"
 docs = "../guide/push.md#the-call-itself"
-ios = "yes sim"
+ios = "yes device"
 web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "Choosing another place than the loudspeaker needs a phone, and was not tried yet.", android = "An emulator has only a loudspeaker: the ear and headphones were not tried yet.", web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "In calls on an iPhone 11, with what became 0.11, on January 1, 2027. Choosing another place than the loudspeaker was not tried yet.", android = "An emulator has only a loudspeaker: the ear and headphones were not tried yet.", web = "Browsers make calls with WebRTC and need none of this.", gtk = "Nobody has asked for it yet.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Calls of the system, `Ringing`"
@@ -494,25 +516,25 @@ module = "ringing"
 traits = ["ringing/Calls"]
 since = "0.11"
 docs = "../guide/push.md#calls-that-ring"
-ios = "yes sim"
+ios = "yes device"
 web = "no"
 gtk = "no"
 windows = "no"
 mac = "no"
-notes = { ios = "The simulator has no screen for a call: there only a test answers one, and a call that the user starts is left out of the system. Not seen on an iPhone yet.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
+notes = { ios = "An iPhone 11 rang, also while it was locked, and its calls were answered and declined, with what became 0.11, on January 1, 2027. The simulator has no screen for a call: there only a test answers one, and a call that the user starts is left out of the system.", web = "A page that is closed cannot ring.", gtk = "Linux has no calls of the system.", windows = "Nobody has asked for it yet.", mac = "Nobody has asked for it yet." }
 
 [[group.row]]
 name = "Messages from a server, `Notifications::register`"
 traits = ["notifications/Push"]
 since = "0.3"
 docs = "../guide/push.md"
-ios = "yes tests"
-android = "yes tests"
+ios = "yes device"
+android = "yes sim"
 web = "yes tests"
 gtk = "impossible"
 windows = "no"
 mac = "yes never"
-notes = { ios = "Not tried with a key of Apple.", android = "Not tried with a project of Firebase.", web = "Not tried with the services of the browsers.", gtk = "Linux has no service that would wake an app. `socket` works while it runs.", windows = "The service of Microsoft wants every app registered there. `socket` works while the app runs." }
+notes = { ios = "A message came through Apple to an iPhone 11, with what became 0.11, on December 31, 2026.", android = "Messages came through Firebase to an emulator.", web = "Not tried with the services of the browsers.", gtk = "Linux has no service that would wake an app. `socket` works while it runs.", windows = "The service of Microsoft wants every app registered there. `socket` works while the app runs." }
 
 [[group.row]]
 name = "`sign_in`"
@@ -685,8 +707,9 @@ docs = "../guide/device.md#storage"
 name = "`data_dir`, `cache_dir`"
 since = "0.1.2"
 docs = "../guide/files.md#a-folder-for-your-own-files"
+ios = "yes device"
 web = "impossible"
-notes = { web = "Both are `None`: `std::fs` does not work in a browser. Use `storage`." }
+notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", web = "Both are `None`: `std::fs` does not work in a browser. Use `storage`." }
 
 [[group.row]]
 name = "`copy_to_clipboard`, `open_url`"
@@ -784,19 +807,19 @@ notes = { ios = "Without native code of your own. Installing on an iPhone was no
 name = "`uxide build`"
 since = "0.1"
 docs = "../guide/ship.md"
-ios = "yes never"
+ios = "yes device"
 windows = "partly tests"
 mac = "partly never"
-notes = { ios = "Signing and the App Store were not tried.", windows = "A folder and a `.zip`, and an installer with `--msi`, for the processor of the computer that builds it. Nothing has a signature.", mac = "An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see #156." }
+notes = { ios = "Signed for the App Store with a `team`, and installed from TestFlight on an iPhone 11, with 0.7 on December 29, 2026.", windows = "A folder and a `.zip`, and an installer with `--msi`, for the processor of the computer that builds it. Nothing has a signature.", mac = "An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see #156." }
 
 [[group.row]]
 name = "`uxide submit`"
 since = "0.2"
 docs = "../guide/ship.md"
-ios = "yes never"
+ios = "yes device"
 android = "yes never"
 web = "impossible"
 gtk = "impossible"
 windows = "no"
 mac = "yes never"
-notes = { web = "There is no store: [upload the folder](../guide/hosting.md).", gtk = "There is no single store. `uxide build gtk` makes the packages.", windows = "Uxide makes no package for the Microsoft Store." }
+notes = { ios = "An app went to TestFlight, with 0.7 on December 29, 2026.", web = "There is no store: [upload the folder](../guide/hosting.md).", gtk = "There is no single store. `uxide build gtk` makes the packages.", windows = "Uxide makes no package for the Microsoft Store." }

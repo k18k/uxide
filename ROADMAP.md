@@ -119,7 +119,7 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 - [~] Scanning QR codes and barcodes. Not tried with the camera of a phone yet.
 - [x] Photos, the camera and files; sharing and saving a file
 - [x] A database: SQLite with transactions, bytes and migrations, also encrypted with SQLCipher
-- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. The app can look at them before the user does, also while it is closed, and let the phone ring for a call. The app sets the number on its icon. They can have buttons and a field for an answer on iOS and Android. Tried with real keys in the simulator and an emulator, not on phones yet. No pictures in them.
+- [~] Notifications the app plans itself, with a link, and [messages from a server](docs/src/guide/push.md) through Apple, Firebase and Web Push. The app can look at them before the user does, also while it is closed, and let the phone ring for a call. The app sets the number on its icon. They can have buttons and a field for an answer on iOS and Android. Tried with real keys in the simulator, an emulator and on an iPhone, where calls ring while it is locked. Not on a phone with Android yet. No pictures in them.
 - [~] Signing in: OAuth 2 with PKCE in the system's browser, and Sign in with Apple on iOS. Not tried with the real Apple and Google yet; no sheet of Google on Android, which needs its library.
 - [x] Asking for permissions, Face ID and fingerprints, also with the code of the phone, secrets that need them
 - [x] The location, choosing a contact, and calls between two people
@@ -147,7 +147,7 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 ### Production
 
 - [x] An app contains only the native modules it calls, with their permissions, and only the elements it uses. CI checks the second with the smallest app.
-- [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. Not tried with the real stores yet.
+- [~] Signed releases (`uxide build ios --archive`, `uxide build android --bundle`) and `uxide submit`. One app has gone to both stores and waits for its review.
 - [x] Which screens are used, for any analytics service (`on_screen`), and the question of App Tracking Transparency
 - [x] Switches and a minimum version from a file on any server (`flag`, `update_required`)
 - [~] [Patches](https://docs.uxide.dev/guide/patches.html) for marked components, without a new version in the stores. Not tried on a phone or in a store's review yet
