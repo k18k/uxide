@@ -99,6 +99,15 @@ impl Split {
 
 /// The space that catches the pointer; the line in the middle of it is thinner.
 const HANDLE: f64 = 9.0;
+/// The same for a finger, which covers what it aims at. There the line has a grip too.
+const HANDLE_FOR_FINGERS: f64 = 24.0;
+
+fn is_for_fingers() -> bool {
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+    return crate::web::is_for_fingers();
+    #[cfg(not(all(target_arch = "wasm32", not(target_os = "wasi"))))]
+    cfg!(any(target_os = "android", all(target_os = "ios", not(target_abi = "macabi"))))
+}
 
 impl IntoView for Split {
     fn into_view(self) -> Node {
@@ -122,19 +131,34 @@ impl IntoView for Split {
             before.set((!drag.done).then_some(start));
         };
         let element = crate::element_ref();
-        let line = View::new().background(Color::Separator);
+        let for_fingers = is_for_fingers();
+        let space = if for_fingers { HANDLE_FOR_FINGERS } else { HANDLE };
+        let line = move || {
+            let line = View::new().background(Color::Separator);
+            if vertical { line.height(1) } else { line.width(1).grow(1) }
+        };
+        let grip = move || View::new().background(Color::SecondaryText).corner_radius(2);
         let handle = View::new().align(Align::Center).justify(Justify::Center).on_drag(on_drag).element_ref(element);
         let handle = handle.label(if vertical { "Height" } else { "Size" });
         show_where_it_moves(element, vertical);
 
         if vertical {
-            let handle = handle.height(HANDLE).align(Align::Stretch).child(line.height(1));
+            let handle = handle.height(space).align(Align::Stretch);
+            let handle = if for_fingers {
+                let (line, other) = (line().grow(1), line().grow(1));
+                handle.child(Row::new().align(Align::Center).child(line).child(grip().width(36).height(4)).child(other))
+            } else {
+                handle.child(line())
+            };
             let mut all = View::new().child(first.height(move || fits(size.get()))).child(handle).child(second);
             all.frame = frame;
             return all.into_view();
         }
         // With a width of its own, or it would get a share like whatever else wants all the height.
-        let handle = handle.width(HANDLE).child(line.width(1).grow(1));
+        let mut handle = handle.width(space).child(line());
+        if for_fingers {
+            handle = handle.child(grip().width(4).height(36)).child(line());
+        }
         let mut all = Row::new().align(Align::Stretch);
         all = all.child(first.width(move || fits(size.get()))).child(handle).child(second);
         all.frame = frame;
@@ -154,6 +178,8 @@ fn show_where_it_moves(_handle: ElementRef, _vertical: bool) {
             }
         }),
     );
+    #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
+    crate::platform::platform().timeout(0, Box::new(move || crate::web::show_resizing(_handle, _vertical)));
     #[cfg(target_abi = "macabi")]
     crate::platform::platform().timeout(
         0,

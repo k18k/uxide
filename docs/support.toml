@@ -32,7 +32,8 @@ since = "0.1"
 docs = "../guide/elements.md"
 ios = "yes device"
 android = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["Text"]
@@ -40,11 +41,13 @@ since = "0.1"
 docs = "../guide/elements.md"
 ios = "yes device"
 android = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 [[group.row.parts]]
 name = "`spans`: parts with looks of their own"
 since = "0.5"
-notes = { android = "Since 0.6. In 0.5 it is one text with one look.", web = "Since 0.6. In 0.5 it is one text with one look." }
+web = "yes device"
+notes = { android = "Since 0.6. In 0.5 it is one text with one look.", web = "Since 0.6. In 0.5 it is one text with one look. Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 [[group.row.parts]]
 name = "`on_click` of a `Span`: links in a text"
 since = "0.12"
@@ -109,11 +112,15 @@ docs = "../guide/forms.md"
 [[group.row]]
 elements = ["Spinner"]
 since = "0.1"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 
 [[group.row]]
 elements = ["Split"]
 since = "0.5"
 docs = "../guide/wide.md#areas-that-the-user-makes-larger"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 
 [[group.row]]
 elements = ["Image"]
@@ -125,14 +132,16 @@ since = "0.1.2"
 android = "impossible"
 gtk = "no"
 windows = "no"
-notes = { android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF.", windows = "WinUI shows the first picture. Use GIF." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", android = "Android has no decoder for APNG and shows the first picture. Use GIF or WebP.", gtk = "The library of GTK for pictures shows the first one. Use GIF.", windows = "WinUI shows the first picture. Use GIF." }
 
 [[group.row]]
 elements = ["Icon"]
 since = "0.1"
 ios = "yes device"
 android = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["Canvas"]
@@ -140,7 +149,8 @@ since = "0.1.2"
 docs = "../guide/canvas.md"
 ios = "yes device"
 android = "yes device"
-notes = { ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.", android = "Used on a phone with Android in the same app, with 0.7, as reported on January 2, 2027." }
 
 [[group.row]]
 elements = ["List"]
@@ -168,13 +178,16 @@ module = "media"
 traits = ["media/Players"]
 since = "0.2"
 docs = "../guide/media.md"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 [[group.row.parts]]
 name = "Picture in picture"
 since = "0.3"
 traits = ["media/SmallWindow"]
 windows = "no"
 mac = "yes never"
-notes = { android = "Only on devices that have such windows.", windows = "The controls of WinUI have only the whole screen." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", android = "Only on devices that have such windows.", windows = "The controls of WinUI have only the whole screen." }
 
 [[group.row]]
 elements = ["Lottie"]
@@ -182,7 +195,8 @@ module = "lottie"
 since = "0.3"
 gtk = "no"
 windows = "no"
-notes = { gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.", windows = "Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", gtk = "Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.", windows = "Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place." }
 
 [[group.row]]
 elements = ["VideoFrames"]
@@ -221,6 +235,8 @@ docs = "../guide/web-view.md"
 elements = ["Native"]
 since = "0.1"
 docs = "../guide/native.md"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 
 # --- Modules: every folder in modules/ and every #[native_module] in it ---
 
@@ -317,7 +333,8 @@ docs = "../guide/permissions.md"
 ios = "yes device"
 windows = "yes never"
 mac = "yes never"
-notes = { ios = "Notifications, the camera and the microphone on an iPhone 11, with what became 0.11, on January 1, 2027.", gtk = "Nobody is asked: a program may do what its user may.", windows = "Nobody is asked: Windows has one setting for all programs, and this reads it." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "Notifications, the camera and the microphone on an iPhone 11, with what became 0.11, on January 1, 2027.", gtk = "Nobody is asked: a program may do what its user may.", windows = "Nobody is asked: Windows has one setting for all programs, and this reads it." }
 
 [[group.row]]
 name = "`Database`"
@@ -367,6 +384,8 @@ since = "0.1"
 gtk = "yes never"
 docs = "../guide/files.md"
 mac = "yes never"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 
 [[group.row]]
 name = "`take_photo`"
@@ -377,7 +396,8 @@ docs = "../guide/files.md"
 ios = "yes never"
 windows = "yes never"
 mac = "yes never"
-notes = { ios = "The simulator has no camera." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", ios = "The simulator has no camera." }
 
 [[group.row]]
 name = "`share`, `share_file`, `save_file`"
@@ -395,12 +415,15 @@ module = "media"
 traits = ["media/Players"]
 since = "0.2"
 docs = "../guide/media.md"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 [[group.row.parts]]
 name = "`keep_playing` and the buttons on the lock screen"
 traits = ["media/NowPlaying"]
 since = "0.2"
 mac = "yes never"
-notes = { gtk = "In the menu of the desktop, over MPRIS." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", gtk = "In the menu of the desktop, over MPRIS." }
 
 [[group.row]]
 name = "`record_audio`"
@@ -431,7 +454,8 @@ traits = ["location/Location"]
 since = "0.1.1"
 docs = "../guide/location.md"
 mac = "yes never"
-notes = { gtk = "Through GeoClue, tried with a made-up place." }
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027.", gtk = "Through GeoClue, tried with a made-up place." }
 
 [[group.row]]
 name = "`contacts`"
@@ -605,7 +629,8 @@ stubs = ["gtk", "windows", "mac"]
 gtk = "impossible"
 windows = "impossible"
 mac = "impossible"
-notes = { gtk = "The screen of a computer does not turn. The call does nothing.", windows = "The screen of a computer does not turn. The call does nothing.", mac = "The screen of a computer does not turn. The call does nothing." }
+web = "partly sim"
+notes = { web = "Only a page that fills the whole screen may turn it, and not in Safari. Else nothing happens.", gtk = "The screen of a computer does not turn. The call does nothing.", windows = "The screen of a computer does not turn. The call does nothing.", mac = "The screen of a computer does not turn. The call does nothing." }
 
 [[group.row]]
 name = "`socket`"
@@ -785,6 +810,8 @@ docs = "../guide/languages.md"
 name = "`#[native_module]` of your own"
 since = "0.1"
 docs = "../guide/modules.md"
+web = "yes device"
+notes = { web = "Used in Brave on a phone with Android, with the version after 0.11.0 on January 2, 2027." }
 
 [[group]]
 name = "The command"

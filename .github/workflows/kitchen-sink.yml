@@ -134,6 +134,7 @@ jobs:
           docker run -d --network inside --name kitchen-server --read-only --cap-drop ALL -e HOST=0.0.0.0 "$IMAGE:latest" kitchen-sink
           docker run -d --network inside --name kitchen-sink --read-only --cap-drop ALL -p 8080:8080 "$IMAGE:latest"
           sleep 3
+          [ "$(curl -sSf localhost:8080/health)" = ok ]
           curl -sSf localhost:8080/section/3 | grep -q "Kitchen sink"
           curl -sSf -X POST -H 'Content-Type: application/json' -d '{"name":"CI"}' localhost:8080/rpc/hello | grep "Hello CI"
           [ "$(curl -sSf localhost:8080/files/download | wc -c)" = 10000000 ]

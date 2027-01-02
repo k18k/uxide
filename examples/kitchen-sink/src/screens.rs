@@ -1,5 +1,6 @@
 //! Lists, screens on top of each other, and what belongs to the app as a whole.
 
+use crate::device::AppSettings;
 use uxide::prelude::*;
 
 use crate::checks::{Absent, Card};
@@ -222,7 +223,7 @@ fn Languages() -> impl IntoView {
         Row {
             gap: 12,
             Button { on_click: move || count.update(|count| *count = (*count + 1) % 12), "One more" }
-            Button { on_click: uxide::permissions::open_app_settings, "Settings of this app" }
+            AppSettings {} else {}
         }
     }
 }

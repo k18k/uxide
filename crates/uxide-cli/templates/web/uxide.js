@@ -1,3 +1,7 @@
+// The modules come after this in the same script. Without it a `function open` in the braces of one of them would
+// take the place of `window.open` for the whole page.
+"use strict";
+
 // Native modules in JavaScript. A module adds itself in a file in web/:
 //
 //   uxide.modules.Clock = {
