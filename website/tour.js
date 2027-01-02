@@ -12,7 +12,7 @@
   var wins = [].slice.call(stage.querySelectorAll('.pw'));
   var RE = /(\/\/.*$|^# .*$|#\[[^\]]*\]|"[^"]*"|\b(?:fn|let|move|pub|async|use|impl|match|for|in|if|mod|trait|final|class|func|import)\b)/gm;
   var calm = matchMedia('(prefers-reduced-motion: reduce)');
-  var wide = matchMedia('(min-width: 980px)');
+  var wide = matchMedia('(min-width: 1280px)');
   var chap = document.getElementById('chap'), chapters = [], run = document.getElementById('run'), autoBtn = document.getElementById('auto'), auto = false;
   var cur = -1, gen = 0, lastFile = '', lastCh = '';
   tour.classList.add('js');
@@ -144,6 +144,29 @@
     var name = frame.split(' ')[0];
     return ['/shots/ios/' + name + '.webp', '/shots/android/' + name + '.webp'];
   }
+  // What moves is a film, for which the last picture waits. It is loaded in the step that shows it.
+  function films(run) {
+    [iphone, droid].forEach(function (phone, k) { run(phone, phone.querySelector('video'), ['ios', 'android'][k]); });
+  }
+  function load(film) {
+    films(function (phone, video, system) {
+      phone.classList.remove('runs');
+      if (!film) return video.pause();
+      video.muted = true;
+      video.src = '/shots/' + system + '/' + film + '.mp4';
+      video.load();
+    });
+  }
+  function roll(last) {
+    var g = gen;
+    films(function (phone, video) {
+      video.onplaying = function () { if (g === gen) { phone.classList.add('runs'); phone.querySelector('img').src = address(last)[phone === iphone ? 0 : 1]; } };
+      video.onended = function () { if (g === gen) phone.classList.remove('runs'); };
+      var started = video.play();
+      // A browser that saves power does not play: the last picture says the same.
+      if (started) started.catch(function () { if (g === gen) phone.querySelector('img').src = address(last)[phone === iphone ? 0 : 1]; });
+    });
+  }
   function picture(frame) {
     var at = address(frame);
     iphone.querySelector('img').src = at[0];
@@ -151,16 +174,29 @@
     stage.dataset.screen = frame;
   }
 
+  // Where the middle is for both phones when they are large.
+  function middle() {
+    var w = edw.clientWidth, h = edw.clientHeight, z = Math.max(.8, Math.min(1.5, (h - 24) / 322, (w - 30) / 314));
+    stage.style.setProperty('--z', z);
+    stage.style.setProperty('--bx', (w / 2 + 76 * z + 5) - (w - 86) + 'px');
+    stage.style.setProperty('--bx2', (w / 2 - 76 * z - 5) - (w - 86) + 'px');
+    stage.style.setProperty('--by', h / 2 - (h - 171) + 'px');
+  }
+
   function show(i) {
     if (i === cur) return;
     cur = i; gen++;
     var step = steps[i], code = step.querySelector('pre.code'), file = step.dataset.file || '';
     var frames = (step.dataset.frames || '').split('|').filter(Boolean);
+    var film = !calm.matches && step.dataset.film, seconds = +step.dataset.seconds * 1000;
     var lines = (step.dataset.term || '').split('|').filter(Boolean);
     var fresh = lines.filter(function (l) { return /^[+>@]/.test(l); });
 
     stage.dataset.view = step.dataset.view;
     stage.dataset.screen = '';
+    load(film);
+    // The phones are there from the beginning, before there is an app.
+    if (i < 2 && !calm.matches) picture(frames[0]);
     stage.classList.remove('big', 'files');
     wins.forEach(function (w) { w.classList.remove('on'); });
     // The caption panel: number, chapter, title and text of this step.
@@ -220,15 +256,20 @@
     // So that the phones do not wait for the network between two pictures.
     frames.forEach(function (f) { address(f).forEach(function (src) { new Image().src = src; }); });
 
+    var last = frames.length - 1, frameTime = frames.length && !calm.matches ? 300 + (film ? seconds : last * 1100) + 500 : 0;
     function play() {
-      frames.forEach(function (f, k) {
-        if (calm.matches && k < frames.length - 1) return;
-        later(300 + k * 1100, function () { picture(f); });
-      });
-      later(frames.length ? 300 + (frames.length - 1) * 1100 + 500 : 0, finish);
+      if (film) {
+        later(300, function () { picture(frames[0]); roll(frames[last]); });
+      } else {
+        frames.forEach(function (f, k) {
+          if (calm.matches && k < last) return;
+          later(300 + k * 1100, function () { picture(f); });
+        });
+      }
+      later(frameTime, finish);
     }
     // How long this screen will play, for the bar.
-    var termTime = 0, frameTime = frames.length && !calm.matches ? 300 + (frames.length - 1) * 1100 + 500 : 0;
+    var termTime = 0;
     fresh.forEach(function (l) { termTime += /^[>@]/.test(l) ? 260 : l.length * 26 + 260; });
     function runTerminal() { terminal(fresh, 0, play); }
 
@@ -273,7 +314,9 @@
     waiting = true;
     requestAnimationFrame(function () {
       waiting = false;
-            var line = innerHeight * 0.5, active = 0;
+      // The first film, in which the phones start, waits for somebody who sees it.
+      if (cur < 0 && tour.getBoundingClientRect().top > innerHeight * 0.7) return;
+      var line = innerHeight * 0.5, active = 0;
       steps.forEach(function (s, j) { if (s.getBoundingClientRect().top < line) active = j; });
       show(active);
       // Inside the tour one swipe moves one screen.
@@ -289,11 +332,7 @@
   iphone.parentNode.insertBefore(droid, iphone);
   [iphone, droid].forEach(function (phone) {
     phone.addEventListener('click', function () {
-      var w = edw.clientWidth, h = edw.clientHeight, z = Math.max(.8, Math.min(1.5, (h - 24) / 322, (w - 30) / 314));
-      stage.style.setProperty('--z', z);
-      stage.style.setProperty('--bx', (w / 2 + 76 * z + 5) - (w - 86) + 'px');
-      stage.style.setProperty('--bx2', (w / 2 - 76 * z - 5) - (w - 86) + 'px');
-      stage.style.setProperty('--by', h / 2 - (h - 171) + 'px');
+      middle();
       stage.classList.toggle('big');
     });
   });
@@ -306,7 +345,7 @@
   next.addEventListener('click', function () { go(cur + 1); });
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onScroll);
-  show(0);
+  onScroll();
 })();
 var count = 0;
 document.getElementById('hadd').addEventListener('click', function () { document.getElementById('hc').textContent = ++count; });

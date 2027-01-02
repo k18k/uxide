@@ -94,6 +94,10 @@ for number, (settings, step) in enumerate(steps, 1):
             for system in ("ios", "android"):
                 if not (SITE / f"shots/{system}/{picture}.webp").is_file():
                     problems.append(f"step {number} shows shots/{system}/{picture}.webp, which is not there")
+    for film in re.findall(r'data-film="([^"]+)"', settings):
+        for system in ("ios", "android"):
+            if not (SITE / f"shots/{system}/{film}.mp4").is_file():
+                problems.append(f"step {number} shows shots/{system}/{film}.mp4, which is not there")
 hero = one(r'<pre class="hcode"[^>]*>(.*?)</pre>')
 compare("the counter", hero.replace("&", "&amp;"), [LIVE / "src/steps/counter.rs"])
 
