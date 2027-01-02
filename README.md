@@ -123,7 +123,7 @@ The same idea for paper. [**uxpdf**](https://docs.uxide.dev/uxpdf/) makes invoic
 
 ## Status
 
-Version 0.11: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and has run in simulators, emulators and browsers, not yet on physical phones. [What works where](https://docs.uxide.dev/reference/support.html) has every element and module for each platform, the [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
+Version 0.11: young, and the API may still change. It covers a typical app with lists, forms, tabs and a server behind it, and apps built with it have run on a real iPhone and a real Android phone, in simulators, emulators and browsers. Not every feature has been tried on a phone yet. [What works where](https://docs.uxide.dev/reference/support.html) has every element and module for each platform, the [roadmap](https://github.com/k18k/uxide/blob/main/ROADMAP.md) lists what is missing, the [changelog](https://github.com/k18k/uxide/blob/main/CHANGELOG.md) what changed.
 
 ## Contributing
 

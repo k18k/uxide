@@ -53,7 +53,7 @@ This page says for every element, module and command of Uxide on which platforms
 | tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
-**Nothing here has been tried on a real phone yet.** Tell us [what you find](https://github.com/k18k/uxide/issues).
+Apps built with Uxide have run on a real iPhone and a real Android phone, but **nobody has gone through this list on a phone yet**, so no row says `device`. Tell us [what you find](https://github.com/k18k/uxide/issues).
 
 macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 """

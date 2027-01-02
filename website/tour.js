@@ -428,7 +428,12 @@
     later(wait + hold, type);
   }
 
-  var waiting = false, start = document.getElementById('tostart');
+  var waiting = false, start = document.getElementById('tostart'), upward = document.getElementById('totop');
+  upward.addEventListener('click', function () {
+    setAuto(false);
+    document.documentElement.classList.remove('snap');
+    scrollTo({ top: 0, behavior: 'instant' });
+  });
   start.addEventListener('click', function () { go(0); });
   function onScroll() {
     if (waiting) return;
@@ -438,6 +443,9 @@
       // Somebody who sees a part of the tour may think that this is all of it.
       var from = tour.getBoundingClientRect().top;
       start.classList.toggle('on', from > 12 && from < innerHeight * .95);
+      var end = tour.getBoundingClientRect().bottom, inside = from <= 12 && end > innerHeight * .9;
+      upward.classList.toggle('in', inside);
+      upward.classList.toggle('on', inside || end < innerHeight * .5);
       // The first film, in which the phones start, waits for somebody who sees it.
       if (cur < 0 && tour.getBoundingClientRect().top > innerHeight * 0.7) return;
       var line = innerHeight * 0.5, active = 0;

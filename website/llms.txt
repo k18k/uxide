@@ -2,7 +2,7 @@
 
 > An open source Rust framework for native apps on iOS, Android, web, macOS, Linux and Windows from one codebase. Components run once, signals are tied to single native views, and there is no virtual DOM and no custom renderer.
 
-Uxide is at version 0.11. The API may change until 1.0. It has run in simulators, emulators and browsers, not yet on physical phones.
+Uxide is at version 0.11. The API may change until 1.0. Apps built with it have run on a real iPhone and a real Android phone, in simulators, emulators and browsers. Not every feature has been tried on a phone yet.
 
 ## Documentation
 

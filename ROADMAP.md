@@ -26,7 +26,7 @@ Apps that people use after they sign in: at work, at home, on a phone and on a c
 | Secrets, photos, files, notifications, the app in the background | done |
 | Readable errors and an inspector for signals | done |
 | Keys in `for`, layers, animations, failed images | done |
-| One real app on physical phones and in both stores | missing |
+| One real app on physical phones and in both stores | it runs on phones, and waits for the review of the stores |
 
 ## Not planned
 
@@ -155,7 +155,7 @@ Apps in a window, with the views of each system: macOS and Linux since 0.5, Wind
 - [x] Web builds with fingerprints in the file names, for hosts that let browsers keep them
 - [x] Several builds of one app side by side, such as staging and production (`--variant`)
 - [x] What the stores ask for: a privacy manifest on iOS, memory pages of 16 KB on Android
-- [~] Tried in simulators, emulators and browsers, not yet on physical phones.
+- [~] Tried in simulators, emulators and browsers, and with apps on a real iPhone and a real Android phone. Not every feature has been tried on a phone.
 - [~] Accessibility: tappable containers are buttons with a name, `label` and `selected` say the rest, the compiler finds buttons without a name, and texts follow the size set in the system. No audit.
 - [x] Translations checked by the compiler, plural forms, amounts and dates of the region, layout from right to left
 - [x] Crash reports that name the functions and lines (`on_crash_report`, `uxide symbolicate`). Not for traps in Swift and unsafe code.
