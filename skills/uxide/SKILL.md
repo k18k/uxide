@@ -350,8 +350,10 @@ fn Join() -> impl IntoView {
 ```
 
 - It shows every field, with its keyboard, and its mistakes at the right moment. Never disable the button for a mistake; `disabled: move || join.pending()` is for the time while it sends.
-- A layout of your own: put `Field { of: SignUp::EMAIL }` inside, in a `Row` or an `if`. An element inside a `Field` takes the place of the usual one, with `form.get(…)` and `form.set(…)`. Lists, maps and structs in the struct need that.
-- Steps: `if form.check(SignUp::EMAIL) { step.set(2) }`. Data that comes later: `form.fill(data)`. From the server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
+- A layout of your own: put `Field { of: SignUp::EMAIL }` inside, in a `Row` or an `if`. An element inside a `Field` takes the place of the usual one, with `form.get(…)` and `form.set(…)`. Maps and enums with data need that.
+- A struct inside shows its fields, and a `Vec` a list with buttons. By hand: `Field { of: Order::ADDRESS.then(Address::CITY) }`, and `for line in form.items(Order::LINES) { key: line, Field { of: line.then(Line::COUNT) } Button { on_click: move || line.remove(), "Remove" } }` with `form.add(Order::LINES)`.
+- With a procedure of the server write `on_submit: api::orders::place, on_done: |order| …`. The button waits by itself, and what the server refuses stands at its field: no `mutation`, no `disabled`, no `refuse`.
+- Steps: `if form.check(SignUp::EMAIL) { step.set(2) }`. Data that comes later: `form.fill(data)`. From any other server: `form.fail(SignUp::EMAIL, "Is taken")`, `form.fail_all(…)`, `form.refuse(&errors)`.
 - Rules: `min`, `max`, `email`, `url`, `date`, `same_as = password`, `rule = a_function`. An empty text is fine unless the field says `min = 1`. Other languages: `set_form_words`. [More](https://docs.uxide.dev/guide/forms.html).
 
 ## Data from a server

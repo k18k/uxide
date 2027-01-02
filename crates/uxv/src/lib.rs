@@ -27,7 +27,7 @@ pub use uxv_macros::Uxv;
 /// What the code of the macro calls. It may change with every version.
 #[doc(hidden)]
 pub mod made {
-    pub use crate::field::Nested;
+    pub use crate::field::{List, Nested};
     pub use crate::json::{Given, GivenData, GivenInto, GivenRef, GivenRefRef, Saved, write_text};
     pub use crate::object::*;
     pub use crate::own::{Alone, late, of_all, rule};

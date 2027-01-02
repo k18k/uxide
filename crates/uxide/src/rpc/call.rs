@@ -182,6 +182,21 @@ impl<P: Mounted<Kind: kind::AnswersOnce>> Call<P> {
     }
 }
 
+/// In `on_submit` of a [`Form`](crate::Form).
+impl<P: Mounted<Kind: kind::AnswersOnce>> crate::forms::Submitted for Call<P> {
+    type Answer = P::Output;
+    const IS_SENT: bool = true;
+
+    fn send(self, done: impl FnOnce(std::result::Result<P::Output, crate::forms::Refused>) + 'static) {
+        self.send(move |result| {
+            done(result.map_err(|failed| match failed {
+                Failed::Invalid(errors) => crate::forms::Refused::Fields(errors),
+                failed => crate::forms::Refused::Other(failed.to_string()),
+            }));
+        });
+    }
+}
+
 impl<P: Mounted<Kind: kind::AnswersOnce>> IntoFuture for Call<P> {
     type Output = std::result::Result<P::Output, Failed<P::Error>>;
     type IntoFuture = crate::tasks::Reply<Self::Output>;
