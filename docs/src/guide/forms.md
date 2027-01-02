@@ -1,6 +1,6 @@
 # Forms
 
-This page shows how a form comes from a struct: its fields, their keyboards, their rules and what is said about mistakes. Since 0.11.
+This page shows how a form comes from a struct: its fields, lists that grow, their rules, what is said about mistakes, and how the data gets to a server. Since 0.11.
 
 The struct takes `#[derive(Uxv)]` of [uxv](https://docs.rs/uxv), a small crate without dependencies:
 
@@ -55,7 +55,9 @@ assert!(app.texts().contains(&"Use at least 8 characters".to_string()));
 | `bool` | A `Checkbox` |
 | An enum without data | A `Select` |
 | `#[uxv(date)]` | A text field for `2027-01-31` |
-| Anything else | [An element of yours](#an-element-of-yours) |
+| A struct inside | Its fields, under its label. Behind an `Option` it is `None` while nobody has written into it |
+| `Vec<…>` | [A list](#lists) with buttons to add an item and to take one away |
+| Anything else, such as a map or an enum with data | [An element of yours](#an-element-of-yours) |
 
 The label is the name of the field, `first_name` as "First name", or what `label` says.
 
@@ -98,6 +100,65 @@ fn Delivery() -> impl IntoView {
 ```
 
 A `Field` finds its form by the struct, also in a component below. Only for two forms of the same struct on one screen, say which: `Field { form: second, of: Address::CITY }`. A field that is not on the screen keeps its value.
+
+Into a struct inside go with `then`: `Field { of: Order::ADDRESS.then(Address::CITY) }`. `form.get`, `form.set`, `form.check` and `form.fail` take the same.
+
+## Lists
+
+A list needs nothing of its own. For a layout of your own, go through `form.items` with a loop:
+
+```rust
+use uxide::prelude::*;
+use uxv::Uxv;
+
+#[derive(Uxv)]
+struct Order {
+    #[uxv(min = 1)]
+    lines: Vec<Line>,
+}
+
+#[derive(Uxv)]
+struct Line {
+    #[uxv(min = 1)]
+    product: String,
+    #[uxv(min = 1)]
+    count: u32,
+}
+
+#[component]
+fn Cart() -> impl IntoView {
+    let form = form::<Order>();
+    ux! {
+        Form {
+            form: form,
+            on_submit: |order: Order| alert("Ordered", &order.lines.len().to_string()),
+            for line in form.items(Order::LINES) {
+                key: line,
+                Row {
+                    gap: 12,
+                    Field { of: line.then(Line::PRODUCT), grow: 1 }
+                    Field { of: line.then(Line::COUNT), width: 80 }
+                    Button { on_click: move || line.remove(), "Remove" }
+                }
+            }
+            Button { on_click: move || form.add(Order::LINES), "Add a product" }
+            "Order"
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Cart);
+# app.click("Add a product");
+# app.type_text("Product", "Tea");
+# app.type_text("Count", "2");
+# app.click("Order");
+# assert_eq!(app.dialogs(), ["Ordered: 1"]);
+```
+
+- **`line` is the item and not its number.** Take out the one in the middle, and the others keep what is in them, and their mistakes.
+- **`line.then(Line::COUNT)` works wherever a field does**: `form.fail(line.then(Line::COUNT), "Only 3 are left")`.
+- `form.add` puts the cursor into the new item. To fill it: `form.set(form.items(Order::LINES)[0].then(Line::COUNT), 1)`.
+- In a list of texts or numbers, the item is the field: `Field { of: tag }`.
+- For a component of yours that shows one item, the type is `FormItem<Order, Line>`.
 
 ## An element of yours
 
@@ -178,16 +239,72 @@ fn Steps() -> impl IntoView {
 
 ## With a server
 
+A procedure of [a server in Rust](server.md) goes into `on_submit` by itself:
+
+```rust
+# mod api {
+#     use uxide::rpc;
+#     use uxv::Uxv;
+#     #[rpc::root]
+#     #[derive(Clone)]
+#     pub struct App;
+#     #[derive(Uxv)]
+#     pub struct Order { #[uxv(min = 1)] pub product: String, #[uxv(server = is_in_stock)] pub count: u32 }
+#     #[derive(Uxv)]
+#     pub struct Placed { pub id: u32 }
+#     #[rpc::server]
+#     async fn is_in_stock(count: &u32, _app: &App) -> Result<(), String> {
+#         if *count <= 3 { Ok(()) } else { Err("Only 3 are left".into()) }
+#     }
+#     #[rpc::mutation]
+#     pub async fn place(_app: App, order: Order) -> rpc::Result<Placed> { let _ = order; Ok(Placed { id: 7 }) }
+#     rpc::router! { place }
+# }
+# use api::Order;
+use uxide::prelude::*;
+
+#[component]
+fn Checkout() -> impl IntoView {
+    let form = form::<Order>();
+    ux! {
+        Form {
+            form: form,
+            on_submit: api::place,
+            on_done: |placed| alert("Thank you", &format!("Order {}", placed.id)),
+            "Order"
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Checkout);
+# app.type_text("Product", "Tea");
+# app.type_text("Count", "9");
+# app.click("Order");
+# app.answer_from(&api::router(api::App));
+# assert!(app.texts().contains(&"Only 3 are left".to_string()));
+# app.type_text("Count", "2");
+# app.click("Order");
+# app.answer_from(&api::router(api::App));
+# assert_eq!(app.dialogs(), ["Thank you: Order 7"]);
+```
+
+- **The button is off while the data is on its way**, and the return key waits too. For a button of your own: `disabled: form.is_running()`.
+- **What the server refuses stands at its field**, also deep in a list: the rules of the struct, and [those that ask the server](server.md). If the user has changed the field in the meantime, it says nothing about the old value.
+- **Everything else stands at the button**: no connection, a `Refusal`, or the procedure's own error.
+- **`on_done` gets the answer.** It runs also if the user has left the screen by then.
+- **More arguments, or a header?** Return the call: `on_submit: move |order| api::shop::place(shop_id, order)`.
+
+With any other server, `on_submit` is a closure that returns nothing, and these help:
+
 | | |
 |---|---|
-| `form.fill(data)` | Puts in what the server has. What the user has changed already stays |
+| `form.fill(data)` | Puts in what the server has. What the user has changed already stays; a list counts as one field |
 | `form.fail(SignUp::EMAIL, "This address has an account")` | A mistake that only the server can know. It goes when the field changes |
 | `form.fail_all("No connection")` | One that belongs to no field. It goes with the next try |
 | `form.refuse(&errors)` | The `Errors` of uxv from the server, each at its field |
 | `form.is_changed()` | Whether the user has changed something, to ask before they leave |
 | `form.value()` | What is in it now, or what is wrong. Reactive |
 
-While the data is on its way, switch the button off: `disabled: move || join.pending()` with a [`mutation`](data.md), and `disabled: join.is_running()` with one of [a server in Rust](server.md).
+Switch the button off while the data is on its way: `disabled: move || join.pending()` with a [`mutation`](data.md).
 
 ## In other words
 
@@ -208,10 +325,10 @@ set_form_words(|issue| {
 });
 ```
 
-`None` leaves it to Uxide. The codes are in [the documentation of uxv](https://docs.rs/uxv/latest/uxv/struct.Issue.html). For labels in several languages write `label: t!("email")` at the `Field`.
+`None` leaves it to Uxide. `add` and `remove` are the buttons of a list, and `issue.path` says of which one. The codes of mistakes are in [the documentation of uxv](https://docs.rs/uxv/latest/uxv/struct.Issue.html). For labels in several languages write `label: t!("email")` at the `Field`.
 
 ## Not there yet
 
-- Lists of fields that grow, such as the lines of an invoice: show them with elements of your own.
-- Rules that ask a server while the user types. Check in `on_submit`, and use `form.fail`.
+- Items of a list that the user puts into another order.
+- Rules that ask a server while the user types. They run with the button.
 - A calendar for dates. Put a button with [`pick_date`](dates.md) into the `Field`.

@@ -129,7 +129,8 @@ Only for `ScrollView`:
 | Property | Type | Follows |
 |---|---|---|
 | `form` | `FormOf<T>`, from `form::<T>()` | |
-| `on_submit` | `\|data: T\| …` | |
+| `on_submit` | `\|data: T\| …`, or a procedure: `api::orders::place` | |
+| `on_done` | `\|answer\| …`, after a procedure in `on_submit` | |
 | `text`, or a string | text: the button | yes |
 | `disabled` | `bool` | yes |
 | `gap` | number | |
@@ -140,7 +141,7 @@ Its `label` stands above it, in place of that of the struct.
 
 | Property | Type | Follows |
 |---|---|---|
-| `of` | `SignUp::EMAIL`, made by `#[derive(Uxv)]` | |
+| `of` | `SignUp::EMAIL`, made by `#[derive(Uxv)]`, `Order::ADDRESS.then(Address::CITY)`, `line.then(Line::COUNT)` | |
 | `placeholder` | text | |
 | `form` | `FormOf<T>`, only for two forms of one struct | |
 
@@ -449,7 +450,8 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `reduced_motion()` | `bool` | Whether the user wants less motion. Reactive |
 | `app_active()`, `app_state()` | `bool`, `AppState` | Whether the app is in front. Reactive |
 | `keyboard_visible()`, `hide_keyboard()` | `bool` | The keyboard on the screen. Reactive |
-| `form::<T>()` | `FormOf<T>` | A form of a struct: `check((…))`, `submit()`, `fill(data)`, `fail(field, text)`, `fail_all(text)`, `refuse(&errors)`, `get(field)`, `set(field, value)`, `value()`, `is_changed()` |
+| `form::<T>()` | `FormOf<T>` | A form of a struct: `check((…))`, `submit()`, `fill(data)`, `fail(field, text)`, `fail_all(text)`, `refuse(&errors)`, `get(field)`, `set(field, value)`, `value()`, `is_changed()`, `is_running()`, and for lists `items(list)`, `add(list)` |
+| `FormItem<T, Item>` | | An item of a list in a form, from `form.items(Order::LINES)`: `then(Line::COUNT)`, `remove()` |
 | `set_form_words(\|issue\| …)` | | What forms say about mistakes |
 | `focus_handle()` | `Focus` | For a `TextInput`: `take()`, `release()`, `is_focused()` |
 | `scroll_handle()` | `Scroll` | For a `List` or a `ScrollView`: `to_start()`, `to_end()`, `to(points)`, `to_row(index)` |

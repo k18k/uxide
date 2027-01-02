@@ -580,6 +580,11 @@ thread_local! {
 /// two is a part of the app, and which one the compiler knows.
 fn expand(element: &Element) -> TokenStream2 {
     let name = &element.name;
+    // Without it the compiler would only say that it does not know a type.
+    if name == "Form" && element.has("form") && !element.has("on_submit") {
+        let message = "a `Form` needs `on_submit`: a closure that gets the data, `|data| …`, or a procedure";
+        return syn::Error::new(name.span(), message).to_compile_error();
+    }
     let built = expand_alone(element);
     let is_here = || {
         if BUILT_IN.contains(&name.to_string().as_str()) {

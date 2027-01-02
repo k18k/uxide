@@ -149,9 +149,10 @@ The fields of a [form that comes from a struct](../guide/forms.md), and its butt
 | Property | Value | Reactive |
 |---|---|---|
 | `form` | What `form::<SignUp>()` returns | |
-| `on_submit` | `\|data: SignUp\| …`, when nothing is wrong | |
+| `on_submit` | `\|data: SignUp\| …` when nothing is wrong, or [a procedure of the server](../guide/forms.md#with-a-server) | |
+| `on_done` | `\|answer\| …`, with the answer of that procedure | |
 | a string, or `text` | The button. Without one, call `form.submit()` | yes |
-| `disabled` | `bool`: the button waits, while the data is on its way | yes |
+| `disabled` | `bool`: the button waits. With a procedure it does so by itself while the data is on its way | yes |
 | `gap` | Points between the fields; 16 unless set | |
 | children | A layout of your own. Without any it shows every field | |
 
@@ -161,7 +162,7 @@ One field of a [form](../guide/forms.md#a-layout-of-your-own). Since 0.11.
 
 | Property | Value | Reactive |
 |---|---|---|
-| `of` | Which one: `SignUp::EMAIL` | |
+| `of` | Which one: `SignUp::EMAIL`, `Order::ADDRESS.then(Address::CITY)`, or `line.then(Line::COUNT)` with an item of [a list](../guide/forms.md#lists) | |
 | `label` | In place of that of the struct | yes |
 | `placeholder` | An example, shown while it is empty | |
 | `form` | Only for two forms of the same struct on one screen | |

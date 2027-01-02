@@ -51,6 +51,10 @@ For the components of the page [Patches](../guide/patches.md).
 
 ## The compiler: warnings
 
+- ``a `Form` needs `on_submit`: a closure that gets the data, `|data| …`, or a procedure``: Write `on_submit: |data: SignUp| …`, or the name of a procedure such as `on_submit: api::orders::place`. See [Forms](../guide/forms.md).
+- `` `on_submit` can do nothing with `…` ``: The closure returns something. End it with `;`, or return the call of a procedure.
+- `` `on_done` needs a procedure in `on_submit` ``: Only a procedure has an answer. In a closure, do the rest at its end.
+- `` `…` is no field of `…` ``: The field belongs to another struct than the form. Into a struct inside goes `Order::ADDRESS.then(Address::CITY)`, and into a list `line.then(Line::COUNT)` with a `line` from `form.items(Order::LINES)`.
 - `` this button has no name for people who use a screen reader: add `label: "…"` ``: A container with `on_click` or `menu` has only an icon or a picture in it. Add a `label`; see [Screen readers](../guide/accessibility.md).
 - `` this text field has no name for people who use a screen reader: add `label: "…"` ``: A `TextInput` has neither a `placeholder` nor a `label`.
 - `` this control has no name for people who use a screen reader: add `label: "…"` ``: The same for a `Slider`, a `Select`, `Segments`, a `RadioGroup` or a `ProgressBar`.
@@ -453,7 +457,8 @@ A panic in a handler shows `Something went wrong` with the message, the file and
 - ``a signal was read inside of `update` of the same signal: use the value that `update` gives you``: `count.update(|n| *n += count.get())` cannot work: `n` is the value.
 - ``no `…` in the context: a component above this one must call `provide_context` with it``: Call `provide_context` in a component around this one, before its `ux!`. `try_use_context` gives an `Option` instead.
 - ``there is no form of `…` here: call `form::<…>()` in this component or in one above it``: A `Field` looks for the [form](../guide/forms.md) of its struct.
-- ``a form cannot show `…` of `…` by itself: put an element of yours into its `Field` ``: A list, a map or a struct in the struct of a [form](../guide/forms.md#an-element-of-yours). Lay the form out with `Field`, and put your element into that one.
+- ``a form cannot show `…` of `…` by itself: put an element of yours into its `Field` ``: A map, a tuple, an enum with data, or a struct that contains itself, in the struct of a [form](../guide/forms.md#an-element-of-yours). Lay the form out with `Field`, and put your element into that one.
+- ``a form does not know `…` in `…`: set `…` as a whole, with an element of yours``: The same kinds of values have no fields in a form, so `then` leads nowhere. Use `form.set(Order::EXTRA, …)` with the whole value.
 - `no platform on this thread: this can only be called on the main thread, while the app is running`: `alert`, `storage`, `push` and others work after `uxide::launch` only, and on the main thread: [`main_thread().run(…)`](../guide/async.md#back-to-the-main-thread) leads there. In a test, mount a component first: `Headless::mount(App)`.
 - `` `…()` was called on a thread that belongs to no app: in a test, ask for the folder on the thread of the test and hand the path over ``: Each test with `Headless` has a `data_dir()` and a `cache_dir()` of its own, and another thread does not know of which test it is. In an app every thread may ask.
 - ``A notification has buttons, and nobody hears of them: call `Notifications::on_button` in the function with `#[uxide::wake]`.``: A press would do nothing. See [buttons](../guide/files.md#buttons). Only debug builds say this.

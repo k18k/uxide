@@ -118,7 +118,7 @@ fn the_quick_reference_has_every_property_of_every_element() {
         ("Checkbox", CONTROLS, "macro_rules! disabled"),
         ("IconButton", "crates/uxide/src/icon_button.rs", "impl IconButton {"),
         ("Split", "crates/uxide/src/split.rs", "impl Split {"),
-        ("Form", "crates/uxide/src/forms.rs", "impl<T: Data + 'static> Form<T> {"),
+        ("Form", "crates/uxide/src/forms.rs", "impl<T: Data + 'static, A: 'static> Form<T, A> {"),
         ("Field", "crates/uxide/src/forms.rs", "impl<T: Data + 'static> Field<T> {"),
         ("ProgressBar", CONTROLS, "impl ProgressBar {"),
         ("Lottie", "modules/lottie/mod.rs", "impl Lottie {"),
