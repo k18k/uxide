@@ -25,7 +25,7 @@
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/fonts/outfit-v15.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/inter-v21.woff2" as="font" type="font/woff2" crossorigin>
-<script src="/tour.js?5678692e" defer></script>
+<script src="/tour.js?91881f25" defer></script>
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -207,7 +207,7 @@ header nav a{padding:12px 0}
 .tree li.n::after{content:"U";color:#3FB950}.tree li.m::after{content:"M";color:#E3B341}.tree li.m{color:#E3B341}
 @keyframes pop{from{opacity:0;transform:translateX(-14px)}}
 .trmh{display:flex;gap:14px;padding:4px 14px 0;background:#0C0A09;border-top:1px solid #292524;font:9.5px var(--mono);letter-spacing:.1em;color:#A8A29E}
-.trmh em{display:none;margin-left:auto;font-style:normal;letter-spacing:0;color:#FDBA74}.stage:not([data-screen=""]) .trmh em,[data-view=gallery] .trmh em{display:block}.trmh em::before{content:"Real screenshots"}[data-view=gallery] .trmh em::before{content:"Drawn, real coming soon"}
+.trmh em{display:none;margin-left:auto;font-style:normal;letter-spacing:0;color:#FDBA74}.stage:not([data-screen=""]) .trmh em,[data-view=gallery] .trmh em{display:block}.trmh em::before{content:"Real screenshots and recordings"}[data-view=gallery] .trmh em::before{content:"Drawn, real coming soon"}
 .trmh b{color:#E7E5E4;box-shadow:0 2px 0 #F2642B;padding-bottom:3px}
 .trm{flex:0 0 31px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:6px 14px;background:#0C0A09;color:#A8A29E;font:11px/1.75 var(--mono);white-space:nowrap;transition:flex .5s}
 .trm div{min-height:1.75em}.trm .n{color:#FAFAF9}.trm .o{color:#86EFAC}.trm .p{color:#F2642B}
@@ -220,7 +220,7 @@ header nav a{padding:12px 0}
 .ph{position:relative;height:100%;max-height:330px;border:5px solid #0C0A09;border-radius:28px;outline:1px solid #57534E;background:#0C0A09;box-shadow:0 12px 30px rgba(0,0,0,.5)}
 .ph::before{content:"";position:absolute;z-index:3;top:5px;left:50%;width:36px;height:10px;margin-left:-18px;border-radius:9px;background:#0C0A09}
 .ph::after{content:"";position:absolute;z-index:3;bottom:4px;left:50%;width:44px;height:3px;margin-left:-22px;border-radius:3px;background:#1C1917}
-.scr img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.scr img,.scr video{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.scr video{position:absolute;inset:0;opacity:0}.runs .scr video{opacity:1}
 .scr{position:relative;height:100%;overflow:hidden;border-radius:23px;background:#FFFFFF;color:#000000;font:11px/1.35 -apple-system,system-ui,sans-serif;--ac:#007AFF;transition:background .5s,color .5s}
 .nv{padding:26px 10px 12px;font-size:11.5px;font-weight:600;text-align:center}
 .fld{height:25px;padding:4px 6px;box-sizing:border-box;border:1px solid #E5E5EA;border-radius:5px;text-align:left;overflow:hidden;white-space:nowrap}
@@ -368,16 +368,15 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 @media (min-width:980px){
 .wrap{max-width:1240px}.sec{max-width:700px}
 .js .stage{flex-direction:row;width:100vw;margin:0 0 -100vh calc(50% - 50vw)}
-.cap{order:-1;flex:none;width:430px;height:auto;justify-content:center;padding:44px;border-right:1px solid var(--line)}
+.cap{order:-1;flex:none;width:clamp(330px,29vw,430px);height:auto;justify-content:center;padding:clamp(24px,3vw,44px);border-right:1px solid var(--line)}
 .cap .n{font-size:72px}.cap h3{margin-top:18px;font-size:28px}.cap p{font-size:18px}.cap code{font-size:16px}
 .ticks{margin-bottom:40px}.nav{margin-top:36px}
 .ide{min-width:0}
 .edw{display:flex}
-.tree{position:static;order:-1;flex:none;width:180px;max-width:none;transform:none;box-shadow:none}
 .ed{flex:1;min-width:0}.ed,.ed pre{font-size:13px}.gut{width:42px}
 .stage.big .ed{opacity:1;filter:none}
-.dev{position:relative;inset:auto;flex:none;align-self:center;margin:0 14px;zoom:1.15;cursor:default;transform:translateY(150%)}
-.dev.b{margin-right:0;transform:translateY(150%)}
+.dev{position:relative;inset:auto;flex:none;align-self:center;margin:0 12px 0 -84px;cursor:default;transform:translateY(150%)}
+.dev.b{margin:0;transform:translateY(150%)}
 .stage:not([data-screen=""]) .dev.b,.stage.big:not([data-screen=""]) .dev.b{transform:none}
 .stage:not([data-screen=""]) .dev,.stage.big:not([data-screen=""]) .dev{transform:none}
 .gal{z-index:1;padding:28px;gap:18px 28px}.w{zoom:1.7}
@@ -391,6 +390,23 @@ h2{font:600 28px/1.1 Outfit,system-ui,sans-serif;letter-spacing:-.025em}
 .chap{padding:0 56px 56px}.chap b{font-size:120px}
 .cap .n{font-size:80px}.cap h3{font-size:30px}.nav button{white-space:nowrap}.nav .p{max-width:none}
 }
+/* The code comes first: the files and both phones side by side need a window in which it still has room. */
+@media (min-width:1280px){
+.tree{position:static;order:-1;flex:none;width:180px;max-width:none;transform:none;box-shadow:none}
+}
+@media (min-width:1600px){.dev{margin:0 14px;zoom:1.15}.dev.b{margin:0 0 0 14px}}
+/* The first step: both phones start, and there is no code yet. */
+[data-view=boot] .trm{flex-basis:84px;justify-content:flex-start}[data-view=boot] .ed{display:none}
+@media (max-width:979px){
+.trmh span{display:none}
+.stage[data-view=boot]:not([data-screen=""]) .dev{--s:1;inset:50% auto auto 50%;margin:-161px 0 0 6px;transform:scale(var(--s));transform-origin:-6px 50%;transition:none}
+.stage[data-view=boot]:not([data-screen=""]) .dev.b{margin-left:-158px;transform-origin:158px 50%}
+}
+@media (min-width:980px){
+[data-view=boot] .edw{justify-content:center}[data-view=boot] .dev{margin:0 auto 0 14px;zoom:1.15}[data-view=boot] .dev.b{margin:0 14px 0 auto}
+}
+@media (max-width:979px) and (max-height:800px){.stage[data-view=boot]:not([data-screen=""]) .dev{--s:.8}}
+@media (max-width:979px) and (max-height:720px){.stage[data-view=boot]:not([data-screen=""]) .dev{--s:.55}}
 .sec{padding:52px 0 0}
 .panel{padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .cmds{margin:16px 0;padding:14px;border-radius:8px;background:var(--term);color:#FAFAF9;white-space:pre}
@@ -453,7 +469,7 @@ code{font:.9em var(--mono)}
 <section id="tour" aria-labelledby="tour-h">
 <p class="cm">// tour</p>
 <h2 id="tour-h">Build a todo app, one step at a time.</h2>
-<p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide. The phones show real screenshots of this code, from the iOS simulator and the Android emulator: it is <a href="https://github.com/k18k/uxide/tree/main/demo-live">an app that you can run</a>.</p>
+<p class="mut" style="margin:0 0 20px">Twenty-seven screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide. The phones show real screenshots and recordings of this code, from the iOS simulator and the Android emulator: it is <a href="https://github.com/k18k/uxide/tree/main/demo-live">an app that you can run</a>.</p>
 
 <div class="tour">
 <div class="rail">
@@ -481,7 +497,7 @@ code{font:.9em var(--mono)}
 <li>Cargo.toml</li>
 <li data-path="uxide.toml">uxide.toml</li>
 </ul></div>
-<div class="dev"><div class="ph"><div class="scr"><img alt="" width="360" height="782"></div></div></div>
+<div class="dev"><div class="ph"><div class="scr"><img alt="" width="360" height="782"><video muted playsinline disableremoteplayback></video></div></div></div>
 <div class="gal">
 <figure class="pw ios"><figcaption>iOS</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
 <figure class="pw and"><figcaption>Android</figcaption><div><div class="nv">Todos</div><small>Title</small><div class="fld"></div><b>Add</b><p>Buy milk<i>Read</i></p><p>Call Ada<i>Read</i></p><p>Ship 0.11<i>Read</i></p><div class="tbr"><span class="on">Todos</span><span>Settings</span></div></div></figure>
@@ -500,7 +516,7 @@ code{font:.9em var(--mono)}
 </div>
 </div>
 
-<article class="step" data-ch="Start" data-view="term" data-term="+$ cargo install uxide-cli|+$ uxide new todos|+$ cd todos">
+<article class="step" data-ch="Start" data-view="boot" data-term="+$ cargo install uxide-cli|+$ uxide new todos|+$ cd todos" data-frames="01-1|01-2" data-film="01" data-seconds="7.0">
 <h3><span>01</span> Install and create</h3>
 <p>Three commands, with Rust 1.88 or newer. You get one Rust project. The Xcode, Gradle and web projects are generated for you on every run.</p>
 <pre>$ cargo install uxide-cli
@@ -508,7 +524,7 @@ $ uxide new todos
 $ cd todos</pre>
 </article>
 
-<article class="step" data-ch="Start" data-view="code" data-file="src/lib.rs" data-type="all" data-term="$ cargo install uxide-cli|$ uxide new todos|$ cd todos">
+<article class="step" data-ch="Start" data-view="code" data-file="src/lib.rs" data-type="all" data-term="$ cargo install uxide-cli|$ uxide new todos|$ cd todos" data-frames="01-2">
 <h3><span>02</span> Write the app</h3>
 <p>One component. State lives in signals, and <code>ux!</code> describes the views. This is the whole todo list.</p>
 <p class="f">src/lib.rs</p>
@@ -756,7 +772,7 @@ pub async fn add(app: App, new: NewTodo)
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="11-1|11-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="11-1|11-2" data-film="11" data-seconds="1.6">
 <h3><span>11</span> Open a second screen</h3>
 <p>Navigation is built in. <code>push</code> opens a screen on top, with the system's back button. Tabs and sheets work the same way.</p>
 <p class="f">src/lib.rs</p>
@@ -781,7 +797,7 @@ fn Item(todo: Todo) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-frames="12-1|12-2|12-1" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Screens" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="12-1|12-2|12-1" data-film="12" data-seconds="3.0">
 <h3><span>12</span> Add tabs</h3>
 <p>Tabs are one element. On a phone they are the system&#39;s tab bar. On a wide window they become a sidebar.</p>
 <p class="f">src/lib.rs</p>
@@ -804,7 +820,7 @@ fn App() -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="13-1|13-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="13-1|13-2" data-film="13" data-seconds="4.6">
 <h3><span>13</span> Use the camera</h3>
 <p>The camera is built in: <code>take_photo</code>. iOS asks with the text you set in <code>uxide.toml</code>. Your app contains the native code of a part only if it calls it.</p>
 <p class="f">src/lib.rs</p>
@@ -834,7 +850,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="14-1" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="14-1|14-2" data-film="14" data-seconds="4.9">
 <h3><span>14</span> Scan a code</h3>
 <p>A scanner for QR codes and barcodes is built in. It fills the screen with the camera and answers with the first code it reads.</p>
 <p class="f">src/lib.rs</p>
@@ -857,7 +873,7 @@ fn Detail(id: u32) -&gt; impl IntoView {
 </mark></pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="15-1|15-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="15-1|15-2" data-film="15" data-seconds="3.6">
 <h3><span>15</span> Pick a contact</h3>
 <p>The system&#39;s own contact list opens. No permission is needed, because the app sees only the contact the user picks.</p>
 <p class="f">src/lib.rs</p>
@@ -878,7 +894,7 @@ Button {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="16-1|16-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="16-1|16-3" data-film="16" data-seconds="6.2">
 <h3><span>16</span> Lock it with Face ID</h3>
 <p>Face ID and fingerprints are one call. The first text says why. The second is the button for another way in.</p>
 <p class="f">src/lib.rs</p>
@@ -899,7 +915,7 @@ fn Locked(open: Signal&lt;bool&gt;) -&gt; impl IntoView {
 }</pre>
 </article>
 
-<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-frames="17-1|17-2" data-term="$ uxide run ios --hot">
+<article class="step" data-ch="Built in" data-view="code" data-file="src/lib.rs" data-term="$ uxide run ios --hot" data-frames="17-1|17-2" data-film="17" data-seconds="3.1">
 <h3><span>17</span> Remind the user</h3>
 <p>Notifications are built in too. Ask for permission, then show one in an hour. <code>.or</code> says what happens on a platform without notifications.</p>
 <p class="f">src/lib.rs</p>

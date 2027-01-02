@@ -42,7 +42,7 @@
 		Strict-Transport-Security "max-age=31536000"
 		Cross-Origin-Opener-Policy same-origin
 		# `style` attributes need unsafe-inline. Scripts do not get it.
-		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	}
 	# Their addresses change with their contents.
 	@lasting path /fonts/*.woff2 /tour.js

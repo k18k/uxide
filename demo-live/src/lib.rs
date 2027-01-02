@@ -182,6 +182,11 @@ mod tests {
     async fn s14(app: Driver) {
         with_three(&app, "14 Scan a code").await;
         picture(&app, "14-1").await;
+        if app.headless().is_none() {
+            app.tap("Scan").await;
+            uxide::sleep(3000).await;
+            picture(&app, "14-2").await;
+        }
     }
 
     async fn s15(app: Driver) {
@@ -201,6 +206,10 @@ mod tests {
             app.tap("Unlock").await;
             uxide::sleep(2000).await;
             picture(&app, "16-2").await;
+            // shots.sh shows a face or a finger once there is this picture.
+            app.respond(LIST, Ok((200, THREE))).await;
+            uxide::sleep(1000).await;
+            picture(&app, "16-3").await;
         }
     }
 
