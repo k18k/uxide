@@ -150,6 +150,8 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 Inter,system-ui,sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:0 var(--pad)}
+/* Chrome on Android lays blue over what one touches; here it dims instead. */
+html{-webkit-tap-highlight-color:transparent}a:active,button:active,summary:active{opacity:.6}
 a{color:var(--fg)}a:hover{color:var(--acc)}
 a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 h1,h2,h3{font-family:Outfit,system-ui,sans-serif}
