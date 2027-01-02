@@ -253,7 +253,8 @@ header nav a{padding:12px 0}
 .js .step:last-child{min-height:clamp(330px,52svh,430px)}
 .stage{height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh}
 html.snap{scroll-snap-type:y mandatory}
-#tour,#start{scroll-snap-align:start}
+/* The screen shows all of the tour or nothing of it: what stands above it ends where the screen ends. */
+#start{scroll-snap-align:start}.intro{scroll-snap-align:end}
 .ide{flex:1;min-height:0;display:flex;flex-direction:column}
 .edw{--k:#FB8A4C;--s:#BEF264;--mut:#A8A29E;--hl:#3B2416}
 .ed{transform-origin:50% 40%;transition:transform .55s,opacity .55s,filter .55s}
@@ -483,12 +484,14 @@ code{font:.9em var(--mono)}
 </div>
 </section>
 
-<section id="tour" aria-labelledby="tour-h">
+<section aria-labelledby="tour-h">
+<div class="intro">
 <p class="cm">// tour</p>
 <h2 id="tour-h">Build a todo app, one step at a time.</h2>
 <p class="mut" style="margin:0 0 20px">Thirty screens. Swipe or press Next: the editor types, the terminal runs and the app grows. At the end you have seen most of Uxide. The phones show real screenshots and recordings of this code, from the iOS simulator and the Android emulator: it is <a href="https://github.com/k18k/uxide/tree/main/demo-live">an app that you can run</a>.</p>
 
-<div class="tour" data-shots="795dc5c0">
+</div>
+<div class="tour" id="tour" data-shots="795dc5c0">
 <div class="rail">
 <div class="stage" data-view="term" data-screen="">
 <div class="ide" aria-hidden="true">
