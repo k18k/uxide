@@ -132,7 +132,9 @@ body { background: var(--background); color: var(--text);
   padding: 12px; cursor: pointer; }
 .uxide-button:disabled { opacity: 0.35; cursor: default; }
 .uxide-input { font: inherit; color: var(--text); background: var(--background);
-  border: 1px solid var(--separator); border-radius: 8px; padding: 10px; box-sizing: border-box; }
+  border: 1px solid var(--separator); border-radius: 8px; padding: 10px; box-sizing: border-box;
+  /* Its name above it, and what is wrong below it, come into view with it. */
+  scroll-margin: 2.2em 0; }
 textarea.uxide-input { resize: none; field-sizing: content; min-height: 4.2em; }
 .uxide-input.uxide-bare { background: none; border: 0; border-radius: 0; padding: 0; outline: none; min-height: 0; }
 .uxide-switch { appearance: none; -webkit-appearance: none; margin: 0; width: 51px; height: 31px;

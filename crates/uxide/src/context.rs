@@ -30,7 +30,7 @@
 //! parent or siblings. Put signals in the context to share state that changes.
 
 use std::any::{Any, TypeId};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
@@ -69,6 +69,26 @@ impl Context {
         build()
     }
 
+    /// The context for what an `if`, `match` or `for` at this place builds later: a form sorts that in here.
+    pub(crate) fn here() -> Context {
+        match try_use_context::<Order>() {
+            Some(order) => Context::current().with(Order { way: order.place(), ..order }),
+            None => Context::current(),
+        }
+    }
+
+    /// The same for one row of a loop, and its position, which changes when rows before it come and go.
+    pub(crate) fn row(&self) -> (Context, Option<Position>) {
+        let Some(order) = self.run(try_use_context::<Order>) else { return (self.clone(), None) };
+        let position = Position::default();
+        let way = order.way.iter().chain([&position]).cloned().collect();
+        (self.with(Order { way, ..order }), Some(position))
+    }
+
+    fn with<T: 'static>(&self, value: T) -> Context {
+        Context(Some(Rc::new(Entry { kind: TypeId::of::<T>(), value: Box::new(value), parent: self.clone() })))
+    }
+
     /// Wraps a handler so that it runs with the context of the place where
     /// it was created.
     pub fn bind(handler: impl Fn() + 'static) -> impl Fn() + 'static {
@@ -80,6 +100,29 @@ impl Context {
     pub fn bind_with<A>(handler: impl Fn(A) + 'static) -> impl Fn(A) + 'static {
         let context = Context::current();
         move |argument| context.run(|| handler(argument))
+    }
+}
+
+/// A number that says what comes first, among those with the same numbers before it.
+pub(crate) type Position = Rc<Cell<u64>>;
+
+/// Places compare like the lists of their numbers.
+pub(crate) type Place = Rc<[Position]>;
+
+/// From top to bottom, also where an `if` or a `for` puts something between two others later. A component is built
+/// in the order in which it is written, so counting is enough, with a new level in each of those. Only there below a
+/// form: nobody else asks.
+#[derive(Clone, Default)]
+pub(crate) struct Order {
+    way: Place,
+    last: Position,
+}
+
+impl Order {
+    /// The place of what is built now.
+    pub(crate) fn place(&self) -> Place {
+        self.last.set(self.last.get() + 1);
+        self.way.iter().cloned().chain([Rc::new(Cell::new(self.last.get()))]).collect()
     }
 }
 
@@ -138,8 +181,7 @@ pub fn enter(name: &'static str) -> impl Drop {
 pub fn provide_context<T: Clone + 'static>(value: T) {
     CURRENT.with_borrow_mut(|current| {
         let current = &mut **current;
-        let entry = Entry { kind: TypeId::of::<T>(), value: Box::new(value), parent: current.clone() };
-        *current = Context(Some(Rc::new(entry)));
+        *current = current.with(value);
     });
 }
 

@@ -10,7 +10,7 @@ use std::rc::{Rc, Weak};
 use uxv::made::{List, Nested};
 use uxv::{Data, Errors, Field as Name, Issue, Json, Path, Step, Uxv};
 
-use crate::context::handler_with;
+use crate::context::{Order, Place, handler_with};
 use crate::handles::{Focus, focus_handle};
 use crate::module::ElementRef;
 use crate::prop::IntoProp;
@@ -424,8 +424,8 @@ struct Inner {
     root: Rc<One>,
     /// What is wrong with the whole, or with a field that is not on the screen.
     whole: Signal<Option<String>>,
-    /// The fields on the screen, and when they came there.
-    shown: RefCell<Vec<(usize, Rc<One>)>>,
+    /// The fields on the screen, and where they are.
+    shown: RefCell<Vec<(Place, Rc<One>)>>,
     submit: RefCell<Option<Rc<dyn Fn()>>>,
     is_running: Signal<bool>,
 }
@@ -558,55 +558,21 @@ impl Inner {
 
     /// Notes that it is on the screen, until the element goes.
     fn show(self: &Rc<Self>, one: &Rc<One>) {
-        let place = self.next_place();
-        self.shown.borrow_mut().push((place, one.clone()));
-        let (inner, id) = (self.clone(), one.id);
+        let place = try_use_context::<Order>().unwrap_or_default().place();
+        self.shown.borrow_mut().push((place.clone(), one.clone()));
+        let inner = self.clone();
         on_cleanup(move || {
             let mut shown = inner.shown.borrow_mut();
-            let gone = shown.iter().position(|(own, one)| (*own, one.id) == (place, id)).map(|at| shown.remove(at));
+            let gone = shown.iter().position(|(own, _)| Rc::ptr_eq(own, &place)).map(|at| shown.remove(at));
             drop(shown);
             drop(gone);
         });
     }
 
-    /// A loop over a list runs when everything around it stands there already. So the list goes before the first
-    /// field on the screen that comes after it in the struct.
-    fn show_list(&self, list: &Rc<One>) {
-        // Lists of items that are gone.
-        let (rest, _gone) = self.shown.take().into_iter().partition(|(_, one)| one.me.is_alive());
-        self.shown.replace(rest);
-        if self.shown.borrow().iter().any(|(_, one)| one.id == list.id) {
-            return;
-        }
-        let around = list.up.upgrade().map(|up| untrack(|| up.inside())).unwrap_or_default();
-        let after: Vec<u64> = around.iter().skip_while(|one| one.id != list.id).skip(1).map(|one| one.id).collect();
-        let next = self.shown.borrow().iter().filter(|(_, one)| after.contains(&one.id)).map(|(place, _)| *place).min();
-        let place = next.map_or_else(|| self.next_place(), |next| next - 1);
-        self.shown.borrow_mut().push((place, list.clone()));
-    }
-
-    /// Only even numbers, so that there is room in front of each.
-    fn next_place(&self) -> usize {
-        self.shown.borrow().iter().map(|(place, _)| place / 2 * 2 + 2).max().unwrap_or(2)
-    }
-
-    /// The fields on the screen from top to bottom. An item that came later stands where its list does.
+    /// The fields on the screen from top to bottom.
     fn in_order(&self) -> Vec<Rc<One>> {
-        let shown = self.shown.borrow().clone();
-        let place_of = |id: u64| shown.iter().find(|(_, one)| one.id == id).map(|(place, _)| *place);
-        let key = |place: usize, one: &Rc<One>| {
-            let (mut key, mut now) = (vec![place], Some(one.clone()));
-            while let Some(one) = now {
-                if let Some((list, at)) = untrack(|| one.in_list()) {
-                    key.insert(0, at);
-                    key.insert(0, place_of(list.id).unwrap_or(place));
-                }
-                now = one.up.upgrade();
-            }
-            key
-        };
-        let mut all: Vec<_> = shown.iter().map(|(place, one)| (key(*place, one), one.clone())).collect();
-        all.sort_by(|a, b| a.0.cmp(&b.0));
+        let mut all = self.shown.borrow().clone();
+        all.sort_by(|(a, _), (b, _)| a.cmp(b));
         all.into_iter().map(|(_, one)| one).collect()
     }
 
@@ -902,6 +868,9 @@ pub fn form<T: Data + 'static>() -> FormOf<T> {
     });
     let form = FormOf { inner: signal(inner.clone()), of: PhantomData };
     provide_context(form);
+    if try_use_context::<Order>().is_none() {
+        provide_context(Order::default());
+    }
     effect(move || {
         // Until the user has left a field, there is nothing to show.
         if inner.root.all().iter().any(|one| one.is_checked.get()) {
@@ -983,7 +952,6 @@ impl<T: Data + 'static> FormOf<T> {
     /// ```
     pub fn items<V: List>(&self, list: impl InForm<T, Value = V>) -> Vec<FormItem<T, V::Item>> {
         let Some(one) = self.one(list) else { return Vec::new() };
-        self.inner().show_list(&one);
         let item = |one: Rc<One>| FormItem { id: one.id, one: one.me, of: PhantomData };
         one.inside().into_iter().map(item).collect()
     }
@@ -2003,6 +1971,53 @@ mod tests {
         form.submit();
         assert!(says(&app, "Invoice to, City: Fill this in"), "{:?}", app.texts());
         assert_eq!(sent.get(), 0);
+    }
+
+    #[test]
+    fn return_goes_down_the_screen_and_not_down_the_struct() {
+        let (made, has_note) = (signal(None), signal(false));
+        let sent = signal(0);
+        let app = Headless::mount(move || {
+            let form = form::<Order>();
+            made.set(Some(form));
+            // Who asks for the items before they are on the screen does not move them.
+            let count = form.items(Order::LINES).len();
+            ux! {
+                Form {
+                    form: form,
+                    on_submit: move |_| sent.update(|count| *count += 1),
+                    Text { "{count} at first" }
+                    Field { of: Order::CUSTOMER }
+                    if has_note.get() {
+                        Field { of: Order::NOTE }
+                    }
+                    for line in form.items(Order::LINES) {
+                        key: line,
+                        Row {
+                            Text { text: move || format!("{} in all", form.items(Order::LINES).len()) }
+                            Field { of: line.then(Line::PRODUCT) }
+                        }
+                    }
+                    Field { of: Order::ADDRESS.then(Address::CITY) }
+                    "Order"
+                }
+            }
+        });
+        let form: FormOf<Order> = made.get().unwrap();
+        let names = || -> Vec<String> {
+            form.inner().in_order().iter().map(|one| format!("{} {}", one.label, one.json())).collect()
+        };
+        form.set(Order::LINES, vec![line("Tea", 1), line("Milk", 1)]);
+        assert_eq!(names(), ["Customer \"\"", "Product \"Tea\"", "Product \"Milk\"", "City \"\""]);
+        has_note.set(true);
+        form.items(Order::LINES)[0].remove();
+        form.add(Order::LINES);
+        assert_eq!(names(), ["Customer \"\"", "Note \"\"", "Product \"Milk\"", "Product \"\"", "City \"\""]);
+        app.submit("Customer");
+        assert_eq!(app.focused().as_deref(), Some("Note"));
+        form.set(Order::NOTE, "Ring twice".into());
+        app.submit("City");
+        assert_eq!(app.focused().as_deref(), Some("Product"));
     }
 
     #[test]

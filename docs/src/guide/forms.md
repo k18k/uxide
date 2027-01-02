@@ -42,7 +42,7 @@ assert!(app.texts().contains(&"Use at least 8 characters".to_string()));
 
 - **A mistake shows once the user has left its field**, and goes with the key that puts it right. Passing through an empty field is no mistake.
 - **The button can always be pressed.** If something is wrong, each field says what, and the cursor goes to the first one. A list or a checkbox has no cursor, so its mistake stands at the button too.
-- **The return key goes to the next text field**, and sends the form from the last one. The number keyboard of an iPhone has no such key.
+- **The return key goes to the next text field** on the screen, and sends the form from the last one. The number keyboard of an iPhone has no such key, so a button above it does the same.
 - **A field without a value is `None`** if it is an `Option`. An empty text is a text: say `min = 1` where that is not enough.
 - **Numbers are read as people write them**, `1 234,5` too. The field keeps what was typed.
 

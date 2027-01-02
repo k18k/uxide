@@ -37,6 +37,10 @@ Fixed:
 - iOS: `CameraVideo` gives upright pictures in landscape too. Not tried on a phone yet. (#217)
 - Fewer messages in every build that nobody can do anything about. (#227)
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
+- iOS: a `TextInput` with more than one line in a `ScrollView` stayed behind the keyboard, and so did what was typed into it. Now the screen follows the cursor.
+- iOS: number, decimal and phone keyboards have no return key, so `on_submit` of such a field never ran. A field with `on_submit` or `return_key` has a button for it above the keyboard now.
+- Android: the Enter key of a real keyboard did not run `on_submit`, and put the cursor somewhere else instead.
+- iOS, Android and web: a field that gets the cursor comes into view with its name above it and the mistake below it. Before, both could be cut off.
 
 To change in your app: `Form`, the files and texts for a server, is called `FormData` now, and does the same. `Form` and `Field` are the new elements, so a component of yours with one of these names needs another.
 

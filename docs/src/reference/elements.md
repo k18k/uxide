@@ -103,7 +103,7 @@ Since 0.1.2: `max_scale`, `selectable`. Since 0.5: `spans`.
 | `plain` | No automatic capitals and corrections |
 | `font_size`, `weight` | Points, and `Weight::Semibold` and others |
 | `bare` | No line, frame, background or space around the text, for a [look of your own](../guide/elements.md#a-field-with-your-own-look) |
-| `on_submit` | Handler for the return key |
+| `on_submit` | Handler for the return key. Above a keyboard of an iPhone with only digits it is a button, since 0.11 |
 
 - Since 0.1.1: `font_size`.
 - Since 0.1.2: `focus`, `on_focus`, `on_blur`, `return_key`.

@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Bundle
@@ -21,11 +22,14 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.AbsListView
 import android.widget.BaseAdapter
+import android.widget.EditText
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 // Gestures that Android leaves to libraries: dragging and pinching a container,
@@ -417,6 +421,16 @@ internal class Scroller(context: Context) : ScrollView(context) {
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         position.laidOut(bottom - top to getChildAt(0).height)
+    }
+
+    /** A field comes into view with its name above it and what is wrong below it. */
+    override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int {
+        if (findFocus() !is EditText) return super.computeScrollDeltaToGetChildRectOnScreen(rect)
+        val around = (Bridge.px(32.0) * resources.configuration.fontScale).roundToInt()
+        val end = getChildAt(0).height
+        return super.computeScrollDeltaToGetChildRectOnScreen(
+            Rect(rect.left, max(0, rect.top - around), rect.right, min(end, rect.bottom + around)),
+        )
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
