@@ -16,7 +16,7 @@ use std::panic::Location;
 use std::rc::Rc;
 
 use crate::canvas::{Point, Shape, Size};
-use crate::context::{Context, Restore};
+use crate::context::{Context, Position, Restore};
 use crate::gradient::Fill;
 use crate::handles::{Focus, Scroll, ScrollTo, bound};
 use crate::header::Header;
@@ -142,7 +142,7 @@ impl Node {
         build: impl Fn(K) -> Vec<Node> + 'static,
     ) -> Node {
         let shown = RefCell::new(None);
-        let context = Context::current();
+        let context = Context::here();
         Node::Dynamic(Dynamic(Rc::new(move || {
             let now = value();
             if shown.borrow().as_ref() == Some(&now) {
@@ -160,7 +160,7 @@ impl Node {
         items: impl Fn() -> I + 'static,
         row: impl Fn(I::Item) -> Vec<Node> + 'static,
     ) -> Node {
-        let context = Context::current();
+        let context = Context::here();
         Node::Dynamic(Dynamic(Rc::new(move || {
             let items = items();
             Some(Scope::run(|| context.run(|| untrack(|| items.into_iter().flat_map(&row).collect()))))
@@ -178,7 +178,7 @@ impl Node {
     where
         I::Item: Clone + PartialEq + 'static,
     {
-        let context = Context::current();
+        let context = Context::here();
         let row: Rc<dyn Fn(I::Item) -> Vec<Node>> = Rc::new(row);
         let known: KnownRows<K, I::Item> = RefCell::default();
         let last_id = Cell::new(0);
@@ -188,21 +188,25 @@ impl Node {
             let mut before = known.take();
             let mut now = HashMap::new();
             let mut rows = Vec::new();
-            for item in items {
+            for (at, item) in items.into_iter().enumerate() {
                 // Two items with one key are the first and the second of it.
                 let mut place = (key(&item), 0);
                 while now.contains_key(&place) {
                     place.1 += 1;
                 }
-                let kept = before.remove(&place).filter(|(old, _)| *old == item);
-                let (id, node) = match kept {
-                    Some((_, id)) => (id, None),
+                let kept = before.remove(&place).filter(|(old, ..)| *old == item);
+                let (id, position, node) = match kept {
+                    Some((_, id, position)) => (id, position, None),
                     None => {
                         last_id.set(last_id.get() + 1);
-                        (last_id.get(), Some(Node::once(context.clone(), row.clone(), item.clone())))
+                        let (context, position) = context.row();
+                        (last_id.get(), position, Some(Node::once(context, row.clone(), item.clone())))
                     }
                 };
-                now.insert(place, (item, id));
+                if let Some(position) = &position {
+                    position.set(at as u64);
+                }
+                now.insert(place, (item, id, position));
                 rows.push(KeyedRow { id, node });
             }
             known.replace(now);
@@ -297,7 +301,7 @@ impl Dynamic {
 }
 
 /// The item and the row for each key, and for each repetition of a key.
-type KnownRows<K, T> = RefCell<HashMap<(K, usize), (T, u64)>>;
+type KnownRows<K, T> = RefCell<HashMap<(K, usize), (T, u64, Option<Position>)>>;
 
 /// The rows of a `for` with a `key`: rows whose item did not change stay as
 /// they are, with their focus, their state and their scroll position.

@@ -49,6 +49,7 @@ import android.text.style.UnderlineSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -380,6 +381,15 @@ object Bridge {
                 if (kind == "input") {
                     setSingleLine(true)
                     imeOptions = EditorInfo.IME_ACTION_DONE
+                    // The keyboard on the screen can take Enter of a real one when it goes down, and the field that
+                    // has the focus then only sees it go up. Android would go on to another field for that.
+                    var isDown = false
+                    setOnKeyListener { _, code, key ->
+                        val isEnter = code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+                        val isLate = isEnter && key.action == KeyEvent.ACTION_UP && !isDown
+                        if (isEnter) isDown = key.action == KeyEvent.ACTION_DOWN
+                        isLate
+                    }
                 } else {
                     minLines = 3
                     gravity = Gravity.TOP or Gravity.START
@@ -830,8 +840,14 @@ object Bridge {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) = nativeEvent(id, s?.toString() ?: "", 0.0)
             })
-            "submit" -> (view as EditText).setOnEditorActionListener { field, action, _ ->
-                if (action == (field.imeOptions and EditorInfo.IME_MASK_ACTION)) {
+            "submit" -> (view as EditText).setOnEditorActionListener { field, asked, key ->
+                val action = field.imeOptions and EditorInfo.IME_MASK_ACTION
+                // The Enter key of a real keyboard, which names no action. It counts when it goes up: the field that
+                // gets the focus before would take that for an Enter of its own.
+                val isKey = asked == EditorInfo.IME_NULL && key != null && field.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0
+                if (isKey && key?.action == KeyEvent.ACTION_DOWN) {
+                    true
+                } else if (isKey || asked == action) {
                     // On to the next field the keyboard stays.
                     if (action != EditorInfo.IME_ACTION_NEXT) hideKeyboard(field)
                     nativeEvent(id, null, 0.0)

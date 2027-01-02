@@ -77,10 +77,13 @@ use objc2_ui_kit::{
     UITableViewDragDelegate, UITableViewScrollPosition, UITableViewSeparatorInsetReference,
     UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
     UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInputTraits, UITextView, UITextViewDelegate, UIToolTipInteraction, UITraitCollection,
-    UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView, UIViewAnimationOptions,
-    UIViewAutoresizing, UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert, UIWindowScene,
+    UITextField, UITextInput, UITextInputTraits, UITextView, UITextViewDelegate, UIToolTipInteraction,
+    UITraitCollection, UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView,
+    UIViewAnimationOptions, UIViewAutoresizing, UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert,
+    UIWindowScene,
 };
+#[cfg(not(target_abi = "macabi"))]
+use objc2_ui_kit::{UIBarButtonSystemItem, UIToolbar};
 
 #[cfg(not(target_abi = "macabi"))]
 use objc2_ui_kit::{UIScreen, UITapGestureRecognizer, UITouch};
@@ -1235,6 +1238,8 @@ fn text_field(input: &crate::TextInput) -> Retained<UIView> {
     }
     // Fires on return, and UIKit then closes the keyboard.
     let on_submit = input.on_submit.clone();
+    #[cfg(not(target_abi = "macabi"))]
+    key_above_pad(&field, input, mtm);
     on_event(&field, UIControlEvents::EditingDidEndOnExit, mtm, move || {
         if let Some(on_submit) = &on_submit {
             on_submit();
@@ -1257,6 +1262,43 @@ fn text_field(input: &crate::TextInput) -> Retained<UIView> {
     follow_focus(&field, input.focus);
     focus_soon(&field, input.autofocus, mtm);
     Retained::into_super(Retained::into_super(field))
+}
+
+/// The keyboards with only digits have no return key, so it goes above them.
+#[cfg(not(target_abi = "macabi"))]
+fn key_above_pad(field: &UITextField, input: &crate::TextInput, mtm: MainThreadMarker) {
+    let is_pad = matches!(input.keyboard, Keyboard::Number | Keyboard::Decimal | Keyboard::Phone);
+    if !is_pad || (input.return_key.is_none() && input.on_submit.is_none()) {
+        return;
+    }
+    let goes_on = input.return_key == Some(ReturnKey::Next);
+    let (own, on_submit) = (Weak::new(field), input.on_submit.clone());
+    let block = RcBlock::new(move |_action: NonNull<UIAction>| {
+        guard(|| {
+            // On to the next field the keyboard stays.
+            if let Some(field) = own.load().filter(|_| !goes_on) {
+                field.resignFirstResponder();
+            }
+            if let Some(on_submit) = &on_submit {
+                on_submit();
+            }
+        });
+    });
+    // SAFETY: `block` is a valid block; UIAction copies it.
+    let action = unsafe { UIAction::actionWithHandler(RcBlock::as_ptr(&block), mtm) };
+    // VoiceOver reads both in the language of the phone.
+    let button = UIBarButtonItem::alloc(mtm);
+    let button = if goes_on {
+        let button = UIBarButtonItem::initWithPrimaryAction(button, Some(&action));
+        button.setImage(UIImage::systemImageNamed(&text("chevron.forward")).as_deref());
+        button
+    } else {
+        UIBarButtonItem::initWithBarButtonSystemItem_primaryAction(button, UIBarButtonSystemItem::Done, Some(&action))
+    };
+    let bar = UIToolbar::new(mtm);
+    bar.setItems(Some(&NSArray::from_retained_slice(&[UIBarButtonItem::flexibleSpaceItem(mtm), button])));
+    bar.sizeToFit();
+    field.setInputAccessoryView(Some(&bar));
 }
 
 /// Builds the `Tabs` of the app.
@@ -2293,6 +2335,27 @@ define_class!(
             fit_gradient(self);
             // SAFETY: calls the method this one overrides.
             let () = unsafe { msg_send![super(self), layoutSubviews] };
+            // The keyboard has come, or a higher one.
+            let height = self.bounds().size.height;
+            if height < self.ivars().height.replace(height)
+                && let Some(typing) = typing_in(self)
+                && let Some(area) = typing.downcast_ref::<UITextView>()
+            {
+                show_caret(area);
+            }
+        }
+
+        /// UIKit calls it for the field that gets the keyboard, with no more than the field itself. Its name is
+        /// above it, and what is wrong below it.
+        #[unsafe(method(scrollRectToVisible:animated:))]
+        fn scroll_rect_to_visible(&self, rect: CGRect, animated: bool) {
+            let around = if typing_in(self).is_some() { UIFontMetrics::defaultMetrics().scaledValueForValue(32.0) } else { 0.0 };
+            let (top, end) = (rect.origin.y, rect.origin.y + rect.size.height);
+            let from = (top - around).max(top.min(0.0));
+            let to = (end + around).min(end.max(self.contentSize().height));
+            let rect = CGRect::new(CGPoint::new(rect.origin.x, from), CGSize::new(rect.size.width, to - from));
+            // SAFETY: calls the method this one overrides.
+            let () = unsafe { msg_send![super(self), scrollRectToVisible: rect, animated: animated] };
         }
 
         #[unsafe(method(touchesShouldCancelInContentView:))]
@@ -2304,10 +2367,38 @@ define_class!(
     }
 );
 
+/// What the user types into, if it is in `view`.
+fn typing_in(view: &UIView) -> Option<Retained<UIView>> {
+    if view.isFirstResponder() {
+        return Some(view.retain());
+    }
+    view.subviews().iter().find_map(|inside| typing_in(&inside))
+}
+
+/// Scrolls to where the user types. UIKit does that for a `UITextField`, but for a `UITextView` only inside of it.
+fn show_caret(area: &UITextView) {
+    let area = area.retain();
+    // The text that was just typed has made it higher, and that is laid out first.
+    crate::after(0, move || {
+        let mut next = area.superview();
+        while let Some(view) = next {
+            if let Some(scroll) = view.downcast_ref::<Scroller>() {
+                let Some(place) = area.selectedTextRange().filter(|_| area.isFirstResponder()) else { return };
+                scroll.layoutIfNeeded();
+                let caret = area.caretRectForPosition(&place.end());
+                return scroll.scrollRectToVisible_animated(area.convertRect_toView(caret, Some(scroll)), true);
+            }
+            next = view.superview();
+        }
+    });
+}
+
 struct ScrollState {
     content: Retained<BoxView>,
     /// The size the content was placed for; `None` after it changed.
     placed: Cell<Option<CGSize>>,
+    /// As it was laid out last.
+    height: Cell<f64>,
     position: Position,
 }
 
@@ -2364,8 +2455,12 @@ fn changed_inside(scroll: &UIScrollView) {
 
 impl Scroller {
     fn new(content: Retained<BoxView>, scrolling: &Scrolling, mtm: MainThreadMarker) -> Retained<Self> {
-        let state =
-            ScrollState { content: content.clone(), placed: Cell::new(None), position: Position::new(scrolling) };
+        let state = ScrollState {
+            content: content.clone(),
+            placed: Cell::new(None),
+            height: Cell::new(0.0),
+            position: Position::new(scrolling),
+        };
         let this = Self::alloc(mtm).set_ivars(state);
         // SAFETY: `init` is UIView's designated no-argument initializer.
         let this: Retained<Self> = unsafe { msg_send![super(this), init] };
@@ -2660,6 +2755,7 @@ define_class!(
         #[unsafe(method(textViewDidChange:))]
         fn changed(&self, field: &UITextView) {
             changed(field);
+            show_caret(field);
             if let Some(value) = self.ivars().0 {
                 let typed = field.text().to_string();
                 guard(|| value.set(typed));
@@ -2671,6 +2767,7 @@ define_class!(
         fn focused(&self, field: &UITextView) {
             #[cfg(not(target_abi = "macabi"))]
             leave_by_tap(field);
+            show_caret(field);
             guard(|| (self.ivars().1)(true));
         }
 
