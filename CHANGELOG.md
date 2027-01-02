@@ -2,6 +2,10 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
+## Unreleased
+
+- `cargo test` with `#[uxide::tests]` failed for an app whose `main` asks for something before `launch`, such as `env("API_URL")`: "no platform on this thread".
+
 ## 0.11.0 (2027-01-02)
 
 New, on iOS and Android:

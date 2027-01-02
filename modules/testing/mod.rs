@@ -494,9 +494,12 @@ impl Driver {
 pub fn run_headless(main: fn(), test: Test) {
     /// An hour of the app's time: whatever takes longer will never end.
     const PATIENCE: usize = 36_000;
-    main();
-    let root = crate::take_launched().expect("the function with `#[uxide::main]` calls `uxide::launch`");
-    let app = Rc::new(Headless::mount(root));
+    // Inside, as on a device: `main` may ask the platform for something, such as `env`.
+    let app = Rc::new(Headless::mount(move || {
+        main();
+        let root = crate::take_launched().expect("the function with `#[uxide::main]` calls `uxide::launch`");
+        root()
+    }));
     let mut run = pin!((test.run)(Driver(Way::Headless(app.clone()))));
     let mut polling = Polling::from_waker(Waker::noop());
     let ended = (0..PATIENCE).any(|_| {
