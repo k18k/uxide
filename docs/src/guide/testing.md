@@ -157,7 +157,7 @@ A test is an `async fn` that takes a `Driver`. It starts the whole app, finds th
 | `choose("Country", "Germany")` | Opens a `Select` or a menu, and takes an entry. Since 0.2. |
 | `press_key("Ctrl+S")` | A key of a real keyboard. Apple's tool cannot press all of them: Enter, Escape and Backspace do nothing on iOS. Since 0.2. |
 | `back()` | The screen before |
-| `answer_call()`, `end_call()`, `mute_call(true)` | What the user does to [a call of the system](push.md#calls-that-ring). `end_call` declines one that rings. Android has a screen only for a call that rings, so the rest is for iOS and `cargo test`. Since the next version. |
+| `answer_call()`, `end_call()`, `mute_call(true)` | What the user does to [a call of the system](push.md#calls-that-ring). `end_call` declines one that rings. Android has a screen only for a call that rings, so the rest is for iOS and `cargo test`. Since 0.11. |
 | `see("part of a text")`, `see_no("…")` | Waits until it is there, or gone |
 | `texts()` | Every text and label |
 | `respond(url, Ok((200, "…")))` | Answers a request of the app. During a test no request of the app goes to a server. |

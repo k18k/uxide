@@ -77,7 +77,7 @@ git tag v0.1.1-uxpdf && git push origin v0.1.1-uxpdf
 
 ## uxv
 
-`uxide` and `uxpdf` take uxv from crates.io. If it has changed since its last version, publish it first, and raise the version that their `Cargo.toml` asks for.
+`uxide` and `uxpdf` take uxv from crates.io. If it has changed since its last version, publish it first, and raise the version that their `Cargo.toml` asks for. A test fails until new projects take it too: `UXV` in `crates/uxide-cli/src/new.rs` and `crates/uxpdf/src/main.rs`. `docs/src/guide/patches.md` names it as well.
 
 The same with `uxv` and `uxv-macros`, `crates/uxv/CHANGELOG.md` and a tag that ends in `-uxv`.
 

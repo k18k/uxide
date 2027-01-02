@@ -1,6 +1,6 @@
 # Roadmap
 
-What Uxide has, what is partly there and what is missing. State of December 2026, version 0.10. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://docs.uxide.dev/reference/support.html).
+What Uxide has, what is partly there and what is missing. State of January 2027, version 0.11. On which platform each element, module and command works, and which gaps will stay, is in [What works where](https://docs.uxide.dev/reference/support.html).
 
 ## Principles
 

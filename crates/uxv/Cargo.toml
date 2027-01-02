@@ -1,6 +1,6 @@
 [package]
 name = "uxv"
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -13,7 +13,7 @@ keywords = ["json", "validation", "schema", "derive"]
 include = ["/src", "/README.md", "/CHANGELOG.md", "/LICENSE-*"]
 
 [dependencies]
-uxv-macros = { path = "../uxv-macros", version = "=0.1.0" }
+uxv-macros = { path = "../uxv-macros", version = "=0.2.0" }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

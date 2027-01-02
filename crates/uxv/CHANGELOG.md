@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2027-01-02)
 
 - **`json!`** writes any JSON as it looks: `json!({ "name": name, "tags": ["a", null] })`, with data of your types in it.
 - `json["tags"][1]` reads any JSON, and compares: `json["age"] == 36`. What is not there is `null`. `data.to_value()` makes `Json` of data.

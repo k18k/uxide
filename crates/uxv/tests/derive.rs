@@ -474,3 +474,16 @@ fn rename_all_fields_is_about_the_fields_in_the_variants() {
     assert_eq!(back::<Paid>(r#"{ "InCash": 5 }"#), Paid::InCash(5));
     assert_eq!(wrong::<Paid>(r#"{ "ByCard": { "type": "debit" } }"#), ["ByCard.lastDigits is missing"]);
 }
+
+#[test]
+fn a_struct_can_contain_itself_but_not_without_end() {
+    #[derive(Debug, PartialEq, Uxv)]
+    struct Part {
+        parts: Vec<Part>,
+    }
+
+    let nested = |levels: usize| r#"{"parts":["#.repeat(levels) + &"]}".repeat(levels);
+    assert_eq!(back::<Part>(&nested(64)).parts.len(), 1);
+    assert!(wrong::<Part>(&nested(1_000_000))[0].contains("expected fewer levels"));
+    assert!(Part::json_schema().to_string().len() < 400);
+}

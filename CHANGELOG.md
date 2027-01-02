@@ -2,7 +2,7 @@
 
 The three crates `uxide`, `uxide-macros` and `uxide-cli` share one version. Before 1.0, a new minor version (0.x) may change the API.
 
-## Unreleased
+## 0.11.0 (2027-01-02)
 
 New, on iOS and Android:
 
