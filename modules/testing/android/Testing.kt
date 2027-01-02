@@ -56,7 +56,9 @@ class Testing {
         val field = view as? EditText
         val hint = field?.hint?.toString().orEmpty()
         val text = (view as? TextView)?.text?.toString().orEmpty().ifEmpty { hint }
-        val label = view.contentDescription?.toString().orEmpty().ifEmpty { hint }
+        // A field has its label beside its description, see `Bridge`.
+        val label = view.contentDescription?.toString().orEmpty()
+            .ifEmpty { field?.let { Bridge.note(it).label }.orEmpty() }.ifEmpty { hint }
         if (text.isNotEmpty() || label.isNotEmpty() || field != null) {
             val place = IntArray(2).also(view::getLocationOnScreen)
             val (x, y) = Pair(place[0] + view.width / 2, place[1] + view.height / 2)

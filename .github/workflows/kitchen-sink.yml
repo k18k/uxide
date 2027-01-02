@@ -1,0 +1,57 @@
+name: Kitchen sink
+
+# kitchen-sink.uxide.dev: the server takes this image by itself, see hosting/README.md.
+on:
+  push:
+    branches: [main]
+    paths: [crates/uxide/**, crates/uxide-macros/**, crates/uxide-cli/**, crates/uxv/**, crates/uxv-macros/**, modules/**, examples/kitchen-sink/**, hosting/kitchen-sink/**, Cargo.lock, .github/workflows/kitchen-sink.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# An older push must not end after a newer one.
+concurrency:
+  group: kitchen-sink
+  cancel-in-progress: true
+
+jobs:
+  image:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # to publish the image
+    env:
+      IMAGE: ghcr.io/k18k/uxide-kitchen-sink
+      GH_TOKEN: ${{ github.token }}
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown --target x86_64-unknown-linux-musl && rustup default stable
+      - run: cargo build -q -p uxide-cli --locked
+      - run: ../../target/debug/uxide build web
+        working-directory: examples/kitchen-sink
+      # Without the C library of this computer, which the image does not have.
+      - run: cargo build --release -p kitchen-sink --bin kitchen-sink --target x86_64-unknown-linux-musl --locked
+      - run: |
+          cp -r target/uxide/kitchen-sink/web-release hosting/kitchen-sink/site
+          cp target/x86_64-unknown-linux-musl/release/kitchen-sink hosting/kitchen-sink/
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:latest" -t "$IMAGE:$GITHUB_SHA" hosting/kitchen-sink
+      # That both start and find each other, before anybody gets it.
+      - run: |
+          docker network create inside
+          docker run -d --network inside --name kitchen-server --read-only --cap-drop ALL -e HOST=0.0.0.0 "$IMAGE:latest" kitchen-sink
+          docker run -d --network inside --name kitchen-sink --read-only --cap-drop ALL -p 8080:8080 "$IMAGE:latest"
+          sleep 3
+          curl -sSf localhost:8080/section/3 | grep -q "Kitchen sink"
+          curl -sSf -X POST -H 'Content-Type: application/json' -d '{"name":"CI"}' localhost:8080/rpc/hello | grep "Hello CI"
+          [ "$(curl -sSf localhost:8080/files/download | wc -c)" = 10000000 ]
+          curl -sSf 'localhost:8080/oauth/authorize?redirect_uri=kitchensink%3A%2F%2Fsigned-in&state=a' | grep -q guest
+      - run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # One after the other: the first one creates the package.
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"

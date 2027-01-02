@@ -224,11 +224,29 @@ final class UxideTesting: NSObject {
             guard let index = places.lastIndex(of: place), views.indices.contains(index), let window = views[index].window else {
                 return call.fail("there is nothing at this place any more")
             }
-            if what == "tap", use(views[index], at: place) { break }
-            UxideMac.click(window, place, for: what == "press" ? 0.9 : 0.05) { call.reply() }
+            whenReached(views[index], at: place, in: window) { [self] in
+                if what == "tap", use(views[index], at: place) { return call.reply() }
+                UxideMac.click(window, place, for: what == "press" ? 0.9 : 0.05) { call.reply() }
+            }
             return
         }
         call.reply()
+    }
+
+    /// Runs `click` once nothing lies over the view any more: clicks get lost while a screen moves in, and
+    /// under the picture of the start. What stays covered is clicked nevertheless, as a person would.
+    private func whenReached(_ view: UIView, at place: CGPoint, in window: UIWindow, tries: Int = 40, click: @escaping () -> Void) {
+        let hit = window.hitTest(place, with: nil)
+        // What takes the taps of a container lies beside its texts, and so does what covers the start.
+        let beside = hit?.accessibilityViewIsModal == true ? nil : hit?.superview
+        let around = [hit, beside].compactMap { $0 }.filter { $0 !== window }
+        let isReached = around.contains { $0.isDescendant(of: view) || view.isDescendant(of: $0) }
+        let isMoving = top?.transitionCoordinator != nil
+            || sequence(first: view as UIResponder, next: \.next).contains { ($0 as? UIViewController)?.transitionCoordinator != nil }
+        if isReached && !isMoving || tries == 0 { return click() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in
+            whenReached(view, at: place, in: window, tries: tries - 1, click: click)
+        }
     }
 
     /// Does what a click does, for what takes one reliably only in the window in front: this one stays
@@ -441,7 +459,8 @@ enum UxideMac {
         click(window, place, down: true)
         DispatchQueue.main.asyncAfter(deadline: .now() + time) {
             click(window, place, down: false)
-            done()
+            // It waits in the queue now. What the test does next, such as going back, must not overtake it.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: done)
         }
     }
 

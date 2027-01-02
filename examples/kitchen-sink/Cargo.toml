@@ -1,0 +1,17 @@
+[package]
+name = "kitchen-sink"
+version.workspace = true
+edition.workspace = true
+# For `#[rpc::server]` at a module with a file of its own.
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+uxide = { path = "../.." }
+uxv = { path = "../../crates/uxv" }
+
+# What only the server needs: nothing of it gets into an app. See examples/todos.
+[target.'cfg(not(any(target_os = "ios", target_os = "android", target_family = "wasm", uxide_gtk, uxide_windows)))'.dependencies]
+uxide = { path = "../..", features = ["server"] }
+hyper = { version = "1", features = ["http1", "server"] }
+tokio = { version = "1", features = ["io-util", "net", "rt-multi-thread", "time"] }

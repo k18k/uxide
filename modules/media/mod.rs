@@ -126,7 +126,8 @@ pub struct Player {
 
 /// A player for a film or a sound: an address on the web, one from
 /// [`asset`](crate::asset), or the `url` of a [`PickedFile`](crate::PickedFile).
-/// It starts to load, and plays when you say so.
+/// It starts to load, and plays when you say so. An empty text is a player without anything, until
+/// [`load`](Player::load) brings it: for a recording that the user still has to make.
 ///
 /// It lives as long as the component that calls this. For music that goes on
 /// while the user walks through the app, make it in the root component and hand it
@@ -157,8 +158,13 @@ impl Player {
         self.state.set(PlayerState::Loading);
         self.position.set(0.0);
         self.duration.set(None);
+        let source = source.into();
+        if source.is_empty() {
+            self.state.set(PlayerState::Paused);
+            return self.source.update(|count| *count += 1);
+        }
         let player = *self;
-        let cancel = Players::open(self.id, source.into()).listen(move |event| player.hear(&event));
+        let cancel = Players::open(self.id, source).listen(move |event| player.hear(&event));
         OPEN.with_borrow_mut(|open| open.push((self.id, cancel)));
         let Settings { volume, speed, repeat, keep_playing, buttons } = self.settings.get_untracked();
         let numbers =
@@ -533,6 +539,20 @@ mod tests {
         // The same calls again, for the other address.
         let expected: Vec<_> = before.iter().map(|call| call.replace("a.mp3", "b.mp3")).collect();
         assert_eq!(after, expected);
+    }
+
+    #[test]
+    fn a_player_without_a_source_waits_for_one() {
+        let app = Headless::mount(|| {
+            let memo = player("");
+            memo.set_speed(1.5);
+            ux! { Button { on_click: move || memo.load("https://example.com/memo.m4a"), "Recorded" } }
+        });
+        let opened = |app: &Headless| app.native_calls().iter().filter(|call| call.contains("Players.open")).count();
+        assert_eq!(opened(&app), 0, "there is nothing to open, and no reason for an error");
+        app.click("Recorded");
+        assert_eq!(opened(&app), 1);
+        assert!(app.native_calls().last().is_some_and(|call| call.contains("1.5")), "{:?}", app.native_calls());
     }
 
     #[test]

@@ -1,0 +1,5 @@
+greeting = "Dzień dobry, {name}"
+messages.one = "{count} wiadomość"
+messages.few = "{count} wiadomości"
+messages.many = "{count} wiadomości"
+messages.other = "{count} wiadomości"

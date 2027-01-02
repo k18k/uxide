@@ -214,6 +214,12 @@ pub fn generate(project: &Project) -> Result<PathBuf, String> {
     for (_, wanted) in modules::all().entitlements(is_mac).iter().filter(|(file, _)| packaged.contains(&file.as_str()))
     {
         for (key, value) in wanted {
+            // A Mac starts no program with such a right that nobody of Apple's program has signed. Without a
+            // team the app runs without it, and the module says so when it is called.
+            if is_mac && config.ios.team.is_none() && key.starts_with("com.apple.developer.") {
+                println!("note: without `team` under [ios] in uxide.toml the app runs without `{key}`");
+                continue;
+            }
             entitlements.entry(key.clone()).or_insert_with(|| value.clone());
         }
     }

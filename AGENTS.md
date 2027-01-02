@@ -30,10 +30,10 @@ Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps w
 | `docs/src/` | The [documentation site](https://docs.uxide.dev/), an mdBook; Rust blocks of the listed pages run as doctests too. `scripts/docs.py` makes [llms.txt](https://docs.uxide.dev/llms.txt) and the Markdown of each page from it |
 | `website/` | uxide.dev, plain HTML without a build. `scripts/website.py` checks it. Its code has to compile with the released version, not with `main`, and has to be the code of `demo-live`: the script compares them |
 | `demo-live/` | The app that the tour of uxide.dev builds, a file for each step. `shots.sh` in it records the phones on the page, in the simulator and the emulator. See [its README](demo-live/README.md) |
-| `hosting/` | What runs on uxide.dev, docs.uxide.dev and playground.uxide.dev, and how the server takes new versions by itself. See [its README](hosting/README.md) |
+| `hosting/` | What runs on uxide.dev, docs.uxide.dev, kitchen-sink.uxide.dev and playground.uxide.dev, and how the server takes new versions by itself. See [its README](hosting/README.md) |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
-| `tests/` | Apps that check Uxide itself: `mac` in a window, `driver` with every step of `uxide test`, `rpc` with a server that must not get into the app, `patches` compiled and from a package, `native` with every module only to compile their Swift and Kotlin, and [`phone`](tests/phone/README.md), a list of what only a person with a device can try |
+| `tests/` | Apps that check Uxide itself: `mac` in a window, `driver` with every step of `uxide test`, `rpc` with a server that must not get into the app, `patches` compiled and from a package and `native` with every module only to compile their Swift and Kotlin. What only a person with a device can try is in [`examples/kitchen-sink`](examples/kitchen-sink/README.md) |
 | `bench/compare/` | The same app in Uxide and in Expo, and scripts that measure both. See [its page](docs/src/contributing/measurements.md) |
 
 ## Commands
@@ -53,7 +53,7 @@ Run `scripts/check.sh` before you call a change finished. A plain `cargo test` d
 
 ## Rules
 
-- A change to an element, a property, a module, a platform API or a command updates [`docs/support.toml`](docs/support.toml) in the same commit: is it there on each target, how was it tried, and why is a gap a gap. Then run `python3 scripts/support.py`. A state is what somebody has seen, not what should work. Only a person fills in `device`.
+- A change to an element, a property, a module, a platform API or a command updates [`docs/support.toml`](docs/support.toml) in the same commit: is it there on each target, how was it tried, and why is a gap a gap. A new row gets a card in `examples/kitchen-sink`, and a test fails without one. Then run `python3 scripts/support.py`. A state is what somebody has seen, not what should work. Only a person fills in `device`.
 - A change to an element or a property covers all backends, or says in that table where it is missing.
 - Never rebuild or diff views. A reactive property gets one effect that sets one native property.
 - Wrap every event handler and callback that runs app code in `platform::guard`, so that a panic shows a message instead of closing the app.

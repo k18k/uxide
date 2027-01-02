@@ -29,7 +29,7 @@ This page says for every element, module and command of Uxide on which platforms
 
 </div>
 
-Two apps built with Uxide have been used on an iPhone 11, and one of them on a phone with Android too. The rows that they cannot do without say `device`, with the version and the day in the notes. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
+Two apps built with Uxide have been used on an iPhone 11, and one of them on a phone with Android too. The rows that they cannot do without say `device`, with the version and the day in the notes. **Nobody has gone through the whole list on a phone.** If you have a few minutes: the app [Kitchen sink](https://github.com/k18k/uxide/tree/main/examples/kitchen-sink) has a card for each row, also [in a browser](https://kitchen-sink.uxide.dev/), and makes a report to [paste here](https://github.com/k18k/uxide/issues/156).
 
 macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 

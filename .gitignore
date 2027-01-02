@@ -9,7 +9,6 @@ build/
 /tests/mac/target/
 /tests/driver/target/
 /tests/rpc/target/
-/tests/phone/target/
 /tests/native/target/
 # Written by scripts/native.sh.
 /tests/native/src/modules.txt
@@ -19,3 +18,5 @@ build/
 /docs/book/
 /hosting/site
 /hosting/website
+/hosting/kitchen-sink/site
+/hosting/kitchen-sink/kitchen-sink
