@@ -191,7 +191,7 @@ fn br_cl_14(country: &str) -> bool {
 
 /// What a way of paying needs depends on the way, so it is an enum: `BR-50`, `BR-51` and `BR-61` are its fields.
 #[derive(Uxv)]
-#[uxv(tag = "by", rename_all = "camelCase")]
+#[uxv(tag = "by", rename_all = "camelCase", rename_all_fields = "camelCase")]
 enum Payment {
     Transfer {
         #[uxv(rule = is_iban)]
@@ -199,7 +199,7 @@ enum Payment {
         bic: Option<String>,
     },
     Card {
-        #[uxv(rename = "lastDigits", min = 4, max = 6, rule = is_digits)]
+        #[uxv(min = 4, max = 6, rule = is_digits)]
         last_digits: String,
     },
     Cash,

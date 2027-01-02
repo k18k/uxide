@@ -454,3 +454,23 @@ fn json_is_written_as_it_looks_and_read_by_its_keys() {
     assert_eq!((point.x, own.as_str()), (1.0, "b"));
     assert_eq!((uxv::json!([]).to_string(), uxv::json!("a").to_string()), ("[]".into(), r#""a""#.into()));
 }
+
+#[test]
+fn rename_all_fields_is_about_the_fields_in_the_variants() {
+    #[derive(Debug, PartialEq, Uxv)]
+    #[uxv(rename_all_fields = "camelCase")]
+    enum Paid {
+        ByCard {
+            last_digits: String,
+            #[uxv(rename = "type")]
+            card_type: String,
+        },
+        InCash(u32),
+    }
+
+    let card = Paid::ByCard { last_digits: "1234".into(), card_type: "debit".into() };
+    assert_eq!(card.to_json(), r#"{"ByCard":{"lastDigits":"1234","type":"debit"}}"#);
+    assert_eq!(back::<Paid>(&card.to_json()), card);
+    assert_eq!(back::<Paid>(r#"{ "InCash": 5 }"#), Paid::InCash(5));
+    assert_eq!(wrong::<Paid>(r#"{ "ByCard": { "type": "debit" } }"#), ["ByCard.lastDigits is missing"]);
+}

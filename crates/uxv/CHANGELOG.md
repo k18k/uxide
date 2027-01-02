@@ -16,6 +16,7 @@
 - `#[derive(Uxv)]` gives each field a name that the compiler knows, `SignUp::EMAIL`, and ways such as `Order::ITEMS.item(1).then(Item::COUNT)`. Forms of Uxide use them. A constant of yours with the same name needs another one.
 - To change: **a rule waits until the fields that it names are right**, `same_as` too. One mistake is one error now. Two rules that wait for each other do not compile; put them into one above the struct.
 - To change: a type with an `impl Uxv` of your own needs `uxv::plain!(Color);`, and a function that reads any data takes `T: uxv::Data` in place of `T: Uxv`.
+- `#[uxv(rename_all_fields = "camelCase")]` renames the fields in the variants of an enum, as with serde.
 - A list that needs at least one item says "is empty", as a text does.
 
 ## 0.1.0 (2027-01-01)
