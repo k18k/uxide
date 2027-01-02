@@ -10,6 +10,8 @@ cargo app open ios      # then choose your team and your phone in Xcode, and Run
 cargo app run mac       # also gtk, windows, web, and the simulators
 ```
 
+**For Android without building it:** open the newest run of [this workflow](https://github.com/k18k/uxide/actions/workflows/kitchen-sink.yml?query=branch%3Amain) on the phone, signed in to GitHub, and download the `.apk` at the bottom. It is for phones with a 64-bit processor by ARM, which nearly all have. If a phone refuses a newer one, the key for trying has changed: remove the app first.
+
 Any Apple account is enough for an iPhone, except for messages from a server and for signing in with Apple, which need a paid one.
 
 **If you try it on a device, [paste the report here](https://github.com/k18k/uxide/issues/156).** It goes into the [table of what works where](https://docs.uxide.dev/reference/support.html), whose rows have the names of the cards. A test makes sure that every row has a card.

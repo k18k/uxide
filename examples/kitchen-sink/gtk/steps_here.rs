@@ -1,6 +1,6 @@
 //! A number from 0 to 5, with the buttons of GTK.
 
-use uxide::gtk::gtk4::{self, prelude::*};
+use uxide::gtk::gtk4;
 use uxide::prelude::*;
 
 pub fn widget(value: Signal<f64>) -> gtk4::SpinButton {
