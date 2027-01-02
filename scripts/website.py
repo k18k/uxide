@@ -89,7 +89,9 @@ def compare(name, code, files):
             problems.append(f"{name} has code that demo-live does not have: {' '.join(part.split())[:90]}")
 
 
-steps = re.findall(r'<article class="step"((?:\s[\w-]+="[^"]*")*)>(.*?)</article>', page, re.S)
+steps = re.findall(r'<article class="step"((?:\s[\w-]+(?:="[^"]*")?)*)>(.*?)</article>', page, re.S)
+if len(steps) != page.count('<article class="step"'):
+    problems.append("a step of the tour has settings that this check does not read")
 for number, (settings, step) in enumerate(steps, 1):
     code = re.search(r'<pre class="code"[^>]*>(.*?)</pre>', step, re.S)
     if code and "uxide.toml" not in settings:

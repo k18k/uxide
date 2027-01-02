@@ -313,6 +313,7 @@
     // The phones stand there from the first step to the last but one, and make room where there is nothing on them.
     stage.dataset.screen = step.dataset.phones === 'off' ? '' : 'on';
     note.dataset.note = step.dataset.note || 'Real screenshots and recordings';
+    stage.classList.toggle('heed', 'heed' in step.dataset);
     rest(calm.matches && step.dataset.film ? i + 1 : i);
     if (filmed) load(step);
     stage.classList.remove('big', 'files', 'plays', 'byline');
@@ -427,12 +428,16 @@
     later(wait + hold, type);
   }
 
-  var waiting = false;
+  var waiting = false, start = document.getElementById('tostart');
+  start.addEventListener('click', function () { go(0); });
   function onScroll() {
     if (waiting) return;
     waiting = true;
     requestAnimationFrame(function () {
       waiting = false;
+      // Somebody who sees a part of the tour may think that this is all of it.
+      var from = tour.getBoundingClientRect().top;
+      start.classList.toggle('on', from > 12 && from < innerHeight * .95);
       // The first film, in which the phones start, waits for somebody who sees it.
       if (cur < 0 && tour.getBoundingClientRect().top > innerHeight * 0.7) return;
       var line = innerHeight * 0.5, active = 0;
@@ -467,7 +472,7 @@
   onScroll();
 })();
 var count = 0;
-document.getElementById('hadd').addEventListener('click', function () { document.getElementById('hc').textContent = ++count; });
+document.getElementById('hadd').addEventListener('click', function () { document.getElementById('hc').textContent = ++count; document.querySelector('.hph').classList.add('tried'); });
 document.getElementById('copy').addEventListener('click', function () {
   var button = this, text = 'cargo install uxide-cli\nuxide new my-app\ncd my-app && uxide run web --watch';
   navigator.clipboard.writeText(text).then(function () { button.textContent = 'Copied'; }, function () { button.textContent = 'Select and copy'; });
