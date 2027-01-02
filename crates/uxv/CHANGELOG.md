@@ -12,6 +12,7 @@
 - `Issue` has a `text`, for a rule that has something to say to people: `Issue::new("sold_out", None).text("Only 3 are left")`.
 - `#[uxv(server = a_function)]`, for a framework with a server: see [Uxide](https://docs.uxide.dev/guide/server.html#rules-that-ask-the-server).
 - A rule takes `&str` for a `String`, and `&Option<T>` to run for `None` too.
+- A rule can name up to five other fields, and take `&str`, `&[Line]` and `&u32` for them beside each other.
 - `#[derive(Uxv)]` gives each field a name that the compiler knows, `SignUp::EMAIL`, and ways such as `Order::ITEMS.item(1).then(Item::COUNT)`. Forms of Uxide use them. A constant of yours with the same name needs another one.
 - To change: **a rule waits until the fields that it names are right**, `same_as` too. One mistake is one error now. Two rules that wait for each other do not compile; put them into one above the struct.
 - To change: a type with an `impl Uxv` of your own needs `uxv::plain!(Color);`, and a function that reads any data takes `T: uxv::Data` in place of `T: Uxv`.

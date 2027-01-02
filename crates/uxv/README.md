@@ -92,7 +92,7 @@ A rule is a function. It says what it needs, in this order, and leaves out the r
 | Argument | What it is |
 |---|---|
 | `postcode: &str` | The value of the field. As `&Option<String>` the rule runs for `None` too |
-| `country: &str` | Other fields beside it, named in `rule = fits(country)` |
+| `country: &str` | Other fields beside it, up to five, named in `rule = fits(country)` |
 | `order: &Order` | [The whole](#the-whole) that the struct is in |
 | `place: &Place` | Where it is: `place.index()` in the list around it, and `place.indexes()` in all of them |
 
@@ -211,6 +211,8 @@ With `for`, the functions in `rule = …` of this struct run only once all of th
 `#[derive(Uxv)]` gives each field a constant, `Order::CUSTOMERS`, and from there a way into the data that the compiler checks: `Order::CUSTOMERS.item(1).then(Customer::LINES).item(0)`.
 
 A type with an `impl Uxv` of your own needs one line more, so that it can stand in others: `uxv::plain!(Color);`. A function that reads any data takes `T: uxv::Data`.
+
+For a large example, see [an invoice by the European standard](https://github.com/k18k/uxide/blob/main/crates/uxv/tests/invoice.rs) with some forty of its rules.
 
 ## Names and defaults
 

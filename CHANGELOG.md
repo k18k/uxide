@@ -37,6 +37,7 @@ Fixed:
 - iOS: `CameraVideo` gives upright pictures in landscape too. Not tried on a phone yet. (#217)
 - Fewer messages in every build that nobody can do anything about. (#227)
 - Android: `Notifications::register` failed at every start after the first one with "Must not be called on the main application thread". The token from before stayed right, but nobody heard of it.
+- `uxide run ios android` and `run all` stopped the server of the app as soon as the apps were open.
 - iOS: a `TextInput` with more than one line in a `ScrollView` stayed behind the keyboard, and so did what was typed into it. Now the screen follows the cursor.
 - iOS: number, decimal and phone keyboards have no return key, so `on_submit` of such a field never ran. A field with `on_submit` or `return_key` has a button for it above the keyboard now.
 - Android: the Enter key of a real keyboard did not run `on_submit`, and put the cursor somewhere else instead.
