@@ -21,7 +21,7 @@ This page says for every element, module and command of Uxide on which platforms
 | tests | By automatic tests and in pictures of apps that nobody has used: for Linux on a virtual screen, for macOS in an invisible window on a real Mac, for Windows in a window of Windows 11 |
 | not tried | It compiles, and nobody has written down that it worked |
 
-Apps built with Uxide have run on a real iPhone and a real Android phone, but **nobody has gone through this list on a phone yet**, so no row says `device`. Tell us [what you find](https://github.com/k18k/uxide/issues).
+Two apps built with Uxide have been used on an iPhone 11, and the rows that they cannot do without say `device` for iOS, with the version and the day in the notes. Apps have run on an Android phone too, but nobody has written down yet what was used there. **Nobody has gone through the whole list on a phone.** Tell us [what you find](https://github.com/k18k/uxide/issues).
 
 macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.8, whatever the last column says. A row with ↳ is one ability of the feature above it, and the feature shows the worst of its abilities. The compiler knows most of this too: it refuses a module on a platform without it, until you say [what takes its place](../guide/targets.md).
 
@@ -31,14 +31,14 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 | | iOS | Android | Web | Linux | Windows | macOS | Since |
 |---|---|---|---|---|---|---|---|
-| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Text`](../guide/elements.md) | ✓ Yes, device | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | ↳ `on_click` of a `Span`: links in a text | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.12 |
 | ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Button`](../guide/elements.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
-| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
+| [`Button`](../guide/elements.md#buttons) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| `IconButton` | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| [`TextInput`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `font` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | ↳ `max_lines` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.10 |
 | [`Switch`](../guide/elements.md#text-fields-and-switches) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -48,15 +48,15 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Split`](../guide/wide.md#areas-that-the-user-makes-larger) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`Image`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ◐ Partly, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ Moving pictures: APNG | ✓ Yes, simulator | ✕ Impossible | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.1.2 |
-| `Icon` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Canvas`](../guide/canvas.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`List`](../guide/conditions.md#long-lists) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| `Icon` | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Canvas`](../guide/canvas.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`List`](../guide/conditions.md#long-lists) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ◐ Partly, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Separators::Inset` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
-| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Tabs`, `Tab`, `Stack`](../guide/navigation.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`Video`](../guide/media.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.2 |
 | ↳ Picture in picture | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, not tried | 0.3 |
 | `Lottie` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | – Not planned | – Not planned | ✓ Yes, tests | 0.3 |
-| [`VideoFrames`](../guide/media.md#frames-of-your-own) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
+| [`VideoFrames`](../guide/media.md#frames-of-your-own) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [Frames of the screen, `ScreenVideo`](../guide/media.md#show-the-screen-to-others) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [`WebView`](../guide/web-view.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Native`](../guide/native.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -65,10 +65,15 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 ### Notes on elements
 
+- **`View`, `Row`, `ScrollView`, `Layers`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Text`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`spans`: parts with looks of their own**, Android: Since 0.6. In 0.5 it is one text with one look.
 - **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look.
 - **`on_click` of a `Span`: links in a text**, Windows: The part is shown and does nothing: WinUI has links in a text, and Uxide does not use them yet. Put a `Button` beside the text.
 - **`selectable` with a "…" after several lines**, Android: Android draws the "…" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign.
+- **`Button`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`IconButton`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
+- **`TextInput`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`font`**, Android: Since 0.6.
 - **`font`**, Web: Since 0.6.
 - **`max_lines`**, Linux: The field grows without end; give it a `height`.
@@ -76,12 +81,16 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **Moving pictures: APNG**, Android: Android has no decoder for APNG and shows the first picture. Use GIF or WebP.
 - **Moving pictures: APNG**, Linux: The library of GTK for pictures shows the first one. Use GIF.
 - **Moving pictures: APNG**, Windows: WinUI shows the first picture. Use GIF.
+- **`Icon`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`Canvas`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
+- **`List`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
 - **`Separators::Inset`**, Linux: The lines look like the usual ones, and the terminal says so.
+- **`Tabs`, `Tab`, `Stack`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **Picture in picture**, Android: Only on devices that have such windows.
 - **Picture in picture**, Windows: The controls of WinUI have only the whole screen.
 - **`Lottie`**, Linux: Airbnb has no library for GTK. A film, a GIF or a `Canvas` takes its place.
 - **`Lottie`**, Windows: Airbnb has no library for WinUI. A film, a GIF or a `Canvas` takes its place.
-- **`VideoFrames`**, iOS: The simulator gives a made-up picture. That of a real camera was seen on an iPhone that is held upright, not yet on one that is turned.
+- **`VideoFrames`**, iOS: The camera of an iPhone 11, held upright, was seen in a call with what became 0.11, on January 1, 2027. Nobody has turned the phone yet. The simulator gives a made-up picture.
 - **`VideoFrames`**, Web: Browsers have WebRTC and `Canvas` for it.
 - **`VideoFrames`**, Linux: Nobody has asked for it yet.
 - **`VideoFrames`**, Windows: Nobody has asked for it yet.
@@ -104,12 +113,12 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`background_job`](../guide/async.md#long-computations) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
 | [`pick_date`, `pick_time`](../guide/dates.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`format`: numbers, amounts, dates](../guide/languages.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.2 |
-| [`Secrets`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Secrets`](../guide/files.md) | ✓ Yes, device | ✓ Yes, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`GuardedSecrets`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.1.2 |
 | [`Biometrics`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
 | ↳ `unlock_with_code`, `has_code` | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | ✓ Yes, not tried | 0.9 |
-| [`Permission`](../guide/permissions.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
-| [`Database`](../guide/database.md) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
+| [`Permission`](../guide/permissions.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.1.2 |
+| [`Database`](../guide/database.md) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.1 |
 | [`Database::encrypted`](../guide/database.md#an-encrypted-database) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.3 |
 | [`Folders`: a folder of the user](../guide/window.md#files-of-the-user) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
 | [`pick_file`](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
@@ -126,10 +135,10 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Notification`, shown by the app itself](../guide/files.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ◐ Partly, not tried | ◐ Partly, tests | ✓ Yes, not tried | 0.1 |
 | [Buttons in a notification, `Notification` and `Notifications::on_button`](../guide/files.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
 | [The number on the icon of the app, `Notifications::badge`](../guide/files.md#notifications) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, not tried | – Not planned | – Not planned | ✓ Yes, not tried | 0.11 |
-| [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
-| [The sound of a call that the app makes itself, `CallSound`](../guide/push.md#the-call-itself) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
-| [Calls of the system, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, simulator | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
-| [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
+| [Looking at a message before it is shown, `Notifications::on_wake`](../guide/push.md#while-the-app-is-closed) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | ✕ Impossible | – Not planned | – Not planned | 0.11 |
+| [The sound of a call that the app makes itself, `CallSound`](../guide/push.md#the-call-itself) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
+| [Calls of the system, `Ringing`](../guide/push.md#calls-that-ring) | ✓ Yes, device | ✓ Yes, emulator | – Not planned | – Not planned | – Not planned | – Not planned | 0.11 |
+| [Messages from a server, `Notifications::register`](../guide/push.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, tests | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.3 |
 | [`sign_in`](../guide/sign-in.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, not tried | 0.2 |
 | ↳ `sign_in_at` | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, not tried | ✓ Yes, tests | 0.10 |
 | [Sign in with Apple](../guide/sign-in.md) | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✕ Impossible | ✓ Yes, not tried | 0.2 |
@@ -150,6 +159,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 ### Notes on modules
 
+- **`Secrets`**, iOS: Used on an iPhone 11 in an app with calls, with what became 0.11, on January 1, 2027.
 - **`Secrets`**, Web: Encrypted, but every script on the page can read them. For a session use a cookie with `HttpOnly`.
 - **`Secrets`**, macOS: In the Keychain only with a `team` under `[ios]`; without one a debug build keeps them in a plain file.
 - **`GuardedSecrets`**, Web: A page cannot tie a value to a finger. Passkeys sign in to a server instead.
@@ -160,8 +170,10 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`Biometrics`**, Windows: Windows Hello may take the PIN in place of a face or a finger.
 - **`unlock_with_code`, `has_code`**, Web: A page cannot ask for the code of a phone. Both are `false`.
 - **`unlock_with_code`, `has_code`**, Linux: Linux has no way for an app to ask. Both are `false`.
+- **`Permission`**, iOS: Notifications, the camera and the microphone on an iPhone 11, with what became 0.11, on January 1, 2027.
 - **`Permission`**, Linux: Nobody is asked: a program may do what its user may.
 - **`Permission`**, Windows: Nobody is asked: Windows has one setting for all programs, and this reads it.
+- **`Database`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`Database`**, Web: A browser has no SQLite, and one of our own would make every page larger by about 1 MB. Ask a server, or keep small things in `storage`.
 - **`Database::encrypted`**, Web: As `Database`.
 - **`Database::encrypted`**, Linux: SQLCipher is not built for this target.
@@ -194,24 +206,24 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **The number on the icon of the app, `Notifications::badge`**, Web: Only for an installed app, and not in every browser.
 - **The number on the icon of the app, `Notifications::badge`**, Linux: Each desktop has a way of its own.
 - **The number on the icon of the app, `Notifications::badge`**, Windows: Nobody has asked for it yet.
-- **Looking at a message before it is shown, `Notifications::on_wake`**, iOS: `Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.
+- **Looking at a message before it is shown, `Notifications::on_wake`**, iOS: Behind a locked iPhone 11 it let the phone ring, with what became 0.11, on January 1, 2027. `Wake::Quiet` takes only the sound away: Apple allows few apps to hide a message.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Web: The service worker shows what the server has sent.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Linux: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, Windows: There are no messages from a server.
 - **Looking at a message before it is shown, `Notifications::on_wake`**, macOS: Nobody has asked for it yet.
-- **The sound of a call that the app makes itself, `CallSound`**, iOS: Choosing another place than the loudspeaker needs a phone, and was not tried yet.
+- **The sound of a call that the app makes itself, `CallSound`**, iOS: In calls on an iPhone 11, with what became 0.11, on January 1, 2027. Choosing another place than the loudspeaker was not tried yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Android: An emulator has only a loudspeaker: the ear and headphones were not tried yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Web: Browsers make calls with WebRTC and need none of this.
 - **The sound of a call that the app makes itself, `CallSound`**, Linux: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, Windows: Nobody has asked for it yet.
 - **The sound of a call that the app makes itself, `CallSound`**, macOS: Nobody has asked for it yet.
-- **Calls of the system, `Ringing`**, iOS: The simulator has no screen for a call: there only a test answers one, and a call that the user starts is left out of the system. Not seen on an iPhone yet.
+- **Calls of the system, `Ringing`**, iOS: An iPhone 11 rang, also while it was locked, and its calls were answered and declined, with what became 0.11, on January 1, 2027. The simulator has no screen for a call: there only a test answers one, and a call that the user starts is left out of the system.
 - **Calls of the system, `Ringing`**, Web: A page that is closed cannot ring.
 - **Calls of the system, `Ringing`**, Linux: Linux has no calls of the system.
 - **Calls of the system, `Ringing`**, Windows: Nobody has asked for it yet.
 - **Calls of the system, `Ringing`**, macOS: Nobody has asked for it yet.
-- **Messages from a server, `Notifications::register`**, iOS: Not tried with a key of Apple.
-- **Messages from a server, `Notifications::register`**, Android: Not tried with a project of Firebase.
+- **Messages from a server, `Notifications::register`**, iOS: A message came through Apple to an iPhone 11, with what became 0.11, on December 31, 2026.
+- **Messages from a server, `Notifications::register`**, Android: Messages came through Firebase to an emulator.
 - **Messages from a server, `Notifications::register`**, Web: Not tried with the services of the browsers.
 - **Messages from a server, `Notifications::register`**, Linux: Linux has no service that would wake an app. `socket` works while it runs.
 - **Messages from a server, `Notifications::register`**, Windows: The service of Microsoft wants every app registered there. `socket` works while the app runs.
@@ -252,7 +264,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`Request`, `query`](../guide/data.md) | ✓ Yes, simulator | ◐ Partly, emulator | ◐ Partly, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | ↳ `Sending::cancel` closes the connection | ✓ Yes, simulator | – Not planned | – Not planned | ✓ Yes, tests | ✓ Yes, not tried | ✓ Yes, not tried | 0.5 |
 | [`storage`](../guide/device.md#storage) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, simulator | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
+| [`data_dir`, `cache_dir`](../guide/files.md#a-folder-for-your-own-files) | ✓ Yes, device | ✓ Yes, emulator | ✕ Impossible | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`copy_to_clipboard`, `open_url`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, not tried | ✓ Yes, tests | ✓ Yes, not tried | 0.1 |
 | [`haptic`](../guide/device.md) | ✓ Yes, simulator | ✓ Yes, emulator | ◐ Partly, browser | ✕ Impossible | ✕ Impossible | ✕ Impossible | 0.1 |
 | [Screens, sheets, dialogs, `routes`](../guide/navigation.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
@@ -269,6 +281,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 - **`Sending::cancel` closes the connection**, Android: The request ends by itself, and its answer is thrown away.
 - **`Sending::cancel` closes the connection**, Web: The request ends by itself, and its answer is thrown away.
+- **`data_dir`, `cache_dir`**, iOS: Used on an iPhone 11 in an app from TestFlight, with 0.7 on December 29, 2026.
 - **`data_dir`, `cache_dir`**, Web: Both are `None`: `std::fs` does not work in a browser. Use `storage`.
 - **`haptic`**, Web: Where the browser can. Those from Apple cannot.
 - **`haptic`**, Linux: A computer does not vibrate. The call does nothing.
@@ -289,8 +302,8 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | [`uxide run --watch`](commands.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide run --hot`](../guide/hot-reload.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | [`uxide run --preview`](../guide/preview.md) | ◐ Partly, simulator | ◐ Partly, emulator | ✕ Impossible | – Not planned | – Not planned | – Not planned | 0.6 |
-| [`uxide build`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ◐ Partly, not tried | 0.1 |
-| [`uxide submit`](../guide/ship.md) | ✓ Yes, not tried | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
+| [`uxide build`](../guide/ship.md) | ✓ Yes, device | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ◐ Partly, not tried | 0.1 |
+| [`uxide submit`](../guide/ship.md) | ✓ Yes, device | ✓ Yes, not tried | ✕ Impossible | ✕ Impossible | – Not planned | ✓ Yes, not tried | 0.2 |
 
 </div>
 
@@ -306,9 +319,10 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 - **`uxide run --preview`**, Linux: The app runs on this computer anyway.
 - **`uxide run --preview`**, Windows: The app runs on this computer anyway.
 - **`uxide run --preview`**, macOS: The app runs on this computer anyway.
-- **`uxide build`**, iOS: Signing and the App Store were not tried.
+- **`uxide build`**, iOS: Signed for the App Store with a `team`, and installed from TestFlight on an iPhone 11, with 0.7 on December 29, 2026.
 - **`uxide build`**, Windows: A folder and a `.zip`, and an installer with `--msi`, for the processor of the computer that builds it. Nothing has a signature.
 - **`uxide build`**, macOS: An image was built and opened on one Mac. Signing with a team, notarization and the App Store were not tried: see [#156](https://github.com/k18k/uxide/issues/156).
+- **`uxide submit`**, iOS: An app went to TestFlight, with 0.7 on December 29, 2026.
 - **`uxide submit`**, Web: There is no store: [upload the folder](../guide/hosting.md).
 - **`uxide submit`**, Linux: There is no single store. `uxide build gtk` makes the packages.
 - **`uxide submit`**, Windows: Uxide makes no package for the Microsoft Store.
