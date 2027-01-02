@@ -4,6 +4,7 @@ UxideAccessLocation
 UxideAccessMicrophone
 UxideAccessNotifications
 UxideAccessPhotos
+UxideAppSettings
 UxideAwake
 UxideBadge
 UxideBiometrics
@@ -54,6 +55,7 @@ android.permission.READ_CONTACTS
 android.permission.READ_MEDIA_IMAGES
 android.permission.RECORD_AUDIO
 dev.uxide.Access
+dev.uxide.AppSettings
 dev.uxide.Awake
 dev.uxide.Badge
 dev.uxide.Biometrics

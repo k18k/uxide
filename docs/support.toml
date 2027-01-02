@@ -621,6 +621,17 @@ docs = "../guide/device.md"
 notes = { web = "Only on pages with HTTPS." }
 
 [[group.row]]
+name = "`open_app_settings`"
+traits = ["permissions/AppSettings"]
+since = "0.1.2"
+docs = "../guide/permissions.md#on-each-platform"
+web = "impossible"
+gtk = "impossible"
+windows = "no"
+mac = "yes never"
+notes = { web = "A page cannot open the settings of the browser. The call needs `.or(…)`.", gtk = "There is no such page for one program. The call needs `.or(…)`.", windows = "Windows has one page for all programs, and nobody has built it. The call needs `.or(…)`.", mac = "It opens the page that lists what each app may use." }
+
+[[group.row]]
 name = "`lock_orientation`"
 traits = ["screen/Turning"]
 since = "0.2"

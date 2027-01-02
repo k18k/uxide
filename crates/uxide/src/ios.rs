@@ -59,18 +59,18 @@ use objc2_ui_kit::{
     NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
     UIAccessibilityReduceMotionStatusDidChangeNotification, UIAccessibilityTraitSelected, UIAction,
     UIActivityIndicatorView, UIActivityViewController, UIAdaptivePresentationControllerDelegate, UIAlertAction,
-    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString,
-    UIApplicationState, UIBarButtonItem, UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration,
-    UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession,
-    UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits,
-    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
-    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
-    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
-    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
-    UILabel, UILongPressGestureRecognizer, UIMenu, UIMenuElement, UIMenuElementAttributes, UINavigationController,
-    UIPanGestureRecognizer, UIPasteboard, UIPinchGestureRecognizer, UIPopoverArrowDirection, UIPresentationController,
-    UIRefreshControl, UIResponder, UIReturnKeyType, UIScrollView, UIScrollViewDelegate,
-    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
+    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIApplicationState, UIBarButtonItem,
+    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
+    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
+    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
+    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
+    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
+    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
+    UIMenuElement, UIMenuElementAttributes, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
+    UIPinchGestureRecognizer, UIPopoverArrowDirection, UIPresentationController, UIRefreshControl, UIResponder,
+    UIReturnKeyType, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
+    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
     UISheetPresentationControllerDetentResolutionContext, UISwipeActionsConfiguration, UISwitch, UISwitchStyle,
     UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
     UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
@@ -2169,12 +2169,6 @@ impl Platform for Ios {
             Some(value) => unsafe { defaults.setObject_forKey(Some(&text(value)), &text(key)) },
             None => defaults.removeObjectForKey(&text(key)),
         }
-    }
-
-    fn open_app_settings(&self) {
-        // SAFETY: a constant of UIKit.
-        let address = unsafe { UIApplicationOpenSettingsURLString };
-        self.open_url(&address.to_string());
     }
 
     fn open_url(&self, url: &str) {

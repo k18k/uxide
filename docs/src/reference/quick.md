@@ -497,7 +497,7 @@ Everything here is in `rpc`, see [The RPC server](../guide/server.md). Write `us
 | `Notification::new(id, "Title", "Text").show()` | | `.link("/orders/7")`, `.after(seconds)`, `.button(id, "Label")`, `.reply(id, "Label")`. [Notifications](../guide/files.md#notifications) |
 | `Notifications::ask()`, `cancel(id)`, `badge(count)`, `register()`, `unregister()`, `on_token(…)`, `on_message(…)`, `on_wake(…)`, `on_button(…)` | | [Notifications](../guide/files.md) and [messages from a server](../guide/push.md) |
 | `Permission::Camera.ask(\|granted\| …)`, `.access()` | `bool`, `Access` | Also `Microphone`, `Location`, `Contacts`, `Photos`, `Notifications`, `Tracking` |
-| `open_app_settings()` | | Where the user can allow what they refused |
+| `open_app_settings().run()` | | Where the user can allow what they refused. Web, Linux and Windows need `.or(\|\| …)` before `.run()` |
 | `player(source)` | `Player` | `play()`, `pause()`, `toggle()`, `seek(s)`, `position()`, `duration()`, `state()`, and [more](../guide/media.md) |
 | `play_sound(source)` | | A short sound |
 | `record_audio().await` | `Result<Recording, String>` | Records from the microphone |

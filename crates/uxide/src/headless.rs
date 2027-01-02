@@ -431,10 +431,6 @@ impl Platform for State {
         crate::dates::utc(at.unwrap_or_else(|| self.timestamp()))
     }
 
-    fn open_app_settings(&self) {
-        self.open_url("app-settings:");
-    }
-
     fn open_url(&self, url: &str) {
         self.opened.borrow_mut().push(url.to_string());
     }

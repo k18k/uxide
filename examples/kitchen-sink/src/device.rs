@@ -17,6 +17,7 @@ pub const ROWS: &[&str] = &[
     "`lock_orientation`",
     "`copy_to_clipboard`, `open_url`",
     "`ask_for_review`",
+    "`open_app_settings`",
 ];
 
 #[component]
@@ -110,6 +111,16 @@ pub fn Phone() -> impl IntoView {
             TextInput { value: pasted, placeholder: "Paste here" }
         }
         Card {
+            row: ROWS[10],
+            how: "The page of this app in the settings opens, on a Mac that of all apps. Elsewhere the app says that there is none.",
+            Button {
+                on_click: || {
+                    open_app_settings().or(|| alert("No such page", "This platform has no settings for one app.")).run()
+                },
+                "Settings of this app"
+            }
+        }
+        Card {
             row: ROWS[9],
             how: "The system may show five stars, and decides by itself whether it does.",
             Button {
@@ -148,13 +159,7 @@ fn Permissions() -> impl IntoView {
                 Button { on_click: move || permission.ask(|_| {}), label: format!("Ask for: {name}"), "Ask" }
             }
         }
-        AppSettings {} else { Text { color: Color::SecondaryText, "There are no settings for one app here." } }
     }
-}
-
-#[component(ios, android, mac)]
-pub fn AppSettings() -> impl IntoView {
-    ux! { Button { on_click: uxide::permissions::open_app_settings, "Settings of this app" } }
 }
 
 #[component(ios, android, mac)]
