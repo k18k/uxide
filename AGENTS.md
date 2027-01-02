@@ -28,7 +28,7 @@ Uxide is a Rust framework for iOS, Android, web, macOS, Linux and Windows apps w
 | `docs/support.toml` | What works where, for every element, module and command. `scripts/support.py` makes [the page](docs/src/reference/support.md) of it and fails when an element or a module has no row |
 | `skills/uxide/SKILL.md` | What agents need to build apps; its Rust blocks run as doctests of `uxide` |
 | `docs/src/` | The [documentation site](https://docs.uxide.dev/), an mdBook; Rust blocks of the listed pages run as doctests too. `scripts/docs.py` makes [llms.txt](https://docs.uxide.dev/llms.txt) and the Markdown of each page from it |
-| `website/` | uxide.dev, plain HTML without a build. `scripts/website.py` checks it. Its code has to compile with the released version, not with `main` |
+| `website/` | uxide.dev, plain HTML without a build. `scripts/website.py` checks it. Its code has to compile with the released version, not with `main`, and its phones show what that code really gives: run it and compare |
 | `hosting/` | What runs on uxide.dev, docs.uxide.dev and playground.uxide.dev, and how the server takes new versions by itself. See [its README](hosting/README.md) |
 | `examples/` | Complete apps |
 | `demo/` | Scripts for screen recordings; not needed for development |
