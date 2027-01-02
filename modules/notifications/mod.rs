@@ -65,7 +65,7 @@ pub trait Push {
 #[inline]
 fn follow_links() {
     #[cfg(all(target_arch = "wasm32", not(target_os = "wasi")))]
-    Push::links().each(|link| {
+    Push::links().or_nothing().each(|link| {
         crate::router::open_link(&link);
     });
 }
@@ -277,6 +277,8 @@ impl Notifications {
     /// the messages are for, and in a browser from a handler of a tap.
     ///
     /// ```
+    /// # #[uxide::main(ios, android, web)]
+    /// # fn start() {}
     /// use uxide::prelude::*;
     ///
     /// #[component]
@@ -308,7 +310,7 @@ impl Notifications {
     ///
     /// [guide]: https://docs.uxide.dev/guide/push.html
     #[inline]
-    pub fn register() -> Call<Push, Result<PushToken, String>> {
+    pub fn register<List>() -> Call<Push, Result<PushToken, String>, List> {
         Push::register()
     }
 
@@ -389,7 +391,7 @@ impl Notifications {
     ///     });
     /// }
     ///
-    /// #[uxide::main]
+    /// #[uxide::main(ios, android, web)]
     /// fn main() {
     ///     wake();
     ///     uxide::launch(App);
@@ -489,7 +491,7 @@ impl Notifications {
     /// arrive any more, and [`on_token`](Self::on_token) stays silent until the
     /// next [`register`](Self::register).
     #[inline]
-    pub fn unregister() -> Call<Push, Result<(), String>> {
+    pub fn unregister<List>() -> Call<Push, Result<(), String>, List> {
         Push::unregister()
     }
 }

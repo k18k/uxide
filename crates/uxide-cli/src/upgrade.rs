@@ -178,6 +178,30 @@ pub fn run(wanted: Option<&str>) -> Result<(), String> {
         let source = read(&path)?;
         write(&path, &source, &change_code(&source, &rules), &root)?;
     }
+    // Since 0.12 the code says which platforms an app is for.
+    if version(&new) > version("0.11.0") {
+        for package in metadata["packages"].as_array().into_iter().flatten() {
+            let Some(folder) = package["manifest_path"].as_str().and_then(|path| Path::new(path).parent()) else {
+                continue;
+            };
+            let config = folder.join("uxide.toml");
+            let Some((names, rest)) = read(&config).ok().and_then(|source| crate::entry::take_from_config(&source))
+            else {
+                continue;
+            };
+            let mut is_moved = false;
+            for file in files()?.into_iter().filter(|file| file.starts_with(folder)) {
+                let source = read(&file)?;
+                if let Some(changed) = crate::entry::with_list(&source, &names) {
+                    write(&file, &source, &changed, &root)?;
+                    is_moved = true;
+                }
+            }
+            if is_moved {
+                write(&config, &read(&config)?, &rest, &root)?;
+            }
+        }
+    }
     // The workflow of `uxide ci github` installs the command.
     let workflow = root.join(".github/workflows/app.yml");
     if let Ok(source) = std::fs::read_to_string(&workflow) {

@@ -979,7 +979,7 @@ mod app {
 
     // Around it
 
-    #[uxide::main]
+    #[uxide::main(windows)]
     fn start() {
         uxide::set_app("Elements", "dev.uxide.Elements", "1.0.0", 1, "");
         serve();

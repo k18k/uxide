@@ -3,7 +3,6 @@ name = "Weather"
 id = "com.example.weather"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android", "web", "gtk", "windows", "mac"]
 
 [web]
 # Three cities beside each other have enough space in this.

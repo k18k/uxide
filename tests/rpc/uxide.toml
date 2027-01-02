@@ -3,7 +3,6 @@ name = "Uxide RPC"
 id = "dev.uxide.rpc"
 version = "1.0.0"
 build = 1
-platforms = ["ios", "android", "web", "mac"]
 
 [run.env]
 API_URL = "http://127.0.0.1:8791"

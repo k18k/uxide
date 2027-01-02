@@ -9,7 +9,6 @@ id = "com.example.myapp"       # bundle id and application id
 version = "1.0.0"
 build = 1                      # grows with every upload to a store
 icon = "assets/icon.png"       # one square image; every size is made from it
-platforms = ["ios", "android", "web"]
 scheme = "myapp"               # links like myapp://orders/7
 domains = ["example.com"]      # links like https://example.com/orders/7
 languages = ["en", "pl"]       # of its texts, the usual one first
@@ -63,7 +62,6 @@ head = '<meta name="description" content="…">'
 | `version` | `"1.0.0"` | The version people see |
 | `build` | `1` | A number that must grow with every upload |
 | `icon` | a plain gray icon | One square image, at least 1024 pixels. The iOS icon, every Android size and the web icons are made from it. |
-| `platforms` | `["ios", "android", "web"]` | What the app is for; there are `"gtk"`, `"windows"` and `"mac"` too, for [apps in a window](../guide/window.md). [Native modules](../guide/modules.md) need a fallback only for these, and `uxide check` compiles for each. |
 | `scheme` | none | A link scheme of your own; see [links on phones](../guide/navigation.md#links-on-phones) |
 | `domains` | none | Domains whose links open in the app |
 | `languages` | those of the user | The languages the app has texts in, such as `pl`. [`language()`](../guide/device.md) picks one of them for the user, and calendars and other screens of the system follow it on iOS. |

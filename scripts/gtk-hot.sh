@@ -45,7 +45,7 @@ fn Note(id: u32) -> impl IntoView {
     ux! { Text { "{id}" } }
 }
 
-#[uxide::main]
+#[uxide::main(gtk)]
 fn main() {
     uxide::launch(App);
 }

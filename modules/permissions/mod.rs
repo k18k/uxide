@@ -181,7 +181,7 @@ pub(crate) fn forget() {
 /// # app.click("Open Settings");
 /// # assert_eq!(app.native_calls(), ["AppSettings.open({})"]);
 /// ```
-pub fn open_app_settings() -> Call<AppSettings, ()> {
+pub fn open_app_settings<List>() -> Call<AppSettings, (), List> {
     AppSettings::open()
 }
 

@@ -4,7 +4,6 @@ name = "Uxide on a Mac"
 id = "dev.uxide.mac"
 version = "1.0.0"
 build = 1
-platforms = ["mac"]
 assets = "files"
 
 [mac]

@@ -17,7 +17,7 @@ fn App() -> impl IntoView {
     ux! { Text { text: std::hint::black_box(MODULES) } }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android)]
 fn main() {
     wake();
     uxide::launch(App);

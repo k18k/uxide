@@ -116,7 +116,7 @@ fn Details(temperature: f64, wind: f64) -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }

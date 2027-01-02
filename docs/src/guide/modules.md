@@ -46,10 +46,10 @@ Arguments and answers can be numbers, texts, lists and types with `#[derive(Uxv)
 
 ## Platforms without the module
 
-Face ID does not exist in a browser. If the app is built for a platform that is not on the module's list, the call needs a fallback, and the compiler tells you so:
+Face ID does not exist in a browser. If [the app is for](targets.md#the-platforms-of-an-app) a platform that is not on the module's list, the call needs a fallback. The compiler tells you so, also while you compile for another platform:
 
 ```text
-error[E0277]: `Biometrics` does not work on the platform this is compiled for
+error[E0277]: this does not work on `web`, and the app is for it
    |     Biometrics::unlock("Sign in").then(move |ok| open.set(ok));
    |                                   ^^^^ needs a fallback here
 ```
@@ -60,14 +60,23 @@ error[E0277]: `Biometrics` does not work on the platform this is compiled for
 | `.otherwise(\|\| push("Password", Password))` | this runs instead, and `then` does not |
 | `.or_nothing()` | for `Events`: no values come |
 
-A fallback is needed only for the platforms your app is for. List them in `uxide.toml`:
+A fallback is needed only for the platforms your app is for. An app with `#[uxide::main(ios)]` uses `Biometrics` without any, and so does a component with [`#[component(ios, android)]`](targets.md#a-component-with-a-list).
 
-```toml
-[app]
-platforms = ["ios", "android"]
+A crate without `#[uxide::main]` is a library, which does not know the app: there a call always needs a fallback, unless the module works everywhere. Or hand the call to the app. `List` stands for the platforms of whoever uses it:
+
+```rust
+use uxide::module::Call;
+use uxide::prelude::*;
+
+#[native_module(ios, android)]
+pub trait Scale {
+    fn weigh() -> f64;
+}
+
+pub fn weight<List>() -> Call<Scale, f64, List> {
+    Scale::weigh()
+}
 ```
-
-An app for iOS alone uses `Biometrics` without any fallback. `uxide check` compiles the app for each platform on the list, so you find a missing fallback before you build.
 
 ## Write it
 
@@ -117,6 +126,8 @@ Permissions, texts for `Info.plist` and libraries go into [`uxide.toml`](../refe
 A module can work with one of the built-in elements. `element_ref()` gives it a name, and the function gets the native view. Since 0.1.2.
 
 ```rust
+# #[uxide::main(ios, android, web)]
+# fn start() {}
 use uxide::prelude::*;
 
 #[native_module(ios, android, web)]

@@ -59,7 +59,7 @@ pub fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(gtk, windows, mac)]
 fn start() {
     uxide::launch(App);
 }

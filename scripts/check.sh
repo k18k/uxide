@@ -13,8 +13,8 @@ step cargo fmt --all --check
 step cargo run -q -p uxide-cli --locked -- fmt --check
 step cargo clippy --workspace --all-targets --locked -- -D warnings
 for target in "${targets[@]}"; do
-    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p courier -p kitchen-sink --lib --target "$target" --locked -- -D warnings
-    # A browser has no folder of the user.
+    step cargo clippy -p uxide -p tour -p gallery -p weather -p cart -p todos -p shopping -p kitchen-sink --lib --target "$target" --locked -- -D warnings
+    # Courier is for computers, so scripts/mac.sh and scripts/gtk.sh have it. A browser has no folder of the user.
     [ "$target" = wasm32-unknown-unknown ] || step cargo clippy -p folio --lib --target "$target" --locked -- -D warnings
 done
 step cargo test --workspace --locked

@@ -97,8 +97,7 @@ fn default_weight() -> u32 {
     400
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Platform {
     Ios,
     Android,
@@ -109,6 +108,13 @@ pub enum Platform {
 }
 
 impl Platform {
+    const ALL: [Platform; 6] =
+        [Platform::Ios, Platform::Android, Platform::Web, Platform::Gtk, Platform::Windows, Platform::Mac];
+
+    pub fn named(name: &str) -> Option<Platform> {
+        Platform::ALL.into_iter().find(|platform| platform.name() == name)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Platform::Ios => "ios",
@@ -119,12 +125,6 @@ impl Platform {
             Platform::Mac => "mac",
         }
     }
-}
-
-/// An app names the others itself: they want their tools on the computer, and more of a layout for a
-/// window than a small screen.
-fn all_platforms() -> Vec<Platform> {
-    vec![Platform::Ios, Platform::Android, Platform::Web]
 }
 
 /// `[gtk]` in `uxide.toml`.
@@ -260,9 +260,6 @@ pub struct App {
     pub build: u32,
     /// One square image; every icon size is made from it.
     pub icon: Option<PathBuf>,
-    /// The platforms the app is for; all of them by default.
-    #[serde(default = "all_platforms")]
-    pub platforms: Vec<Platform>,
     /// The app's own link scheme: `notes` for `notes://...`.
     pub scheme: Option<String>,
     /// Domains whose links open in the app instead of the browser.
@@ -546,6 +543,8 @@ pub struct Project {
     /// The folder with `uxide.toml` and the app's `Cargo.toml`.
     pub dir: PathBuf,
     pub config: Config,
+    /// What `#[uxide::main(…)]` says: the platforms the app is for.
+    pub entry: crate::entry::Entry,
     /// The Cargo package name.
     pub package: String,
     /// The library's name as files use it (`my_app`).
@@ -583,7 +582,7 @@ impl Project {
             if !dir.join("uxide.toml").is_file() {
                 continue;
             }
-            let lib = package["targets"]
+            let library = package["targets"]
                 .as_array()
                 .into_iter()
                 .flatten()
@@ -594,8 +593,8 @@ impl Project {
                         })
                     })
                 })
-                .map(|target| text(&target["name"]).replace('-', "_"));
-            apps.push((dir.to_path_buf(), text(&package["name"]), lib));
+                .map(|target| (text(&target["name"]).replace('-', "_"), PathBuf::from(text(&target["src_path"]))));
+            apps.push((dir.to_path_buf(), text(&package["name"]), library));
         }
 
         let here = std::env::current_dir().map_err(|error| error.to_string())?;
@@ -622,9 +621,9 @@ impl Project {
                 }
             },
         };
-        let (dir, package, lib) = chosen.clone();
-        let lib =
-            lib.ok_or_else(|| format!("the package `{package}` has no library: its code must be in `src/lib.rs`"))?;
+        let (dir, package, library) = chosen.clone();
+        let (lib, source_file) = library
+            .ok_or_else(|| format!("the package `{package}` has no library: its code must be in `src/lib.rs`"))?;
 
         let config_path = dir.join("uxide.toml");
         let source = std::fs::read_to_string(&config_path)
@@ -638,11 +637,13 @@ impl Project {
         for framework in &mut config.ios.xcframeworks {
             framework.path = dir.join(&framework.path);
         }
+        let entry = crate::entry::read(&source_file, &PathBuf::from(text(&metadata["workspace_root"])))?;
         let (modules, is_patchable) = module_packages(&dir, &package, &mut config)?;
 
         let project = Project {
             dir,
             config,
+            entry,
             package,
             lib,
             target_dir: PathBuf::from(text(&metadata["target_directory"])),
@@ -741,11 +742,14 @@ impl Project {
 
     /// Stops a command for a platform the app is not for.
     pub fn require(&self, platform: Platform) -> Result<(), String> {
-        if self.config.app.platforms.contains(&platform) {
+        let crate::entry::Entry { platforms, file, line } = &self.entry;
+        if platforms.contains(&platform) {
             return Ok(());
         }
         let name = platform.name();
-        Err(format!("this app is not for {name}: add \"{name}\" to `app.platforms` in uxide.toml"))
+        let listed = platforms.iter().map(|platform| platform.name()).collect::<Vec<_>>().join(", ");
+        let file = file.strip_prefix(&self.workspace_root).unwrap_or(file).display();
+        Err(format!("this app is not for {name}: {file}:{line} says `#[uxide::main({listed})]`. Add `{name}` there"))
     }
 
     /// Copies the native sources for a platform: the app's own, and those of
@@ -985,6 +989,12 @@ fn cover(base: &mut toml::Table, changes: &toml::Table) {
 
 /// Says where the keys of a section went that older versions had.
 fn with_new_names(error: String) -> String {
+    if error.contains("unknown field `platforms`") {
+        return format!(
+            "{error}\nThe platforms stand in the code now, where the compiler compares everything with them: \
+             `#[uxide::main(ios, android, web)]`. `uxide upgrade` moves them there."
+        );
+    }
     if !error.contains("unknown field `desktop`") {
         return error;
     }
@@ -1024,7 +1034,7 @@ impl Config {
             cover(&mut table, &toml::Table::from_iter([("app".to_string(), app.into())]));
             cover(&mut table, &sections);
             let config = Config::deserialize(table)
-                .map_err(|error| error.to_string())
+                .map_err(|error| with_new_names(error.to_string()))
                 .and_then(|config| config.check().map(|()| config))
                 .map_err(|error| format!("in [variant.{name}]: {}", error.trim_start_matches("uxide.toml: ")))?;
             if Some(name.as_str()) == wanted {
@@ -1199,9 +1209,6 @@ impl Config {
         // Android shows a circle of 192 points and nothing around it.
         if !(16..=192).contains(&splash.size) {
             return Err(format!("uxide.toml: `splash.size = {}` must be between 16 and 192", splash.size));
-        }
-        if self.app.platforms.is_empty() {
-            return Err("uxide.toml: `app.platforms` is empty; name at least one of ios, android, web".to_string());
         }
         if self.app.name.trim().is_empty() {
             return Err("uxide.toml: `app.name` is empty".to_string());

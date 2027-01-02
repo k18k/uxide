@@ -127,7 +127,7 @@ Tests need no simulator and no browser. Replace the test at the end of the file:
 #         }
 #     }
 # }
-# #[uxide::main]
+# #[uxide::main(ios, android, web)]
 # fn main() { uxide::launch(App); }
 #[uxide::tests]
 mod tests {

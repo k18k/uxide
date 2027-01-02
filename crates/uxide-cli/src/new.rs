@@ -23,7 +23,9 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+// What the app is for. There are `gtk`, `mac` and `windows` too. The compiler asks what happens where something
+// does not work on all of them.
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }
@@ -91,7 +93,13 @@ const MODULE: &str = r##"//! {{name}} for Uxide apps.
 //!     let name = signal(String::new());
 //!     ux! {
 //!         View {
-//!             Button { on_click: move || {{trait}}::describe().then(move |found| name.set(found)), "Which device?" }
+//!             Button {
+//!                 // Linux, Windows and the Mac have no code for it. An app that is not for them leaves the `.or(…)` out.
+//!                 on_click: move || {
+//!                     {{trait}}::describe().or(|| "A computer".into()).then(move |found| name.set(found))
+//!                 },
+//!                 "Which device?"
+//!             }
 //!             Text { text: name }
 //!         }
 //!     }
@@ -119,7 +127,8 @@ mod tests {
     fn the_answer_arrives() {
         let app = Headless::mount(|| {
             let name = signal(String::new());
-            {{trait}}::describe().then(move |found| name.set(found));
+            // A library does not know the platforms of the app, so its own calls need a fallback.
+            {{trait}}::describe().or(String::new).then(move |found| name.set(found));
             ux! { Text { text: name } }
         });
         app.reply_native("{{trait}}.describe", "A phone");
@@ -195,7 +204,9 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+// What the app is for. There are `gtk`, `mac` and `windows` too. The compiler asks what happens where something
+// does not work on all of them.
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }

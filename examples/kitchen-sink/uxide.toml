@@ -5,7 +5,6 @@ id = "dev.uxide.kitchensink"
 version = "1.0.0"
 build = 1
 icon = "assets/icon.png"
-platforms = ["ios", "android", "web", "gtk", "windows", "mac"]
 # For `kitchensink://section/device`, and the way back from signing in.
 scheme = "kitchensink"
 languages = ["en", "pl", "ar"]

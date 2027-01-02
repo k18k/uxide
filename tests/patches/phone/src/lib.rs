@@ -35,7 +35,7 @@ fn App() -> impl IntoView {
     ux! { Stack { title: "App", { app::App() } } }.into_view()
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     uxide::launch(App);
 }

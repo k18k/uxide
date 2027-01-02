@@ -170,8 +170,8 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
             }
         };
         let (kind, returns, decode) = match inside(answer, "Events") {
-            Some(value) => (quote!(Events), quote!(::uxide::module::Events<#value, #name>), decode(value)),
-            None => (quote!(Call), quote!(::uxide::module::Call<#name, #answer>), decode(answer)),
+            Some(value) => (quote!(Events), quote!(::uxide::module::Events<#value, #name, __List>), decode(value)),
+            None => (quote!(Call), quote!(::uxide::module::Call<#name, #answer, __List>), decode(answer)),
         };
         // Swift, Kotlin and JavaScript write `pickPhoto` where Rust writes `pick_photo`.
         let native_name = camel_case(&function_name.to_string());
@@ -200,13 +200,13 @@ pub fn expand(platforms: Platforms, module: ItemTrait) -> syn::Result<TokenStrea
         }
         functions.push(quote! {
             #(#attributes)*
-            pub fn #function_name(#(#parameters),*) -> #returns {
+            pub fn #function_name<__List>(#(#parameters),*) -> #returns {
                 #body
             }
         });
     }
 
-    let works = targets.choose(&quote!(impl ::uxide::module::WorksHere for #name {}), &TokenStream::new());
+    let works = targets.covered_by(name);
     let mut halves = TokenStream::new();
     for (target, path) in &platforms.in_rust {
         if path.is_none() {

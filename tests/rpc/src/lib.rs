@@ -75,7 +75,7 @@ fn Numbers() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, mac)]
 fn main() {
     http::set_base_url(&env("API_URL").unwrap_or("http://127.0.0.1:8791".into()));
     http::set_header("Authorization", Some("Bearer Ada"));

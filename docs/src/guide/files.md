@@ -180,7 +180,7 @@ fn wake() {
     });
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     wake();
     uxide::launch(App);

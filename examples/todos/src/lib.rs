@@ -120,7 +120,7 @@ fn App() -> impl IntoView {
     }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web, gtk, windows, mac)]
 fn main() {
     // `uxide run` starts the server too, and says where it is: see [run.env] in uxide.toml.
     http::set_base_url(&env("API_URL").unwrap_or("http://127.0.0.1:8790".into()));

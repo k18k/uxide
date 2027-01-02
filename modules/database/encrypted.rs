@@ -18,7 +18,7 @@ pub mod native {
     }
 }
 
-type Answer<T> = Call<native::EncryptedDatabase, Result<T, String>>;
+type Answer<T, List> = Call<native::EncryptedDatabase, Result<T, String>, List>;
 
 /// A SQLite database whose file nobody can read without its key. Made by
 /// [`Database::encrypted`].
@@ -74,7 +74,7 @@ impl Database {
 impl EncryptedDatabase {
     /// Runs the statements in one transaction, like [`Database::run`].
     #[inline]
-    pub fn run(&self, steps: Vec<Sql>) -> Answer<Vec<Rows>> {
+    pub fn run<List>(&self, steps: Vec<Sql>) -> Answer<Vec<Rows>, List> {
         native::EncryptedDatabase::run(self.file.as_str(), steps)
     }
 
@@ -107,7 +107,7 @@ impl EncryptedDatabase {
     /// was. It is an error if both files have data: nothing is mixed or
     /// overwritten.
     #[inline]
-    pub fn encrypt_from(&self, plain: impl Into<String>) -> Answer<()> {
+    pub fn encrypt_from<List>(&self, plain: impl Into<String>) -> Answer<(), List> {
         native::EncryptedDatabase::encrypt_from(self.file.as_str(), plain)
     }
 
@@ -116,14 +116,14 @@ impl EncryptedDatabase {
     /// [`delete`](Self::delete) helps. Being unable to look, such as before the
     /// phone is unlocked for the first time, is an error and not `true`.
     #[inline]
-    pub fn is_lost(&self) -> Answer<bool> {
+    pub fn is_lost<List>(&self) -> Answer<bool, List> {
         native::EncryptedDatabase::is_lost(self.file.as_str())
     }
 
     /// Deletes the file and its key: when the user signs out, or to begin again
     /// after [`is_lost`](Self::is_lost). Uxide never does this by itself.
     #[inline]
-    pub fn delete(&self) -> Answer<()> {
+    pub fn delete<List>(&self) -> Answer<(), List> {
         native::EncryptedDatabase::delete(self.file.as_str())
     }
 }

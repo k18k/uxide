@@ -46,7 +46,7 @@ mod app {
         }
     }
 
-    #[uxide::main]
+    #[uxide::main(windows)]
     fn start() {
         // From `uxide.toml` in an app.
         uxide::set_app("Counter", "dev.uxide.Counter", "1.0.0", 1, "");

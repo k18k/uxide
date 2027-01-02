@@ -14,11 +14,18 @@ uxide run mac --hot     # loads the change into the running app, which keeps its
 
 It is made with Apple's Mac Catalyst: the views are those of iOS, drawn with the controls of the Mac. So your own Swift in `ios/` works there too, with `#[native_module(ios, mac)]`. `mac` is a [target](targets.md) of its own all the same, because a Mac has other hardware and other customs: `#[component(mac)]`, `#[component(not(mac))]` and `else` tell the two apart. A Swift file in `mac/` takes the place of the one with the same name in `ios/`.
 
-To make `uxide check` compile for the Mac too, and to build an app to ship, add it to the platforms in `uxide.toml`:
+The app has to say that it is for the Mac too, in [the list of its platforms](targets.md#the-platforms-of-an-app):
 
-```toml
-[app]
-platforms = ["ios", "android", "web", "mac"]
+```rust
+# use uxide::prelude::*;
+# #[component]
+# fn App() -> impl IntoView {
+#     ux! { Text { "Hello" } }
+# }
+#[uxide::main(ios, android, web, mac)]
+fn main() {
+    uxide::launch(App);
+}
 ```
 
 ## What the Mac adds

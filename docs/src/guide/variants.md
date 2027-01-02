@@ -42,7 +42,7 @@ fn App(server: String, page_size: u32) -> impl IntoView {
     ux! { Text { "{page_size} orders on a page" } }
 }
 
-#[uxide::main]
+#[uxide::main(ios, android, web)]
 fn main() {
     let server: &str = app_value!("server");
     let page_size: u32 = app_value!("page_size");
