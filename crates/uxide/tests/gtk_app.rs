@@ -379,6 +379,14 @@ mod app {
                 View { Text { "First area" } Text { "Size: {size}" } }
                 View {
                     Text { spans: ["zażółć ".into(), Span::new("bold").bold().color(Color::Danger), " end".into()] }
+                    Text {
+                        spans: [
+                            "Ask <".into(),
+                            Span::new("ada & co").on_click(|| note("mention")),
+                            "> or ".into(),
+                            Span::link("the guide", "https://example.com/?a=1&b=2").on_click(|| note("guide")),
+                        ],
+                    }
                     IconButton { icon: icons::PLUS, label: "Add", on_click: || note("added") }
                     IconButton { icon: icons::PLUS, label: "Off", disabled: true, on_click: || note("off") }
                     Button {
@@ -602,6 +610,13 @@ mod app {
         until("the areas", || area("zażółć bold end").width() > 0.0).await;
         assert_eq!(area("zażółć bold end").x(), 209.0, "the first area, and the line with its space");
         let text = find::<gtk4::Label>("zażółć bold end").expect("it is there");
+        assert!(!text.can_target(), "a click on a text without links is one on what is around it");
+        let links = find::<gtk4::Label>("Ask <ada & co> or the guide").expect("a text with links");
+        assert!(links.can_target());
+        for address in ["uxide-part:1", "https://example.com/?a=1&b=2", "uxide-part:7"] {
+            assert!(links.emit_by_name::<bool>("activate-link", &[&address]), "GTK must not open it, too");
+        }
+        assert_eq!(noted(), ["mention", "guide"]);
         let looks = text.attributes().expect("it has looks").to_string();
         // In bytes: "zażółć " has eleven of them.
         assert!(looks.contains("11 15 weight bold"), "{looks}");

@@ -1,6 +1,7 @@
 package dev.uxide
 
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
@@ -41,6 +42,7 @@ import android.text.TextWatcher
 import android.text.method.NumberKeyListener
 import android.text.style.AbsoluteSizeSpan
 import android.text.style.BackgroundColorSpan
+import android.text.style.ClickableSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.StrikethroughSpan
@@ -324,8 +326,9 @@ object Bridge {
 
     /** A text whose parts have looks of their own. */
     private fun parts(parts: JSONArray) = SpannableStringBuilder().apply {
-        for (part in (0 until parts.length()).map(parts::getJSONObject)) {
+        for ((number, part) in (0 until parts.length()).map(parts::getJSONObject).withIndex()) {
             val looks = ArrayList<Any>()
+            if (part.getBoolean("link")) looks += PartLink(number)
             if (!part.isNull("color")) looks += ForegroundColorSpan(part.getInt("color"))
             if (!part.isNull("background")) looks += BackgroundColorSpan(part.getInt("background"))
             part.optJSONObject("letters")?.let {
@@ -342,6 +345,90 @@ object Bridge {
             val start = length
             append(part.getString("text"))
             for (look in looks) setSpan(look, start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** A part that can be tapped. TalkBack finds it by its class. */
+    private class PartLink(private val number: Int) : ClickableSpan() {
+        override fun onClick(view: View) {
+            val id = note(view).link
+            if (id != 0L) nativeEvent(id, null, number.toDouble())
+        }
+
+        // The part says itself what it looks like.
+        override fun updateDrawState(paint: TextPaint) = Unit
+    }
+
+    /**
+     * Shows parts, of which some can be tapped. A touch beside them still belongs to what is around the text, which
+     * `LinkMovementMethod` would not allow; and it takes away the "…" of a text that is cut.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun TextView.showParts(parts: SpannableStringBuilder) {
+        text = parts
+        val links = parts.getSpans(0, parts.length, PartLink::class.java).sortedBy(parts::getSpanStart)
+        if (links.isEmpty()) {
+            setOnTouchListener(null)
+            setOnKeyListener(null)
+            onFocusChangeListener = null
+            if (!isTextSelectable) isFocusable = false
+            return
+        }
+        var pressed: PartLink? = null
+        setOnTouchListener { _, motion ->
+            val link = linkAt(parts, links, motion)
+            when (motion.actionMasked) {
+                MotionEvent.ACTION_DOWN -> pressed = link
+                MotionEvent.ACTION_UP -> if (link != null && link == pressed) link.onClick(this)
+                MotionEvent.ACTION_CANCEL -> pressed = null
+            }
+            pressed != null
+        }
+        // With a keyboard: the arrows go from one to the next, and Enter opens it.
+        isFocusable = true
+        var chosen = 0
+        fun mark() {
+            text = if (!isFocused) parts else SpannableStringBuilder(parts).apply {
+                val link = links[chosen]
+                setSpan(BackgroundColorSpan(highlightColor), parts.getSpanStart(link), parts.getSpanEnd(link), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        setOnFocusChangeListener { _, _ -> mark() }
+        setOnKeyListener { _, key, event ->
+            val step = when (key) {
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> 0
+                else -> return@setOnKeyListener false
+            }
+            if (step != 0 && chosen + step !in links.indices) return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                chosen += step
+                if (step == 0) links[chosen].onClick(this) else mark()
+            }
+            true
+        }
+    }
+
+    /** The link under a finger. A few points beside it are enough, since letters are small. */
+    private fun TextView.linkAt(text: Spanned, links: List<PartLink>, motion: MotionEvent): PartLink? {
+        val layout = layout ?: return null
+        val (x, y) = Pair(motion.x - totalPaddingLeft + scrollX, motion.y - totalPaddingTop + scrollY)
+        val slop = px(6.0).toFloat()
+        val area = RectF()
+        return links.firstOrNull { link ->
+            val (start, end) = Pair(text.getSpanStart(link), text.getSpanEnd(link))
+            (layout.getLineForOffset(start)..layout.getLineForOffset(end)).any { line ->
+                val (from, to) = Pair(maxOf(start, layout.getLineStart(line)), minOf(end, layout.getLineVisibleEnd(line)))
+                if (from >= to || layout.getEllipsisCount(line) > 0 && from >= layout.getLineStart(line) + layout.getEllipsisStart(line)) return@any false
+                // The place after the last letter of a line can count as the next line.
+                val isCut = layout.getLineForOffset(to) != line
+                val path = Path().also { layout.getSelectionPath(from, if (isCut) to - 1 else to, it) }
+                path.computeBounds(area, true)
+                if (isCut) area.union(layout.getLineRight(line), layout.getLineBottom(line).toFloat())
+                area.inset(-slop, -slop)
+                area.contains(x, y)
+            }
         }
     }
 
@@ -482,7 +569,7 @@ object Bridge {
         when (property) {
             // Text
             "text" -> (view as TextView).let { if (it.text.toString() != text) it.text = text ?: "" }
-            "spans" -> (view as TextView).text = parts(JSONArray(text))
+            "spans" -> (view as TextView).showParts(parts(JSONArray(text)))
             "textSize" -> (view as TextView).setTextSize(TypedValue.COMPLEX_UNIT_PX, textPixels(number, text?.toDouble()))
             "weight" -> { note.weight = number.toInt(); (view as TextView).typeface = typeface(note.family, note.weight) }
             "font" -> { note.family = text; (view as TextView).typeface = typeface(note.family, note.weight) }
@@ -822,6 +909,7 @@ object Bridge {
     @JvmStatic
     fun listen(view: View, event: String, id: Long) {
         when (event) {
+            "link" -> note(view).link = id
             "click" -> {
                 view.isClickable = true
                 describe(view)
@@ -1314,6 +1402,8 @@ internal class Note {
     /** The colors of the line under a field, without and with the focus. */
     var line = 0
     var focus = 0
+    /** What hears of a tap on a part of a text, or 0. */
+    var link = 0L
     var label: String? = null
     var background: Int? = null
     /** The gradient of the background, if it is one. */

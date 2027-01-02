@@ -79,7 +79,7 @@ Only for `ScrollView`:
 | `max_lines` | `u32` | |
 | `max_scale` | number | |
 | `selectable` | `bool` | |
-| `spans` | list of `Span` | yes |
+| `spans` | list of `Span`; one with `.on_click(\|\| …)`, or `Span::link("text", "https://…")`, is a link | yes |
 
 ### Button
 

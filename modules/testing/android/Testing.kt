@@ -6,6 +6,8 @@ package dev.uxide
 import android.content.Context
 import android.graphics.Rect
 import android.os.Build
+import android.text.Spanned
+import android.text.style.ClickableSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -71,7 +73,36 @@ class Testing {
                 ),
             )
         }
+        if (view is TextView) links(view, found, seen)
         if (view is ViewGroup) (0 until view.childCount).forEach { walk(view.getChildAt(it), found, seen) }
+    }
+
+    /** The parts of a text that can be tapped, each in the middle of its first line. */
+    private fun links(view: TextView, found: MutableList<View>, seen: MutableList<Map<String, Any>>) {
+        val (text, layout) = Pair(view.text as? Spanned ?: return, view.layout ?: return)
+        val place = IntArray(2).also(view::getLocationOnScreen)
+        val density = view.resources.displayMetrics.density
+        for (link in text.getSpans(0, text.length, ClickableSpan::class.java)) {
+            val (start, end) = Pair(text.getSpanStart(link), text.getSpanEnd(link))
+            val line = layout.getLineForOffset(start)
+            val (one, other) = Pair(
+                layout.getPrimaryHorizontal(start),
+                if (layout.getLineForOffset(end) == line) layout.getPrimaryHorizontal(end) else layout.getLineRight(line),
+            )
+            val x = view.totalPaddingLeft + (one + other) / 2
+            val y = view.totalPaddingTop + (layout.getLineTop(line) + layout.getLineBottom(line)) / 2f
+            val part = Rect()
+            val shown = view.getGlobalVisibleRect(part) &&
+                IntArray(2).also(view::getLocationInWindow).let { part.contains(it[0] + x.toInt(), it[1] + y.toInt()) }
+            found.add(view)
+            seen.add(
+                mapOf(
+                    "text" to text.substring(start, end).trim(), "label" to "", "field" to false, "shown" to shown,
+                    "x" to place[0] + x.toInt(), "y" to place[1] + y.toInt(),
+                    "width" to kotlin.math.abs(other - one) / density, "height" to layout.getLineBottom(line) / density,
+                ),
+            )
+        }
     }
 
     fun show(call: Call) {

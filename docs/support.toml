@@ -40,6 +40,11 @@ name = "`spans`: parts with looks of their own"
 since = "0.5"
 notes = { android = "Since 0.6. In 0.5 it is one text with one look.", web = "Since 0.6. In 0.5 it is one text with one look." }
 [[group.row.parts]]
+name = "`on_click` of a `Span`: links in a text"
+since = "0.12"
+windows = "no"
+notes = { windows = "The part is shown and does nothing: WinUI has links in a text, and Uxide does not use them yet. Put a `Button` beside the text." }
+[[group.row.parts]]
 name = "`selectable` with a \"…\" after several lines"
 since = "0.1.2"
 android = "no"

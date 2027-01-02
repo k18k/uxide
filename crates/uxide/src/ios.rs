@@ -42,8 +42,8 @@ use objc2_core_graphics::{
 use objc2_foundation::{
     NSArray, NSAttributedString, NSBundle, NSCache, NSData, NSDate, NSDateFormatter, NSDictionary, NSError,
     NSHTTPURLResponse, NSHomeDirectory, NSIndexPath, NSInteger, NSItemProvider, NSLocale, NSMutableAttributedString,
-    NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRunLoop,
-    NSRunLoopCommonModes, NSString, NSTemporaryDirectory, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled,
+    NSMutableURLRequest, NSNotification, NSNotificationCenter, NSNumber, NSOperationQueue, NSProcessInfo, NSRange,
+    NSRunLoop, NSRunLoopCommonModes, NSString, NSTemporaryDirectory, NSTimer, NSURL, NSURLCache, NSURLErrorCancelled,
     NSURLRequestCachePolicy, NSURLResponse, NSURLSession, NSURLSessionConfiguration, NSURLSessionDataTask,
     NSUserDefaults, NSValue,
 };
@@ -53,31 +53,31 @@ use objc2_quartz_core::{
 };
 use objc2_ui_kit::{
     NSAttributedStringNSStringDrawing, NSBackgroundColorAttributeName, NSFontAttributeName,
-    NSForegroundColorAttributeName, NSIndexPathUIKitAdditions, NSMutableParagraphStyle, NSObjectUIAccessibility,
-    NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName, NSStrikethroughStyleAttributeName,
-    NSTextAlignment, NSUnderlineStyleAttributeName, NSValueUIGeometryExtensions, UIAccessibilityContainerType,
-    UIAccessibilityIsReduceMotionEnabled, UIAccessibilityReduceMotionStatusDidChangeNotification,
-    UIAccessibilityTraitSelected, UIAction, UIActivityIndicatorView, UIActivityViewController,
-    UIAdaptivePresentationControllerDelegate, UIAlertAction, UIAlertActionStyle, UIAlertController,
-    UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString, UIApplicationState, UIBarButtonItem,
-    UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration, UIContextualAction,
-    UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession, UIEvent, UIFont,
-    UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits, UIFontDescriptorTraitsAttribute,
-    UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular, UIFontWeightSemibold, UIFontWeightTrait,
-    UIGestureRecognizer, UIGestureRecognizerDelegate, UIGestureRecognizerState, UIGraphicsGetCurrentContext,
-    UIGraphicsImageRenderer, UIGraphicsImageRendererContext, UIImage, UIImageRenderingMode, UIImageView,
-    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType, UILabel, UILongPressGestureRecognizer, UIMenu,
-    UIMenuElement, UIMenuElementAttributes, UINavigationController, UIPanGestureRecognizer, UIPasteboard,
-    UIPinchGestureRecognizer, UIPopoverArrowDirection, UIPresentationController, UIRefreshControl, UIResponder,
-    UIReturnKeyType, UIScrollView, UIScrollViewDelegate, UIScrollViewKeyboardDismissMode,
-    UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
+    NSForegroundColorAttributeName, NSIndexPathUIKitAdditions, NSLinkAttributeName, NSMutableParagraphStyle,
+    NSObjectUIAccessibility, NSObjectUIAccessibilityContainer, NSParagraphStyleAttributeName,
+    NSStrikethroughStyleAttributeName, NSTextAlignment, NSTextContainer, NSUnderlineStyleAttributeName,
+    NSValueUIGeometryExtensions, UIAccessibilityContainerType, UIAccessibilityIsReduceMotionEnabled,
+    UIAccessibilityReduceMotionStatusDidChangeNotification, UIAccessibilityTraitSelected, UIAction,
+    UIActivityIndicatorView, UIActivityViewController, UIAdaptivePresentationControllerDelegate, UIAlertAction,
+    UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIApplicationOpenSettingsURLString,
+    UIApplicationState, UIBarButtonItem, UIBezierPath, UIButton, UIButtonType, UIColor, UIContextMenuConfiguration,
+    UIContextualAction, UIContextualActionStyle, UIControl, UIControlEvents, UIControlState, UIDragItem, UIDragSession,
+    UIEvent, UIFont, UIFontDescriptor, UIFontDescriptorFamilyAttribute, UIFontDescriptorSymbolicTraits,
+    UIFontDescriptorTraitsAttribute, UIFontMetrics, UIFontWeightBold, UIFontWeightMedium, UIFontWeightRegular,
+    UIFontWeightSemibold, UIFontWeightTrait, UIGestureRecognizer, UIGestureRecognizerDelegate,
+    UIGestureRecognizerState, UIGraphicsGetCurrentContext, UIGraphicsImageRenderer, UIGraphicsImageRendererContext,
+    UIImage, UIImageRenderingMode, UIImageView, UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIKeyboardType,
+    UILabel, UILongPressGestureRecognizer, UIMenu, UIMenuElement, UIMenuElementAttributes, UINavigationController,
+    UIPanGestureRecognizer, UIPasteboard, UIPinchGestureRecognizer, UIPopoverArrowDirection, UIPresentationController,
+    UIRefreshControl, UIResponder, UIReturnKeyType, UIScrollView, UIScrollViewDelegate,
+    UIScrollViewKeyboardDismissMode, UISheetPresentationControllerDelegate, UISheetPresentationControllerDetent,
     UISheetPresentationControllerDetentResolutionContext, UISwipeActionsConfiguration, UISwitch, UISwitchStyle,
     UITabBarController, UITabBarControllerDelegate, UITabBarControllerMode, UITabBarItem, UITableView, UITableViewCell,
     UITableViewCellSeparatorStyle, UITableViewCellStyle, UITableViewDataSource, UITableViewDelegate,
     UITableViewDragDelegate, UITableViewScrollPosition, UITableViewSeparatorInsetReference,
     UITextAutocapitalizationType, UITextAutocorrectionType, UITextBorderStyle, UITextContentTypeEmailAddress,
     UITextContentTypeName, UITextContentTypeNewPassword, UITextContentTypeOneTimeCode, UITextContentTypePassword,
-    UITextField, UITextInput, UITextInputTraits, UITextView, UITextViewDelegate, UIToolTipInteraction,
+    UITextDraggable, UITextField, UITextInput, UITextInputTraits, UITextView, UITextViewDelegate, UIToolTipInteraction,
     UITraitCollection, UITraitEnvironment, UIUserInterfaceLayoutDirection, UIUserInterfaceStyle, UIView,
     UIViewAnimationOptions, UIViewAutoresizing, UIViewContentMode, UIViewController, UIWindow, UIWindowLevelAlert,
     UIWindowScene,
@@ -344,7 +344,7 @@ struct TextLook<'a> {
 /// A text made of parts, each with a look of its own.
 fn styled_parts(spans: &[Span], look: &TextLook, theme: &Theme) -> Retained<NSMutableAttributedString> {
     let whole = NSMutableAttributedString::new();
-    for span in spans {
+    for (index, span) in spans.iter().enumerate() {
         let size = span.font_size.map_or(look.size, |size| size * look.scale);
         let mut own = font(size, span.weight.unwrap_or(look.weight), span.font.as_deref().or(look.family));
         if span.italic {
@@ -368,6 +368,12 @@ fn styled_parts(spans: &[Span], look: &TextLook, theme: &Theme) -> Retained<NSMu
             }
             if let Some(paragraph) = &look.paragraph {
                 looks.push((NSParagraphStyleAttributeName, paragraph.clone().into()));
+            }
+            // `LinkText` knows by it which part was tapped.
+            if span.on_click.is_some()
+                && let Some(link) = NSURL::URLWithString(&text(&format!("{LINK}{index}")))
+            {
+                looks.push((NSLinkAttributeName, link.into()));
             }
         }
         let (keys, values): (Vec<&NSString>, Vec<&AnyObject>) =
@@ -4466,9 +4472,174 @@ fn no_space_around(view: &UITextView) {
     view.textContainer().setLineFragmentPadding(0.0);
 }
 
-/// A text to select and copy from, which a label cannot do.
+/// How the address of a part in a [`LinkText`] begins. Its number follows.
+const LINK: &str = "uxide-part:";
+
+/// What a [`LinkText`] knows.
+struct Links {
+    spans: Prop<Vec<Span>>,
+    /// Without it only the links take touches: all others belong to what is around the text.
+    is_selectable: bool,
+    /// When a link was tapped last, in seconds.
+    last: Cell<f64>,
+    /// The link that was clicked.
+    #[cfg(target_abi = "macabi")]
+    under_pointer: Cell<usize>,
+}
+
+define_class!(
+    /// A text with parts that can be tapped. The system tells about them, so a screen reader finds them
+    /// too, and the keyboard of an iPad.
+    // SAFETY: UITextView may be subclassed; `pointInside:withEvent:` is made to be overridden. No `Drop` impl.
+    #[unsafe(super(UITextView, UIScrollView, UIView, UIResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "UxideLinkText"]
+    #[ivars = Links]
+    struct LinkText;
+
+    impl LinkText {
+        #[unsafe(method(pointInside:withEvent:))]
+        fn is_inside(&self, point: CGPoint, event: Option<&UIEvent>) -> bool {
+            if self.ivars().is_selectable {
+                // SAFETY: calls the method this one overrides, with its own arguments.
+                return unsafe { msg_send![super(self), pointInside: point, withEvent: event] };
+            }
+            self.link_at(point).is_some()
+        }
+
+        /// On a Mac the text takes a click for selecting, and follows a link only in the window in front.
+        /// A button that nobody sees takes the clicks on links there.
+        #[cfg(target_abi = "macabi")]
+        #[unsafe(method_id(hitTest:withEvent:))]
+        fn hit(&self, point: CGPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
+            let link = self.link_at(point);
+            let button = link.and_then(|number| {
+                self.ivars().under_pointer.set(number);
+                self.subviews().iter().find(|inner| inner.downcast_ref::<UIButton>().is_some())
+            });
+            // SAFETY: calls the method this one overrides, with its own arguments.
+            button.or_else(|| unsafe { msg_send![super(self), hitTest: point, withEvent: event] })
+        }
+    }
+
+    unsafe impl NSObjectProtocol for LinkText {}
+
+    unsafe impl UIScrollViewDelegate for LinkText {}
+
+    unsafe impl UITextViewDelegate for LinkText {
+        /// Returns whether the system opens the address itself: never, it is only ours.
+        #[unsafe(method(textView:shouldInteractWithURL:inRange:interaction:))]
+        fn opens(&self, _: &UITextView, address: &NSURL, _: NSRange, how: NSInteger) -> bool {
+            let number = address.absoluteString().and_then(|address| address.to_string().strip_prefix(LINK)?.parse().ok());
+            // 0 is a tap. A long press would show a preview of the address.
+            if how == 0
+                && let Some(number) = number
+            {
+                self.tapped(number);
+            }
+            false
+        }
+    }
+);
+
+impl LinkText {
+    fn new(spans: Prop<Vec<Span>>, is_selectable: bool, mtm: MainThreadMarker) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(Links {
+            spans,
+            is_selectable,
+            last: Cell::new(0.0),
+            #[cfg(target_abi = "macabi")]
+            under_pointer: Cell::new(0),
+        });
+        // SAFETY: the designated initializer of UITextView; without a container it makes its own.
+        let this: Retained<Self> = unsafe {
+            msg_send![super(this), initWithFrame: CGRect::default(), textContainer: None::<&NSTextContainer>]
+        };
+        // SAFETY: a view may be its own delegate; it holds that weakly.
+        unsafe { this.setDelegate(Some(ProtocolObject::from_ref(&*this))) };
+        // The parts have their own colors.
+        // SAFETY: an empty dictionary has no value of a wrong type.
+        unsafe { this.setLinkTextAttributes(Some(&NSDictionary::new())) };
+        #[cfg(target_abi = "macabi")]
+        {
+            let (button, target) = (UIButton::new(mtm), this.clone());
+            button.setIsAccessibilityElement(false, mtm);
+            this.addSubview(&button);
+            button.setFrame(this.bounds());
+            button.setAutoresizingMask(UIViewAutoresizing::FlexibleWidth | UIViewAutoresizing::FlexibleHeight);
+            let target = objc2::rc::Weak::from_retained(&target);
+            on_event(&button, UIControlEvents::TouchUpInside, mtm, move || {
+                if let Some(text) = target.load() {
+                    text.tapped(text.ivars().under_pointer.get());
+                }
+            });
+        }
+        if !is_selectable {
+            // Nothing else is there to drag, and a list can begin to scroll here.
+            if let Some(drag) = this.textDragInteraction() {
+                drag.setEnabled(false);
+            }
+        }
+        this
+    }
+
+    /// Runs what belongs to a part, once for each tap: on a Mac two can tell about the same one.
+    fn tapped(&self, number: usize) {
+        let now = NSProcessInfo::processInfo().systemUptime();
+        if now - self.ivars().last.replace(now) < 0.1 {
+            return;
+        }
+        if let Some(on_click) = self.ivars().spans.current().into_iter().nth(number).and_then(|span| span.on_click) {
+            guard(|| on_click());
+        }
+    }
+
+    /// The number of the link there. A few points beside it are enough, since letters are small.
+    fn link_at(&self, point: CGPoint) -> Option<usize> {
+        const SLOP: f64 = 6.0;
+        let start = self.beginningOfDocument();
+        let mut from = 0;
+        for (number, span) in self.ivars().spans.current().into_iter().enumerate() {
+            let length = span.text.encode_utf16().count() as NSInteger;
+            let end = from + length;
+            if span.on_click.is_some()
+                && let Some(from) = self.positionFromPosition_offset(&start, from)
+                && let Some(end) = self.positionFromPosition_offset(&start, end)
+                && let Some(range) = self.textRangeFromPosition_toPosition(&from, &end)
+            {
+                let touches = self.selectionRectsForRange(&range).iter().any(|part| {
+                    let CGRect { origin, size } = part.rect();
+                    size.width > 0.0
+                        && (origin.x - SLOP..origin.x + size.width + SLOP).contains(&point.x)
+                        && (origin.y - SLOP..origin.y + size.height + SLOP).contains(&point.y)
+                });
+                if touches {
+                    return Some(number);
+                }
+            }
+            from = end;
+        }
+        None
+    }
+}
+
+/// Whether a part of the text can be tapped, now or later: parts that change may become links.
+fn may_have_links(text: &crate::Text) -> bool {
+    match &text.spans {
+        Some(Prop::Static(spans)) => spans.iter().any(|span| span.on_click.is_some()),
+        Some(Prop::Dynamic(_)) => true,
+        None => false,
+    }
+}
+
+/// A text to select and copy from or with links in it, which a label cannot do.
 fn selectable_text(element: &crate::Text, mtm: MainThreadMarker) -> Retained<UIView> {
-    let view = UITextView::new(mtm);
+    let view: Retained<UITextView> = match &element.spans {
+        Some(spans) if may_have_links(element) => {
+            Retained::into_super(LinkText::new(spans.clone(), element.selectable, mtm))
+        }
+        _ => UITextView::new(mtm),
+    };
     view.setEditable(false);
     view.setScrollEnabled(false);
     view.setBackgroundColor(Some(&UIColor::clearColor()));
@@ -4668,7 +4839,7 @@ fn build_element(node: &Node, mtm: MainThreadMarker) -> Retained<UIView> {
             Retained::into_super(region)
         }
         Node::Keyed(element) => late::keyed(element),
-        Node::Text(element) if element.selectable => selectable_text(element, mtm),
+        Node::Text(element) if element.selectable || may_have_links(element) => selectable_text(element, mtm),
         Node::Text(element) => {
             let label = UILabel::new(mtm);
             label.setNumberOfLines(element.max_lines as NSInteger);

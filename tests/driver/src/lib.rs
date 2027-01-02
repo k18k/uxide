@@ -74,6 +74,7 @@ fn Shop() -> impl IntoView {
                 on_long_press: move || sent.set("a long press".into()),
                 Text { "A row" }
             }
+            Links { sent }
             Switch {
                 label: "Locked",
                 checked: locked,
@@ -102,6 +103,50 @@ fn Shop() -> impl IntoView {
             View { height: 2000 }
             Button { on_click: move || sent.set("far away".into()), "Far below" }
         }
+    }
+}
+
+/// Texts of which a part can be tapped, in a row that can be tapped too.
+#[component]
+fn Links(sent: Signal<String>) -> impl IntoView {
+    let ready = signal(false);
+    let say = move |what: &'static str| move || sent.set(what.into());
+    ux! {
+        Row {
+            on_click: say("the message"),
+            Text {
+                spans: [
+                    "Ask ".into(),
+                    Span::new("@ada").bold().color(Color::Accent).on_click(say("a mention")),
+                    " about all that there is to know".into(),
+                ]
+            }
+        }
+        Text {
+            selectable: true,
+            spans: [
+                "Words that are so many that the line ends before the ".into(),
+                Span::new("link that goes on in the next one").underline().on_click(say("a long link")),
+                ", and then some.".into(),
+            ]
+        }
+        Row {
+            on_click: say("the short one"),
+            Text {
+                max_lines: 1,
+                spans: [
+                    Span::new("First").color(Color::Accent).on_click(say("the first")),
+                    " of a line that is much too long for the phone and so has an end that nobody can read".into(),
+                ]
+            }
+        }
+        Text {
+            spans: move || match ready.get() {
+                false => vec!["Nothing to open".into()],
+                true => vec!["Now there are ".into(), Span::new("terms").color(Color::Accent).on_click(say("the terms"))],
+            }
+        }
+        Button { on_click: move || ready.set(true), "Load the terms" }
     }
 }
 
@@ -212,6 +257,23 @@ fn main() {
 #[uxide::tests]
 mod tests {
     use uxide::testing::Driver;
+
+    async fn taps_a_part_of_a_text_and_what_is_beside_it(app: Driver) {
+        app.tap("@ada").await;
+        app.see("Sent: a mention").await;
+        app.tap("Ask @ada about all that there is to know").await;
+        app.see("Sent: the message").await;
+        app.tap("link that goes on in the next one").await;
+        app.see("Sent: a long link").await;
+        app.tap("First").await;
+        app.see("Sent: the first").await;
+        app.tap("First of a line that is much too long for the phone and so has an end that nobody can read").await;
+        app.see("Sent: the short one").await;
+        app.screenshot("links").await;
+        app.tap("Load the terms").await;
+        app.tap("terms").await;
+        app.see("Sent: the terms").await;
+    }
 
     async fn it_taps_and_presses_long(app: Driver) {
         app.tap("Count").await;

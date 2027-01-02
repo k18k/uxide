@@ -32,8 +32,9 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 | | iOS | Android | Web | Linux | Windows | macOS | Since |
 |---|---|---|---|---|---|---|---|
 | [`View`, `Row`, `ScrollView`, `Layers`](../guide/elements.md) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
-| [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
+| [`Text`](../guide/elements.md) | ✓ Yes, simulator | ◐ Partly, emulator | ✓ Yes, browser | ✓ Yes, tests | ◐ Partly, tests | ✓ Yes, tests | 0.1 |
 | ↳ `spans`: parts with looks of their own | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
+| ↳ `on_click` of a `Span`: links in a text | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | – Not planned | ✓ Yes, tests | 0.12 |
 | ↳ `selectable` with a "…" after several lines | ✓ Yes, simulator | – Not planned | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1.2 |
 | [`Button`](../guide/elements.md#buttons) | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.1 |
 | `IconButton` | ✓ Yes, simulator | ✓ Yes, emulator | ✓ Yes, browser | ✓ Yes, tests | ✓ Yes, tests | ✓ Yes, tests | 0.5 |
@@ -66,6 +67,7 @@ macOS and Linux are there since 0.5, and [Windows](../guide/windows.md) since 0.
 
 - **`spans`: parts with looks of their own**, Android: Since 0.6. In 0.5 it is one text with one look.
 - **`spans`: parts with looks of their own**, Web: Since 0.6. In 0.5 it is one text with one look.
+- **`on_click` of a `Span`: links in a text**, Windows: The part is shown and does nothing: WinUI has links in a text, and Uxide does not use them yet. Put a `Button` beside the text.
 - **`selectable` with a "…" after several lines**, Android: Android draws the "…" in a text that can be selected only with `max_lines: 1`. With more lines the text is cut without a sign.
 - **`font`**, Android: Since 0.6.
 - **`font`**, Web: Since 0.6.

@@ -102,6 +102,41 @@ fn Found() -> impl IntoView {
 
 A `Span` also has `background`, `italic`, `underline`, `strike` and `font_size`.
 
+### Links and mentions
+
+A part with `on_click` can be tapped. `Span::link` is the short way to an address. Since 0.12.
+
+```rust
+use uxide::prelude::*;
+
+#[component]
+fn Message() -> impl IntoView {
+    ux! {
+        Row {
+            on_click: || alert("Message", "Sent at 9:41"),
+            Text {
+                spans: [
+                    "Ask ".into(),
+                    Span::new("@ada").bold().color(Color::Accent).on_click(|| alert("Ada", "Online")),
+                    " or read ".into(),
+                    Span::link("the guide", "https://example.com/guide"),
+                ]
+            }
+        }
+    }
+}
+# let app = uxide::headless::Headless::mount(Message);
+# assert!(app.click("the guide"));
+# assert_eq!(app.opened_urls(), ["https://example.com/guide"]);
+```
+
+- A tap beside a link belongs to what is around the text: here to the row.
+- It works in a text that is `selectable`, and in one that `max_lines` cuts.
+- `Span::link` has the color of links and no line below it; `.underline()` adds one. A part with `on_click` looks as you say.
+- Screen readers find each link, and a keyboard reaches it.
+- In tests, `app.click("@ada")` and `app.tap("@ada").await` tap the part with these words.
+- On Windows a link is shown and does nothing yet.
+
 ## Text fields and switches
 
 Both are bound to a signal in two directions: typing changes the signal, and changing the signal changes the field.

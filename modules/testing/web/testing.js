@@ -16,13 +16,15 @@ uxide.modules.UxideTesting = {
     // Under the splash screen nothing can be touched yet.
     if (document.querySelector("#splash:not(.gone)")) return rows;
     for (const element of document.body.querySelectorAll("*")) {
-      if (element.matches("script, style") || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      // The parts of a text belong to it, except for those that can be tapped.
+      if (element.matches("script, style, .uxide-text > span") || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const field = isField(element);
       const placeholder = element.placeholder ?? "";
-      const text = field ? element.value || placeholder : own(element).trim();
+      const text = field ? element.value || placeholder : (element.matches(".uxide-text") ? element.textContent : own(element)).trim();
       const label = element.ariaLabel || (field ? placeholder : "");
       if (!text && !label && !field) continue;
-      const { x, y, width, height } = element.getBoundingClientRect();
+      // A link can go on in the next line: the middle of both would be beside it.
+      const { x, y, width, height } = element.getClientRects()[0] ?? element.getBoundingClientRect();
       const [middleX, middleY] = [x + width / 2, y + height / 2];
       const hit = document.elementFromPoint(middleX, middleY);
       this.elements.push(element);

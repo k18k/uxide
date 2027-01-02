@@ -83,7 +83,7 @@ final class UxideTesting: NSObject {
         guard !view.isHidden, view.alpha > 0.01, let window = view.window ?? view as? UIWindow else { return }
         let frame = view.convert(view.bounds, to: window)
         let inside = view.clipsToBounds || view is UIScrollView ? clip.intersection(frame) : clip
-        let field = view as? UITextInput != nil && (view is UITextField || view is UITextView)
+        let field = view is UITextField || (view as? UITextView)?.isEditable == true
         let text = switch view {
         case let label as UILabel: label.text ?? label.attributedText?.string ?? ""
         case let field as UITextField: (field.text ?? "").isEmpty ? field.placeholder ?? field.attributedPlaceholder?.string ?? "" : field.text ?? ""
@@ -109,7 +109,29 @@ final class UxideTesting: NSObject {
                 x: middle.x + start.x, y: middle.y + start.y, width: frame.width, height: frame.height
             ))
         }
+        if let text = view as? UITextView, !text.isEditable { links(in: text, clip: inside, window: window, into: &seen) }
         view.subviews.forEach { walk($0, clip: inside, into: &seen) }
+    }
+
+    /// The parts of a text that can be tapped, each in the middle of its first line.
+    private func links(in view: UITextView, clip: CGRect, window: UIWindow, into seen: inout [Seen]) {
+        let text = view.attributedText ?? NSAttributedString()
+        text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { link, part, _ in
+            guard link != nil, let start = view.position(from: view.beginningOfDocument, offset: part.location),
+                  let end = view.position(from: start, offset: part.length), let range = view.textRange(from: start, to: end) else { return }
+            let frame = view.convert(view.firstRect(for: range), to: window)
+            let middle = CGPoint(x: frame.midX, y: frame.midY)
+            #if targetEnvironment(macCatalyst)
+            let origin = CGPoint.zero
+            #else
+            let origin = window.frame.origin
+            #endif
+            views.append(view)
+            seen.append(Seen(
+                text: (text.string as NSString).substring(with: part).trimmingCharacters(in: .whitespaces), label: "", field: false,
+                shown: clip.contains(middle), x: middle.x + origin.x, y: middle.y + origin.y, width: frame.width, height: frame.height
+            ))
+        }
     }
 
     @objc func show(_ call: UxideCall) {
@@ -219,7 +241,8 @@ final class UxideTesting: NSObject {
         }
         guard let hit = view.window?.hitTest(place, with: nil) else { return false }
         func isReached(_ own: UIView) -> Bool { hit.isDescendant(of: own) || own.isDescendant(of: hit) }
-        if let field = view as? UIView & UITextInput {
+        // A text with links is no field: a click finds out what is there.
+        if let field = view as? UIView & UITextInput, (field as? UITextView)?.isEditable != false {
             return isReached(field) && field.becomeFirstResponder()
         }
         if let control = around(UIControl.self) {

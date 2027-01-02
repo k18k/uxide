@@ -572,6 +572,73 @@ mod tests {
     }
 
     #[test]
+    fn a_part_of_a_text_is_a_link_and_what_is_beside_it_belongs_to_the_row() {
+        #[component]
+        fn Message() -> impl IntoView {
+            let (people, rows) = (signal(0), signal(0));
+            ux! {
+                View {
+                    Row {
+                        on_click: move || rows.update(|rows| *rows += 1),
+                        Text {
+                            spans: [
+                                "Ask ".into(),
+                                Span::new("@ada").bold().on_click(move || people.update(|people| *people += 1)),
+                                " or read ".into(),
+                                Span::link("the guide", "https://example.com/guide"),
+                            ],
+                        }
+                    }
+                    Text { "{people} people, {rows} rows" }
+                }
+            }
+        }
+        let app = Headless::mount(Message);
+        assert_eq!(app.texts(), ["Ask @ada or read the guide", "0 people, 0 rows"]);
+        assert!(app.click("@ada"));
+        assert!(app.click("the guide"));
+        assert_eq!(app.opened_urls(), ["https://example.com/guide"]);
+        assert!(app.click("Ask @ada or read the guide"));
+        assert_eq!(app.texts()[1], "1 people, 1 rows");
+        assert!(!app.click("or read"), "a part without `on_click` is no link");
+    }
+
+    #[test]
+    fn a_link_that_comes_later_works_with_what_is_known_then() {
+        #[component]
+        fn Agree() -> impl IntoView {
+            let (version, opened) = (signal(0), signal(0));
+            ux! {
+                View {
+                    Text {
+                        spans: move || match version.get() {
+                            0 => vec![Span::new("Loading")],
+                            now => vec!["I accept ".into(), Span::new("the terms").on_click(move || opened.set(now))],
+                        },
+                    }
+                    Button { on_click: move || version.update(|version| *version += 1), "Next" }
+                    Text { "Opened {opened}" }
+                }
+            }
+        }
+        let app = Headless::mount(Agree);
+        assert!(!app.click("the terms"));
+        app.click("Next");
+        app.click("Next");
+        assert!(app.click("the terms"));
+        assert!(app.texts().contains(&"Opened 2".into()));
+    }
+
+    #[test]
+    fn parts_are_equal_when_they_look_the_same_and_run_the_same_closure() {
+        let link = Span::new("a").on_click(|| {});
+        assert_eq!(link, link.clone());
+        assert_ne!(link, Span::new("a").on_click(|| {}));
+        assert_ne!(link, Span::new("a"));
+        assert_eq!(Span::new("a").bold(), Span::new("a").bold());
+    }
+
+    #[test]
     fn a_click_updates_only_the_text_bound_to_the_signal() {
         let runs = Rc::new(Cell::new(0));
         let app = Headless::mount({
